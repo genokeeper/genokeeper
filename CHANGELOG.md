@@ -13,6 +13,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   line and definition, and the README's FAQ gives each question its own heading. Zenodo's record
   carries the intended-use statement and the definition, and it and the citation file share a
   title and search keywords.
+- `genokeeper demo` and the demo site use the HG002 demo rebuilt with 0.3.0 (`hg002-0.3.0`), so
+  its pages carry the intended-use line and the new title and description; its results are
+  unchanged.
 
 ## [0.2.1] — 2026-11-14
 
