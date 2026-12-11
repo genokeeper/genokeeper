@@ -47,7 +47,7 @@ Changelog = "https://github.com/genokeeper/genokeeper/blob/main/CHANGELOG.md"
 Issues = "https://github.com/genokeeper/genokeeper/issues"
 
 [build-system]
-requires = ["uv_build>=0.12.19,<0.14"]
+requires = ["uv_build>=0.13.13,<0.14"]
 build-backend = "uv_build"
 
 [dependency-groups]
