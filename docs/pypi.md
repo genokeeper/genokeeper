@@ -3,11 +3,12 @@
 Genokeeper analyses your own whole-genome sequencing (WGS) data on your own Mac. It takes the
 raw FASTQ reads of a 30x WGS run, aligns them to GRCh38 and calls the variants with DeepVariant,
 then reports ClinVar findings, carrier status, drug response (pharmacogenomics), polygenic
-scores, haplogroups, repeat expansions and copy-number changes. It grades every genotype call
-with an error rate measured on public reference samples (Genome in a Bottle's HG002, HG003 and
-HG004). `genokeeper refresh` grades your calls again on the newest releases of ClinVar, ClinGen,
-GenCC, CPIC, ClinPGx and the GWAS Catalog and shows what changed. Nothing leaves your machine
-unless you ask ([Privacy and network](https://github.com/genokeeper/genokeeper#privacy-and-network)).
+scores, haplogroups, repeat expansions and copy-number changes. It grades each genotype call
+with the error rate of its kind of call, measured on public reference samples (Genome in a
+Bottle's HG002, HG003 and HG004); a kind it could not measure is withheld, not graded.
+`genokeeper refresh` grades your calls again on the newest releases of ClinVar, ClinGen, GenCC,
+CPIC, ClinPGx and the GWAS Catalog and shows what changed. Nothing leaves your machine unless
+you ask ([Privacy and network](https://github.com/genokeeper/genokeeper#privacy-and-network)).
 
 > **Research and educational use only.** Not intended for diagnosis, prevention, prediction,
 > prognosis or treatment; not a medical device, not CE-marked. Confirm any result in a clinical

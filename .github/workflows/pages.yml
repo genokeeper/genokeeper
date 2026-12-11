@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 10
     steps:
       # Only the site's own files (the share image, llms.txt, the sitemap) and the pin are
-      # wanted from the repository.
+      # wanted from the repository. Every file in docs/demo/site/ is published as it is.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

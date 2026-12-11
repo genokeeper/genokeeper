@@ -14,9 +14,10 @@
 Genokeeper analyses your own whole-genome sequencing (WGS) data on your own Mac. It takes the
 raw FASTQ reads of a 30x WGS run, aligns them to GRCh38 and calls the variants with DeepVariant,
 then reports ClinVar findings, carrier status, drug response (pharmacogenomics), polygenic
-scores, haplogroups, repeat expansions and copy-number changes. It grades every genotype call
-with an error rate measured on public reference samples
-([Genome in a Bottle](https://doi.org/10.1038/sdata.2016.25)'s HG002, HG003 and HG004). When
+scores, haplogroups, repeat expansions and copy-number changes. It grades each genotype call
+with the error rate of its kind of call, measured on public reference samples
+([Genome in a Bottle](https://doi.org/10.1038/sdata.2016.25)'s HG002, HG003 and HG004); a kind
+it could not measure is withheld, not graded. When
 you run `genokeeper refresh`, it fetches the newest releases of ClinVar, ClinGen, GenCC, CPIC,
 ClinPGx and the GWAS Catalog and grades your calls on them again. An optional daily check tells you
 when a newer release is out. It never runs the refresh for you.
@@ -507,8 +508,8 @@ accuracy, and no group listed there endorses its output.
 ## How Genokeeper compares
 
 - **Your sequencing company's report.** The company makes it with its own pipeline.
-  Genokeeper calls the same raw reads on your machine, shows on each call how likely it is
-  wrong, and grades the calls again whenever you run `genokeeper refresh`. For a result you
+  Genokeeper calls the same raw reads on your machine, shows on each measured call how likely it
+  is wrong, and grades the calls again whenever you run `genokeeper refresh`. For a result you
   will act on, neither replaces a clinical laboratory.
 - **Report sites you upload a raw-data file to.** They read a file you send to their servers.
   Genokeeper starts from the FASTQ, and its pipeline uploads none of your data
@@ -579,9 +580,9 @@ identity.
 ### Can I ask an AI assistant about my results?
 
 Yes, if you choose to: the `genome-ask` skill answers questions in your own Claude Code session
-from `genokeeper query`, with each claim's genotype reliability and strength of evidence. It sends
+from the findings store, with each claim's genotype reliability and strength of evidence. It sends
 the answers it reads to Anthropic. Nothing in Genokeeper needs a language model
-([Without a language model](#privacy-and-network)).
+([Privacy and network](#privacy-and-network)).
 
 ### Was it written with AI, and how is it checked?
 
@@ -593,10 +594,10 @@ rates are measured, not assumed.
 
 ### Is it free, and why AGPL?
 
-Yes, for non-commercial use. The code is AGPL-3.0-or-later: anyone may use, change and share it, and whoever shares a changed
-version or offers it over a network must publish its source. Six components the bootstrap
-fetches are non-commercial only, so the pipeline as a whole is for non-commercial use
-([Licence](#licence)).
+Yes, for non-commercial use. The code is AGPL-3.0-or-later: anyone may use, change and share it,
+and whoever shares a changed version or offers it over a network must publish its source. Six
+components the bootstrap fetches are non-commercial only, so the pipeline as a whole is for
+non-commercial use ([Licence](#licence)).
 
 ### Who maintains it, and how often is it updated?
 

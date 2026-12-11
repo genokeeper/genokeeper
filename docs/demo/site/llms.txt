@@ -1,8 +1,9 @@
 # Genokeeper
 
 > Genokeeper analyses your own whole-genome sequencing (WGS) data on your own Mac: it aligns the
-> raw FASTQ reads of a 30x run to GRCh38, calls the variants with DeepVariant and grades every
-> genotype call with an error rate measured on Genome in a Bottle's HG002, HG003 and HG004.
+> raw FASTQ reads of a 30x run to GRCh38, calls the variants with DeepVariant and grades each
+> genotype call with the error rate of its kind of call, measured on Genome in a Bottle's HG002,
+> HG003 and HG004; a kind it could not measure is withheld, not graded.
 > Research and educational use only; not a medical device.
 
 This site is Genokeeper's output for HG002, a public reference genome. The documentation is in

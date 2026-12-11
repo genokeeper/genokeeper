@@ -44,7 +44,9 @@ jobs:
           ' CHANGELOG.md > notes.md || { echo "CHANGELOG.md has no released section for $version"; exit 1; }
           [ -s notes.md ] || { echo "CHANGELOG.md's section for $version is empty"; exit 1; }
           # The notes open as the README does: its intended-use line and its definition, the
-          # lines between the two `release-notes` markers.
+          # lines between the two `release-notes` markers. Links in that block must be absolute:
+          # the release page and Zenodo resolve no path of the repository.
+          grep -qx '<!-- release-notes:end -->' README.md || { echo "README.md has no release-notes end marker"; exit 1; }
           awk '/^<!-- release-notes:end -->$/ { exit } on { print } /^<!-- release-notes:start -->$/ { on = 1 }' \
             README.md > opening.md
           [ -s opening.md ] || { echo "README.md has no release-notes block"; exit 1; }

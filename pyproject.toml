@@ -1,7 +1,7 @@
 [project]
 name = "genokeeper"
 version = "0.2.1"
-description = "Personal whole-genome sequencing (WGS) analysis on your own Mac, each genotype graded by a measured error rate. Research use only."
+description = "Personal whole-genome sequencing (WGS) analysis on your own Mac, genotypes graded by error rates measured on Genome in a Bottle. Research use only."
 readme = "docs/pypi.md"
 authors = [{ name = "Nezhinskiy" }]
 requires-python = ">=3.14"
