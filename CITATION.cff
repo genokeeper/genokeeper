@@ -1,18 +1,32 @@
 cff-version: 1.2.0
 message: "If you use Genokeeper, please cite it as below."
-title: "Genokeeper: a local, privacy-first analyser of your own whole genome"
+title: "Genokeeper: personal whole-genome sequencing (WGS) analysis on your own Mac, from FASTQ to graded variant calls"
 type: software
 authors:
   - alias: Nezhinskiy
 repository-code: "https://github.com/genokeeper/genokeeper"
+url: "https://genokeeper.github.io/genokeeper/"
 # The concept DOI: it resolves to the newest version Zenodo archived.
 doi: 10.5281/zenodo.24134245
 license: AGPL-3.0-or-later
-version: 0.2.1
-date-released: 2026-11-14
+version: 0.3.0
+date-released: 2026-12-11
 keywords:
   - whole-genome sequencing
+  - WGS
   - personal genomics
+  - genome analysis
+  - FASTQ
   - variant calling
+  - DeepVariant
+  - GRCh38
+  - ClinVar
+  - gnomAD
+  - Genome in a Bottle
+  - GIAB
   - pharmacogenomics
-  - privacy
+  - polygenic risk score
+  - carrier status
+  - haplogroup
+  - privacy-first
+  - bioinformatics

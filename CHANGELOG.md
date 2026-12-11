@@ -3,14 +3,19 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
-## [Unreleased]
+## [0.3.0] — 2026-12-11
 
 - Every dashboard page states its intended use above its heading, in its language: research and
   educational use only, not for diagnosis, prevention, prediction, prognosis or treatment, not
   a medical device, not CE-marked, and any result to be confirmed in a clinical laboratory.
 - The demo's overview page says in its title and description what Genokeeper is, and the demo
   site serves `llms.txt` and `sitemap.xml`. Release notes open with the README's intended-use
-  line and definition, and the README's FAQ gives each question its own heading.
+  line and definition, and the README's FAQ gives each question its own heading. Zenodo's record
+  carries the intended-use statement and the definition, and it and the citation file share a
+  title and search keywords.
+- The public HG002 demo is rebuilt with 0.3.0 (`hg002-0.3.0`), its results unchanged: the demo
+  site's overview page carries the new title and description, and its dashboard the
+  intended-use line.
 
 ## [0.2.1] — 2026-11-14
 
