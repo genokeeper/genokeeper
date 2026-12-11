@@ -1,0 +1,24 @@
+# Genokeeper
+
+> Genokeeper analyses your own whole-genome sequencing (WGS) data on your own Mac: it aligns the
+> raw FASTQ reads of a 30x run to GRCh38, calls the variants with DeepVariant and grades every
+> genotype call with an error rate measured on Genome in a Bottle's HG002, HG003 and HG004.
+> Research and educational use only; not a medical device.
+
+This site is Genokeeper's output for HG002, a public reference genome. The documentation is in
+the repository, as Markdown.
+
+## Documentation
+
+- [README](https://raw.githubusercontent.com/genokeeper/genokeeper/main/README.md): what it does, requirements, quick start, privacy and every network connection, FAQ
+- [Operations](https://raw.githubusercontent.com/genokeeper/genokeeper/main/docs/operations.md): freeing disk, uninstall, troubleshooting
+- [Reference](https://raw.githubusercontent.com/genokeeper/genokeeper/main/docs/reference.md): each tool, each calibration measurement, how a run and a refresh behave
+- [Built on](https://raw.githubusercontent.com/genokeeper/genokeeper/main/docs/built-on.md): the tools, truth sets and knowledge sources, with their papers
+- [CHANGELOG](https://raw.githubusercontent.com/genokeeper/genokeeper/main/CHANGELOG.md): each release
+
+## The HG002 demo
+
+- [Overview](https://genokeeper.github.io/genokeeper/): the counts, an opened result, what a newer ClinVar changed
+- [Dashboard](https://genokeeper.github.io/genokeeper/dashboard.html): every result with its genotype reliability and strength of evidence
+- [Calibration](https://genokeeper.github.io/genokeeper/calibration.html): each calibration table and the samples it was measured on
+- [Sources](https://genokeeper.github.io/genokeeper/sources.html): the tools and knowledge sources the run used

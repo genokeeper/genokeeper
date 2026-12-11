@@ -30,7 +30,7 @@ the user guide; read it first. A "stage" or a "slice" below is a step of the bui
    of 50 bp or more, the paralog loci, GBA1 and Lp(a); **3e** thirteen more repeat loci,
    RFC1 and CFTR's poly-T/TG, with 22 loci stated as not covered;
    inversions and translocations are not covered.
-4. **The monthly knowledge-base refresh** and its change feed.
+4. **The knowledge-base refresh** and its change feed.
 
 ## Building the store
 

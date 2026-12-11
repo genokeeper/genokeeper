@@ -714,8 +714,8 @@ def _landing(
         " thresholds."
     )
     description = (
-        f"{loosest:,} results for GIAB's HG002, {default:,} at the default"
-        " thresholds, each graded by a measured error rate and the strength of its evidence."
+        "Genokeeper analyses your own whole-genome sequencing data on your Mac. On GIAB's"
+        f" HG002: {loosest:,} results, {default:,} at the default thresholds."
     )
     version = genokeeper.__version__
     return _fill(

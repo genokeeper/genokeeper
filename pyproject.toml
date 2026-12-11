@@ -1,7 +1,7 @@
 [project]
 name = "genokeeper"
 version = "0.2.1"
-description = "Local analyser for your own whole-genome data: findings with two confidences."
+description = "Personal whole-genome sequencing (WGS) analysis on your own Mac, each genotype graded by a measured error rate. Research use only."
 readme = "docs/pypi.md"
 authors = [{ name = "Nezhinskiy" }]
 requires-python = ">=3.14"
@@ -10,10 +10,17 @@ license-files = ["LICENSE", "NOTICE"]
 keywords = [
     "genomics",
     "whole-genome-sequencing",
+    "wgs",
     "personal-genomics",
+    "fastq",
     "variant-calling",
-    "pharmacogenomics",
+    "deepvariant",
     "clinvar",
+    "carrier-status",
+    "pharmacogenomics",
+    "polygenic-risk-score",
+    "haplogroup",
+    "genome-in-a-bottle",
     "privacy",
 ]
 classifiers = [
@@ -23,6 +30,7 @@ classifiers = [
     "Operating System :: MacOS",
     "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Topic :: Scientific/Engineering :: Medical Science Apps.",
 ]
 dependencies = [
     "duckdb==1.5.*",

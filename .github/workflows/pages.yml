@@ -22,7 +22,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      # Only the share image and the pin are wanted from the repository.
+      # Only the site's own files (the share image, llms.txt, the sitemap) and the pin are
+      # wanted from the repository.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -59,7 +60,10 @@ jobs:
           sys.exit(bad)
           '
           rm site/manifest.json
-          cp docs/demo/site/social.png site/social.png
+          for f in docs/demo/site/*; do
+            [ ! -e "site/$(basename "$f")" ] || { echo "$f would replace a page of the release"; exit 1; }
+            cp "$f" site/
+          done
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site

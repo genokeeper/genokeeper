@@ -8,6 +8,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - Every dashboard page states its intended use above its heading, in its language: research and
   educational use only, not for diagnosis, prevention, prediction, prognosis or treatment, not
   a medical device, not CE-marked, and any result to be confirmed in a clinical laboratory.
+- The demo's overview page says in its title and description what Genokeeper is, and the demo
+  site serves `llms.txt` and `sitemap.xml`. Release notes open with the README's intended-use
+  line and definition, and the README's FAQ gives each question its own heading.
 
 ## [0.2.1] — 2026-11-14
 

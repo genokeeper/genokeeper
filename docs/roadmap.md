@@ -32,7 +32,7 @@ short-read caller was found for HBA1/HBA2, CYP21A2 or the F8 inversions; they st
 covered.
 
 Delivered before stage 3: the findings track (stages 1 and 2, slices 1a–1e) and stage 4, the
-monthly knowledge-base refresh and change feed.
+knowledge-base refresh and change feed.
 
 <!-- Everything from the next heading to the end-of-trail comment is rewritten by `stayfixed docs
      trail`, the paragraph under it included: stayfixed writes that paragraph, line breaks and

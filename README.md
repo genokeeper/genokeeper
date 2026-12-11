@@ -4,18 +4,23 @@
 [![Licence: AGPL v3](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue.svg)](LICENSE)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16523/badge)](https://www.bestpractices.dev/projects/16523)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24134245.svg)](https://doi.org/10.5281/zenodo.24134245)
+[![runs on: macOS (Apple silicon)](https://img.shields.io/badge/runs%20on-macOS%20(Apple%20silicon)-lightgrey.svg)](#what-hardware-time-and-disk-space-does-it-need)
 
+<!-- release-notes:start -->
 > **Research and educational use only.** Not intended for diagnosis, prevention, prediction,
 > prognosis or treatment; not a medical device, not CE-marked. Confirm any result in a clinical
 > laboratory.
 
-A local analyser for your own whole-genome sequencing data. It takes the raw paired reads of a
-30x WGS run, aligns them to GRCh38 and calls them on your own machine. It grades every genotype
-call with an error rate measured on public reference samples
+Genokeeper analyses your own whole-genome sequencing (WGS) data on your own Mac. It takes the
+raw FASTQ reads of a 30x WGS run, aligns them to GRCh38 and calls the variants with DeepVariant,
+then reports ClinVar findings, carrier status, drug response (pharmacogenomics), polygenic
+scores, haplogroups, repeat expansions and copy-number changes. It grades every genotype call
+with an error rate measured on public reference samples
 ([Genome in a Bottle](https://doi.org/10.1038/sdata.2016.25)'s HG002, HG003 and HG004). When
 you run `genokeeper refresh`, it fetches the newest releases of ClinVar, ClinGen, GenCC, CPIC,
 ClinPGx and the GWAS Catalog and grades your calls on them again. An optional daily check tells you
 when a newer release is out. It never runs the refresh for you.
+<!-- release-notes:end -->
 
 **Status:** alpha (0.2.x), one maintainer, tested only on Apple-silicon Macs; until 1.0 a minor
 version may change commands and outputs ([CHANGELOG](CHANGELOG.md)). **Use:** the code is
@@ -499,48 +504,105 @@ The tools, truth sets and knowledge sources Genokeeper runs, each with its paper
 [docs/built-on.md](docs/built-on.md). The papers describe the tools, not Genokeeper's own
 accuracy, and no group listed there endorses its output.
 
+## How Genokeeper compares
+
+- **Your sequencing company's report.** The company makes it with its own pipeline.
+  Genokeeper calls the same raw reads on your machine, shows on each call how likely it is
+  wrong, and grades the calls again whenever you run `genokeeper refresh`. For a result you
+  will act on, neither replaces a clinical laboratory.
+- **Report sites you upload a raw-data file to.** They read a file you send to their servers.
+  Genokeeper starts from the FASTQ, and its pipeline uploads none of your data
+  ([Privacy and network](#privacy-and-network)).
+- **Open-source tools that start from a VCF**, such as OpenCRAVAT or PharmCAT on its own. They
+  annotate calls that some other pipeline made. Genokeeper makes the calls itself and measures
+  their error rate; PharmCAT is one of the tools it runs. If your reads are not from a DNBSEQ-T7,
+  or you only have a VCF, those tools fit better: Genokeeper refuses other sequencers' reads.
+- **General pipelines**, such as nf-core/sarek. They take many sequencers and run on clusters
+  and clouds. Genokeeper is one fixed pipeline for one person's genome on one Mac, with the
+  grading, the findings store, the dashboard and the refresh built in.
+
 ## FAQ
 
-**Is this medical advice?** No. It is for research and educational use only, not a medical
-device, and any result should be confirmed in a clinical laboratory.
+### Is this medical advice or a diagnostic test?
 
-**How accurate is it?** Genotypes carry an error rate measured on GIAB's HG002, HG003 and HG004,
-by kind of call; a kind that could not be measured is withheld, not graded. Polygenic scores,
-GWAS associations and VEP predictions carry none of their own. The demo's
+No. It is for research and educational use only, not a medical device, and any result should be
+confirmed in a clinical laboratory.
+
+### How accurate are the results?
+
+Each genotype carries an error rate measured on GIAB's HG002, HG003 and HG004, by kind of call;
+a kind that could not be measured is withheld, not graded. Polygenic scores, GWAS associations
+and VEP predictions carry none of their own. The demo's
 [calibration page](https://genokeeper.github.io/genokeeper/calibration.html) shows every table
 and the samples behind it. The demo is HG002, itself a calibration sample: its rows marked "same
 sample" are shown on the data they were measured on, and HG002 may be in DeepVariant's training
 data.
 
-**What leaves my machine?** Requests for public files, version requests, and finding data only
-when you use `genokeeper explain` or the `genome-ask` skill. Your reads, genotypes and findings
-are never uploaded otherwise. [Privacy and network](#privacy-and-network) lists every connection.
+### Does my genome data leave my computer?
 
-**What hardware, time and disk does it need?** An Apple-silicon Mac with 48 GB of memory or more,
-about 1.5 TB of downloads, 1 TB of free disk at the peak, and several days before the first
-graded result. Other platforms are
-[#48](https://github.com/genokeeper/genokeeper/issues/48); a lower memory need is
+Not unless you ask. What goes out is requests for public files, version requests, and finding
+data only when you use `genokeeper explain` or the `genome-ask` skill. Your reads, genotypes and
+findings are never uploaded otherwise. [Privacy and network](#privacy-and-network) lists every
+connection.
+
+### Can I try it without sequencing my genome?
+
+Yes. `uvx genokeeper demo` downloads the published HG002 demo and writes its dashboard on macOS
+or Linux, and the same results are online at
+[genokeeper.github.io/genokeeper](https://genokeeper.github.io/genokeeper/).
+
+### What hardware, time and disk space does it need?
+
+An Apple-silicon Mac with 48 GB of memory or more, about 1.5 TB of downloads, 1 TB of free disk
+at the peak, and several days before the first graded result. A lower memory need is
 [#50](https://github.com/genokeeper/genokeeper/issues/50).
 
-**Can it read a genotyping-array file (23andMe format)?** Not as input: it needs the paired FASTQ
-of a whole-genome run from a DNBSEQ-T7. A 23andMe-format file beside the FASTQ is used only to
-check the sample's identity.
+### Does it run on Linux or Windows?
 
-**Was it written with AI, and how is it checked?** Coding agents work in this repository under
-[AGENTS.md](AGENTS.md). A change passes the same checks whoever wrote it: on a pull request that
-changes code, CI runs basedpyright, ruff and the test suite; the genome-data guard runs on every
-push and pull request; and [CODEOWNERS](.github/CODEOWNERS) names the maintainer as the reviewer
-of every file. The error rates are measured, not assumed.
+Not yet. Apple-silicon macOS is the only platform tested so far; Linux, Intel Macs and WSL2 are
+tracked in [#48](https://github.com/genokeeper/genokeeper/issues/48). The HG002 demo already
+runs on macOS or Linux.
 
-**Why AGPL, and is it free to use?** The code is AGPL-3.0-or-later: anyone may use, change and
-share it, and whoever shares a changed version or offers it over a network must publish its
-source. Six components the bootstrap fetches are non-commercial only, so the pipeline as a whole
-is for non-commercial use ([Licence](#licence)).
+### Which sequencing data does it take?
 
-**Who maintains it, and how often is it updated?** One maintainer.
-[CHANGELOG](CHANGELOG.md) lists each release. The knowledge bases do not wait for a release:
-`genokeeper refresh` fetches their newest files whenever you run it, and the optional daily
-check tells you when one is out.
+One pair of FASTQ files from an original DNBSEQ-T7 run of about 30x, as tellmeGen delivers it,
+for example. Reads from another sequencer, Illumina included, are refused with the reason,
+because the variant caller's model and every calibration sample are T7's. BAM, CRAM and VCF
+input are not supported yet.
+
+### Can I analyse my 23andMe or other raw DNA file with it?
+
+No. A genotyping-array file (23andMe format) is not input: Genokeeper needs the paired FASTQ of a
+whole-genome run. A 23andMe-format file beside the FASTQ is used only to check the sample's
+identity.
+
+### Can I ask an AI assistant about my results?
+
+Yes, if you choose to: the `genome-ask` skill answers questions in your own Claude Code session
+from `genokeeper query`, with each claim's genotype reliability and strength of evidence. It sends
+the answers it reads to Anthropic. Nothing in Genokeeper needs a language model
+([Without a language model](#privacy-and-network)).
+
+### Was it written with AI, and how is it checked?
+
+Coding agents work in this repository under [AGENTS.md](AGENTS.md). A change passes the same
+checks whoever wrote it: on a pull request that changes code, CI runs basedpyright, ruff and the
+test suite; the genome-data guard runs on every push and pull request; and
+[CODEOWNERS](.github/CODEOWNERS) names the maintainer as the reviewer of every file. The error
+rates are measured, not assumed.
+
+### Is it free, and why AGPL?
+
+Yes, for non-commercial use. The code is AGPL-3.0-or-later: anyone may use, change and share it, and whoever shares a changed
+version or offers it over a network must publish its source. Six components the bootstrap
+fetches are non-commercial only, so the pipeline as a whole is for non-commercial use
+([Licence](#licence)).
+
+### Who maintains it, and how often is it updated?
+
+One maintainer. [CHANGELOG](CHANGELOG.md) lists each release. The knowledge bases do not wait
+for a release: `genokeeper refresh` fetches their newest files whenever you run it, and the
+optional daily check tells you when one is out.
 
 ## Contributing
 

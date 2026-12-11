@@ -1,8 +1,8 @@
 # genokeeper
 
-A local, self-updating analyser for a person's own WGS 30x data (DNBSEQ-T7 FASTQ, re-aligned
+A local analyser for a person's own WGS 30x data (DNBSEQ-T7 FASTQ, re-aligned
 to GRCh38 here): open-source tools run on the user's Mac, a findings store keeps one
-snapshot per run, and a monthly refresh reports what changed. Personal genome data never
+snapshot per run, and a refresh the user runs reports what changed. Personal genome data never
 enters git and never leaves the machine unasked (`scripts/check_no_genome_data.sh`).
 
 Keep this file within its budgets — at most 300 lines and 3,000 words, and the status section
