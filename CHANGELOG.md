@@ -10,7 +10,8 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   a medical device, not CE-marked, and any result to be confirmed in a clinical laboratory.
 - The demo's overview page says in its title and description what Genokeeper is, and the demo
   site serves `llms.txt` and `sitemap.xml`. Release notes open with the README's intended-use
-  line and definition, and the README's FAQ gives each question its own heading.
+  line and definition, and the README's FAQ gives each question its own heading. Zenodo's record
+  and the citation file carry the same definition, the intended-use statement and search keywords.
 
 ## [0.2.1] — 2026-11-14
 

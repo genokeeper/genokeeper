@@ -1,14 +1,53 @@
 {
-  "title": "Genokeeper: a local, privacy-first analyser of your own whole genome",
+  "title": "Genokeeper: personal whole-genome sequencing (WGS) analysis on your own Mac, from FASTQ to graded variant calls",
   "upload_type": "software",
-  "description": "A local analyser for a person's own whole-genome sequencing data: it aligns and calls 30x WGS reads to GRCh38 on the user's Mac, grades every finding with an error rate measured on public GIAB reference samples, and grades the calls again on new ClinVar, ClinGen, CPIC and other releases. Not medical advice, not a medical device.",
-  "creators": [{ "name": "Nezhinskiy" }],
+  "description": "<p><strong>Research and educational use only.</strong> Not intended for diagnosis, prevention, prediction, prognosis or treatment; not a medical device, not CE-marked. Confirm any result in a clinical laboratory.</p><p>Genokeeper analyses your own whole-genome sequencing (WGS) data on your own Mac. It takes the raw FASTQ reads of a 30x WGS run, aligns them to GRCh38 and calls the variants with DeepVariant, then reports ClinVar findings, carrier status, drug response (pharmacogenomics), polygenic scores, haplogroups, repeat expansions and copy-number changes. It grades each genotype call with the error rate of its kind of call, measured on public reference samples (<a href=\"https://doi.org/10.1038/sdata.2016.25\">Genome in a Bottle</a>'s HG002, HG003 and HG004); a kind it could not measure is withheld, not graded. When you run <code>genokeeper refresh</code>, it fetches the newest releases of ClinVar, ClinGen, GenCC, CPIC, ClinPGx and the GWAS Catalog and grades your calls on them again. An optional daily check tells you when a newer release is out. It never runs the refresh for you.</p><p>Documentation: <a href=\"https://github.com/genokeeper/genokeeper#readme\">the README</a>. The pipeline's output on HG002: <a href=\"https://genokeeper.github.io/genokeeper/\">the demo</a>.</p>",
+  "creators": [
+    {
+      "name": "Nezhinskiy"
+    }
+  ],
   "license": "AGPL-3.0-or-later",
   "keywords": [
     "whole-genome sequencing",
+    "WGS",
     "personal genomics",
+    "genome analysis",
+    "FASTQ",
     "variant calling",
+    "DeepVariant",
+    "GRCh38",
+    "ClinVar",
+    "gnomAD",
+    "Genome in a Bottle",
+    "GIAB",
     "pharmacogenomics",
-    "privacy"
+    "polygenic risk score",
+    "carrier status",
+    "haplogroup",
+    "privacy-first",
+    "bioinformatics"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/genokeeper/genokeeper",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/genokeeper/genokeeper#readme",
+      "relation": "isDocumentedBy",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://genokeeper.github.io/genokeeper/",
+      "relation": "isDocumentedBy",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://pypi.org/project/genokeeper/",
+      "relation": "isVariantFormOf",
+      "scheme": "url"
+    }
   ]
 }
