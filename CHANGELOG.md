@@ -11,7 +11,8 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - The demo's overview page says in its title and description what Genokeeper is, and the demo
   site serves `llms.txt` and `sitemap.xml`. Release notes open with the README's intended-use
   line and definition, and the README's FAQ gives each question its own heading. Zenodo's record
-  and the citation file carry the same definition, the intended-use statement and search keywords.
+  carries the intended-use statement and the definition, and it and the citation file share a
+  title and search keywords.
 
 ## [0.2.1] — 2026-11-14
 
