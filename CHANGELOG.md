@@ -3,7 +3,7 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
-## [Unreleased]
+## [0.3.0] — 2026-12-11
 
 - Every dashboard page states its intended use above its heading, in its language: research and
   educational use only, not for diagnosis, prevention, prediction, prognosis or treatment, not
