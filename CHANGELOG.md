@@ -3,6 +3,12 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
+## [0.3.1] — 2026-12-17
+
+- The PyPI page carries the repository's description, more search keywords (bioinformatics,
+  GRCh38, DNBSEQ, GIAB) and classifiers for end users and for Python 3 only, so PyPI's
+  classifier filters find the package. No command or output changes.
+
 ## [0.3.0] — 2026-12-11
 
 - Every dashboard page states its intended use above its heading, in its language: research and
