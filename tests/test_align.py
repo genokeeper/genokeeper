@@ -63,6 +63,40 @@ def test_reads_from_two_flowcell_kinds_refused(tmp_path: Path) -> None:
         check_platform(mixed)
 
 
+def _renamed(fastq: Path, tmp_path: Path, name: str) -> Path:
+    """`fastq` with every read named `name` and its record number, qualities kept."""
+    lines = gzip.decompress(fastq.read_bytes()).decode().splitlines()
+    for i in range(0, len(lines), 4):
+        lines[i] = "@" + name.format(n=i // 4 + 1)
+    out = tmp_path / "renamed.fq"
+    out.write_text("\n".join(lines) + "\n")
+    return out
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # A HiSeq X instrument ID starts with E, and its binned qualities still clear the
+        # level test: it passed as a T7 before the name's shape was checked (invented reads).
+        "E00123:8:HABCDCCXY:1:1101:{n}:1000 1:N:0:ACGTACGT",
+        "SRR1234567.{n} E00123:8:HABCDCCXY:1:1101:{n}:1000 length=150",
+    ],
+)
+def test_illumina_names_with_an_e_instrument_refused(tmp_path: Path, name: str) -> None:
+    fasta = write_reference(tmp_path / "ref.fa")
+    fq1, _ = write_fastq_pair(tmp_path, fasta, qualities="#-7<AFJ")
+    with pytest.raises(PlatformRefused, match="Illumina"):
+        check_platform(_renamed(fq1, tmp_path, name))
+
+
+def test_e_prefix_without_the_dnbseq_shape_refused(tmp_path: Path) -> None:
+    # An E and digits alone is not a T7 name: lane, column and row must follow.
+    fasta = write_reference(tmp_path / "ref.fa")
+    fq1, _ = write_fastq_pair(tmp_path, fasta)
+    with pytest.raises(PlatformRefused, match="not a DNBSEQ read name"):
+        check_platform(_renamed(fq1, tmp_path, "E100000001.{n}/1"))
+
+
 def _archived(fastq: Path, tmp_path: Path, original: bool) -> Path:
     """`fastq` as ENA serves a run: each name replaced by the run accession and a counter,
     with the instrument's name kept as the second field when `original`."""
