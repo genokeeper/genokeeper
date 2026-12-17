@@ -64,6 +64,36 @@ def _records(fastq: Path) -> Iterator[tuple[str, str]]:
             yield name.rstrip("\n"), f.readline().rstrip("\n")
 
 
+def _refuse_non_fastq(fastq: Path) -> None:
+    """Refuse (`PlatformRefused`), by its first bytes alone, a file that is not FASTQ,
+    naming what it is: a BAM (BGZF whose decompressed data starts with `BAM\\1`), a CRAM
+    (`CRAM`), a VCF, plain or gzipped (first line `##fileformat=VCF`), or anything whose
+    first byte, after gzip, is not FASTQ's `@`. An empty file is left to the caller's
+    no-reads refusal. The formats are named, never parsed."""
+    with fastq.open("rb") as raw:
+        head = raw.read(64)
+    if head.startswith(b"\x1f\x8b"):
+        try:
+            with gzip.open(fastq, "rb") as f:
+                head = f.read(64)
+        except OSError, EOFError:
+            head = b"\x00"  # unreadable as gzip, so not the FASTQ it claims to be
+    if not head or head.startswith(b"@"):
+        return
+    if head.startswith(b"BAM\x01"):
+        found = "a BAM file"
+    elif head.startswith(b"CRAM"):
+        found = "a CRAM file"
+    elif head.startswith(b"##fileformat=VCF"):
+        found = "a VCF file"
+    else:
+        found = "not FASTQ"
+    raise PlatformRefused(
+        f"{fastq}: {found}; genokeeper run takes paired FASTQ from a DNBSEQ-T7"
+        " (BAM and CRAM: #73, VCF: #74, Illumina: #75)"
+    )
+
+
 def check_platform(
     fastq1: Path, *, reads: int = 100_000, names: bool = True
 ) -> Platform:
@@ -77,6 +107,7 @@ def check_platform(
     written back from a calibration CRAM carries ENA's accession alone (bwa kept the
     name's first word), and its reads passed the full gate when that CRAM was aligned. The
     quality test runs as before."""
+    _refuse_non_fastq(fastq1)
     flowcells: set[str] = set()  # the DNBSEQ names' flowcell prefixes
     others: set[str] = (
         set()
