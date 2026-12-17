@@ -3,9 +3,11 @@ coordinate-sorted, duplicate-marked CRAM on the GRCh38 no-alt FASTA.
 
 The platform gate stops reads the T7 checkpoint was not trained on: a DNBSEQ-G400 run
 (flowcell `V...`) or a DNBSEQ-T7+ run (flowcell `ML...`, base qualities binned to four
-levels). Its anchor comes from the FASTQ itself, the flowcell ID the sequencer writes into
-every read name and the quality characters of every base, which a mislabelled delivery or a
-file mix-up cannot move because no one downstream of the instrument rewrites them. A
+levels), and any read whose name is not in DNBSEQ's shape (flowcell, lane, column, row),
+Illumina's among them: a HiSeq X instrument ID also starts with E. Its anchor comes from the
+FASTQ itself, the flowcell ID the sequencer writes into every read name and the quality
+characters of every base, which a mislabelled delivery or a file mix-up cannot move because
+no one downstream of the instrument rewrites them. A
 sequence archive (SRA, ENA, DDBJ) puts its run accession first and keeps the instrument's
 name as the second field; the gate reads that one.
 """
@@ -28,6 +30,11 @@ T7_FLOWCELL = "E"
 # T7+ bins base qualities to four levels; an unbinned T7 run writes dozens.
 MIN_QUALITY_LEVELS = 5
 _FLOWCELL = re.compile(r"^@([A-Z]+)\d")
+# A DNBSEQ read name: flowcell, then L<lane>C<column>R<row> and the read number.
+_DNBSEQ = re.compile(r"^@([A-Z]+)\d+L\d+C\d+R\d+")
+# Illumina's: instrument:run:flowcell:lane:tile:x:y.
+_ILLUMINA = re.compile(r"^@[^\s:]+(?::[^\s:]+){6}(?:\s|$)")
+ILLUMINA = "Illumina"
 _ARCHIVED = re.compile(r"^@[SED]RR\d+\.\d+\s+(?=[A-Z]+\d)")
 _KNOWN = {"E": "DNBSEQ-T7", "V": "DNBSEQ-G400", "ML": "DNBSEQ-T7+"}
 
@@ -72,8 +79,15 @@ def check_platform(
     qualities: set[str] = set()
     seen = 0
     for name, quality in _records(fastq1):
-        match = _FLOWCELL.match(_ARCHIVED.sub("@", name, count=1))
-        prefixes.add(match.group(1) if match else "?")
+        name = _ARCHIVED.sub("@", name, count=1)
+        if match := _DNBSEQ.match(name):
+            prefixes.add(match.group(1))
+        elif _ILLUMINA.match(name):
+            prefixes.add(ILLUMINA)
+        else:
+            # Not a DNBSEQ name: the letters only say what was seen, they never pass.
+            match = _FLOWCELL.match(name)
+            prefixes.add(f"{match.group(1) if match else '?'}, not a DNBSEQ read name")
         qualities.update(quality)
         seen += 1
         if seen == reads:
@@ -88,6 +102,11 @@ def check_platform(
             " FASTQ comes from one kind of flowcell"
         )
     prefix = prefixes.pop()
+    if prefix == ILLUMINA:
+        raise PlatformRefused(
+            f"{fastq1}: Illumina read names (instrument:run:flowcell:lane:tile:x:y); the"
+            f" T7 checkpoint and every calibration table are the original DNBSEQ-T7's"
+        )
     if prefix != T7_FLOWCELL:
         kind = _KNOWN.get(prefix, "an unknown platform")
         raise PlatformRefused(

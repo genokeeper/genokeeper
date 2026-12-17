@@ -7,7 +7,11 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 - The PyPI page carries the repository's description, more search keywords (bioinformatics,
   GRCh38, DNBSEQ, GIAB) and classifiers for end users and for Python 3 only, so PyPI's
-  classifier filters find the package. No command or output changes.
+  classifier filters find the package.
+- `genokeeper run` refuses reads whose names are not in DNBSEQ's shape (flowcell, lane, column,
+  row), and names Illumina reads as such. A HiSeq X run, whose instrument ID also starts with
+  E, passed the platform gate as a DNBSEQ-T7 and would have been called with the T7 model and
+  graded with T7 error rates.
 
 ## [0.3.0] — 2026-12-11
 
