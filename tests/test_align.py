@@ -80,20 +80,56 @@ def _renamed(fastq: Path, tmp_path: Path, name: str) -> Path:
         # level test: it passed as a T7 before the name's shape was checked (invented reads).
         "E00123:8:HABCDCCXY:1:1101:{n}:1000 1:N:0:ACGTACGT",
         "SRR1234567.{n} E00123:8:HABCDCCXY:1:1101:{n}:1000 length=150",
+        # An eighth field holds a UMI.
+        "E00123:8:HABCDCCXY:1:1101:{n}:1000:ACGTACGT 1:N:0:ACGTACGT",
     ],
 )
 def test_illumina_names_with_an_e_instrument_refused(tmp_path: Path, name: str) -> None:
     fasta = write_reference(tmp_path / "ref.fa")
     fq1, _ = write_fastq_pair(tmp_path, fasta, qualities="#-7<AFJ")
-    with pytest.raises(PlatformRefused, match="Illumina"):
+    with pytest.raises(PlatformRefused, match="Illumina read names") as refused:
         check_platform(_renamed(fq1, tmp_path, name))
+    assert "flowcell prefix" not in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "E100000001L1C001R{n:07d}/1",
+        "E100000001L01C001R{n:07d}/1",
+        "E100000001L1C001R{n:07d} 1:N:0",
+        "E100000001L1C001R{n:07d}\t1:N:0",
+        "E100000001L1C001R{n:07d}#ACGTACGT/1",
+        "E100000001L1C001R{n:07d}_1",
+        "SRR1234567.{n} E100000001L1C001R{n:07d}/1 length=150",
+        "ERR1234567.{n} E100000001L1C001R{n:07d}/1",
+        "DRR123456.{n} E100000001L1C001R{n:07d}/1",
+    ],
+)
+def test_t7_name_variants_accepted(tmp_path: Path, name: str) -> None:
+    fasta = write_reference(tmp_path / "ref.fa")
+    fq1, _ = write_fastq_pair(tmp_path, fasta)
+    assert check_platform(_renamed(fq1, tmp_path, name)) == Platform(
+        flowcell_prefix="E", quality_levels=40
+    )
+
+
+def test_t7_and_illumina_reads_in_one_file_refused(tmp_path: Path) -> None:
+    fasta = write_reference(tmp_path / "ref.fa")
+    fq1, _ = write_fastq_pair(tmp_path, fasta, pairs=10)
+    lines = gzip.decompress(fq1.read_bytes()).decode().splitlines()
+    lines[0] = "@E00123:8:HABCDCCXY:1:1101:1:1000 1:N:0:ACGTACGT"
+    mixed = tmp_path / "mixed.fq"
+    mixed.write_text("\n".join(lines) + "\n")
+    with pytest.raises(PlatformRefused, match="DNBSEQ flowcell E and Illumina"):
+        check_platform(mixed)
 
 
 def test_e_prefix_without_the_dnbseq_shape_refused(tmp_path: Path) -> None:
     # An E and digits alone is not a T7 name: lane, column and row must follow.
     fasta = write_reference(tmp_path / "ref.fa")
     fq1, _ = write_fastq_pair(tmp_path, fasta)
-    with pytest.raises(PlatformRefused, match="not a DNBSEQ read name"):
+    with pytest.raises(PlatformRefused, match="names starting E are in neither DNBSEQ"):
         check_platform(_renamed(fq1, tmp_path, "E100000001.{n}/1"))
 
 
@@ -119,7 +155,7 @@ def test_archive_accession_reads_the_instruments_name(tmp_path: Path) -> None:
 def test_archive_accession_without_the_instruments_name_refused(tmp_path: Path) -> None:
     fasta = write_reference(tmp_path / "ref.fa")
     fq1, _ = write_fastq_pair(tmp_path, fasta)
-    with pytest.raises(PlatformRefused, match="flowcell prefix SRR"):
+    with pytest.raises(PlatformRefused, match="names starting SRR are in neither"):
         check_platform(_archived(fq1, tmp_path, original=False))
 
 
@@ -133,7 +169,7 @@ def test_names_false_skips_the_flowcell_keeps_the_qualities(tmp_path: Path) -> N
     assert check_platform(archived, names=False) == Platform(
         flowcell_prefix="E", quality_levels=40
     )
-    with pytest.raises(PlatformRefused, match="flowcell prefix SRR"):
+    with pytest.raises(PlatformRefused, match="names starting SRR are in neither"):
         check_platform(archived)
     (tmp_path / "binned").mkdir()
     binned, _ = write_fastq_pair(tmp_path / "binned", fasta, qualities="#+5?")
@@ -148,7 +184,7 @@ def test_run_gate_skips_read_names_only_when_asked(tmp_path: Path) -> None:
     fq1, fq2 = write_fastq_pair(tmp_path, fasta)
     archived = _archived(fq1, tmp_path, original=False)
     assert _platform(archived, fq2, names=False).flowcell_prefix == "E"
-    with pytest.raises(RunRefused, match="flowcell prefix SRR"):
+    with pytest.raises(RunRefused, match="names starting SRR are in neither"):
         _platform(archived, fq2)
     (tmp_path / "binned").mkdir()
     binned, fq2 = write_fastq_pair(tmp_path / "binned", fasta, qualities="#+5?")
@@ -221,7 +257,7 @@ def test_run_refuses_other_reads_before_any_table(tmp_path: Path) -> None:
     paths = Paths(
         repo=tmp_path, raw=tmp_path, reports=tmp_path / "reports", lab=tmp_path / "lab"
     )
-    with pytest.raises(RunRefused, match="flowcell prefix SRR"):
+    with pytest.raises(RunRefused, match="names starting SRR are in neither"):
         run_genome(
             paths,
             fastq1=_archived(fq1, tmp_path, original=False),
@@ -239,4 +275,4 @@ def test_the_run_command_refuses_other_reads_on_an_empty_lab(
     monkeypatch.setenv("GENOKEEPER_HOME", str(tmp_path / "lab"))
     archived = _archived(fq1, tmp_path, original=False)
     assert main(["run", "--fastq1", str(archived), "--fastq2", str(fq2)]) == 2
-    assert "flowcell prefix SRR" in capsys.readouterr().err
+    assert "names starting SRR are in neither" in capsys.readouterr().err

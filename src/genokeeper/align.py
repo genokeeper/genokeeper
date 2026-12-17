@@ -7,9 +7,9 @@ levels), and any read whose name is not in DNBSEQ's shape (flowcell, lane, colum
 Illumina's among them: a HiSeq X instrument ID also starts with E. Its anchor comes from the
 FASTQ itself, the flowcell ID the sequencer writes into every read name and the quality
 characters of every base, which a mislabelled delivery or a file mix-up cannot move because
-no one downstream of the instrument rewrites them. A
-sequence archive (SRA, ENA, DDBJ) puts its run accession first and keeps the instrument's
-name as the second field; the gate reads that one.
+no one downstream of the instrument rewrites them. A sequence archive (SRA, ENA, DDBJ) puts
+its run accession first and keeps the instrument's name as the second field; the gate reads
+that one.
 """
 
 import gzip
@@ -32,8 +32,8 @@ MIN_QUALITY_LEVELS = 5
 _FLOWCELL = re.compile(r"^@([A-Z]+)\d")
 # A DNBSEQ read name: flowcell, then L<lane>C<column>R<row> and the read number.
 _DNBSEQ = re.compile(r"^@([A-Z]+)\d+L\d+C\d+R\d+")
-# Illumina's: instrument:run:flowcell:lane:tile:x:y.
-_ILLUMINA = re.compile(r"^@[^\s:]+(?::[^\s:]+){6}(?:\s|$)")
+# Illumina's: instrument:run:flowcell:lane:tile:x:y, and an eighth field when it holds a UMI.
+_ILLUMINA = re.compile(r"^@[^\s:]+(?::[^\s:]+){6,7}(?:\s|$)")
 ILLUMINA = "Illumina"
 _ARCHIVED = re.compile(r"^@[SED]RR\d+\.\d+\s+(?=[A-Z]+\d)")
 _KNOWN = {"E": "DNBSEQ-T7", "V": "DNBSEQ-G400", "ML": "DNBSEQ-T7+"}
@@ -68,26 +68,30 @@ def check_platform(
     fastq1: Path, *, reads: int = 100_000, names: bool = True
 ) -> Platform:
     """The platform of the first `reads` records of `fastq1`; raises `PlatformRefused` unless
-    every read name carries an E... flowcell and the qualities take at least
-    `MIN_QUALITY_LEVELS` values. Only aggregates leave this function.
+    every read name is in DNBSEQ's shape (`_DNBSEQ`: flowcell, lane, column, row) with an E...
+    flowcell, and the qualities take at least `MIN_QUALITY_LEVELS` values. A refusal names
+    what the names were: another DNBSEQ flowcell, Illumina's shape, or the letters a name in
+    neither shape starts with. Only aggregates leave this function.
 
     `names=False` skips the flowcell tests and reports the first alignment's `E`: a FASTQ
     written back from a calibration CRAM carries ENA's accession alone (bwa kept the
     name's first word), and its reads passed the full gate when that CRAM was aligned. The
     quality test runs as before."""
-    prefixes: set[str] = set()
+    flowcells: set[str] = set()  # the DNBSEQ names' flowcell prefixes
+    others: set[str] = (
+        set()
+    )  # ILLUMINA, or the letters a name in neither shape starts with
     qualities: set[str] = set()
     seen = 0
     for name, quality in _records(fastq1):
         name = _ARCHIVED.sub("@", name, count=1)
         if match := _DNBSEQ.match(name):
-            prefixes.add(match.group(1))
+            flowcells.add(match.group(1))
         elif _ILLUMINA.match(name):
-            prefixes.add(ILLUMINA)
+            others.add(ILLUMINA)
         else:
-            # Not a DNBSEQ name: the letters only say what was seen, they never pass.
             match = _FLOWCELL.match(name)
-            prefixes.add(f"{match.group(1) if match else '?'}, not a DNBSEQ read name")
+            others.add(match.group(1) if match else "?")
         qualities.update(quality)
         seen += 1
         if seen == reads:
@@ -95,18 +99,32 @@ def check_platform(
     if not seen:
         raise PlatformRefused(f"{fastq1}: no reads")
     if not names:
-        prefixes = {T7_FLOWCELL}
-    if len(prefixes) > 1:
+        flowcells, others = {T7_FLOWCELL}, set()
+    if others and (flowcells or len(others) > 1):
+        kinds = [f"DNBSEQ flowcell {p}" for p in sorted(flowcells)]
+        kinds += [o if o == ILLUMINA else f"names starting {o}" for o in sorted(others)]
         raise PlatformRefused(
-            f"{fastq1}: reads from flowcells {' and '.join(sorted(prefixes))}; one run's"
+            f"{fastq1}: reads of {' and '.join(kinds)}; one run's FASTQ comes from one"
+            " sequencer"
+        )
+    if others == {ILLUMINA}:
+        raise PlatformRefused(
+            f"{fastq1}: Illumina read names (instrument:run:flowcell:lane:tile:x:y);"
+            f" genokeeper takes reads from the original DNBSEQ-T7 only, whose model and"
+            f" calibration tables are its"
+        )
+    if others:
+        raise PlatformRefused(
+            f"{fastq1}: read names starting {others.pop()} are in neither DNBSEQ's shape"
+            f" (flowcell, then L<lane>C<column>R<row>) nor Illumina's; genokeeper takes"
+            f" reads from the original DNBSEQ-T7 only"
+        )
+    if len(flowcells) > 1:
+        raise PlatformRefused(
+            f"{fastq1}: reads from flowcells {' and '.join(sorted(flowcells))}; one run's"
             " FASTQ comes from one kind of flowcell"
         )
-    prefix = prefixes.pop()
-    if prefix == ILLUMINA:
-        raise PlatformRefused(
-            f"{fastq1}: Illumina read names (instrument:run:flowcell:lane:tile:x:y); the"
-            f" T7 checkpoint and every calibration table are the original DNBSEQ-T7's"
-        )
+    prefix = flowcells.pop()
     if prefix != T7_FLOWCELL:
         kind = _KNOWN.get(prefix, "an unknown platform")
         raise PlatformRefused(

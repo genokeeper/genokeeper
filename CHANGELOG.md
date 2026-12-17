@@ -3,6 +3,12 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
+## [0.3.2] — unreleased
+
+- The platform gate's refusals say what the reads are: Illumina read names (a UMI field
+  included), names in neither DNBSEQ's shape nor Illumina's, or a file that mixes kinds. An
+  Illumina read whose instrument ID starts with E no longer reads as "flowcell prefix E".
+
 ## [0.3.1] — 2026-12-17
 
 - The PyPI page carries the repository's description, more search keywords (bioinformatics,
