@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -118,10 +119,13 @@ def lab(tmp_path: Path) -> dict[str, str]:
     }
 
 
-def _run(env: dict[str, str], steps: str) -> subprocess.CompletedProcess[str]:
+def _run(
+    env: dict[str, str], steps: str, *, host: str = "Darwin-arm64"
+) -> subprocess.CompletedProcess[str]:
+    # The steps run as on `host`, whatever machine tests them.
     # No stdin, as under CI: a tool that asks (unzip over a duplicate entry) fails here.
     return subprocess.run(
-        ["bash", "-c", f'source "$0"; {steps}', str(SCRIPT)],
+        ["bash", "-c", f'source "$0"; host={host}; {steps}', str(SCRIPT)],
         env=env,
         capture_output=True,
         text=True,
@@ -280,6 +284,90 @@ def test_brew_installs_without_analytics(lab: dict[str, str], tmp_path: Path) ->
     assert Path(env["BREW_LOG"]).read_text().splitlines() == [
         "1 install bcftools samtools htslib"
     ]
+
+
+# --- Linux x86_64's host tools ------------------------------------------------------------
+
+LINUX = "Linux-x86_64"
+LINUX_TOOLS = [
+    "bcftools",
+    "samtools",
+    "bgzip",
+    "tabix",
+    "seqtk",
+    "bwa",
+    "mosdepth",
+    "unzip",
+]
+# Stands in for micromamba: logs its arguments and fills the `--prefix` folder.
+FAKE_MICROMAMBA = """#!/usr/bin/env bash
+echo "$*" >> "$MAMBA_LOG"
+[ -z "${MAMBA_FAIL:-}" ] || exit 1
+while [ "$1" != --prefix ]; do shift; done
+mkdir -p "$2/bin" "$2/lib/jvm/bin"
+for t in bcftools samtools bgzip tabix seqtk bwa mosdepth unzip perl; do
+  printf '#!/bin/sh\\n' > "$2/bin/$t"; chmod +x "$2/bin/$t"
+done
+cp "$2/bin/perl" "$2/lib/jvm/bin/java"
+"""
+
+
+def test_linux_tools_come_from_the_lock(lab: dict[str, str], tmp_path: Path) -> None:
+    """On Linux x86_64 the pinned tools go into the lab, never through brew, and only they
+    are linked on PATH; other micromamba bytes are refused before they run."""
+    env, serve = _serving(lab, tmp_path)
+    env["MAMBA_LOG"] = str(tmp_path / "mamba.log")
+    home = Path(lab["GENOKEEPER_HOME"])
+    (serve / "micromamba-linux-64").write_text(FAKE_MICROMAMBA)
+    refused = _run(env, "step_linux_tools", host=LINUX)
+    assert refused.returncode == 1
+    assert "sha256 mismatch for https://github.com/mamba-org/" in refused.stderr
+    assert not Path(env["MAMBA_LOG"]).exists()
+    pin = f"micromamba_sha256={_sha256(serve / 'micromamba-linux-64')}"
+    failed = _run(env | {"MAMBA_FAIL": "1"}, f"{pin}; step_linux_tools", host=LINUX)
+    assert failed.returncode == 1
+    assert not (home / "tools" / "bin" / "samtools").exists()
+    listed = _run(env, "check=1; step_linux_tools", host=LINUX)
+    assert listed.stdout.splitlines()[0] == (
+        f"missing: tools {' '.join(LINUX_TOOLS)} and OpenJDK 21 in {home / 'tools/bin'}"
+        " (pinned in scripts/host-tools.linux-64.lock)"
+    )
+    done = _run(env, f"{pin}; step_linux_tools; java_home_of openjdk", host=LINUX)
+    assert done.returncode == 0, done.stderr
+    assert "offline" not in done.stderr  # brew was not asked
+    links = home / "tools" / "bin"
+    assert sorted(p.name for p in links.iterdir()) == sorted(LINUX_TOOLS)
+    assert all(os.access(p, os.X_OK) for p in links.iterdir())
+    assert os.access(Path(done.stdout.strip()) / "bin" / "java", os.X_OK)
+    assert f'export PATH="{links}:$PATH"' in done.stderr
+    fetched = len(Path(env["CURL_LOG"]).read_text().splitlines())
+    on_path = env | {"PATH": f"{env['PATH']}:{links}"}
+    again = _run(on_path, "step_linux_tools; check=1; step_linux_tools", host=LINUX)
+    assert (again.returncode, again.stdout, again.stderr) == (0, "", "")
+    assert len(Path(env["CURL_LOG"]).read_text().splitlines()) == fetched
+
+
+def test_check_on_linux_names_no_homebrew(stage2: dict[str, str]) -> None:
+    steps = "check=1; step_tools; step_tools38; step_images"
+    listed = _run({**stage2, "DOCKER_DOWN": "1"}, steps, host=LINUX)
+    assert listed.returncode == 0, listed.stderr
+    assert "brew" not in listed.stdout and "Docker Desktop" not in listed.stdout
+    assert "missing: Docker (start the Docker service" in listed.stdout
+
+
+def test_the_linux_lock_holds_the_pinned_versions() -> None:
+    """The versions a Mac gets from Homebrew (CONTRIBUTING, "Set up"), each by its md5."""
+    lock = (REPO / "scripts" / "host-tools.linux-64.lock").read_text().splitlines()
+    pins = lock[lock.index("@EXPLICIT") + 1 :]
+    assert all(
+        re.fullmatch(r"https://\S+/(linux-64|noarch)/\S+#[0-9a-f]{32}", x) for x in pins
+    )
+    names = [x.rsplit("/", 1)[1] for x in pins]
+    for tool in (
+        *("bcftools-1.24-", "samtools-1.24-", "htslib-1.24-", "seqtk-1.5-"),
+        *("bwa-0.7.19-", "mosdepth-0.3.14-", "openjdk-21.", "unzip-6.0-"),
+    ):
+        assert sum(n.startswith(tool) for n in names) == 1, tool
 
 
 # --- flags, the GRCh38 FASTA, the gnomAD FAF table ----------------------------------------

@@ -436,6 +436,7 @@ def test_run_stellarpgx_without_a_report_failed(
         return ""
 
     monkeypatch.setattr(stellarpgx, "run_tool", fake_run)
+    monkeypatch.setattr(stellarpgx, "container_user", lambda: None)
     monkeypatch.setattr(stellarpgx, "check_containment", lambda *_a, **_k: None)
     with pytest.raises(CallerFailed, match="0 reports"):
         run_stellarpgx(tmp_path / "a.cram", tmp_path / "a.fa", tmp_path / "o", tmp_path)
@@ -467,6 +468,7 @@ def test_a_refused_containment_only_loses_the_third_vote(
     stellarpgx.stellarpgx_dir(tmp_path).mkdir(parents=True)
     (stellarpgx.stellarpgx_dir(tmp_path) / "main.nf").write_text("workflow {}\n")
     monkeypatch.setattr(stellarpgx, "run_tool", lambda *_a, **_k: "")
+    monkeypatch.setattr(stellarpgx, "container_user", lambda: None)
     monkeypatch.setattr(stellarpgx, "check_containment", refuse)
     with pytest.raises(CallerFailed, match="network none"):
         run_stellarpgx(tmp_path / "a.cram", tmp_path / "a.fa", tmp_path / "o", tmp_path)

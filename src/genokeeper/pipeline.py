@@ -617,7 +617,7 @@ from genokeeper.store.db import (
     transaction,
 )
 from genokeeper.store.writer import StoreWriter, sweep_rows
-from genokeeper.tools import ToolFailed, ToolMissing, run_tool
+from genokeeper.tools import ToolFailed, ToolMissing, install_hint, run_tool
 from genokeeper.typing_files import typing_files
 from genokeeper.yhaplogroup import FOLDER as YLEAF_FOLDER
 from genokeeper.yhaplogroup import PREDICTION as YLEAF_PREDICTION
@@ -982,7 +982,7 @@ def _bwa_version() -> str:
     for line in done.stderr.splitlines():
         if line.startswith("Version:"):
             return line.split()[1]
-    raise RunRefused("bwa printed no version; reinstall it (brew install bwa)")
+    raise RunRefused(f"bwa printed no version; reinstall it ({install_hint('bwa')})")
 
 
 def _check_genome_tools() -> None:

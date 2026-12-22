@@ -1,5 +1,6 @@
 import os
 import re
+import shutil
 import stat
 from pathlib import Path
 from urllib.parse import urlparse
@@ -8,6 +9,10 @@ import pytest
 
 from genokeeper import containers, tools
 from genokeeper.containers import (
+    AMD64_DIR,
+    AMD64_IMAGES,
+    ARM64_IMAGES,
+    ARM64_PLATFORMS,
     BUILT,
     DOCKER_DIR,
     IMAGES,
@@ -27,7 +32,13 @@ FAKE_DOCKER = """#!/usr/bin/env bash
 printf '%s\\n' "$@" -- >> "$DOCKER_LOG"
 case "$1" in
   info) [ -z "${DOCKER_HANG:-}" ] || exec sleep 3
-    [ -z "${DOCKER_DOWN:-}" ] || exit 1; [ "${2:-}" != --format ] || echo 18833149952 ;;
+    [ -z "${DOCKER_DENIED:-}" ] ||
+      { echo "permission denied while trying to connect to the docker API" >&2; exit 1; }
+    [ -z "${DOCKER_DOWN:-}" ] || exit 1
+    case "${3:-}" in
+      *SecurityOptions*) echo "${DOCKER_SECURITY:-[]}" ;;
+      *MemTotal*) echo 18833149952 ;;
+    esac ;;
   run) echo "container said no" >&2; exit "${DOCKER_RUN_EXIT:-0}" ;;
   *) exit 1 ;;
 esac
@@ -49,6 +60,7 @@ def docker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("DOCKER_LOG", str(log))
     monkeypatch.setattr(tools, "GATE", tmp_path / "no-gate")
+    monkeypatch.setattr(containers, "LINUX", False)  # as on a Mac, whatever the host
     return log
 
 
@@ -193,10 +205,10 @@ def test_built_images_named_by_their_inputs() -> None:
     inputs: set[str] = set()
     for name, files in BUILT.items():
         assert files[0] == f"{name}.Dockerfile"
-        repository, tag = IMAGES[name].split(":", 1)
+        repository, tag = ARM64_IMAGES[name].split(":", 1)
         # The namespace from before the rename: a new one would rebuild every image.
         assert repository == f"genomelab/{name}"
-        assert tag.endswith(f"-{build_inputs_digest(name)}")
+        assert tag.endswith(f"-{build_inputs_digest(name, amd64=False)}")
         assert len(tag) <= 128  # Docker's limit
         inputs.update(files)
         froms = [
@@ -205,7 +217,7 @@ def test_built_images_named_by_their_inputs() -> None:
             if line.startswith("FROM ")
         ]
         assert froms and all("@sha256:" in image for image in froms)
-    assert {p.name for p in DOCKER_DIR.iterdir()} == inputs
+    assert {p.name for p in DOCKER_DIR.iterdir()} == inputs | {AMD64_DIR.name}
     assert build_command("aldy") == [
         "docker",
         "build",
@@ -223,18 +235,18 @@ def test_inputs_digest_moves_with_any_installed_input(
     for name in BUILT["bcyrius"]:
         (tmp_path / name).write_bytes((DOCKER_DIR / name).read_bytes())
     monkeypatch.setattr(containers, "DOCKER_DIR", tmp_path)
-    before = build_inputs_digest("bcyrius")
-    assert before == IMAGES["bcyrius"].rsplit("-", 1)[1]
+    before = build_inputs_digest("bcyrius", amd64=False)
+    assert before == ARM64_IMAGES["bcyrius"].rsplit("-", 1)[1]
     (tmp_path / "bcyrius.requirements.txt").write_text("numpy==1\n")
-    assert build_inputs_digest("bcyrius") != before
+    assert build_inputs_digest("bcyrius", amd64=False) != before
     # A conda lock's md5 follows a `#` inside its line: an edit to it names another image.
     for name in BUILT["delly"]:
         (tmp_path / name).write_bytes((DOCKER_DIR / name).read_bytes())
     lock = tmp_path / "delly.lock"
-    before = build_inputs_digest("delly")
-    assert before == IMAGES["delly"].rsplit("-", 1)[1]
+    before = build_inputs_digest("delly", amd64=False)
+    assert before == ARM64_IMAGES["delly"].rsplit("-", 1)[1]
     lock.write_text(lock.read_text().replace(".conda#", ".conda#0", 1))
-    assert build_inputs_digest("delly") != before
+    assert build_inputs_digest("delly", amd64=False) != before
 
 
 def test_a_build_from_other_inputs_is_refused(
@@ -253,17 +265,23 @@ def test_a_build_from_other_inputs_is_refused(
     assert [call[0] for call in _calls(docker)] == ["build"]  # no second build
 
 
+@pytest.mark.parametrize("amd64", [False, True])
 @pytest.mark.parametrize("name", ["spliceai", "hmmix"])
 def test_a_comment_only_lock_edit_keeps_the_image(
-    docker: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+    docker: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    amd64: bool,
 ) -> None:
     """A lock file's comment lines and blank lines install nothing: editing them builds the
     pinned image as it is, so no step keyed on its name runs again; a pin edit is refused."""
     inputs = tmp_path / "docker"
-    for file in BUILT[name]:
-        _executable(inputs / file, (DOCKER_DIR / file).read_text())
+    shutil.copytree(DOCKER_DIR, inputs)
     monkeypatch.setattr(containers, "DOCKER_DIR", inputs)
-    lock = inputs / BUILT[name][-1]
+    monkeypatch.setattr(containers, "AMD64", amd64)
+    monkeypatch.setattr(containers, "IMAGES", containers.tables(amd64=amd64)[0])
+    lock = (inputs / "amd64" if amd64 else inputs) / BUILT[name][-1]
     pins = lock.read_text()
     lock.write_text(f"# reworded header\n\n{pins.replace('# ', '#  ')}")
     containers.main(["build", name])
@@ -285,8 +303,8 @@ def _lock_lines(lock: str, package: str) -> list[str]:
 
 def _assert_conda_image_pinned(name: str, platform: str, packages: list[str]) -> None:
     assert name in BUILT and name in IMAGES
-    assert IMAGES[name].endswith(f"-{build_inputs_digest(name)}")
-    assert containers.PLATFORMS[name] == platform
+    assert ARM64_IMAGES[name].endswith(f"-{build_inputs_digest(name, amd64=False)}")
+    assert ARM64_PLATFORMS[name] == platform
     assert BUILT[name] == (f"{name}.Dockerfile", f"{name}.lock")
     lock = (DOCKER_DIR / f"{name}.lock").read_text().splitlines()
     assert lock[0] == "@EXPLICIT"
@@ -323,9 +341,9 @@ def test_expansionhunter_image_pinned() -> None:
     the one with the RFC1 motif analysis, not taken from bioconda's 5.0.0."""
     name = "expansionhunter"
     assert name in BUILT and name in IMAGES
-    assert IMAGES[name].startswith("genomelab/expansionhunter:9e93322f4a-")
-    assert IMAGES[name].endswith(f"-{build_inputs_digest(name)}")
-    assert containers.PLATFORMS[name] == "linux/arm64"
+    assert ARM64_IMAGES[name].startswith("genomelab/expansionhunter:9e93322f4a-")
+    assert ARM64_IMAGES[name].endswith(f"-{build_inputs_digest(name, amd64=False)}")
+    assert ARM64_PLATFORMS[name] == "linux/arm64"
     assert BUILT[name] == ("expansionhunter.Dockerfile", "expansionhunter.lock")
     dockerfile = (DOCKER_DIR / "expansionhunter.Dockerfile").read_text()
     lines = dockerfile.replace("\\\n", " ").splitlines()  # a backslash joins its lines
@@ -476,8 +494,8 @@ def test_kilda_image_pinned() -> None:
 
 def _assert_hashed_pip_image_pinned(name: str, platform: str) -> None:
     assert name in BUILT and name in IMAGES
-    assert IMAGES[name].endswith(f"-{build_inputs_digest(name)}")
-    assert containers.PLATFORMS[name] == platform
+    assert ARM64_IMAGES[name].endswith(f"-{build_inputs_digest(name, amd64=False)}")
+    assert ARM64_PLATFORMS[name] == platform
     assert BUILT[name][:2] == (f"{name}.Dockerfile", f"{name}.requirements.txt")
 
 
@@ -529,8 +547,10 @@ def test_fastmixture_image_pinned() -> None:
 
 def test_hmmix_image_pinned() -> None:
     assert "hmmix" in BUILT and "hmmix" in IMAGES
-    assert IMAGES["hmmix"].endswith(f"-{build_inputs_digest('hmmix')}")
-    assert containers.PLATFORMS["hmmix"] == "linux/arm64"
+    assert ARM64_IMAGES["hmmix"].endswith(
+        f"-{build_inputs_digest('hmmix', amd64=False)}"
+    )
+    assert ARM64_PLATFORMS["hmmix"] == "linux/arm64"
     assert BUILT["hmmix"] == (
         "hmmix.Dockerfile",
         "hmmix.lock",
@@ -549,3 +569,152 @@ def test_hmmix_image_pinned() -> None:
     dockerfile = (DOCKER_DIR / "hmmix.Dockerfile").read_text()
     assert "run, never\n# redistributed" in dockerfile
     assert "vcftools --version" in dockerfile
+
+
+# --- Linux x86_64 -------------------------------------------------------------------------
+
+
+@pytest.fixture
+def linux(docker: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A native Linux host, user 1000:1001, with the stub `docker`; returns its log."""
+    monkeypatch.setattr(containers, "LINUX", True)
+    monkeypatch.setattr(containers.os, "getuid", lambda: 1000)
+    monkeypatch.setattr(containers.os, "getgid", lambda: 1001)
+    return docker
+
+
+def test_the_mac_s_table_is_the_arm64_one() -> None:
+    """Apple silicon keeps every image name and platform it had: only Linux x86_64 takes
+    the other table."""
+    assert containers.uses_amd64("linux", "x86_64")
+    for system, machine in (("darwin", "arm64"), ("linux", "aarch64")):
+        assert not containers.uses_amd64(system, machine)
+    images, platforms = containers.tables(amd64=False)
+    assert (images, platforms) == (ARM64_IMAGES, ARM64_PLATFORMS)
+
+
+def test_every_image_runs_natively_on_linux_x86_64() -> None:
+    """No linux/arm64 image is left in the x86_64 table: none runs under qemu."""
+    images, platforms = containers.tables(amd64=True)
+    assert images.keys() == ARM64_IMAGES.keys()
+    assert "linux/arm64" not in platforms.values()
+    assert platforms.keys() == ARM64_PLATFORMS.keys()
+    # An image published or built for the host's platform keeps the one name.
+    assert {n for n in images if images[n] == ARM64_IMAGES[n]} == {
+        n for n in ARM64_IMAGES if ARM64_PLATFORMS.get(n) != "linux/arm64"
+    }
+    assert images.keys() - AMD64_IMAGES.keys() == {
+        n for n in ARM64_IMAGES if ARM64_PLATFORMS.get(n) != "linux/arm64"
+    }
+
+
+AMD64_BUILT = sorted(set(AMD64_IMAGES) & set(BUILT))
+
+
+@pytest.mark.parametrize("name", AMD64_BUILT)
+def test_an_amd64_image_is_named_by_its_own_inputs(name: str) -> None:
+    """Same tool version as the arm64 image, another inputs' digest; its lists come from
+    docker/amd64/, each line pinned, none for aarch64."""
+    version, digest = AMD64_IMAGES[name].rsplit("-", 1)
+    assert version == ARM64_IMAGES[name].rsplit("-", 1)[0]
+    assert digest == build_inputs_digest(name, amd64=True)
+    assert digest != build_inputs_digest(name, amd64=False)
+    for file in BUILT[name][1:]:
+        text = (AMD64_DIR / file).read_text()
+        pins = [x for x in text.splitlines() if x.strip() and not x.startswith("#")]
+        assert not any("aarch64" in x for x in pins), file
+        if file.endswith(".lock"):
+            assert pins[0] == "@EXPLICIT"
+            assert all(re.fullmatch(r"https://\S+#[0-9a-f]{32}", x) for x in pins[1:])
+        else:
+            assert text.count("==") >= 1 and "--hash=sha256:" in text
+
+
+# The packages whose version the x86_64 solve could not keep, each with its reason.
+VERSION_DIFFERS = {
+    # bioconda's one linux-64 build of Parascopy 1.19.0 needs htslib 1.23 or newer; its
+    # linux-aarch64 build runs on 1.21.
+    "parascopy": {"htslib", "samtools", "libdeflate"},
+}
+
+
+def _lock_versions(path: Path) -> dict[str, str]:
+    versions: dict[str, str] = {}
+    for line in path.read_text().splitlines():
+        if line.startswith("https://"):
+            file = re.sub(r"\.(conda|tar\.bz2)#.*$", "", line).rsplit("/", 1)[1]
+            name, version, _ = file.rsplit("-", 2)
+            versions[re.sub(r"linux-(64|aarch64)", "linux", name)] = version
+    return versions
+
+
+@pytest.mark.parametrize("name", [n for n in AMD64_BUILT if f"{n}.lock" in BUILT[n]])
+def test_an_amd64_lock_keeps_the_arm64_versions(name: str) -> None:
+    arm = _lock_versions(DOCKER_DIR / f"{name}.lock")
+    amd = _lock_versions(AMD64_DIR / f"{name}.lock")
+    differs = {n for n in arm.keys() & amd.keys() if arm[n] != amd[n]}
+    assert differs <= VERSION_DIFFERS.get(name, set())
+    assert not arm.keys() - amd.keys() - {"libpsl"}
+
+
+def test_docker_amd64_holds_build_inputs_alone() -> None:
+    inputs = {file for name in AMD64_BUILT for file in BUILT[name]}
+    held = {p.name for p in AMD64_DIR.iterdir()}
+    assert held <= inputs
+    # Only these Dockerfiles name the compiler or a build string of one platform.
+    assert {x for x in held if x.endswith(".Dockerfile")} == {
+        f"{n}.Dockerfile" for n in ("expansionhunter", "insurveyor", "scramble")
+    }
+    for file in held:
+        if file.endswith(".Dockerfile"):
+            assert "aarch64-conda" not in (AMD64_DIR / file).read_text()
+
+
+def test_the_amd64_build_reads_its_own_lists() -> None:
+    """A shared Dockerfile is built with docker/amd64/ as its context, where `COPY
+    delly.lock` finds the x86_64 lock."""
+    assert build_command("delly", amd64=True) == [
+        "docker",
+        "build",
+        "--platform",
+        "linux/amd64",
+        "--tag",
+        AMD64_IMAGES["delly"],
+        "--file",
+        str(DOCKER_DIR / "delly.Dockerfile"),
+        str(AMD64_DIR),
+    ]
+    scramble = build_command("scramble", amd64=True)
+    assert scramble[-2:] == [str(AMD64_DIR / "scramble.Dockerfile"), str(AMD64_DIR)]
+    assert build_command("aldy", amd64=True) == build_command("aldy", amd64=False)
+
+
+@pytest.mark.parametrize(
+    ("options", "user"),
+    [("[name=seccomp,profile=builtin]", "1000:1001"), ("[name=rootless]", "0:0")],
+)
+def test_a_linux_container_writes_as_the_user(
+    linux: Path, monkeypatch: pytest.MonkeyPatch, options: str, user: str
+) -> None:
+    """Native Docker keeps the container's user on a mounted file, where Docker Desktop
+    maps it: the container runs as the caller, or as root under rootless Docker, whose root
+    is the caller. It stays offline and pinned."""
+    monkeypatch.setenv("DOCKER_SECURITY", options)
+    run_container("verifybamid2", ["true"], mounts=[])
+    run = _calls(linux)[-1]
+    image = run.index(IMAGES["verifybamid2"])
+    assert run[:image] == [
+        *("run", "--rm", "--network", "none", "--pull", "never"),
+        *("--user", user, "--env", "HOME=/tmp"),
+    ]
+
+
+def test_linux_messages_name_no_docker_desktop_step(
+    linux: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DOCKER_DOWN", "1")
+    with pytest.raises(DockerUnavailable, match="systemctl start docker"):
+        docker_memory()
+    monkeypatch.setenv("DOCKER_DENIED", "1")
+    with pytest.raises(DockerUnavailable, match="may not use Docker.*rootless"):
+        docker_memory()
