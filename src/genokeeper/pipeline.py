@@ -1941,7 +1941,8 @@ def pgsc_step(
     low call goes in as a no-call), cached under `<work>/<step>/<key>/` with its results.
     The key holds the target VCF's, the scoring files' and the panel's sha256, pgsc_calc's
     commit, Nextflow's version and the images: a grade the calibration table moved
-    rebuilds it. Docker not running, pgsc_calc failing, or a task
+    rebuilds it. The batches Docker's memory splits the scores into are not in the key:
+    they change no result. Docker not running, pgsc_calc failing, or a task
     the containment check cannot verify refuses the run (`RunRefused`), and nothing of the
     step is kept: a failed Nextflow's stdout and `.nextflow.log` go to
     `<work>/<step>-failed/`, which the next failure replaces and the refusal names.

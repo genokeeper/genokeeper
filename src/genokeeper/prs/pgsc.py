@@ -93,13 +93,15 @@ _PANEL_MEMBERS = (".pgen", ".psam", ".pvar.zst", ".king.cutoff.out.id")
 # itself runs with `--min_overlap 0` (its schema's minimum), so it scores every score and
 # never fails a run on overlap.
 MIN_OVERLAP = 0.75
-# pgsc_calc's score handling, not its ancestry step, sets the Docker VM a run needs: on a 30x
-# genome with the chosen scores FORMAT_SCOREFILES peaked at 34.6 GB and MATCH_COMBINE at
-# 25.8 GB, each after a first attempt failed at its 16 GB request, while FRAPOSA's PCA and
-# projection stayed under 1.3 GB (Nextflow traces of three runs, read 2026-11-11). Below it a
-# run warns, naming the setting; no adversary, so no refusal: an out-of-memory task fails in
-# Nextflow.
-MIN_DOCKER_MEMORY = 36 * 2**30
+# pgsc_calc's score handling, not its ancestry step, sets the memory a run needs, and it
+# follows the variants of all the scoring files one run is given: on a 30x genome
+# FORMAT_SCOREFILES, the largest process, peaked at 34.6 GB, about 0.83 kB for each of the
+# 45 chosen scores' 41.6 million variants (Nextflow trace, read 2026-11-11). The rest is a
+# margin.
+BYTES_PER_VARIANT = 1000
+# What Docker's VM reports when it is given 16 GB is a little less. Below this a run warns,
+# naming the setting; no adversary, so no refusal: an out-of-memory task fails in Nextflow.
+MIN_DOCKER_MEMORY = 15 * 2**30
 # The target's sampleset (pgsc_calc allows letters and digits only) and its one sample. The
 # sampleset names pgsc_calc's output files, cached under reports/work/pgsc/, so it keeps its
 # name from before the rename to genokeeper.
@@ -350,14 +352,15 @@ def write_target_vcf(
     return out
 
 
-def nextflow_config(digests: Mapping[str, str]) -> str:
+def nextflow_config(digests: Mapping[str, str], memory: int) -> str:
     """Our Nextflow config: the arm profile's `docker.runOptions` with `--network none`
     appended, each of pgsc_calc's container labels (`PGSC_LABELS`) pinned to its image
     by digest (`digests`, label -> `repo@sha256:<digest>`), and pgsc_calc's retry rule
     with `terminate` for its `finish`, by a selector because two of its processes set
     `finish` themselves and a process's own setting outranks a plain `process` one: a
     task that failed for good while another was out of memory left that one's retry
-    queued and Nextflow waiting for good (BR-039).
+    queued and Nextflow waiting for good (BR-039). Tasks run side by side only while their
+    requests fit `memory`, Docker's: Nextflow would count this machine's.
     `ValueError` for a label missing, one too many, or an image without a digest."""
     unpinned = sorted(label for label, ref in digests.items() if "@sha256:" not in ref)
     if unpinned or set(digests) != set(PGSC_LABELS):
@@ -368,10 +371,38 @@ def nextflow_config(digests: Mapping[str, str]) -> str:
     )
     return (
         f"docker.runOptions = '{RUN_OPTIONS}'\n"
+        f"executor.memory = '{memory // 2**20} MB'\n"
         "process {\n"
         f"    withName: '.*' {{\n        errorStrategy = {ERROR_STRATEGY}\n    }}\n"
         f"{blocks}}}\n"
     )
+
+
+def score_batches(scores: Sequence[Path], memory: int) -> list[list[Path]]:
+    """`scores` in consecutive batches, each with no more variants than pgsc_calc matches in
+    `memory` bytes (`BYTES_PER_VARIANT`). A file with more runs alone, named on stderr with
+    the memory it needs."""
+    limit = memory // BYTES_PER_VARIANT
+    batches: list[list[Path]] = []
+    held = 0
+    for path in scores:
+        with gzip.open(path, "rb") as handle:
+            # The first line that is no comment is the header.
+            variants = max(sum(not line.startswith(b"#") for line in handle) - 1, 0)
+        if variants > limit:
+            print(
+                f"genokeeper run: the scoring file {path.name} has {variants} variants, and"
+                f" pgsc_calc needs about {variants * BYTES_PER_VARIANT / 2**30:.1f} GiB of"
+                f" memory for it; Docker gives its containers {memory / 2**30:.1f} GiB:"
+                " raise it in Docker Desktop (Settings, Resources)",
+                file=sys.stderr,
+            )
+        if not batches or held + variants > limit:
+            batches.append([])
+            held = 0
+        batches[-1].append(path)
+        held += variants
+    return batches
 
 
 def run_pgsc_calc(
@@ -379,8 +410,11 @@ def run_pgsc_calc(
 ) -> Path:
     """Run pgsc_calc on `target_vcf` (`*.vcf.gz`) with the scoring files `scores` and the
     reference panel `ref`, in `out_dir` (its launch dir, with its work dir and results
-    inside), behind the core gate as `LABEL`; the results' directory, once
-    `check_containment` passed. Warns on stderr when Docker's VM has less than
+    inside), behind the core gate as `LABEL`: one Nextflow run per batch of scores that fits
+    Docker's memory (`score_batches`), its results in `results/batch-<n>`; the results'
+    directory, once `check_containment` passed after each. The batches share the work dir:
+    what pgsc_calc stores there (its `storeDir`s: the panel, the target, their intersection
+    and PCA) depends on no scoring file, so the first batch builds it for all. Warns on stderr when Docker's VM has less than
     `MIN_DOCKER_MEMORY`. Raises `ContainmentRefused`, and what `run_tool` raises.
 
     Multi-allelic matches keep pgsc_calc's default (dropped), the path its authors run
@@ -392,31 +426,20 @@ def run_pgsc_calc(
     if memory < MIN_DOCKER_MEMORY:
         print(
             f"genokeeper run: Docker gives its containers {memory / 2**30:.1f} GiB of"
-            f" memory, below the {MIN_DOCKER_MEMORY // 2**30} GiB pgsc_calc's score"
-            " matching needs: raise it in Docker Desktop (Settings, Resources)",
+            f" memory, below the 16 GB pgsc_calc needs: raise it in Docker Desktop"
+            " (Settings, Resources)",
             file=sys.stderr,
         )
-    scored = out_dir / "scores"
-    scored.mkdir(parents=True)
     (out_dir / "tmp").mkdir()  # NXF_TEMP: Java's tmpdir, which Nextflow does not create
-    for path in scores:
-        (scored / path.name).symlink_to(path)
     sheet = out_dir / "samplesheet.csv"
     prefix = str(target_vcf).removesuffix(".vcf.gz")
     sheet.write_text(f"sampleset,path_prefix,chrom,format\n{SAMPLESET},{prefix},,vcf\n")
     config = out_dir / "genokeeper.config"
     config.write_text(
-        nextflow_config({label: IMAGES[name] for label, name in PGSC_LABELS.items()})
+        nextflow_config(
+            {label: IMAGES[name] for label, name in PGSC_LABELS.items()}, memory
+        )
     )
-    command = [
-        str(nextflow_path(lab)), "run", str(pgsc_calc_dir(lab) / "main.nf"),
-        "-profile", "docker,arm", "-c", str(config), "-w", str(out_dir / "work"),
-        "-ansi-log", "false",
-        "--input", str(sheet), "--target_build", "GRCh38",
-        "--scorefile", f"{scored}/*_hmPOS_GRCh38.txt.gz",
-        "--run_ancestry", str(ref), "--min_overlap", "0",
-        "--outdir", str(out_dir / "results"),
-    ]  # fmt: skip
     env = {
         "NXF_HOME": str(nxf_home(lab)),
         "NXF_OFFLINE": "true",
@@ -424,8 +447,23 @@ def run_pgsc_calc(
         "NXF_JAVA_HOME": str(java_home(lab)),
         "NXF_TEMP": str(out_dir / "tmp"),
     }
-    run_tool(gated(LABEL, command), env=env, cwd=out_dir)
-    check_containment(out_dir / "work")
+    for n, batch in enumerate(score_batches(scores, memory), start=1):
+        scored = out_dir / "scores" / f"batch-{n:02d}"
+        scored.mkdir(parents=True)
+        for path in batch:
+            (scored / path.name).symlink_to(path)
+        command = [
+            str(nextflow_path(lab)), "run", str(pgsc_calc_dir(lab) / "main.nf"),
+            "-profile", "docker,arm", "-c", str(config), "-w", str(out_dir / "work"),
+            "-ansi-log", "false",
+            "--input", str(sheet), "--target_build", "GRCh38",
+            "--scorefile", f"{scored}/*_hmPOS_GRCh38.txt.gz",
+            "--run_ancestry", str(ref), "--min_overlap", "0",
+            "--max_memory", f"{memory // 2**20}.MB",
+            "--outdir", str(out_dir / "results" / scored.name),
+        ]  # fmt: skip
+        run_tool(gated(LABEL, command), env=env, cwd=out_dir)
+        check_containment(out_dir / "work")
     return out_dir / "results"
 
 
@@ -540,18 +578,45 @@ def _low_confidence(value: str) -> bool:
     return _LOW_CONFIDENCE[value]
 
 
+def _batch_results(results: Path) -> list[Path]:
+    """Each batch's results under `results`; `results` itself when one run wrote it whole,
+    as every run did before there were batches."""
+    return sorted(results.glob("batch-*")) or [results]
+
+
+def _similarity_row(results: Path) -> dict[str, str]:
+    """The sampleset's one row of the population similarity, which every batch must give
+    alike: each projects the same genotypes on the same panel."""
+    rows: list[dict[str, str]] = []
+    for batch in _batch_results(results):
+        similar = _ours(_one(batch, f"{SAMPLESET}/score/*_popsimilarity.txt.gz"))
+        if len(similar) != 1:
+            raise PgscFailed(
+                f"{len(similar)} rows of {SAMPLESET} in its population similarity"
+            )
+        rows += similar
+    if any(row != rows[0] for row in rows):
+        raise PgscFailed(f"{results}: pgsc_calc's batches disagree on the similarity")
+    return rows[0]
+
+
 def parse_results(results: Path) -> dict[str, ScoreResult]:
-    """Each score's result from pgsc_calc's `results` directory: the match rate from the
+    """Each score's result from pgsc_calc's `results` directory, its batches merged: the match rate from the
     sampleset's match summary (matched variants over all the score's), the percentile and Z
     from its scores, the closest population from its population similarity. `PgscFailed`
-    for a missing table or a sample not there exactly once."""
+    for a missing table, a sample not there exactly once, or batches that disagree on its
+    population similarity."""
+    owner = _similarity_row(results)
     counts: dict[str, list[int]] = {}
-    with _one(results, f"{SAMPLESET}/match/*_summary.csv").open(encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            count = counts.setdefault(_pgs_id(row["accession"]), [0, 0])
-            count[1] += int(row["count"])
-            count[0] += int(row["count"]) if row["match_status"] == "matched" else 0
-    rows = _ours(_one(results, f"{SAMPLESET}/score/*_pgs.txt.gz"))
+    rows: list[dict[str, str]] = []
+    for batch in _batch_results(results):
+        summary = _one(batch, f"{SAMPLESET}/match/*_summary.csv")
+        with summary.open(encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                count = counts.setdefault(_pgs_id(row["accession"]), [0, 0])
+                count[1] += int(row["count"])
+                count[0] += int(row["count"]) if row["match_status"] == "matched" else 0
+        rows += _ours(_one(batch, f"{SAMPLESET}/score/*_pgs.txt.gz"))
     scored = {
         _pgs_id(row["PGS"]): (
             _number(row["percentile_MostSimilarPop"]),
@@ -562,12 +627,6 @@ def parse_results(results: Path) -> dict[str, ScoreResult]:
     z_norm2 = {
         _pgs_id(row["PGS"]): _number(row["Z_norm2"]) for row in rows if "Z_norm2" in row
     }
-    similar = _ours(_one(results, f"{SAMPLESET}/score/*_popsimilarity.txt.gz"))
-    if len(similar) != 1:
-        raise PgscFailed(
-            f"{len(similar)} rows of {SAMPLESET} in its population similarity"
-        )
-    (owner,) = similar
     return {
         pgs_id: ScoreResult(
             pgs_id,
@@ -595,13 +654,9 @@ class PopSimilarity:
 
 def parse_similarity(results: Path) -> PopSimilarity:
     """The sampleset's row of pgsc_calc's population similarity in `results`; `PgscFailed`
-    for a missing table, a sample not there exactly once, or a probability not a number."""
-    similar = _ours(_one(results, f"{SAMPLESET}/score/*_popsimilarity.txt.gz"))
-    if len(similar) != 1:
-        raise PgscFailed(
-            f"{len(similar)} rows of {SAMPLESET} in its population similarity"
-        )
-    (owner,) = similar
+    for a missing table, a sample not there exactly once, batches that disagree, or a
+    probability not a number."""
+    owner = _similarity_row(results)
     probabilities: dict[str, float] = {}
     for column, value in owner.items():
         if column.startswith("RF_P_"):
