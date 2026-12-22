@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -24,13 +25,21 @@ def gated(label: str, args: list[str]) -> list[str]:
     return [str(GATE), label, "--", *args] if GATE.exists() else args
 
 
+def install_hint(tool: str) -> str:
+    """How to install `tool` on this host."""
+    if sys.platform == "linux":
+        return (
+            "run scripts/bootstrap.sh, which installs the pinned tools in the lab's"
+            " tools/bin, and put that folder on PATH"
+        )
+    return f"e.g. `brew install {tool}`"
+
+
 class ToolMissing(RuntimeError):
     """A required command-line tool is not on PATH."""
 
     def __init__(self, tool: str) -> None:
-        super().__init__(
-            f"{tool} is not on PATH; install it (e.g. `brew install {tool}`)"
-        )
+        super().__init__(f"{tool} is not on PATH; install it ({install_hint(tool)})")
         self.tool = tool
 
 

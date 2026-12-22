@@ -31,7 +31,9 @@
 #
 # Steps, each skipped when its outputs exist with the sha256 recorded in
 # $GENOKEEPER_HOME/bootstrap-manifest.tsv (step<TAB>path<TAB>sha256):
-#   tools       bcftools, samtools, bgzip and tabix (brew installs only the missing ones);
+#   tools       bcftools, samtools, bgzip and tabix (brew installs only the missing ones); on
+#               Linux x86_64 every host tool of both tools steps, Java and unzip instead, from
+#               scripts/host-tools.linux-64.lock into tools/linux-64/, linked in tools/bin/;
 #   clinvar     the ClinVar GRCh38 weekly VCF with its .tbi, md5-verified and read through
 #               by the run's own ClinVar reader (genokeeper.panel.build) before it is filed,
 #               in clinvar/<##fileDate as YYYYMMDD>/clinvar_GRCh38.vcf.gz;
@@ -203,6 +205,15 @@ set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 lab=${GENOKEEPER_HOME:-${GENOMELAB_HOME:-$HOME/genome-lab}}
 manifest=$lab/bootstrap-manifest.tsv
+host=$(uname -s)-$(uname -m)
+# Linux x86_64's host tools (step_linux_tools): micromamba, the release asset's sha256 as
+# GitHub's release API gives it (published 2026-06-09, read 2026-12-22), installs the lock.
+linux_tools_lock=$repo/scripts/host-tools.linux-64.lock
+linux_tools="bcftools samtools bgzip tabix seqtk bwa mosdepth unzip"
+micromamba_url=https://github.com/mamba-org/micromamba-releases/releases/download/2.8.1-0/micromamba-linux-64
+micromamba_sha256=9689782d863c05a1bf5d2d371ba527104e7a4eb4310c1637d8653b751aed9c82
+user_path=$PATH
+if [ "$host" = Linux-x86_64 ]; then export PATH="$lab/tools/bin:$PATH"; fi
 check=0
 with_gnomad=0
 with_calibration=0
@@ -490,7 +501,9 @@ die() { echo "bootstrap: $*" >&2; exit 1; }
 say() { echo "bootstrap: $*" >&2; }
 missing() { echo "missing: $*"; }
 
-sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
+sha() {
+  if command -v shasum >/dev/null; then shasum -a 256 "$1"; else sha256sum "$1"; fi | cut -d' ' -f1
+}
 md5of() {
   if command -v md5sum >/dev/null; then md5sum "$1" | cut -d' ' -f1; else md5 -q "$1"; fi
 }
@@ -573,7 +586,100 @@ genokeeper_run() {
 }
 genokeeper_python() { genokeeper_run python "$@"; }
 
+# linux_tools_dir: the folder of the environment the lock names, by the lock's own digest, so
+# an edited lock installs beside the old one.
+linux_tools_dir() { echo "$lab/tools/linux-64/$(sha "$linux_tools_lock" | cut -c1-12)"; }
+
+linux_tools_ok() {
+  local dir tool
+  dir=$(linux_tools_dir)
+  [ -x "$dir/lib/jvm/bin/java" ] || return 1
+  for tool in $linux_tools; do
+    [ "$(readlink "$lab/tools/bin/$tool")" = "$dir/bin/$tool" ] && [ -x "$dir/bin/$tool" ] || return 1
+  done
+}
+
+# The pinned host tools on Linux x86_64, whatever versions the distribution has (Ubuntu's
+# bcftools lacks options the code uses). Their anchor comes from the lock's md5s and
+# micromamba's sha256, which a re-uploaded file cannot pass because each is checked before it
+# is unpacked or run. Only the named tools are linked in tools/bin/: the environment's own
+# perl, curl and openssl never shadow the system's. The links are made last, so an install
+# that was cut off is done again.
+step_linux_tools() {
+  local dir work tool
+  if ! linux_tools_ok; then
+    if [ "$check" = 1 ]; then
+      missing "tools $linux_tools and OpenJDK 21 in $lab/tools/bin (pinned in scripts/host-tools.linux-64.lock)"
+      return
+    fi
+    dir=$(linux_tools_dir)
+    work=$lab/tools/.download
+    rm -rf "$work" "$dir"
+    mkdir -p "$work" "$lab/tools/bin" "$(dirname "$dir")"
+    fetch "$micromamba_url" "$work/micromamba"
+    [ "$(sha "$work/micromamba")" = "$micromamba_sha256" ] || {
+      rm -rf "$work"
+      die "sha256 mismatch for $micromamba_url"
+    }
+    chmod +x "$work/micromamba"
+    MAMBA_ROOT_PREFIX=$work/root "$work/micromamba" create --yes --no-rc --prefix "$dir" \
+      --file "$linux_tools_lock" >&2 || {
+      rm -rf "$work" "$dir"
+      die "installing $linux_tools_lock failed"
+    }
+    for tool in $linux_tools; do ln -sfn "$dir/bin/$tool" "$lab/tools/bin/$tool"; done
+    rm -rf "$work"
+    linux_tools_ok || die "the tools in $dir are incomplete"
+    say "$linux_tools -> $lab/tools/bin"
+  fi
+  case ":$user_path:" in
+    *":$lab/tools/bin:"*) ;;
+    *)
+      if [ "$check" = 1 ]; then
+        missing "$lab/tools/bin on PATH (add to your shell profile: export PATH=\"$lab/tools/bin:\$PATH\")"
+      else
+        say "add to your shell profile: export PATH=\"$lab/tools/bin:\$PATH\""
+      fi
+      ;;
+  esac
+}
+
+# java_home_of FORMULA: the Java home of Homebrew's FORMULA, installed when it is missing; on
+# Linux x86_64 the pinned OpenJDK 21, which step_linux_tools installed.
+java_home_of() {
+  local home
+  if [ "$host" = Linux-x86_64 ]; then
+    echo "$(linux_tools_dir)/lib/jvm"
+    return
+  fi
+  home=$(HOMEBREW_NO_ANALYTICS=1 brew --prefix "$1" 2>/dev/null) || home=
+  if [ ! -x "$home/bin/java" ]; then
+    HOMEBREW_NO_ANALYTICS=1 brew install "$1" >&2
+    home=$(HOMEBREW_NO_ANALYTICS=1 brew --prefix "$1")
+  fi
+  echo "$home"
+}
+
+start_docker() {
+  case "$host" in
+    Linux-*) echo "start the Docker service, and check that this user may use it" ;;
+    *) echo "start Docker Desktop" ;;
+  esac
+}
+
 step_tools() {
+  if [ "$host" = Linux-x86_64 ]; then
+    step_linux_tools
+  else
+    step_brew_tools
+  fi
+  if ! command -v uv >/dev/null; then
+    [ "$check" = 1 ] || die "uv is not on PATH"
+    missing "tool uv"
+  fi
+}
+
+step_brew_tools() {
   local tool formula formulas=""
   for tool in bcftools samtools bgzip tabix; do
     command -v "$tool" >/dev/null && continue
@@ -590,10 +696,6 @@ step_tools() {
   if [ -n "$formulas" ]; then
     # shellcheck disable=SC2086 # one word per formula
     HOMEBREW_NO_ANALYTICS=1 brew install $formulas
-  fi
-  if ! command -v uv >/dev/null; then
-    [ "$check" = 1 ] || die "uv is not on PATH"
-    missing "tool uv"
   fi
 }
 
@@ -777,6 +879,8 @@ step_tools38() {
   for tool in bwa mosdepth; do
     if command -v "$tool" >/dev/null; then
       warn_version "$tool"
+    elif [ "$host" = Linux-x86_64 ]; then
+      : # step_linux_tools listed or installed it
     elif [ "$check" = 1 ]; then
       missing "tool $tool $(pinned_version "$tool") (brew install $tool)"
     else
@@ -799,14 +903,13 @@ step_rtg() {
   rtg_ok && return
   dir=$(rtg_dir)
   if [ "$check" = 1 ]; then
-    missing "rtg-tools $rtg_version in $dir (Homebrew's openjdk and $rtg_url)"
+    case "$host" in
+      Linux-x86_64) missing "rtg-tools $rtg_version in $dir ($rtg_url)" ;;
+      *) missing "rtg-tools $rtg_version in $dir (Homebrew's openjdk and $rtg_url)" ;;
+    esac
     return
   fi
-  java=$(HOMEBREW_NO_ANALYTICS=1 brew --prefix openjdk 2>/dev/null)/bin/java
-  if [ ! -x "$java" ]; then
-    HOMEBREW_NO_ANALYTICS=1 brew install openjdk
-    java=$(HOMEBREW_NO_ANALYTICS=1 brew --prefix openjdk)/bin/java
-  fi
+  java=$(java_home_of openjdk)/bin/java
   work=$lab/tools/.download
   rm -rf "$work"
   mkdir -p "$work"
@@ -1169,10 +1272,10 @@ for name, ref in IMAGES.items():
   if ! docker info > /dev/null 2>&1; then
     names=$(awk '{ printf "%s%s", sep, $1; sep = ", " }' <<< "$images")
     if [ "$check" = 1 ]; then
-      missing "Docker (start Docker Desktop; the images $names cannot be checked)"
+      missing "Docker ($(start_docker); the images $names cannot be checked)"
       return
     fi
-    die "Docker is not running: start Docker Desktop and rerun (images: $names)"
+    die "Docker is not running: $(start_docker) and rerun (images: $names)"
   fi
   while read -r name ref platform how; do
     image_pinned "$ref" && continue
@@ -1247,8 +1350,7 @@ step_pgs_tools() {
     missing "Nextflow $nextflow_version, nf-schema $nf_schema_version, pgsc_calc $pgsc_calc_version ($pgsc_calc_commit) and $nextflow_java"
     return
   fi
-  java=$(HOMEBREW_NO_ANALYTICS=1 brew --prefix "$nextflow_java")
-  [ -x "$java/bin/java" ] || HOMEBREW_NO_ANALYTICS=1 brew install "$nextflow_java"
+  java=$(java_home_of "$nextflow_java")
   work=$dir/.download
   rm -rf "$work"
   mkdir -p "$work" "$dir/nextflow" "$dir/pgsc_calc"
