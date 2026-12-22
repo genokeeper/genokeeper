@@ -794,3 +794,20 @@ def test_linux_messages_name_no_docker_desktop_step(
     monkeypatch.setenv("DOCKER_DENIED", "1")
     with pytest.raises(DockerUnavailable, match="may not use Docker.*rootless"):
         docker_memory()
+
+
+def test_dependabot_leaves_every_image_list_alone() -> None:
+    # A bump renames the image, which re-runs steps and voids the calibration. `directory`
+    # names one folder, so each folder that holds a pip list has to be listed.
+    config = (Path(__file__).parents[1] / ".github/dependabot.yml").read_text()
+    entry = next(
+        e for e in config.split("- package-ecosystem: ")[1:] if e.startswith("pip\n")
+    )
+    listed = set(re.findall(r"^\s*(?:directory:|-) (/docker\S*)$", entry, re.MULTILINE))
+    held = {
+        f"/docker/{path.parent.relative_to(DOCKER_DIR)}".removesuffix("/.")
+        for path in DOCKER_DIR.rglob("*requirements.txt")
+    }
+    assert listed == held
+    assert 'dependency-name: "*"' in entry
+    assert "open-pull-requests-limit: 0" in entry
