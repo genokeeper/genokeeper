@@ -80,8 +80,10 @@ and every calibration sample are T7's. BAM, CRAM and VCF input are not supported
 
 **Requirements:**
 - a Mac with Apple silicon and 48 GB of memory or more: Docker needs 36 GB of it, and macOS
-  needs the rest. It is the only platform tested so far; Linux, Intel Macs and WSL2 are
-  tracked in [#48](https://github.com/genokeeper/genokeeper/issues/48);
+  needs the rest. It is the only platform a whole genome has been run and calibrated on. On
+  Linux x86_64 a genome cannot be run to its results yet
+  ([On Linux x86_64](#on-linux-x86_64)); Intel Macs and Linux on arm64 are tracked in
+  [#48](https://github.com/genokeeper/genokeeper/issues/48);
 - about 1.5 TB of downloads, and 1 TB of free disk at the peak; about 0.85 TB stays after
   calibration, and about 0.5 TB once you free what may go
   ([Freeing disk](docs/operations.md#freeing-disk) adds it up);
@@ -179,6 +181,28 @@ Read [Terms you accept](#terms-you-accept) before step 5.
   "Use Rosetta for x86_64/amd64 emulation on Apple Silicon" on.
 - Optional: [Claude Code](https://claude.com/claude-code), for step 10's skill and `explain`.
 
+#### On Linux x86_64
+
+Not ready for a genome yet: the polygenic scores' pipeline is still set up for arm64, and when it
+fails `genokeeper run` stops with exit code 2 and writes no results (step 9). What has been run,
+on Ubuntu 24.04: the test suite, the bootstrap's host tools, and the build of the 21 images made
+here. What has not: the rest of the bootstrap, any genome or calibration table, WSL2, rootless
+Docker, and the daily check's timer on a real machine. In place of step 1:
+- `curl`, `git`, `tar` and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+- [Docker Engine](https://docs.docker.com/engine/install/), usable without `sudo`: `docker info`
+  must answer as your user. Membership of the `docker` group does that and gives root on the
+  machine; [rootless Docker](https://docs.docker.com/engine/security/rootless/) does it without.
+  Containers use the machine's own memory, and no image needs emulation.
+- Nothing else to install: the bootstrap puts bcftools, samtools, htslib, seqtk, bwa, mosdepth,
+  unzip and Java into the lab at pinned versions, without root. Put them on PATH in your shell
+  profile (it prints this line with your lab's folder):
+
+```bash
+export PATH="$HOME/genome-lab/tools/bin:$PATH"
+```
+
+Under WSL2, keep the checkout and the lab in the Linux file system, not under `/mnt/c`.
+
 **2. Clone and install.** uv fetches the Python the project pins.
 
 ```bash
@@ -230,7 +254,7 @@ If the delivery has a 23andMe-format genotype file (`*.txt`, not `*.vc.txt`), pu
 the FASTQ: the run checks the sample's identity against it, and records "not checked" without
 it.
 
-**5. Bootstrap the lab.** It installs the command line tools through Homebrew, pulls or
+**5. Bootstrap the lab.** It installs the command line tools (through Homebrew on a Mac), pulls or
 builds the pinned container images, and downloads the references and knowledge bases. It
 streams gnomAD's 0.88 TB once to build a table of a few GB. Hours at 100 MB/s, a day or more on
 a slower line.
@@ -332,7 +356,8 @@ uv run genokeeper schedule install
 ```
 
 Approve the agent once under System Settings → General → Login Items & Extensions → "Allow in
-the Background".
+the Background". On Linux, `schedule install` alone sets up a systemd user timer; it sends no
+notification, and `genokeeper changes` and the dashboard show what the check found.
 
 ## Commands
 
@@ -443,7 +468,7 @@ every connection it makes, followed by the evidence that the rest of it makes no
 **Offline by construction.** Once the bootstrap has built the lab, these commands work with the
 network off: `genokeeper run`, `query`, `show`, `genotype`, `changes` and `dashboard`.
 - bwa, samtools, bcftools and mosdepth read your reads and calls on the host, as installed by
-  Homebrew; as far as we know, none of them makes a network call of its own. No test checks
+  Homebrew or, on Linux, from conda-forge and bioconda; as far as we know, none of them makes a network call of its own. No test checks
   this.
 - Every other tool that reads them runs in a pinned container started with
   `--network none --pull never`. Genokeeper starts each such container in one place:
@@ -559,7 +584,9 @@ at the peak, and several days before the first graded result. A lower memory nee
 
 ### Does it run on Linux or Windows?
 
-Not yet. Apple-silicon macOS is the only platform tested so far; Linux, Intel Macs and WSL2 are
+Not for a whole genome yet. On Linux x86_64 the test suite passes and the bootstrap's host tools
+install, but the whole bootstrap has not been run and a genome cannot be run to its results
+([On Linux x86_64](#on-linux-x86_64)). Progress, WSL2 included, is
 tracked in [#48](https://github.com/genokeeper/genokeeper/issues/48). The HG002 demo already
 runs on macOS or Linux.
 

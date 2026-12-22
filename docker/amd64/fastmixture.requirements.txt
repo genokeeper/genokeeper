@@ -1,0 +1,8 @@
+# docker/fastmixture.requirements.txt's pins for linux/amd64: the same versions, one wheel per line, each
+# by the sha256 PyPI's JSON API gives for its manylinux x86_64 wheel (the pure-Python wheels
+# are the same files), read 2026-12-22.
+cython==3.3.0 --hash=sha256:428fafed98ea26927000a287b4dfc9ef07339f56656a5329a34eaa593f79a4f8
+numpy==2.5.4 --hash=sha256:fbde6962867ee75b48b0ee29b2b9372ec5d617799dbaf38e82dc0596f2f7738a
+packaging==26.3 --hash=sha256:d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c
+setuptools==84.2.0 --hash=sha256:8cc107ac7a403105dc8d6477664171f36135fab26adf8b5e0edaebc313f39b21
+wheel==0.48.0 --hash=sha256:3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab

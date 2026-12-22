@@ -1,0 +1,87 @@
+# Builds every image docker/ names for linux/amd64 on a GitHub-hosted x86_64 runner, natively,
+# and starts each one as `run_container` starts it on Linux: offline, never pulled, as the
+# calling user. Each Dockerfile's own checks (the tool's version, its data files, a CRAM 3.1
+# round trip) run during the build. It runs only when a build input or the image table changes:
+# a build downloads gigabytes, and no other change can break one.
+name: images
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "docker/**"
+      - src/genokeeper/containers.py
+      - .github/workflows/images.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  list:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      names: ${{ steps.names.outputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: List the images built here
+        id: names
+        run: |
+          uv sync --locked --no-dev
+          names=$(uv run --no-sync python -c \
+            'import json; from genokeeper.containers import BUILT; print(json.dumps(sorted(BUILT)))')
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+  build:
+    needs: list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        name: ${{ fromJSON(needs.list.outputs.names) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - run: uv sync --locked --no-dev
+      - name: Build
+        env:
+          NAME: ${{ matrix.name }}
+        run: uv run --no-sync python -m genokeeper.containers build "$NAME"
+      - name: Start it as a run does, and write to a mounted folder
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          mkdir "$RUNNER_TEMP/out"
+          uv run --no-sync python - "$RUNNER_TEMP/out" <<'PY'
+          import os, sys
+          from pathlib import Path
+          from genokeeper.containers import PLATFORMS, run_container
+          name, out = os.environ["NAME"], Path(sys.argv[1])
+          run_container(
+              name,
+              ["sh", "-c", "uname -m > /out/machine && touch \"$HOME/cache\""],
+              mounts=[(out, "/out", False)],
+              platform=PLATFORMS.get(name),
+          )
+          assert (out / "machine").read_text().strip() == "x86_64"
+          assert (out / "machine").stat().st_uid == os.getuid()
+          PY

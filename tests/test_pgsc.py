@@ -120,7 +120,7 @@ def test_ancestry_positions_filtered_from_the_panels_grch38_members(
         True,
         "dna:prs",
     )
-    assert seen["platform"] == PLATFORMS["pgsc_plink2"] == "linux/arm64"
+    assert seen["platform"] == PLATFORMS["pgsc_plink2"]
     args = " ".join(seen["args"])
     for option in (
         f"--pfile /panel/{prefix} vzs",

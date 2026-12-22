@@ -28,6 +28,8 @@ Four controls, each with its anchor:
 """
 
 import hashlib
+import os
+import platform as host_platform
 import shutil
 import subprocess
 import sys
@@ -39,12 +41,17 @@ from genokeeper.tools import ToolFailed, gated, run_tool
 # The images published for linux/amd64 only; on Apple silicon each runs under Rosetta.
 PLATFORM = "linux/amd64"
 
-# Image name -> `repo@sha256:<digest>`. The built images keep the `genomelab/` namespace and
+# Whether this is Linux, where Docker runs the containers on the host itself, not in Docker
+# Desktop's VM: a mounted file keeps the user the container wrote it as (`container_user`).
+LINUX = sys.platform == "linux"
+
+# Image name -> `repo@sha256:<digest>`, on every host but Linux x86_64 (`AMD64_IMAGES`,
+# `tables`; `IMAGES` below is this host's table). The built images keep the `genomelab/` namespace and
 # docker/ its `genomelab.containers` comments from before the rename to genokeeper: the
 # namespace is in the step keys and calibration versions that name an image, and the files'
 # digest in each tag (`build_inputs_digest`), so renaming either would rebuild every image
 # and re-run its steps.
-IMAGES: dict[str, str] = {
+ARM64_IMAGES: dict[str, str] = {
     # DeepVariant 1.10.0, Google's own image: the digest Docker Hub's API gives for tag
     # 1.10.0 (hub.docker.com/v2/repositories/google/deepvariant/tags/1.10.0, read
     # 2026-10-19; one linux/amd64 manifest, pushed 2026-03-02).
@@ -241,9 +248,10 @@ BUILT: dict[str, tuple[str, ...]] = {
     "hmmix": ("hmmix.Dockerfile", "hmmix.lock", "hmmix.requirements.txt"),
 }
 DOCKER_DIR = Path(__file__).resolve().parents[2] / "docker"
-# Image name -> the platform it is pulled and run for. An image absent here is pinned by a
+AMD64_DIR = DOCKER_DIR / "amd64"  # `AMD64_IMAGES`' own build inputs
+# Image name -> the platform it is pulled and run for, beside `ARM64_IMAGES`. An image absent here is pinned by a
 # multi-platform index digest and is pulled and run for the host's platform.
-PLATFORMS: dict[str, str] = {
+ARM64_PLATFORMS: dict[str, str] = {
     name: PLATFORM
     for name in (
         "deepvariant",
@@ -255,12 +263,12 @@ PLATFORMS: dict[str, str] = {
         "ucsc_bigbedtobed",
         "stellarpgx",
     )
-} | {name: "linux/arm64" for name in IMAGES if name.startswith("pgsc_")}
+} | {name: "linux/arm64" for name in ARM64_IMAGES if name.startswith("pgsc_")}
 # SpliceAI's TensorFlow is published for linux/arm64 as tensorflow-cpu-aws, which its list
 # pins; TensorFlow's linux/amd64 wheels need AVX, which Rosetta does not emulate.
-PLATFORMS["spliceai"] = "linux/arm64"
+ARM64_PLATFORMS["spliceai"] = "linux/arm64"
 # The conda images are built from linux-aarch64 lockfiles.
-PLATFORMS |= dict.fromkeys(
+ARM64_PLATFORMS |= dict.fromkeys(
     (
         "smncaller",
         "parascopy",
@@ -282,7 +290,85 @@ PLATFORMS |= dict.fromkeys(
 )
 # RBCeq2's and fastmixture's wheels (numpy, pandas, pyarrow, polars) are pinned for
 # linux/arm64, and fastmixture's extensions are compiled for the build machine's CPU.
-PLATFORMS["rbceq2"] = PLATFORMS["fastmixture"] = "linux/arm64"
+ARM64_PLATFORMS["rbceq2"] = ARM64_PLATFORMS["fastmixture"] = "linux/arm64"
+
+# The images Linux x86_64 takes in place of the linux/arm64 ones, so that every image runs
+# natively there: the same tool versions, pinned the same way. A built one reads docker/amd64/'s
+# lock or wheel list, and its Dockerfile where docker/amd64/ has one, else the shared one
+# (`_input`): the shared files keep their arm64 comments, because a file's digest names the
+# image and an edit would rebuild it on every Mac. The other name also keeps apart the step
+# caches and calibration tables of the two builds.
+AMD64_IMAGES: dict[str, str] = {
+    # pgsc_calc's images: the linux/amd64 manifest beside the arm64 one in the index of the
+    # same tag (ghcr.io's registry API, read 2026-12-22).
+    "pgsc_utils": "ghcr.io/pgscatalog/pygscatalog@sha256:"
+    "5755ec47cc6d8c210be2148529269cd32901d43eed8520e1709cb11cdd23dcca",
+    "pgsc_plink2": "ghcr.io/pgscatalog/plink2@sha256:"
+    "2a18b4b7bbe1149af68fd97d2f38ef69974b45b6754ff9a645f20c2208f9fdb3",
+    "pgsc_zstd": "ghcr.io/pgscatalog/zstd@sha256:"
+    "610469c71f1ceba0200c6288e556e56de52dc780dab3f9cf9e7065a8ab0ac4ad",
+    "pgsc_report": "ghcr.io/pgscatalog/report@sha256:"
+    "e99a2a09968cdda8a2c6bed0bfad28cee468ab9a6f3add3bdea97d558cc1b54e",
+    "pgsc_pyyaml": "ghcr.io/pgscatalog/pyyaml@sha256:"
+    "eec2637fb4833fb91639b1d63329eb48df0a77f9beb572ee33a4c597c1057b9a",
+    "pgsc_fraposa": "ghcr.io/pgscatalog/fraposa_pgsc@sha256:"
+    "73cca1388ac0453936d5b5204813f8bdd8b5c27b0d3c7247bb9a31b275a58000",
+    # Built here from docker/amd64/, each lock solved with the arm64 lock's package versions
+    # (2026-12-22). One could not keep them all: bioconda's only linux-64 build of Parascopy
+    # 1.19.0 needs htslib 1.23 or newer, so it runs on 1.24 (samtools too), not arm64's 1.21.
+    "spliceai": "genomelab/spliceai:1.3.1-"
+    "8a1950dc321e4dd57d0cff941daf55a61c6df45b34fc29f4404d1d56163d960c",
+    "smncaller": "genomelab/smncaller:1.1.2-"
+    "fff40ab0bce54158759a543660789dd73c843f1a764d3fc8ed9bbf6de4a9f184",
+    "parascopy": "genomelab/parascopy:1.19.0-"
+    "6c5f1087aaa418d54a044a1da953f0d68aff334ab40b1dd7b6e21851d02dfb8b",
+    "yleaf": "genomelab/yleaf:4.1.6-"
+    "43485e2002c164f172fbd73e930a19ad65c600007cffadd6d83e0f84507139b8",
+    "expansionhunter": "genomelab/expansionhunter:9e93322f4a-"
+    "276fa6917564e9a2b66f0bcdf47ba5424199ce8c9943bfa4bcdc4e6376a97925",
+    "reviewer": "genomelab/reviewer:0.2.7-"
+    "30cc11e9f2168f3493343bb7c9529b2787d889f22ff87a3295d95a70454ec349",
+    "delly": "genomelab/delly:2.7.0-"
+    "247c4e3c4297a746c7ab93a0205da66a49f747b99070c9fa100684335402dee6",
+    "dysgu": "genomelab/dysgu:1.9.0-"
+    "1ed9633f6d378e4a949af1873b6d1bcc76c7b51dfe39691b21b62f49e140ebd0",
+    "truvari": "genomelab/truvari:5.5.0-"
+    "d0d42fb0d64c020b30c8e8221067ecf59ad4783851969b4583a70f0fb3431e12",
+    "cnvpytor": "genomelab/cnvpytor:1.3.2-"
+    "bdf087aa938f80413b449b2e7b32561fa3e95474ad7f09c3087f0c7d5932b000",
+    "insurveyor": "genomelab/insurveyor:1.1.3-"
+    "4f41a8927011db984a5ba154491896128dbca4589b64375fe4324d9c576c1f8a",
+    "scramble": "genomelab/scramble:1.0.2-"
+    "e03745f116d5860bf6fa1b1c025358d532a1b977393b8e3185709d9e7ae43864",
+    "gauchian": "genomelab/gauchian:1.0.2-"
+    "af95e47b0114400563f8091ed6b97eb3004cdc6e71cc461015d7474d0b29fe72",
+    "kilda": "genomelab/kilda:1.2.3-"
+    "e62931259f5cca109e496ed18b3cf28eb95be4cea5399d2c1e95b26e9f9d7e18",
+    "haplocheck": "genomelab/haplocheck:1.3.3-"
+    "3471598dfa88139d8875a66684e780536a8347153c784a8bf43c0f5404bfd5c7",
+    "rbceq2": "genomelab/rbceq2:2.4.4-"
+    "7164214f8f026066cc57cb61b292271361092385010a68103327824d1ad85e05",
+    "fastmixture": "genomelab/fastmixture:1.3.0-"
+    "422111cd64aab63ad618674ef0c7ebe519a79937f7b467b827ae113910c90cf9",
+    "hmmix": "genomelab/hmmix:0.9.2-"
+    "d923f999817d95528a4c719d9cc18a965cc1e2f7c18fc8c3cfc556fc68ee9885",
+}
+
+
+def uses_amd64(system: str, machine: str) -> bool:
+    """Whether a host (`sys.platform`, `platform.machine()`) takes the x86_64 table."""
+    return (system, machine) == ("linux", "x86_64")
+
+
+def tables(*, amd64: bool) -> tuple[dict[str, str], dict[str, str]]:
+    """The image names and their platforms, for Linux x86_64 or for every other host."""
+    if not amd64:
+        return ARM64_IMAGES, ARM64_PLATFORMS
+    return ARM64_IMAGES | AMD64_IMAGES, dict.fromkeys(ARM64_PLATFORMS, PLATFORM)
+
+
+AMD64 = uses_amd64(sys.platform, host_platform.machine())
+IMAGES, PLATFORMS = tables(amd64=AMD64)
 
 
 class DockerUnavailable(RuntimeError):
@@ -299,11 +385,24 @@ DOCKER_RUN_FAILED = 125
 DOCKER_INFO_TIMEOUT = 60
 
 
+def start_docker() -> str:
+    """What to do when Docker does not run, on this host."""
+    if LINUX:
+        return (
+            "start it (sudo systemctl start docker, or systemctl --user start docker for"
+            " rootless Docker; Docker Desktop on Windows if WSL2 uses it)"
+        )
+    return "start Docker Desktop"
+
+
 def _docker_info(*args: str) -> str:
     """`docker info` with `args`, its stdout; `DockerUnavailable` when it fails."""
     docker = shutil.which("docker")
     if docker is None:
-        raise DockerUnavailable("docker is not on PATH: install Docker Desktop")
+        raise DockerUnavailable(
+            "docker is not on PATH: install Docker "
+            + ("Engine (docs.docker.com/engine/install)" if LINUX else "Desktop")
+        )
     try:
         info = subprocess.run(
             [docker, "info", *args],
@@ -315,12 +414,19 @@ def _docker_info(*args: str) -> str:
         )
     except subprocess.TimeoutExpired as e:
         raise DockerUnavailable(
-            "Docker did not answer: restart Docker Desktop and rerun"
+            "Docker did not answer: restart Docker and rerun"
+            if LINUX
+            else "Docker did not answer: restart Docker Desktop and rerun"
         ) from e
     if info.returncode != 0:
         said = (info.stderr.strip().splitlines() or ["docker info failed"])[-1]
+        if LINUX and "permission denied" in said:
+            raise DockerUnavailable(
+                "this user may not use Docker: join the docker group, which gives root on"
+                f" this machine, or set up rootless Docker ({said})"
+            )
         raise DockerUnavailable(
-            f"Docker is not running: start Docker Desktop and rerun ({said})"
+            f"Docker is not running: {start_docker()} and rerun ({said})"
         )
     return info.stdout
 
@@ -337,8 +443,20 @@ def image_missing(name: str) -> bool:
 
 
 def docker_memory() -> int:
-    """The bytes of memory Docker's VM gives its containers (`docker info` MemTotal)."""
+    """The bytes of memory Docker's VM gives its containers (`docker info` MemTotal); on
+    Linux without Docker Desktop, the host's."""
     return int(_docker_info("--format", "{{.MemTotal}}"))
+
+
+def container_user() -> str | None:
+    """The user a container runs as on native Linux, so that what it writes to a mounted
+    folder is the caller's: the caller's own id, or 0 under rootless Docker, which maps the
+    container's root to the caller and every other id to one the caller does not own. None
+    elsewhere: Docker Desktop maps every write to the caller, and the image's user stays."""
+    if not LINUX:
+        return None
+    options = _docker_info("--format", "{{.SecurityOptions}}")
+    return "0:0" if "name=rootless" in options else f"{os.getuid()}:{os.getgid()}"
 
 
 def run_container(
@@ -356,8 +474,13 @@ def run_container(
     Raises `DockerUnavailable` when `docker info` fails or Docker cannot start the
     container (`DOCKER_RUN_FAILED`), `ToolFailed` (with the container's stderr) when the
     tool fails, and `ValueError` for a mount path Docker would misread."""
-    _docker_info()
+    user = container_user()
+    if user is None:
+        _docker_info()
     command = ["docker", "run", "--rm", "--network", "none", "--pull", "never"]
+    if user is not None:
+        # An id no image knows has no home: a tool that writes a cache there finds /tmp.
+        command += ["--user", user, "--env", "HOME=/tmp"]
     if platform is not None:
         command += ["--platform", platform]
     for host, target, read_only in mounts:
@@ -394,25 +517,38 @@ def _installed(file: str, data: bytes) -> bytes:
     return b"".join(x for x in lines if x.strip() and not x.lstrip().startswith(b"#"))
 
 
-def build_inputs_digest(name: str) -> str:
+def _input(file: str, *, amd64: bool) -> Path:
+    """The build input `file`: docker/amd64/'s own for Linux x86_64 where it has one."""
+    own = DOCKER_DIR / AMD64_DIR.name / file
+    return own if amd64 and own.is_file() else DOCKER_DIR / file
+
+
+def build_inputs_digest(name: str, *, amd64: bool | None = None) -> str:
     """The sha256 over a `BUILT` image's input files, each file's name and its bytes in
     order (a lock file's without comment lines, `_installed`), so an edit to what the build
-    installs names another image and an edit to a lock file's comments does not."""
+    installs names another image and an edit to a lock file's comments does not. For Linux
+    x86_64 or not as `amd64` says (this host when None)."""
+    amd64 = AMD64 if amd64 is None else amd64
     digest = hashlib.sha256()
     for file in BUILT[name]:
         digest.update(file.encode() + b"\0")
-        digest.update(_installed(file, (DOCKER_DIR / file).read_bytes()) + b"\0")
+        digest.update(_installed(file, _input(file, amd64=amd64).read_bytes()) + b"\0")
     return digest.hexdigest()
 
 
-def build_command(name: str) -> list[str]:
+def build_command(name: str, *, amd64: bool | None = None) -> list[str]:
     """The `docker build` of a `BUILT` image, tagged with its `IMAGES` name, for its
     `PLATFORMS` platform where it has one, else the host's (every base image is a
-    multi-platform index pinned by digest)."""
-    platform = ["--platform", PLATFORMS[name]] if name in PLATFORMS else []
+    multi-platform index pinned by digest). An `AMD64_IMAGES` one has docker/amd64/ as its
+    context, where the Dockerfile's `COPY` finds the x86_64 lists."""
+    amd64 = AMD64 if amd64 is None else amd64
+    images, platforms = tables(amd64=amd64)
+    platform = ["--platform", platforms[name]] if name in platforms else []
+    own = amd64 and name in AMD64_IMAGES
     return [
-        "docker", "build", *platform, "--tag", IMAGES[name],
-        "--file", str(DOCKER_DIR / BUILT[name][0]), str(DOCKER_DIR),
+        "docker", "build", *platform, "--tag", images[name],
+        "--file", str(_input(BUILT[name][0], amd64=amd64)),
+        str(DOCKER_DIR / AMD64_DIR.name if own else DOCKER_DIR),
     ]  # fmt: skip
 
 
