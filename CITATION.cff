@@ -9,8 +9,8 @@ url: "https://genokeeper.github.io/genokeeper/"
 # The concept DOI: it resolves to the newest version Zenodo archived.
 doi: 10.5281/zenodo.24134245
 license: AGPL-3.0-or-later
-version: 0.3.0
-date-released: 2026-12-11
+version: 0.3.1
+date-released: 2026-12-17
 keywords:
   - whole-genome sequencing
   - WGS

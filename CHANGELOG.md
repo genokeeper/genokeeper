@@ -3,6 +3,27 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
+## [0.3.2] — unreleased
+
+- The platform gate's refusals say what the reads are: Illumina read names (a UMI field
+  included), names in neither DNBSEQ's shape nor Illumina's, or a file that mixes kinds. An
+  Illumina read whose instrument ID starts with E no longer reads as "flowcell prefix E".
+- Linux x86_64: the bootstrap installs pinned host tools into the lab without root, every image has
+  a native linux/amd64 build, containers write files as the calling user, and `genokeeper
+  schedule` sets up a systemd user timer. Not ready for a genome there yet: the
+  polygenic scores' pipeline is still set up for arm64, and its failure stops `genokeeper run`
+  before it writes results. The whole bootstrap has not been run there.
+
+## [0.3.1] — 2026-12-17
+
+- The PyPI page carries the repository's description, more search keywords (bioinformatics,
+  GRCh38, DNBSEQ, GIAB) and classifiers for end users and for Python 3 only, so PyPI's
+  classifier filters find the package.
+- `genokeeper run` refuses reads whose names are not in DNBSEQ's shape (flowcell, lane, column,
+  row), and names Illumina reads as such. A HiSeq X run, whose instrument ID also starts with
+  E, passed the platform gate as a DNBSEQ-T7 and would have been called with the T7 model and
+  graded with T7 error rates.
+
 ## [0.3.0] — 2026-12-11
 
 - Every dashboard page states its intended use above its heading, in its language: research and

@@ -1,5 +1,5 @@
 """The daily update check as a user LaunchAgent, and the notification it sends (spec, "The
-daily check").
+daily check"); on Linux, as a systemd user timer without a notification.
 
 `genokeeper schedule install` writes `~/Library/LaunchAgents/local.genokeeper.check-updates.plist`,
 loads it (`launchctl bootout`, `enable`, then `bootstrap gui/<uid>`: bootstrapping a loaded
@@ -15,6 +15,12 @@ runs (`STALE_DAYS`).
 strings are untrusted, and the text is never part of a script. terminal-notifier is required:
 it reports a failure by its exit code, while `osascript display notification` can exit 0 and
 show nothing, so without it the install could prove nothing and is refused.
+
+On Linux `install` writes `genokeeper-check-updates.service` and `.timer` under
+`~/.config/systemd/user/` and enables the timer. It sends no notification: a WSL2 or server
+Linux has nothing to show one, so the check's result is read where it always is, in
+`genokeeper changes` and the dashboard's Changes tab. Without a systemd user manager (some
+WSL2 and container set-ups) it installs nothing and says so.
 """
 
 import argparse
@@ -50,7 +56,10 @@ TEST_TEXT: dict[Language, str] = {
 }
 NO_NOTIFIER = 127  # `notify`'s status without terminal-notifier: "command not found"
 
+UNIT = "genokeeper-check-updates"  # the systemd user service and timer
+
 type Launchctl = Callable[[list[str]], int]
+type Systemctl = Callable[[list[str]], int]
 type Notifier = Callable[[str], int]
 
 
@@ -227,10 +236,127 @@ def _remove_old(*, launchctl: Launchctl, home: Path | None, uid: int | None) -> 
     return True
 
 
+# --- Linux ----------------------------------------------------------------------------------
+
+
+def systemctl(args: list[str]) -> int:
+    """`systemctl --user <args>`, its output discarded; `NO_NOTIFIER`'s 127 without one."""
+    found = shutil.which("systemctl")
+    if found is None:
+        return 127
+    done = subprocess.run(
+        [found, "--user", *args],
+        check=False,
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+    )
+    return done.returncode
+
+
+def _unit_paths(home: Path) -> tuple[Path, Path]:
+    folder = home / ".config" / "systemd" / "user"
+    return folder / f"{UNIT}.service", folder / f"{UNIT}.timer"
+
+
+def _quoted(value: str) -> str:
+    """`value` as one word of a unit file: systemd reads `%` and `$` inside quotes too."""
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+    return '"' + escaped.replace("%", "%%").replace("$", "$$") + '"'
+
+
+def units(repo: Path, lab: Path, uv: Path) -> tuple[str, str]:
+    """The service and the timer: the LaunchAgent's command without `--notify`, every day at
+    10:00, or at the next start when the machine was off then (`Persistent`)."""
+    command = [
+        *(str(uv), "run", "--project", str(main_checkout(repo)), "--frozen"),
+        *("genokeeper", "check-updates"),
+    ]
+    # Environment= expands no `$`, so only the other escapes apply to it.
+    home = _quoted(f"GENOKEEPER_HOME={lab}").replace("$$", "$")
+    service = (
+        "[Unit]\nDescription=Genokeeper: check for newer releases\n\n"
+        f"[Service]\nType=oneshot\nEnvironment={home}\n"
+        f"ExecStart={' '.join(_quoted(word) for word in command)}\n"
+    )
+    timer = (
+        "[Unit]\nDescription=Genokeeper: the daily update check\n\n"
+        "[Timer]\nOnCalendar=*-*-* 10:00:00\nPersistent=true\n\n"
+        "[Install]\nWantedBy=timers.target\n"
+    )
+    return service, timer
+
+
+def install_timer(
+    repo: Path,
+    lab: Path,
+    *,
+    systemctl: Systemctl,
+    home: Path | None = None,
+    uv: Path | None = None,
+) -> Path:
+    """Write the systemd user service and timer and enable the timer; raise `ScheduleError`,
+    leaving neither, when there is no user manager or it refuses them. Returns the timer."""
+    found = uv or (Path(which) if (which := shutil.which("uv")) else None)
+    if found is None or not found.is_absolute():
+        raise ScheduleError("uv was not found on PATH as an absolute path")
+    if systemctl(["show-environment"]) != 0:
+        raise ScheduleError(
+            "no systemd user manager answers here, so nothing was installed: under WSL2,"
+            " set systemd=true under [boot] in /etc/wsl.conf and restart WSL, or run"
+            " `genokeeper check-updates` yourself"
+        )
+    service, timer = _unit_paths(home if home is not None else Path.home())
+    texts = units(repo, lab, found)
+    service.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        for path, text in zip((service, timer), texts, strict=True):
+            path.write_text(text, encoding="utf-8")
+        for verb in (["daemon-reload"], ["enable", "--now", timer.name]):
+            if systemctl(verb) != 0:
+                raise ScheduleError(f"systemctl --user {' '.join(verb)} failed")
+    except BaseException:
+        uninstall_timer(systemctl=systemctl, home=home)
+        raise
+    return timer
+
+
+def uninstall_timer(*, systemctl: Systemctl, home: Path | None = None) -> bool:
+    """Disable the timer and remove both files; False when neither was there."""
+    paths = [
+        p for p in _unit_paths(home if home is not None else Path.home()) if p.is_file()
+    ]
+    if not paths:
+        return False
+    systemctl(["disable", "--now", f"{UNIT}.timer"])
+    for path in paths:
+        path.unlink()
+    systemctl(["daemon-reload"])
+    return True
+
+
 # --- command line ---------------------------------------------------------------------------
 
 
+def _linux_command(action: str) -> int:
+    if action == "uninstall":
+        removed = uninstall_timer(systemctl=systemctl)
+        print(f"genokeeper schedule: {'removed' if removed else 'not installed'}")
+        return 0
+    try:
+        path = install_timer(load_paths().repo, load_paths().lab, systemctl=systemctl)
+    except ScheduleError as e:
+        print(f"genokeeper schedule: {e}", file=sys.stderr)
+        return 1
+    print(
+        f"genokeeper schedule: installed {path}; it sends no notification on Linux:"
+        " `genokeeper changes` and the dashboard show what the check found"
+    )
+    return 0
+
+
 def _command(args: argparse.Namespace) -> int:
+    if sys.platform == "linux":
+        return _linux_command(args.action)
     if args.action == "uninstall":
         removed = uninstall(launchctl=launchctl)
         print(
@@ -267,9 +393,11 @@ def _command(args: argparse.Namespace) -> int:
 def register(subparsers: Subparsers) -> None:
     """Add the `schedule` sub-command: `install` and `uninstall`."""
     s = subparsers.add_parser(
-        "schedule", help="install or remove the daily update check (a user LaunchAgent)"
+        "schedule",
+        help="install or remove the daily update check (a user LaunchAgent; a systemd user"
+        " timer on Linux)",
     )
     actions = s.add_subparsers(dest="action", required=True)
-    actions.add_parser("install", help="write, load and test the agent")
-    actions.add_parser("uninstall", help="unload and remove the agent")
+    actions.add_parser("install", help="write, load and test the agent or timer")
+    actions.add_parser("uninstall", help="unload and remove the agent or timer")
     s.set_defaults(handler=_command)

@@ -62,7 +62,8 @@ Then delete the checkout. It holds your FASTQ in `data/raw/` and your results in
 move out what you want to keep first. Remove the `GENOKEEPER_HOME` line from your shell profile
 if you added one. The Homebrew formulas the bootstrap installed (bcftools, samtools, htslib,
 bwa, mosdepth, openjdk, openjdk@21) and the ones you installed (uv, seqtk, terminal-notifier)
-can go with `brew uninstall` if nothing else needs them.
+can go with `brew uninstall` if nothing else needs them. On Linux the tools go with the lab:
+remove the line that put its `tools/bin` on PATH.
 
 ## Troubleshooting
 
@@ -73,7 +74,12 @@ Settings, Resources. DeepVariant sizes its work to Docker's memory, so less memo
 it slower. Docker with 36 GB needs a Mac with 48 GB or more; running the scores in smaller
 batches to lower this is tracked in [#50](https://github.com/genokeeper/genokeeper/issues/50).
 
-**Rosetta.** Eight images (DeepVariant, VerifyBamID2, mutserve, WhatsHap, OptiType, T1K,
+**Docker on Linux.** "this user may not use Docker" means the Docker service refuses your user:
+join the `docker` group, which gives root on the machine, or set up
+[rootless Docker](https://docs.docker.com/engine/security/rootless/). Containers run as you
+(as root under rootless Docker, whose root is you), so the files they write are yours.
+
+**Rosetta** (Mac only). Eight images (DeepVariant, VerifyBamID2, mutserve, WhatsHap, OptiType, T1K,
 bigBedToBed and StellarPGx) are Intel-only. They need Rosetta installed
 (`softwareupdate --install-rosetta`) and Docker Desktop's "Use Rosetta for x86_64/amd64
 emulation on Apple Silicon" on.

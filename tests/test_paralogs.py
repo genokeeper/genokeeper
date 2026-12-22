@@ -402,7 +402,7 @@ def _docker(
     gate.write_text("")
     docker = _Docker(write)
     monkeypatch.setattr(tools, "GATE", gate)
-    monkeypatch.setattr(containers, "_docker_info", lambda: None)
+    monkeypatch.setattr(containers, "_docker_info", lambda *_a: "")
     monkeypatch.setattr(containers, "run_tool", docker)
     return docker
 

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- lastmod: when the hg002-demo release that release.pin names uploaded the page, in UTC. Update it with the pin. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://genokeeper.github.io/genokeeper/</loc></url>
-  <url><loc>https://genokeeper.github.io/genokeeper/dashboard.html</loc></url>
-  <url><loc>https://genokeeper.github.io/genokeeper/calibration.html</loc></url>
-  <url><loc>https://genokeeper.github.io/genokeeper/sources.html</loc></url>
+  <url><loc>https://genokeeper.github.io/genokeeper/</loc><lastmod>2026-12-11T18:22:00Z</lastmod></url>
+  <url><loc>https://genokeeper.github.io/genokeeper/dashboard.html</loc><lastmod>2026-12-11T18:22:00Z</lastmod></url>
+  <url><loc>https://genokeeper.github.io/genokeeper/calibration.html</loc><lastmod>2026-12-11T18:22:00Z</lastmod></url>
+  <url><loc>https://genokeeper.github.io/genokeeper/sources.html</loc><lastmod>2026-12-11T18:22:01Z</lastmod></url>
 </urlset>

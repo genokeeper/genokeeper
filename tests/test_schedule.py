@@ -385,6 +385,7 @@ def test_the_commands_are_registered(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     main, _ = checkouts
+    monkeypatch.setattr(schedule.sys, "platform", "darwin")
     launchd, notifier = Launchd(), Notifier()
     monkeypatch.setattr(schedule, "launchctl", launchd)
     monkeypatch.setattr(schedule, "notify", lambda text, **kw: notifier(text))
@@ -416,3 +417,89 @@ def test_the_commands_are_registered(
     assert not (
         tmp_path / "home" / "Library" / "LaunchAgents" / f"{LABEL}.plist"
     ).exists()
+
+
+# --- Linux: a systemd user timer ----------------------------------------------------------
+
+
+class Systemd:
+    """`systemctl --user`, failing on the verb `refuse`."""
+
+    def __init__(self, refuse: str | None = None) -> None:
+        self.calls: list[list[str]] = []
+        self.refuse = refuse
+
+    def __call__(self, args: list[str]) -> int:
+        self.calls.append(args)
+        return int(args[0] == self.refuse)
+
+
+def test_linux_installs_a_user_timer(
+    checkouts: tuple[Path, Path], tmp_path: Path
+) -> None:
+    main, worktree = checkouts
+    systemd, home = Systemd(), tmp_path / "home"
+    timer = schedule.install_timer(
+        worktree, tmp_path / 'a "lab" 50%', systemctl=systemd, home=home, uv=UV
+    )
+    assert timer == home / ".config/systemd/user/genokeeper-check-updates.timer"
+    text = timer.read_text()
+    assert "OnCalendar=*-*-* 10:00:00\nPersistent=true\n" in text
+    service = timer.with_suffix(".service").read_text()
+    # The main checkout, absolute paths, every word quoted; no notification is asked for.
+    assert (
+        f'ExecStart="{UV}" "run" "--project" "{main}" "--frozen" "genokeeper"'
+        ' "check-updates"\n'
+    ) in service
+    lab = f'{tmp_path}/a \\"lab\\" 50%%'
+    assert f'Environment="GENOKEEPER_HOME={lab}"\n' in service
+    assert systemd.calls == [
+        ["show-environment"],
+        ["daemon-reload"],
+        ["enable", "--now", timer.name],
+    ]
+    assert schedule.uninstall_timer(systemctl=systemd, home=home)
+    assert not timer.exists() and not timer.with_suffix(".service").exists()
+    assert not schedule.uninstall_timer(systemctl=systemd, home=home)
+
+
+@pytest.mark.parametrize(
+    ("refuse", "said"),
+    [
+        ("show-environment", "systemd=true under .boot. in /etc/wsl.conf"),
+        ("enable", "systemctl --user enable --now"),
+    ],
+)
+def test_linux_without_a_usable_systemd_installs_nothing(
+    checkouts: tuple[Path, Path], tmp_path: Path, refuse: str, said: str
+) -> None:
+    with pytest.raises(ScheduleError, match=said):
+        schedule.install_timer(
+            checkouts[0],
+            tmp_path / "lab",
+            systemctl=Systemd(refuse),
+            home=tmp_path / "home",
+            uv=UV,
+        )
+    assert not [p for p in (tmp_path / "home").rglob("*") if p.is_file()]
+
+
+def test_the_linux_command_says_where_the_result_shows(
+    checkouts: tuple[Path, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(schedule.sys, "platform", "linux")
+    monkeypatch.setattr(schedule, "systemctl", Systemd())
+    monkeypatch.setattr(schedule.Path, "home", lambda: tmp_path / "home")
+    monkeypatch.setattr(schedule.shutil, "which", lambda name: f"/usr/bin/{name}")
+    paths = type("P", (), {"repo": checkouts[0], "lab": tmp_path / "lab"})()
+    monkeypatch.setattr(schedule, "load_paths", lambda: paths)
+    assert cli.main(["schedule", "install"]) == 0
+    assert "no notification on Linux: `genokeeper changes`" in capsys.readouterr().out
+    assert cli.main(["schedule", "uninstall"]) == 0
+    assert "removed" in capsys.readouterr().out
+    monkeypatch.setattr(schedule, "systemctl", Systemd("show-environment"))
+    assert cli.main(["schedule", "install"]) == 1
+    assert "nothing was installed" in capsys.readouterr().err

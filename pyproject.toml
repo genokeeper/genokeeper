@@ -1,7 +1,7 @@
 [project]
 name = "genokeeper"
-version = "0.3.0"
-description = "Personal whole-genome sequencing (WGS) analysis on your own Mac, genotypes graded by error rates measured on Genome in a Bottle. Research use only."
+version = "0.3.1"
+description = "Personal whole-genome sequencing (WGS) analysis on your own Mac: raw 30x FASTQ to GRCh38 calls with DeepVariant, genotypes graded by error rates measured on Genome in a Bottle. ClinVar findings, carrier status, pharmacogenomics, polygenic risk scores, haplogroups. Nothing leaves your machine unless you ask. Research use only."
 readme = "docs/pypi.md"
 authors = [{ name = "Nezhinskiy" }]
 requires-python = ">=3.14"
@@ -9,25 +9,32 @@ license = "AGPL-3.0-or-later"
 license-files = ["LICENSE", "NOTICE"]
 keywords = [
     "genomics",
+    "bioinformatics",
     "whole-genome-sequencing",
     "wgs",
     "personal-genomics",
     "fastq",
     "variant-calling",
     "deepvariant",
+    "grch38",
+    "dnbseq",
     "clinvar",
     "carrier-status",
     "pharmacogenomics",
     "polygenic-risk-score",
     "haplogroup",
     "genome-in-a-bottle",
+    "giab",
     "privacy",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
     "Intended Audience :: Science/Research",
     "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
     "Topic :: Scientific/Engineering :: Medical Science Apps.",
