@@ -96,6 +96,8 @@ BGZIP_THREADS = 4
 # to: the bootstrap goes on to its later steps rather than stopping (its step_hg002, step_hg004).
 NOT_YET = 3
 _CURL = ["curl", "-fsSL", "--retry", "5", "--retry-all-errors"]
+# Every address here is HTTPS, and a redirect may not leave it.
+_REDIRECTS = ["--proto-redir", "=https"]
 # A connection that stalls for two minutes is cut and retried.
 _STALL = ["--connect-timeout", "30", "--speed-limit", "10000", "--speed-time", "120"]
 
@@ -203,7 +205,7 @@ def downsampled_pair(lab: Path, library: str) -> tuple[Path, Path]:
 
 def _size(url: str) -> int:
     """The file's size, from its headers (the last Content-Length after redirects)."""
-    head = run_tool(["curl", "-fsSIL", *_STALL, "--retry", "5", url])
+    head = run_tool(["curl", "-fsSIL", *_REDIRECTS, *_STALL, "--retry", "5", url])
     sizes = re.findall(r"^content-length:\s*(\d+)", head, re.IGNORECASE | re.MULTILINE)
     if not sizes:
         raise ValueError(f"{url} gave no Content-Length")
@@ -283,8 +285,8 @@ class _Download:
         last = min(first + CHUNK_BYTES, self.size) - 1
         dest = self.window / str(i)
         headers = self.window / f"{i}.headers"
-        command = [*_CURL, *_STALL, "-r", f"{first}-{last}", "-D", str(headers)]
-        command += ["-o", str(dest), self.url]
+        command = [*_CURL, *_REDIRECTS, *_STALL, "-r", f"{first}-{last}"]
+        command += ["-D", str(headers), "-o", str(dest), self.url]
         gateway = 0
         for _ in range(_SHORT_TRIES):
             self.curl(command)

@@ -265,12 +265,8 @@ def _serving(handler: type[BaseHTTPRequestHandler]) -> Iterator[str]:
         server.server_close()
 
 
-def test_download_follows_a_redirect_to_another_host(tmp_path: Path) -> None:
-    """The real curl against a server that sends every request to another one, as CNGB's
-    does since 2026-12-23 (BR-053): each range comes from the second server."""
-    fq = _source(tmp_path)
-    data = fq.read_bytes()
-    ranges: list[str] = []
+def _file_server(data: bytes, ranges: list[str]) -> type[BaseHTTPRequestHandler]:
+    """Serves `data` by range, logging each range asked for."""
 
     class Files(BaseHTTPRequestHandler):
         def do_HEAD(self) -> None:
@@ -291,27 +287,77 @@ def test_download_follows_a_redirect_to_another_host(tmp_path: Path) -> None:
         def log_message(self, format: str, *args: object) -> None:
             pass
 
-    with _serving(Files) as files:
+    return Files
 
-        class Moved(BaseHTTPRequestHandler):
-            def do_GET(self) -> None:
-                self.send_response(307)
-                self.send_header("Location", files + self.path)
-                self.send_header("Content-Length", "5")
-                self.end_headers()
-                if self.command == "GET":
-                    self.wfile.write(b"moved")
 
-            do_HEAD = do_GET
+def _redirecting_to(url: str) -> type[BaseHTTPRequestHandler]:
+    class Moved(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(307)
+            self.send_header("Location", url)
+            self.send_header("Content-Length", "5")
+            self.end_headers()
+            if self.command == "GET":
+                self.wfile.write(b"moved")
 
-            def log_message(self, format: str, *args: object) -> None:
-                pass
+        do_HEAD = do_GET
 
-        with _serving(Moved) as moved:
-            out = tmp_path / "out" / ".raw"
-            download(f"{moved}/r_1.fastq.gz", _md5(fq), out, connections=2)
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    return Moved
+
+
+def test_download_follows_a_redirect_to_another_host(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real curl against a server that sends every request to another one, as CNGB's
+    does since 2026-12-23 (BR-053): each range comes from the second server, and a rerun
+    asks it only for the missing one. The servers speak plain HTTP, so the test allows it."""
+    monkeypatch.setattr(hg002, "_REDIRECTS", ["--proto-redir", "=http"])
+    monkeypatch.setattr(hg002, "CHUNK_BYTES", 200)
+    fq = _source(tmp_path)
+    data = fq.read_bytes()
+    ranges: list[str] = []
+    log = _shim(tmp_path, monkeypatch)
+    out = tmp_path / "out" / ".raw"
+    with (
+        _serving(_file_server(data, ranges)) as files,
+        _serving(_redirecting_to(f"{files}/r_1.fastq.gz")) as moved,
+    ):
+        monkeypatch.setenv("FAIL_FROM", "200")
+        with pytest.raises(ToolFailed):
+            download(f"{moved}/r_1.fastq.gz", _md5(fq), out, connections=1)
+        assert ranges == ["bytes=0-199"]
+        monkeypatch.delenv("FAIL_FROM")
+        download(f"{moved}/r_1.fastq.gz", _md5(fq), out, connections=1)
     assert out.read_bytes() == data
-    assert ranges == [f"bytes=0-{len(data) - 1}"]
+    assert ranges == [
+        f"bytes={first}-{min(first + 200, len(data)) - 1}"
+        for first in range(0, len(data), 200)
+    ]
+    assert log.read_text().split()[:3] == ["0", "200", "200"]
+
+
+@pytest.mark.parametrize("command", ["size", "range"])
+def test_download_refuses_a_redirect_to_plain_http(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    """Every library's address is HTTPS; a redirect that leaves it is not followed, for the
+    size or for a range, and the server it names is never asked."""
+    monkeypatch.setattr(hg002, "_CURL", ["curl", "-fsSL"])  # no retries: they only wait
+    fq = _source(tmp_path)
+    data = fq.read_bytes()
+    ranges: list[str] = []
+    if command == "range":
+        monkeypatch.setattr(hg002, "_size", lambda url: len(data))
+    with (
+        _serving(_file_server(data, ranges)) as files,
+        _serving(_redirecting_to(f"{files}/r_1.fastq.gz")) as moved,
+        pytest.raises(ToolFailed, match="[Pp]rotocol"),
+    ):
+        download(f"{moved}/r_1.fastq.gz", _md5(fq), tmp_path / "out" / ".raw")
+    assert ranges == []
 
 
 # What ENA's storage gateway writes over ~202 bytes of a 206 body when it loses its backend.

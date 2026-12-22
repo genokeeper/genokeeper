@@ -13,8 +13,8 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   schedule` sets up a systemd user timer. Not ready for a genome there yet: the
   polygenic scores' pipeline is still set up for arm64, and its failure stops `genokeeper run`
   before it writes results. The whole bootstrap has not been run there.
-- The calibration downloader follows redirects: CNGB began to answer every request with one, which
-  stopped HG004's download.
+- The calibration downloader follows redirects, over HTTPS only: CNGB began to answer
+  every request with one, which stopped HG004's download.
 
 ## [0.3.1] — 2026-12-17
 
