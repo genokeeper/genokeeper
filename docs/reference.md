@@ -54,8 +54,10 @@ A lab whose libraries were aligned before slice 3c moves them onto the masked re
 On Linux x86_64 the images are native linux/amd64 builds of the same tool versions
 (`AMD64_IMAGES` in `src/genokeeper/containers.py`, their locks in `docker/amd64/`). Parascopy
 1.19.0 runs on htslib 1.24 there and on 1.21 on a Mac: bioconda's builds differ. An image's name
-is in every step's cache key and every table's versions, so a table built on one platform is
-stale on the other, and each platform calibrates for itself.
+is in its steps' cache keys and in the versions of the tables measured with it, so a table that
+names an image with two builds is stale on the other platform. `small_variants`,
+`hg002_cells` and `foundation` name no such image (DeepVariant's is the same on both), so nothing
+marks one copied from a Mac as stale. Calibrate on each platform.
 
 The bootstrap fills `~/genome-lab/`: the ClinVar GRCh38 weekly VCF, ClinGen's gene-disease
 validity export, the CGD gene table, NCBI's GRCh38 no-alt FASTA (0.87 GB download, about

@@ -28,8 +28,8 @@ installs (`.github/workflows/ci.yml`):
   Linux x86_64 the bootstrap installs them into `<lab>/tools/bin`;
 - rtg-tools 3.13 at `<lab>/tools/rtg-tools-3.13/rtg`, where `<lab>` is `$GENOKEEPER_HOME` or
   `~/genome-lab`, with an `rtg.cfg` that turns off its crash reports and usage logging.
-  `bash scripts/bootstrap.sh` installs it there (with everything else); CI unpacks the release
-  zip by hand. Without it, the five tests in `tests/test_calibrate_measure.py` that run
+  `bash scripts/bootstrap.sh` installs it there (with everything else); CI runs that
+  script's `step_tools38` alone. Without it, the five tests in `tests/test_calibrate_measure.py` that run
   `rtg vcfeval` error;
 - WhatsHap's pinned image in Docker, for the phasing tests (CI pulls it at the digest
   `genokeeper.containers` pins).

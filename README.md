@@ -81,7 +81,7 @@ and every calibration sample are T7's. BAM, CRAM and VCF input are not supported
 **Requirements:**
 - a Mac with Apple silicon and 48 GB of memory or more: Docker needs 36 GB of it, and macOS
   needs the rest. It is the only platform a whole genome has been run and calibrated on. On
-  Linux x86_64 the installation is new and no genome has been run yet
+  Linux x86_64 a genome cannot be run to its results yet
   ([On Linux x86_64](#on-linux-x86_64)); Intel Macs and Linux on arm64 are tracked in
   [#48](https://github.com/genokeeper/genokeeper/issues/48);
 - about 1.5 TB of downloads, and 1 TB of free disk at the peak; about 0.85 TB stays after
@@ -183,9 +183,11 @@ Read [Terms you accept](#terms-you-accept) before step 5.
 
 #### On Linux x86_64
 
-The test suite and the build of every image pass on Ubuntu 24.04. No genome has been run and no
-calibration table built there yet, WSL2 included, and the polygenic scores do not run there yet
-(their pipeline is still set up for arm64). In place of step 1:
+Not ready for a genome yet: the polygenic scores' pipeline is still set up for arm64, and when it
+fails `genokeeper run` stops with exit code 2 and writes no results (step 9). What has been run,
+on Ubuntu 24.04: the test suite, the bootstrap's host tools, and the build of the 21 images made
+here. What has not: the rest of the bootstrap, any genome or calibration table, WSL2, rootless
+Docker, and the daily check's timer on a real machine. In place of step 1:
 - `curl`, `git`, `tar` and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 - [Docker Engine](https://docs.docker.com/engine/install/), usable without `sudo`: `docker info`
   must answer as your user. Membership of the `docker` group does that and gives root on the
@@ -582,8 +584,9 @@ at the peak, and several days before the first graded result. A lower memory nee
 
 ### Does it run on Linux or Windows?
 
-Not for a whole genome yet. On Linux x86_64 the installation, the images and the test suite work
-([On Linux x86_64](#on-linux-x86_64)), and no genome has been run there. Progress, WSL2 included, is
+Not for a whole genome yet. On Linux x86_64 the test suite passes and the bootstrap's host tools
+install, but the whole bootstrap has not been run and a genome cannot be run to its results
+([On Linux x86_64](#on-linux-x86_64)). Progress, WSL2 included, is
 tracked in [#48](https://github.com/genokeeper/genokeeper/issues/48). The HG002 demo already
 runs on macOS or Linux.
 

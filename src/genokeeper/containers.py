@@ -42,7 +42,7 @@ from genokeeper.tools import ToolFailed, gated, run_tool
 PLATFORM = "linux/amd64"
 
 # Whether this is Linux, where Docker runs the containers on the host itself, not in Docker
-# Desktop's VM: a mounted file keeps the user the container wrote it as (`_user_options`).
+# Desktop's VM: a mounted file keeps the user the container wrote it as (`container_user`).
 LINUX = sys.platform == "linux"
 
 # Image name -> `repo@sha256:<digest>`, on every host but Linux x86_64 (`AMD64_IMAGES`,
