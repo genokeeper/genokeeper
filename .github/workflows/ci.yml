@@ -8,7 +8,10 @@
 # that run on every change in branch protection, so a skipped run blocks no merge.
 #
 # The repository variable `DNA_CI` set to `0` skips the job on pushes and pull requests; a
-# dispatch still runs. It is a switch, not a control.
+# dispatch still runs. It is a switch, not a control. A pull request from a fork gets no
+# repository variables, and the job runs there: the condition turns the variable into a string
+# first, because an absent one compared with `'0'` directly is converted to the number 0 and
+# equals it, which skipped the job on every fork's pull request.
 name: ci
 
 on:
@@ -49,7 +52,7 @@ concurrency:
 
 jobs:
   checks:
-    if: vars.DNA_CI != '0' || github.event_name == 'workflow_dispatch'
+    if: format('{0}', vars.DNA_CI) != '0' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
