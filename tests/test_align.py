@@ -31,6 +31,45 @@ def test_t7_platform_accepted(tmp_path: Path) -> None:
     assert check_platform(fq1) == Platform(flowcell_prefix="E", quality_levels=40)
 
 
+def _alignment_file(tmp_path: Path, name: str, mode: str) -> Path:
+    """An empty BAM or CRAM over an invented reference, as pysam writes it."""
+    out = tmp_path / name
+    header = {"HD": {"VN": "1.6"}, "SQ": [{"SN": "chr1", "LN": 1000}]}
+    with pysam.AlignmentFile(str(out), mode, header=header):
+        pass
+    return out
+
+
+def test_bam_refused_naming_the_format(tmp_path: Path) -> None:
+    with pytest.raises(PlatformRefused, match="a BAM file; genokeeper run takes"):
+        check_platform(_alignment_file(tmp_path, "reads.bam", "wb"))
+
+
+def test_cram_refused_naming_the_format(tmp_path: Path) -> None:
+    with pytest.raises(PlatformRefused, match="a CRAM file; genokeeper run takes"):
+        check_platform(_alignment_file(tmp_path, "reads.cram", "wc"))
+
+
+@pytest.mark.parametrize("gzipped", [False, True])
+def test_vcf_refused_naming_the_format(tmp_path: Path, gzipped: bool) -> None:
+    vcf = tmp_path / ("calls.vcf.gz" if gzipped else "calls.vcf")
+    text = "##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+    if gzipped:
+        with gzip.open(vcf, "wt") as f:
+            f.write(text)
+    else:
+        vcf.write_text(text)
+    with pytest.raises(PlatformRefused, match="a VCF file; genokeeper run takes"):
+        check_platform(vcf)
+
+
+def test_not_fastq_refused(tmp_path: Path) -> None:
+    other = tmp_path / "reads.txt"
+    other.write_text("not reads at all\n")
+    with pytest.raises(PlatformRefused, match="not FASTQ; genokeeper run takes"):
+        check_platform(other)
+
+
 def test_binned_qualities_refused(tmp_path: Path) -> None:
     # DNBSEQ-T7+ bins base qualities to four levels; the T7 checkpoint never saw that.
     fasta = write_reference(tmp_path / "ref.fa")
@@ -276,3 +315,17 @@ def test_the_run_command_refuses_other_reads_on_an_empty_lab(
     archived = _archived(fq1, tmp_path, original=False)
     assert main(["run", "--fastq1", str(archived), "--fastq2", str(fq2)]) == 2
     assert "names starting SRR are in neither" in capsys.readouterr().err
+
+
+def test_the_run_command_refuses_a_bam_with_one_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A BAM passed as FASTQ exits 2 naming the format, not a UnicodeDecodeError."""
+    fasta = write_reference(tmp_path / "ref.fa")
+    _, fq2 = write_fastq_pair(tmp_path, fasta)
+    monkeypatch.setenv("GENOKEEPER_HOME", str(tmp_path / "lab"))
+    bam = _alignment_file(tmp_path, "reads.bam", "wb")
+    assert main(["run", "--fastq1", str(bam), "--fastq2", str(fq2)]) == 2
+    err = capsys.readouterr().err
+    assert "a BAM file; genokeeper run takes paired FASTQ" in err
+    assert len(err.strip().splitlines()) == 1
