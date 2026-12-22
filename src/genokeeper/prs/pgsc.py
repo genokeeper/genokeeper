@@ -65,7 +65,13 @@ from pathlib import Path
 
 import pysam
 
-from genokeeper.containers import IMAGES, PLATFORMS, docker_memory, run_container
+from genokeeper.containers import (
+    IMAGES,
+    PLATFORMS,
+    container_user,
+    docker_memory,
+    run_container,
+)
 from genokeeper.genotype.gvcf import Allele, Called
 from genokeeper.genotype.sites import site_genotype
 from genokeeper.phasing import Phase
@@ -357,7 +363,7 @@ def profile() -> str:
 
 def nextflow_config(digests: Mapping[str, str], memory: int) -> str:
     """Our Nextflow config: the arm profile's `docker.runOptions` (nextflow.config at the
-    pinned commit) for the images' platform, with `--network none` appended, each of pgsc_calc's container labels (`PGSC_LABELS`) pinned to its image
+    pinned commit) for the images' platform and this host's `container_user`, with `--network none` appended, each of pgsc_calc's container labels (`PGSC_LABELS`) pinned to its image
     by digest (`digests`, label -> `repo@sha256:<digest>`), and pgsc_calc's retry rule
     with `terminate` for its `finish`, by a selector because two of its processes set
     `finish` themselves and a process's own setting outranks a plain `process` one: a
@@ -373,7 +379,7 @@ def nextflow_config(digests: Mapping[str, str], memory: int) -> str:
         for label, ref in digests.items()
     )
     return (
-        "docker.runOptions = '-u $(id -u):$(id -g)"
+        f"docker.runOptions = '-u {container_user() or '$(id -u):$(id -g)'}"
         f" --platform={PLATFORMS['pgsc_plink2']} --network none'\n"
         f"executor.memory = '{memory // 2**20} MB'\n"
         "process {\n"

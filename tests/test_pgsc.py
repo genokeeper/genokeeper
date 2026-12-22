@@ -59,6 +59,12 @@ from genokeeper.store.writer import StoreWriter
 from genokeeper.variants.key import make_vid
 
 
+@pytest.fixture(autouse=True)
+def _dockers_own_user(monkeypatch: pytest.MonkeyPatch) -> None:
+    """As on a Mac: `container_user` asks the test machine's Docker on Linux."""
+    monkeypatch.setattr(pgsc, "container_user", lambda: None)
+
+
 def _tar_zst(path: Path, members: dict[str, bytes]) -> Path:
     with tarfile.open(path, mode="w:zst") as tar:
         for name, data in members.items():
@@ -328,6 +334,16 @@ def test_config_keeps_arm_options_and_adds_network_none(
         pgsc.nextflow_config(
             PINNED | {"plink2": "ghcr.io/pgscatalog/plink2:2.00a5.10"}, 16 * 2**30
         )
+
+
+def test_config_runs_as_the_user_whose_files_the_mounts_hold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Under rootless Docker the container's root is the caller, and any other id cannot
+    write to pgsc_calc's task folders."""
+    monkeypatch.setattr(pgsc, "container_user", lambda: "0:0")
+    text = pgsc.nextflow_config(PINNED, 16 * 2**30)
+    assert "docker.runOptions = '-u 0:0 --platform=" in text
 
 
 @pytest.mark.parametrize(
