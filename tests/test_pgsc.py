@@ -297,9 +297,12 @@ def test_target_positions_take_their_reference_from_the_fasta(tmp_path: Path) ->
 # --- pgsc_calc's run and its containment -----------------------------------------------------
 
 
-def test_config_keeps_arm_options_and_adds_network_none() -> None:
+def test_config_keeps_arm_options_and_adds_network_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Our config is the arm profile's `docker.runOptions` plus `--network none`, and pins
     each of pgsc_calc's container labels (conf/modules.config) to its digest."""
+    monkeypatch.setitem(PLATFORMS, "pgsc_plink2", "linux/arm64")
     text = pgsc.nextflow_config(PINNED, 16 * 2**30)
     assert (
         "docker.runOptions = '-u $(id -u):$(id -g) --platform=linux/arm64 --network none'"
@@ -325,6 +328,23 @@ def test_config_keeps_arm_options_and_adds_network_none() -> None:
         pgsc.nextflow_config(
             PINNED | {"plink2": "ghcr.io/pgscatalog/plink2:2.00a5.10"}, 16 * 2**30
         )
+
+
+@pytest.mark.parametrize(
+    ("platform", "profile"),
+    [("linux/arm64", "docker,arm"), ("linux/amd64", "docker")],
+)
+def test_pgsc_calc_runs_for_its_images_platform(
+    monkeypatch: pytest.MonkeyPatch, platform: str, profile: str
+) -> None:
+    """The profile and the containers' platform are those of the pinned images: pgsc_calc's
+    arm profile would ask Docker for arm64 images on an x86_64 host."""
+    monkeypatch.setitem(PLATFORMS, "pgsc_plink2", platform)
+    assert pgsc.profile() == profile
+    assert (
+        f"docker.runOptions = '-u $(id -u):$(id -g) --platform={platform} --network none'"
+        in pgsc.nextflow_config(PINNED, 16 * 2**30).splitlines()
+    )
 
 
 def test_config_schedules_by_dockers_memory() -> None:
@@ -549,7 +569,9 @@ def test_run_pgsc_calc_offline_on_local_files_inside_its_step(
         pgsc.LABEL,
     ]  # one gate, the whole run
     joined = " ".join(args)
-    assert "-profile docker,arm" in joined and "--target_build GRCh38" in joined
+    assert (
+        f"-profile {pgsc.profile()} -c" in joined and "--target_build GRCh38" in joined
+    )
     assert f"--run_ancestry {pgsc.panel_path(lab)}" in joined
     assert "--min_overlap 0" in joined and "--keep_multiallelic" not in joined
     assert f"--max_memory {int(14.9 * 1024)}.MB" in joined

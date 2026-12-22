@@ -18,7 +18,7 @@ pgsc_calc's input is a VCF of our calls at every score and ancestry position
 (`target_positions`, `write_target_vcf`): reference and no-call rows explicit, each
 position's genotype by the rule PharmCAT's input follows (`genotype.sites`), autosomes
 only. `run_pgsc_calc` runs it with `--run_ancestry` on the panel, `--scorefile` on the
-local scoring files (never `--pgs_id`, which downloads), `-profile docker,arm` and our
+local scoring files (never `--pgs_id`, which downloads), its images' `profile` and our
 config (`nextflow_config`), behind the core gate as `LABEL`.
 
 Nextflow is the orchestrator and runs on this machine (the track's ruling R16): it reads
@@ -116,9 +116,6 @@ PGSC_LABELS = {
     "pyyaml": "pgsc_pyyaml",
     "fraposa": "pgsc_fraposa",
 }
-# The arm profile's `docker.runOptions` (nextflow.config at the pinned commit), and ours.
-ARM_RUN_OPTIONS = "-u $(id -u):$(id -g) --platform=linux/arm64"
-RUN_OPTIONS = f"{ARM_RUN_OPTIONS} --network none"
 # conf/base.config's rule at the pinned commit, `finish` replaced by `terminate`.
 ERROR_STRATEGY = "{ task.exitStatus in ((130..145) + 104) ? 'retry' : 'terminate' }"
 # APOE's two SNPs on GRCh38 (dbSNP): rs429358 T>C (C is ε4's, Arg112) and rs7412 C>T (T is
@@ -352,9 +349,15 @@ def write_target_vcf(
     return out
 
 
+def profile() -> str:
+    """pgsc_calc's Nextflow profile for the platform its images are pinned for on this host
+    (`PLATFORMS`): its `arm` one asks Docker for linux/arm64 images."""
+    return "docker,arm" if PLATFORMS["pgsc_plink2"] == "linux/arm64" else "docker"
+
+
 def nextflow_config(digests: Mapping[str, str], memory: int) -> str:
-    """Our Nextflow config: the arm profile's `docker.runOptions` with `--network none`
-    appended, each of pgsc_calc's container labels (`PGSC_LABELS`) pinned to its image
+    """Our Nextflow config: the arm profile's `docker.runOptions` (nextflow.config at the
+    pinned commit) for the images' platform, with `--network none` appended, each of pgsc_calc's container labels (`PGSC_LABELS`) pinned to its image
     by digest (`digests`, label -> `repo@sha256:<digest>`), and pgsc_calc's retry rule
     with `terminate` for its `finish`, by a selector because two of its processes set
     `finish` themselves and a process's own setting outranks a plain `process` one: a
@@ -370,7 +373,8 @@ def nextflow_config(digests: Mapping[str, str], memory: int) -> str:
         for label, ref in digests.items()
     )
     return (
-        f"docker.runOptions = '{RUN_OPTIONS}'\n"
+        "docker.runOptions = '-u $(id -u):$(id -g)"
+        f" --platform={PLATFORMS['pgsc_plink2']} --network none'\n"
         f"executor.memory = '{memory // 2**20} MB'\n"
         "process {\n"
         f"    withName: '.*' {{\n        errorStrategy = {ERROR_STRATEGY}\n    }}\n"
@@ -454,7 +458,7 @@ def run_pgsc_calc(
             (scored / path.name).symlink_to(path)
         command = [
             str(nextflow_path(lab)), "run", str(pgsc_calc_dir(lab) / "main.nf"),
-            "-profile", "docker,arm", "-c", str(config), "-w", str(out_dir / "work"),
+            "-profile", profile(), "-c", str(config), "-w", str(out_dir / "work"),
             "-ansi-log", "false",
             "--input", str(sheet), "--target_build", "GRCh38",
             "--scorefile", f"{scored}/*_hmPOS_GRCh38.txt.gz",
