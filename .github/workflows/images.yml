@@ -41,7 +41,8 @@ jobs:
       - name: List the images built here
         id: names
         run: |
-          names=$(PYTHONPATH=src uv run --no-project --python 3.14 python -c \
+          uv sync --locked --no-dev
+          names=$(uv run --no-sync python -c \
             'import json; from genokeeper.containers import BUILT; print(json.dumps(sorted(BUILT)))')
           echo "names=$names" >> "$GITHUB_OUTPUT"
   build:
