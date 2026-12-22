@@ -74,6 +74,14 @@ Settings, Resources. DeepVariant sizes its work to Docker's memory, so less memo
 it slower. Docker with 36 GB needs a Mac with 48 GB or more; running the scores in smaller
 batches to lower this is tracked in [#50](https://github.com/genokeeper/genokeeper/issues/50).
 
+**"Docker damages files its containers append to"** (Mac only). Before its first container that
+writes, a run appends to test files in a shared folder and reads them back; the bytes differed.
+Docker Desktop 4.102.0 with the docker-vmm engine does this, and a result made on it could be wrong
+with no error. Try another engine in Settings, General, Virtual Machine Options, or another Docker
+Desktop version, then rerun: the check decides. No cure is confirmed yet
+([BR-055](bugs/BR-055.md)). A step made before this check, while such a Docker ran, may hold damaged
+files and is not detected.
+
 **Docker on Linux.** "this user may not use Docker" means the Docker service refuses your user:
 join the `docker` group, which gives root on the machine, or set up
 [rootless Docker](https://docs.docker.com/engine/security/rootless/). Containers run as you

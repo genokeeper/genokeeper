@@ -13,6 +13,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   schedule` sets up a systemd user timer. Not ready for a genome there yet: the
   polygenic scores' pipeline is still set up for arm64, and its failure stops `genokeeper run`
   before it writes results. The whole bootstrap has not been run there.
+- On a Mac, `genokeeper` refuses to start its containers when Docker damages files they append
+  to in a shared folder. Docker Desktop 4.102.0 with the docker-vmm engine did, with no error, so
+  a result could be wrong without a sign (BR-055).
 
 ## [0.3.1] — 2026-12-17
 
