@@ -9,7 +9,8 @@ FASTQ itself, the flowcell ID the sequencer writes into every read name and the 
 characters of every base, which a mislabelled delivery or a file mix-up cannot move because
 no one downstream of the instrument rewrites them. A sequence archive (SRA, ENA, DDBJ) puts
 its run accession first and keeps the instrument's name as the second field; the gate reads
-that one.
+that one. A BAM or CRAM keeps both in its records, and `genokeeper.reads` passes its first
+reads through the same test (`judge_platform`).
 """
 
 import gzip
@@ -19,7 +20,8 @@ import secrets
 import shlex
 import shutil
 import subprocess
-from collections.abc import Iterator
+import zlib
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -52,45 +54,70 @@ class PlatformRefused(RuntimeError):
     """The FASTQ is not from the platform the T7 checkpoint was trained on."""
 
 
+# What a gzip stream cut short or corrupted raises while it is read.
+_DAMAGED = (EOFError, zlib.error, gzip.BadGzipFile)
+
+
+def _damaged(path: Path, error: BaseException) -> PlatformRefused:
+    return PlatformRefused(
+        f"{path}: a damaged or incomplete gzip file ({' '.join(str(error).split())});"
+        " copy or download it again"
+    )
+
+
 def _records(fastq: Path) -> Iterator[tuple[str, str]]:
-    """(name line, quality line) of each record, gzipped or plain."""
+    """(name line, quality line) of each record, gzipped or plain; `PlatformRefused` when
+    the gzip stream is cut short or corrupted where it is read."""
     with fastq.open("rb") as raw:
         gzipped = raw.read(2) == b"\x1f\x8b"
     opener = gzip.open if gzipped else open
-    with opener(fastq, "rt") as f:
-        while name := f.readline():
-            f.readline()
-            f.readline()
-            yield name.rstrip("\n"), f.readline().rstrip("\n")
+    try:
+        with opener(fastq, "rt") as f:
+            while name := f.readline():
+                f.readline()
+                f.readline()
+                yield name.rstrip("\n"), f.readline().rstrip("\n")
+    except _DAMAGED as e:
+        raise _damaged(fastq, e) from e
 
 
-def _refuse_non_fastq(fastq: Path) -> None:
+def head(path: Path) -> bytes:
+    """The first 64 bytes of `path`, after gzip when it is gzipped (BGZF, a BAM's
+    container, is); `PlatformRefused` when that gzip is cut short or corrupted."""
+    with path.open("rb") as raw:
+        start = raw.read(64)
+    if not start.startswith(b"\x1f\x8b"):
+        return start
+    try:
+        with gzip.open(path, "rb") as f:
+            return f.read(64)
+    except _DAMAGED as e:
+        raise _damaged(path, e) from e
+
+
+def refuse_non_fastq(fastq: Path) -> None:
     """Refuse (`PlatformRefused`), by its first bytes alone, a file that is not FASTQ,
-    naming what it is: a BAM (BGZF whose decompressed data starts with `BAM\\1`), a CRAM
-    (`CRAM`), a VCF, plain or gzipped (first line `##fileformat=VCF`), or anything whose
-    first byte, after gzip, is not FASTQ's `@`. An empty file is left to the caller's
-    no-reads refusal. The formats are named, never parsed."""
-    with fastq.open("rb") as raw:
-        head = raw.read(64)
-    if head.startswith(b"\x1f\x8b"):
-        try:
-            with gzip.open(fastq, "rb") as f:
-                head = f.read(64)
-        except OSError, EOFError:
-            head = b"\x00"  # unreadable as gzip, so not the FASTQ it claims to be
-    if not head or head.startswith(b"@"):
+    naming what it is: a BAM (BGZF whose decompressed data starts with `BAM\\1`) or a CRAM
+    (`CRAM`), with the flag that takes it, a VCF, plain or gzipped (first line
+    `##fileformat=VCF`), or anything whose first byte, after gzip, is not FASTQ's `@`. An
+    empty file is left to the caller's no-reads refusal. The formats are named, never
+    parsed."""
+    start = head(fastq)
+    if not start or start.startswith(b"@"):
         return
-    if head.startswith(b"BAM\x01"):
-        found = "a BAM file"
-    elif head.startswith(b"CRAM"):
-        found = "a CRAM file"
-    elif head.startswith(b"##fileformat=VCF"):
-        found = "a VCF file"
-    else:
-        found = "not FASTQ"
+    if start.startswith(b"BAM\x01"):
+        raise PlatformRefused(
+            f"{fastq}: a BAM file, not FASTQ; pass it to genokeeper run as --reads"
+        )
+    if start.startswith(b"CRAM"):
+        raise PlatformRefused(
+            f"{fastq}: a CRAM file, not FASTQ; pass it to genokeeper run as --reads,"
+            " with the FASTA it was compressed against as --reference"
+        )
+    found = "a VCF file" if start.startswith(b"##fileformat=VCF") else "not FASTQ"
     raise PlatformRefused(
-        f"{fastq}: {found}; genokeeper run takes paired FASTQ from a DNBSEQ-T7"
-        " (BAM and CRAM: #73, VCF: #74, Illumina: #75)"
+        f"{fastq}: {found}; genokeeper run takes paired FASTQ, or a BAM or CRAM as"
+        " --reads, from a DNBSEQ-T7 (VCF: #74, Illumina: #75)"
     )
 
 
@@ -107,14 +134,26 @@ def check_platform(
     written back from a calibration CRAM carries ENA's accession alone (bwa kept the
     name's first word), and its reads passed the full gate when that CRAM was aligned. The
     quality test runs as before."""
-    _refuse_non_fastq(fastq1)
+    refuse_non_fastq(fastq1)
+    return judge_platform(_records(fastq1), fastq1, reads=reads, names=names)
+
+
+def judge_platform(
+    records: Iterable[tuple[str, str]],
+    fastq1: Path,
+    *,
+    reads: int = 100_000,
+    names: bool = True,
+) -> Platform:
+    """`check_platform`'s test on the first `reads` of `records`, each a FASTQ name line
+    (with its `@`) and a quality line; `fastq1` is the file a refusal names."""
     flowcells: set[str] = set()  # the DNBSEQ names' flowcell prefixes
     others: set[str] = (
         set()
     )  # ILLUMINA, or the letters a name in neither shape starts with
     qualities: set[str] = set()
     seen = 0
-    for name, quality in _records(fastq1):
+    for name, quality in records:
         name = _ARCHIVED.sub("@", name, count=1)
         if match := _DNBSEQ.match(name):
             flowcells.add(match.group(1))
