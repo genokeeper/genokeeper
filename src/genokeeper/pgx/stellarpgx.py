@@ -17,7 +17,7 @@ import shutil
 from dataclasses import replace
 from pathlib import Path
 
-from genokeeper.containers import IMAGES
+from genokeeper.containers import IMAGES, container_user
 from genokeeper.pgx.cyp2d6 import canonical_diplotype, shown_call
 from genokeeper.pgx.outside import (
     LABEL,
@@ -154,7 +154,8 @@ def run_stellarpgx(cram: Path, fasta: Path, out_dir: Path, lab: Path) -> CallerC
     config.write_text(
         "singularity.enabled = false\n"
         "docker.enabled = true\n"
-        "docker.runOptions = '-u $(id -u):$(id -g) --network none --platform linux/amd64'\n"
+        f"docker.runOptions = '-u {container_user() or '$(id -u):$(id -g)'}"
+        " --network none --platform linux/amd64'\n"
         f"process.container = '{IMAGES['stellarpgx']}'\n",
         encoding="utf-8",
     )
