@@ -295,6 +295,7 @@ at 0.33 and `y_absent_max` at 0.06. `[af_guard]`'s `min_het_vaf` of 0.25 comes f
 PCR-free alone: 2,138,950 true heterozygous SNVs, 1.399% of them below 0.30.
 
 `genokeeper run` reads the paired FASTQ in `data/raw/` (`--fastq1`/`--fastq2` name them),
+or the reads of a BAM or CRAM ([below](#reads-from-a-bam-or-cram)),
 checks the reads come from the platform the T7 checkpoint was trained on, aligns them with
 bwa, refuses a sample that fails the QC gate (`config/grading.toml` [qc]) before calling,
 calls it with DeepVariant into a gVCF and chrM with mutserve, and grades every claim of the
@@ -573,6 +574,45 @@ the research layer); the ClinVar record of that variant stays a limited row whos
 the annotation, so the variant is never stronger through ClinVar. A ClinVar drug-response record with no
 ClinPGx annotation at 1B-2B is limited, with the reason in words. A refresh grades the same
 calls by this rule, so a drug result can change grade at it.
+
+### Reads from a BAM or CRAM
+
+`genokeeper run --reads FILE` takes a BAM or CRAM that holds every read of the run, for a
+delivery without FASTQ or one whose FASTQ was deleted. With no FASTQ in `data/raw/`, the one
+`*.bam` or `*.cram` there is taken without the flag. The provider's alignment is never used:
+its aligner, reference and flags are not the ones the calibration tables were measured with.
+The reads are written back as a gzipped FASTQ pair (`samtools collate | samtools fastq`), once,
+under `reports/work/reads/`, and the run goes on from the platform gate as it does for any pair.
+
+- **Which records become reads.** Every primary record, once. A secondary or supplementary
+  record is another alignment of a read already there. Duplicates, reads that failed the
+  provider's QC and unmapped reads stay: they were in the FASTQ, and the run marks duplicates
+  itself. Qualities kept in `OQ` are the ones written.
+- **A CRAM needs `--reference FASTA`**, the FASTA its provider aligned to. Every contig's MD5 in
+  the CRAM's header must be that FASTA's, so a FASTA of another build or naming is refused,
+  naming the contig. Nothing is fetched: no reference server, cache or path from the file's
+  header is asked. The flag is needed once; later runs and `genokeeper refresh` reuse the pair.
+- **Refused in seconds, before anything else:** a file that is neither BAM nor CRAM by its first
+  bytes, or cut short; read groups of more than one sample; and, among the first 100,000
+  records, reads of another platform (the same test of read names and quality levels as for
+  FASTQ; the header's `PL` is not read, since DNBSEQ data is often labelled ILLUMINA), reads
+  that are not paired, a hard-clipped primary record (its bases are not in the file), and
+  qualities the header says were recalibrated (`@PG` naming BQSR) with no `OQ` kept.
+- **Refused after the conversion:** a pair whose reads and bases are not the file's (`samtools
+  stats` against `seqtk size`). That is how a read without its mate, or a single-end read, past
+  the first records is found; such a file was filtered and is not a whole run.
+- **Disk:** free space of 3.6 times a CRAM's size, or 2.6 times a BAM's, on the disk that holds
+  `reports/`, checked first. The CRAM factor was measured on the calibration libraries; the
+  BAM factor is derived from it. The pair stays in the step cache, about twice a CRAM's size.
+- **Time:** one pass to count the reads and one to write them, before the alignment.
+
+What this does not check. The pair's reads come in another order than the delivered FASTQ's,
+and bwa estimates the insert size per batch of reads, so single alignments can differ from a
+run on the FASTQ; the calibration's HG002 and HG003 libraries were re-aligned from pairs in the
+same order. Pairs a provider removed whole cannot be seen. A hard clip past the first records
+is not looked for. Recalibrated qualities are seen only when the header names the step. The
+tests run invented reads, where the pair, the alignment and the stored rows equal the FASTQ
+run's; a whole genome has not been run from a BAM or CRAM yet.
 
 ## Asking about the genome
 

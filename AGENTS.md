@@ -12,7 +12,8 @@ documents it links to.
 ## Current status
 
 - Repository, guards and stayfixed adoption in place.
-- The findings track is delivered: `genokeeper run` goes from the user's FASTQ to GRCh38
+- The findings track is delivered: `genokeeper run` goes from the user's FASTQ (or a BAM or
+  CRAM read back into FASTQ, `--reads`) to GRCh38
   calls (bwa, a QC gate, DeepVariant, mutserve, phasing), error rates calibrated on HG003,
   ClinVar claims, pharmacogenomics, polygenic scores, the haplogroups, GWAS research
   associations and, since slice 1e, VEP-predicted findings. `genokeeper dashboard` and

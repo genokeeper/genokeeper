@@ -5,6 +5,16 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+- `genokeeper run --reads FILE` takes a BAM or CRAM that holds every read of a DNBSEQ-T7 run:
+  the reads are written back as a FASTQ pair, once, and aligned, called and graded as a pair
+  is, so the calibration tables apply. A CRAM needs `--reference`, the FASTA it was compressed
+  against, checked by the MD5s in its header and never fetched. Another platform's file, more
+  than one sample, hard-clipped or unpaired reads and a file with reads missing are refused
+  with the reason. Run on invented reads so far, not on a whole genome
+  ([#73](https://github.com/genokeeper/genokeeper/issues/73)).
+- `genokeeper run` given a BAM, a CRAM or a VCF as FASTQ, as either file of the pair, says in
+  one line which format it is instead of ending in a traceback, and a gzip file cut short or
+  corrupted is refused as damaged.
 - The platform gate's refusals say what the reads are: Illumina read names (a UMI field
   included), names in neither DNBSEQ's shape nor Illumina's, or a file that mixes kinds. An
   Illumina read whose instrument ID starts with E no longer reads as "flowcell prefix E".
