@@ -24,7 +24,8 @@ test suite runs on fixtures it builds at test time. It does run some real tools,
 installs (`.github/workflows/ci.yml`):
 
 - bcftools 1.24, samtools 1.24, htslib 1.24 (bgzip, tabix), seqtk 1.5, bwa 0.7.19 and mosdepth
-  0.3.14 on `PATH`: `brew install bcftools samtools htslib seqtk bwa mosdepth` on a Mac;
+  0.3.14 on `PATH`: `brew install bcftools samtools htslib seqtk bwa mosdepth` on a Mac; on
+  Linux x86_64 the bootstrap installs them into `<lab>/tools/bin`;
 - rtg-tools 3.13 at `<lab>/tools/rtg-tools-3.13/rtg`, where `<lab>` is `$GENOKEEPER_HOME` or
   `~/genome-lab`, with an `rtg.cfg` that turns off its crash reports and usage logging.
   `bash scripts/bootstrap.sh` installs it there (with everything else); CI unpacks the release

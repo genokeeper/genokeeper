@@ -51,6 +51,12 @@ uv run genokeeper run                      # FASTQ -> GRCh38 calls -> reports/ge
 A lab whose libraries were aligned before slice 3c moves them onto the masked reference with
 `realign` instead of `align`, then `clean` (slice 3c, below).
 
+On Linux x86_64 the images are native linux/amd64 builds of the same tool versions
+(`AMD64_IMAGES` in `src/genokeeper/containers.py`, their locks in `docker/amd64/`). Parascopy
+1.19.0 runs on htslib 1.24 there and on 1.21 on a Mac: bioconda's builds differ. An image's name
+is in every step's cache key and every table's versions, so a table built on one platform is
+stale on the other, and each platform calibrates for itself.
+
 The bootstrap fills `~/genome-lab/`: the ClinVar GRCh38 weekly VCF, ClinGen's gene-disease
 validity export, the CGD gene table, NCBI's GRCh38 no-alt FASTA (0.87 GB download, about
 3.2 GB unpacked, md5-checked; CRAMs written before slice 3c decode against it, and the FAF
@@ -754,6 +760,12 @@ is not 0. Approve the agent once under System Settings → General → Login Ite
 ```bash
 sudo sfltool dumpbtm | grep genokeeper
 ```
+
+On Linux, `genokeeper schedule install` writes `genokeeper-check-updates.service` and `.timer`
+under `~/.config/systemd/user/` and enables the timer: 10:00 every day, or at the next start when
+the machine was off then. It sends no notification. Without a systemd user manager it installs
+nothing and says so. The timer runs while your user manager does: under WSL2, while the
+distribution is up.
 
 The project was called genomelab before 2026-11. An agent installed then
 (`local.genomelab.check-updates`) runs a command that no longer exists: `genokeeper schedule

@@ -8,6 +8,10 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - The platform gate's refusals say what the reads are: Illumina read names (a UMI field
   included), names in neither DNBSEQ's shape nor Illumina's, or a file that mixes kinds. An
   Illumina read whose instrument ID starts with E no longer reads as "flowcell prefix E".
+- Linux x86_64: the bootstrap installs pinned host tools into the lab without root, every image has
+  a native linux/amd64 build, containers write files as the calling user, and `genokeeper
+  schedule` sets up a systemd user timer. No genome has been run or calibrated there yet, and the
+  polygenic scores do not run there yet.
 
 ## [0.3.1] — 2026-12-17
 
