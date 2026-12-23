@@ -313,9 +313,13 @@ which refuses results it cannot verify) on a VCF of our calls at every chosen sc
 panel's ancestry positions (an unknown or low call goes in as a no-call), each score a finding with
 its percentile against the population you are closest to (one below 0.75 overlap is
 unassessed, what pgsc_calc computed kept under `claim.withheld`), and APOE's diplotype from our
-calls at rs429358 and rs7412. Docker needs at least 36 GB of memory for it (Docker Desktop,
-Settings, Resources). 27 more scores outside the chosen set (`[[research_score]]`
-in `src/genokeeper/resources/pgs/scores.toml`, each with `why`) run in a second pgsc_calc run of
+calls at rs429358 and rs7412. pgsc_calc runs once per batch of scoring files, each batch as many
+variants as Docker's memory holds (1 kB for each): three batches at 16 GB, for these scores and
+for the research ones. Every batch must place you at the same ancestry similarity, or their
+results are refused. Which scores share a batch moves Z in the fourth decimal and can move a
+percentile by a fraction of a point (pgsc_calc adds rounded sums), so a score that moved by no more
+than 0.001 in Z and one percentile point is not listed as changed, even when its decile did. 27 more scores outside the chosen set (`[[research_score]]`
+in `src/genokeeper/resources/pgs/scores.toml`, each with `why`) run apart, in pgsc_calc runs of
 their own, so the chosen scores' cache stays as it was, and are stored as research: validity
 limited, topic research, never actionable, returned only to `--gene`, `--marker` or `--text`
 and never on the dashboard's feed. A research score says little about one person, and one

@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from genokeeper.containers import DockerUnavailable
 from genokeeper.pgx import cyp2d6, stellarpgx
 from genokeeper.pgx.cyp2d6 import agree, read_aldy, read_bcyrius, run_aldy, run_bcyrius
 from genokeeper.pgx.outside import (
@@ -443,6 +444,31 @@ def test_run_stellarpgx_without_a_report_failed(
     assert ran[0][:2] == ["samtools", "view"]
     assert "--in_bam" in ran[2]
     assert ran[2][ran[2].index("--in_bam") + 1].endswith("/sample*{bam,bai}")
+
+
+def test_a_docker_that_damages_appends_is_refused_before_stellarpgx(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nextflow starts its containers, so `run_container` never sees them: the check has to
+    come from here."""
+    stellarpgx.stellarpgx_dir(tmp_path).mkdir(parents=True)
+    (stellarpgx.stellarpgx_dir(tmp_path) / "main.nf").write_text("workflow {}\n")
+    ran: list[str] = []
+
+    def fake_run(args: list[str], **_: Any) -> str:
+        ran.append(args[0])
+        return ""
+
+    def refuse(folder: Path) -> None:
+        assert folder == tmp_path / "o"
+        raise DockerUnavailable("Docker damages files")
+
+    monkeypatch.setattr(stellarpgx, "run_tool", fake_run)
+    monkeypatch.setattr(stellarpgx, "container_user", lambda: None)
+    monkeypatch.setattr(stellarpgx, "check_appends", refuse)
+    with pytest.raises(DockerUnavailable, match="damages"):
+        run_stellarpgx(tmp_path / "a.cram", tmp_path / "a.fa", tmp_path / "o", tmp_path)
+    assert set(ran) == {"samtools"}  # the read slice alone, on this machine
 
 
 def test_a_third_score_against_the_one_left_unresolves() -> None:

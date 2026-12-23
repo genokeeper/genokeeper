@@ -10,10 +10,11 @@ A statement is the same across snapshots when its id matches, or, for ClinVar, w
 `clinvar:` statement disappears while one other appears at the same vid in one pair of
 consecutive snapshots (ClinVar merged the records): it carries on under the new id. A
 change is a difference in a compared field (`COMPARED`), never in the source's version
-alone. A non-finding (a claim at an allele the user does not carry, or one classified
-benign) is read as absent: a new ClinVar release adds such claims by the thousand, none
-about the user. A finding or watch item that becomes one is left or gone, its non-finding
-state kept as the change's `after`.
+alone, nor in a polygenic score's numbers within what pgsc_calc's rounding moves
+(`_SCORE_TOLERANCE`). A non-finding (a claim at an allele the user does not carry, or one
+classified benign) is read as absent: a new ClinVar release adds such claims by the
+thousand, none about the user. A finding or watch item that becomes one is left or gone,
+its non-finding state kept as the change's `after`.
 
 DuckDB compares each pair of consecutive snapshots and returns only the statements that
 differ: a snapshot holds about a million statements, a pair's changes a few hundred.
@@ -24,6 +25,7 @@ a research association neither enters nor leaves the trusted tier.
 
 import hashlib
 import json
+import math
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -51,6 +53,12 @@ COMPARED: tuple[str, ...] = (
     "level",
     "result",
 )
+# A polygenic score's numbers that may move by this much and be the same result: pgsc_calc
+# adds rounded partial sums, which depend on the scores that share its run, and Docker's
+# memory decides those (`prs.pgsc.score_batches`). On HG002 and the reference panel's 3,330
+# people, 25 scores run together and in batches differed by at most 0.00014 in Z and 0.24
+# points in the percentile (2026-12-23).
+_SCORE_TOLERANCE = {"percentile": 1.0, "z": 0.001, "z_norm2": 0.001}
 # The fields whose change is a change of the assessment (validity or reliability).
 _ASSESSMENT = frozenset({"validity", "level"})
 # The fields that are the user's call: only they moving, under the same analyser and
@@ -318,8 +326,36 @@ def states(
     return {state.statement_id: state for state in map(_state, rows)}
 
 
+def _same_score(before: str | None, after: str | None) -> bool:
+    """Whether two effects are one polygenic score's and differ only within
+    `_SCORE_TOLERANCE`. The decile follows the percentile, so one that crossed an edge
+    within the tolerance is no difference either."""
+    if before is None or after is None:
+        return False
+    a, b = json.loads(before), json.loads(after)
+    old, new = a.pop("score", None), b.pop("score", None)
+    if a != b or not old or not new or old.keys() != new.keys():
+        return False
+    for name, tolerance in _SCORE_TOLERANCE.items():
+        x, y = old.pop(name, None), new.pop(name, None)
+        if x != y and (
+            x is None
+            or y is None
+            or not math.isclose(x, y, rel_tol=0, abs_tol=tolerance)
+        ):
+            return False
+    old.pop("decile", None)
+    new.pop("decile", None)
+    return old == new
+
+
 def _fields(before: State, after: State) -> tuple[str, ...]:
-    return tuple(f for f in COMPARED if getattr(before, f) != getattr(after, f))
+    return tuple(
+        f
+        for f in COMPARED
+        if getattr(before, f) != getattr(after, f)
+        and not (f == "effect" and _same_score(before.effect, after.effect))
+    )
 
 
 _NAMES = tuple(State.__dataclass_fields__)
@@ -350,7 +386,8 @@ def _pairs(con: duckdb.DuckDBPyConnection) -> list[_Pair]:
     for row in rows:
         before = _state(row[:width]) if row[0] is not None else None
         after = _state(row[width:]) if row[width] is not None else None
-        # The effect differs as text only (its keys in another order): no change.
+        # The effect differs as text only (its keys in another order), or a score's numbers
+        # within `_SCORE_TOLERANCE`: no change.
         if before is None or after is None or _fields(before, after):
             pairs.append((before, after))
     return _merge_renames(pairs)
