@@ -5,6 +5,17 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+- `genokeeper run --reads FILE` takes a BAM or CRAM that holds every read of a DNBSEQ-T7 run:
+  the reads are written back as a FASTQ pair, once, and aligned, called and graded as a pair
+  is, so the calibration tables apply. A CRAM needs `--reference`, the FASTA it was compressed
+  against, checked by the MD5s in its header and the only source its reads are decoded from.
+  Another platform's file, more than one sample, hard-clipped or unpaired reads and a file
+  with reads missing are refused with the reason. Run on invented reads so far, not on a
+  whole genome
+  ([#73](https://github.com/genokeeper/genokeeper/issues/73)).
+- `genokeeper run` given a BAM, a CRAM or a VCF as FASTQ, as either file of the pair, says in
+  one line which format it is instead of ending in a traceback, and a gzip file cut short or
+  corrupted is refused as damaged.
 - `genokeeper build-fine-panel` builds the reference for fine-scale genetic similarity (first
   step; no statement uses it yet): it downloads AADR's Human Origins modern samples (v62, CC0,
   653 MB, each file pinned by sha256) and the UCSC hg19 to hg38 chain, lifts the sites to
