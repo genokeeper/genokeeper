@@ -102,7 +102,7 @@ _PANEL_MEMBERS = (".pgen", ".psam", ".pvar.zst", ".king.cutoff.out.id")
 MIN_OVERLAP = 0.75
 # pgsc_calc's score handling, not its ancestry step, sets the memory a run needs, and it
 # follows the variants of all the scoring files one run is given, not their number. Its
-# largest process, FORMAT_SCOREFILES, took 11.9 and 12.9 GB for full batches of 16.7 and 15.8
+# largest process, FORMAT_SCOREFILES, took 11.9 and 13.1 GB for full batches of 16.7 and 15.8
 # million variants, and 7.2 GB for one file of 6.7 million: at most 1.1 kB a variant for one
 # large file alone, 0.8 kB for a full batch (the container's own peak, swap off, 2026-12-23;
 # Nextflow's trace adds up its processes' peaks and says more). The rest of a full batch is a
