@@ -612,7 +612,9 @@ def build_table(ref: Path) -> AncestryFineTable:
     else:
         with tempfile.TemporaryDirectory(dir=ref, prefix=".measure-") as tmp:
             table = measure(ref, Path(tmp))
-    fine_admixture.build_p(ref, table.merged, ref / fine_admixture.P_DIR)
+    fine_admixture.build_p(
+        ref, table.merged, ref / fine_admixture.P_DIR, keep_q=bool(kept)
+    )
     return table
 
 
