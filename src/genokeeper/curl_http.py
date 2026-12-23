@@ -18,7 +18,17 @@ import urllib.parse
 import urllib.request
 from typing import IO, Self
 
-CURL = ["curl", "-sS", "-i", "-L", "--proto-redir", "=https"]
+# `--suppress-connect-headers`: a proxy's own reply to CONNECT is not the server's response.
+CURL = [
+    "curl",
+    "-sS",
+    "-i",
+    "-L",
+    "--proto-redir",
+    "=https",
+    "--suppress-connect-headers",
+]
+HEADER_MAX = 64 * 1024  # a header line, and all of a block's lines, may not be longer
 _STATUS = re.compile(rb"HTTP/\S+ (\d{3})")
 
 
@@ -33,8 +43,13 @@ class Response:
         self.headers = headers
 
     def read(self, size: int = -1) -> bytes:
+        """At most `size` bytes. A stream that ends before `size` (or `size` < 0) is the
+        whole transfer: curl's exit status says whether it was cut short."""
         assert self._proc.stdout is not None
-        return self._proc.stdout.read(size)
+        data = self._proc.stdout.read(size)
+        if (size < 0 or len(data) < size) and self._proc.wait() != 0:
+            raise urllib.error.URLError("the transfer was cut short")
+        return data
 
     def __enter__(self) -> Self:
         return self
@@ -50,9 +65,12 @@ class Response:
 def _head_block(stream: IO[bytes]) -> tuple[int, email.message.Message] | None:
     """The status and headers of the response that the stream's next header block holds
     (curl's `-i` prints one per redirect), or None at its end."""
-    read = stream.readline
     lines: list[bytes] = []
-    while line := read():
+    size = 0
+    while line := stream.readline(HEADER_MAX + 1):
+        size += len(line)
+        if size > HEADER_MAX:
+            raise urllib.error.URLError("the response's headers are too long")
         if line in (b"\r\n", b"\n"):
             break
         lines.append(line)
@@ -91,7 +109,11 @@ def urlopen(request: urllib.request.Request, timeout: float) -> Response:
         ) from None
     assert proc.stdout is not None and proc.stderr is not None
     block = _head_block(proc.stdout)
-    while block is not None and (block[0] // 100 in (1, 3)):
+    # A 1xx block is followed by the real one; a 3xx block only when curl follows it, which
+    # it does for a Location. Any other 3xx is the response.
+    while block is not None and (
+        block[0] // 100 == 1 or (block[0] // 100 == 3 and "location" in block[1])
+    ):
         block = _head_block(proc.stdout)
     if block is None:
         err = proc.stderr.read().decode(errors="replace").strip()

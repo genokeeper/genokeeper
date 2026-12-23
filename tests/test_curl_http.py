@@ -20,6 +20,17 @@ BODY = b"0123456789" * 100
 
 class _Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
+        if self.path == "/cut":
+            self.send_response(200)
+            self.send_header("Content-Length", "1000")
+            self.end_headers()
+            self.wfile.write(b"only a part")
+            self.close_connection = True
+            return
+        if self.path == "/moved":
+            self.send_response(304)
+            self.end_headers()
+            return
         if self.path == "/missing":
             self.send_error(404)
             return
@@ -93,4 +104,22 @@ def test_the_command_line_never_weakens_verification(
     assert command[0] == "curl" and command[-1] == "https://example.test/x"
     assert ["--proto-redir", "=https"] == command[command.index("--proto-redir") :][:2]
     assert not {"-k", "--insecure", "--proxy-insecure"} & set(command)
+    assert "--suppress-connect-headers" in command
     assert "Range: bytes=0-9" in command
+
+
+def test_a_cut_transfer_is_an_error_not_a_short_body(server: str) -> None:
+    with (
+        curl_http.urlopen(
+            urllib.request.Request(server + "/cut"), timeout=10
+        ) as response,
+        pytest.raises(urllib.error.URLError, match="cut short"),
+    ):
+        response.read()
+
+
+def test_a_3xx_without_a_location_is_the_response(server: str) -> None:
+    with curl_http.urlopen(
+        urllib.request.Request(server + "/moved"), timeout=10
+    ) as response:
+        assert response.status == 304 and response.read() == b""
