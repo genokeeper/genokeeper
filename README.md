@@ -382,7 +382,7 @@ Each command prints its options with `--help`. The ones a new user meets:
 | `changes` | what changed between two snapshots (one per run). By default it compares the latest run with the previous refresh's run; `--base RUN_ID` compares with another snapshot, `--run RUN_ID` picks the newer one. It lists only what entered or left the trusted findings; `--all` lists every change |
 | `check-updates` | the update check by hand; `--notify` sends the notification |
 | `schedule install`, `schedule uninstall` | the daily update check |
-| `calibrate` | rebuilds every stale calibration table; `--only NAME` builds one (`small_variants`, `hg002_cells`, `stage3`, `deletions`, `cnv`, `insertions`, `paralogs`, `foundation`, `slice3f`), `--report` prints what each measured |
+| `calibrate` | rebuilds every stale calibration table; `--only NAME` builds one (`small_variants`, `hg002_cells`, `stage3`, `deletions`, `cnv`, `insertions`, `paralogs`, `foundation`, `slice3f`, and `ancestry_fine` once `build-fine-panel` has run), `--report` prints what each measured |
 | `build-faf` | builds the gnomAD table (`bootstrap.sh --with-gnomad` runs it). With no option it streams each chromosome the table lacks or whose source changed; `--chrom chr1` (repeatable) builds that chromosome; `--check` lists the chromosomes the table lacks and uses no network |
 
 `run` and `query` print the run id (`run <id>`).

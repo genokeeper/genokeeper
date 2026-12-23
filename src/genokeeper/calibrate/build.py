@@ -62,7 +62,7 @@ from typing import TYPE_CHECKING, Any
 import pysam
 
 from genokeeper.ancestry.build_fine import FOLDER as FINE_FOLDER
-from genokeeper.ancestry.build_fine import MANIFEST as FINE_MANIFEST
+from genokeeper.ancestry.build_fine import has_reference as has_fine_reference
 from genokeeper.bloodgroups import DEPENDS as BLOODGROUP_DEPENDS
 from genokeeper.bloodgroups import (
     POSITIONS_FILE,
@@ -1861,6 +1861,7 @@ def _measure_library(
             table=None,
             level=level,
             tools=tools,
+            with_fine=False,
         )
         if typing.failed:
             said = "; ".join(f"{t} failed: {why}" for t, why in typing.failed.items())
@@ -2351,7 +2352,7 @@ def _ancestry_fine(lab: Path, threads: int) -> None:
     """The fine reference's held-out table (`calibrate.ancestry_fine`). Refuses without the
     reference, which `genokeeper build-fine-panel` builds."""
     ref = lab / FINE_FOLDER
-    if not (ref / FINE_MANIFEST).is_file() or not (ref / "pca").is_dir():
+    if not has_fine_reference(lab):
         raise RunRefused(
             f"no fine reference under {ref}: run `genokeeper build-fine-panel`"
         )

@@ -41,6 +41,12 @@ def reference_dir(lab: Path) -> Path:
     return lab / FOLDER
 
 
+def has_reference(lab: Path) -> bool:
+    """Whether the lab holds a finished fine reference (the manifest is written last)."""
+    out = reference_dir(lab)
+    return (out / MANIFEST).is_file() and (out / closest.PCA_DIR).is_dir()
+
+
 def build_fine_panel(
     lab: Path, *, opener: panel_fine.Opener = panel_fine.open_url
 ) -> Path:  # pyright: ignore[reportPrivateUsage]

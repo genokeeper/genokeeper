@@ -38,8 +38,15 @@ class Fakes:
         self.wanted = {name: {"v": "2"} for name in needs}
         self.built: list[str] = []
         self.refuse: set[str] = set()
+        self.absent: set[str] = set()  # optional tables whose input the lab lacks
         self.registry = {
-            name: Table(name, deps, self._versions(name), self._builder(name))
+            name: Table(
+                name,
+                deps,
+                self._versions(name),
+                self._builder(name),
+                lambda _lab, name=name: name not in self.absent,
+            )
             for name, deps in needs.items()
         }
 
@@ -78,6 +85,23 @@ def test_stale_tables_in_dependency_order(fakes: Fakes) -> None:
     assert stale_tables(fakes.lab) == ["a", "b"]
     fakes.current("a")
     assert stale_tables(fakes.lab) == ["b"]
+
+
+def test_an_optional_table_without_its_input_is_not_asked_for(
+    fakes: Fakes, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fakes.absent = {"c"}
+    assert tables.wanted_tables(fakes.lab) == ["b", "a"]
+    assert stale_tables(fakes.lab) == ["a", "b"]  # c is left out
+    assert calibrate(fakes.lab, only=None, report=False, threads=3) == 0
+    assert fakes.built == ["a", "b"]
+    assert "c" not in capsys.readouterr().out
+    # By name it is still asked for, and refuses with its own reason.
+    fakes.refuse = {"c"}
+    assert calibrate(fakes.lab, only="c", report=False, threads=3) == 2
+    fakes.absent = set()
+    assert tables.wanted_tables(fakes.lab) == ["b", "a", "c"]
+    assert stale_tables(fakes.lab) == ["c"]
 
 
 def test_open_table_reasons(fakes: Fakes) -> None:

@@ -236,6 +236,8 @@ def write_reference(ref: Path) -> None:
     group_of = {iid: group for group, iid in read_fam(ref / "pruned.fam")}
     with tempfile.TemporaryDirectory(dir=ref, prefix=".project-") as tmp:
         coords = project(bed, ref / PCA_DIR, Path(tmp))
+    for unread in ("pca.eigenvec", "pca.log"):
+        (ref / PCA_DIR / unread).unlink(missing_ok=True)
     cents = centroids(coords, group_of)
     (ref / CENTROIDS).write_text(
         json.dumps(

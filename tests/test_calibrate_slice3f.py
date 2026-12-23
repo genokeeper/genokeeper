@@ -724,6 +724,7 @@ def _fake_build(
     def typing_steps(
         work: Path, **kwargs: Any
     ) -> tuple[TypingResults, dict[str, _Step]]:
+        assert kwargs["with_fine"] is False  # the fine reference never gates this table
         key = next(k for k in LIBRARIES if library_dir(lab, k) == work)
         typed.append(key)
         sites = work / "sites.vcf.gz"
