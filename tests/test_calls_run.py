@@ -398,7 +398,9 @@ def test_the_run_command_builds_a_run_from_a_gvcf(
     assert (
         out.count(
             "built from a VCF called by DeepVariant 1.10.0: genotypes carry no measured"
-            " error rate, and results that need reads are not assessed\n"
+            " error rate, and results that need reads are not assessed. Whether the"
+            " file was merged, normalised or lifted over after its caller wrote it"
+            " cannot be checked\n"
         )
         == 1
     )

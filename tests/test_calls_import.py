@@ -15,6 +15,7 @@ from fixtures.gvcf_mini import (
     ref,
     variant,
     write_fasta,
+    write_gvcf,
 )
 
 from genokeeper.calls import (
@@ -25,7 +26,8 @@ from genokeeper.calls import (
     judge_whole_genome,
 )
 from genokeeper.config import load_grading
-from genokeeper.genotype.gvcf import calls_at
+from genokeeper.genotype.gvcf import NOCALL_REASON, calls_at
+from genokeeper.store.db import RowType
 
 pytestmark = pytest.mark.tools
 
@@ -56,6 +58,7 @@ def _imported(
     records: list[str],
     *,
     contigs: dict[str, int] | None = CONTIGS,
+    header: str = HEADER,
 ) -> Imported:
     fasta = write_fasta(tmp_path / "ref" / "ref.fa")
     lines = "".join(
@@ -63,7 +66,7 @@ def _imported(
     )
     source = tmp_path / "person.g.vcf"
     source.write_text(
-        HEADER + lines + COLUMNS + "\n" + "".join(f"{r}\n" for r in records)
+        header + lines + COLUMNS + "\n" + "".join(f"{r}\n" for r in records)
     )
     accepted = check_calls(source, fasta)
     assert accepted is not None
@@ -188,3 +191,74 @@ def test_records_on_a_contig_the_reference_lacks_are_left_out(tmp_path: Path) ->
         imported.gvcf, [HET], fasta=fasta, haploid=diploid, scratch=tmp_path / "scratch"
     )[HET]
     assert called.dosage == "1"
+
+
+# --- a record its caller filtered, or whose filter was cleared ---------------------------
+
+DELETION = ("chr1", 3001, ref("chr1", 3001, 4), ref("chr1", 3001))
+FILTERED = [
+    block("chr1", 1, 99),
+    variant("chr1", 100, 1, [HET[3]], gt="0/1", gq=3, ad=[9, 9], filt="LowQual"),
+    block("chr1", 101, 1000),
+    variant(
+        "chr1", 1001, 4, [ref("chr1", 1001)], gt="0/1", gq=3, ad=[8, 8], filt="LowQual"
+    ),
+    block("chr1", 1005, 3002),
+    variant(
+        "chr1", 3003, 1, [other_base(ref("chr1", 3003))], gt="1/1", gq=3, ad=[0, 9],
+        filt="Foo;LowQual",
+    ),
+    block("chr1", 3004, 4000),
+    block("chrX", 1, 4000),
+]  # fmt: skip
+CLAIMS = [
+    HET,  # at the filtered record
+    ("chr1", 1003, ref("chr1", 1003), other_base(ref("chr1", 1003))),  # a base it spans
+    DELETION,  # an allele that deletes its position
+]
+
+
+def test_a_record_its_caller_filtered_is_imported_as_a_no_call(tmp_path: Path) -> None:
+    """A variant record under another filter than PASS, RefCall and NoCall (DeepVariant
+    declares `LowQual`) holds no genotype the run may read: the import writes it as a
+    no-call, so the reader, unchanged, gives every claim it touches as unknown."""
+    header = HEADER.replace(
+        "##FILTER=<ID=PASS", '##FILTER=<ID=Foo,Description="x">\n##FILTER=<ID=PASS', 1
+    )
+    imported = _imported(tmp_path, FILTERED, header=header)
+
+    with pysam.VariantFile(str(imported.gvcf)) as gvcf:
+        written = {
+            r.pos: (list(r.filter.keys()), r.samples[0]["GT"])
+            for r in gvcf
+            if r.alts != ("<*>",)
+        }
+    assert written == {
+        100: (["NoCall"], (None, None)),
+        1001: (["NoCall"], (None, None)),
+        3003: (["NoCall"], (None, None)),
+    }
+    fasta = tmp_path / "ref" / "ref.fa"
+    called = calls_at(
+        imported.gvcf,
+        CLAIMS,
+        fasta=fasta,
+        haploid=diploid,
+        scratch=tmp_path / "scratch",
+    )
+    for claim in CLAIMS:
+        assert called[claim].dosage == "unknown", claim
+        assert called[claim].row_type == RowType.NOCALL, claim
+        assert called[claim].warnings == (NOCALL_REASON,), claim
+    with pysam.VariantFile(str(imported.vcf)) as vcf:
+        assert all(r.samples[0]["GT"] == (None, None) for r in vcf)
+
+
+def test_the_reader_itself_still_stops_at_an_unknown_filter(tmp_path: Path) -> None:
+    """The rule is the import's alone: a gVCF read as it is, which is how a run from
+    reads and the calibration read their own caller's, raises as before."""
+    fasta = write_fasta(tmp_path / "ref" / "ref.fa")
+    raw = write_gvcf(tmp_path / "raw.g.vcf.gz", FILTERED)
+
+    with pytest.raises(ValueError, match="unexpected FILTER 'LowQual'"):
+        calls_at(raw, [HET], fasta=fasta, haploid=diploid, scratch=tmp_path / "scratch")
