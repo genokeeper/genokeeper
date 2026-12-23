@@ -15,12 +15,20 @@ weaker proof of the build. The header's caller and version are self-declared and
 checked: they are shown and recorded, never used to choose a behaviour. What these checks
 cannot see: whether the file is one whole germline genome (an exome or a filtered file
 looks the same in its first records), and anything past the records read.
+
+`import_calls` then writes what the run's steps read in place of its own call: the gVCF
+bgzipped and indexed, its contigs under `chr` names and its sample under the run's name,
+and beside it the variant records alone, as DeepVariant writes its plain VCF. Its one pass
+over every record also counts the autosome bases under a called genotype, which
+`judge_whole_genome` holds against a whole genome's with the calls' Ti/Tv and het/hom.
 """
 
 import gzip
 import re
+import subprocess
+import tempfile
 import zlib
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -28,6 +36,9 @@ from typing import Literal
 import pysam
 
 from genokeeper.align import PlatformRefused, head
+from genokeeper.config import QcThresholds
+from genokeeper.qc import judge
+from genokeeper.tools import ToolFailed, require, run_tool
 from genokeeper.variants.key import ucsc_contig
 
 # The one reason of every statement a run built from a VCF cannot make.
@@ -37,7 +48,8 @@ SAMPLE = 100_000
 CALLER = "DeepVariant"
 
 _BLOCK = "<*>"
-_PRIMARY = frozenset({*(f"chr{n}" for n in range(1, 23)), "chrX", "chrY"})
+_AUTOSOMES = frozenset(f"chr{n}" for n in range(1, 23))
+_PRIMARY = _AUTOSOMES | {"chrX", "chrY"}
 # chr1's length in the two other assemblies a person's calls are likely to be on (UCSC's
 # hg19 and hs1 chrom.sizes, read 2026-12-23); GRCh38's is 248,956,422.
 _CHR1_BUILDS = {249_250_621: "a GRCh37 file", 248_387_328: "a T2T-CHM13 file"}
@@ -305,3 +317,128 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
         build_proven_by=proven,
         fractions=with_depths == variants if variants else "AD" in header.formats,
     )
+
+
+@dataclass(frozen=True)
+class Imported:
+    """An accepted gVCF as the run reads it: `gvcf` bgzipped and indexed, with `chr`
+    contig names and the run's sample name; `vcf`, its variant records without the unseen
+    allele, indexed; and the share of the reference's autosome bases under a called
+    genotype at the reader's depth."""
+
+    gvcf: Path
+    vcf: Path
+    autosome_covered: float
+
+
+def _autosome_covered(gvcf: Path, fasta: Path, min_dp: int) -> float:
+    """The autosome bases of `gvcf` under a called genotype (a reference block whose
+    MIN_DP is at least `min_dp`, or a variant record), over the autosomes' length in
+    `fasta`'s index. One streamed pass: a whole genome's gVCF holds tens of millions of
+    blocks."""
+    require("bcftools")
+    total = 0
+    with Path(f"{fasta}.fai").open() as index:
+        for line in index:
+            name, length = line.split("\t")[:2]
+            if name in _AUTOSOMES:
+                total += int(length)
+    query = ["bcftools", "query", "-f", "%CHROM\t%POS\t%END\t[%GT\t%MIN_DP]\n"]
+    covered = 0
+    with (
+        tempfile.TemporaryFile("w+") as said,
+        subprocess.Popen(
+            [*query, str(gvcf)],
+            stdout=subprocess.PIPE,
+            stderr=said,
+            stdin=subprocess.DEVNULL,
+            text=True,
+        ) as tool,
+    ):
+        assert tool.stdout is not None
+        for line in tool.stdout:
+            chrom, start, end, gt, depth = line.rstrip("\n").split("\t")
+            if chrom not in _AUTOSOMES or "." in gt:
+                continue
+            if depth != "." and int(depth) < min_dp:
+                continue
+            covered += int(end) - int(start) + 1
+        if tool.wait():
+            said.seek(0)
+            raise ToolFailed(tool.returncode, tool.args, "", said.read())
+    return covered / total if total else 0.0
+
+
+def import_calls(
+    accepted: Accepted,
+    fasta: Path,
+    out: Path,
+    *,
+    name: str,
+    min_dp: int,
+    threads: int = 2,
+) -> Imported:
+    """Write `accepted`'s gVCF into the folder `out` as `<name>.g.vcf.gz` and its variant
+    records as `<name>.vcf.gz`, both indexed, and measure its coverage of the autosomes
+    (`Imported`). The sample is renamed `name`; `1`-style contigs become `chr1`-style;
+    records on a contig `fasta` does not have are left out; a header without contig
+    lengths takes them from `fasta`'s index. Genotypes, qualities
+    and depths are copied as written. Raises `ToolFailed` when bcftools cannot read the
+    file through."""
+    gvcf, vcf = out / f"{name}.g.vcf.gz", out / f"{name}.vcf.gz"
+    with Path(f"{fasta}.fai").open() as index:
+        known = [line.split("\t")[0] for line in index]
+    with tempfile.TemporaryDirectory(prefix=".import-", dir=out) as scratch:
+        work = Path(scratch)
+        source = accepted.path
+        to_file = ["--no-version", "--threads", str(threads), "-Oz", "-o"]
+        if accepted.contigs == "plain":
+            names = work / "contigs.txt"
+            plain = {str(n): f"chr{n}" for n in range(1, 23)}
+            plain |= {"X": "chrX", "Y": "chrY", "MT": "chrM", "M": "chrM"}
+            names.write_text("".join(f"{old}\t{new}\n" for old, new in plain.items()))
+            renamed = work / "renamed.g.vcf.gz"
+            rename = ["bcftools", "annotate", "--rename-chrs", str(names)]
+            run_tool([*rename, *to_file, str(renamed), str(source)])
+            source = renamed
+        # Only the reference's contigs: a file aligned to a reference with decoys or
+        # alternate contigs holds records no step can place.
+        copied = work / "copied.g.vcf.gz"
+        kept = ["bcftools", "view", "-t", ",".join(known)]
+        run_tool([*kept, *to_file, str(copied), str(source)])
+        sample = work / "sample.txt"
+        sample.write_text(f"{name}\n")
+        header = ["bcftools", "reheader", "-s", str(sample), "--fai", f"{fasta}.fai"]
+        run_tool([*header, "-o", str(gvcf), str(copied)])
+    run_tool(["bcftools", "index", "-t", str(gvcf)])
+    variants = ["bcftools", "view", "--no-version", "--threads", str(threads), "-A"]
+    # The filter is judged before `-A` trims: a block is the record whose one ALT is `<*>`.
+    variants += ["-e", f'N_ALT=1 && ALT="{_BLOCK}"', "-Oz", "-o", str(vcf), str(gvcf)]
+    run_tool(variants)
+    run_tool(["bcftools", "index", "-t", str(vcf)])
+    return Imported(gvcf, vcf, _autosome_covered(gvcf, fasta, min_dp))
+
+
+def judge_whole_genome(
+    path: Path,
+    covered: float,
+    metrics: Mapping[str, float],
+    qc: QcThresholds,
+    *,
+    floor: float,
+    min_dp: int,
+) -> None:
+    """Refuse (`CallsRefused`) a file of calls that is not one whole germline genome:
+    one whose called bases cover less than `floor` of the autosomes (an exome, a panel, a
+    file with regions removed), or whose Ti/Tv or het/hom (`qc.vcf_stats`) falls outside
+    `qc`'s bounds. The gate's first records cannot show either."""
+    if covered < floor:
+        raise CallsRefused(
+            f"{path}: its calls cover {covered:.1%} of the autosomes at {min_dp} reads or"
+            f" more, and a whole genome's cover at least {floor:.0%}: an exome, a panel"
+            " or a filtered file, not one whole germline genome"
+        )
+    if failed := judge(dict(metrics), qc):
+        raise CallsRefused(
+            f"{path}: not one whole germline genome by its calls: {'; '.join(failed)}"
+        )
