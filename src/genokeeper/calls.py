@@ -42,7 +42,7 @@ from typing import Literal
 
 import pysam
 
-from genokeeper.align import PlatformRefused, head
+from genokeeper.align import VCF_START, PlatformRefused, head
 from genokeeper.config import QcThresholds
 from genokeeper.qc import judge
 from genokeeper.tools import ToolFailed, require, run_tool
@@ -331,7 +331,7 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
             raise CallsRefused(
                 f"{path}: a BCF file; write it as VCF first (bcftools view -Oz)"
             )
-        if not start.startswith(b"##fileformat=VCF"):
+        if not start.startswith(VCF_START):
             raise CallsRefused(f"{path}: not a VCF file")
         header, records = _read(path)
     except PlatformRefused as e:

@@ -33,7 +33,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from genokeeper.align import PlatformRefused, head, judge_platform
+from genokeeper.align import VCF_FLAG, VCF_START, PlatformRefused, head, judge_platform
 from genokeeper.tools import ToolFailed, gated, require, run_tool
 
 BAM, CRAM = "BAM", "CRAM"
@@ -229,6 +229,8 @@ def check_reads(
     except PlatformRefused as e:
         raise ReadsRefused(str(e)) from e
     if kind is None:
+        if head(path).startswith(VCF_START):
+            raise ReadsRefused(f"{path}: a VCF file, not a BAM or CRAM; {VCF_FLAG}")
         raise ReadsRefused(
             f"{path}: neither a BAM nor a CRAM file, the two --reads takes"
         )

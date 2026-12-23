@@ -325,6 +325,17 @@ def test_a_file_that_is_neither_bam_nor_cram_is_refused(tmp_path: Path) -> None:
         check_reads(text)
 
 
+def test_a_vcf_given_as_reads_is_sent_to_its_flag(tmp_path: Path) -> None:
+    vcf = tmp_path / "calls.g.vcf"
+    vcf.write_text("##fileformat=VCFv4.2\n")
+    with pytest.raises(ReadsRefused) as refused:
+        check_reads(vcf)
+    assert str(refused.value) == (
+        f"{vcf}: a VCF file, not a BAM or CRAM; pass a GRCh38 gVCF from DeepVariant to"
+        " genokeeper run as --vcf"
+    )
+
+
 @pytest.mark.tools
 def test_a_file_cut_short_is_refused(tmp_path: Path, fasta: Path) -> None:
     source, _ = _good(tmp_path, fasta)

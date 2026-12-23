@@ -6316,9 +6316,13 @@ def register(subparsers: Subparsers) -> None:
         help="the FASTA a --reads CRAM was compressed against (its provider's"
         " reference); the only source of the reference, and not needed for a BAM",
     )
-    # One person's GRCh38 gVCF from DeepVariant, in place of the reads. Judged
-    # (`checked_calls`), not yet run, so not shown in the help.
-    g.add_argument("--vcf", type=Path, help=argparse.SUPPRESS)
+    g.add_argument(
+        "--vcf",
+        type=Path,
+        help="one person's GRCh38 gVCF from DeepVariant, in place of the reads: its"
+        " genotypes carry no measured error rate, and what needs reads is not assessed;"
+        " default: the one data/raw/*.vcf.gz or *.vcf when there are no reads",
+    )
     g.add_argument(
         "--clinvar38",
         type=Path,

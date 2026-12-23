@@ -95,11 +95,16 @@ def head(path: Path) -> bytes:
         raise _damaged(path, e) from e
 
 
+# A VCF's first bytes, plain or after gzip, and where a refusal of one sends it.
+VCF_START = b"##fileformat=VCF"
+VCF_FLAG = "pass a GRCh38 gVCF from DeepVariant to genokeeper run as --vcf"
+
+
 def refuse_non_fastq(fastq: Path) -> None:
     """Refuse (`PlatformRefused`), by its first bytes alone, a file that is not FASTQ,
     naming what it is: a BAM (BGZF whose decompressed data starts with `BAM\\1`) or a CRAM
-    (`CRAM`), with the flag that takes it, a VCF, plain or gzipped (first line
-    `##fileformat=VCF`), or anything whose first byte, after gzip, is not FASTQ's `@`. An
+    (`CRAM`) or a VCF, plain or gzipped (first line `##fileformat=VCF`), each with the
+    flag that takes it, or anything whose first byte, after gzip, is not FASTQ's `@`. An
     empty file is left to the caller's no-reads refusal. The formats are named, never
     parsed."""
     start = head(fastq)
@@ -114,10 +119,11 @@ def refuse_non_fastq(fastq: Path) -> None:
             f"{fastq}: a CRAM file, not FASTQ; pass it to genokeeper run as --reads,"
             " with the FASTA it was compressed against as --reference"
         )
-    found = "a VCF file" if start.startswith(b"##fileformat=VCF") else "not FASTQ"
+    if start.startswith(VCF_START):
+        raise PlatformRefused(f"{fastq}: a VCF file, not FASTQ; {VCF_FLAG}")
     raise PlatformRefused(
-        f"{fastq}: {found}; genokeeper run takes paired FASTQ, or a BAM or CRAM as"
-        " --reads, from a DNBSEQ-T7 (VCF: #74, Illumina: #75)"
+        f"{fastq}: not FASTQ; genokeeper run takes paired FASTQ, or a BAM or CRAM as"
+        " --reads, from a DNBSEQ-T7 (Illumina: #75)"
     )
 
 
