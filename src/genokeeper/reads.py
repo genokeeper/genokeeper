@@ -132,6 +132,22 @@ def _check_reference(cram: Path, contigs: dict[str, str | None], fasta: Path) ->
             )
 
 
+def _refuse_recalibrated(
+    path: Path, recalibrated: str | None, bare: int, seen: int
+) -> None:
+    """The rule for recalibrated qualities, whole: refuse (`ReadsRefused`) a file whose
+    header names the step (`recalibrated`, `_header`'s) when `bare` of its `seen` first
+    reads keep no `OQ`. The variant caller's model and the calibration tables are for the
+    sequencer's qualities, and nothing restores them. A file recalibrated by a step its
+    header does not name passes: the header is the only evidence read."""
+    if recalibrated is not None and bare:
+        raise ReadsRefused(
+            f"{path}: its base qualities were recalibrated (the header names"
+            f" {recalibrated}) and {bare} of its first {seen} reads keep no originals"
+            " (OQ); pass the run's FASTQ, or a file that kept the originals in OQ"
+        )
+
+
 def check_reads(
     path: Path, reference: Path | None = None, *, records: int = SAMPLE
 ) -> None:
@@ -208,13 +224,7 @@ def check_reads(
             f"{path}: {clipped} of its first {seen} reads are hard-clipped, so their"
             " bases are not in the file; the reads cannot be read back as sequenced"
         )
-    if recalibrated is not None and bare:
-        raise ReadsRefused(
-            f"{path}: its base qualities were recalibrated (the header names"
-            f" {recalibrated}) and {bare} of its first {seen} reads keep no originals"
-            " (OQ); the model and the calibration tables are for the sequencer's"
-            " qualities"
-        )
+    _refuse_recalibrated(path, recalibrated, bare, seen)
     if any(quality == "*" for _name, quality in gate):
         raise ReadsRefused(f"{path}: reads without base qualities")
     try:

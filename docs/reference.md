@@ -597,7 +597,9 @@ under `reports/work/reads/`, and the run goes on from the platform gate as it do
   records, reads of another platform (the same test of read names and quality levels as for
   FASTQ; the header's `PL` is not read, since DNBSEQ data is often labelled ILLUMINA), reads
   that are not paired, a hard-clipped primary record (its bases are not in the file), and
-  qualities the header says were recalibrated (`@PG` naming BQSR) with no `OQ` kept.
+  qualities the header says were recalibrated (`@PG` naming BQSR) with no `OQ` kept: the
+  FASTQ, or a file that kept `OQ`, is what the run takes then. Recalibration is detected from
+  the header alone.
 - **Refused after the conversion:** a pair whose reads and bases are not the file's (`samtools
   stats` against `seqtk size`). That is how a read without its mate, or a single-end read, past
   the first records is found; such a file was filtered and is not a whole run.

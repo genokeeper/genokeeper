@@ -420,7 +420,10 @@ def test_recalibrated_qualities_need_the_originals(tmp_path: Path, fasta: Path) 
     recalibrated = made.write(
         tmp_path / "bqsr.bam", fasta, programs=["bwa", "GATK ApplyBQSR"]
     )
-    with pytest.raises(ReadsRefused, match="recalibrated.*GATK ApplyBQSR.*OQ"):
+    with pytest.raises(
+        ReadsRefused,
+        match="recalibrated.*GATK ApplyBQSR.*OQ.*pass the run's FASTQ.*or a file that kept",
+    ):
         check_reads(recalibrated)
     kept = Reads()
     for i in range(8):
