@@ -55,6 +55,14 @@ def _stub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, relatives: dict[str, 
         ]
         (out / "pruned.fam").write_text("".join(f"{l}\n" for l in keep))
 
+    giab = tmp_path / "giab"
+    giab.mkdir()
+    (giab / "f").write_text("")
+    monkeypatch.setattr(
+        trio,
+        "trio_members",
+        lambda _lab: [trio.TrioMember(n, giab / "f", giab / "f") for n in trio.TRIO],
+    )
     monkeypatch.setattr(panel_fine, "build_reference", build)
     monkeypatch.setattr(panel_fine, "drop_individuals", drop)
     monkeypatch.setattr(
@@ -75,6 +83,7 @@ def test_a_relative_is_dropped_and_counted(
     assert data["individuals_dropped"] == {"related to the GIAB trio": 1}
     assert data["sites_dropped"] == {"unmapped": 3}
     assert data["groups"] == {"G": 1}
+    assert data["trio_check"] == "run"
     assert data["trio_call_rate"] == {"HG002": 0.9}
     assert data["trio_own_kinship"] == {"HG002-HG003": 0.25}
 
@@ -86,3 +95,70 @@ def test_the_build_fails_when_the_final_fam_holds_a_relative(
     monkeypatch.setattr(panel_fine, "drop_individuals", lambda *_a: None)
     with pytest.raises(ValueError, match="relative"):
         build_fine.build_fine_panel(tmp_path / "lab")
+
+
+def _without_sets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _stub(tmp_path, monkeypatch, {})
+    missing = tmp_path / "none"
+    monkeypatch.setattr(
+        trio,
+        "trio_members",
+        lambda _lab: [trio.TrioMember(n, missing, missing) for n in trio.TRIO],
+    )
+
+    def no_check(*_a, **_k):  # type: ignore[no-untyped-def]
+        raise AssertionError("the kinship check must not run without the sets")
+
+    monkeypatch.setattr(trio, "kinship_to_trio", no_check)
+
+
+def test_without_the_benchmark_sets_an_unchecked_selection_refuses_before_plink2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _without_sets(tmp_path, monkeypatch)
+
+    def no_lift(*_a, **_k):  # type: ignore[no-untyped-def]
+        raise AssertionError("refusal comes before the site lift")
+
+    monkeypatch.setattr(panel_fine, "lift_sites", no_lift)
+    with pytest.raises(ValueError, match="--with-hg002"):
+        build_fine.build_fine_panel(tmp_path / "lab")
+
+
+def test_without_the_sets_the_pinned_selection_builds_and_says_the_check_did_not_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _without_sets(tmp_path, monkeypatch)
+    kept = [panel_fine.Individual("G", i, "PASS") for i in ("A1", "K1")]
+    monkeypatch.setattr(build_fine, "CHECKED_KEPT", build_fine.kept_digest(kept))
+    path = build_fine.build_fine_panel(tmp_path / "lab")
+    data = json.loads(path.read_text())
+    assert data["trio_check"].startswith("not run")
+    assert "trio_call_rate" not in data
+
+
+def test_a_failed_build_removes_the_old_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _without_sets(tmp_path, monkeypatch)
+    lab = tmp_path / "lab"
+    (lab / "ancestry-fine").mkdir(parents=True)
+    old = lab / "ancestry-fine" / build_fine.MANIFEST
+    old.write_text("{}")
+    with pytest.raises(ValueError):
+        build_fine.build_fine_panel(lab)
+    assert not old.exists()
+
+
+def test_the_command_reports_a_refusal_in_one_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def refuse(_lab: Path) -> Path:
+        raise ValueError("no sets")
+
+    monkeypatch.setattr(build_fine, "build_fine_panel", refuse)
+    monkeypatch.setattr(
+        build_fine, "load_paths", lambda: type("P", (), {"lab": tmp_path})()
+    )
+    assert build_fine._handler(build_parser().parse_args(["build-fine-panel"])) == 1  # pyright: ignore[reportPrivateUsage]
+    assert capsys.readouterr().err == "genokeeper: build-fine-panel: no sets\n"
