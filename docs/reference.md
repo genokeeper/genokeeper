@@ -590,8 +590,12 @@ under `reports/work/reads/`, and the run goes on from the platform gate as it do
   itself. Qualities kept in `OQ` are the ones written.
 - **A CRAM needs `--reference FASTA`**, the FASTA its provider aligned to. Every contig's MD5 in
   the CRAM's header must be that FASTA's, so a FASTA of another build or naming is refused,
-  naming the contig. Nothing is fetched: no reference server, cache or path from the file's
-  header is asked. The flag is needed once; later runs and `genokeeper refresh` reuse the pair.
+  naming the contig. That FASTA is the only source of the reference: samtools is given an
+  index made from it for the run, in a temporary folder, so an older index beside the file
+  cannot send it to `REF_PATH`, a cache or the path in the CRAM's header, and nothing is
+  written beside your file. The FASTA is read plain or under bgzip, not gzip. The flag is
+  needed once; later runs and `genokeeper refresh` reuse the pair. A CRAM given without it,
+  in a lab that holds no converted pair, is refused in seconds with the flag named.
 - **Refused in seconds, before anything else:** a file that is neither BAM nor CRAM by its first
   bytes, or cut short; read groups of more than one sample; and, among the first 100,000
   records, reads of another platform (the same test of read names and quality levels as for
@@ -599,12 +603,14 @@ under `reports/work/reads/`, and the run goes on from the platform gate as it do
   that are not paired, a hard-clipped primary record (its bases are not in the file), and
   qualities the header says were recalibrated (`@PG` naming BQSR) with no `OQ` kept: the
   FASTQ, or a file that kept `OQ`, is what the run takes then. Recalibration is detected from
-  the header alone.
+  the header alone, by the program a `@PG` line names. A run without samtools or seqtk on
+  the PATH is refused here too.
 - **Refused after the conversion:** a pair whose reads and bases are not the file's (`samtools
   stats` against `seqtk size`). That is how a read without its mate, or a single-end read, past
   the first records is found; such a file was filtered and is not a whole run.
 - **Disk:** free space of 3.6 times a CRAM's size, or 2.6 times a BAM's, on the disk that holds
-  `reports/`, checked first. The CRAM factor was measured on the calibration libraries; the
+  `reports/`, checked once the file is hashed and before any read is written. The CRAM
+  factor was measured on the calibration libraries; the
   BAM factor is derived from it. The pair stays in the step cache, about twice a CRAM's size.
 - **Time:** one pass to count the reads and one to write them, before the alignment.
 
@@ -612,7 +618,8 @@ What this does not check. The pair's reads come in another order than the delive
 and bwa estimates the insert size per batch of reads, so single alignments can differ from a
 run on the FASTQ; the calibration's HG002 and HG003 libraries were re-aligned from pairs in the
 same order. Pairs a provider removed whole cannot be seen. A hard clip past the first records
-is not looked for. Recalibrated qualities are seen only when the header names the step. The
+is not looked for. Recalibrated qualities are seen only when the header names the step. A
+read with no qualities past the first records is written with a constant one (BR-064). The
 tests run invented reads, where the pair, the alignment and the stored rows equal the FASTQ
 run's; a whole genome has not been run from a BAM or CRAM yet.
 

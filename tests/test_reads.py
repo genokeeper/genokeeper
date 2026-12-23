@@ -151,7 +151,7 @@ class Reads:
         fasta: Path,
         *,
         samples: Sequence[str] = ("invented",),
-        programs: Sequence[str] = (),
+        programs: Sequence[str | tuple[str, str]] = (),
     ) -> Path:
         """The records, coordinate-sorted with the unmapped last, as a BAM or (by the
         suffix) a CRAM compressed against `fasta`."""
@@ -166,7 +166,12 @@ class Reads:
                 {"ID": f"rg{n}", "SM": sample, "PL": "ILLUMINA"}
                 for n, sample in enumerate(samples)
             ],
-            "PG": [{"ID": program, "PN": program} for program in programs],
+            "PG": [
+                {"ID": program, "PN": program}
+                if isinstance(program, str)
+                else {"ID": program[0], "PN": program[0], "CL": program[1]}
+                for program in programs
+            ],
         }
         cram = path.suffix == ".cram"
         kw: dict[str, Any] = {"reference_filename": str(fasta)} if cram else {}
@@ -364,6 +369,60 @@ def test_a_cram_is_decoded_against_the_given_fasta_alone(
         check_reads(source, renamed)
 
 
+def _stale_index(tmp_path: Path, fasta: Path) -> tuple[Path, Path]:
+    """A CRAM whose own reference (its header's `UR`) is gone, and a FASTA of the same
+    sequences whose `.fai` beside it is another file's, as a FASTA replaced under an old
+    index has: samtools reading that index finds no contig of the CRAM in the FASTA and
+    turns to `REF_PATH` and `UR`."""
+    written = tmp_path / "written" / "mini.fa"
+    written.parent.mkdir()
+    shutil.copy(fasta, written)
+    pysam.faidx(str(written))
+    source, _ = _good(tmp_path, written, "cram")
+    shutil.rmtree(written.parent)
+    given = tmp_path / "given" / "mini.fa"
+    given.parent.mkdir()
+    shutil.copy(fasta, given)
+    Path(f"{given}.fai").write_text("another\t100\t9\t60\t61\n")
+    return source, given
+
+
+@pytest.mark.tools
+def test_a_stale_index_beside_the_fasta_sends_samtools_nowhere_else(
+    tmp_path: Path, fasta: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The given FASTA is the only source of the reference: its sequences are indexed
+    afresh for the run, so an index beside it that lacks the contigs cannot turn samtools
+    to `REF_PATH`, a cache or the header's `UR`, and nothing is written beside the file."""
+    monkeypatch.setenv("REF_PATH", str(tmp_path / "no-such-store" / "%s"))
+    monkeypatch.setenv("REF_CACHE", str(tmp_path / "no-such-cache" / "%s"))
+    source, given = _stale_index(tmp_path, fasta)
+    before = sorted(p.name for p in given.parent.iterdir())
+    check_reads(source, given)
+    paths = _paths(tmp_path)
+    pair = pipeline.reads_step(paths, source, given, threads=2)
+    made = Reads()
+    for i in range(8):
+        made.pair(i)
+    assert _fastq(pair[0]) == made.first
+    assert _fastq(pair[1]) == made.second
+    assert sorted(p.name for p in given.parent.iterdir()) == before
+    assert Path(f"{given}.fai").read_text().startswith("another")
+
+
+@pytest.mark.tools
+def test_a_fasta_samtools_cannot_index_is_named(tmp_path: Path, fasta: Path) -> None:
+    """A FASTA under plain gzip has every sequence but cannot be indexed: the line names
+    the FASTA and what to do, not the CRAM."""
+    source, _ = _good(tmp_path, fasta, "cram")
+    packed = tmp_path / "packed" / "mini.fa.gz"
+    packed.parent.mkdir()
+    with gzip.open(packed, "wt") as f:
+        f.write(fasta.read_text())
+    with pytest.raises(ReadsRefused, match=r"mini\.fa\.gz.*cannot index.*bgzip"):
+        check_reads(source, packed)
+
+
 @pytest.mark.tools
 @pytest.mark.parametrize("suffix", ["bam", "cram"])
 def test_another_platform_is_refused_by_its_first_reads(
@@ -431,6 +490,33 @@ def test_recalibrated_qualities_need_the_originals(tmp_path: Path, fasta: Path) 
     check_reads(kept.write(tmp_path / "oq.bam", fasta, programs=["GATK ApplyBQSR"]))
 
 
+@pytest.mark.tools
+def test_a_path_or_command_line_that_spells_bqsr_is_not_recalibration(
+    tmp_path: Path, fasta: Path
+) -> None:
+    """Recalibration is read from the program a header line names, never from a path: not
+    the file's own name, which samtools would write into a header line of its own, and not
+    an aligner's command line."""
+    made = Reads()
+    for i in range(8):
+        made.pair(i)
+    aligned = ("bwa", "bwa mem /data/no-bqsr/ref.fa run_1.fq.gz run_2.fq.gz")
+    check_reads(made.write(tmp_path / "my-nobqsr-run.bam", fasta, programs=[aligned]))
+
+
+@pytest.mark.tools
+def test_recalibration_named_only_in_printreads_command_line_is_seen(
+    tmp_path: Path, fasta: Path
+) -> None:
+    """GATK 3 recalibrated with `PrintReads -BQSR`: the step is in the command line."""
+    made = Reads()
+    for i in range(8):
+        made.pair(i)
+    gatk3 = ("GATK PrintReads", "-T PrintReads -BQSR recal.table -I in.bam")
+    with pytest.raises(ReadsRefused, match="recalibrated.*GATK PrintReads"):
+        check_reads(made.write(tmp_path / "gatk3.bam", fasta, programs=[gatk3]))
+
+
 # --- the run's step -----------------------------------------------------------------------
 
 
@@ -475,12 +561,30 @@ def test_the_step_writes_the_pair_once(
 def test_a_cram_not_yet_converted_needs_its_reference(
     tmp_path: Path, fasta: Path
 ) -> None:
+    """Refused by the check, in seconds and before the file is hashed, while the lab holds
+    no converted pair; the step refuses too, for a lab that holds another file's."""
     source, _ = _good(tmp_path, fasta, "cram")
     paths = _paths(tmp_path)
-    pipeline.checked_reads(source, None)  # its header alone can be read
+    with pytest.raises(RunRefused, match="--reference"):
+        pipeline.checked_reads(paths, source, None)
+    assert not (paths.reports / "work").exists()
     with pytest.raises(RunRefused, match="--reference"):
         pipeline.reads_step(paths, source, None, threads=2)
     assert _cache(paths) == []
+
+
+def test_a_run_from_reads_needs_seqtk_before_it_converts(
+    tmp_path: Path, fasta: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pair is counted with seqtk after the hours of conversion: without it the run is
+    refused at the check, naming the tool."""
+    source, _ = _good(tmp_path, fasta)
+    which = shutil.which
+    monkeypatch.setattr(
+        shutil, "which", lambda tool, *a, **k: None if tool == "seqtk" else which(tool)
+    )
+    with pytest.raises(RunRefused, match="seqtk is not on PATH"):
+        pipeline.checked_reads(_paths(tmp_path), source, None)
 
 
 @pytest.mark.tools
@@ -623,6 +727,31 @@ def test_the_run_command_refuses_another_platforms_bam_on_an_empty_lab(
     monkeypatch.setenv("GENOKEEPER_HOME", str(tmp_path / "lab"))
     monkeypatch.setattr(reads, "to_fastq", lambda *_a, **_k: pytest.fail("converted"))
     assert main(["run", "--reads", str(bam)]) == 2
+    err = capsys.readouterr().err
+    assert "Illumina read names" in err
+    assert len(err.strip().splitlines()) == 1
+
+
+@pytest.mark.tools
+def test_the_run_command_judges_a_cram_before_the_bootstrap(
+    tmp_path: Path,
+    fasta: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A newcomer's CRAM on an empty lab: without `--reference` the one line asks for it,
+    not for a table, and with it another platform's reads are named."""
+    made = Reads()
+    for i in range(8):
+        made.pair(i, name=ILLUMINA.format(i=i))
+    cram = made.write(tmp_path / "reads.cram", fasta)
+    monkeypatch.setenv("GENOKEEPER_HOME", str(tmp_path / "lab"))
+    monkeypatch.setattr(reads, "to_fastq", lambda *_a, **_k: pytest.fail("converted"))
+    assert main(["run", "--reads", str(cram)]) == 2
+    err = capsys.readouterr().err
+    assert "--reference" in err
+    assert len(err.strip().splitlines()) == 1
+    assert main(["run", "--reads", str(cram), "--reference", str(fasta)]) == 2
     err = capsys.readouterr().err
     assert "Illumina read names" in err
     assert len(err.strip().splitlines()) == 1

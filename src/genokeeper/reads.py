@@ -28,6 +28,9 @@ import secrets
 import shlex
 import shutil
 import subprocess
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from genokeeper.align import PlatformRefused, head, judge_platform
@@ -42,9 +45,12 @@ SAMPLE = 100_000
 # CRAM (about 3x). A BAM's is derived from it, a BAM being about 1.4x its CRAM; it has not
 # been measured on a delivered BAM.
 SPACE = {CRAM: 3.6, BAM: 2.6}
-# An `@PG` line naming base quality recalibration: GATK's BaseRecalibrator, ApplyBQSR and
-# PrintReads -BQSR, and the pipelines that name the step after them.
+# A program that recalibrates base qualities, by the name its `@PG` line gives (`ID`, `PN`):
+# GATK's ApplyBQSR and BaseRecalibrator, and the pipelines that name the step after them.
+# GATK 3 did it in PrintReads, where only the command line (`CL`) says so. No other
+# command line is read: an aligner's holds paths, and a path can spell anything.
 _RECALIBRATED = re.compile(r"bqsr|baserecalibrator", re.IGNORECASE)
+_PRINTREADS = re.compile(r"printreads", re.IGNORECASE)
 _SECONDARY_OR_SUPPLEMENTARY = 0x900
 _PAIRED = 0x1
 
@@ -73,21 +79,27 @@ def _last_line(failed: ToolFailed) -> str:
 
 
 def _header(path: Path) -> tuple[set[str], dict[str, str | None], str | None]:
-    """From the header (`samtools view -H`, which needs no reference): the samples its read
-    groups name, each contig's `M5`, and the first `@PG` ID that names base quality
-    recalibration."""
+    """From the header (`samtools view -H`, which needs no reference; `--no-PG` keeps out
+    the line samtools would add for this very command, which holds the file's path): the
+    samples its read groups name, each contig's `M5`, and the first `@PG` ID whose
+    program recalibrates base qualities (`_RECALIBRATED`)."""
     samples: set[str] = set()
     contigs: dict[str, str | None] = {}
     recalibrated: str | None = None
-    for line in run_tool(["samtools", "view", "-H", str(path)]).splitlines():
+    listed = run_tool(["samtools", "view", "-H", "--no-PG", str(path)])
+    for line in listed.splitlines():
         kind, *fields = line.split("\t")
         tags = dict(f.split(":", 1) for f in fields if ":" in f)
         if kind == "@RG" and "SM" in tags:
             samples.add(tags["SM"])
         elif kind == "@SQ" and "SN" in tags:
             contigs[tags["SN"]] = tags.get("M5")
-        elif kind == "@PG" and recalibrated is None and _RECALIBRATED.search(line):
-            recalibrated = tags.get("ID", "@PG")
+        elif kind == "@PG" and recalibrated is None:
+            program = f"{tags.get('ID', '')} {tags.get('PN', '')}"
+            if _RECALIBRATED.search(program) or (
+                _PRINTREADS.search(program) and _RECALIBRATED.search(tags.get("CL", ""))
+            ):
+                recalibrated = tags.get("ID", "@PG")
     return samples, contigs, recalibrated
 
 
@@ -95,10 +107,11 @@ def _check_reference(cram: Path, contigs: dict[str, str | None], fasta: Path) ->
     """Refuse (`ReadsRefused`) unless every contig of the CRAM's header has an `M5` and
     `fasta` holds a sequence of that name with that MD5 (`samtools dict`). Its anchor comes
     from the header's `M5`, written when the CRAM was compressed, which a FASTA of another
-    build or another naming cannot meet because the MD5 is of the sequence itself. samtools
-    takes a contig from the FASTA it is given when the FASTA has it, so once this passes no
-    other source of the reference (`REF_PATH`, a cache, the header's `UR`, a server) is
-    ever asked."""
+    build or another naming cannot meet because the MD5 is of the sequence itself.
+
+    This reads the FASTA's sequences; samtools decoding a CRAM reads its index. Only with an
+    index of these same bytes (`indexed`) does passing here mean every contig is taken from
+    this FASTA."""
     if not fasta.is_file():
         raise ReadsRefused(f"missing input: the reference FASTA {fasta}")
     try:
@@ -130,6 +143,36 @@ def _check_reference(cram: Path, contigs: dict[str, str | None], fasta: Path) ->
                 f" {ours[name]}, the CRAM's header says {md5}); give the FASTA its"
                 " provider aligned to as --reference"
             )
+
+
+@contextmanager
+def indexed(fasta: Path | None) -> Iterator[Path | None]:
+    """`fasta` under a name of its own in a temporary folder, with an index (`samtools
+    faidx`) made there from its bytes: what every samtools command that decodes a CRAM is
+    given as its reference. None passes through, for a BAM.
+
+    samtools finds a contig through the `.fai` beside the FASTA it is given, and one it
+    does not find there it looks for by MD5 in `REF_PATH` (which may be a URL) and
+    `REF_CACHE`, then at the path in the CRAM header's `UR`. An index left beside the
+    user's FASTA by an older file would send it there although the FASTA holds the
+    sequence. A fresh index of a FASTA that passed `_check_reference` lists every contig
+    of the CRAM, so none is looked for anywhere else, and nothing is written beside the
+    user's file. Refuses (`ReadsRefused`) a FASTA samtools cannot index."""
+    if fasta is None:
+        yield None
+        return
+    require("samtools")
+    with tempfile.TemporaryDirectory(prefix="genokeeper-reference-") as folder:
+        link = Path(folder) / fasta.name
+        link.symlink_to(fasta.resolve())
+        try:
+            run_tool(gated("dna:qc", ["samtools", "faidx", str(link)]))
+        except ToolFailed as e:
+            raise ReadsRefused(
+                f"{fasta}: samtools cannot index it ({_last_line(e)}); a FASTA is read"
+                " plain or under bgzip, not gzip"
+            ) from e
+        yield link
 
 
 def _refuse_recalibrated(
@@ -187,16 +230,16 @@ def check_reads(
         if reference is None:
             return
         _check_reference(path, contigs, reference)
-    fasta = reference if kind == CRAM else None
     try:
-        sample = run_tool(
-            gated(
-                "dna:qc",
-                ["samtools", "head", "-h", "0", "-n", str(records)]
-                + _reference(fasta)
-                + [str(path)],
+        with indexed(reference if kind == CRAM else None) as fasta:
+            sample = run_tool(
+                gated(
+                    "dna:qc",
+                    ["samtools", "head", "-h", "0", "-n", str(records)]
+                    + _reference(fasta)
+                    + [str(path)],
+                )
             )
-        )
     except ToolFailed as e:
         raise ReadsRefused(f"{path}: samtools cannot read it: {_last_line(e)}") from e
     seen = unpaired = clipped = bare = 0

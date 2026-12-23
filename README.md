@@ -174,8 +174,9 @@ Read [Terms you accept](#terms-you-accept) before step 5.
 
 **1. Prerequisites.**
 - Xcode's command line tools (`xcode-select --install`) and [Homebrew](https://brew.sh).
-- uv and seqtk: `brew install uv seqtk`. The bootstrap installs neither. Nothing checks for
-  seqtk until a reference sample is cut down (steps 7 and 8), and those steps stop without it.
+- uv and seqtk: `brew install uv seqtk`. The bootstrap installs neither. A run from a BAM or
+  CRAM checks for seqtk at its start; a run from FASTQ does not, and the steps that cut a
+  reference sample down (7 and 8) stop without it.
 - Rosetta (`softwareupdate --install-rosetta`): eight of the pinned images are published for
   Intel (linux/amd64) only.
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), running for every step
@@ -242,7 +243,8 @@ cat L01_2.fq.gz L02_2.fq.gz > data/raw/genome_2.fq.gz
 
 Without FASTQ, one BAM or CRAM that holds every read of the run works too: put it alone in
 `data/raw/`, or name it with `--reads`. A CRAM also needs `--reference`, the FASTA its provider
-aligned to. [Reads from a BAM or CRAM](docs/reference.md#reads-from-a-bam-or-cram) says what is
+aligned to, for the check below too: without it the run asks for the flag and judges no read.
+[Reads from a BAM or CRAM](docs/reference.md#reads-from-a-bam-or-cram) says what is
 checked, how long it takes and how much disk it needs.
 
 Then check, in seconds and before any download, that the reads come from the platform this

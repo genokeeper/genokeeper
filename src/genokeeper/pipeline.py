@@ -623,7 +623,7 @@ from genokeeper.store.db import (
     transaction,
 )
 from genokeeper.store.writer import StoreWriter, sweep_rows
-from genokeeper.tools import ToolFailed, ToolMissing, install_hint, run_tool
+from genokeeper.tools import ToolFailed, ToolMissing, install_hint, require, run_tool
 from genokeeper.typing_files import typing_files
 from genokeeper.yhaplogroup import FOLDER as YLEAF_FOLDER
 from genokeeper.yhaplogroup import PREDICTION as YLEAF_PREDICTION
@@ -5633,14 +5633,30 @@ def delivered(raw: Path) -> tuple[Path, Path] | Path:
     return found[0]
 
 
-def checked_reads(source: Path, reference: Path | None) -> None:
+def _cram_needs_reference(source: Path) -> RunRefused:
+    return RunRefused(
+        f"{source}: a CRAM is read against the FASTA it was compressed against; name it"
+        " with --reference"
+    )
+
+
+def checked_reads(paths: Paths, source: Path, reference: Path | None) -> None:
     """Refuse (`RunRefused`), in seconds and before any table is looked for, a BAM or CRAM
-    the run cannot read back into its FASTQ pair (`reads.check_reads`)."""
+    the run cannot read back into its FASTQ pair: one `reads.check_reads` refuses; a run
+    without samtools or seqtk, which counts the pair once the conversion is over; and a
+    CRAM given no `reference` while the lab holds no converted pair at all, whose reads
+    cannot be judged and whose conversion would be refused after hashing the file. With a
+    pair in the lab the CRAM may be the one it came from, which `reads_step` settles."""
     _check_files({"reads": source})
     try:
+        require("samtools", "seqtk")
         reads.check_reads(source, reference)
-    except (reads.ReadsRefused, ToolMissing) as e:
+        cram = reads.file_kind(source) == reads.CRAM
+    except (reads.ReadsRefused, PlatformRefused, ToolMissing) as e:
         raise RunRefused(_one_line(e)) from e
+    converted = (paths.reports / "work" / "reads").glob("*/reads_1.fq.gz")
+    if cram and reference is None and next(converted, None) is None:
+        raise _cram_needs_reference(source)
 
 
 def reads_step(
@@ -5670,10 +5686,7 @@ def reads_step(
         if kind is None:
             raise RunRefused(f"{source}: neither a BAM nor a CRAM file")
         if kind == reads.CRAM and reference is None:
-            raise RunRefused(
-                f"{source}: a CRAM is read against the FASTA it was compressed against;"
-                " name it with --reference"
-            )
+            raise _cram_needs_reference(source)
         fasta = reference if kind == reads.CRAM else None
         need_space(
             out,
@@ -5687,11 +5700,14 @@ def reads_step(
             flush=True,
         )
         try:
-            expected = reads.counts(source, fasta, threads=threads)
-            pair = reads.to_fastq(
-                source, fasta, (out / names[0], out / names[1]), threads=threads
-            )
+            with reads.indexed(fasta) as given:
+                expected = reads.counts(source, given, threads=threads)
+                pair = reads.to_fastq(
+                    source, given, (out / names[0], out / names[1]), threads=threads
+                )
             found = reads.fastq_counts(pair)
+        except reads.ReadsRefused as e:
+            raise RunRefused(_one_line(e)) from e
         except ToolFailed as e:
             lines = (e.stderr or "").strip().splitlines()
             said = lines[-1].strip() if lines else f"exit status {e.returncode}"
@@ -5724,7 +5740,7 @@ def default_pair(paths: Paths) -> tuple[Path, Path]:
     found = delivered(paths.raw)
     if isinstance(found, tuple):
         return found
-    checked_reads(found, None)
+    checked_reads(paths, found, None)
     return reads_step(paths, found, None)
 
 
@@ -5768,7 +5784,7 @@ def _genome(args: argparse.Namespace) -> int:
         if isinstance(found, tuple):
             _platform(*found)
         else:
-            checked_reads(found, args.reference)
+            checked_reads(paths, found, args.reference)
         faf = open_faf_table(paths.lab)
         clinvar38 = args.clinvar38 or newest_clinvar38(paths.lab)
         if isinstance(found, tuple):
@@ -5845,7 +5861,7 @@ def register(subparsers: Subparsers) -> None:
         "--reference",
         type=Path,
         help="the FASTA a --reads CRAM was compressed against (its provider's"
-        " reference); never fetched, and not needed for a BAM",
+        " reference); the only source of the reference, and not needed for a BAM",
     )
     g.add_argument(
         "--clinvar38",
