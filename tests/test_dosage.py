@@ -16,6 +16,7 @@ from genokeeper.sex import (
     copies,
     karyotype,
     sex_from_ratios,
+    sex_from_x_share,
     x_het_share,
 )
 from genokeeper.sources.dosage import DOSAGE_TOOL, DosageSource
@@ -191,4 +192,33 @@ def test_dosage_source_finding_wording(tmp_path: Path) -> None:
     assert (normal["kind"], normal["reason"]) == (
         Kind.NON_FINDING,
         "XY, no sign of an extra X or Y",
+    )
+
+
+# --- the sex of a run built from a VCF: the balanced share of its chrX calls -------------
+
+
+def test_sex_from_the_calls_share() -> None:
+    assert sex_from_x_share(0.05, 5000, male_max=0.2, female_min=0.4) == "male"
+    assert sex_from_x_share(0.2, 5000, male_max=0.2, female_min=0.4) == "male"
+    assert sex_from_x_share(0.4, 5000, male_max=0.2, female_min=0.4) == "female"
+    assert sex_from_x_share(0.6, 5000, male_max=0.2, female_min=0.4) == "female"
+
+
+def test_a_share_between_the_groups_asks_for_the_sex() -> None:
+    with pytest.raises(SexRefused) as refused:
+        sex_from_x_share(0.3, 5000, male_max=0.2, female_min=0.4)
+    assert str(refused.value) == (
+        "cannot tell the sex from the calls: 0.300 of the supported chrX SNVs are"
+        " allele-balanced, between one X (at most 0.2) and two (at least 0.4); give"
+        " --sex male or --sex female"
+    )
+
+
+def test_too_few_chrx_sites_ask_for_the_sex() -> None:
+    with pytest.raises(SexRefused) as refused:
+        sex_from_x_share(None, 12, male_max=0.2, female_min=0.4)
+    assert str(refused.value) == (
+        "cannot tell the sex from the calls: 12 supported chrX SNVs with allele depths"
+        " are too few; give --sex male or --sex female"
     )
