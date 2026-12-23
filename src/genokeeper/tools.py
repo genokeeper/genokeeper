@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import string
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -48,6 +49,20 @@ def require(*tools: str) -> None:
     for tool in tools:
         if shutil.which(tool) is None:
             raise ToolMissing(tool)
+
+
+# The first characters of a path that no tool gives a meaning of its own.
+_PLAIN_FIRST = frozenset(string.ascii_letters + string.digits + "._/")
+
+
+def as_argument(path: Path) -> str:
+    """`path` as one argument of a tool's command line. A tool can read a first character
+    as something other than a name: `-` begins an option (`-oX` writes a file X), and bwa
+    runs what follows `<` as a command. A path that begins with a letter, a digit, `.`,
+    `_` or `/` is passed as written; any other gets `./` before it, which names the same
+    file. Every path that comes from the command line reaches a tool through here."""
+    text = str(path)
+    return text if text[:1] in _PLAIN_FIRST else f"./{text}"
 
 
 class ToolFailed(subprocess.CalledProcessError):

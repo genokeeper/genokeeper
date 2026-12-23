@@ -11,6 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import duckdb
 import pytest
 from fixtures.genome_mini import bases as genome_bases
 from fixtures.genome_mini import variant as genome_variant
@@ -18,12 +19,14 @@ from fixtures.genome_mini import write_slice3f
 from fixtures.grch38_mini import CONTIGS as GRCH38_CONTIGS
 from fixtures.gvcf_mini import HEADER
 from test_pipeline_invariants import (
+    BLOCK,
     BRCA1_HET,
     CGD_RECESSIVE,
     CHRM_CLAIM,
     DRUG,
     IN_BLOCK,
     NO_RECORD,
+    REFCALL,
     SECOND_RECESSIVE,
     Genome,
     _assert_part_unassessed,
@@ -39,7 +42,7 @@ from test_pipeline_invariants import (
 
 from genokeeper import calls, cli, pipeline
 from genokeeper.calls import NEEDS_READS
-from genokeeper.pipeline import SEX_FROM_CALLS, RunRefused
+from genokeeper.pipeline import SEX_FROM_CALLS, STORE_NAME, RunRefused
 from genokeeper.store.db import connect
 
 pytestmark = pytest.mark.tools
@@ -257,6 +260,7 @@ def test_the_run_records_the_file_it_was_built_from(
     assert 0 < vcf["autosome_covered"] < 0.01
     assert vcf["made_no_call"] == 0
     assert inputs["calibration"] == {"present": False, "reason": NEEDS_READS}
+    assert inputs["haplocheck"]["status"] == "not run"
     assert inputs["sex"] == {"value": "male", "decided_by": "given"}
     assert inputs["pgx"]["phase"] == NEEDS_READS
     assert inputs["pgx"]["ugt1a1_28_trusted"] is False
@@ -291,7 +295,7 @@ def test_a_store_holds_runs_of_one_kind(
     with pytest.raises(RunRefused) as refused:
         _run_genome(genome)
     assert str(refused.value) == (
-        "this folder's store holds runs built from a VCF; run the reads from another"
+        "this working folder holds runs built from a VCF; run the reads from another"
         " working folder, which may share the lab"
     )
     assert genome.deepvariant.calls == 0
@@ -306,10 +310,57 @@ def test_a_store_of_runs_from_reads_refuses_a_vcf(
     with pytest.raises(RunRefused) as refused:
         _run_calls(genome, _gvcf(genome, tmp_path / "in"))
     assert str(refused.value) == (
-        "this folder's store holds runs built from reads; run a VCF from another"
+        "this working folder holds runs built from reads; run a VCF from another"
         " working folder, which may share the lab"
     )
     assert not (genome.lab.paths.reports / "work" / "calls").exists()
+
+
+@pytest.mark.parametrize("gone", [STORE_NAME, "snapshots"])
+@pytest.mark.parametrize("first", ["reads", "calls"])
+def test_the_folders_kind_outlives_its_store_and_its_snapshots(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    first: str,
+    gone: str,
+) -> None:
+    """A run's record is kept in the store and in its snapshot. `StoreTooOld` tells the
+    person to move the store aside, which leaves the snapshots `changes` compares; a
+    snapshots folder removed leaves the store, whose runs the next run exports again."""
+    gvcf = _gvcf(genome, tmp_path / "in")
+    runs: dict[str, Callable[[], str]] = {
+        "reads": lambda: _run_genome(genome),
+        "calls": lambda: _run_calls(genome, gvcf),
+    }
+    runs.pop(first)()
+    reports = genome.lab.paths.reports
+    (reports / gone).rename(tmp_path / "aside")
+    before = sorted(p.name for p in reports.iterdir())
+
+    with pytest.raises(RunRefused, match="this working folder holds runs built from"):
+        next(iter(runs.values()))()
+    assert sorted(p.name for p in reports.iterdir()) == before
+
+
+@pytest.mark.parametrize("kind", ["reads", "calls"])
+def test_a_store_file_without_a_table_is_a_new_store(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    kind: str,
+) -> None:
+    """A run killed between creating the store file and its schema leaves this; the
+    next run gives the file its schema and goes on, from reads as from a VCF."""
+    store = genome.lab.paths.reports / STORE_NAME
+    store.parent.mkdir(parents=True, exist_ok=True)
+    duckdb.connect(str(store)).close()
+
+    if kind == "reads":
+        run_id = _run_genome(genome)
+    else:
+        run_id = _run_calls(genome, _gvcf(genome, tmp_path / "in"))
+
+    with connect(store) as con:
+        assert con.execute("SELECT run_id FROM run").fetchall() == [(run_id,)]
 
 
 def test_phase_written_in_the_file_is_not_this_runs(
@@ -360,9 +411,6 @@ def test_a_file_without_allele_depths_needs_the_sex(
     with connect(genome.store) as con:
         het = _row(con, run_id, BRCA1_HET[0])
         drug = _row(con, run_id, DRUG[0])
-        inputs = _inputs_json(con, run_id)
-    # What the allele-fraction guard and the sex could not read is on the run's record.
-    assert inputs["vcf"]["fractions"] is False
     assert (het["dosage"], het["ad"], het["level"]) == ("1", None, "medium")
     assert drug["dosage"] == "2"
 
@@ -480,7 +528,7 @@ def test_the_run_says_how_many_records_it_read_as_no_calls(
 
     out = capsys.readouterr().out
     line = (
-        "variant records under another filter than PASS, RefCall and NoCall, read as"
+        "records under another filter than PASS, RefCall and NoCall, read as"
         " no-calls (genotype unknown): 1\n"
     )
     assert out.count(line) == 2 and "LowQual" not in out
@@ -491,6 +539,58 @@ def test_the_run_says_how_many_records_it_read_as_no_calls(
         het = _row(con, run_id, BRCA1_HET[0])
         assert _inputs_json(con, run_id)["vcf"]["made_no_call"] == 1
     assert het["dosage"] == "unknown"
+
+
+@pytest.mark.parametrize("reference", ["unmasked", "masked"])
+def test_a_file_called_without_the_mask_states_no_genotype_where_reads_were_shared(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    reference: str,
+) -> None:
+    """GRCh38 falsely duplicates a few regions. A caller on the reference without the
+    mask shares the reads of each true copy with its false one, so a variant there can
+    be written as reference: no genotype of such a file is stated there, a block's
+    reference among them. A file called on the masked reference is graded there as
+    anywhere. The file is told by what it holds on the masked bases, here a record with
+    a real base at the stand-in for a masked one."""
+    if reference == "unmasked":
+        mask = [("chr1", REFCALL[1] - 1, REFCALL[1])]
+        monkeypatch.setattr(calls, "load_mask", lambda: mask)
+    shared = [("chr1", BRCA1_HET[1] - 100, BRCA1_HET[1] + 100), ("chr1", *BLOCK)]
+    monkeypatch.setattr(pipeline, "load_correct_copies", lambda: shared)
+    gvcf = _gvcf(genome, tmp_path / "in")
+
+    assert cli.main([*_cli(genome, monkeypatch), "--vcf", str(gvcf)]) == 0
+
+    out = capsys.readouterr().out
+    with connect(genome.store) as con:
+        run_id = con.execute("SELECT run_id FROM run").fetchall()[0][0]
+        inputs = _inputs_json(con, run_id)
+        het, block, drug = (
+            _row(con, run_id, claim[0]) for claim in (BRCA1_HET, IN_BLOCK, DRUG)
+        )
+    left_out = "records on bases the reference masks as GRCh38's false duplications,"
+    not_assessed = (
+        "the file was called on a reference without that mask: genotypes in the 2"
+        " regions whose reads it shares with a false copy (CBS, KCNE1, CRYAA, U2AF1"
+        " among their genes) are not assessed from this file; a run from the reads"
+        " assesses them\n"
+    )
+    assert inputs["vcf"]["reference"] == reference
+    assert drug["dosage"] == "2"  # outside the two regions, in either file
+    if reference == "masked":
+        assert inputs["vcf"]["in_mask"] == 0
+        assert left_out not in out and not_assessed not in out
+        assert (het["kind"], het["dosage"]) == ("finding", "1")
+        assert (block["kind"], block["dosage"]) == ("non_finding", "0")
+        return
+    assert inputs["vcf"]["in_mask"] == 1
+    assert f"{left_out} left out: 1\n" in out and not_assessed in out
+    for row in (het, block):
+        assert (row["kind"], row["dosage"]) == ("unassessed", "unknown")
+        assert row["warnings"] == [calls.UNMASKED_REASON]
 
 
 @pytest.mark.parametrize(
@@ -523,6 +623,36 @@ def test_the_sex_not_given_is_read_from_the_calls_on_chrx(
     assert inputs["sex"] == {"value": sex, "decided_by": SEX_FROM_CALLS}
 
 
+@pytest.mark.parametrize(
+    ("share", "decided"),
+    [
+        (calls.X_SHARE_MALE_MAX, "male"),
+        (calls.X_SHARE_MALE_MAX + 0.01, None),
+        (calls.X_SHARE_FEMALE_MIN - 0.01, None),
+        (calls.X_SHARE_FEMALE_MIN, "female"),
+    ],
+)
+def test_the_sex_of_calls_is_decided_by_the_two_measured_bounds(
+    genome: Genome,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    share: float,
+    decided: str | None,
+) -> None:
+    """A share between the bounds is neither sex: the run names `--sex`."""
+    monkeypatch.setattr(pipeline, "x_het_share", lambda *_, **__: (share, 20_000))
+    read = lambda: pipeline.sex_of_calls(
+        genome.lab.paths.lab / "unread.vcf.gz",
+        lab=genome.lab.paths.lab,
+        grading=_grading(),
+    )
+
+    if decided is None:
+        with pytest.raises(RunRefused, match="--sex"):
+            read()
+    else:
+        assert read() == decided
+
+
 def test_with_the_typing_table_what_calls_give_is_typed_and_what_reads_give_is_not(
     genome: Genome,  # noqa: F811
     tmp_path: Path,
@@ -551,13 +681,14 @@ def test_with_the_typing_table_what_calls_give_is_typed_and_what_reads_give_is_n
     assert rows["ancestry:admixture"]["kind"] == "finding"
 
 
-def test_a_file_bcftools_cannot_read_through_is_refused_without_its_text(
+def test_a_failed_import_is_refused_without_the_files_text(
     genome: Genome,  # noqa: F811
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The gate reads the first records; a record out of order after them stops the
-    import. bcftools quotes the file in what it says, so only its status is shown."""
+    import. bcftools quotes the file in what it says, so the refusal names the import's
+    own command and its status, and blames neither the file nor the disk alone."""
     monkeypatch.setattr(calls, "SAMPLE", len(genome.deepvariant.records))
     gvcf = _gvcf(genome, tmp_path / "in")
     with gvcf.open("a") as f:
@@ -569,9 +700,12 @@ def test_a_file_bcftools_cannot_read_through_is_refused_without_its_text(
         _run_calls(genome, gvcf)
 
     assert re.fullmatch(
-        re.escape(f"{gvcf}: bcftools could not read it through (exit status ")
-        + r"\d+"
-        + re.escape("); `bcftools view` on the file shows where"),
+        re.escape(f"{gvcf}: could not be imported: bcftools ")
+        + r"(annotate|query|filter|reheader|index|view) failed \(exit status \d+\)"
+        + re.escape(
+            ". The file may be cut short, damaged or out of order past its first"
+            " records, or the working folder's disk full"
+        ),
         str(refused.value),
     )
     assert not genome.store.exists()

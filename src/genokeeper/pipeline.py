@@ -125,7 +125,7 @@ from typing import TYPE_CHECKING, Any, Concatenate, cast
 import duckdb
 import pysam
 
-from genokeeper import __version__, calls, reads, timings
+from genokeeper import __version__, calls, history, reads, timings
 from genokeeper import coverage as gene_coverage
 from genokeeper.align import (
     Platform,
@@ -260,7 +260,7 @@ from genokeeper.config import (
     load_paths,
 )
 from genokeeper.containers import IMAGES, DockerUnavailable, image_missing
-from genokeeper.coverage import CoverageRow
+from genokeeper.coverage import REFERENCE_LIMITED, CoverageRow
 from genokeeper.deletions.callers import (
     caller_filter,
     caller_min_length,
@@ -390,6 +390,7 @@ from genokeeper.insertions import (
 )
 from genokeeper.masking import (
     correct_copies_sha256,
+    load_correct_copies,
     masked_bed,
     without_correct_copies,
 )
@@ -875,29 +876,36 @@ def _check_store(store: Path) -> None:
         con.close()
 
 
-def _check_kind(store: Path, kind: str) -> None:
+def _check_kind(reports: Path, kind: str) -> None:
     """Refuse (`RunRefused`), before any step runs, a run of another `kind` ("reads" or
-    "calls") than the store's newest run: a run built from a VCF and one built from reads
-    are never compared, so one working folder's store holds runs of one kind. A run
-    recorded without a kind was built from reads; a store with no run takes either."""
-    if not store.is_file():
-        return
-    try:
-        con = duckdb.connect(str(store), read_only=True)
-    except duckdb.IOException as e:
-        raise _in_use(store, e) from e
-    try:
-        newest = con.execute(
-            "SELECT inputs FROM run ORDER BY started_at DESC LIMIT 1"
-        ).fetchone()
-    finally:
-        con.close()
-    held = kind if newest is None else json.loads(newest[0]).get("kind", "reads")
-    if held != kind:
+    "calls") than a run this working folder keeps: a run built from a VCF and one built
+    from reads are never compared, so one working folder holds runs of one kind. A run's
+    record is kept twice, in the store and in its snapshot, and both are read: the
+    snapshots are what `changes`, the dashboard and a refresh compare, and they stay
+    when the store is moved aside (what `StoreTooOld` asks for); a run of the store with
+    no snapshot gets one at the next run's end (`export_snapshots`). A run recorded
+    without a kind was built from reads; a folder with no run takes either."""
+    held = {
+        s.inputs.get("kind", "reads") for s in history.snapshots(reports / "snapshots")
+    }
+    store = reports / STORE_NAME
+    if store.is_file():
+        try:
+            con = duckdb.connect(str(store), read_only=True)
+        except duckdb.IOException as e:
+            raise _in_use(store, e) from e
+        try:
+            rows = con.execute("SELECT inputs FROM run").fetchall()
+        except duckdb.CatalogException:
+            rows = []  # a store file with no table yet: `connect` gives it its schema
+        finally:
+            con.close()
+        held |= {json.loads(inputs).get("kind", "reads") for (inputs,) in rows}
+    if other := held - {kind}:
         built_from = {"reads": "reads", "calls": "a VCF"}
         asked = {"reads": "the reads", "calls": "a VCF"}
         raise RunRefused(
-            f"this folder's store holds runs built from {built_from[held]}; run"
+            f"this working folder holds runs built from {built_from[min(other)]}; run"
             f" {asked[kind]} from another working folder, which may share the lab"
         )
 
@@ -1310,7 +1318,7 @@ def calls_step(
     """`accepted`'s gVCF as the run reads it (`calls.import_calls`), where a run from reads
     has its call step's: `<work>/calls/<key>/sample.g.vcf.gz`, its variant records beside
     it and `IMPORTED` with the share of the autosomes its calls cover and the count of
-    variant records written as no-calls. The key holds the
+    records written as no-calls. The key holds the
     file's sha256 `sha`, the FASTA's, bcftools' version and `[min_dp]`, which that share
     counts by. Raises `ToolFailed` when bcftools cannot read the file through."""
 
@@ -1328,6 +1336,8 @@ def calls_step(
                 {
                     "autosome_covered": imported.autosome_covered,
                     "made_no_call": imported.made_no_call,
+                    "in_mask": imported.in_mask,
+                    "unmasked": imported.unmasked,
                 }
             )
         )
@@ -4317,12 +4327,14 @@ def run_genome(
     where the call step does; the calls must cover a whole genome
     (`calls.judge_whole_genome`); the sex, when not given, is the calls' (`sex_of_calls`).
     Every call is graded by `grade_foreign`: no measured rate, never high, and a warning
-    naming the caller. No alignment, calibration table or step that reads a CRAM is looked
-    for or started: chrM, the outside pharmacogenomic callers, read-backed phase, stage 3,
-    the deletion screen, slice 3d, coverage, dosage, HLA and HHV-6 are each unassessed with
-    `calls.NEEDS_READS`, through the path a missing table or a failed tool takes. The run
-    records `kind: "calls"` and the file in `inputs`, and one store holds runs of one kind
-    (`_check_kind`).
+    naming the caller. No alignment is looked for and no step that reads a CRAM starts:
+    chrM, the outside pharmacogenomic callers, read-backed phase, stage 3, the deletion
+    screen, slice 3d, coverage, dosage, HLA and HHV-6 are each unassessed with
+    `calls.NEEDS_READS`, through the path a missing table or a failed tool takes. The
+    genotype, stage 3, deletion and slice 3d tables are not opened; the `foundation` table
+    is opened and decides nothing; the slice 3f table gates what calls give (blood groups,
+    runs of homozygosity, ancestry). The run records `kind: "calls"` and the file in
+    `inputs`, and one working folder holds runs of one kind (`_check_kind`).
 
     Raises `RunRefused`,
     before any step, on a store another schema version wrote or another process holds, a
@@ -4347,8 +4359,6 @@ def run_genome(
     )
     given: dict[str, Path]
     if foreign is not None:
-        if fastq1 is not None or fastq2 is not None:
-            raise ValueError("a run reads a FASTQ pair or a file of calls, not both")
         given, platform = {"gvcf": foreign.path}, None
     elif fastq1 is None or fastq2 is None:
         raise ValueError("a run reads a FASTQ pair or a file of calls")
@@ -4359,7 +4369,7 @@ def run_genome(
         platform = _platform(fastq1, fastq2, names=not skip_read_names)
     store = paths.reports / STORE_NAME
     _check_store(store)
-    _check_kind(store, "reads" if foreign is None else "calls")
+    _check_kind(paths.reports, "reads" if foreign is None else "calls")
     faf = faf if faf is not None else open_faf_table(paths.lab)
     ba1_exceptions = load_ba1_exceptions()
     grading = grading if grading is not None else load_grading()
@@ -4450,39 +4460,42 @@ def run_genome(
     }
     # Read before any table is opened, so a table written during the run differs from it.
     tables_input = {n: _file(p, sha256_file(p)) for n, p in versions_files(lab).items()}
-    # A run built from a VCF is graded on no table: none is looked for.
+    # A run built from a VCF is graded on no table, and without reads no step of the
+    # stage 3, deletion and slice 3d tables can start, whatever the lab holds: none of
+    # the four is looked for.
     calibrated: dict[str, str] = {}
     calibration: Calibration | None = None
+    stage3_table, stage3_reason = None, calls.NEEDS_READS
+    deletion_table, deletion_reason = None, calls.NEEDS_READS
+    slice3d_tables = Slice3dTables(
+        None, None, None, dict.fromkeys(SLICE3D_PARTS, calls.NEEDS_READS), {}
+    )
     if foreign is None:
         calibrated = calibration_versions(lab, tools=versions, identities=identities)
         calibration = open_calibration(lab, calibrated)
-    # Without the Parascopy data stage 3 is unassessed, naming the bootstrap; the run goes on.
-    try:
-        stage3_calibrated = stage3_versions(lab, shas["fasta"], grading)
-    except FileNotFoundError as e:
-        stage3_table, stage3_reason = None, f"stage 3 not run: {_one_line(e)}"
-    else:
-        stage3_table, stage3_reason = open_stage3(lab, stage3_calibrated)
-    # Without the sv step's files, a current deletion table or the files its versions hash,
-    # the deletion screen is unassessed with the reason; the run goes on.
-    deletion_table, deletion_reason = None, SV_MISSING
-    if all(p.is_file() for p in sv_files(lab).required()):
+        # Without the Parascopy data stage 3 is unassessed, naming the bootstrap; the run
+        # goes on.
         try:
-            deletion_calibrated = deletion_versions(lab, shas["fasta"], grading)
+            stage3_calibrated = stage3_versions(lab, shas["fasta"], grading)
         except FileNotFoundError as e:
-            deletion_reason = f"deletions not run: {_one_line(e)}"
+            stage3_table, stage3_reason = None, f"stage 3 not run: {_one_line(e)}"
         else:
-            deletion_table, deletion_reason = open_deletions(lab, deletion_calibrated)
-    # Slice 3d's three tables, apart from 3b's (C6): a part without a current one is
-    # unassessed with the reason and none of its steps starts.
-    slice3d_tables = open_slice3d_tables(lab, shas["fasta"], grading)
-    if foreign is not None:
-        # Without reads no step of these tables can start, whatever the lab holds.
-        stage3_table, stage3_reason = None, calls.NEEDS_READS
-        deletion_table, deletion_reason = None, calls.NEEDS_READS
-        slice3d_tables = Slice3dTables(
-            None, None, None, dict.fromkeys(SLICE3D_PARTS, calls.NEEDS_READS), {}
-        )
+            stage3_table, stage3_reason = open_stage3(lab, stage3_calibrated)
+        # Without the sv step's files, a current deletion table or the files its versions
+        # hash, the deletion screen is unassessed with the reason; the run goes on.
+        deletion_table, deletion_reason = None, SV_MISSING
+        if all(p.is_file() for p in sv_files(lab).required()):
+            try:
+                deletion_calibrated = deletion_versions(lab, shas["fasta"], grading)
+            except FileNotFoundError as e:
+                deletion_reason = f"deletions not run: {_one_line(e)}"
+            else:
+                deletion_table, deletion_reason = open_deletions(
+                    lab, deletion_calibrated
+                )
+        # Slice 3d's three tables, apart from 3b's (C6): a part without a current one is
+        # unassessed with the reason and none of its steps starts.
+        slice3d_tables = open_slice3d_tables(lab, shas["fasta"], grading)
     # Slice 3f's typing steps run only with a current slice 3f table; without one each
     # statement it gates is unassessed with the reason, and the run goes on.
     # Imported here: the calibration's modules import the pipeline.
@@ -4555,11 +4568,14 @@ def run_genome(
             )
         except ToolFailed as e:
             # bcftools quotes the file in what it says, and the file's text is its
-            # author's: only the status is shown.
+            # author's: only the import's own command and its status are shown.
             raise RunRefused(
-                f"{foreign.path}: bcftools could not read it through (exit status"
-                f" {e.returncode}); `bcftools view` on the file shows where"
+                f"{foreign.path}: could not be imported: bcftools {e.cmd[1]} failed"
+                f" (exit status {e.returncode}). The file may be cut short, damaged or"
+                " out of order past its first records, or the working folder's disk full"
             ) from e
+        except calls.CallsRefused as e:
+            raise RunRefused(str(e)) from e
         if sex is None:
             sex = sex_of_calls(
                 steps["call"].path.with_name(f"{GENOME_SAMPLE}.vcf.gz"),
@@ -4594,6 +4610,8 @@ def run_genome(
     steps["call_qc"] = call_qc_step(work, called=steps["call"], bcftools=bcftools)
     metrics |= json.loads(steps["call_qc"].path.read_text())
     imported: dict[str, object] = {}
+    # The regions whose genotypes a file called without the mask cannot state.
+    shared: Sequence[Interval] = ()
     if foreign is None:
         qc_gate(metrics, grading)
     else:
@@ -4603,7 +4621,11 @@ def run_genome(
         imported = {
             "autosome_covered": share,
             "made_no_call": int(measured["made_no_call"]),
+            "in_mask": int(measured["in_mask"]),
+            "reference": "unmasked" if measured["unmasked"] is True else "masked",
         }
+        if measured["unmasked"] is True:
+            shared = load_correct_copies()
         try:
             calls.judge_whole_genome(
                 foreign.path,
@@ -4876,6 +4898,13 @@ def run_genome(
             )
         call = _called(data)
         if foreign is not None:
+            # Called without the mask: the reads of a region with a false copy were
+            # shared with it, so no genotype there is this file's to state.
+            if any(
+                c == chrom and start < pos - 1 + len(ref) and pos - 1 < end
+                for c, start, end in shared
+            ):
+                call = unread(calls.UNMASKED_REASON)
             if call.gt is not None:
                 call = replace(call, gt=call.gt.replace("|", "/"))
             reliability = grade_foreign(
@@ -5662,7 +5691,6 @@ def run_genome(
                 "caller": foreign.caller,
                 "version": foreign.version,
                 "contigs": foreign.contigs,
-                "fractions": foreign.fractions,
                 **imported,
             },
         }
@@ -6285,8 +6313,20 @@ def _genome(args: argparse.Namespace) -> int:
         if made_no_call := inputs["vcf"]["made_no_call"]:
             # The count alone: a filter's name is text the file's author wrote.
             print(
-                "variant records under another filter than PASS, RefCall and NoCall,"
+                "records under another filter than PASS, RefCall and NoCall,"
                 f" read as no-calls (genotype unknown): {made_no_call}"
+            )
+        if in_mask := inputs["vcf"]["in_mask"]:
+            print(
+                "records on bases the reference masks as GRCh38's false duplications,"
+                f" left out: {in_mask}"
+            )
+        if inputs["vcf"]["reference"] == "unmasked":
+            print(
+                "the file was called on a reference without that mask: genotypes in"
+                f" the {len(load_correct_copies())} regions whose reads it shares with"
+                f" a false copy ({', '.join(REFERENCE_LIMITED)} among their genes) are"
+                " not assessed from this file; a run from the reads assesses them"
             )
     print(table)
     print("QC: " + ", ".join(f"{k} {v:.4g}" for k, v in sorted(metrics.items())))

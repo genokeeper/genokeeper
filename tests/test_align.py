@@ -300,6 +300,27 @@ def test_align_writes_sorted_markdup_cram(
 
 
 @pytest.mark.tools
+def test_a_fastq_name_bwa_would_run_as_a_command_is_read_as_a_file(
+    indexed_reference: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """bwa runs what follows `<` in a file's name and reads its output as the reads."""
+    fq1, fq2 = write_fastq_pair(tmp_path, indexed_reference)
+    monkeypatch.chdir(tmp_path)
+    odd = Path(f"<touch MARK; cat {fq1.name}")
+    fq1.rename(odd)
+    out = tmp_path / "out" / "mini.cram"
+    out.parent.mkdir()
+
+    align(odd, fq2, indexed_reference, out, sample="mini", threads=2)
+
+    assert not Path("MARK").exists()
+    with pysam.AlignmentFile(
+        str(out), "rc", reference_filename=str(indexed_reference)
+    ) as cram:
+        assert sum(1 for _ in cram.fetch("chr1")) == 800
+
+
+@pytest.mark.tools
 def test_failing_stage_raises_and_leaves_no_cram(tmp_path: Path) -> None:
     fasta = write_reference(tmp_path / "unindexed.fa")  # no bwa index: bwa mem fails
     fq1, fq2 = write_fastq_pair(tmp_path, fasta)

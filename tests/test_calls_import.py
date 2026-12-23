@@ -10,6 +10,7 @@ import pytest
 from fixtures.gvcf_mini import (
     CONTIGS,
     HEADER,
+    SEQUENCES,
     block,
     other_base,
     ref,
@@ -18,6 +19,7 @@ from fixtures.gvcf_mini import (
     write_gvcf,
 )
 
+from genokeeper import calls as calls_module
 from genokeeper.calls import (
     CallsRefused,
     Imported,
@@ -26,7 +28,13 @@ from genokeeper.calls import (
     judge_whole_genome,
 )
 from genokeeper.config import load_grading
-from genokeeper.genotype.gvcf import NOCALL_REASON, calls_at
+from genokeeper.genotype import gvcf as reader
+from genokeeper.genotype.gvcf import (
+    MASKED_REASON,
+    NO_COVERAGE_REASON,
+    NOCALL_REASON,
+    calls_at,
+)
 from genokeeper.store.db import RowType
 
 pytestmark = pytest.mark.tools
@@ -48,9 +56,46 @@ RECORDS = [
 ]  # fmt: skip
 
 
+# Two masked intervals of the mini chr1, 0-based half-open: bases 2001-2100 and 3001-3050.
+MASK = [("chr1", 2000, 2100), ("chr1", 3000, 3050)]
+# A file called on the reference without the mask: a record on every base, the masked
+# ones among them, each with the base the unmasked reference has.
+UNMASKED = [
+    block("chr1", 1, 1995),
+    # A deletion that starts before the mask and whose REF reaches into it.
+    variant("chr1", 1996, 8, [ref("chr1", 1996)], gt="0/1", gq=40, ad=[9, 9]),
+    block("chr1", 2004, 2050),
+    variant("chr1", 2051, 1, [other_base(ref("chr1", 2051))], gt="0/1", gq=40, ad=[9, 9]),
+    block("chr1", 2052, 2150),  # starts in the mask, ends after it
+    block("chr1", 2151, 3010),  # starts before the second interval, ends in it
+    block("chr1", 3011, 3040),
+    block("chr1", 3041, 4000),  # starts in the mask, ends after it
+    block("chrX", 1, 4000),
+]  # fmt: skip
+
+
 def diploid(chrom: str, pos: int) -> bool:
     del chrom, pos
     return False
+
+
+def _masked_fasta(path: Path) -> Path:
+    """The mini reference with `MASK`'s bases as N, as the lab's reference has the GRC
+    false duplications."""
+    write_fasta(path)
+    lines = path.read_text().splitlines()
+    out: list[str] = []
+    for name, seq in SEQUENCES.items():
+        bases = list(seq)
+        for chrom, start, end in MASK:
+            if chrom == name:
+                bases[start:end] = "N" * (end - start)
+        out.append(f">{name}")
+        out += ["".join(bases[i : i + 60]) for i in range(0, len(bases), 60)]
+    assert len(out) == len(lines)
+    path.write_text("\n".join(out) + "\n")
+    pysam.faidx(str(path))
+    return path
 
 
 def _imported(
@@ -59,8 +104,9 @@ def _imported(
     *,
     contigs: dict[str, int] | None = CONTIGS,
     header: str = HEADER,
+    masked: bool = False,
 ) -> Imported:
-    fasta = write_fasta(tmp_path / "ref" / "ref.fa")
+    fasta = (_masked_fasta if masked else write_fasta)(tmp_path / "ref" / "ref.fa")
     lines = "".join(
         f"##contig=<ID={c},length={n}>\n" for c, n in (contigs or {}).items()
     )
@@ -72,7 +118,9 @@ def _imported(
     assert accepted is not None
     out = tmp_path / "out"
     out.mkdir()
-    return import_calls(accepted, fasta, out, name="sample", min_dp=10)
+    return import_calls(
+        accepted, fasta, out, name="sample", min_dp=10, mask=MASK if masked else ()
+    )
 
 
 def test_import_writes_an_indexed_gvcf_under_the_runs_sample_name(
@@ -167,6 +215,33 @@ def test_plain_contig_names_are_read_at_chr_names(tmp_path: Path) -> None:
     )[HET]
 
     assert (called.dosage, called.gq) == ("1", 40)
+
+
+@pytest.mark.parametrize("style", ["chr", "plain"])
+def test_a_file_name_that_begins_with_a_dash_is_read_as_a_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, style: str
+) -> None:
+    """bcftools would read `-oPWNED.g.vcf` as its option `-o` and write that file."""
+    fasta = write_fasta(tmp_path / "ref" / "ref.fa")
+    records, contigs = RECORDS, CONTIGS
+    if style == "plain":
+        records = [r.replace("chr", "", 1) for r in RECORDS]
+        contigs = {name.removeprefix("chr"): n for name, n in CONTIGS.items()}
+    lines = "".join(f"##contig=<ID={c},length={n}>\n" for c, n in contigs.items())
+    monkeypatch.chdir(tmp_path)
+    source = Path("-oPWNED.g.vcf")
+    source.write_text(HEADER + lines + COLUMNS + "\n" + "\n".join(records) + "\n")
+    accepted = check_calls(source, fasta)
+    assert accepted is not None
+    (tmp_path / "out").mkdir()
+
+    imported = import_calls(
+        accepted, fasta, tmp_path / "out", name="sample", min_dp=10, mask=()
+    )
+
+    assert not Path("PWNED.g.vcf").exists()
+    with pysam.VariantFile(str(imported.gvcf)) as gvcf:
+        assert sum(1 for _ in gvcf) == len(RECORDS)
 
 
 def test_a_header_without_contig_lengths_is_imported(tmp_path: Path) -> None:
@@ -269,13 +344,20 @@ FILTERED = [
         "chr1", 3003, 1, [other_base(ref("chr1", 3003))], gt="1/1", gq=3, ad=[0, 9],
         filt="Foo;LowQual",
     ),
-    block("chr1", 3004, 4000),
+    block("chr1", 3004, 3500),
+    block("chr1", 3501, 4000).replace("\t.\tEND=", "\tLowQual\tEND=", 1),
     block("chrX", 1, 4000),
 ]  # fmt: skip
 CLAIMS = [
     HET,  # at the filtered record
     ("chr1", 1003, ref("chr1", 1003), other_base(ref("chr1", 1003))),  # a base it spans
     DELETION,  # an allele that deletes its position
+    (
+        "chr1",
+        3600,
+        ref("chr1", 3600),
+        other_base(ref("chr1", 3600)),
+    ),  # a filtered block
 ]
 
 
@@ -288,19 +370,20 @@ def test_a_record_its_caller_filtered_is_imported_as_a_no_call(tmp_path: Path) -
     )
     imported = _imported(tmp_path, FILTERED, header=header)
 
-    assert imported.made_no_call == 3
-    # None of the three counts as covered: 99 + 900 + 1998 + 997 block bases of chr1.
-    assert imported.autosome_covered == pytest.approx(3994 / 4000)
+    assert imported.made_no_call == 4
+    # None of the four counts as covered: 99 + 900 + 1998 + 497 block bases of chr1.
+    assert imported.autosome_covered == pytest.approx(3494 / 4000)
     with pysam.VariantFile(str(imported.gvcf)) as gvcf:
         written = {
             r.pos: (list(r.filter.keys()), r.samples[0]["GT"])
             for r in gvcf
-            if r.alts != ("<*>",)
+            if r.alts != ("<*>",) or r.pos == 3501
         }
     assert written == {
         100: (["NoCall"], (None, None)),
         1001: (["NoCall"], (None, None)),
         3003: (["NoCall"], (None, None)),
+        3501: (["NoCall"], (None, None)),
     }
     fasta = tmp_path / "ref" / "ref.fa"
     called = calls_at(
@@ -316,6 +399,95 @@ def test_a_record_its_caller_filtered_is_imported_as_a_no_call(tmp_path: Path) -
         assert called[claim].warnings == (NOCALL_REASON,), claim
     with pysam.VariantFile(str(imported.vcf)) as vcf:
         assert all(r.samples[0]["GT"] == (None, None) for r in vcf)
+
+
+def test_records_on_the_references_masked_bases_are_left_out_and_counted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The lab's reference has N where GRCh38 falsely duplicates a region, and a file
+    called without that mask holds records there. A record that starts on a masked base,
+    and a variant record whose REF reaches one, is left out: `bcftools norm`, which the
+    reader and VEP's input run against the lab's reference, stops at each. A reference
+    block that starts before the mask and ends in it is kept whole: its own REF base is
+    the reference's, and the reader answers a claim in the mask from the mask."""
+    imported = _imported(tmp_path, UNMASKED, masked=True)
+
+    assert (imported.in_mask, imported.unmasked) == (6, True)
+    assert imported.made_no_call == 0
+    with pysam.VariantFile(str(imported.gvcf)) as gvcf:
+        kept = [(r.chrom, r.pos, r.stop) for r in gvcf]
+    assert kept == [("chr1", 1, 1995), ("chr1", 2151, 3010), ("chrX", 1, 4000)]
+    with pysam.VariantFile(str(imported.vcf)) as vcf:
+        assert list(vcf) == []
+    # Only the two kept blocks' bases outside nothing: 1995 + 860 of chr1's 4000.
+    assert imported.autosome_covered == pytest.approx((1995 + 860) / 4000)
+    monkeypatch.setattr(reader, "load_mask", lambda: MASK)
+    claims = [
+        ("chr1", p, ref("chr1", p), other_base(ref("chr1", p)))
+        for p in (1990, 2051, 2120, 3005, 3060)
+    ]
+    called = calls_at(
+        imported.gvcf,
+        claims,
+        fasta=tmp_path / "ref" / "ref.fa",
+        haploid=diploid,
+        scratch=tmp_path / "scratch",
+    )
+    # 1990 is 6 bases before the deletion the reader would have normalised and stopped at.
+    assert [(called[c].dosage, called[c].warnings) for c in claims] == [
+        ("0", ()),
+        ("unknown", (MASKED_REASON,)),
+        ("unknown", (NO_COVERAGE_REASON,)),
+        ("unknown", (MASKED_REASON,)),
+        ("unknown", (NO_COVERAGE_REASON,)),
+    ]
+
+
+def test_a_file_called_on_the_masked_reference_has_nothing_in_the_mask(
+    tmp_path: Path,
+) -> None:
+    """A caller writes no call on N, so such a file holds no record with a real base in
+    the mask: the observation that tells the two kinds of file apart."""
+    records = [
+        block("chr1", 1, 2000),
+        block("chr1", 2001, 2100).replace(f"\t{ref('chr1', 2001)}\t<*>", "\tN\t<*>", 1),
+        block("chr1", 2101, 3000),
+        block("chr1", 3051, 4000),
+        block("chrX", 1, 4000),
+    ]
+    imported = _imported(tmp_path, records, masked=True)
+
+    assert (imported.in_mask, imported.unmasked) == (1, False)
+    with pysam.VariantFile(str(imported.gvcf)) as gvcf:
+        assert [r.pos for r in gvcf.fetch("chr1")] == [1, 2101, 3051]
+
+
+def test_a_ref_base_that_is_not_the_references_stops_the_import(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The gate compares the first records with the reference; past them the import runs
+    the check the reader and VEP's input run later (`bcftools norm`), so a file that
+    disagrees is refused here in one line and not by a tool after hours of steps."""
+    wrong = other_base(ref("chr1", 3500))
+    records = [
+        block("chr1", 1, 3499),
+        variant("chr1", 3500, 1, ["A" if wrong != "A" else "C"], gt="0/1", gq=40, ad=[9, 9])
+        .replace(f"\t{ref('chr1', 3500)}\t", f"\t{wrong}\t", 1),
+        block("chr1", 3501, 4000),
+        block("chrX", 1, 4000),
+    ]  # fmt: skip
+    monkeypatch.setattr(calls_module, "SAMPLE", 1)
+
+    with pytest.raises(CallsRefused) as refused:
+        _imported(tmp_path, records)
+
+    assert str(refused.value) == (
+        f"{tmp_path / 'person.g.vcf'}: a REF base past its first records is not the"
+        " reference's, so not a GRCh38 file as its caller wrote it (lifted over, or"
+        " edited); genokeeper reads GRCh38. With the BAM, CRAM or FASTQ, run from the"
+        " reads (--reads)"
+    )
+    assert list((tmp_path / "out").iterdir()) == []
 
 
 def test_the_reader_itself_still_stops_at_an_unknown_filter(tmp_path: Path) -> None:

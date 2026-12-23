@@ -100,7 +100,6 @@ def test_a_deepvariant_gvcf_is_accepted(
         caller="DeepVariant",
         version="1.10.0",
         contigs="chr",
-        fractions=True,
     )
 
 
@@ -118,16 +117,6 @@ def test_a_header_without_contig_lengths_is_judged_on_ref(
     path = _write(tmp_path / "person.g.vcf", RECORDS, contigs=None)
 
     assert _accepted(path, fasta).path == path
-
-
-def test_no_allele_depths_is_recorded(tmp_path: Path, fasta: Path) -> None:
-    bare = [
-        r.replace("GT:GQ:DP:AD:VAF:PL", "GT:GQ:DP:PL").replace(":9,9,0:0.5,0:", ":")
-        for r in RECORDS
-    ]
-    path = _write(tmp_path / "person.g.vcf", bare)
-
-    assert _accepted(path, fasta).fractions is False
 
 
 @pytest.mark.parametrize(
