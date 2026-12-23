@@ -1317,10 +1317,12 @@ def calls_step(
 ) -> _Step:
     """`accepted`'s gVCF as the run reads it (`calls.import_calls`), where a run from reads
     has its call step's: `<work>/calls/<key>/sample.g.vcf.gz`, its variant records beside
-    it and `IMPORTED` with the share of the autosomes its calls cover and the count of
-    records written as no-calls. The key holds the
-    file's sha256 `sha`, the FASTA's, bcftools' version and `[min_dp]`, which that share
-    counts by. Raises `ToolFailed` when bcftools cannot read the file through."""
+    it and `IMPORTED` with the share of the autosomes its calls cover, the count of
+    records written as no-calls, the count left out on the reference's masked bases and
+    whether one of those had a real base (`unmasked`). The key holds the file's sha256
+    `sha`, the FASTA's, bcftools' version and `[min_dp]`, which that share counts by.
+    Raises `ToolFailed` when bcftools cannot read the file through, and
+    `calls.CallsRefused` for a REF base the reference does not have."""
 
     def build(out: Path) -> None:
         imported = calls.import_calls(

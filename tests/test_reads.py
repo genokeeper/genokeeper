@@ -318,6 +318,7 @@ def test_a_whole_t7_file_passes_the_checks(
     check_reads(source, _reference(suffix, fasta))
 
 
+@pytest.mark.tools
 def test_a_file_name_that_begins_with_a_dash_is_read_as_a_file(
     tmp_path: Path, fasta: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -335,6 +336,7 @@ def test_a_file_name_that_begins_with_a_dash_is_read_as_a_file(
     assert not Path("x.bam").exists()
 
 
+@pytest.mark.tools
 def test_a_reference_name_that_begins_with_a_dash_is_read_as_a_file(
     tmp_path: Path, fasta: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
