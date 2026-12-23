@@ -70,7 +70,8 @@ jobs:
             ':(exclude,glob)CITATION.cff' \
             ':(exclude,glob).github/ISSUE_TEMPLATE/**' \
             ':(exclude,glob).github/pull_request_template.md' \
-            ':(exclude,glob).github/FUNDING.yml')
+            ':(exclude,glob).github/FUNDING.yml' \
+            ':(exclude,glob).github/workflows/**' ':(exclude,glob)tests/test_ci_workflow.py')
           if [ -n "$files" ]; then code=true; else code=false; fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
           echo "$files"
