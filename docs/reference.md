@@ -664,7 +664,8 @@ be either reference or never looked at, and no negative could be stated from it.
   the sample under the run's own name; and beside it the variant records alone. Genotypes,
   qualities and depths are copied as written, with one rule: a variant record under another
   filter than `PASS`, `RefCall` and `NoCall` is written as a no-call, so its site, every base
-  it spans and an allele that deletes it are `genotype unknown: no call`.
+  it spans and an allele that deletes it are `genotype unknown: no call`. The run prints
+  how many records it read so, and nothing of their filters' names.
 - **Sex** is `--sex`, or read from chrX: the share of SNVs on the mappable non-PAR chrX whose
   allele depths are balanced (at most 0.42 is male, at least 0.54 female; six male and five
   female public files give 0.05 to 0.32 and 0.59 to 0.65). A share between the two, or a file
