@@ -543,7 +543,7 @@ def test_the_sex_of_calls_is_decided_by_the_two_measured_bounds(
 ) -> None:
     """A share between the bounds is neither sex: the run names `--sex`."""
     monkeypatch.setattr(pipeline, "x_het_share", lambda *_, **__: (share, 20_000))
-    read = lambda: pipeline.sex_of_calls(  # noqa: E731
+    read = lambda: pipeline.sex_of_calls(
         genome.lab.paths.lab / "unread.vcf.gz",
         lab=genome.lab.paths.lab,
         grading=_grading(),
