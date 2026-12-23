@@ -21,10 +21,17 @@ from genokeeper.calibrate.table import (
 )
 from genokeeper.config import load_grading
 from genokeeper.genotype import reliability
-from genokeeper.genotype.gvcf import INDEL_BLOCK_WARNING, OTHER_ALLELE_WARNING, Called
+from genokeeper.genotype.gvcf import (
+    INDEL_BLOCK_WARNING,
+    NOCALL_REASON,
+    OTHER_ALLELE_WARNING,
+    Called,
+)
 from genokeeper.genotype.reliability import (
     AF_CLONAL,
     AF_LOW,
+    DEPTH_WARNING,
+    HAPLOID_HET,
     OUTSIDE_CALIBRATED,
     ExtraCells,
     Reliability,
@@ -32,6 +39,7 @@ from genokeeper.genotype.reliability import (
     depth_medians,
     depth_usable,
     grade_called,
+    grade_foreign,
     guard_allele_fraction,
     on_haploid_contig,
 )
@@ -395,3 +403,97 @@ def test_reliability_imports_without_a_cycle() -> None:
             check=False,
         )
         assert done.returncode == 0, done.stderr
+
+
+# --- a call somebody else made (a run built from a VCF) ----------------------------------
+
+FOREIGN = "DeepVariant 1.6.0"
+NOT_CALIBRATED = "not calibrated: called by DeepVariant 1.6.0 outside this pipeline"
+NO_FLAGS = StrataIndex.from_beds({})
+
+
+def _foreign_call(
+    *,
+    gt: str = "0/1",
+    dosage: str = "1",
+    row_type: RowType = RowType.PASS,
+    gq: int | None = 45,
+    dp: int | None = 30,
+    warnings: tuple[str, ...] = (),
+) -> Called:
+    return Called(
+        gt=gt, dosage=dosage, row_type=row_type, gq=gq, dp=dp, ad=None, vaf=None,
+        warnings=warnings,
+    )  # fmt: skip
+
+
+def _foreign(
+    called: Called,
+    *,
+    indel: bool = False,
+    haploid: bool = False,
+    strata: StrataIndex = NO_FLAGS,
+) -> Reliability:
+    return grade_foreign(
+        called,
+        "chr1",
+        100,
+        strata=strata,
+        medians=MEDIANS,
+        grading=GRADING,
+        indel=indel,
+        haploid=haploid,
+        caller=FOREIGN,
+    )
+
+
+def test_a_foreign_call_has_no_rate_and_never_shows_high() -> None:
+    called = _foreign_call(gq=45)
+    graded = _foreign(called)
+    assert (graded.p_wrong, graded.p_wrong_ci) == (None, None)
+    assert graded.level == Level.MEDIUM
+    assert graded.warnings == (NOT_CALIBRATED,)
+    # The same call made by this pipeline where nothing was measured shows high on its GQ.
+    ours = grade_called(
+        called,
+        "chr1",
+        100,
+        strata=NO_FLAGS,
+        medians=MEDIANS,
+        grading=GRADING,
+        indel=False,
+        haploid=False,
+        table=CalibrationTable(cells={}, versions=dict.fromkeys(VERSION_KEYS, "v")),
+        benchmark=NO_FLAGS,
+    )
+    assert (ours.level, ours.warnings) == (Level.HIGH, (OUTSIDE_CALIBRATED,))
+
+
+def test_a_foreign_reference_block_is_graded_on_the_callers_gq() -> None:
+    block = _foreign_call(gt="0/0", dosage="0", row_type=RowType.REF_BLOCK, gq=50)
+    weak = _foreign_call(gt="0/0", dosage="0", row_type=RowType.REF_BLOCK, gq=1)
+    assert _foreign(block).level == Level.MEDIUM
+    assert _foreign(block).warnings == (NOT_CALIBRATED,)
+    assert _foreign(weak).level == Level.LOW
+
+
+def test_an_unknown_foreign_genotype_keeps_its_reason_alone() -> None:
+    unknown = _foreign_call(
+        gt="./.", dosage="unknown", row_type=RowType.NOCALL, warnings=(NOCALL_REASON,)
+    )
+    graded = _foreign(unknown)
+    assert (graded.level, graded.p_wrong) == (Level.LOW, None)
+    assert graded.warnings == (NOCALL_REASON,)
+
+
+def test_a_foreign_call_keeps_the_rules_of_every_call() -> None:
+    flagged = StrataIndex.from_intervals("segdup", [("chr1", 0, 1000)])
+    assert _foreign(_foreign_call(), strata=flagged).flags == ("segdup",)
+    het = _foreign(_foreign_call(), haploid=True)
+    assert het.level == Level.LOW
+    assert HAPLOID_HET in het.warnings
+    assert DEPTH_WARNING in _foreign(_foreign_call(dp=2)).warnings
+    inferred = _foreign(
+        _foreign_call(gt="0/0", dosage="0", row_type=RowType.REF_BLOCK), indel=True
+    )
+    assert INDEL_BLOCK_WARNING in inferred.warnings

@@ -240,6 +240,12 @@ def _unknown(reason: str, *, dp: int | None = None) -> Called:
     )  # fmt: skip
 
 
+def unread(reason: str) -> Called:
+    """An allele nothing was read for: unknown, with `reason` (a chrM allele without
+    reads; an allele where a file's reference shares the reads with a false copy)."""
+    return _unknown(reason)
+
+
 def grade_mito(
     called: Called,
     chrom: str,

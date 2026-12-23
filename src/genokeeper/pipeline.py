@@ -125,7 +125,7 @@ from typing import TYPE_CHECKING, Any, Concatenate, cast
 import duckdb
 import pysam
 
-from genokeeper import __version__, reads, timings
+from genokeeper import __version__, calls, history, reads, timings
 from genokeeper import coverage as gene_coverage
 from genokeeper.align import (
     Platform,
@@ -261,7 +261,7 @@ from genokeeper.config import (
     load_paths,
 )
 from genokeeper.containers import IMAGES, DockerUnavailable, image_missing
-from genokeeper.coverage import CoverageRow
+from genokeeper.coverage import REFERENCE_LIMITED, CoverageRow
 from genokeeper.deletions.callers import (
     caller_filter,
     caller_min_length,
@@ -346,6 +346,7 @@ from genokeeper.genotype.reliability import (
     StrataIndex,
     depth_medians,
     grade_called,
+    grade_foreign,
     guard_allele_fraction,
     on_haploid_contig,
 )
@@ -390,6 +391,7 @@ from genokeeper.insertions import (
 )
 from genokeeper.masking import (
     correct_copies_sha256,
+    load_correct_copies,
     masked_bed,
     without_correct_copies,
 )
@@ -402,6 +404,7 @@ from genokeeper.mito import (
     grade_mito,
     mito_called,
     read_calls,
+    unread,
 )
 from genokeeper.panel.build import Claim, ClaimSet, build_claims, clinvar_vids
 from genokeeper.paralogs import (
@@ -453,6 +456,7 @@ from genokeeper.pgx.hla import (
     t1k_index,
 )
 from genokeeper.pgx.hla_typing import TAG_ALLELES, TAG_RSIDS
+from genokeeper.pgx.mtrnr1 import GENE as MTRNR1_GENE
 from genokeeper.pgx.mtrnr1 import mtrnr1_outside
 from genokeeper.pgx.outside import (
     CallerCall,
@@ -547,7 +551,15 @@ from genokeeper.sample_identity import (
     read_delivered,
 )
 from genokeeper.sample_identity import judge as judge_identity
-from genokeeper.sex import Dosage, Sex, SexRefused, copies, measure_ratios, x_het_share
+from genokeeper.sex import (
+    Dosage,
+    Sex,
+    SexRefused,
+    copies,
+    measure_ratios,
+    sex_from_x_share,
+    x_het_share,
+)
 from genokeeper.sex import infer_sex as infer_sex_from_cram
 from genokeeper.smn import _MODEL as SMN_MODEL
 from genokeeper.smn import LABEL as SMN_LABEL
@@ -863,6 +875,40 @@ def _check_store(store: Path) -> None:
         raise RunRefused(str(e)) from e
     finally:
         con.close()
+
+
+def _check_kind(reports: Path, kind: str) -> None:
+    """Refuse (`RunRefused`), before any step runs, a run of another `kind` ("reads" or
+    "calls") than a run this working folder keeps: a run built from a VCF and one built
+    from reads are never compared, so one working folder holds runs of one kind. A run's
+    record is kept twice, in the store and in its snapshot, and both are read: the
+    snapshots are what `changes`, the dashboard and a refresh compare, and they stay
+    when the store is moved aside (what `StoreTooOld` asks for); a run of the store with
+    no snapshot gets one at the next run's end (`export_snapshots`). A run recorded
+    without a kind was built from reads; a folder with no run takes either."""
+    held = {
+        s.inputs.get("kind", "reads") for s in history.snapshots(reports / "snapshots")
+    }
+    store = reports / STORE_NAME
+    if store.is_file():
+        try:
+            con = duckdb.connect(str(store), read_only=True)
+        except duckdb.IOException as e:
+            raise _in_use(store, e) from e
+        try:
+            rows = con.execute("SELECT inputs FROM run").fetchall()
+        except duckdb.CatalogException:
+            rows = []  # a store file with no table yet: `connect` gives it its schema
+        finally:
+            con.close()
+        held |= {json.loads(inputs).get("kind", "reads") for (inputs,) in rows}
+    if other := held - {kind}:
+        built_from = {"reads": "reads", "calls": "a VCF"}
+        asked = {"reads": "the reads", "calls": "a VCF"}
+        raise RunRefused(
+            f"this working folder holds runs built from {built_from[min(other)]}; run"
+            f" {asked[kind]} from another working folder, which may share the lab"
+        )
 
 
 def _gene_lists_key(lists: Mapping[str, GeneList]) -> str:
@@ -1252,6 +1298,79 @@ def call_key(
     settings (BR-043)."""
     parts = _call_parts(aligned_key, fasta_sha, checkpoint, identities, sex, grading)
     return _key("call", CALL_STEP_VERSION, *parts)
+
+
+CALLS_STEP_VERSION = calls.IMPORT_VERSION
+# Beside the imported gVCF: the share of the autosomes its calls cover.
+IMPORTED = "import.json"
+
+
+def calls_step(
+    work: Path,
+    *,
+    accepted: calls.Accepted,
+    sha: str,
+    fasta: Path,
+    fasta_sha: str,
+    bcftools: str,
+    grading: Grading,
+    threads: int,
+) -> _Step:
+    """`accepted`'s gVCF as the run reads it (`calls.import_calls`), where a run from reads
+    has its call step's: `<work>/calls/<key>/sample.g.vcf.gz`, its variant records beside
+    it and `IMPORTED` with the share of the autosomes its calls cover and the count of
+    records written as no-calls. The key holds the
+    file's sha256 `sha`, the FASTA's, bcftools' version and `[min_dp]`, which that share
+    counts by. Raises `ToolFailed` when bcftools cannot read the file through."""
+
+    def build(out: Path) -> None:
+        imported = calls.import_calls(
+            accepted,
+            fasta,
+            out,
+            name=GENOME_SAMPLE,
+            min_dp=grading.min_dp,
+            threads=threads,
+        )
+        (out / IMPORTED).write_text(
+            json.dumps(
+                {
+                    "autosome_covered": imported.autosome_covered,
+                    "made_no_call": imported.made_no_call,
+                    "in_mask": imported.in_mask,
+                    "unmasked": imported.unmasked,
+                }
+            )
+        )
+
+    return _cached(
+        work,
+        "calls",
+        CALLS_STEP_VERSION,
+        [sha, fasta_sha, bcftools, str(grading.min_dp)],
+        f"{GENOME_SAMPLE}.g.vcf.gz",
+        build,
+    )
+
+
+SEX_FROM_CALLS = "the share of allele-balanced SNVs on chrX non-PAR in the file's calls"
+
+
+def sex_of_calls(vcf: Path, *, lab: Path, grading: Grading) -> Sex:
+    """The sex a file of calls shows (`sex_from_x_share` of `x_het_share` over the lab's
+    mappable non-PAR chrX, by `calls.X_SHARE_MALE_MAX` and `X_SHARE_FEMALE_MIN`); refuses
+    (`RunRefused`) one it does not decide, naming `--sex`."""
+    xnonpar = read_named(giab38_dir(lab) / SEX_REGIONS, "xnonpar")
+    share, sites = x_het_share(vcf, xnonpar=xnonpar, grading=grading)
+    try:
+        return sex_from_x_share(
+            share,
+            sites,
+            male_max=calls.X_SHARE_MALE_MAX,
+            female_min=calls.X_SHARE_FEMALE_MIN,
+        )
+    except SexRefused as e:
+        raise RunRefused(_one_line(e)) from e
 
 
 def qc_step(
@@ -3378,7 +3497,7 @@ def slice3d_steps(
     *,
     tables: Slice3dTables,
     lab: Path,
-    cram: Path,
+    cram: Path | None,
     cram_key: str,
     fasta: Path,
     fasta_sha: str,
@@ -3391,7 +3510,8 @@ def slice3d_steps(
     dosage: DosageList,
 ) -> tuple[Slice3dResults, dict[str, _Step]]:
     """Slice 3d on `cram`, after 3b's screen, each part only with its table current (else
-    unassessed with the table's reason, its steps never started):
+    unassessed with the table's reason, its steps never started) and only with a CRAM (a
+    run built from a VCF has none, and gives each part that reason in `tables`):
 
     - copy number: `dysgu_ins_dup_step` (on 3b's `dysgu` step; without it the part is
       unassessed naming why 3b's Dysgu did not run) and `cnv_steps`, CNVpytor only when the
@@ -3438,7 +3558,7 @@ def slice3d_steps(
         if cnv_table is None
         else dict(cnv_table.extra.get("large", {}).get("withheld", {}))
     )
-    if cnv_table is not None and "cnv" not in reasons:
+    if cnv_table is not None and cram is not None and "cnv" not in reasons:
         if ins_dup is None:
             reasons["cnv"] = dysgu_reason
         else:
@@ -3542,7 +3662,7 @@ def slice3d_steps(
     shown: list[Shown] = []
     ins_dropped: dict[str, int] = {}
     ins_called = 0
-    if ins_table is not None and "insertions" not in reasons:
+    if ins_table is not None and cram is not None and "insertions" not in reasons:
         if ins_dup is None:
             reasons["insertions"] = dysgu_reason
         else:
@@ -3594,7 +3714,7 @@ def slice3d_steps(
     # Paralog loci and Lp(a).
     paralog_table = tables.paralogs
     paralogs = ParalogResults({}, None, None, None, None, {})
-    if paralog_table is not None and PARALOGS not in reasons:
+    if paralog_table is not None and cram is not None and PARALOGS not in reasons:
         failed = {}
         depth = _attempt(
             steps,
@@ -3792,7 +3912,7 @@ class TypingResults:
 def typing_steps(
     work: Path,
     *,
-    cram: Path,
+    cram: Path | None,
     cram_key: str,
     fasta: Path,
     fasta_sha: str,
@@ -3814,6 +3934,8 @@ def typing_steps(
     PASS calls `vcf` and indexed `gvcf`), each cached under `work`. The run and the slice 3f
     calibration both run through here.
     `with_fine=False` leaves the `closest` step out (the calibration of slice 3f never needs it).
+    Without a CRAM (`cram=None`, a run built from a VCF) the HLA and HHV-6 steps do not
+    start and their fields stay None; the caller states why.
 
     - `hla_reads`, `optitype` and `t1k`: `outside_steps`' own (`hla_only`), so a run
       reuses the MHC reads and both callers' results;
@@ -3888,17 +4010,18 @@ def typing_steps(
             return None
 
     # HLA: outside_steps' own three steps (a run reuses its results), read here.
-    found, hla_failed = outside_steps(
-        work,
-        aligned=_Step(cram_key, cram, False),
-        fasta=fasta,
-        fasta_sha=fasta_sha,
-        samtools=tools["samtools"],
-        index=t1k_index(lab),
-        hla_only=True,
-    )
-    steps |= found
-    failed |= hla_failed
+    if cram is not None:
+        found, hla_failed = outside_steps(
+            work,
+            aligned=_Step(cram_key, cram, False),
+            fasta=fasta,
+            fasta_sha=fasta_sha,
+            samtools=tools["samtools"],
+            index=t1k_index(lab),
+            hla_only=True,
+        )
+        steps |= found
+        failed |= hla_failed
 
     def typed(
         name: str, tool: str, read: Callable[[Path], dict[str, HlaCall]]
@@ -3913,30 +4036,35 @@ def typing_steps(
     optitype = typed("optitype", OPTITYPE, read_optitype)
     t1k = typed("t1k", T1K, lambda path: read_t1k(path, genes=None))
 
-    def build_hhv6(out: Path) -> None:
-        fq1, fq2 = extract_unmapped(cram, fasta, out / "reads")
-        bam = align_viral(fq1, fq2, files.hhv6_fasta, out / "hhv6.bam", threads=threads)
-        shutil.rmtree(out / "reads", ignore_errors=True)
-        viral_coverage(bam, out / HHV6_COVERAGE)
+    hhv6: Hhv6Call | None = None
+    if cram is not None:
 
-    background = 0.0 if table is None else (table.hhv6_background or 0.0)
-    hhv6 = step(
-        HHV6_STEP,
-        "hhv6",
-        HHV6_STEP_VERSION,
-        lambda: (
-            [cram_key, fasta_sha, sha(files.hhv6_fasta)]
-            + [tools["samtools"], tools["bwa"]]
-        ),
-        HHV6_COVERAGE,
-        build_hhv6,
-        lambda path: classify_hhv6(
-            read_coverage(path),
-            mean_depth / 2,
-            grading=grading.hhv6,
-            background=background,
-        ),
-    )
+        def build_hhv6(out: Path) -> None:
+            fq1, fq2 = extract_unmapped(cram, fasta, out / "reads")
+            bam = align_viral(
+                fq1, fq2, files.hhv6_fasta, out / "hhv6.bam", threads=threads
+            )
+            shutil.rmtree(out / "reads", ignore_errors=True)
+            viral_coverage(bam, out / HHV6_COVERAGE)
+
+        background = 0.0 if table is None else (table.hhv6_background or 0.0)
+        hhv6 = step(
+            HHV6_STEP,
+            "hhv6",
+            HHV6_STEP_VERSION,
+            lambda: (
+                [cram_key, fasta_sha, sha(files.hhv6_fasta)]
+                + [tools["samtools"], tools["bwa"]]
+            ),
+            HHV6_COVERAGE,
+            build_hhv6,
+            lambda path: classify_hhv6(
+                read_coverage(path),
+                mean_depth / 2,
+                grading=grading.hhv6,
+                background=background,
+            ),
+        )
 
     roh: list[Run] | None = None
     if population is not None:
@@ -4168,8 +4296,9 @@ def _grading_key(grading: Grading) -> str:
 def run_genome(
     paths: Paths,
     *,
-    fastq1: Path,
-    fastq2: Path,
+    fastq1: Path | None = None,
+    fastq2: Path | None = None,
+    foreign: calls.Accepted | None = None,
     clinvar38: Path,
     sex: Sex | None = None,
     grading: Grading | None = None,
@@ -4236,6 +4365,21 @@ def run_genome(
     is not checked either, and below `min_concordance` the run refuses after the call
     step, before the claims step. `skip_read_names` skips the platform gate's read-name
     test (`check_platform(names=False)`), for a pair written back from a calibration CRAM.
+
+    With `foreign` (a gVCF `checked_calls` accepted) in place of the FASTQ pair, the run is
+    built from that file's calls and reads nothing else of the person. `calls_step` stands
+    where the call step does; the calls must cover a whole genome
+    (`calls.judge_whole_genome`); the sex, when not given, is the calls' (`sex_of_calls`).
+    Every call is graded by `grade_foreign`: no measured rate, never high, and a warning
+    naming the caller. No alignment is looked for and no step that reads a CRAM starts:
+    chrM, the outside pharmacogenomic callers, read-backed phase, stage 3, the deletion
+    screen, slice 3d, coverage, dosage, HLA and HHV-6 are each unassessed with
+    `calls.NEEDS_READS`, through the path a missing table or a failed tool takes. The
+    genotype, stage 3, deletion and slice 3d tables are not opened; the `foundation` table
+    is opened and decides nothing; the slice 3f table gates what calls give (blood groups,
+    runs of homozygosity, ancestry). The run records `kind: "calls"` and the file in
+    `inputs`, and one working folder holds runs of one kind (`_check_kind`).
+
     Raises `RunRefused`,
     before any step, on a store another schema version wrote or another process holds, a
     missing tool or input (each naming the bootstrap; slice 1b's among them), a calibration
@@ -4257,11 +4401,19 @@ def run_genome(
             "present": True,
         }
     )
-    # Before any table opens: reads from another platform are refused at once, not after the
-    # bootstrap's downloads and hours of alignment.
-    platform = _platform(fastq1, fastq2, names=not skip_read_names)
+    given: dict[str, Path]
+    if foreign is not None:
+        given, platform = {"gvcf": foreign.path}, None
+    elif fastq1 is None or fastq2 is None:
+        raise ValueError("a run reads a FASTQ pair or a file of calls")
+    else:
+        given = {"fastq1": fastq1, "fastq2": fastq2}
+        # Before any table opens: reads from another platform are refused at once, not
+        # after the bootstrap's downloads and hours of alignment.
+        platform = _platform(fastq1, fastq2, names=not skip_read_names)
     store = paths.reports / STORE_NAME
     _check_store(store)
+    _check_kind(paths.reports, "reads" if foreign is None else "calls")
     faf = faf if faf is not None else open_faf_table(paths.lab)
     ba1_exceptions = load_ba1_exceptions()
     grading = grading if grading is not None else load_grading()
@@ -4276,7 +4428,10 @@ def run_genome(
     versions = genome_tool_versions()
     bcftools = versions["bcftools"]
     lab = paths.lab
-    _check_files({"FASTQ 1": fastq1, "FASTQ 2": fastq2, "ClinVar GRCh38": clinvar38})
+    labels = {"fastq1": "FASTQ 1", "fastq2": "FASTQ 2", "gvcf": "gVCF"}
+    _check_files(
+        {**{labels[n]: f for n, f in given.items()}, "ClinVar GRCh38": clinvar38}
+    )
     if delivered is not None:
         _check_files({"delivered genotypes": delivered})
     try:
@@ -4338,8 +4493,7 @@ def run_genome(
     work = paths.reports / "work"
     identities = work / IDENTITIES
     shas = {
-        "fastq1": sha256_cached(fastq1, identities),
-        "fastq2": sha256_cached(fastq2, identities),
+        **{name: sha256_cached(file, identities) for name, file in given.items()},
         "fasta": sha256_cached(fasta, identities),
         "clinvar38": sha256_file(clinvar38),
         "cgd": sha256_file(cgd),
@@ -4350,28 +4504,42 @@ def run_genome(
     }
     # Read before any table is opened, so a table written during the run differs from it.
     tables_input = {n: _file(p, sha256_file(p)) for n, p in versions_files(lab).items()}
-    calibrated = calibration_versions(lab, tools=versions, identities=identities)
-    calibration = open_calibration(lab, calibrated)
-    # Without the Parascopy data stage 3 is unassessed, naming the bootstrap; the run goes on.
-    try:
-        stage3_calibrated = stage3_versions(lab, shas["fasta"], grading)
-    except FileNotFoundError as e:
-        stage3_table, stage3_reason = None, f"stage 3 not run: {_one_line(e)}"
-    else:
-        stage3_table, stage3_reason = open_stage3(lab, stage3_calibrated)
-    # Without the sv step's files, a current deletion table or the files its versions hash,
-    # the deletion screen is unassessed with the reason; the run goes on.
-    deletion_table, deletion_reason = None, SV_MISSING
-    if all(p.is_file() for p in sv_files(lab).required()):
+    # A run built from a VCF is graded on no table, and without reads no step of the
+    # stage 3, deletion and slice 3d tables can start, whatever the lab holds: none of
+    # the four is looked for.
+    calibrated: dict[str, str] = {}
+    calibration: Calibration | None = None
+    stage3_table, stage3_reason = None, calls.NEEDS_READS
+    deletion_table, deletion_reason = None, calls.NEEDS_READS
+    slice3d_tables = Slice3dTables(
+        None, None, None, dict.fromkeys(SLICE3D_PARTS, calls.NEEDS_READS), {}
+    )
+    if foreign is None:
+        calibrated = calibration_versions(lab, tools=versions, identities=identities)
+        calibration = open_calibration(lab, calibrated)
+        # Without the Parascopy data stage 3 is unassessed, naming the bootstrap; the run
+        # goes on.
         try:
-            deletion_calibrated = deletion_versions(lab, shas["fasta"], grading)
+            stage3_calibrated = stage3_versions(lab, shas["fasta"], grading)
         except FileNotFoundError as e:
-            deletion_reason = f"deletions not run: {_one_line(e)}"
+            stage3_table, stage3_reason = None, f"stage 3 not run: {_one_line(e)}"
         else:
-            deletion_table, deletion_reason = open_deletions(lab, deletion_calibrated)
-    # Slice 3d's three tables, apart from 3b's (C6): a part without a current one is
-    # unassessed with the reason and none of its steps starts.
-    slice3d_tables = open_slice3d_tables(lab, shas["fasta"], grading)
+            stage3_table, stage3_reason = open_stage3(lab, stage3_calibrated)
+        # Without the sv step's files, a current deletion table or the files its versions
+        # hash, the deletion screen is unassessed with the reason; the run goes on.
+        deletion_table, deletion_reason = None, SV_MISSING
+        if all(p.is_file() for p in sv_files(lab).required()):
+            try:
+                deletion_calibrated = deletion_versions(lab, shas["fasta"], grading)
+            except FileNotFoundError as e:
+                deletion_reason = f"deletions not run: {_one_line(e)}"
+            else:
+                deletion_table, deletion_reason = open_deletions(
+                    lab, deletion_calibrated
+                )
+        # Slice 3d's three tables, apart from 3b's (C6): a part without a current one is
+        # unassessed with the reason and none of its steps starts.
+        slice3d_tables = open_slice3d_tables(lab, shas["fasta"], grading)
     # Slice 3f's typing steps run only with a current slice 3f table; without one each
     # statement it gates is unassessed with the reason, and the run goes on.
     # Imported here: the calibration's modules import the pipeline.
@@ -4382,37 +4550,19 @@ def run_genome(
     withheld3f = {} if slice3f_table is None else slice3f_table.withheld
     steps: dict[str, _Step] = {}
 
-    steps["align"] = align_step(
-        work,
-        fastq1=fastq1,
-        fastq2=fastq2,
-        fasta=fasta,
-        shas=shas,
-        versions=versions,
-        threads=threads,
-    )
-    cram = steps["align"].path
-    steps["qc"] = qc_step(
-        work,
-        aligned=steps["align"],
-        fasta=fasta,
-        lab=lab,
-        versions=versions,
-        grading=grading,
-        threads=threads,
-    )
-    metrics: dict[str, float] = json.loads(steps["qc"].path.read_text())
-    qc_gate(metrics, grading)
-
-    if calibration is None:
-        raise RunRefused(
-            f"this run has recorded its {metrics['total_bases']:.0f} bases, which"
-            " `genokeeper calibrate` downsamples HG003 to; the calibration table at"
-            f" {table_dir(lab)} is {NOT_CALIBRATED}"
+    metrics: dict[str, float] = {}
+    if foreign is None:
+        steps["align"] = align_step(
+            work,
+            fastq1=given["fastq1"],
+            fastq2=given["fastq2"],
+            fasta=fasta,
+            shas=shas,
+            versions=versions,
+            threads=threads,
         )
-
-    if sex is None:
-        steps["sex"] = sex_step(
+        cram: Path | None = steps["align"].path
+        steps["qc"] = qc_step(
             work,
             aligned=steps["align"],
             fasta=fasta,
@@ -4421,34 +4571,123 @@ def run_genome(
             grading=grading,
             threads=threads,
         )
-        sex = cast(Sex, json.loads(steps["sex"].path.read_text())["sex"])
-        decided_by = "X copy count: chrX non-PAR depth over the autosomal (mosdepth)"
+        metrics = json.loads(steps["qc"].path.read_text())
+        qc_gate(metrics, grading)
+
+        if calibration is None:
+            raise RunRefused(
+                f"this run has recorded its {metrics['total_bases']:.0f} bases, which"
+                " `genokeeper calibrate` downsamples HG003 to; the calibration table at"
+                f" {table_dir(lab)} is {NOT_CALIBRATED}"
+            )
+
+        if sex is None:
+            steps["sex"] = sex_step(
+                work,
+                aligned=steps["align"],
+                fasta=fasta,
+                lab=lab,
+                versions=versions,
+                grading=grading,
+                threads=threads,
+            )
+            sex = cast(Sex, json.loads(steps["sex"].path.read_text())["sex"])
+            decided_by = (
+                "X copy count: chrX non-PAR depth over the autosomal (mosdepth)"
+            )
+        else:
+            decided_by = "given"
     else:
-        decided_by = "given"
+        cram = None
+        try:
+            steps["call"] = calls_step(
+                work,
+                accepted=foreign,
+                sha=shas["gvcf"],
+                fasta=fasta,
+                fasta_sha=shas["fasta"],
+                bcftools=bcftools,
+                grading=grading,
+                threads=threads,
+            )
+        except ToolFailed as e:
+            # bcftools quotes the file in what it says, and the file's text is its
+            # author's: only the import's own command and its status are shown.
+            raise RunRefused(
+                f"{foreign.path}: could not be imported: bcftools {e.cmd[1]} failed"
+                f" (exit status {e.returncode}). The file may be cut short, damaged or"
+                " out of order past its first records, or the working folder's disk full"
+            ) from e
+        except calls.CallsRefused as e:
+            raise RunRefused(str(e)) from e
+        if sex is None:
+            sex = sex_of_calls(
+                steps["call"].path.with_name(f"{GENOME_SAMPLE}.vcf.gz"),
+                lab=lab,
+                grading=grading,
+            )
+            decided_by = SEX_FROM_CALLS
+        else:
+            decided_by = "given"
     male = sex == "male"
 
     def haploid(chrom: str, pos: int) -> bool:
         return on_haploid_contig(chrom, pos, grading=grading, male=male)
 
-    try:
-        steps["call"] = call_step(
-            work,
-            aligned=steps["align"],
-            fasta=fasta,
-            fasta_sha=shas["fasta"],
-            checkpoint=checkpoint,
-            identities=identities,
-            sex=sex,
-            grading=grading,
-            threads=threads,
-        )
-    except DockerUnavailable as e:
-        raise RunRefused(_one_line(e)) from e
+    if foreign is None:
+        try:
+            steps["call"] = call_step(
+                work,
+                aligned=steps["align"],
+                fasta=fasta,
+                fasta_sha=shas["fasta"],
+                checkpoint=checkpoint,
+                identities=identities,
+                sex=sex,
+                grading=grading,
+                threads=threads,
+            )
+        except DockerUnavailable as e:
+            raise RunRefused(_one_line(e)) from e
     gvcf = steps["call"].path
     vcf = gvcf.with_name(f"{GENOME_SAMPLE}.vcf.gz")
     steps["call_qc"] = call_qc_step(work, called=steps["call"], bcftools=bcftools)
     metrics |= json.loads(steps["call_qc"].path.read_text())
-    qc_gate(metrics, grading)
+    imported: dict[str, object] = {}
+    # The regions whose genotypes a file called without the mask cannot state.
+    shared: Sequence[Interval] = ()
+    if foreign is None:
+        qc_gate(metrics, grading)
+    else:
+        measured = json.loads(gvcf.with_name(IMPORTED).read_text())
+        share = float(measured["autosome_covered"])
+        # Read strictly: an import that did not count is not one that found none.
+        imported = {
+            "autosome_covered": share,
+            "made_no_call": int(measured["made_no_call"]),
+            "in_mask": int(measured["in_mask"]),
+            "reference": "unmasked" if measured["unmasked"] is True else "masked",
+        }
+        if measured["unmasked"] is True:
+            shared = load_correct_copies()
+        try:
+            calls.judge_whole_genome(
+                foreign.path,
+                share,
+                metrics,
+                grading.qc,
+                floor=calls.MIN_AUTOSOME_COVERED,
+                min_dp=grading.min_dp,
+            )
+        except calls.CallsRefused as e:
+            raise RunRefused(str(e)) from e
+    # The alignment's key in the keys of the steps that read it; none starts without it.
+    reads_key = steps["align"].key if "align" in steps else ""
+    calibration_record: dict[str, object] = (
+        {"present": False, "reason": calls.NEEDS_READS}
+        if calibration is None
+        else calibration.record
+    )
 
     def build_depth(out: Path) -> None:
         (out / "depth.json").write_text(json.dumps(depth_medians(vcf)))
@@ -4564,129 +4803,180 @@ def run_genome(
     )
     from_gvcf = json.loads(steps["genotypes"].path.read_text())
 
-    def build_mito(out: Path) -> None:
-        call_chrm(cram, fasta, out, threads=threads)
-
-    try:
-        steps["mito"] = _cached(
-            work,
-            "mito",
-            MITO_STEP_VERSION,
-            [steps["align"].key, IMAGES["mutserve"], shas["fasta"]],
-            CALLS_FILE,
-            build_mito,
-        )
-    except DockerUnavailable as e:
-        raise RunRefused(_one_line(e)) from e
-    mito_calls = read_calls(steps["mito"].path.parent)
-    coverage = chrm_coverage(steps["mito"].path.parent)
     homoplasmy = grading.mito.min_homoplasmy
+    # chrM is called from the reads (mutserve), never from the gVCF: without them no chrM
+    # allele, heteroplasmy check or haplogroup is read.
+    if cram is not None:
 
-    # haplocheck on mutserve's VCF, every run: its flag only demotes (each heteroplasmy
-    # unknown), so it acts with or without a slice 3f table. A failure, its image missing
-    # among them (a lab bootstrapped before 3f), is recorded and demotes the same way
-    # (rulings R20, R21); Docker not running refuses. Nothing of a failure is cached.
-    def build_haplocheck(out: Path) -> None:
-        run_haplocheck(steps["mito"].path.with_name(VCF_FILE), out)
-
-    flagged: Haplocheck | None = None
-    check_failed: str | None = None
-    try:
-        steps["haplocheck"] = _cached(
-            work,
-            "haplocheck",
-            HAPLOCHECK_STEP_VERSION,
-            [steps["mito"].key, IMAGES["haplocheck"]],
-            f"{HAPLOCHECK_OUT}{HAPLOCHECK_RAW}",
-            build_haplocheck,
-        )
-        flagged = read_haplocheck(steps["haplocheck"].path)
-    except (ToolFailed, RuntimeError, ValueError, KeyError, OSError) as e:
-        if isinstance(e, DockerUnavailable) and not image_missing("haplocheck"):
-            raise RunRefused(_one_line(e)) from e
-        steps.pop("haplocheck", None)
-        check_failed = f"haplocheck failed: {_failure(e)}"
-    haplocheck_input: dict[str, object] = {
-        "status": "failed"
-        if flagged is None
-        else "contaminated"
-        if flagged.contaminated
-        else "not contaminated",
-        "level": None if flagged is None else flagged.level,
-        "major": None if flagged is None else flagged.major,
-        "minor": None if flagged is None else flagged.minor,
-        "reason": check_failed,
-    }
-    # The run's chrM floor: the config's, raised (never lowered) by the table's.
-    floor = grading.mito.heteroplasmy_floor
-    if slice3f_table is not None and slice3f_table.chrm_floor is not None:
-        floor = max(floor, slice3f_table.chrm_floor)
-    heteroplasmy_withheld = withheld3f.get(CHRM_KEY) or demoted(flagged, check_failed)
-
-    # The haplogroup, unless too much of chrM is uncovered to state one.
-    holes = uncovered(coverage, min_dp=grading.min_dp)
-    haplogroup: Haplogroup | None = None
-    if not too_uncovered(holes):
-
-        def build_haplogroup(out: Path) -> None:
-            vcf = write_chrm_vcf(
-                mito_calls,
-                coverage,
-                out / VCF_NAME,
-                min_homoplasmy=homoplasmy,
-                min_dp=grading.min_dp,
-            )
-            run_haplogrep(vcf, out, tree=TREE)
+        def build_mito(out: Path) -> None:
+            call_chrm(cram, fasta, out, threads=threads)
 
         try:
-            steps["haplogroup"] = _cached(
+            steps["mito"] = _cached(
                 work,
-                "haplogroup",
-                HAPLOGROUP_STEP_VERSION,
-                [steps["mito"].key, IMAGES["haplogrep3"], TREE, str(homoplasmy)]
-                + [str(grading.min_dp)],
-                HAPLOGROUPS,
-                build_haplogroup,
+                "mito",
+                MITO_STEP_VERSION,
+                [steps["align"].key, IMAGES["mutserve"], shas["fasta"]],
+                CALLS_FILE,
+                build_mito,
             )
-            haplogroup = read_haplogroup(steps["haplogroup"].path)
-        except (DockerUnavailable, ToolFailed, ValueError) as e:
-            raise RunRefused(f"Haplogrep3: {_one_line(e)}") from e
-    mito_source = MitoSource(haplogroup, holes, grading.min_dp)
+        except DockerUnavailable as e:
+            raise RunRefused(_one_line(e)) from e
+        mito_calls = read_calls(steps["mito"].path.parent)
+        coverage = chrm_coverage(steps["mito"].path.parent)
+
+        # haplocheck on mutserve's VCF, every run: its flag only demotes (each heteroplasmy
+        # unknown), so it acts with or without a slice 3f table. A failure, its image missing
+        # among them (a lab bootstrapped before 3f), is recorded and demotes the same way
+        # (rulings R20, R21); Docker not running refuses. Nothing of a failure is cached.
+        def build_haplocheck(out: Path) -> None:
+            run_haplocheck(steps["mito"].path.with_name(VCF_FILE), out)
+
+        flagged: Haplocheck | None = None
+        check_failed: str | None = None
+        try:
+            steps["haplocheck"] = _cached(
+                work,
+                "haplocheck",
+                HAPLOCHECK_STEP_VERSION,
+                [steps["mito"].key, IMAGES["haplocheck"]],
+                f"{HAPLOCHECK_OUT}{HAPLOCHECK_RAW}",
+                build_haplocheck,
+            )
+            flagged = read_haplocheck(steps["haplocheck"].path)
+        except (ToolFailed, RuntimeError, ValueError, KeyError, OSError) as e:
+            if isinstance(e, DockerUnavailable) and not image_missing("haplocheck"):
+                raise RunRefused(_one_line(e)) from e
+            steps.pop("haplocheck", None)
+            check_failed = f"haplocheck failed: {_failure(e)}"
+        haplocheck_input: dict[str, object] = {
+            "status": "failed"
+            if flagged is None
+            else "contaminated"
+            if flagged.contaminated
+            else "not contaminated",
+            "level": None if flagged is None else flagged.level,
+            "major": None if flagged is None else flagged.major,
+            "minor": None if flagged is None else flagged.minor,
+            "reason": check_failed,
+        }
+        # The run's chrM floor: the config's, raised (never lowered) by the table's.
+        floor = grading.mito.heteroplasmy_floor
+        if slice3f_table is not None and slice3f_table.chrm_floor is not None:
+            floor = max(floor, slice3f_table.chrm_floor)
+        heteroplasmy_withheld = withheld3f.get(CHRM_KEY) or demoted(
+            flagged, check_failed
+        )
+
+        # The haplogroup, unless too much of chrM is uncovered to state one.
+        holes = uncovered(coverage, min_dp=grading.min_dp)
+        haplogroup: Haplogroup | None = None
+        if not too_uncovered(holes):
+
+            def build_haplogroup(out: Path) -> None:
+                vcf = write_chrm_vcf(
+                    mito_calls,
+                    coverage,
+                    out / VCF_NAME,
+                    min_homoplasmy=homoplasmy,
+                    min_dp=grading.min_dp,
+                )
+                run_haplogrep(vcf, out, tree=TREE)
+
+            try:
+                steps["haplogroup"] = _cached(
+                    work,
+                    "haplogroup",
+                    HAPLOGROUP_STEP_VERSION,
+                    [steps["mito"].key, IMAGES["haplogrep3"], TREE, str(homoplasmy)]
+                    + [str(grading.min_dp)],
+                    HAPLOGROUPS,
+                    build_haplogroup,
+                )
+                haplogroup = read_haplogroup(steps["haplogroup"].path)
+            except (DockerUnavailable, ToolFailed, ValueError) as e:
+                raise RunRefused(f"Haplogrep3: {_one_line(e)}") from e
+    else:
+        mito_calls, coverage, holes, haplogroup = [], {}, [], None
+        floor, heteroplasmy_withheld = grading.mito.heteroplasmy_floor, None
+        haplocheck_input = {
+            "status": "not run",
+            "level": None,
+            "major": None,
+            "minor": None,
+            "reason": calls.NEEDS_READS,
+        }
+    mito_source = MitoSource(
+        haplogroup,
+        holes,
+        grading.min_dp,
+        not_run=None if cram is not None else calls.NEEDS_READS,
+    )
     index = StrataIndex.from_beds(beds)
+    calls_from = "" if foreign is None else f"{foreign.caller} {foreign.version}"
 
     def grade(
         allele: Allele, data: dict[str, Any] | None
     ) -> tuple[Called, Reliability]:
         """The call at `allele` from the gVCF's `data`, or on chrM (None) from
-        mutserve's levels, and its grade."""
+        mutserve's levels, and its grade. In a run built from a VCF the grade is
+        `grade_foreign`'s, the genotype is stored unphased (the file's phase is its
+        caller's, not this run's) and a chrM allele is unknown for want of reads."""
         chrom, pos, ref, alt = allele
         if data is None:  # chrM, from mutserve
-            call = mito_called(
-                allele,
-                mito_calls,
-                coverage,
-                min_dp=grading.min_dp,
-                min_homoplasmy=homoplasmy,
-                floor=floor,
-                heteroplasmy_withheld=heteroplasmy_withheld,
+            call = (
+                unread(calls.NEEDS_READS)
+                if cram is None
+                else mito_called(
+                    allele,
+                    mito_calls,
+                    coverage,
+                    min_dp=grading.min_dp,
+                    min_homoplasmy=homoplasmy,
+                    floor=floor,
+                    heteroplasmy_withheld=heteroplasmy_withheld,
+                )
             )
             return call, grade_mito(
                 call, chrom, pos, strata=index, min_homoplasmy=homoplasmy
             )
         call = _called(data)
-        reliability = grade_called(
-            call,
-            chrom,
-            pos,
-            strata=index,
-            medians=medians,
-            grading=grading,
-            indel=len(ref) != len(alt),
-            haploid=haploid(chrom, pos),
-            table=calibration.table,
-            benchmark=calibration.benchmark,
-            extra=calibration.extra,
-        )
+        if foreign is not None:
+            # Called without the mask: the reads of a region with a false copy were
+            # shared with it, so no genotype there is this file's to state.
+            if any(
+                c == chrom and start < pos - 1 + len(ref) and pos - 1 < end
+                for c, start, end in shared
+            ):
+                call = unread(calls.UNMASKED_REASON)
+            if call.gt is not None:
+                call = replace(call, gt=call.gt.replace("|", "/"))
+            reliability = grade_foreign(
+                call,
+                chrom,
+                pos,
+                strata=index,
+                medians=medians,
+                grading=grading,
+                indel=len(ref) != len(alt),
+                haploid=haploid(chrom, pos),
+                caller=calls_from,
+            )
+        else:
+            assert calibration is not None  # refused above, after the QC step
+            reliability = grade_called(
+                call,
+                chrom,
+                pos,
+                strata=index,
+                medians=medians,
+                grading=grading,
+                indel=len(ref) != len(alt),
+                haploid=haploid(chrom, pos),
+                table=calibration.table,
+                benchmark=calibration.benchmark,
+                extra=calibration.extra,
+            )
         return call, guard_allele_fraction(
             call,
             reliability,
@@ -4782,24 +5072,38 @@ def run_genome(
     pgx_graded = {
         a: grade(a, None if a[0] == CHRM else pgx_data[a]) for a in pgx_alleles
     }
-    callers, failed = outside_steps(
-        work,
-        aligned=steps["align"],
-        fasta=fasta,
-        fasta_sha=shas["fasta"],
-        samtools=versions["samtools"],
-        index=pgx.t1k_index,
-        lab=lab,
-    )
-    steps |= callers
-    outside = outside_calls(
-        steps, failed, pgx, mito_calls=mito_calls, coverage=coverage, grading=grading
-    )
+    if cram is None:
+        # The outside callers type from reads: each of their genes is unresolved.
+        outside = [
+            OutsideCall(gene, None, None, None, {}, False, calls.NEEDS_READS)
+            for gene in ("CYP2D6", "CYP2B6", *PGX_HLA, MTRNR1_GENE)
+        ]
+    else:
+        callers, failed = outside_steps(
+            work,
+            aligned=steps["align"],
+            fasta=fasta,
+            fasta_sha=shas["fasta"],
+            samtools=versions["samtools"],
+            index=pgx.t1k_index,
+            lab=lab,
+        )
+        steps |= callers
+        outside = outside_calls(
+            steps,
+            failed,
+            pgx,
+            mito_calls=mito_calls,
+            coverage=coverage,
+            grading=grading,
+        )
     # Slice 3f: UGT1A1*28's low-graded call and read-backed phase sets, each only when the
     # slice 3f table earns it; otherwise PharmCAT runs as before 3f.
     trusted = (
         frozenset(UGT1A1_28)
-        if slice3f_table is not None and slice3f_table.ugt1a1_trusted
+        if slice3f_table is not None
+        and slice3f_table.ugt1a1_trusted
+        and foreign is None  # earned on this pipeline's calls, not a file's
         else frozenset[Allele]()
     )
     ugt1a1_unread = not trusted and not all(
@@ -4808,7 +5112,9 @@ def run_genome(
     )
     pgx_phases: dict[Allele, tuple[int, int]] | None = None
     phase_reason = slice3f_reason
-    if slice3f_table is not None and not slice3f_table.phase_trusted:
+    if cram is None:
+        phase_reason = calls.NEEDS_READS
+    elif slice3f_table is not None and not slice3f_table.phase_trusted:
         phase_reason = PHASE_UNTRUSTED
     elif slice3f_table is not None:
         het = phase_candidates({a: pgx_graded[a][0] for a in pgx.alleles}, haploid)
@@ -5024,7 +5330,7 @@ def run_genome(
     # Stage 3: repeat expansions, SMN1 and the Y haplogroup on the CRAM, run only with a
     # current stage-3 calibration table; without one each is unassessed with its reason.
     stage3 = Stage3Results(None, None, {}, None, None, None, None, math.nan, {})
-    if stage3_table is not None:
+    if stage3_table is not None and cram is not None:
         stage3, found = stage3_steps(
             work,
             cram=cram,
@@ -5067,29 +5373,36 @@ def run_genome(
         "SMN1": SMN_TOOL,
         "SMN2": SMN_TOOL,
     }
-    benchmarks = [layout(lab)["truth"] / BENCH_BED]
-    if calibration.extra:
-        benchmarks.append(hg002_truth(lab)[1])
-    foundation, found = foundation_steps(
-        work,
-        aligned=steps["align"],
-        called=steps["call"],
-        fasta=fasta,
-        lab=lab,
-        grading=grading,
-        benchmarks=benchmarks,
-        owners=owners,
-        male=male,
-        threads=threads,
-    )
-    steps |= found
+    if cram is None or calibration is None:
+        foundation = FoundationResults(
+            None, None, dict.fromkeys(("coverage", "dosage"), calls.NEEDS_READS)
+        )
+    else:
+        benchmarks = [layout(lab)["truth"] / BENCH_BED]
+        if calibration.extra:
+            benchmarks.append(hg002_truth(lab)[1])
+        foundation, found = foundation_steps(
+            work,
+            aligned=steps["align"],
+            called=steps["call"],
+            fasta=fasta,
+            lab=lab,
+            grading=grading,
+            benchmarks=benchmarks,
+            owners=owners,
+            male=male,
+            threads=threads,
+        )
+        steps |= found
     # The [dosage] bounds come from the foundation table: not current, not graded.
     dosage_failed = foundation.failed.get("dosage")
     dosage_table = open_table(lab, "foundation")
     dosage_source = DosageSource(
         dosage=foundation.dosage,
         not_run=(
-            f"dosage failed: {dosage_failed}"
+            calls.NEEDS_READS
+            if cram is None
+            else f"dosage failed: {dosage_failed}"
             if dosage_failed is not None
             else dosage_table.reason
             if isinstance(dosage_table, Stale)
@@ -5142,7 +5455,7 @@ def run_genome(
         caps={} if stage3_table is None else stage3_table.caps,
         images=stage3.images,
         pcr_like=pcr_like,
-        insert=metrics["median_insert"],
+        insert=metrics.get("median_insert", math.nan),
         male=male,
         min_allele_reads=grading.repeats.min_allele_reads,
         min_spanning=grading.exclusion.min_spanning,
@@ -5157,7 +5470,7 @@ def run_genome(
     shown: list[Shown] = []
     dropped: dict[str, int] = {}
     deletion_screen: Screen | None = None
-    if deletion_table is not None:
+    if deletion_table is not None and cram is not None:
         deletions, found = deletion_steps(
             work,
             cram=cram,
@@ -5190,13 +5503,13 @@ def run_genome(
         tables=slice3d_tables,
         lab=lab,
         cram=cram,
-        cram_key=steps["align"].key,
+        cram_key=reads_key,
         fasta=fasta,
         fasta_sha=shas["fasta"],
         grading=grading,
         threads=threads,
         male=male,
-        mean_depth=metrics["mean_depth"],
+        mean_depth=metrics.get("mean_depth", math.nan),
         dysgu=steps.get("dysgu"),
         deletions=ScreenedDeletions(
             called, shown, deletion_screen, deletion_p_wrong, deletion_cautions
@@ -5227,7 +5540,7 @@ def run_genome(
         typing, found = typing_steps(
             work,
             cram=cram,
-            cram_key=steps["align"].key,
+            cram_key=reads_key,
             fasta=fasta,
             fasta_sha=shas["fasta"],
             vcf=vcf,
@@ -5235,10 +5548,10 @@ def run_genome(
             # The calls and their grading: the call step, the calibration and the grading.
             calls_key=_key(
                 steps["call"].key,
-                json.dumps(calibration.record, sort_keys=True),
+                json.dumps(calibration_record, sort_keys=True),
                 _grading_key(grading),
             ),
-            mean_depth=metrics["mean_depth"],
+            mean_depth=metrics.get("mean_depth", math.nan),
             population=None if similarity is None else similarity.population,
             male=male,
             lab=lab,
@@ -5258,6 +5571,10 @@ def run_genome(
             f"{t} failed: {typing.failed[t]}" for t in tools if t in typing.failed
         ]
         return "; ".join(failed) or None
+
+    def reads_not_run(*tools: str) -> str | None:
+        """`typing_not_run` of tools that read the CRAM: without one, that reason."""
+        return calls.NEEDS_READS if cram is None else typing_not_run(*tools)
 
     fine_table, fine_reason = open_ancestry_fine(lab)
     closest_not_run = (
@@ -5280,7 +5597,7 @@ def run_genome(
             optitype=typing.optitype,
             t1k=typing.t1k,
             tags=tag_dosages,
-            not_run=typing_not_run(MHC_READS, OPTITYPE, T1K),
+            not_run=reads_not_run(MHC_READS, OPTITYPE, T1K),
             withheld=withheld3f,
         ),
         MitomapSource(
@@ -5296,10 +5613,11 @@ def run_genome(
             min_dp=grading.min_dp,
             heteroplasmy_withheld=heteroplasmy_withheld,
             strata=index,
+            not_run=None if cram is not None else calls.NEEDS_READS,
         ),
         Hhv6Source(
             call=typing.hhv6,
-            not_run=typing_not_run(HHV6_STEP),
+            not_run=reads_not_run(HHV6_STEP),
             withheld=withheld3f.get(HHV6_KEY),
         ),
         RohSource(
@@ -5367,14 +5685,18 @@ def run_genome(
     if apoe_dosages.get(APOE_E4) == apoe_dosages.get(APOE_E2) == "1":
         pairs = sorted({*pairs, (APOE_E4, APOE_E2)})
 
-    def build_phases(out: Path) -> None:
-        found = phase_pairs(cram, fasta, vcf, pairs)
-        (out / "phases.json").write_text(
-            json.dumps([[list(a), list(b), str(found[(a, b)])] for a, b in pairs])
-        )
-
     phases: dict[Pair, Phase] = {}
-    if pairs:
+    if cram is None:
+        # No reads to phase with: each candidate pair stays unphased.
+        phases = dict.fromkeys(pairs, Phase.UNPHASED)
+    elif pairs:
+
+        def build_phases(out: Path) -> None:
+            found = phase_pairs(cram, fasta, vcf, pairs)
+            (out / "phases.json").write_text(
+                json.dumps([[list(a), list(b), str(found[(a, b)])] for a, b in pairs])
+            )
+
         try:
             steps["phases"] = _cached(
                 work,
@@ -5410,13 +5732,27 @@ def run_genome(
     panelapp_source, panelapp_record = _panelapp_layer(
         lab, predicted=predicted_source, pending=pending
     )
+    source_input: dict[str, object] = {
+        name: {**_file(file, shas[name]), "size": file.stat().st_size}
+        for name, file in given.items()
+    }
+    if foreign is not None:
+        source_input = {
+            "kind": "calls",
+            "vcf": {
+                **cast(dict[str, object], source_input["gvcf"]),
+                "caller": foreign.caller,
+                "version": foreign.version,
+                "contigs": foreign.contigs,
+                **imported,
+            },
+        }
     inputs: dict[str, object] = {
-        "fastq1": {**_file(fastq1, shas["fastq1"]), "size": fastq1.stat().st_size},
-        "fastq2": {**_file(fastq2, shas["fastq2"]), "size": fastq2.stat().st_size},
+        **source_input,
         "fasta": _file(fasta, shas["fasta"]),
         "clinvar38": _file(clinvar38, shas["clinvar38"]),
         "strata": {flag: _file(p, sha256_file(p)) for flag, p in beds.items()},
-        "platform": asdict(platform),
+        **({} if platform is None else {"platform": asdict(platform)}),
         "qc": {"metrics": metrics},
         "sex": {"value": sex, "decided_by": decided_by},
         "gene_validity": {
@@ -5456,7 +5792,7 @@ def run_genome(
             **_file(dosage_list, sha256_file(dosage_list)),
             "date": dosage.date,
         },
-        "calibration": calibration.record,
+        "calibration": calibration_record,
         "tables": tables_input,
         "stage3": {
             "table": None if stage3_table is None else stage3_table.versions,
@@ -5597,8 +5933,10 @@ def run_genome(
         "identity": f"{IDENTITY_TOOL}: {identity_text}",
         "reference": MASKED_REFERENCE,
     }
-    deepvariant = _header_value(vcf, "DeepVariant_version")
-    if deepvariant is not None:
+    if foreign is not None:
+        # The file's caller, not this pipeline's DeepVariant.
+        tools["calls_from"] = calls_from
+    elif (deepvariant := _header_value(vcf, "DeepVariant_version")) is not None:
         tools["deepvariant"] = deepvariant
 
     try:
@@ -5782,6 +6120,25 @@ def checked_reads(paths: Paths, source: Path, reference: Path | None) -> None:
         raise _cram_needs_reference(source)
 
 
+def checked_calls(paths: Paths, source: Path) -> calls.Accepted:
+    """The gVCF `source` as `calls.check_calls` took it, judged in seconds and before any
+    table is looked for; refuse (`RunRefused`) one it refuses. The lab's GRCh38 FASTA is
+    what proves the file's build: on a lab without it everything else is still judged, so
+    a file on another build or from another caller is named before any download, and a
+    file that passed is refused naming the bootstrap."""
+    fasta = grch38_fasta(paths.lab)
+    indexed = fasta.is_file() and Path(f"{fasta}.fai").is_file()
+    try:
+        accepted = calls.check_calls(source, fasta if indexed else None)
+    except calls.CallsRefused as e:
+        raise RunRefused(_one_line(e)) from e
+    if accepted is None:
+        raise _bootstrap_missing(
+            f"no GRCh38 FASTA with its .fai at {fasta}, which proves a VCF's build"
+        )
+    return accepted
+
+
 def reads_step(
     paths: Paths, source: Path, reference: Path | None, *, threads: int | None = None
 ) -> tuple[Path, Path]:
@@ -5878,25 +6235,42 @@ def _genome_command(args: argparse.Namespace) -> int:
 
 def _genome(args: argparse.Namespace) -> int:
     paths = load_paths()
+    accepted: calls.Accepted | None = None
+    found: Path | tuple[Path, Path] | None = None
     try:
-        if (args.fastq1 is None) != (args.fastq2 is None):
-            raise RunRefused("--fastq1 and --fastq2 go together: give both, or neither")
-        if args.reads is not None and args.fastq1 is not None:
-            raise RunRefused(
-                "--reads takes the place of --fastq1 and --fastq2: give one input"
+        if args.vcf is not None:
+            beside = [
+                f"--{name}"
+                for name in ("fastq1", "fastq2", "reads", "reference")
+                if getattr(args, name) is not None
+            ]
+            if beside:
+                raise RunRefused(
+                    f"--vcf takes the place of {', '.join(beside)}: give one input"
+                )
+            # Before the FAF table and ClinVar are looked for.
+            accepted = checked_calls(paths, args.vcf)
+        else:
+            if (args.fastq1 is None) != (args.fastq2 is None):
+                raise RunRefused(
+                    "--fastq1 and --fastq2 go together: give both, or neither"
+                )
+            if args.reads is not None and args.fastq1 is not None:
+                raise RunRefused(
+                    "--reads takes the place of --fastq1 and --fastq2: give one input"
+                )
+            found = (
+                args.reads
+                if args.reads is not None
+                else (args.fastq1, args.fastq2)
+                if args.fastq1 is not None and args.fastq2 is not None
+                else delivered(paths.raw)
             )
-        found = (
-            args.reads
-            if args.reads is not None
-            else (args.fastq1, args.fastq2)
-            if args.fastq1 is not None and args.fastq2 is not None
-            else delivered(paths.raw)
-        )
-        if args.reference is not None and isinstance(found, tuple):
-            raise RunRefused(
-                "--reference goes with --reads: it is the FASTA a CRAM was compressed"
-                " against"
-            )
+            if args.reference is not None and isinstance(found, tuple):
+                raise RunRefused(
+                    "--reference goes with --reads: it is the FASTA a CRAM was compressed"
+                    " against"
+                )
         try:
             genotypes = args.genotypes or find_delivered(paths.raw)
         except ValueError as e:
@@ -5906,21 +6280,23 @@ def _genome(args: argparse.Namespace) -> int:
         # Before the FAF table and ClinVar are looked for.
         if isinstance(found, tuple):
             _platform(*found)
-        else:
+        elif found is not None:
             checked_reads(paths, found, args.reference)
         faf = open_faf_table(paths.lab)
         clinvar38 = args.clinvar38 or newest_clinvar38(paths.lab)
+        pair: tuple[Path, Path] | None = None
         if isinstance(found, tuple):
             pair = found
-        else:
+        elif found is not None:
             # The lab's own inputs first: the conversion takes hours.
             genome_tool_versions()
             calling_inputs(paths.lab)
             pair = reads_step(paths, found, args.reference, threads=args.threads)
         run_id = run_genome(
             paths,
-            fastq1=pair[0],
-            fastq2=pair[1],
+            fastq1=None if pair is None else pair[0],
+            fastq2=None if pair is None else pair[1],
+            foreign=accepted,
             clinvar38=clinvar38,
             sex=args.sex,
             faf=faf,
@@ -5944,6 +6320,30 @@ def _genome(args: argparse.Namespace) -> int:
     tools = json.loads(row[1]) if row is not None else {}
     metrics = inputs.get("qc", {}).get("metrics", {})
     print(f"run {run_id}")
+    if (calls_from := tools.get("calls_from")) is not None:
+        print(
+            f"built from a VCF called by {calls_from}: genotypes carry no measured error"
+            " rate, and results that need reads are not assessed. Whether the file was"
+            " merged, normalised or lifted over after its caller wrote it cannot be checked"
+        )
+        if made_no_call := inputs["vcf"]["made_no_call"]:
+            # The count alone: a filter's name is text the file's author wrote.
+            print(
+                "records under another filter than PASS, RefCall and NoCall,"
+                f" read as no-calls (genotype unknown): {made_no_call}"
+            )
+        if in_mask := inputs["vcf"]["in_mask"]:
+            print(
+                "records on bases the reference masks as GRCh38's false duplications,"
+                f" left out: {in_mask}"
+            )
+        if inputs["vcf"]["reference"] == "unmasked":
+            print(
+                "the file was called on a reference without that mask: genotypes in"
+                f" the {len(load_correct_copies())} regions whose reads it shares with"
+                f" a false copy ({', '.join(REFERENCE_LIMITED)} among their genes) are"
+                " not assessed from this file; a run from the reads assesses them"
+            )
     print(table)
     print("QC: " + ", ".join(f"{k} {v:.4g}" for k, v in sorted(metrics.items())))
     print(f"population frequency: {faf.describe()}")
@@ -5986,6 +6386,9 @@ def register(subparsers: Subparsers) -> None:
         help="the FASTA a --reads CRAM was compressed against (its provider's"
         " reference); the only source of the reference, and not needed for a BAM",
     )
+    # One person's GRCh38 gVCF from DeepVariant, in place of the reads. Not shown in the
+    # help until a whole genome has been run from one and compared with a run from reads.
+    g.add_argument("--vcf", type=Path, help=argparse.SUPPRESS)
     g.add_argument(
         "--clinvar38",
         type=Path,

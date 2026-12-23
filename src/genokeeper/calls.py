@@ -1,0 +1,650 @@
+"""Calls somebody else made: the gate a VCF passes before a run is built from it.
+
+A VCF holds calls and no reads, so a run built from one keeps neither of the two things the
+reads give: an error rate measured for each genotype, and every result that is read from
+the alignment. What it can still state rests on the file saying, at each site, whether the
+sample is reference, variant or unread, and only a gVCF does. `check_calls` therefore takes
+one person's GRCh38 gVCF from DeepVariant, the one dialect `genotype.gvcf` reads, and
+refuses everything else in one line.
+
+Nobody attacks here: the file is of unknown origin and the person is honest. The checks
+guard against a wrong answer, and their anchors are the file's own bytes, which a header
+cannot move: the REF base of each record against the lab's FASTA, the ALT and FORMAT of
+its records, and whether any record is a reference block. A `##contig` length is a second,
+weaker proof of the build. The header's caller and version are self-declared and cannot be
+checked: they are shown and recorded, never used to choose a behaviour. What these checks
+cannot see: whether the file is one whole germline genome (an exome or a filtered file
+looks the same in its first records), whether it was edited after its caller wrote it
+(merged with another file, normalised, lifted over from another build: a lifted file has
+GRCh38's REF bases, and may have lost records and broken blocks on the way), and anything
+past the records read.
+
+The file is a person's genome and its header is its author's text. The gate reads a local
+regular file and writes nothing. What the file says enters through three bounds and no
+other way: a line is read to `LINE` characters at most; a number (a position, a contig's
+declared length) is at most ten ASCII digits (`_number`); and text shown in a refusal (a
+contig, an allele, the version) is one short token (`_token`). Another caller is named by
+a fixed word. So a refusal holds numbers and tokens of the file and nothing else of it.
+
+`import_calls` then writes what the run's steps read in place of its own call: the gVCF
+bgzipped and indexed, its contigs under `chr` names and its sample under the run's name,
+and beside it the variant records alone, as DeepVariant writes its plain VCF. Two more
+passes, each of its own, count the records it wrote as no-calls, which the run says, and
+the autosome bases under a called genotype in the file written, which
+`judge_whole_genome` holds against a whole genome's with the calls' Ti/Tv and het/hom.
+"""
+
+import gzip
+import os
+import re
+import subprocess
+import tempfile
+import zlib
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+import pysam
+
+from genokeeper.align import PlatformRefused, head
+from genokeeper.config import QcThresholds
+from genokeeper.masking import load_mask
+from genokeeper.qc import judge
+from genokeeper.regions import Interval
+from genokeeper.tools import ToolFailed, as_argument, require, run_tool
+from genokeeper.variants.key import ucsc_contig
+
+# The one reason of every statement a run built from a VCF cannot make.
+NEEDS_READS = "needs the reads: this run was built from a VCF"
+# A genotype of a file called on a reference without the mask, in a region whose reads
+# that reference shares with its false copy: the caller saw about half of them, at a
+# mapping quality that says so, and a variant there can be written as reference.
+UNMASKED_REASON = (
+    "genotype unknown: this file was called on a reference without the mask of GRCh38's"
+    " false duplications, where this region's reads are shared with a false copy; a run"
+    " from the reads reads it"
+)
+# The records `check_calls` reads: as many as the reads gate takes from a BAM.
+SAMPLE = 100_000
+CALLER = "DeepVariant"
+
+_BLOCK = "<*>"
+# A record under another filter than the three the reader knows, as a bcftools
+# expression. A reference block (the record whose one ALT is `<*>`) is written with no
+# filter, which is not one: a block under any other is such a record too.
+_FILTERED = (
+    'FILTER!="PASS" && FILTER!="RefCall" && FILTER!="NoCall"'
+    f' && (FILTER!="." || N_ALT>1 || ALT!="{_BLOCK}")'
+)
+# Bumped when `import_calls` writes other files from the same input.
+IMPORT_VERSION = "3"
+# The least share of the autosomes a whole genome's calls cover at 10 reads or more.
+# Measured on public GIAB gVCFs of Google's DeepVariant case studies: three whole genomes
+# cover 0.945 (DNBSEQ-T7+, HG002, DeepVariant 1.10.0, 40x), 0.929 and 0.929 (Illumina,
+# HG003, 1.10.0 and 1.6.1 on the same reads); an exome (HG003) 0.013; RNA-seq (HG005) 0.007.
+MIN_AUTOSOME_COVERED = 0.8
+# The share of allele-balanced SNVs on the mappable non-PAR chrX (`sex.x_het_share`) that
+# tells one X from two in a file of calls. The share is counted under `[dosage] het_low`,
+# `het_high` and `min_x_sites` and `[reliability] min_dp` as they stood when these were
+# measured: a change to one of them moves the measure, and the bounds are measured again. On chrX of the same case studies' VCFs, six
+# male files of two men (HG002, HG003; Illumina and PacBio; DeepVariant and DeepTrio
+# 1.4.0 and 1.10.0) give 0.052 to 0.315, and five female files of one woman (HG004;
+# Illumina and PacBio; DeepTrio 1.4.0 to 1.10.0) give 0.591 to 0.647; a share between
+# the bounds decides nothing. A short-read male's share is not near zero because these
+# callers call his chrX as diploid.
+X_SHARE_MALE_MAX = 0.42
+X_SHARE_FEMALE_MIN = 0.54
+_AUTOSOMES = frozenset(f"chr{n}" for n in range(1, 23))
+_PRIMARY = _AUTOSOMES | {"chrX", "chrY"}
+# chr1's length in the two other assemblies a person's calls are likely to be on (UCSC's
+# hg19 and hs1 chrom.sizes, read 2026-12-23); GRCh38's is 248,956,422.
+_CHR1_BUILDS = {249_250_621: "a GRCh37 file", 248_387_328: "a T2T-CHM13 file"}
+_GRCH38_CHR1 = 248_956_422
+_FROM_READS = (
+    "genokeeper reads GRCh38. With the BAM, CRAM or FASTQ, run from the reads (--reads)"
+)
+_FROM_DEEPVARIANT = f"genokeeper reads gVCFs from: {CALLER}"
+_FORMAT = re.compile(r"##FORMAT=<ID=([^,>]+)")
+_DAMAGED = (EOFError, zlib.error, gzip.BadGzipFile)
+
+
+class CallsRefused(RuntimeError):
+    """The file is not one person's GRCh38 gVCF from DeepVariant."""
+
+
+@dataclass(frozen=True)
+class Accepted:
+    """A gVCF `check_calls` took: the caller and version its header declares (labels;
+    the version only when it reads as one, else `UNREADABLE_VERSION`) and whether its
+    contigs are named `chr1` or `1`. The sample's name is not carried: nothing reads it,
+    and it is the file author's text."""
+
+    path: Path
+    caller: str
+    version: str
+    contigs: Literal["chr", "plain"]
+
+
+# What a refusal shows, and `Accepted.version` holds, for a header's version line that
+# is not a version.
+UNREADABLE_VERSION = "(version not readable)"
+# Text a file's author chose reaches a refusal line, a stored warning or the run's record
+# only as one such token: no control character, no space, so no terminal sequence and no
+# sentence written for whoever, person or agent, reads the output.
+_TOKEN = re.compile(r"[0-9A-Za-z<>*._+-]{1,32}")
+_VERSION = re.compile(r"[0-9]+(\.[0-9]+){1,3}([-+.][0-9A-Za-z]{1,12})?")
+# The callers a refusal names, each by a word of its `##source` line. Nothing else of
+# that line is shown: it can hold a person's name or a path.
+_KNOWN_CALLERS = (
+    "HaplotypeCaller",
+    "GATK",
+    "DRAGEN",
+    "Strelka",
+    "freeBayes",
+    "bcftools",
+)
+# No position and no contig's length has more digits than this.
+_DIGITS = 10
+# The longest line read. A record of one person's gVCF is a few hundred characters.
+LINE = 1 << 20
+
+
+def _token(text: str) -> str:
+    """`text` when it is one `_TOKEN`, else `?`."""
+    return text if _TOKEN.fullmatch(text) else "?"
+
+
+def _number(text: str) -> int | None:
+    """The number `text` writes in at most `_DIGITS` ASCII digits, else None. Every
+    number of the file is read here, so no conversion fails and none is long in a line."""
+    if text.isascii() and text.isdigit() and len(text) <= _DIGITS:
+        return int(text)
+    return None
+
+
+def _contig(line: str) -> tuple[str, int] | None:
+    """The ID and the length a `##contig=<…>` line declares, when it declares both."""
+    if not (line.startswith("##contig=<") and line.endswith(">")):
+        return None
+    said: dict[str, str] = {}
+    for pair in line[10:-1].split(","):
+        key, _, value = pair.partition("=")
+        said[key] = value
+    length = _number(said.get("length", ""))
+    return (said["ID"], length) if said.get("ID") and length is not None else None
+
+
+@dataclass
+class _Header:
+    samples: list[str]
+    formats: set[str]
+    lengths: dict[str, int]
+    version: str | None = None
+    # The first of `_KNOWN_CALLERS` a `##source` line names.
+    source: str | None = None
+    gatk: bool = False
+
+    def caller(self) -> str:
+        """The caller a refusal names."""
+        return self.source or ("GATK" if self.gatk else "another caller")
+
+
+def _lines(path: Path) -> Iterator[str]:
+    with path.open("rb") as raw:
+        gzipped = raw.read(2) == b"\x1f\x8b"
+    opener = gzip.open if gzipped else open
+    with opener(path, "rt", encoding="utf-8", errors="replace") as f:
+        while line := f.readline(LINE + 1):
+            yield line
+
+
+def _read(path: Path) -> tuple[_Header, list[list[str]]]:
+    """The header and the first `SAMPLE` records, each split into its columns; no record
+    of a file that does not hold one sample, whose lines can be thousands of columns."""
+    header = _Header(samples=[], formats=set(), lengths={})
+    records: list[list[str]] = []
+    for number, line in enumerate(_lines(path), start=1):
+        if len(line) > LINE:
+            raise CallsRefused(
+                f"{path}: line {number} is longer than {LINE} characters, which no line"
+                " of one person's gVCF is"
+            )
+        line = line.rstrip("\r\n")
+        if line.startswith("##"):
+            if contig := _contig(line):
+                header.lengths[contig[0]] = contig[1]
+            elif declared := _FORMAT.match(line):
+                header.formats.add(declared[1])
+            elif line.startswith("##DeepVariant_version="):
+                written = _token(line.partition("=")[2].strip())
+                known = _VERSION.fullmatch(written)
+                header.version = written if known else UNREADABLE_VERSION
+            elif line.startswith("##source="):
+                said = line.lower()
+                header.source = header.source or next(
+                    (name for name in _KNOWN_CALLERS if name.lower() in said), None
+                )
+            elif line.startswith("##GATKCommandLine"):
+                header.gatk = True
+        elif line.startswith("#"):
+            header.samples = line.split("\t")[9:]
+            if len(header.samples) != 1:
+                break
+        elif line:
+            fields = line.split("\t")
+            if len(fields) < 8 or _number(fields[1]) is None:
+                raise CallsRefused(f"{path}: line {number} is not a VCF record")
+            records.append(fields)
+            if len(records) >= SAMPLE:
+                break
+    return header, records
+
+
+def _refuse_build_by_length(
+    path: Path, header: _Header, fasta: pysam.FastaFile
+) -> None:
+    """Refuse a header whose primary contig has another length than the FASTA's."""
+    lengths = {ucsc_contig(name): n for name, n in header.lengths.items()}
+    for name in fasta.references:
+        if name not in _PRIMARY or name not in lengths:
+            continue
+        expected = fasta.get_reference_length(name)
+        if lengths[name] != expected:
+            build = _CHR1_BUILDS.get(lengths.get("chr1", 0), "not a GRCh38 file")
+            raise CallsRefused(
+                f"{path}: {build} ({name} is {lengths[name]} bases, GRCh38's is"
+                f" {expected}); {_FROM_READS}"
+            )
+
+
+def _ref_mismatch(
+    fasta: pysam.FastaFile, name: str, pos: int, ref: str
+) -> tuple[int, str | None]:
+    """The reference bases compared at a record on `fasta`'s contig `name`, and the first
+    difference as text, or None. A base the FASTA has as `N` (a gap, or a block the lab's
+    reference masks) is not compared, nor is a record at position 0, the format's
+    telomere; a record past the contig's end is a difference. The contig is shown by the
+    FASTA's name for it, not the file's."""
+    length = fasta.get_reference_length(name)
+    if pos < 1:
+        return 0, None
+    if pos > length:
+        return 0, (
+            f"its record at {name}:{pos} is past the end of GRCh38's {name},"
+            f" {length} bases"
+        )
+    have = fasta.fetch(name, pos - 1, pos - 1 + len(ref)).upper()
+    compared = 0
+    for offset, base in enumerate(ref.upper()):
+        there = have[offset : offset + 1]
+        if there == "N":
+            continue
+        compared += 1
+        if base != there:
+            return compared, (
+                f"its REF at {name}:{pos + offset} is {_token(base)},"
+                f" GRCh38 has {there or 'no base there'}"
+            )
+    return compared, None
+
+
+def _prove_build(
+    path: Path, header: _Header, records: list[list[str]], fasta: Path | None
+) -> None:
+    """Refuse (`CallsRefused`) a file on another build than `fasta`'s, by a primary
+    contig's declared length and by every read record's REF bases. With no `fasta`
+    nothing can prove the build: only a chr1 length of a known other assembly refuses."""
+    if fasta is None:
+        chr1 = {ucsc_contig(n): v for n, v in header.lengths.items()}.get("chr1")
+        if chr1 in _CHR1_BUILDS:
+            raise CallsRefused(
+                f"{path}: {_CHR1_BUILDS[chr1]} (chr1 is {chr1} bases, GRCh38's is"
+                f" {_GRCH38_CHR1}); {_FROM_READS}"
+            )
+        return
+    with pysam.FastaFile(str(fasta)) as reference:
+        _refuse_build_by_length(path, header, reference)
+        known = set(reference.references)
+        compared = 0
+        for fields in records:
+            name, pos, ref = ucsc_contig(fields[0]), _number(fields[1]), fields[3]
+            if name not in known or pos is None:
+                continue
+            bases, mismatch = _ref_mismatch(reference, name, pos, ref)
+            compared += bases
+            if mismatch is not None:
+                raise CallsRefused(
+                    f"{path}: not a GRCh38 file ({mismatch}); {_FROM_READS}"
+                )
+    if records and not compared:
+        raise CallsRefused(
+            f"{path}: none of its first {len(records)} records is on a GRCh38"
+            f" chromosome, so its build cannot be checked; {_FROM_READS}"
+        )
+
+
+def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
+    """Refuse (`CallsRefused`), in one line starting with `path`, a file a run cannot be
+    built from; return what was read of one it can. `fasta` is the lab's GRCh38 FASTA,
+    indexed. Only the header and the first `SAMPLE` records are read, as text, plain or
+    gzipped; nothing is written. With no `fasta` (a lab before its bootstrap) everything
+    that needs none is still refused, and None is returned for a file that passed it: its
+    build is then not proven.
+
+    In this order: no such file, or a directory or a pipe; a file that cannot be read;
+    not a VCF (a BCF is named); a line longer than `LINE`; no sample, or several; in a
+    file of one sample, a line that is no record; imputed genotypes
+    (`DS` or `GP` declared); a primary contig whose declared length is not the FASTA's
+    (GRCh37 and T2T-CHM13 named by chr1's); no record; a REF base that is not the FASTA's,
+    a record past its contig's end, or no record on a contig of the FASTA to compare; a
+    caller that is not DeepVariant by its header, or records that are not DeepVariant's
+    gVCF (a symbolic ALT other than `<*>`, a FORMAT field of the dialect not declared, a
+    block without `MIN_DP`, a variant record whose FILTER is `.`, which DeepVariant
+    never leaves empty); and no reference block at all, which is a VCF that lists only
+    variant sites."""
+    if not path.exists():
+        raise CallsRefused(f"{path}: no such file")
+    if not path.is_file():
+        what = "a directory, not a file" if path.is_dir() else "not a regular file"
+        raise CallsRefused(f"{path}: {what}")
+    try:
+        start = head(path)
+        if start.startswith(b"BCF"):
+            raise CallsRefused(
+                f"{path}: a BCF file; write it as VCF first (bcftools view -Oz)"
+            )
+        if not start.startswith(b"##fileformat=VCF"):
+            raise CallsRefused(f"{path}: not a VCF file")
+        header, records = _read(path)
+    except (PlatformRefused, *_DAMAGED) as e:
+        # The decoder's own words can quote bytes of the file: not shown.
+        raise CallsRefused(
+            f"{path}: a damaged or incomplete gzip file; copy or download it again"
+        ) from e
+    except OSError as e:
+        raise CallsRefused(f"{path}: cannot be read ({e.strerror})") from e
+
+    if not header.samples:
+        raise CallsRefused(
+            f"{path}: holds no sample; a run reads one person's genotypes"
+        )
+    if len(header.samples) > 1:
+        raise CallsRefused(
+            f"{path}: holds {len(header.samples)} samples; a run reads one person's"
+            " sample"
+        )
+    for field in ("DS", "GP"):
+        if field in header.formats:
+            raise CallsRefused(
+                f"{path}: imputed genotypes (FORMAT {field}), not sequencing calls"
+            )
+
+    _prove_build(path, header, records, fasta)
+    if not records:
+        raise CallsRefused(f"{path}: holds no record")
+
+    if header.version is None:
+        raise CallsRefused(f"{path}: called by {header.caller()}; {_FROM_DEEPVARIANT}")
+    blocks = 0
+    odd = next(
+        (
+            f"FORMAT {k} is not declared"
+            for k in ("GT", "GQ", "DP")
+            if k not in header.formats
+        ),
+        None,
+    )
+    for fields in records:
+        if odd is not None:
+            break
+        where = f"{_token(fields[0])}:{fields[1]}"
+        alts = fields[4].split(",")
+        keys = fields[8].split(":") if len(fields) > 8 else []
+        symbolic = next((a for a in alts if a.startswith("<") and a != _BLOCK), None)
+        if symbolic is not None:
+            odd = f"ALT {_token(symbolic)} at {where}"
+        elif alts == [_BLOCK]:
+            blocks += 1
+            if "MIN_DP" not in keys:
+                odd = f"a reference block without MIN_DP at {where}"
+        elif fields[6] == ".":
+            odd = f"a variant record without a FILTER at {where}"
+    if odd is not None:
+        raise CallsRefused(
+            f"{path}: its header says {CALLER} {header.version}, but its records are"
+            f" not written as {CALLER} writes a gVCF ({odd}); {_FROM_DEEPVARIANT}"
+        )
+    if not blocks:
+        raise CallsRefused(
+            f"{path}: lists only variant sites, so a site it does not list could be"
+            " reference or unread; pass the gVCF, or the BAM or CRAM as --reads"
+        )
+    if fasta is None:
+        return None
+    return Accepted(
+        path=path,
+        caller=CALLER,
+        version=header.version,
+        contigs="chr" if records[0][0].startswith("chr") else "plain",
+    )
+
+
+@dataclass(frozen=True)
+class Imported:
+    """An accepted gVCF as the run reads it: `gvcf` bgzipped and indexed, with `chr`
+    contig names and the run's sample name; `vcf`, its variant records without the unseen
+    allele, indexed; the share of the reference's autosome bases under a called genotype
+    at the reader's depth; how many records, being under another filter than the reader
+    knows, were written as no-calls; how many were left out for touching a base the
+    reference masks (`in_mask`); and whether one of those had a real base there
+    (`unmasked`: the file was called on a reference without the mask)."""
+
+    gvcf: Path
+    vcf: Path
+    autosome_covered: float
+    made_no_call: int
+    in_mask: int
+    unmasked: bool
+
+
+def _autosome_covered(gvcf: Path, fasta: Path, min_dp: int) -> float:
+    """The autosome bases of `gvcf` under a called genotype (a reference block whose
+    MIN_DP is at least `min_dp`, or a variant record), over the autosomes' length in
+    `fasta`'s index. One streamed pass: a whole genome's gVCF holds tens of millions of
+    blocks."""
+    require("bcftools")
+    total = 0
+    with Path(f"{fasta}.fai").open() as index:
+        for line in index:
+            name, length = line.split("\t")[:2]
+            if name in _AUTOSOMES:
+                total += int(length)
+    query = ["bcftools", "query", "-f", "%CHROM\t%POS\t%END\t[%GT\t%MIN_DP]\n"]
+    covered = 0
+    # What bcftools says can quote the file, and nothing shows it: it is kept nowhere.
+    with subprocess.Popen(
+        [*query, str(gvcf)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL,
+        text=True,
+    ) as tool:
+        assert tool.stdout is not None
+        for line in tool.stdout:
+            chrom, start, end, gt, depth = line.rstrip("\n").split("\t")
+            if chrom not in _AUTOSOMES or "." in gt:
+                continue
+            if depth != "." and int(depth) < min_dp:
+                continue
+            covered += int(end) - int(start) + 1
+        if tool.wait():
+            raise ToolFailed(tool.returncode, tool.args)
+    return covered / total if total else 0.0
+
+
+def _touches(mask: Iterable[Interval]) -> str:
+    """A record that touches a base of `mask` (0-based, half-open), as a bcftools
+    expression: one that starts there, or whose REF reaches there. A reference block's
+    REF is its first base, so a block is judged by where it starts."""
+    return " || ".join(
+        f'(CHROM="{chrom}" && POS<={end} && POS+strlen(REF)>{start + 1})'
+        for chrom, start, end in mask
+    )
+
+
+def _piped(first: list[str], second: list[str]) -> str:
+    """`first`'s output read by `second`, and what `second` writes; `ToolFailed` names
+    the command that failed. What either says is kept nowhere: it can quote the file."""
+    require(first[0])
+    null = subprocess.DEVNULL
+    with subprocess.Popen(
+        first, stdin=null, stdout=subprocess.PIPE, stderr=null
+    ) as head:
+        tail = subprocess.run(
+            second,
+            stdin=head.stdout,
+            stdout=subprocess.PIPE,
+            stderr=null,
+            text=True,
+            check=False,
+        )
+        assert head.stdout is not None
+        head.stdout.close()  # a `second` that stopped early ends `first` too
+    # `first` killed by the closed pipe (a negative status) is `second`'s failure.
+    if head.returncode > 0 or not tail.returncode and head.returncode:
+        raise ToolFailed(head.returncode, first)
+    if tail.returncode:
+        raise ToolFailed(tail.returncode, second)
+    return tail.stdout
+
+
+def import_calls(
+    accepted: Accepted,
+    fasta: Path,
+    out: Path,
+    *,
+    name: str,
+    min_dp: int,
+    mask: Sequence[Interval] | None = None,
+    threads: int = 2,
+) -> Imported:
+    """Write `accepted`'s gVCF into the folder `out` as `<name>.g.vcf.gz` and its variant
+    records as `<name>.vcf.gz`, both indexed, and measure the gVCF written
+    (`Imported`). The sample is renamed `name`; `1`-style contigs become `chr1`-style;
+    records on a contig `fasta` does not have are left out; a header without contig
+    lengths takes them from `fasta`'s index. Genotypes, qualities and depths are copied
+    as written, but for one rule: a record under another filter than PASS, RefCall and
+    NoCall holds no genotype a run may read, and is written as a no-call (GT `./.`,
+    FILTER `NoCall`). For a variant record that is any other filter (DeepVariant's
+    headers declare `LowQual`) and, past the records the gate read, none (`.`); for a
+    reference block, which is written with none, any other. The reader, which stops at
+    such a filter in a run from reads and never looks at a block's, then gives the
+    record's position, every base it spans and an allele that deletes it as unknown.
+    Those records are counted by bcftools on the same contigs under the same expression,
+    in a pass of its own, before they are rewritten. bcftools writes `PASS` on a block's
+    empty FILTER in the filter's pass; no step reads a block's.
+
+    `fasta` has N where GRCh38 falsely duplicates a region (`mask`, the committed
+    intervals when None), and a file called without that mask holds records there. A
+    record that touches a masked base (`_touches`) is left out before anything else and
+    counted: the lab reads no such base, and `bcftools norm`, which the reader and VEP's
+    input run against `fasta`, stops at each. A block that starts before the mask and
+    ends in it is kept whole; one that starts in it is left out whole, so the bases
+    after the mask that it covered have no record. One of them with a REF that is not N
+    shows the file was called without the mask.
+
+    Raises `ToolFailed` when a bcftools command fails, and `CallsRefused` when a variant
+    record written still has a REF `fasta` does not have: the check the later steps run
+    (`bcftools norm`), run here, so the file is refused in one line and at once."""
+    gvcf, vcf = out / f"{name}.g.vcf.gz", out / f"{name}.vcf.gz"
+    with Path(f"{fasta}.fai").open() as index:
+        known = [line.split("\t")[:2] for line in index]
+    contigs = {contig for contig, _ in known}
+    masked = _touches(
+        i for i in (load_mask() if mask is None else mask) if i[0] in contigs
+    )
+    with tempfile.TemporaryDirectory(prefix=".import-", dir=out) as scratch:
+        work = Path(scratch)
+        source = as_argument(accepted.path)
+        to_file = ["--no-version", "--threads", str(threads), "-Oz", "-o"]
+        if accepted.contigs == "plain":
+            names = work / "contigs.txt"
+            plain = {str(n): f"chr{n}" for n in range(1, 23)}
+            plain |= {"X": "chrX", "Y": "chrY", "MT": "chrM", "M": "chrM"}
+            names.write_text("".join(f"{old}\t{new}\n" for old, new in plain.items()))
+            renamed = work / "renamed.g.vcf.gz"
+            rename = ["bcftools", "annotate", "--rename-chrs", str(names)]
+            run_tool([*rename, *to_file, str(renamed), source])
+            source = str(renamed)
+        # Only the reference's contigs: a file aligned to a reference with decoys or
+        # alternate contigs holds records no step can place.
+        copied = work / "copied.g.vcf.gz"
+        whole = work / "contigs.tsv"  # a file: a contig's name may hold `:` or `,`
+        whole.write_text("".join(f"{c}\t1\t{length}\n" for c, length in known))
+        select = ["bcftools", "view", "--no-version", "-T", str(whole)]
+        in_mask, unmasked = 0, False
+        if masked:
+            # The REF alleles of the records in the mask, a block's one base each.
+            listed = ["bcftools", "query", "-i", masked, "-f", "%REF\n", source]
+            refs = run_tool(listed).splitlines()
+            in_mask = len(refs)
+            unmasked = any(not ref.upper().startswith("N") for ref in refs)
+            select += ["-e", masked]
+        # As text: a header that declares no contig cannot be written as BCF.
+        select += ["-Ov", source]
+        # Both read the records `select` keeps, so the count is of what is rewritten.
+        # One character a record: nothing of the person's is read into memory.
+        count = ["bcftools", "query", "-i", _FILTERED, "-f", "x\n", "-"]
+        made_no_call = len(_piped(select, count).splitlines())
+        kept = ["bcftools", "filter", "-e", _FILTERED, "-s", "NoCall", "-S", "."]
+        _piped(select, [*kept, *to_file, str(copied), "-"])
+        sample = work / "sample.txt"
+        sample.write_text(f"{name}\n")
+        header = ["bcftools", "reheader", "-s", str(sample), "--fai", f"{fasta}.fai"]
+        run_tool([*header, "-o", str(gvcf), str(copied)])
+    run_tool(["bcftools", "index", "-t", str(gvcf)])
+    variants = ["bcftools", "view", "--no-version", "--threads", str(threads), "-A"]
+    # The filter is judged before `-A` trims: a block is the record whose one ALT is `<*>`.
+    variants += ["-e", f'N_ALT=1 && ALT="{_BLOCK}"', "-Oz", "-o", str(vcf), str(gvcf)]
+    run_tool(variants)
+    run_tool(["bcftools", "index", "-t", str(vcf)])
+    try:
+        check = ["bcftools", "norm", "--no-version", "-f", str(fasta), "-c", "e"]
+        run_tool([*check, "-Ou", "-o", os.devnull, str(vcf)])
+    except ToolFailed as e:
+        for written in (gvcf, vcf):
+            written.unlink()
+            Path(f"{written}.tbi").unlink()
+        raise CallsRefused(
+            f"{accepted.path}: a REF base past its first records is not the"
+            " reference's, so not a GRCh38 file as its caller wrote it (lifted over, or"
+            f" edited); {_FROM_READS}"
+        ) from e
+    covered = _autosome_covered(gvcf, fasta, min_dp)
+    return Imported(gvcf, vcf, covered, made_no_call, in_mask, unmasked)
+
+
+def judge_whole_genome(
+    path: Path,
+    covered: float,
+    metrics: Mapping[str, float],
+    qc: QcThresholds,
+    *,
+    floor: float,
+    min_dp: int,
+) -> None:
+    """Refuse (`CallsRefused`) a file of calls that is not one whole germline genome:
+    one whose called bases cover less than `floor` of the autosomes (an exome, a panel, a
+    file with regions removed), or whose Ti/Tv or het/hom (`qc.vcf_stats`) falls outside
+    `qc`'s bounds. The gate's first records cannot show either."""
+    if covered < floor:
+        raise CallsRefused(
+            f"{path}: its calls cover {covered:.1%} of the autosomes at {min_dp} reads or"
+            f" more, and a whole genome's cover at least {floor:.0%}: an exome, a panel"
+            " or a filtered file, not one whole germline genome"
+        )
+    if failed := judge(dict(metrics), qc):
+        raise CallsRefused(
+            f"{path}: not one whole germline genome by its calls: {'; '.join(failed)}"
+        )
