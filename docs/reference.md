@@ -320,7 +320,8 @@ variants as Docker's memory holds (1 kB for each): three batches at 16 GB, for t
 for the research ones. Every batch must place you at the same ancestry similarity, or their
 results are refused. Which scores share a batch moves Z in the fourth decimal and can move a
 percentile by a fraction of a point (pgsc_calc adds rounded sums), so a score that moved by no more
-than 0.001 in Z and one percentile point is not listed as changed, even when its decile did. 27 more scores outside the chosen set (`[[research_score]]`
+than 0.001 in Z and one percentile point is not listed as changed, even when its decile did.
+27 more scores outside the chosen set (`[[research_score]]`
 in `src/genokeeper/resources/pgs/scores.toml`, each with `why`) run apart, in pgsc_calc runs of
 their own, so the chosen scores' cache stays as it was, and are stored as research: validity
 limited, topic research, never actionable, returned only to `--gene`, `--marker` or `--text`
