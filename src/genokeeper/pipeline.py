@@ -4548,8 +4548,11 @@ def run_genome(
                 threads=threads,
             )
         except ToolFailed as e:
+            # bcftools quotes the file in what it says, and the file's text is its
+            # author's: only the status is shown.
             raise RunRefused(
-                f"{foreign.path}: bcftools could not read it through: {_one_line(e)}"
+                f"{foreign.path}: bcftools could not read it through (exit status"
+                f" {e.returncode}); `bcftools view` on the file shows where"
             ) from e
         if sex is None:
             sex = sex_of_calls(
@@ -5647,7 +5650,6 @@ def run_genome(
             "kind": "calls",
             "vcf": {
                 **cast(dict[str, object], source_input["gvcf"]),
-                "sample": foreign.sample,
                 "caller": foreign.caller,
                 "version": foreign.version,
                 "contigs": foreign.contigs,

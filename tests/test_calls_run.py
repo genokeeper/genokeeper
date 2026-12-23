@@ -5,6 +5,7 @@ The gVCF is the mini lab's invented person as another DeepVariant wrote it; no p
 """
 
 import json
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -245,12 +246,13 @@ def test_the_run_records_the_file_it_was_built_from(
     assert "fastq1" not in inputs and "platform" not in inputs
     vcf = inputs["vcf"]
     assert (vcf["path"], vcf["size"]) == (str(gvcf), gvcf.stat().st_size)
-    assert (vcf["sample"], vcf["caller"], vcf["version"], vcf["contigs"]) == (
-        "NA00000",
+    assert (vcf["caller"], vcf["version"], vcf["contigs"]) == (
         "DeepVariant",
         "1.10.0",
         "chr",
     )
+    # The sample's name is the file author's text, and nothing reads it: not recorded.
+    assert "NA00000" not in json.dumps(inputs)
     assert len(vcf["sha256"]) == 64
     assert 0 < vcf["autosome_covered"] < 0.01
     assert inputs["calibration"] == {"present": False, "reason": NEEDS_READS}
@@ -461,3 +463,29 @@ def test_with_the_typing_table_what_calls_give_is_typed_and_what_reads_give_is_n
     assert {"bloodgroups", "admixture"} <= set(inputs["steps"])
     assert genome.typing.runs["rbceq2"] == 1
     assert rows["ancestry:admixture"]["kind"] == "finding"
+
+
+def test_a_file_bcftools_cannot_read_through_is_refused_without_its_text(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The gate reads the first records; a record out of order after them stops the
+    import. bcftools quotes the file in what it says, so only its status is shown."""
+    monkeypatch.setattr(calls, "SAMPLE", len(genome.deepvariant.records))
+    gvcf = _gvcf(genome, tmp_path / "in")
+    with gvcf.open("a") as f:
+        f.write(
+            "chr1\t5\t.\tA\t<*>\t0\t.\tEND=6\tGT:GQ:MIN_DP:PL\t0/0:50:17:0,51,509\n"
+        )
+
+    with pytest.raises(RunRefused) as refused:
+        _run_calls(genome, gvcf)
+
+    assert re.fullmatch(
+        re.escape(f"{gvcf}: bcftools could not read it through (exit status ")
+        + r"\d+"
+        + re.escape("); `bcftools view` on the file shows where"),
+        str(refused.value),
+    )
+    assert not genome.store.exists()
