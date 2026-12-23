@@ -10,8 +10,13 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   `build-fine-panel` could not fetch UCSC's chain file and `check-updates` recorded both ClinGen
   sources as failed for about two months; a certificate that is still refused is one line
   naming the host. On macOS `SSL_CERT_FILE` no longer changes which roots Python's downloads trust.
+- The bootstrap and `genokeeper refresh` no longer file a download that was cut short. With curl
+  8.14.1, which macOS 27.3 ships, a cut transfer counted as complete, and the plain-text files of
+  ClinGen, GenCC and ClinVar's citations have no checksum that would show it. Cut transfers and
+  refused connections are now retried (BR-088, which says how to replace a file that may be short).
 - The daily update check on a Mac sends one notification naming a source it could not check on
   three days in a row, then is silent about it until it has worked and broken again (BR-082).
+  Above five such sources it gives their number instead of their names.
 - `genokeeper run --reads FILE` takes a BAM or CRAM that holds every read of a DNBSEQ-T7 run:
   the reads are written back as a FASTQ pair, once, and aligned, called and graded as a pair
   is, so the calibration tables apply. A CRAM needs `--reference`, the FASTA it was compressed

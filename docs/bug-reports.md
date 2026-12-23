@@ -66,7 +66,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (35)
+## Fixed (36)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -105,6 +105,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-079](bugs/BR-079.md) | Commit c034e25's message says batches change no result; rounding moves some | `feature/pgsc-batches-e30b30` |
 | [BR-081](bugs/BR-081.md) | build-fine-panel and check-updates cannot verify two hosts' certificates with Python's own root file on a Mac | `fix/fine-panel-chain-download` |
 | [BR-082](bugs/BR-082.md) | check-updates never announces a source it could not check for many days in a row | `fix/announce-failing-source` |
+| [BR-088](bugs/BR-088.md) | A download cut short was filed as complete: with --retry alone, curl 8.14 ends with 0 after a failure it does not retry | `fix/cut-download` |
 
 ## Void identifiers (0)
 

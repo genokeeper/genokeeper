@@ -12,13 +12,16 @@ import json
 import os
 import re
 import shutil
+import socket
 import stat
 import subprocess
 import tarfile
+import threading
 import warnings
 import zipfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pysam
@@ -1401,7 +1404,77 @@ def test_every_download_is_bounded() -> None:
         if "curl " in line and not line.lstrip().startswith("#")
     ]
     assert len(calls) == 1
-    assert {"--connect-timeout", "--speed-limit", "--speed-time"} <= set(calls[0])
+    bounds = {"--connect-timeout", "--speed-limit", "--speed-time"}
+    assert bounds | {"--retry-all-errors"} <= set(calls[0])
+
+
+class _Cutting(BaseHTTPRequestHandler):
+    """Answers with 1,000 bytes announced and closes after 400, the first `cuts` times."""
+
+    cuts = 0
+
+    def do_GET(self) -> None:
+        cls = type(self)
+        start = int(self.headers.get("Range", "bytes=0-")[6:].split("-")[0])
+        self.send_response(206 if start else 200)
+        self.send_header("Content-Length", str(1000 - start))
+        if start:
+            self.send_header("Content-Range", f"bytes {start}-999/1000")
+        self.end_headers()
+        self.wfile.write(b"x" * (1000 - start if cls.cuts < 1 else 400))
+        self.wfile.flush()
+        cls.cuts -= 1
+        self.connection.shutdown(socket.SHUT_RDWR)
+
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+
+@pytest.fixture
+def real_curl(lab: dict[str, str], tmp_path: Path) -> dict[str, str]:
+    """`lab` with this machine's own curl, one retry after a second: what is tested is
+    what the real tool does with the script's options."""
+    found = shutil.which("curl")
+    assert found is not None
+    bin_dir = tmp_path / "real-curl"
+    _executable(
+        bin_dir / "curl",
+        f'#!/bin/sh\nexec "{found}" "$@" --retry 1 --retry-delay 1 --noproxy "*"\n',
+    )
+    return {**lab, "PATH": f"{bin_dir}:{lab['PATH']}"}
+
+
+@pytest.mark.parametrize(
+    ("cuts", "code", "size"), [(1, 0, 1000), (9, 18, None)], ids=["once", "every time"]
+)
+def test_a_cut_transfer_is_retried_and_never_filed_short(
+    real_curl: dict[str, str], tmp_path: Path, cuts: int, code: int, size: int | None
+) -> None:
+    """curl 8.14.1, macOS 27.3's own, ends with 0 after a failure `--retry` alone does not
+    retry, a cut transfer among them: 400 of 1,000 bytes were filed as the whole file."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Cutting)
+    _Cutting.cuts = cuts
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    out = tmp_path / "file"
+    try:
+        done = _run(
+            real_curl, f'fetch "http://127.0.0.1:{server.server_address[1]}/f" "{out}"'
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert done.returncode == code, done.stderr
+    assert (out.stat().st_size if out.exists() else None) == size
+
+
+def test_a_refused_connection_fails_the_download(
+    real_curl: dict[str, str], tmp_path: Path
+) -> None:
+    with socket.socket() as free:  # a port nothing listens on once it is closed
+        free.bind(("127.0.0.1", 0))
+        url = f"http://127.0.0.1:{free.getsockname()[1]}/f"
+    done = _run(real_curl, f'download -o "{tmp_path / "file"}" "{url}"')
+    assert done.returncode == 7, done.stderr
 
 
 def test_cpic_rows_unchanged_since_an_earlier_day_are_not_filed_again(
