@@ -538,7 +538,7 @@ def simulate(
             )
         for c in range(0, len(mixes), CHUNK):
             chunk = mixes[c : c + CHUNK]
-            samples: dict[str, fine_admixture.Dosages] = {}
+            samples: dict[str, Sequence[int | None]] = {}
             for name, _, genome in chunk:
                 samples |= fine_admixture.bootstrap_samples(name, genome, bim)
             fine_admixture.write_bed(work / f"mix-{kind}-{c}" / "s.bed", bim, samples)

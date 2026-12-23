@@ -209,6 +209,25 @@ def read_dosages(
     return found
 
 
+class _Masked(Sequence[int | None]):
+    """`dosages` with the sites whose `shown` byte is 0 read as missing: one byte a site
+    instead of a list of 8-byte cells, so a thousand copies of one genome stay small."""
+
+    def __init__(self, dosages: Sequence[int | None], shown: bytes) -> None:
+        self._dosages, self._shown = dosages, shown
+
+    def __len__(self) -> int:
+        return len(self._shown)
+
+    def __getitem__(self, i: int) -> int | None:  # pyright: ignore[reportIncompatibleMethodOverride]
+        return self._dosages[i] if self._shown[i] else None
+
+    def __iter__(self):
+        return (
+            d if s else None for d, s in zip(self._dosages, self._shown, strict=True)
+        )
+
+
 def write_bed(
     path: Path, bim: Path, samples: Mapping[str, Sequence[int | None]]
 ) -> Path:
@@ -238,16 +257,15 @@ def write_bed(
 
 def bootstrap_samples(
     name: str, dosages: Sequence[int | None], bim: Path, n: int = BOOTSTRAPS
-) -> dict[str, Dosages]:
+) -> dict[str, Sequence[int | None]]:
     """`name` itself and `n` copies of it with the sites outside a random half of the
     blocks set missing (the seed of `closest.block_subsets`)."""
     ids = [line.split()[1] for line in bim.read_text().splitlines()]
-    out: dict[str, Dosages] = {name: list(dosages)}
+    own = list(dosages)
+    out: dict[str, Sequence[int | None]] = {name: own}
     for k, keep in enumerate(closest.block_subsets(bim, n)):
         kept = set(keep)
-        out[f"{name}.b{k}"] = [
-            d if ids[i] in kept else None for i, d in enumerate(dosages)
-        ]
+        out[f"{name}.b{k}"] = _Masked(own, bytes(v in kept for v in ids))
     return out
 
 
