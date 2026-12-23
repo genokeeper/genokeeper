@@ -33,7 +33,11 @@ PINS = (
         _GEO + f"{STEM}.map.gz",
         "e537f65f22fad5889b2e3e7d523ac2b15c3d2e678711d7c799ff228f7abd693d",
     ),
-    panel_fine.Pinned(f"{STEM}.ped.gz", _GEO + f"{STEM}.ped.gz", "7af77067fddb07814ac8eff457ccb4b35aeeae50ea7aef4dbccd022ad9392324"),
+    panel_fine.Pinned(
+        f"{STEM}.ped.gz",
+        _GEO + f"{STEM}.ped.gz",
+        "7af77067fddb07814ac8eff457ccb4b35aeeae50ea7aef4dbccd022ad9392324",
+    ),
     panel_fine.Pinned(
         CHAIN_NAME,
         "https://hgdownload.soe.ucsc.edu/goldenPath/hg18/liftOver/" + CHAIN_NAME,
