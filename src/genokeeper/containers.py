@@ -503,9 +503,8 @@ def check_appends(folder: Path) -> None:
     if any(data != source * APPEND_COPIES for data in written):
         raise DockerUnavailable(
             "Docker damages files its containers append to in a shared folder, so results"
-            " would be wrong without an error: try another virtual machine engine in Docker"
-            " Desktop (Settings, General, Virtual Machine Options), or another version of"
-            " it, and rerun"
+            " would be wrong without an error: in Docker Desktop (Settings, General, Virtual"
+            " Machine Options) change Docker VMM to Apple Virtualization framework, and rerun"
         )
     _appends_checked = True
 
