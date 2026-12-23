@@ -26,8 +26,9 @@ import hashlib
 import json
 import os
 import re
+import ssl
 import tempfile
-import urllib.request
+import urllib.parse
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -37,6 +38,7 @@ from typing import IO, Any
 import pysam
 from pyliftover import LiftOver
 
+from genokeeper import net
 from genokeeper.containers import PLATFORMS, run_container
 from genokeeper.typing_files import LABEL, PRUNE
 
@@ -106,7 +108,19 @@ Opener = Callable[[str], IO[bytes]]
 
 
 def open_url(url: str) -> IO[bytes]:
-    return urllib.request.urlopen(url, timeout=60)
+    return net.urlopen(url, timeout=60)
+
+
+def _refused(url: str, error: OSError) -> str:
+    """One line for a failed download: the host and what to do, never a bypass."""
+    host = urllib.parse.urlsplit(url).hostname or url
+    why = getattr(error, "reason", error)
+    if isinstance(why, ssl.SSLCertVerificationError):
+        return (
+            f"cannot download from {host}: the operating system does not trust its"
+            " certificate; nothing was downloaded (verification is never turned off)"
+        )
+    return f"cannot download from {host}: {why}; check the network and run the command again"
 
 
 def fetch(lab_source: Path, *, opener: Opener = open_url) -> dict[str, Path]:
@@ -120,9 +134,12 @@ def fetch(lab_source: Path, *, opener: Opener = open_url) -> dict[str, Path]:
         if not path.is_file() or _sha256(path) != pin.sha256:
             part = path.with_name(path.name + ".part")
             try:
-                with opener(pin.url) as response, part.open("wb") as out:
-                    while chunk := response.read(_CHUNK):
-                        out.write(chunk)
+                try:
+                    with opener(pin.url) as response, part.open("wb") as out:
+                        while chunk := response.read(_CHUNK):
+                            out.write(chunk)
+                except OSError as e:
+                    raise ValueError(_refused(pin.url, e)) from e
                 if _sha256(part) != pin.sha256:
                     raise ValueError(f"{pin.url}: its sha256 is not the pinned one")
                 os.replace(part, path)

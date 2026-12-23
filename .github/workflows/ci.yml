@@ -1,7 +1,7 @@
 # The package's checks, on GitHub-hosted ubuntu-24.04: type check, lint, format check and tests.
 # The tests run the tools the bootstrap installs, at the versions a user's Mac has: its own
 # Linux steps install them here (bcftools, samtools, htslib, seqtk, bwa, mosdepth, Java and
-# rtg-tools), and WhatsHap's pinned image is pulled. The genome-data guard runs apart, on every change, in guard.yml.
+# rtg-tools), and the WhatsHap and plink2 pinned images are pulled. The genome-data guard runs apart, on every change, in guard.yml.
 #
 # A change to text files alone runs nothing here (`paths-ignore`); a comment edited inside a
 # `.py` file still runs everything, which path filters cannot tell apart. Require only checks
@@ -89,6 +89,14 @@ jobs:
         run: |
           read -r platform image < <(uv run python -c \
             'from genokeeper.containers import IMAGES, PLATFORMS; print(PLATFORMS["whatshap"], IMAGES["whatshap"])')
+          docker pull -q --platform "$platform" "$image"
+      # The closest-groups tests (tests/test_closest_plink2.py) run plink2 for real on a tiny
+      # invented reference; without the image they skip, and the ids, contig names and allele
+      # order they guard go untested.
+      - name: Pull plink2's image
+        run: |
+          read -r platform image < <(uv run python -c \
+            'from genokeeper.containers import IMAGES, PLATFORMS; print(PLATFORMS["pgsc_plink2"], IMAGES["pgsc_plink2"])')
           docker pull -q --platform "$platform" "$image"
       - name: Type check
         run: uv run basedpyright

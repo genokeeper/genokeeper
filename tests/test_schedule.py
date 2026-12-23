@@ -361,6 +361,15 @@ def test_notify_shows_the_notifiers_own_reason(
     assert capsys.readouterr().err == reason.decode()
 
 
+def test_notify_says_in_one_line_that_the_notifier_is_gone(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    gone = tmp_path / "terminal-notifier"
+    assert schedule.notify("text", terminal_notifier=gone) == schedule.NO_NOTIFIER
+    said = capsys.readouterr().err
+    assert str(gone) in said and "No such file" in said and said.count("\n") == 1
+
+
 def test_notify_finds_terminal_notifier_in_the_agents_environment() -> None:
     run = Run()
     schedule.notify(

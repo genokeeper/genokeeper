@@ -5,6 +5,13 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+- Downloads from Python verify certificates against the operating system's trust store
+  (`truststore`, MIT). Python's own root file on a Mac lacks two newer roots, so
+  `build-fine-panel` could not fetch UCSC's chain file and `check-updates` recorded both ClinGen
+  sources as failed for about two months; a certificate that is still refused is one line
+  naming the host. On macOS `SSL_CERT_FILE` no longer changes which roots Python's downloads trust.
+- The daily update check on a Mac sends one notification naming a source it could not check on
+  three days in a row, then is silent about it until it has worked and broken again (BR-082).
 - `genokeeper run --reads FILE` takes a BAM or CRAM that holds every read of a DNBSEQ-T7 run:
   the reads are written back as a FASTQ pair, once, and aligned, called and graded as a pair
   is, so the calibration tables apply. A CRAM needs `--reference`, the FASTA it was compressed
@@ -16,21 +23,42 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - `genokeeper run` given a BAM, a CRAM or a VCF as FASTQ, as either file of the pair, says in
   one line which format it is instead of ending in a traceback, and a gzip file cut short or
   corrupted is refused as damaged.
-- `genokeeper build-fine-panel` builds the reference for fine-scale genetic similarity (first
-  step; no statement uses it yet): it downloads AADR's Human Origins modern samples (v62, CC0,
+- `genokeeper build-fine-panel` builds the reference for fine-scale genetic similarity: it
+  downloads AADR's Human Origins modern samples (v62, CC0,
   653 MB, each file pinned by sha256) and the UCSC hg19 to hg38 chain, lifts the sites to
   GRCh38 with pyliftover, drops palindromic sites and sites the FASTA does not support, and
   writes a pruned PLINK reference under `ancestry-fine/` in the lab with a manifest of what
   was dropped and why. The GIAB trio and every individual KING finds related to it are kept
   out, and the build fails if one remains.
+- A new statement, `ancestry:closest`, names the reference groups nearest to your genome in the
+  fine-scale reference (AADR Human Origins), as genetic similarity to reference samples. A
+  group is called clearly closest only by a margin measured on every held-out reference
+  individual, whatever its group, and judged on folds that did not choose it
+  (`genokeeper calibrate --only ancestry_fine`); when the nearest centre belongs to a group with
+  too few samples to name, the statement says so instead of ranking; a group with too few samples
+  is not named unless a leave-one-out check passed; without the reference, the table, or enough
+  genotyped sites the statement is unassessed with the reason. `ancestry_fine` is optional: a lab
+  without the reference keeps the same default `genokeeper calibrate` and refresh plan as
+  before. Every ancestry finding now ends with the sentence that it describes similarity to
+  reference samples only. The dashboard and the `genome-ask` skill
+  show it.
 - The platform gate's refusals say what the reads are: Illumina read names (a UMI field
   included), names in neither DNBSEQ's shape nor Illumina's, or a file that mixes kinds. An
   Illumina read whose instrument ID starts with E no longer reads as "flowcell prefix E".
 - Linux x86_64: the bootstrap installs pinned host tools into the lab without root, every image has
   a native linux/amd64 build, containers write files as the calling user, and `genokeeper
   schedule` sets up a systemd user timer. Not ready for a genome there yet: the
-  polygenic scores' pipeline is still set up for arm64, and its failure stops `genokeeper run`
-  before it writes results. The whole bootstrap has not been run there.
+  polygenic scores' pipeline now follows the host's platform but has not been run there, and a
+  failure of it stops `genokeeper run` before it writes results. The whole bootstrap has not been
+  run there.
+- The polygenic scores run in batches of scoring files that fit Docker's memory. On public HG002
+  genotypes all 45 chosen scores ran with Docker at 16 GB; one run of them all had peaked at
+  34.6 GB on another genome. Which scores share a batch moves results by rounding alone: against a
+  single run, 25 scores of HG002 and of the panel's 3,330 people differed by at most 0.00014 in Z
+  and 0.24 points in the percentile, and HG002's own percentiles not at all. `genokeeper changes`
+  and the Changes tab no longer list a score that moved by 0.001 in Z and one percentile point or
+  less. The other steps have not been measured with less than 36 GB, so the requirement stays for
+  now.
 - The calibration downloader follows redirects, over HTTPS only: CNGB began to answer
   every request with one, which stopped HG004's download.
 - On a Mac, `genokeeper` refuses to start its containers when Docker damages files they append

@@ -129,6 +129,10 @@ SLICE3F_FINDING_CONTRACT = {
     *("claim.population", "claim.low_confidence", "claim.probabilities"),
     *("claim.proportions", "claim.neanderthal_bp", "claim.denisovan_bp"),
     *("claim.share", "claim.genome_bp"),
+    *("claim.closest", "claim.clearly_closest", "claim.no_close_group"),
+    "claim.nearer_unnamed_group",
+    *("claim.repeat_spread", "claim.genotyped", "claim.reference_sites"),
+    *(f"claim.closest.{key}" for key in ("group", "n", "distance", "spread")),
 }
 CONTRACT |= PGX_CONTRACT | PHARMGKB_CONTRACT | PRS_CONTRACT
 CONTRACT |= HAPLOGROUP_CONTRACT | GWAS_CONTRACT | PREDICTED_CONTRACT | STAGE3_CONTRACT

@@ -2,6 +2,7 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -105,8 +106,8 @@ def test_container_always_offline_and_pinned(docker: Path, tmp_path: Path) -> No
 
 
 def _append_docker(monkeypatch: pytest.MonkeyPatch, *, lose: int) -> list[list[str]]:
-    """Stands in for `run_tool`: the check's container writes its files on the mount, the
-    last one `lose` bytes short; returns the commands run."""
+    """Stands in for `run_tool`: the check's script runs here on the mounted folder, then the
+    last file loses its last `lose` bytes; returns the commands run."""
     commands: list[list[str]] = []
 
     def run(args: list[str]) -> str:
@@ -114,10 +115,11 @@ def _append_docker(monkeypatch: pytest.MonkeyPatch, *, lose: int) -> list[list[s
         if "--entrypoint" in args:
             mount = args[args.index("--mount") + 1]
             folder = Path(mount.split("source=")[1].split(",")[0])
-            data = (folder / "source").read_bytes() * containers.APPEND_COPIES
-            for n in range(1, containers.APPEND_FILES + 1):
-                short = lose if n == containers.APPEND_FILES else 0
-                (folder / str(n)).write_bytes(data[: len(data) - short])
+            script = args[-1].replace("/check", str(folder))
+            subprocess.run(["/bin/sh", "-c", script], check=True)
+            last = folder / str(containers.APPEND_FILES)
+            data = last.read_bytes()
+            last.write_bytes(data[: len(data) - lose])
         return ""
 
     monkeypatch.setattr(containers, "run_tool", run)
@@ -171,6 +173,69 @@ def test_appends_are_checked_once_on_the_first_writable_mount(
     ]
     # Its own native image: an emulated one, as this step's is, did not show the fault.
     assert IMAGES["pgsc_zstd"] in check
+
+
+def test_the_append_check_opens_its_files_again_for_every_append(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The fault follows a file's last close: on one Mac that has it, a file held open while
+    it was appended to came out whole, and one opened again for each line did not (BR-055)."""
+    commands = _append_docker(monkeypatch, lose=0)
+    monkeypatch.setattr(containers, "LINUX", False)
+    containers.check_appends(tmp_path)
+    ((*_, script),) = commands
+    assert script.endswith(">> /check/$f || exit 3; done; done")
+
+
+def _failing_check(monkeypatch: pytest.MonkeyPatch, code: int, said: str) -> None:
+    """The check's container ends with `code`, having said `said`."""
+
+    def run(args: list[str]) -> str:
+        raise ToolFailed(code, args, "", said + "\n")
+
+    monkeypatch.setattr(containers, "run_tool", run)
+    monkeypatch.setattr(containers, "_appends_checked", False)
+    monkeypatch.setattr(containers, "LINUX", False)
+
+
+@pytest.mark.parametrize(
+    "error", ["No space left on device", "Resource temporarily unavailable"]
+)
+def test_an_append_that_fails_is_refused_with_its_own_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: str
+) -> None:
+    """A full disk and Docker VMM both make an append fail: the message quotes the error and
+    names what to look at, and claims no damage, for no file was compared."""
+    said = f"/bin/sh: 1: cannot create /check/7: {error}"
+    _failing_check(monkeypatch, 3, said)
+    for _ in range(2):  # not remembered as a pass
+        with pytest.raises(DockerUnavailable) as refused:
+            containers.check_appends(tmp_path)
+        message = str(refused.value)
+        assert said in message
+        assert "damages" not in message
+        assert message.index(f"free space in {tmp_path}") < message.index("Docker VMM")
+        assert len(message.splitlines()) == 1
+
+
+def test_a_check_that_did_not_run_is_no_failed_append(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`docker run` ends with 1 when it cannot reach Docker."""
+    _failing_check(monkeypatch, 1, "failed to connect to the docker API")
+    with pytest.raises(ToolFailed):
+        containers.check_appends(tmp_path)
+
+
+def test_the_append_checks_script_ends_with_3_when_a_write_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = _append_docker(monkeypatch, lose=0)
+    monkeypatch.setattr(containers, "LINUX", False)
+    containers.check_appends(tmp_path)
+    (tmp_path / "2").mkdir()  # a file no append can open
+    script = commands[0][-1].replace("/check", str(tmp_path))
+    assert subprocess.run(["/bin/sh", "-c", script], check=False).returncode == 3
 
 
 def test_native_linux_has_no_shared_folder_to_check(

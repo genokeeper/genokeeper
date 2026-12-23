@@ -188,7 +188,7 @@ def test_run_hmmix_one_container(
 def _statements(tmp_path: Path, source: AncestrySource) -> dict[str, dict[str, object]]:
     collected = source.collect(run_context(tmp_path))
     assert collected.tool == ANCESTRY_TOOL == "ancestry"
-    assert collected.input_rows == len(collected.rows) == 3
+    assert collected.input_rows == len(collected.rows) == 4
     out: dict[str, dict[str, object]] = {}
     for row in collected.rows:
         s = row.statement
@@ -203,6 +203,7 @@ def _statements(tmp_path: Path, source: AncestrySource) -> dict[str, dict[str, o
         "ancestry:similarity",
         "ancestry:admixture",
         "ancestry:neanderthal",
+        "ancestry:closest",
     }
     return out
 

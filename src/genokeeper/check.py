@@ -30,7 +30,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
-from genokeeper import refresh_log
+from genokeeper import net, refresh_log
 from genokeeper.config import load_paths
 from genokeeper.evidence.clingen import DOSAGE_FILE, FILE_NAME
 from genokeeper.evidence.gencc import GENCC_FILE
@@ -63,6 +63,9 @@ REFRESH_DAYS = (
     30  # a refreshed source's newer release is news once the refresh is this old
 )
 USER_AGENT = "genokeeper-check-updates (version probes only)"
+
+FAILING_DAYS = 3  # a source unread on this many days of checks in a row is announced
+FAILING_LISTED = 5  # by name when at most this many are; more are counted
 
 type Http = Callable[[str], tuple[bytes, Mapping[str, str]]]
 type Kind = Literal["refreshed", "pinned", "cspec"]
@@ -535,6 +538,7 @@ LABELS: dict[str, str] = {
     "yleaf": "Yleaf",
     "pgs_catalog": "PGS Catalog",
     "gnomad": "gnomAD",
+    "cspec": "ClinGen CSpec",
 }
 # The Russian names that differ from `LABELS`.
 _LABELS_RU: dict[str, str] = {
@@ -542,7 +546,8 @@ _LABELS_RU: dict[str, str] = {
     "clingen_dosage": "ClinGen (дозовая чувствительность)",
     "clinvar_citations": "ClinVar (статьи)",
 }
-# A notice's sentences: a heading per kind of source, then when the last refresh was.
+# A notice's sentences: a heading per kind of source, when the last refresh was, and which
+# sources could not be read.
 _NOTICE: dict[Language, dict[str, str]] = {
     "en": {
         "refreshed": "New source releases",
@@ -550,6 +555,8 @@ _NOTICE: dict[Language, dict[str, str]] = {
         "cspec": "ClinGen CSpec specifications changed",
         "never": "No refresh has run yet: genokeeper refresh.",
         "last": "The last refresh was {days} ago: genokeeper refresh.",
+        "failing": "Could not be checked for {days} days or more",
+        "many": "{count} of {all} sources",
     },
     "ru": {
         "refreshed": "Новые версии источников",
@@ -557,6 +564,8 @@ _NOTICE: dict[Language, dict[str, str]] = {
         "cspec": "Изменились спецификации ClinGen CSpec",
         "never": "Обновление ещё не запускалось: genokeeper refresh.",
         "last": "Последнее обновление было {days} назад: genokeeper refresh.",
+        "failing": "Не удалось проверить {days} дня или дольше",
+        "many": "источники, {count} из {all}",
     },
 }
 # Recorded, never news: MedlinePlus is rebuilt daily and is no grading input; the PGS
@@ -573,7 +582,7 @@ def head(url: str) -> Mapping[str, str]:
     request = urllib.request.Request(
         url, headers={"User-Agent": USER_AGENT}, method="HEAD"
     )
-    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+    with net.urlopen(request, timeout=TIMEOUT) as response:
         return {k.lower(): v for k, v in response.headers.items()}
 
 
@@ -588,7 +597,7 @@ def http(url: str) -> tuple[bytes, Mapping[str, str]]:
     if not whole:
         asked["Range"] = f"bytes=0-{MAX_BODY - 1}"
     request = urllib.request.Request(url, headers=asked)
-    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+    with net.urlopen(request, timeout=TIMEOUT) as response:
         body = response.read(WHOLE_MAX if whole else MAX_BODY)
         return body, {k.lower(): v for k, v in response.headers.items()}
 
@@ -676,6 +685,11 @@ def read_state(lab: Path) -> dict[str, Any] | None:
         assert isinstance(state["sources"], list) and isinstance(
             state["notified"], dict
         )
+        failing = state.get("failing", {})
+        assert isinstance(failing, dict)
+        for count in failing.values():
+            assert isinstance(count["days"], int) and "last" in count
+            assert "announced" in count
     except OSError, ValueError, KeyError, TypeError, AssertionError:
         return None
     return state  # pyright: ignore[reportUnknownVariableType]
@@ -700,15 +714,35 @@ def _one_check(lab: Path) -> Iterator[None]:
         yield
 
 
+def _failing(
+    found: list[Found], before: Mapping[str, Any], now: datetime
+) -> dict[str, dict[str, Any]]:
+    """The sources that could not be read, each with the `days` of checks in a row on which
+    it was not (this machine's days: a second check on one day adds none, and a day without
+    a check neither adds nor resets), the `last` of them, and whether it was `announced`. A
+    source that answered but has no version in the lab, or whose HEAD gives nothing to
+    compare (`NOT_DAILY`), is not here."""
+    today = now.astimezone().date().isoformat()
+    failing: dict[str, dict[str, Any]] = {}
+    for f in found:
+        if f.upstream is not None or f.error == NOT_DAILY:
+            continue
+        was = before.get(f.name, {"days": 0, "last": "", "announced": False})
+        days = was["days"] + (was["last"] != today)
+        failing[f.name] = {**was, "days": days, "last": today}
+    return failing
+
+
 def check(lab: Path, fetch: Http, now: datetime) -> dict[str, Any]:
     """Probe every source, write `<lab>/refresh/check.json` and return it:
-    `{"ran_at", "notified", "sources": [Found as a dict]}`. `notified` is kept from the
-    last check."""
+    `{"ran_at", "notified", "failing", "sources": [Found as a dict]}`. `notified` is kept
+    from the last check, and `failing` (`_failing`) counted on from it."""
     previous = read_state(lab)
     found = [f for probe in PROBES for f in probe_one(probe, fetch, lab)]
     state: dict[str, Any] = {
         "ran_at": now.isoformat(),
         "notified": previous["notified"] if previous else {},
+        "failing": _failing(found, (previous or {}).get("failing", {}), now),
         "sources": [asdict(f) for f in found],
     }
     _write_state(lab, state)
@@ -767,6 +801,16 @@ def pending(
     }
 
 
+def _unread(state: Mapping[str, Any]) -> dict[str, bool]:
+    """The sources unread on `FAILING_DAYS` days of checks in a row, by name, each with
+    whether it was announced. One specification of CSpec's is no source of its own."""
+    return {
+        name: count["announced"]
+        for name, count in sorted(state.get("failing", {}).items())
+        if name in LABELS and count["days"] >= FAILING_DAYS
+    }
+
+
 def notice(
     state: Mapping[str, Any],
     last_refresh: datetime | None,
@@ -774,12 +818,15 @@ def notice(
     *,
     lang: Language = "en",
 ) -> str | None:
-    """The text in `lang` announcing what is newer, or None when there is nothing to say or
-    this very set was already announced (`state["notified"]`). Source names, versions and
-    days only: never a gene or a variant."""
+    """The text in `lang` announcing what is newer, unless this very set was already
+    announced (`state["notified"]`), and the sources that stay unread (`_unread`) once one
+    of them was not announced: the new ones by name, or above `FAILING_LISTED` how many of
+    all sources stay unread; None when there is neither. Source names, versions and days
+    only: never a gene or a variant."""
     found = pending(state, last_refresh, now)
-    if not found or found.items() <= state["notified"].items():
-        return None
+    if found.items() <= state["notified"].items():
+        found = {}
+    unread = _unread(state)
     kind = {s["name"]: s["kind"] for s in state["sources"]}
     text = _NOTICE[lang]
     labels = {**LABELS, **_LABELS_RU} if lang == "ru" else LABELS
@@ -789,19 +836,29 @@ def notice(
         if names:
             listed = ", ".join(f"{labels.get(n, n)} {found[n]}" for n in names)
             parts.append(f"{text[wanted]}: {listed}.")
-    if last_refresh is None:
+    if found and last_refresh is None:
         parts.append(text["never"])
-    else:
+    elif found and last_refresh is not None:
         days = (now - last_refresh).days
         unit = "дн." if lang == "ru" else "day" if days == 1 else "days"
         parts.append(text["last"].format(days=f"{days} {unit}"))
-    return " ".join(parts)
+    if new := [labels[n] for n, announced in unread.items() if not announced]:
+        listed = (
+            ", ".join(new)
+            if len(new) <= FAILING_LISTED
+            else text["many"].format(count=len(unread), all=len(PROBES))
+        )
+        parts.append(f"{text['failing'].format(days=FAILING_DAYS)}: {listed}.")
+    return " ".join(parts) or None
 
 
 def mark_notified(lab: Path, state: dict[str, Any], names: Mapping[str, str]) -> None:
-    """Record that `names` was announced, so the same set is not announced again. Earlier
+    """Record that `names` was announced, so the same set is not announced again, and so
+    were the sources that stay unread (`_unread`), until they read again. Earlier
     announcements stay: a probe that failed today leaves its version out of `names`."""
     state["notified"] = {**state["notified"], **names}
+    for name in _unread(state):
+        state["failing"][name]["announced"] = True
     _write_state(lab, state)
 
 
@@ -870,6 +927,7 @@ def register(subparsers: Subparsers) -> None:
     c.add_argument(
         "--notify",
         action="store_true",
-        help="send a macOS notification when there is news (once per set of versions)",
+        help="send a macOS notification when there is news (once per set of versions) or a"
+        " source could not be checked for three days (once until it works again)",
     )
     c.set_defaults(handler=_command)

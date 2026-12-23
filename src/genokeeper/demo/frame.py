@@ -45,7 +45,7 @@ class Measured:
 
     measures: str
     samples: str
-    for_hg002: Literal["related sample", "same sample"]
+    for_hg002: Literal["related sample", "same sample", "not HG002"]
     truth: str
     does: str
 
@@ -122,5 +122,13 @@ TABLE_SAMPLES: dict[str, Measured] = {
         "GIAB truths; the trio's inheritance",
         "Withholds what no library could measure; the rest carry the test that confirms"
         " them.",
+    ),
+    "ancestry_fine": Measured(
+        "Closest reference populations (fine-scale ancestry)",
+        "reference individuals, each held out in turn",
+        "not HG002",
+        "the panel's own group labels",
+        "Sets how far apart two groups must be before one is called clearly closest;"
+        " withholds the claim when no distance is reliable.",
     ),
 }
