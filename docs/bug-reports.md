@@ -21,7 +21,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-050](bugs/BR-050.md) | low | containers | Containers write as the wrong user on Linux when Docker remaps users without being rootless | 2026-12-22 |
 | [BR-051](bugs/BR-051.md) | low | bootstrap | Linux hosts still get Homebrew and Docker Desktop instructions for Java and Docker memory | 2026-12-22 |
 | [BR-052](bugs/BR-052.md) | low | ci | The images workflow starts a shell as the calling user, not the tool itself | 2026-12-22 |
-| [BR-055](bugs/BR-055.md) | high | containers | Docker Desktop 4.102.0 on a Mac damages files a container appends to in a shared folder | 2026-12-23 |
+| [BR-055](bugs/BR-055.md) | high | containers | Docker Desktop's Docker VMM engine on a Mac damages files a container appends to in a shared folder | 2026-12-23 |
 | [BR-058](bugs/BR-058.md) | low | containers | The append check is skipped on Docker Desktop for Linux, which also has a virtual machine | 2026-12-23 |
 | [BR-059](bugs/BR-059.md) | low | containers | An append check that cannot run is reported as the step's own failure | 2026-12-23 |
 
