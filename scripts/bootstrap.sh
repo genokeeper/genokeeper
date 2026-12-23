@@ -563,9 +563,11 @@ record() {
 
 # download CURL_ARG...: curl with the bootstrap's retries and bounds, the one place it runs:
 # a connection not made in a minute, or a transfer under 1 KB/s for 5 minutes, fails and is
-# retried, so a stalled server cannot block a bootstrap or a refresh.
+# retried, so a stalled server cannot block a bootstrap or a refresh. --retry-all-errors
+# also retries a cut transfer, and is what makes curl 8.14.0 and 8.14.1 (macOS 27.3's own)
+# report one: with --retry alone they end with 0 after any failure they do not retry (BR-091).
 download() {
-  curl -fL --retry 5 --retry-delay 10 --connect-timeout 60 --speed-limit 1024 --speed-time 300 "$@"
+  curl -fL --retry 5 --retry-all-errors --retry-delay 10 --connect-timeout 60 --speed-limit 1024 --speed-time 300 "$@"
 }
 
 # fetch URL DEST: download through DEST.part, resuming a partial file.
