@@ -504,7 +504,7 @@ def versions(lab: Path) -> dict[str, str]:
         "plink2": IMAGES["pgsc_plink2"],
         "design": DESIGN,
         "constants": json.dumps(
-            [fine_admixture.BOOTSTRAPS, fine_admixture.ACCURACY_MIN, PER_KIND,
+            [fine_admixture.BOOTSTRAPS, fine_admixture.THREADS, fine_admixture.ACCURACY_MIN, PER_KIND,
              list(MIXTURES.values()), COVERAGE_MIN, closest.N_PC, MIN_GROUP, MIN_CENTROID, REPLICATES, closest.KEEP_FRACTION,
              closest.BLOCK, closest.SEED, FOLDS, SEED, list(CLEAR_FACTORS),
              WRONG_CLAIM_MAX, MIN_CLAIMS, list(SMALL_GROUPS), SMALL_MISSES]

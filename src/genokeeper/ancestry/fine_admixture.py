@@ -31,6 +31,9 @@ MAX_WIDTH = 0.30
 MIXED_BELOW = 0.60
 MAX_SHOWN = 4
 BOOTSTRAPS = 100
+# The supervised build over ~4,000 individuals and K groups takes hours on one thread (measured:
+# K 29 still running after an hour); the thread count is fixed so a repeat run is identical.
+THREADS = 8
 LOW_PERCENTILE, HIGH_PERCENTILE = 0.05, 0.95
 STEPS = 10  # ranges are widened to tenths
 UNLABELLED = 0
@@ -152,7 +155,7 @@ def build_p(ref: Path, merged: Mapping[str, str], out: Path) -> Path:
         "fastmixture",
         [
             "fastmixture", "--bfile", "/ref/pruned", "--K", str(k), "--seed", str(SEED),
-            "--threads", "1", "--supervised", "/out/labels.txt", "--out", "/out/reference",
+            "--threads", str(THREADS), "--supervised", "/out/labels.txt", "--out", "/out/reference",
         ],
         mounts=[(ref, "/ref", True), (out, "/out", False)],
         platform=PLATFORMS["fastmixture"],
