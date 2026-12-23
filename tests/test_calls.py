@@ -603,7 +603,8 @@ def test_a_contig_length_that_is_not_one_declares_none(
 
 
 def test_only_a_contig_line_declares_a_length(tmp_path: Path, fasta: Path) -> None:
-    header = HEADER + "##assembly=<ID=chr1,length=249250621>\n"
+    # As long before its `<` as `##contig=` is, so only the line's name tells them apart.
+    header = HEADER + "##region=<ID=chr1,length=249250621>\n"
     path = _write(tmp_path / "other.g.vcf", RECORDS, header=header, contigs=None)
 
     assert _accepted(path, fasta).path == path
