@@ -20,8 +20,11 @@ GRCh38's REF bases, and may have lost records and broken blocks on the way), and
 past the records read.
 
 The file is a person's genome and its header is its author's text. The gate reads a local
-regular file and writes nothing; of the file's own text a refusal shows only a position,
-and a contig, an allele or a version when it is one short token.
+regular file and writes nothing. What the file says enters through three bounds and no
+other way: a line is read to `LINE` characters at most; a number (a position, a contig's
+declared length) is at most ten ASCII digits (`_number`); and text shown in a refusal (a
+contig, an allele, the version) is one short token (`_token`). Another caller is named by
+a fixed word. So a refusal holds numbers and tokens of the file and nothing else of it.
 
 `import_calls` then writes what the run's steps read in place of its own call: the gVCF
 bgzipped and indexed, its contigs under `chr` names and its sample under the run's name,
@@ -88,8 +91,6 @@ _FROM_READS = (
     "genokeeper reads GRCh38. With the BAM, CRAM or FASTQ, run from the reads (--reads)"
 )
 _FROM_DEEPVARIANT = f"genokeeper reads gVCFs from: {CALLER}"
-_CONTIG = re.compile(r"##contig=<(?:.*,)?ID=([^,>]+)(?:,.*)?>")
-_LENGTH = re.compile(r"[<,]length=(\d+)")
 _FORMAT = re.compile(r"##FORMAT=<ID=([^,>]+)")
 _DAMAGED = (EOFError, zlib.error, gzip.BadGzipFile)
 
@@ -102,7 +103,7 @@ class CallsRefused(RuntimeError):
 class Accepted:
     """A gVCF `check_calls` took: the caller and version its header declares (labels;
     the version only when it reads as one, else `UNREADABLE_VERSION`), whether its contigs
-    are named `chr1` or `1`, what proved its build, and whether its variant records carry
+    are named `chr1` or `1`, and whether its variant records carry
     allele depths (`AD`), which the sex inference and the allele-fraction guard read. The
     sample's name is not carried: nothing reads it, and it is the file author's text."""
 
@@ -110,7 +111,6 @@ class Accepted:
     caller: str
     version: str
     contigs: Literal["chr", "plain"]
-    build_proven_by: str
     fractions: bool
 
 
@@ -132,13 +132,35 @@ _KNOWN_CALLERS = (
     "freeBayes",
     "bcftools",
 )
-# A POS longer than this is no position on any chromosome.
-_POS_DIGITS = 10
+# No position and no contig's length has more digits than this.
+_DIGITS = 10
+# The longest line read. A record of one person's gVCF is a few hundred characters.
+LINE = 1 << 20
 
 
 def _token(text: str) -> str:
     """`text` when it is one `_TOKEN`, else `?`."""
     return text if _TOKEN.fullmatch(text) else "?"
+
+
+def _number(text: str) -> int | None:
+    """The number `text` writes in at most `_DIGITS` ASCII digits, else None. Every
+    number of the file is read here, so no conversion fails and none is long in a line."""
+    if text.isascii() and text.isdigit() and len(text) <= _DIGITS:
+        return int(text)
+    return None
+
+
+def _contig(line: str) -> tuple[str, int] | None:
+    """The ID and the length a `##contig=<…>` line declares, when it declares both."""
+    if not (line.startswith("##contig=<") and line.endswith(">")):
+        return None
+    said: dict[str, str] = {}
+    for pair in line[10:-1].split(","):
+        key, _, value = pair.partition("=")
+        said[key] = value
+    length = _number(said.get("length", ""))
+    return (said["ID"], length) if said.get("ID") and length is not None else None
 
 
 @dataclass
@@ -161,11 +183,8 @@ def _lines(path: Path) -> Iterator[str]:
         gzipped = raw.read(2) == b"\x1f\x8b"
     opener = gzip.open if gzipped else open
     with opener(path, "rt", encoding="utf-8", errors="replace") as f:
-        yield from f
-
-
-def _is_position(text: str) -> bool:
-    return text.isascii() and text.isdigit() and len(text) <= _POS_DIGITS
+        while line := f.readline(LINE + 1):
+            yield line
 
 
 def _read(path: Path) -> tuple[_Header, list[list[str]]]:
@@ -174,15 +193,20 @@ def _read(path: Path) -> tuple[_Header, list[list[str]]]:
     header = _Header(samples=[], formats=set(), lengths={})
     records: list[list[str]] = []
     for number, line in enumerate(_lines(path), start=1):
+        if len(line) > LINE:
+            raise CallsRefused(
+                f"{path}: line {number} is longer than {LINE} characters, which no line"
+                " of one person's gVCF is"
+            )
         line = line.rstrip("\r\n")
         if line.startswith("##"):
-            if (contig := _CONTIG.match(line)) and (length := _LENGTH.search(line)):
-                header.lengths[contig[1]] = int(length[1])
+            if contig := _contig(line):
+                header.lengths[contig[0]] = contig[1]
             elif declared := _FORMAT.match(line):
                 header.formats.add(declared[1])
             elif line.startswith("##DeepVariant_version="):
-                written = line.partition("=")[2].strip()
-                known = _VERSION.fullmatch(written) and len(written) <= 32
+                written = _token(line.partition("=")[2].strip())
+                known = _VERSION.fullmatch(written)
                 header.version = written if known else UNREADABLE_VERSION
             elif line.startswith("##source="):
                 said = line.lower()
@@ -197,7 +221,7 @@ def _read(path: Path) -> tuple[_Header, list[list[str]]]:
                 break
         elif line:
             fields = line.split("\t")
-            if len(fields) < 8 or not _is_position(fields[1]):
+            if len(fields) < 8 or _number(fields[1]) is None:
                 raise CallsRefused(f"{path}: line {number} is not a VCF record")
             records.append(fields)
             if len(records) >= SAMPLE:
@@ -207,15 +231,12 @@ def _read(path: Path) -> tuple[_Header, list[list[str]]]:
 
 def _refuse_build_by_length(
     path: Path, header: _Header, fasta: pysam.FastaFile
-) -> bool:
-    """Refuse a header whose primary contig has another length than the FASTA's; whether
-    any primary contig's length was there to compare."""
+) -> None:
+    """Refuse a header whose primary contig has another length than the FASTA's."""
     lengths = {ucsc_contig(name): n for name, n in header.lengths.items()}
-    compared = False
     for name in fasta.references:
         if name not in _PRIMARY or name not in lengths:
             continue
-        compared = True
         expected = fasta.get_reference_length(name)
         if lengths[name] != expected:
             build = _CHR1_BUILDS.get(lengths.get("chr1", 0), "not a GRCh38 file")
@@ -223,23 +244,22 @@ def _refuse_build_by_length(
                 f"{path}: {build} ({name} is {lengths[name]} bases, GRCh38's is"
                 f" {expected}); {_FROM_READS}"
             )
-    return compared
 
 
 def _ref_mismatch(
-    fasta: pysam.FastaFile, chrom: str, pos: int, ref: str
+    fasta: pysam.FastaFile, name: str, pos: int, ref: str
 ) -> tuple[int, str | None]:
-    """The reference bases compared at a record on a contig of `fasta`, and the first
+    """The reference bases compared at a record on `fasta`'s contig `name`, and the first
     difference as text, or None. A base the FASTA has as `N` (a gap, or a block the lab's
     reference masks) is not compared, nor is a record at position 0, the format's
-    telomere; a record past the contig's end is a difference."""
-    name = ucsc_contig(chrom)
+    telomere; a record past the contig's end is a difference. The contig is shown by the
+    FASTA's name for it, not the file's."""
     length = fasta.get_reference_length(name)
     if pos < 1:
         return 0, None
     if pos > length:
         return 0, (
-            f"its record at {_token(chrom)}:{pos} is past the end of GRCh38's {name},"
+            f"its record at {name}:{pos} is past the end of GRCh38's {name},"
             f" {length} bases"
         )
     have = fasta.fetch(name, pos - 1, pos - 1 + len(ref)).upper()
@@ -251,7 +271,7 @@ def _ref_mismatch(
         compared += 1
         if base != there:
             return compared, (
-                f"its REF at {_token(chrom)}:{pos + offset} is {_token(base)},"
+                f"its REF at {name}:{pos + offset} is {_token(base)},"
                 f" GRCh38 has {there or 'no base there'}"
             )
     return compared, None
@@ -259,11 +279,10 @@ def _ref_mismatch(
 
 def _prove_build(
     path: Path, header: _Header, records: list[list[str]], fasta: Path | None
-) -> str | None:
+) -> None:
     """Refuse (`CallsRefused`) a file on another build than `fasta`'s, by a primary
-    contig's declared length and by every read record's REF bases; what proved the build.
-    With no `fasta` nothing can prove it: only a chr1 length of a known other assembly
-    refuses, and None is returned."""
+    contig's declared length and by every read record's REF bases. With no `fasta`
+    nothing can prove the build: only a chr1 length of a known other assembly refuses."""
     if fasta is None:
         chr1 = {ucsc_contig(n): v for n, v in header.lengths.items()}.get("chr1")
         if chr1 in _CHR1_BUILDS:
@@ -271,16 +290,16 @@ def _prove_build(
                 f"{path}: {_CHR1_BUILDS[chr1]} (chr1 is {chr1} bases, GRCh38's is"
                 f" {_GRCH38_CHR1}); {_FROM_READS}"
             )
-        return None
+        return
     with pysam.FastaFile(str(fasta)) as reference:
-        by_length = _refuse_build_by_length(path, header, reference)
+        _refuse_build_by_length(path, header, reference)
         known = set(reference.references)
         compared = 0
         for fields in records:
-            chrom, pos, ref = fields[0], int(fields[1]), fields[3]
-            if ucsc_contig(chrom) not in known:
+            name, pos, ref = ucsc_contig(fields[0]), _number(fields[1]), fields[3]
+            if name not in known or pos is None:
                 continue
-            bases, mismatch = _ref_mismatch(reference, chrom, pos, ref)
+            bases, mismatch = _ref_mismatch(reference, name, pos, ref)
             compared += bases
             if mismatch is not None:
                 raise CallsRefused(
@@ -291,7 +310,6 @@ def _prove_build(
             f"{path}: none of its first {len(records)} records is on a GRCh38"
             f" chromosome, so its build cannot be checked; {_FROM_READS}"
         )
-    return "contig lengths and REF bases" if by_length else "REF bases"
 
 
 def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
@@ -303,7 +321,8 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
     build is then not proven.
 
     In this order: no such file, or a directory or a pipe; a file that cannot be read;
-    not a VCF (a BCF is named); no sample, or several; imputed genotypes
+    not a VCF (a BCF is named); a line longer than `LINE`; no sample, or several; in a
+    file of one sample, a line that is no record; imputed genotypes
     (`DS` or `GP` declared); a primary contig whose declared length is not the FASTA's
     (GRCh37 and T2T-CHM13 named by chr1's); no record; a REF base that is not the FASTA's,
     a record past its contig's end, or no record on a contig of the FASTA to compare; a
@@ -326,12 +345,10 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
         if not start.startswith(b"##fileformat=VCF"):
             raise CallsRefused(f"{path}: not a VCF file")
         header, records = _read(path)
-    except PlatformRefused as e:
-        raise CallsRefused(str(e)) from e
-    except _DAMAGED as e:
+    except (PlatformRefused, *_DAMAGED) as e:
+        # The decoder's own words can quote bytes of the file: not shown.
         raise CallsRefused(
-            f"{path}: a damaged or incomplete gzip file ({' '.join(str(e).split())});"
-            " copy or download it again"
+            f"{path}: a damaged or incomplete gzip file; copy or download it again"
         ) from e
     except OSError as e:
         raise CallsRefused(f"{path}: cannot be read ({e.strerror})") from e
@@ -351,7 +368,7 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
                 f"{path}: imputed genotypes (FORMAT {field}), not sequencing calls"
             )
 
-    proven = _prove_build(path, header, records, fasta)
+    _prove_build(path, header, records, fasta)
     if not records:
         raise CallsRefused(f"{path}: holds no record")
 
@@ -394,14 +411,13 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
             f"{path}: lists only variant sites, so a site it does not list could be"
             " reference or unread; pass the gVCF, or the BAM or CRAM as --reads"
         )
-    if proven is None:
+    if fasta is None:
         return None
     return Accepted(
         path=path,
         caller=CALLER,
         version=header.version,
         contigs="chr" if records[0][0].startswith("chr") else "plain",
-        build_proven_by=proven,
         fractions=with_depths == variants if variants else "AD" in header.formats,
     )
 
