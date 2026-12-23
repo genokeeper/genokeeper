@@ -469,15 +469,20 @@ def container_user() -> str | None:
 APPEND_IMAGE = "pgsc_zstd"
 APPEND_FILES = 24
 APPEND_LINES = 400
-# What the check's script ends with when an append is refused; `docker run` itself ends with
-# 1 when it cannot reach Docker, and with 125 to 127 when it cannot start the container.
-APPEND_REFUSED = 3
+# What the check's script ends with when an append fails, whatever the reason; `docker run`
+# itself ends with 1 when it cannot reach Docker, and with 125 to 127 when it cannot start
+# the container.
+APPEND_FAILED = 3
+_ENGINE = (
+    "in Docker Desktop (Settings, General, Virtual Machine Options) change Docker VMM to"
+    " Apple Virtualization framework"
+)
 _appends_checked = False
 
 
 def check_appends(folder: Path) -> None:
     """Refuse (`DockerUnavailable`) a Docker whose shared folders damage a file a
-    container appends to, or refuse the append, before the first container of this process
+    container appends to, or fail the append, before the first container of this process
     that writes to one, `folder`. The check runs in one small image native to Apple
     silicon, never in the step's own: an emulated Intel one suffers the fault too, and an
     earlier form of the check missed it there. Some tools append to their outputs, and
@@ -490,9 +495,8 @@ def check_appends(folder: Path) -> None:
     with tempfile.TemporaryDirectory(dir=folder, prefix=".append-") as tmp:
         script = (
             f"for f in $(seq {APPEND_FILES}); do for i in $(seq {APPEND_LINES}); do"
-            f' echo "$f $i" >> /check/$f || exit {APPEND_REFUSED}; done; done'
+            f' echo "$f $i" >> /check/$f || exit {APPEND_FAILED}; done; done'
         )
-        refused = ""
         try:
             _run_docker(
                 APPEND_IMAGE,
@@ -504,23 +508,23 @@ def check_appends(folder: Path) -> None:
                 ],
             )  # fmt: skip
         except ToolFailed as e:
-            if e.returncode != APPEND_REFUSED:
+            if e.returncode != APPEND_FAILED:
                 raise
-            whole = False
-            said = (e.stderr or "").strip().splitlines()
-            refused = f" ({said[-1].strip()})" if said else ""
-        else:
-            whole = all(
-                (Path(tmp) / str(f)).read_bytes()
-                == b"".join(b"%d %d\n" % (f, i) for i in range(1, APPEND_LINES + 1))
-                for f in range(1, APPEND_FILES + 1)
-            )
+            said = (e.stderr or "").strip().splitlines() or ["no error given"]
+            raise DockerUnavailable(
+                f"a container could not append to a file in a shared folder: {said[-1]}."
+                f" Check the free space in {folder} first; then, if Docker's engine is"
+                f" Docker VMM, which has been seen to refuse appends, {_ENGINE}; and rerun"
+            ) from e
+        whole = all(
+            (Path(tmp) / str(f)).read_bytes()
+            == b"".join(b"%d %d\n" % (f, i) for i in range(1, APPEND_LINES + 1))
+            for f in range(1, APPEND_FILES + 1)
+        )
     if not whole:
         raise DockerUnavailable(
-            f"Docker damages files its containers append to in a shared folder{refused},"
-            " so results would be wrong without an error: in Docker Desktop (Settings,"
-            " General, Virtual Machine Options) change Docker VMM to Apple Virtualization"
-            " framework, and rerun"
+            "Docker damages files its containers append to in a shared folder, so results"
+            f" would be wrong without an error: {_ENGINE}, and rerun"
         )
     _appends_checked = True
 

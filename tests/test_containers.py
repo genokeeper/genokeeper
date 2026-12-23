@@ -187,15 +187,8 @@ def test_the_append_check_opens_its_files_again_for_every_append(
     assert script.endswith(">> /check/$f || exit 3; done; done")
 
 
-@pytest.mark.parametrize(
-    ("code", "refused"), [(3, DockerUnavailable), (1, ToolFailed), (127, ToolFailed)]
-)
-def test_an_append_the_shared_folder_refuses_is_a_refusal_like_a_damaged_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int, refused: type[Exception]
-) -> None:
-    """The faulty engine also refused to open a file again, with EAGAIN. Only the check's own
-    write ends its container with 3: a Docker it cannot reach ends `docker run` with 1."""
-    said = "/bin/sh: 1: cannot create /check/7: Resource temporarily unavailable"
+def _failing_check(monkeypatch: pytest.MonkeyPatch, code: int, said: str) -> None:
+    """The check's container ends with `code`, having said `said`."""
 
     def run(args: list[str]) -> str:
         raise ToolFailed(code, args, "", said + "\n")
@@ -203,14 +196,35 @@ def test_an_append_the_shared_folder_refuses_is_a_refusal_like_a_damaged_file(
     monkeypatch.setattr(containers, "run_tool", run)
     monkeypatch.setattr(containers, "_appends_checked", False)
     monkeypatch.setattr(containers, "LINUX", False)
-    with pytest.raises(refused) as error:
+
+
+@pytest.mark.parametrize(
+    "error", ["No space left on device", "Resource temporarily unavailable"]
+)
+def test_an_append_that_fails_is_refused_with_its_own_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: str
+) -> None:
+    """A full disk and Docker VMM both make an append fail: the message quotes the error and
+    names what to look at, and claims no damage, for no file was compared."""
+    said = f"/bin/sh: 1: cannot create /check/7: {error}"
+    _failing_check(monkeypatch, 3, said)
+    for _ in range(2):  # not remembered as a pass
+        with pytest.raises(DockerUnavailable) as refused:
+            containers.check_appends(tmp_path)
+        message = str(refused.value)
+        assert said in message
+        assert "damages" not in message
+        assert message.index(f"free space in {tmp_path}") < message.index("Docker VMM")
+        assert len(message.splitlines()) == 1
+
+
+def test_a_check_that_did_not_run_is_no_failed_append(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`docker run` ends with 1 when it cannot reach Docker."""
+    _failing_check(monkeypatch, 1, "failed to connect to the docker API")
+    with pytest.raises(ToolFailed):
         containers.check_appends(tmp_path)
-    with pytest.raises(refused):  # not remembered as a pass
-        containers.check_appends(tmp_path)
-    if refused is DockerUnavailable:
-        assert "Apple Virtualization framework" in str(error.value)
-        assert said in str(error.value)
-        assert len(str(error.value).splitlines()) == 1
 
 
 def test_the_append_checks_script_ends_with_3_when_a_write_is_refused(
