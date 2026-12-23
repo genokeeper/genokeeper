@@ -17,13 +17,16 @@ reported. `report` repeats the cheap stages from a finished `table.json`.
 """
 
 import argparse
+import csv
 import json
 import math
 import os
+import random
 import statistics
 import sys
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -347,9 +350,181 @@ def _shares(
     }
 
 
+def neighbours(out: Path, janno: Path) -> dict[str, int]:
+    """The neighbouring labels and their individuals (see `NEIGHBOUR_COUNTRIES`); the Ashkenazi
+    label is not its own neighbour."""
+    with janno.open(newline="") as handle:
+        country = {
+            r["Poseidon_ID"]: r["Country"]
+            for r in csv.DictReader(handle, delimiter="\t")
+        }
+    by: dict[str, list[str]] = {}
+    for g, i in panel_fine.read_fam(out / "pruned.fam"):
+        by.setdefault(g, []).append(i)
+    found: dict[str, int] = {}
+    for g, ids in by.items():
+        if g == GROUP or len(ids) < NEIGHBOUR_MIN:
+            continue
+        top = Counter(country.get(i, "") for i in ids).most_common(1)[0][0]
+        if top in NEIGHBOUR_COUNTRIES:
+            found[g] = len(ids)
+    return dict(sorted(found.items()))
+
+
+def _donor_people(
+    out: Path, near: Mapping[str, int]
+) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """(the reference's fam, the neighbouring labels' people of the donor fold)."""
+    fam = panel_fine.read_fam(out / "pruned.fam")
+    fold_of = af.assign_folds(fam)
+    return fam, [(g, i) for g, i in fam if g in near and fold_of[i] == af.DONOR_FOLD]
+
+
+def specificity(
+    table: af.AncestryFineTable,
+    out: Path,
+    kept: Path,
+    work: Path,
+    near: Mapping[str, int],
+) -> dict[str, Any]:
+    """7.1 item 6 (iii): the neighbouring labels' people of the donor fold, projected on the P
+    file built without them (`mix-p`); their share on the Ashkenazi label."""
+    mine = table.merged.get(GROUP, "")
+    _, people = _donor_people(out, near)
+    if not mine or not people:
+        return {
+            "computed": False,
+            "why": "no label for the group or no neighbouring people",
+        }
+    keep = work / "neigh-keep.txt"
+    keep.write_text("".join(f"{g}\t{i}\n" for g, i in people))
+    bed = work / "neigh" / "pruned.bed"
+    closest.subset_bed(out / "pruned.bed", keep, bed.with_suffix(""))
+    order = panel_fine.read_fam(bed.with_suffix(".fam"))
+    rows = fine_admixture.project(bed, kept / "mix-p", work / "neigh-q", reuse=True)
+    per: dict[str, list[int]] = {}
+    for (g, _), row in zip(order, rows, strict=True):
+        cell = per.setdefault(g, [0, 0])
+        cell[0] += row.get(mine, 0.0) < NEIGHBOUR_SHARE_MAX
+        cell[1] += 1
+    under, total = sum(c[0] for c in per.values()), sum(c[1] for c in per.values())
+    return {
+        "computed": True,
+        "neighbouring labels and their individuals": dict(near),
+        "of the donor fold, under 0.10 on the label [under, people]": [under, total],
+        "share": round(under / total, 4),
+        "at least 0.90": under / total >= NEIGHBOUR_SPECIFIC,
+        "per label [under, people]": per,
+        "merged into the Ashkenazi label": [
+            g for g in near if table.merged.get(g) == mine
+        ],
+    }
+
+
+def draw_mixtures(
+    by_label: Mapping[str, Sequence[tuple[str, Sequence[int | None]]]],
+    test: Mapping[str, Sequence[int | None]],
+    rng: random.Random,
+) -> list[tuple[str, str, str, str, fine_admixture.Dosages]]:
+    """(ratio, neighbouring label, its individual, the label's person, genome): per ratio
+    `MIX_PER_RATIO`, each drawn in the order the parameters' comment gives."""
+    drawn = []
+    for ratio in MIX_RATIOS:
+        weights = af.MIXTURES[ratio]
+        for _ in range(MIX_PER_RATIO):
+            label = rng.choice(sorted(by_label))
+            iid, dosage = rng.choice(by_label[label])
+            pid = rng.choice(sorted(test))
+            drawn.append(
+                (ratio, label, iid, pid, af._mix([test[pid], dosage], weights, rng))
+            )  # pyright: ignore[reportPrivateUsage]
+    return drawn
+
+
+def mixtures(
+    table: af.AncestryFineTable,
+    out: Path,
+    kept: Path,
+    work: Path,
+    near: Mapping[str, int],
+    parts: dict[str, list[str]],
+) -> dict[str, Any]:
+    """7.1 item 6 (iv): `draw_mixtures` projected with their bootstrap copies on `mix-p`,
+    judged on the Ashkenazi label's share only."""
+    mine = table.merged.get(GROUP, "")
+    fam, people = _donor_people(out, near)
+    by_label: dict[str, list[tuple[str, fine_admixture.Dosages]]] = {}
+    rows = {i: k for k, (_, i) in enumerate(fam)}
+    dosages = fine_admixture.read_dosages(
+        out / "pruned.bed", len(fam), [rows[i] for _, i in people]
+    )
+    for g, i in people:
+        if table.merged.get(g, "") not in ("", mine):
+            by_label.setdefault(table.merged[g], []).append((i, dosages[rows[i]]))
+    if not mine or not by_label:
+        return {
+            "computed": False,
+            "why": "no label for the group or no separate neighbour",
+        }
+    test_bed = work / "test" / "pruned.bed"
+    test_fam = panel_fine.read_fam(test_bed.with_suffix(".fam"))
+    got = fine_admixture.read_dosages(
+        test_bed, len(test_fam), list(range(len(test_fam)))
+    )
+    test = {i: got[k] for k, (_, i) in enumerate(test_fam)}
+    drawn = draw_mixtures(by_label, test, random.Random(af.SEED))
+    bim = out / "pruned.bim"
+    jobs: list[tuple[str, int, list[tuple[str, float]]]] = []
+    for ratio in MIX_RATIOS:
+        mine_share = af.MIXTURES[ratio][0]
+        mixes = [
+            (f"{ratio}.{n}", d[4])
+            for n, d in enumerate(x for x in drawn if x[0] == ratio)
+        ]
+        for c in range(0, len(mixes), af.CHUNK):
+            samples: dict[str, fine_admixture.Dosages] = {}
+            for name, genome in mixes[c : c + af.CHUNK]:
+                samples |= fine_admixture.bootstrap_samples(name, genome, bim)
+            fine_admixture.write_bed(
+                work / f"row-mix-{ratio}-{c}" / "s.bed", bim, samples
+            )
+            jobs.append(
+                (ratio, c, [(n, mine_share) for n, _ in mixes[c : c + af.CHUNK]])
+            )
+
+    def run(job: tuple[str, int, list[tuple[str, float]]]):
+        folder = work / f"row-mix-{job[0]}-{job[1]}"
+        return fine_admixture.project(
+            folder / "s.bed", kept / "mix-p", folder / "out", reuse=True
+        )
+
+    with ThreadPoolExecutor(max_workers=af.workers()) as pool:
+        projected = list(pool.map(run, jobs))
+    step = 1 + fine_admixture.BOOTSTRAPS
+    per: dict[str, Counter[str]] = {r: Counter() for r in MIX_RATIOS}
+    for (ratio, _, chunk), shares in zip(jobs, projected, strict=True):
+        for n, (_, w) in enumerate(chunk):
+            found = fine_admixture.ranges(shares[n * step : (n + 1) * step])
+            per[ratio].update(af._judge(found, {mine: w}))  # pyright: ignore[reportPrivateUsage]
+    cases = MIX_PER_RATIO * len(MIX_RATIOS)
+    covered = sum(c["covered"] for c in per.values())
+    error = sum(c["error"] for c in per.values()) / cases
+    return {
+        "computed": True,
+        "per ratio [covered, mean error]": {
+            r: [int(c["covered"]), round(c["error"] / MIX_PER_RATIO, 4)]
+            for r, c in per.items()
+        },
+        "covered": [covered, cases],
+        "mean absolute error": round(error, 4),
+        "coverage at least 0.85": covered >= af.COVERAGE_MIN * cases,
+        "error at most 0.08": error <= MIX_ERROR_MAX,
+    }
+
+
 def _row(table: af.AncestryFineTable, shares: dict[str, Any], n: int) -> dict[str, Any]:
     """What the label's own percentage row further needs: the rule of `gse23636`'s docstring
-    and 7.1 item 6 (i) and (ii). Items (iii) and (iv) are not computed here."""
+    and 7.1 item 6 (i) and (ii); (iii) and (iv) are `specificity` and `mixtures`."""
     mine = shares.get("the Ashkenazi group's label", "")
     rec = table.recovery.get(mine, [0.0, 0.0, 0.0])
     largest = shares.get("label with the largest share", {}).get(mine, 0)
@@ -363,11 +538,13 @@ def _row(table: af.AncestryFineTable, shares: dict[str, Any], n: int) -> dict[st
         "label is the largest component, of the test part": [largest, n],
         "largest component at least 0.90": n > 0 and largest / n >= ROW_LARGEST,
         "median share at least 0.70": median >= ROW_MEDIAN,
-        "specificity and mixtures of held-out people (7.1 item 6 iii, iv)": "not computed",
+        "row verdict": "not decided: the stability seeds of 7.1 item 3 have not run",
     }
 
 
-def assess(work: Path, out: Path, table: af.AncestryFineTable) -> dict[str, Any]:
+def assess(
+    work: Path, out: Path, table: af.AncestryFineTable, lab: Path
+) -> dict[str, Any]:
     """The table's figures, then the held-out test part projected once and judged."""
     parts = json.loads((work / "split.json").read_text())["parts"]
     test_bed = work / "test" / "pruned.bed"
@@ -413,6 +590,14 @@ def assess(work: Path, out: Path, table: af.AncestryFineTable) -> dict[str, Any]
     }
     kept = os.environ.get(af.KEEP_ENV)
     if kept:
+        janno = lab / build_fine.FOLDER / "source" / f"{panel_fine.PACKAGE}.janno"
+        near = neighbours(out, janno)
+        result["row (iii) specificity"] = specificity(
+            table, out, Path(kept), work, near
+        )
+        result["row (iv) mixtures with neighbours"] = mixtures(
+            table, out, Path(kept), work, near, parts
+        )
         held = recoverable.held_out(
             out,
             Path(kept) / "sim-p",
@@ -426,19 +611,19 @@ def assess(work: Path, out: Path, table: af.AncestryFineTable) -> dict[str, Any]
     return result
 
 
-def measure(work: Path, out: Path) -> dict[str, Any]:
+def measure(work: Path, out: Path, lab: Path) -> dict[str, Any]:
     """The table on the extended reference `out`, then `assess`."""
     table = af.build_table(out)
     (out / "table.json").write_text(table.to_json())
     (out / "report.txt").write_text(af.report(table) + "\n")
-    return assess(work, out, table)
+    return assess(work, out, table, lab)
 
 
-def report(work: Path, out: Path) -> dict[str, Any]:
+def report(work: Path, out: Path, lab: Path) -> dict[str, Any]:
     """`assess` on a finished run's `table.json`: the cheap stages again, none of the
     table's (leave-one-out, folds, mixtures), whose files stay where `KEEP_ENV` kept them."""
     table = af.AncestryFineTable.from_json((out / "table.json").read_text())
-    return assess(work, out, table)
+    return assess(work, out, table, lab)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -459,7 +644,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not (args.out / "pruned.bed").is_file():
         build_reference(lab, args.work, args.out)
     done = report if args.report else measure
-    print(json.dumps(done(args.work, args.out), indent=1))
+    print(json.dumps(done(args.work, args.out, lab), indent=1))
     return 0
 
 

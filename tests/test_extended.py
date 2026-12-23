@@ -1,5 +1,6 @@
 """The extended reference: the cohort's reference part appended to the panel's people."""
 
+import random
 from pathlib import Path
 
 import pytest
@@ -138,3 +139,52 @@ def test_the_parameters_of_the_row_tests_are_the_ones_fixed_before_the_run() -> 
     assert extended.FURTHER_SEEDS == (
         20261224, 20261225, 20261226, 20261227, 20261228,
     )  # fmt: skip
+
+
+def test_neighbours_are_labels_of_twenty_in_the_regions_by_modal_country(
+    tmp_path: Path,
+) -> None:
+    people = (
+        [("Italian_North.HO", f"i{k}", "Italy") for k in range(20)]
+        + [("Few.HO", f"f{k}", "Spain") for k in range(19)]  # under 20
+        + [("Iranian.HO", f"r{k}", "Iran") for k in range(30)]  # Southern Asia
+        + [("Basque.HO", f"b{k}", "France") for k in range(20)]
+        + [("Basque.HO", f"s{k}", "Spain") for k in range(9)]  # modal France
+        + [("Georgian.HO", f"g{k}", "Georgia") for k in range(10)]
+        + [("Georgian.HO", f"t{k}", "Turkey") for k in range(10)]
+        + [(extended.GROUP, f"a{k}", "Israel") for k in range(25)]  # never its own
+        + [(extended.GROUP, f"c{k}", "n/a") for k in range(5)]  # the cohort's people
+    )
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "pruned.fam").write_text(
+        "".join(f"{g} {i} 0 0 0 -9\n" for g, i, _ in people)
+    )
+    janno = tmp_path / "x.janno"
+    janno.write_text(
+        "Poseidon_ID\tCountry\n" + "".join(f"{i}\t{c}\n" for _, i, c in people)
+    )
+    assert extended.neighbours(out, janno) == {
+        "Georgian.HO": 20,
+        "Italian_North.HO": 20,
+    }
+
+
+def test_the_mixtures_are_drawn_in_the_order_the_parameters_give() -> None:
+    by_label = {
+        "N1": [("n1a", [0, 1, 2, 1]), ("n1b", [2, 2, 0, 1])],
+        "N2": [("n2a", [1, 1, 1, 1])],
+    }
+    test = {"t1": [2, 0, 0, 1], "t2": [0, 2, 1, 0]}
+    drawn = extended.draw_mixtures(by_label, test, random.Random(af.SEED))
+    assert [d[0] for d in drawn] == [
+        r for r in extended.MIX_RATIOS for _ in range(extended.MIX_PER_RATIO)
+    ]
+    assert extended.draw_mixtures(by_label, test, random.Random(af.SEED)) == drawn
+    rng = random.Random(af.SEED)
+    label = rng.choice(sorted(by_label))
+    iid, dosage = rng.choice(by_label[label])
+    pid = rng.choice(sorted(test))
+    first = af._mix([test[pid], dosage], af.MIXTURES["90:10"], rng)  # pyright: ignore[reportPrivateUsage]
+    assert drawn[0] == ("90:10", label, iid, pid, first)
+    assert {d[1] for d in drawn} <= set(by_label)
