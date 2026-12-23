@@ -152,11 +152,12 @@ def test_download_resumes_and_fetches_only_missing_chunks(
     assert log.read_text() == ""
 
 
-# Serves $SERVE_FILE as an http file: a ranged request writes those bytes and, as $MODE says, the headers of a real 206, of a 200, or of another range.
-# The range from $INJECT_FROM (logged to $INJECT_LOG) gets $INJECT_XML over the middle of its
-# body, on its first request or, with INJECT=always, on every one. The range from
-# $REDIRECT_FROM (logged to $REDIRECT_LOG) is answered with a 301 and its short body twice
-# or, with REDIRECT=always, every time.
+# Serves $SERVE_FILE as an http file: a ranged request writes those bytes and, as $MODE
+# says, the headers of a real 206, of a 200, or of another range. The range from
+# $INJECT_FROM (logged to $INJECT_LOG) gets $INJECT_XML over the middle of its body, on its
+# first request or, with INJECT=always, on every one. The range from $REDIRECT_FROM (logged
+# to $REDIRECT_LOG) is answered with a 301 and its short body twice or, with
+# REDIRECT=always, every time.
 HTTP_CURL = """#!/bin/bash
 range=; out=; hdr=; prev=
 for a; do

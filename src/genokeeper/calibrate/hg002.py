@@ -392,17 +392,17 @@ class _Progress:
 def download(
     url: str, md5: str, size: int, out: Path, *, connections: int = 24
 ) -> Path:
-    """Fetch `url`, `size` bytes, whole to `out`, `connections` byte ranges at a time, resumably: ranges
-    land in a hidden part file beside `out`, and a journal records each finished chunk
-    (fsynced), so a rerun after a kill or a failed range fetches only the missing chunks (a
-    part or journal made for another size starts over). The size is the caller's, never the
-    server's: a redirect or an error page has a length too, and a wrong one would discard the
-    chunks already fetched. `out` appears only once the whole
-    part has the md5 `md5`. A chunk holding the gateway's in-band error is fetched again, up
-    to 5 times, and journaled chunks holding it are taken out of the journal and fetched
-    again. On a mismatch the part is kept as `<out>.mismatch-<its md5>` (the next call
-    removes it) and the journal removed, and the error gives both md5s and the chunks this
-    run fetched and the journal had. An `out` already there was verified and is kept.
+    """Fetch `url`, `size` bytes, whole to `out`, `connections` byte ranges at a time,
+    resumably: ranges land in a hidden part file beside `out`, and a journal records each
+    finished chunk (fsynced), so a rerun after a kill or a failed range fetches only the
+    missing chunks (a part or journal made for another size starts over). The size is the
+    caller's, never the server's: a redirect or an error page has a length too, and a wrong
+    one would discard the chunks already fetched. `out` appears only once the whole part has
+    the md5 `md5`. A chunk holding the gateway's in-band error is fetched again, up to 5
+    times, and journaled chunks holding it are taken out of the journal and fetched again.
+    On a mismatch the part is kept as `<out>.mismatch-<its md5>` (the next call removes it)
+    and the journal removed, and the error gives both md5s and the chunks this run fetched
+    and the journal had. An `out` already there was verified and is kept.
     Raises `ValueError` (md5, size, the gateway's error), `ToolFailed` (a transfer),
     `RunRefused` (too little free disk), `ToolMissing` without curl."""
     if out.exists():
