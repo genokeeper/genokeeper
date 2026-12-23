@@ -129,7 +129,9 @@ def closest_claim(
         )
     else:
         reasons.append("not clearly closest: the nearest groups are listed, not ranked")
-    held = table.accuracy.get(first)
+    # A small group's folds could not always give it a centre, so its held-out count is not
+    # shown: its leave-one-out count is, below.
+    held = None if first in named_small else table.accuracy.get(first)
     if not far and held:
         reasons.append(
             f"held out, {held[0]} of the {held[1]} reference individuals of {first} had"
@@ -146,7 +148,9 @@ def closest_claim(
                 f" {v['right']} of {v['tested']} held-out reference individuals; not"
                 " confirmed on an independent set"
             )
-    if any(v["n"] < MIN_GROUP and g not in named_small for g, v in groups.items()):
+    if not clear and any(
+        v["n"] < MIN_GROUP and g not in named_small for g, v in groups.items()
+    ):
         reasons.append(TOO_FEW)
     fields: dict[str, object] = {
         "closest": nearest,
@@ -225,12 +229,12 @@ class AncestrySource:
                 Kind.FINDING,
                 "; ".join([*reasons, INFORMATION_NOTE, ANCESTRY_NOTE]),
             )
-            if name == "closest" and self._closest()[2] is not None:
-                kind, reason = Kind.UNASSESSED, str(self._closest()[2])
-            elif name in self.not_run:
+            if name in self.not_run:
                 kind, reason = Kind.UNASSESSED, self.not_run[name]
             elif name in self.withheld:
                 kind, reason = Kind.UNASSESSED, self.withheld[name]
+            elif name == "closest" and self._closest()[2] is not None:
+                kind, reason = Kind.UNASSESSED, str(self._closest()[2])
             elif fields is None:
                 kind, reason = Kind.UNASSESSED, NOT_RUN
             claim = {

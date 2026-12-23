@@ -1,4 +1,4 @@
-"""Closest reference populations (fine-scale genetic similarity, the first statement).
+"""Closest reference populations (fine-scale genetic similarity).
 
 The reference is `panel_fine`'s pruned bed. plink2 (pgsc_calc's image, offline, behind the
 `dna:ancestry` gate) computes its PCA (`N_PC` components) and the allele weights; every
@@ -7,9 +7,8 @@ coordinates are comparable and nothing here re-implements the projection. A grou
 is the mean of its individuals' coordinates and its spread their root-mean-square distance
 to it.
 
-The distance to a group is the Euclidean distance to its centroid. The design scaled it by
-the group's spread; measured on held-out individuals (docs/reference.md), the raw distance
-ranks the right group first more often, so it ranks, and the spread is shown beside it.
+The distance to a group is the Euclidean distance to its centroid; the group's spread is
+shown beside it and scales the outlier test, not the ranking.
 
 Repeat spread: the user's genotypes are projected again `REPLICATES` times on a random half
 of the 1 Mb blocks of sites; the standard deviation of the first group's distance over those

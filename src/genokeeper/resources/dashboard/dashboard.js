@@ -141,7 +141,8 @@ function typingHeadline(claim) {
       const near = claim.closest || [];
       if (claim.no_close_group || !near.length) return t("closest_none");
       if (claim.clearly_closest) return t("closest_clear", { group: near[0].group, n: near[0].n });
-      return t("closest_near", { groups: near.map((g) => `${g.group} (${g.n})`).join(", ") });
+      const listed = near.map((g) => `${g.group} (${g.n})`).join(", ");
+      return t(claim.nearer_unnamed_group ? "closest_unnamed" : "closest_near", { groups: listed });
     }
     case "ancestry_neanderthal":
       return typeof claim.share === "number" ? t("neanderthal", { share: (100 * claim.share).toFixed(2) }) : t("no_neanderthal");

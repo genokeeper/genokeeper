@@ -639,8 +639,9 @@ run's; a whole genome has not been run from a BAM or CRAM yet.
 read (`ancestry:closest`, below). Nothing sample-level ships with
 genokeeper: the command downloads AADR's Human Origins modern samples (v62, CC0 1.0, the
 Poseidon mirror's package, 653 MB once) and UCSC's hg19 to hg38 chain into `<lab>/ancestry-fine/source/`, each file
-pinned by sha256 (a mismatch refuses), and writes `pruned.{bed,bim,fam}` and `manifest.json`
-beside it. Cite Mallick et al. 2024 (Sci Data 11:182) and the Dataverse record
+pinned by sha256 (a mismatch refuses), and writes `pruned.{bed,bim,fam}`, `manifest.json`, `centroids.json` (group counts, centres and
+spreads; no individual's coordinates) and `pca/` (plink2's eigenvalues, allele weights and
+frequencies) beside it. Cite Mallick et al. 2024 (Sci Data 11:182) and the Dataverse record
 doi:10.7910/DVN/FFIDCW; the original studies of the groups are listed in AADR's annotation file.
 
 The steps: the individuals kept are those AADR assesses PASS, whose group label is not
@@ -705,9 +706,10 @@ samples to name is as close or closer"). A person whose nearest centre is farthe
 held-out reference individuals are from their own gets "no reference group is close". With fewer
 than 75% of the reference's sites genotyped in the calls the statement is unassessed (that
 threshold is a design value, not measured). A group with fewer than 20 reference individuals is
-never named unless the table names it; the statement says that a group with too few samples may
-also be close and the panel cannot tell. Every ancestry finding's stored reason ends with the
-sentence above.
+never named unless the table names it; unless the statement is "clearly closest", it says
+that a group with too few samples may also be close and the panel cannot tell. Every ancestry
+finding's stored reason ends with the sentence above; an unassessed statement carries only its
+reason.
 
 The table `ancestry_fine` (`genokeeper calibrate --only ancestry_fine`, which needs the
 reference of `genokeeper build-fine-panel`) holds what the statement reads. It is measured by
@@ -741,6 +743,12 @@ append fault no longer reproduces), twice, with an identical `table.json`:
   named, with the note "supported by 7 of 7 held-out reference individuals; not confirmed on an
   independent set". The pass mark is at most one miss; applied to every small group of the
   reference it would pass 111 of 159, so it is weak evidence ([BR-072](bugs/BR-072.md)).
+
+Sizes of the claim: 0 wrong of 116 claims on the nameable groups' individuals has a 95%
+(Clopper-Pearson) upper bound of 3.1%; pooled over everyone, 3 wrong of 119 claims is 0.5% to
+7.2%. The held-out people are the reference's own mix of groups, not the mix of people who run
+genokeeper; the rows for factors 2 to 6 count claims after gating on the same individuals, and
+the factor grid and marks were set after a first table.
 
 The LD-pruning stays at r² 0.1 with 43,087 sites. What limits the ranking is how distinguishable
 neighbouring groups are, not the number of sites. Limits the table does not remove: the pruning
