@@ -658,14 +658,35 @@ be either reference or never looked at, and no negative could be stated from it.
   which is a plain VCF. The header and the first 100,000 records are read.
 - **Refused after the import:** a file that is not one whole germline genome. Its calls must
   cover at least 80% of the autosomes at 10 reads or more (a public whole genome covers 94%,
-  an exome 1%), and their Ti/Tv and het/hom must sit inside `[qc]`'s bounds.
+  an exome 1%), and their Ti/Tv and het/hom must sit inside `[qc]`'s bounds. And a file with
+  a variant record whose REF base is not the lab's reference's (lifted over, or edited),
+  found by `bcftools norm` on every variant record.
 - **The import** writes the file bgzipped and indexed under `reports/work/calls/`, with
   `1`-style contig names as `chr1`, records on contigs the lab's reference lacks left out, and
   the sample under the run's own name; and beside it the variant records alone. Genotypes,
-  qualities and depths are copied as written, with one rule: a variant record under another
-  filter than `PASS`, `RefCall` and `NoCall` is written as a no-call, so its site, every base
-  it spans and an allele that deletes it are `genotype unknown: no call`. The run prints
-  how many records it read so, and nothing of their filters' names.
+  qualities and depths are copied as written, with one rule: a record under another filter
+  than `PASS`, `RefCall` and `NoCall`, a reference block among them, is written as a no-call,
+  so its site, every base it spans and an allele that deletes it are `genotype unknown:
+  no call`. The run prints how many records it read so, and nothing of their filters' names.
+- **The bases the reference masks.** The lab's GRCh38 has N where the assembly falsely
+  duplicates a region (ten intervals, 972,401 bases, on chr9, chr13, chr16, chr21 and chrX).
+  A file called by someone else was most likely called on GRCh38 without that mask and holds
+  records there: one public whole genome has 77,339. The import leaves out every record that
+  starts on a masked base or whose REF reaches one, and the run prints how many. A run from
+  reads reads nothing there either. A reference block that starts before a masked interval
+  is kept whole; one that starts inside it is left out whole, so the few bases it covered
+  past the interval read as `genotype unknown: no coverage`.
+- **A file called without the mask states no genotype in twelve regions.** Each masked
+  region is a false copy of a true one (1,237,625 bases in all; CBS, KCNE1, CRYAA and U2AF1
+  are in chr21's). A caller on the reference without the mask saw the reads of each true
+  copy shared with its false one, so it can write a variant there as confident reference.
+  When a record left out above has a real base, the file was called without the mask, and
+  every genotype in those twelve regions, reference included, is `genotype unknown: this
+  file was called on a reference without the mask of GRCh38's false duplications, where
+  this region's reads are shared with a false copy; a run from the reads reads it`. That
+  holds for every statement and for what PharmCAT, the scores, runs of homozygosity, blood
+  groups and genetic similarity are given. The run prints one line naming the regions'
+  count. A file called on the masked reference is graded there as anywhere.
 - **Sex** is `--sex`, or read from chrX: the share of SNVs on the mappable non-PAR chrX whose
   allele depths are balanced (at most 0.42 is male, at least 0.54 female; six male and five
   female public files give 0.05 to 0.32 and 0.59 to 0.65). A share between the two, or a file
@@ -694,9 +715,15 @@ be either reference or never looked at, and no negative could be stated from it.
 
 What this does not check. Whether the file was merged, normalised, filtered by position or
 lifted over from another build after its caller wrote it: a lifted file has GRCh38's REF bases
-and may have lost records on the way. Whether the caller's GQ means for that caller's version
-and reads what it means here. Records past the first 100,000 are checked only by bcftools
-reading the file through and by the whole-genome bounds. The file is read where it lies,
+and may have lost records on the way. Whether a file with no record on the masked bases was
+called on the masked reference: one called without the mask and then cut to a set of regions
+looks the same, is recorded as `masked`, and has its genotypes in the twelve regions stated.
+The Neanderthal share and the run's own measures of the file (Ti/Tv, het/hom, the depth
+medians, the sex) read the variant records as written, the twelve regions included. Whether the caller's GQ means for that caller's version
+and reads what it means here. Past the first 100,000 records, a
+variant record's REF is checked against the reference, and nothing else is but by bcftools
+reading the file through and by the whole-genome bounds; a reference block's REF is not
+checked there. The file is read where it lies,
 read-only; the import's copy stays under the working folder's `reports/`, and no part of it is
 sent anywhere. The lab needs the same bootstrap as for a run from reads, though the aligner
 and DeepVariant are not started. The tests run invented files, where each rule above is

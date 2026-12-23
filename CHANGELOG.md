@@ -33,7 +33,10 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   not assessed, with the reason: chrM, the haplogroups, CYP2D6 and HLA, repeats, SMN1,
   deletions, copy number, insertions, paralog loci, coverage and phase. A plain VCF, another
   caller's file, another build, several samples, an exome or a panel are refused in one line.
-  A working folder holds runs of one kind. Run on invented files so far, not on a whole genome
+  Records on the bases the lab's reference masks are left out, and a file called on a
+  reference without that mask states no genotype in the twelve regions whose reads it shared
+  with a false copy. A working folder holds runs of one kind. Run on invented files so far,
+  not on a whole genome
   ([#74](https://github.com/genokeeper/genokeeper/issues/74)).
 - `genokeeper run` given a BAM, a CRAM or a VCF as FASTQ, as either file of the pair, says in
   one line which format it is instead of ending in a traceback, and a gzip file cut short or

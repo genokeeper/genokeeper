@@ -55,7 +55,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-092](bugs/BR-092.md) | low | bootstrap | The bootstrap can file a wrong file in three rare ways: a stale .part is trusted, fetch relies on set -e, LitVar is checked in its first 1,000 lines | 2026-12-23 |
 | [BR-093](bugs/BR-093.md) | low | bootstrap | Two of the tests for cut downloads cannot fail on CI's curl, and one can fail falsely | 2026-12-23 |
 | [BR-094](bugs/BR-094.md) | low | bootstrap | The bootstrap needs curl 7.71.0 and does not say so, and every lasting download failure costs 50 seconds | 2026-12-23 |
-| [BR-097](bugs/BR-097.md) | low | calls | A run built from a VCF asks for the sex before it refuses an exome, leaves two unresolved genes untested, and records tools it never starts | 2026-12-23 |
+| [BR-097](bugs/BR-097.md) | low | calls | A run built from a VCF asks for the sex before it refuses an exome, leaves rules untested, and records more than it saw | 2026-12-23 |
 
 ## Partially fixed (3)
 
