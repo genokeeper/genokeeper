@@ -1,8 +1,21 @@
 """GSE23636's overlap with the fine reference: which of its 732,218 Affymetrix 6.0 sites
 (hg18) are sites of the reference, with the same two alleles.
 
-The cohort (471 Ashkenazi controls) is used for validation only, never as reference. This
-module answers the question that comes first: how many sites the two share once both are on
+The cohort (471 Ashkenazi controls) is split: after cleaning (`prepare`), a reference part
+joins the Ashkenazi label of an extended model and a test part is held out and only projected.
+The split (seed 20261223; test = min(200, 45% of the cleaned cohort), each part at least 100)
+and the pass rule below were fixed on 2026-12-23, before any held-out individual was
+projected:
+
+- the extended model's closest-group half is judged by the production rule unchanged (a factor
+  kept out of fold, with at least 30 claims and at most 5% of them wrong); it never replaces
+  the main model's closest-group half, which stays on the main model's own sites;
+- its percentage half (an Ashkenazi row) is shown only if the label recovers at least 0.8 of
+  its own share at 15 or more held-out individuals (`recoverable`) and the mixture test's
+  ranges hold the true share in at least 85% of donor cases, as for every other label;
+- nothing is tuned after the test part has been seen.
+
+This module answers the question that comes first: how many sites the two share once both are on
 GRCh38 and the alleles agree. The sites it keeps are written one id per line
 (`chr1:817186:G:A`, `panel_fine.Site.id`) for `build-fine-panel --only-sites`. Public data
 from GEO; plink2 (pgsc_calc's image, offline) reads the genotype file.
