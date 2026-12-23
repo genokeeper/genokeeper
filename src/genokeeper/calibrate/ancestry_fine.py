@@ -30,6 +30,7 @@ table it judges.
 
 import json
 import math
+import os
 import random
 import shutil
 import tempfile
@@ -330,7 +331,7 @@ def _cents(
     return closest.centroids(own, group_of, minimum=MIN_CENTROID)
 
 
-def measure(ref: Path, work: Path) -> AncestryFineTable:
+def measure(ref: Path, work: Path, keep_files: bool = False) -> AncestryFineTable:
     """The table for the reference in `ref`, its scratch files under `work`. Containers:
     plink2 in pgsc_calc's image."""
     bed = ref / "pruned.bed"
@@ -393,7 +394,7 @@ def measure(ref: Path, work: Path) -> AncestryFineTable:
         sites=sites,
         nameable=nameable,
         merged=merged,
-        mixtures=simulate(ref, merged, fam, fold_of, work),
+        mixtures=simulate(ref, merged, fam, fold_of, work, keep_files),
     )
 
 
@@ -441,8 +442,9 @@ def simulate(
     fam: Sequence[tuple[str, str]],
     fold_of: Mapping[str, int],
     work: Path,
+    keep_files: bool = False,
 ) -> dict[str, dict[str, Any]]:
-    """Spec 7, case 3: mixtures of held-out individuals of different merged groups at known
+    """Case 3 of the design (`keep_files`: leave each chunk's inputs and outputs in `work`): mixtures of held-out individuals of different merged groups at known
     weights (`MIXTURES`, `PER_KIND` of each), projected with their `BOOTSTRAPS` copies on a
     P file built without those individuals. Per kind: mixtures, donor-label cases, the cases
     whose true share lies inside the shown range, those shown wider than the width limit,
@@ -459,9 +461,10 @@ def simulate(
     dosages = fine_admixture.read_dosages(
         ref / "pruned.bed", len(fam), [rows[i] for _, i in donors]
     )
-    by_label: dict[str, list[fine_admixture.Dosages]] = {}
+    by_label: dict[str, list[tuple[str, fine_admixture.Dosages]]] = {}
     for g, iid in donors:
-        by_label.setdefault(merged[g], []).append(dosages[rows[iid]])
+        by_label.setdefault(merged[g], []).append((iid, dosages[rows[iid]]))
+    definitions: dict[str, dict[str, Any]] = {}
     rng = random.Random(SEED)
     bim = ref / "pruned.bim"
     found: dict[str, dict[str, Any]] = {}
@@ -470,8 +473,13 @@ def simulate(
         for m in range(PER_KIND):
             labels = rng.sample(sorted(by_label), len(weights))
             parts = [rng.choice(by_label[label]) for label in labels]
+            truth = dict(zip(labels, weights))
+            definitions[f"{kind}.{m}"] = {
+                "weights": truth,
+                "donors": [iid for iid, _ in parts],
+            }
             mixes.append(
-                (f"{kind}.{m}", dict(zip(labels, weights)), _mix(parts, weights, rng))
+                (f"{kind}.{m}", truth, _mix([d for _, d in parts], weights, rng))
             )
         total: Counter[str] = Counter()
         for c in range(0, len(mixes), CHUNK):
@@ -490,7 +498,8 @@ def simulate(
             for k, (_, truth, _) in enumerate(chunk):
                 got = fine_admixture.ranges(shares[k * step : (k + 1) * step])
                 total.update(_judge(got, truth))
-            shutil.rmtree(work / f"mix-{kind}-{c}")
+            if not keep_files:
+                shutil.rmtree(work / f"mix-{kind}-{c}")
         cases = PER_KIND * len(weights)
         found[kind] = {
             "mixtures": PER_KIND,
@@ -500,6 +509,9 @@ def simulate(
             "mean_error": round(total["error"] / cases, 4),
             "false_groups": int(total["false"]),
         }
+    (work / "mixtures.json").write_text(
+        json.dumps(definitions, indent=1, sort_keys=True)
+    )
     return found
 
 
@@ -562,10 +574,20 @@ def _small_groups(
     return found
 
 
+KEEP_ENV = "GENOKEEPER_ANCESTRY_FINE_WORK"
+
+
 def build_table(ref: Path) -> AncestryFineTable:
-    """`measure` under a scratch folder inside the reference's folder."""
-    with tempfile.TemporaryDirectory(dir=ref, prefix=".measure-") as tmp:
-        table = measure(ref, Path(tmp))
+    """`measure` under a scratch folder inside the reference's folder. With `KEEP_ENV` set
+    to a folder that does not exist yet, the scratch files stay there instead (each fold's
+    PCA and projections, the mixtures' definitions and inputs, the builds' P and Q files),
+    so a reviewer can recompute the table from them."""
+    kept = os.environ.get(KEEP_ENV)
+    if kept:
+        table = measure(ref, Path(kept), keep_files=True)
+    else:
+        with tempfile.TemporaryDirectory(dir=ref, prefix=".measure-") as tmp:
+            table = measure(ref, Path(tmp))
     fine_admixture.build_p(ref, table.merged, ref / fine_admixture.P_DIR)
     return table
 
