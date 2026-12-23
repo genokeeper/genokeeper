@@ -308,7 +308,7 @@ def test_gencc_probe_never_gets(
         sent.append((request.get_method(), request.full_url))
         return Response()
 
-    monkeypatch.setattr(check.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(check.net, "urlopen", urlopen)
     [found] = probe_one(gencc, check.http, lab)
     assert sent == [("HEAD", check.GENCC_URL)]
     day = check._day(datetime.fromtimestamp(local.stat().st_mtime, UTC))

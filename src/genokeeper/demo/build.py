@@ -13,11 +13,10 @@ import re
 import shutil
 import stat
 import subprocess
-import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
-from genokeeper import pipeline, refresh_log
+from genokeeper import net, pipeline, refresh_log
 from genokeeper.calibrate import hg002
 from genokeeper.calibrate.records import need_space
 from genokeeper.demo import STORE_FILE, demo_paths
@@ -47,7 +46,7 @@ def fetch_base_clinvar(root: Path) -> Path:
     out = base_clinvar_path(root)
     url = f"{CLINVAR_BASE_URL}{BASE_CLINVAR[:4]}/clinvar_{BASE_CLINVAR}.vcf.gz"
     try:
-        with urllib.request.urlopen(url + ".md5", timeout=60) as response:
+        with net.urlopen(url + ".md5", timeout=60) as response:
             words = response.read().decode("ascii", "replace").split()
     except OSError as e:
         raise BuildRefused(f"cannot read {url}.md5: {e}") from e
@@ -61,7 +60,7 @@ def fetch_base_clinvar(root: Path) -> Path:
         hg002.download(url, expected, BASE_CLINVAR_BYTES, out)
         if fetched or not tbi.is_file():
             with (
-                urllib.request.urlopen(url + ".tbi", timeout=60) as response,
+                net.urlopen(url + ".tbi", timeout=60) as response,
                 part.open("wb") as handle,
             ):
                 shutil.copyfileobj(response, handle)
