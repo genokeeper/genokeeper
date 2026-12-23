@@ -5016,3 +5016,45 @@ def test_rule_out_stored_flagged(
     assert not any(
         inputs["steps"][s]["reused"] for s in ("hla_reads", "optitype", "t1k")
     )
+
+
+def test_a_run_from_a_bam_stores_the_rows_of_its_fastq_run(
+    genome: Genome, tmp_path: Path
+) -> None:
+    """`genokeeper run --reads`: a BAM of the pair's alignment, read back by `reads_step`
+    and run, is aligned again (its FASTQ are other files, so the align step's key is new)
+    and stores every statement and every call of the FASTQ run."""
+    first = _run_genome(genome)
+    bam = tmp_path / "delivered.bam"
+    aligned = _step(genome, first, "align")["path"]
+    pysam.view(
+        "-b", "-T", str(genome.lab.fasta), "-o", str(bam), aligned, catch_stdout=False
+    )
+    fastq1, fastq2 = pipeline.reads_step(genome.lab.paths, bam, None, threads=2)
+    again = replace(genome, lab=replace(genome.lab, fastq1=fastq1, fastq2=fastq2))
+    second = _run_genome(again)
+    assert second != first
+    assert not _step(genome, second, "align")["reused"]
+
+    def rows(run_id: str) -> dict[str, list[tuple[Any, ...]]]:
+        found: dict[str, list[tuple[Any, ...]]] = {}
+        with connect(genome.store) as con:
+            for table in ("statement", "call"):
+                cursor = con.execute(
+                    f"SELECT * FROM {table} WHERE run_id = ?", [run_id]
+                )
+                names = [d[0] for d in cursor.description]
+                found[table] = sorted(
+                    (
+                        tuple(
+                            v for n, v in zip(names, row, strict=True) if n != "run_id"
+                        )
+                        for row in cursor.fetchall()
+                    ),
+                    key=repr,
+                )
+        return found
+
+    stored = rows(first)
+    assert stored["statement"] and stored["call"]
+    assert rows(second) == stored

@@ -40,13 +40,15 @@ def _alignment_file(tmp_path: Path, name: str, mode: str) -> Path:
     return out
 
 
-def test_bam_refused_naming_the_format(tmp_path: Path) -> None:
-    with pytest.raises(PlatformRefused, match="a BAM file; genokeeper run takes"):
+def test_bam_refused_naming_the_format_and_its_flag(tmp_path: Path) -> None:
+    with pytest.raises(PlatformRefused, match="a BAM file, not FASTQ.*--reads"):
         check_platform(_alignment_file(tmp_path, "reads.bam", "wb"))
 
 
-def test_cram_refused_naming_the_format(tmp_path: Path) -> None:
-    with pytest.raises(PlatformRefused, match="a CRAM file; genokeeper run takes"):
+def test_cram_refused_naming_the_format_and_its_flags(tmp_path: Path) -> None:
+    with pytest.raises(
+        PlatformRefused, match="a CRAM file, not FASTQ.*--reads.*--reference"
+    ):
         check_platform(_alignment_file(tmp_path, "reads.cram", "wc"))
 
 
@@ -68,6 +70,42 @@ def test_not_fastq_refused(tmp_path: Path) -> None:
     other.write_text("not reads at all\n")
     with pytest.raises(PlatformRefused, match="not FASTQ; genokeeper run takes"):
         check_platform(other)
+
+
+def _damaged(fq: Path, tmp_path: Path, how: str) -> Path:
+    """A copy of the gzipped FASTQ `fq` as a broken download or copy leaves it."""
+    data = fq.read_bytes()
+    middle = len(data) // 2
+    out = tmp_path / f"{how}_1.fq.gz"
+    out.write_bytes(
+        {
+            "cut-after-40-bytes": data[:40],
+            "cut-in-the-middle": data[:middle],
+            "corrupt-at-the-start": data[:12] + bytes(64) + data[76:],
+            "corrupt-in-the-middle": data[:middle] + bytes(64) + data[middle + 64 :],
+        }[how]
+    )
+    return out
+
+
+@pytest.mark.parametrize(
+    "how",
+    [
+        "cut after 40 bytes",
+        "cut in the middle",
+        "corrupt at the start",
+        "corrupt in the middle",
+    ],
+)
+def test_damaged_gzip_refused_as_damaged(tmp_path: Path, how: str) -> None:
+    """A FASTQ cut short or corrupted is refused as that, in one line: not with a
+    traceback, and not as "not FASTQ", which sends the user after the wrong problem."""
+    fasta = write_reference(tmp_path / "ref.fa")
+    fq1, _ = write_fastq_pair(tmp_path, fasta)
+    with pytest.raises(PlatformRefused, match="damaged or incomplete gzip") as refused:
+        check_platform(_damaged(fq1, tmp_path, how.replace(" ", "-")))
+    assert "\n" not in str(refused.value)
+    assert "not FASTQ" not in str(refused.value)
 
 
 def test_binned_qualities_refused(tmp_path: Path) -> None:
@@ -327,5 +365,20 @@ def test_the_run_command_refuses_a_bam_with_one_line(
     bam = _alignment_file(tmp_path, "reads.bam", "wb")
     assert main(["run", "--fastq1", str(bam), "--fastq2", str(fq2)]) == 2
     err = capsys.readouterr().err
-    assert "a BAM file; genokeeper run takes paired FASTQ" in err
+    assert "a BAM file, not FASTQ; pass it to genokeeper run as --reads" in err
+    assert len(err.strip().splitlines()) == 1
+
+
+def test_the_run_command_names_a_bam_given_as_the_second_fastq(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The second file is looked at too: a BAM there is named before any table is looked
+    for, not hours later by bwa as reads with different names."""
+    fasta = write_reference(tmp_path / "ref.fa")
+    fq1, _ = write_fastq_pair(tmp_path, fasta)
+    monkeypatch.setenv("GENOKEEPER_HOME", str(tmp_path / "lab"))
+    bam = _alignment_file(tmp_path, "reads.bam", "wb")
+    assert main(["run", "--fastq1", str(fq1), "--fastq2", str(bam)]) == 2
+    err = capsys.readouterr().err
+    assert f"{bam}: a BAM file, not FASTQ" in err
     assert len(err.strip().splitlines()) == 1

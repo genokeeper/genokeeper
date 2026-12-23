@@ -73,10 +73,12 @@ Two optional features send finding data to Anthropic, and only when you use them
 [Privacy and network](#privacy-and-network) lists every connection the tool makes and how to
 check the claim yourself.
 
-**Supported input (this version):** one pair of FASTQ files (`*.fq.gz` or `*.fastq.gz`) from an
-original DNBSEQ-T7 run of about 30x, as tellmeGen delivers it, for example. Reads from another
-sequencer, Illumina included, are refused with the reason, because the variant caller's model
-and every calibration sample are T7's. BAM, CRAM and VCF input are not supported yet.
+**Supported input (this version):** the reads of an original DNBSEQ-T7 run of about 30x, as
+tellmeGen delivers it, for example: one pair of FASTQ files (`*.fq.gz` or `*.fastq.gz`), or one
+BAM or CRAM that holds every read of the run, whose reads are written back as a FASTQ pair and
+aligned again ([Reads from a BAM or CRAM](docs/reference.md#reads-from-a-bam-or-cram)). Reads
+from another sequencer, Illumina included, are refused with the reason, because the variant
+caller's model and every calibration sample are T7's. VCF input is not supported yet.
 
 **Requirements:**
 - a Mac with Apple silicon and 48 GB of memory or more: Docker needs 36 GB of it, and macOS
@@ -172,8 +174,9 @@ Read [Terms you accept](#terms-you-accept) before step 5.
 
 **1. Prerequisites.**
 - Xcode's command line tools (`xcode-select --install`) and [Homebrew](https://brew.sh).
-- uv and seqtk: `brew install uv seqtk`. The bootstrap installs neither. Nothing checks for
-  seqtk until a reference sample is cut down (steps 7 and 8), and those steps stop without it.
+- uv and seqtk: `brew install uv seqtk`. The bootstrap installs neither. A run from a BAM or
+  CRAM checks for seqtk at its start; a run from FASTQ does not, and the steps that cut a
+  reference sample down (7 and 8) stop without it.
 - Rosetta (`softwareupdate --install-rosetta`): eight of the pinned images are published for
   Intel (linux/amd64) only.
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), running for every step
@@ -238,9 +241,16 @@ cat L01_1.fq.gz L02_1.fq.gz > data/raw/genome_1.fq.gz
 cat L01_2.fq.gz L02_2.fq.gz > data/raw/genome_2.fq.gz
 ```
 
+Without FASTQ, one BAM or CRAM that holds every read of the run works too: put it alone in
+`data/raw/`, or name it with `--reads`. A CRAM also needs `--reference`, the FASTA its provider
+aligned to, for the check below too: without it the run asks for the flag and judges no read.
+[Reads from a BAM or CRAM](docs/reference.md#reads-from-a-bam-or-cram) says what is
+checked, how long it takes and how much disk it needs.
+
 Then check, in seconds and before any download, that the reads come from the platform this
 version supports. With nothing else installed yet, the first run checks read 1's first 100,000
-reads and stops:
+reads and stops (a BAM or CRAM needs samtools and seqtk on the PATH for this, and its first
+100,000 records are checked):
 
 ```bash
 uv run genokeeper run
@@ -365,7 +375,7 @@ Each command prints its options with `--help`. The ones a new user meets:
 
 | Command | Does |
 |---|---|
-| `run` | aligns, calls and grades `data/raw/`'s FASTQ pair into the store. `--fastq1` and `--fastq2` name other files (both or neither); `--clinvar38 PATH` grades on that ClinVar GRCh38 VCF instead of the newest in the lab; `--genotypes PATH` names the 23andMe-format file; `--sex male\|female` overrides the sex read from chrX depth; `--threads N` |
+| `run` | aligns, calls and grades `data/raw/`'s FASTQ pair into the store. `--fastq1` and `--fastq2` name other files (both or neither); `--reads FILE` takes a BAM or CRAM of the whole run in their place, and `--reference FASTA` the FASTA a CRAM was compressed against; `--clinvar38 PATH` grades on that ClinVar GRCh38 VCF instead of the newest in the lab; `--genotypes PATH` names the 23andMe-format file; `--sex male\|female` overrides the sex read from chrX depth; `--threads N` |
 | `query`, `show`, `genotype` | read the store: the findings at the filters, one statement in full, the answer at a gene's or marker's sites; `--json` prints what the skill reads |
 | `dashboard` | writes `reports/dashboard.html` |
 | `explain` | asks Claude Code for a plain explanation of each finding not explained yet; `--dry-run` prints every prompt and the call count and sends nothing |
@@ -593,10 +603,11 @@ runs on macOS or Linux.
 
 ### Which sequencing data does it take?
 
-One pair of FASTQ files from an original DNBSEQ-T7 run of about 30x, as tellmeGen delivers it,
-for example. Reads from another sequencer, Illumina included, are refused with the reason,
-because the variant caller's model and every calibration sample are T7's. BAM, CRAM and VCF
-input are not supported yet.
+The reads of an original DNBSEQ-T7 run of about 30x, as tellmeGen delivers it, for example:
+one pair of FASTQ files, or one BAM or CRAM that holds every read of the run, whose reads are
+written back as a FASTQ pair and aligned again. Reads from another sequencer, Illumina
+included, are refused with the reason, because the variant caller's model and every calibration
+sample are T7's. VCF input is not supported yet.
 
 ### Can I analyse my 23andMe or other raw DNA file with it?
 

@@ -125,9 +125,15 @@ from typing import TYPE_CHECKING, Any, Concatenate, cast
 import duckdb
 import pysam
 
-from genokeeper import __version__, timings
+from genokeeper import __version__, reads, timings
 from genokeeper import coverage as gene_coverage
-from genokeeper.align import Platform, PlatformRefused, align, check_platform
+from genokeeper.align import (
+    Platform,
+    PlatformRefused,
+    align,
+    check_platform,
+    refuse_non_fastq,
+)
 from genokeeper.ancestry import closest as fine_closest
 from genokeeper.ancestry.admixture import (
     pruned_alleles,
@@ -620,7 +626,7 @@ from genokeeper.store.db import (
     transaction,
 )
 from genokeeper.store.writer import StoreWriter, sweep_rows
-from genokeeper.tools import ToolFailed, ToolMissing, install_hint, run_tool
+from genokeeper.tools import ToolFailed, ToolMissing, install_hint, require, run_tool
 from genokeeper.typing_files import typing_files
 from genokeeper.yhaplogroup import FOLDER as YLEAF_FOLDER
 from genokeeper.yhaplogroup import PREDICTION as YLEAF_PREDICTION
@@ -643,6 +649,7 @@ _CLINVAR_DATE = re.compile(r"\d{8}")
 # The genokeeper version is not in a key: a release that changes no step's output rebuilds
 # nothing.
 ALIGN_STEP_VERSION = "1"
+READS_STEP_VERSION = "1"
 QC_STEP_VERSION = "2"  # 2: total_bases
 SEX_STEP_VERSION = "1"
 CALL_STEP_VERSION = "1"
@@ -813,10 +820,12 @@ def _single_writer[**P, R](
 
 
 def _platform(fastq1: Path, fastq2: Path, *, names: bool = True) -> Platform:
-    """The reads' platform; refuse (`RunRefused`) reads from another one, before any table
-    or download is looked for. `names=False` as `check_platform`'s."""
+    """The reads' platform; refuse (`RunRefused`) reads from another one, and a second file
+    that is not FASTQ, before any table or download is looked for. `names=False` as
+    `check_platform`'s."""
     _check_files({"FASTQ 1": fastq1, "FASTQ 2": fastq2})
     try:
+        refuse_non_fastq(fastq2)
         return check_platform(fastq1, names=names)
     except PlatformRefused as e:
         raise RunRefused(_one_line(e)) from e
@@ -5669,6 +5678,136 @@ def fastq_pair(raw: Path) -> tuple[Path, Path]:
     return found[0], found[1]
 
 
+def delivered(raw: Path) -> tuple[Path, Path] | Path:
+    """What a run with no input flag reads from `raw`: the FASTQ pair (`fastq_pair`) when
+    any FASTQ is there, else the one `*.bam` or `*.cram`; refuse (`RunRefused`) several of
+    those, or nothing at all."""
+    if [*raw.glob("*.fq.gz"), *raw.glob("*.fastq.gz")]:
+        return fastq_pair(raw)
+    found = sorted({*raw.glob("*.bam"), *raw.glob("*.cram")})
+    if len(found) > 1:
+        raise RunRefused(
+            f"{len(found)} BAM or CRAM files in {raw}; name the one to read with --reads"
+        )
+    if not found:
+        raise RunRefused(
+            f"missing input: expected two FASTQ files (*.fq.gz, *.fastq.gz) or one BAM or"
+            f" CRAM in {raw}, found none; name them with --fastq1 and --fastq2, or --reads"
+        )
+    return found[0]
+
+
+def _cram_needs_reference(source: Path) -> RunRefused:
+    return RunRefused(
+        f"{source}: a CRAM is read against the FASTA it was compressed against; name it"
+        " with --reference"
+    )
+
+
+def checked_reads(paths: Paths, source: Path, reference: Path | None) -> None:
+    """Refuse (`RunRefused`), in seconds and before any table is looked for, a BAM or CRAM
+    the run cannot read back into its FASTQ pair: one `reads.check_reads` refuses; a run
+    without samtools or seqtk, which counts the pair once the conversion is over; and a
+    CRAM given no `reference` while the lab holds no converted pair at all, whose reads
+    cannot be judged and whose conversion would be refused after hashing the file. With a
+    pair in the lab the CRAM may be the one it came from, which `reads_step` settles."""
+    _check_files({"reads": source})
+    try:
+        require("samtools", "seqtk")
+        reads.check_reads(source, reference)
+        cram = reads.file_kind(source) == reads.CRAM
+    except (reads.ReadsRefused, PlatformRefused, ToolMissing) as e:
+        raise RunRefused(_one_line(e)) from e
+    converted = (paths.reports / "work" / "reads").glob("*/reads_1.fq.gz")
+    if cram and reference is None and next(converted, None) is None:
+        raise _cram_needs_reference(source)
+
+
+def reads_step(
+    paths: Paths, source: Path, reference: Path | None, *, threads: int | None = None
+) -> tuple[Path, Path]:
+    """The FASTQ pair of the BAM or CRAM `source` (`reads.to_fastq`), cached under
+    `<work>/reads/<key>/` and built holding the run's lock; the caller has passed `source`
+    through `checked_reads`. The key holds the file's sha256 and samtools' version, not
+    the reference: a CRAM's header fixes, by MD5, the sequences it decodes against, so
+    every FASTA that passes the check gives the same reads, and a CRAM converted once
+    needs no `--reference` again.
+
+    Refuses (`RunRefused`), leaving no pair: a CRAM not yet converted without its
+    `reference`; too little free disk (`reads.SPACE` times the file's size, with
+    `need_space`'s margin); a pair whose reads and bases are not the file's (`reads.counts`
+    against `reads.fastq_counts`), which is how a read without its mate or a single-end
+    read past the checked records is found; samtools failing on the file."""
+    # Imported here: the calibration's modules import the pipeline.
+    from genokeeper.calibrate.records import need_space
+
+    work = paths.reports / "work"
+    threads = threads if threads is not None else (os.cpu_count() or 4)
+    names = ("reads_1.fq.gz", "reads_2.fq.gz")
+
+    def build(out: Path) -> None:
+        kind = reads.file_kind(source)
+        if kind is None:
+            raise RunRefused(f"{source}: neither a BAM nor a CRAM file")
+        if kind == reads.CRAM and reference is None:
+            raise _cram_needs_reference(source)
+        fasta = reference if kind == reads.CRAM else None
+        need_space(
+            out,
+            int(reads.SPACE[kind] * source.stat().st_size),
+            f"reading {source.name} back into FASTQ",
+        )
+        print(
+            f"genokeeper run: reading {source} back into a FASTQ pair under"
+            f" {work / 'reads'}; this is done once",
+            file=sys.stderr,
+            flush=True,
+        )
+        try:
+            with reads.indexed(fasta) as given:
+                expected = reads.counts(source, given, threads=threads)
+                pair = reads.to_fastq(
+                    source, given, (out / names[0], out / names[1]), threads=threads
+                )
+            found = reads.fastq_counts(pair)
+        except reads.ReadsRefused as e:
+            raise RunRefused(_one_line(e)) from e
+        except ToolFailed as e:
+            lines = (e.stderr or "").strip().splitlines()
+            said = lines[-1].strip() if lines else f"exit status {e.returncode}"
+            raise RunRefused(
+                f"{source}: samtools could not read it back: {said}"
+            ) from e
+        if found != expected:
+            raise RunRefused(
+                f"{source}: its FASTQ pair holds {found[0]} reads and {found[1]} bases,"
+                f" the file {expected[0]} and {expected[1]}: some reads have no mate in"
+                " it or are not paired, so it is not one whole paired run"
+            )
+
+    with run_lock(work):
+        sha = sha256_cached(source, work / IDENTITIES)
+        try:
+            samtools = _tool_version("samtools")
+        except ToolMissing as e:
+            raise RunRefused(str(e)) from e
+        step = _cached(
+            work, "reads", READS_STEP_VERSION, [sha, samtools], names[0], build
+        )
+    return step.path, step.path.with_name(names[1])
+
+
+def default_pair(paths: Paths) -> tuple[Path, Path]:
+    """The FASTQ pair a run with no input flag reads: `delivered`'s, a BAM or CRAM there
+    read back through `checked_reads` and `reads_step` (a CRAM only from its cached pair,
+    there being no `--reference`). `genokeeper refresh` runs on it."""
+    found = delivered(paths.raw)
+    if isinstance(found, tuple):
+        return found
+    checked_reads(paths, found, None)
+    return reads_step(paths, found, None)
+
+
 def _genome_command(args: argparse.Namespace) -> int:
     # Everything a run writes (the store, snapshots, work artefacts) is the user's alone.
     previous = os.umask(0o077)
@@ -5683,28 +5822,51 @@ def _genome(args: argparse.Namespace) -> int:
     try:
         if (args.fastq1 is None) != (args.fastq2 is None):
             raise RunRefused("--fastq1 and --fastq2 go together: give both, or neither")
-        pair = (
-            (args.fastq1, args.fastq2)
+        if args.reads is not None and args.fastq1 is not None:
+            raise RunRefused(
+                "--reads takes the place of --fastq1 and --fastq2: give one input"
+            )
+        found = (
+            args.reads
+            if args.reads is not None
+            else (args.fastq1, args.fastq2)
             if args.fastq1 is not None and args.fastq2 is not None
-            else fastq_pair(paths.raw)
+            else delivered(paths.raw)
         )
+        if args.reference is not None and isinstance(found, tuple):
+            raise RunRefused(
+                "--reference goes with --reads: it is the FASTA a CRAM was compressed"
+                " against"
+            )
         try:
-            delivered = args.genotypes or find_delivered(paths.raw)
+            genotypes = args.genotypes or find_delivered(paths.raw)
         except ValueError as e:
             raise RunRefused(
                 f"{_one_line(e)}; name the one to compare with --genotypes"
             ) from e
-        _platform(*pair)  # before the FAF table and ClinVar are looked for
+        # Before the FAF table and ClinVar are looked for.
+        if isinstance(found, tuple):
+            _platform(*found)
+        else:
+            checked_reads(paths, found, args.reference)
         faf = open_faf_table(paths.lab)
+        clinvar38 = args.clinvar38 or newest_clinvar38(paths.lab)
+        if isinstance(found, tuple):
+            pair = found
+        else:
+            # The lab's own inputs first: the conversion takes hours.
+            genome_tool_versions()
+            calling_inputs(paths.lab)
+            pair = reads_step(paths, found, args.reference, threads=args.threads)
         run_id = run_genome(
             paths,
             fastq1=pair[0],
             fastq2=pair[1],
-            clinvar38=args.clinvar38 or newest_clinvar38(paths.lab),
+            clinvar38=clinvar38,
             sex=args.sex,
             faf=faf,
             threads=args.threads,
-            delivered=delivered,
+            delivered=genotypes,
         )
     except RunRefused as e:
         print(f"genokeeper run: {e}", file=sys.stderr)
@@ -5751,6 +5913,19 @@ def register(subparsers: Subparsers) -> None:
     g.add_argument("--fastq1", type=Path, help="default: the first of data/raw/*.fq.gz")
     g.add_argument(
         "--fastq2", type=Path, help="default: the second of data/raw/*.fq.gz"
+    )
+    g.add_argument(
+        "--reads",
+        type=Path,
+        help="a BAM or CRAM of the whole paired run, in place of the FASTQ pair: its"
+        " reads are written back as FASTQ once, then aligned as a pair is; default: the"
+        " one data/raw/*.bam or *.cram when there is no FASTQ",
+    )
+    g.add_argument(
+        "--reference",
+        type=Path,
+        help="the FASTA a --reads CRAM was compressed against (its provider's"
+        " reference); the only source of the reference, and not needed for a BAM",
     )
     g.add_argument(
         "--clinvar38",

@@ -33,6 +33,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -73,7 +74,7 @@ from genokeeper.masking import load_correct_copies, load_mask
 from genokeeper.pipeline import RunRefused, calling_inputs, recorded_bases
 from genokeeper.regions import read_bed, subtract
 from genokeeper.sex import Sex
-from genokeeper.tools import ToolFailed, ToolMissing, gated, require, run_tool
+from genokeeper.tools import ToolFailed, ToolMissing, gated, require
 
 __all__ = [
     "ALIGNED",
@@ -95,7 +96,9 @@ BGZIP_THREADS = 4
 # `fetch`'s exit status before `genokeeper run` recorded the bases a library is downsampled
 # to: the bootstrap goes on to its later steps rather than stopping (its step_hg002, step_hg004).
 NOT_YET = 3
-_CURL = ["curl", "-fsSL", "--retry", "5", "--retry-all-errors"]
+# Redirects are followed (BR-053), but may not leave HTTPS, which every address here uses.
+_CURL = ["curl", "-fsSL", "--proto-redir", "=https", "--retry", "5"]
+_CURL += ["--retry-all-errors"]
 # A connection that stalls for two minutes is cut and retried.
 _STALL = ["--connect-timeout", "30", "--speed-limit", "10000", "--speed-time", "120"]
 
@@ -109,25 +112,31 @@ _SHORT_TRIES = 20
 
 @dataclass(frozen=True)
 class Library:
-    """A public library of a GIAB sample: its key, run (ENA's or CNGB's), files and their
-    md5s, its base count (None where the archive publishes none: `fetch` counts the pair),
-    the sample and its sex, and whether DeepVariant calls it (`calls`) or it is aligned
-    only."""
+    """A public library of a GIAB sample: its key, run (ENA's or CNGB's), files, their md5s
+    and sizes in bytes, its base count (None where the archive publishes none: `fetch` counts
+    the pair), the sample and its sex, and whether DeepVariant calls it (`calls`) or it is
+    aligned only."""
 
     name: str
     run: str
     urls: tuple[str, str]
     md5s: tuple[str, str]
+    sizes: tuple[int, int]
     bases: int | None
     sample: str = "HG002"
     sex: Sex = "male"
     calls: bool = False
+
+    def files(self) -> Iterator[tuple[str, str, int]]:
+        """Each file's address, md5 and size."""
+        return zip(self.urls, self.md5s, self.sizes, strict=True)
 
 
 def _library(
     name: str,
     run: str,
     md5s: tuple[str, str],
+    sizes: tuple[int, int],
     bases: int,
     *,
     sample: str = "HG002",
@@ -140,6 +149,7 @@ def _library(
         run,
         (f"{folder}/{run}_1.fastq.gz", f"{folder}/{run}_2.fastq.gz"),
         md5s,
+        sizes,
         bases,
         sample,
         sex,
@@ -147,13 +157,15 @@ def _library(
     )
 
 
-# md5s and base counts from ENA's filereport for PRJNA1465120, read 2026-10-24. 3a's and
-# 3b's calibrations iterate HG002's two libraries; DeepVariant calls the PCR-free one only.
+# md5s and base counts from ENA's filereport for PRJNA1465120, read 2026-10-24; sizes from the
+# same report, read 2026-12-23. 3a's and 3b's calibrations iterate HG002's two libraries;
+# DeepVariant calls the PCR-free one only.
 LIBRARIES: dict[str, Library] = {
     "pcrfree": _library(
         "pcrfree",
         "SRR38517577",
         ("c018da93350a7b0313b9edb27ea56aa5", "0073c089fad9d9d9f4af2975389af638"),
+        (97534199435, 104626874091),
         294758313900,
         calls=True,
     ),
@@ -161,6 +173,7 @@ LIBRARIES: dict[str, Library] = {
         "pcr",
         "SRR38517578",
         ("f5cffb64f16efeca3b06f602b1d0d171", "d4a2a7484c27a4829ee961eb3a0a22eb"),
+        (47232603608, 50450947370),
         151918693321,
     ),
 }
@@ -180,6 +193,7 @@ HG004 = Library(
         f"{_CNGB_HG004}/E200029822_L01_UDB-452_2.fq.gz",
     ),
     ("179cb9ee9f6baa77ba7e23ea472365f5", "1a37dc8d44c2ec77583eb7508a1b9d88"),
+    (68560002046, 75510489279),  # the server's Content-Range, read 2026-12-23
     None,
     sample="HG004",
     sex="female",
@@ -199,15 +213,6 @@ def downsampled_pair(lab: Path, library: str) -> tuple[Path, Path]:
     urls = SAMPLE_LIBRARIES[library].urls
     first, second = (folder / url.rsplit("/", 1)[1] for url in urls)
     return first, second
-
-
-def _size(url: str) -> int:
-    """The file's size, from its headers (the last Content-Length after redirects)."""
-    head = run_tool(["curl", "-fsSIL", *_STALL, "--retry", "5", url])
-    sizes = re.findall(r"^content-length:\s*(\d+)", head, re.IGNORECASE | re.MULTILINE)
-    if not sizes:
-        raise ValueError(f"{url} gave no Content-Length")
-    return int(sizes[-1])
 
 
 def _journaled(journal: Path, part: Path, size: int) -> set[int] | None:
@@ -283,14 +288,14 @@ class _Download:
         last = min(first + CHUNK_BYTES, self.size) - 1
         dest = self.window / str(i)
         headers = self.window / f"{i}.headers"
-        command = [*_CURL, *_STALL, "-r", f"{first}-{last}", "-D", str(headers)]
-        command += ["-o", str(dest), self.url]
+        command = [*_CURL, *_STALL, "-r", f"{first}-{last}"]
+        command += ["-D", str(headers), "-o", str(dest), self.url]
         gateway = 0
         for _ in range(_SHORT_TRIES):
             self.curl(command)
-            # A short body is fetched again. Redirects are followed: CNGB answers every
-            # request with one to another host, observed 2026-12-23 (BR-053).
-            if dest.stat().st_size != last - first + 1:
+            # A short body is fetched again, as is none: macOS's curl 8.14.1 can exit 0 on
+            # a redirect it refused. CNGB redirects every request (BR-053).
+            if not dest.exists() or dest.stat().st_size != last - first + 1:
                 continue
             # file:// has no response headers to check.
             if self.url.startswith(("http://", "https://")):
@@ -384,16 +389,20 @@ class _Progress:
         self.line(f"{self.done}/{self.chunks} chunks", rate)
 
 
-def download(url: str, md5: str, out: Path, *, connections: int = 24) -> Path:
-    """Fetch `url` whole to `out`, `connections` byte ranges at a time, resumably: ranges
-    land in a hidden part file beside `out`, and a journal records each finished chunk
-    (fsynced), so a rerun after a kill or a failed range fetches only the missing chunks (a
-    part or journal made for another size starts over). `out` appears only once the whole
-    part has the md5 `md5`. A chunk holding the gateway's in-band error is fetched again, up
-    to 5 times, and journaled chunks holding it are taken out of the journal and fetched
-    again. On a mismatch the part is kept as `<out>.mismatch-<its md5>` (the next call
-    removes it) and the journal removed, and the error gives both md5s and the chunks this
-    run fetched and the journal had. An `out` already there was verified and is kept.
+def download(
+    url: str, md5: str, size: int, out: Path, *, connections: int = 24
+) -> Path:
+    """Fetch `url`, `size` bytes, whole to `out`, `connections` byte ranges at a time,
+    resumably: ranges land in a hidden part file beside `out`, and a journal records each
+    finished chunk (fsynced), so a rerun after a kill or a failed range fetches only the
+    missing chunks (a part or journal made for another size starts over). The size is the
+    caller's, never the server's: a redirect or an error page has a length too, and a wrong
+    one would discard the chunks already fetched. `out` appears only once the whole part has
+    the md5 `md5`. A chunk holding the gateway's in-band error is fetched again, up to 5
+    times, and journaled chunks holding it are taken out of the journal and fetched again.
+    On a mismatch the part is kept as `<out>.mismatch-<its md5>` (the next call removes it)
+    and the journal removed, and the error gives both md5s and the chunks this run fetched
+    and the journal had. An `out` already there was verified and is kept.
     Raises `ValueError` (md5, size, the gateway's error), `ToolFailed` (a transfer),
     `RunRefused` (too little free disk), `ToolMissing` without curl."""
     if out.exists():
@@ -405,7 +414,6 @@ def download(url: str, md5: str, out: Path, *, connections: int = 24) -> Path:
     # Files kept by an earlier md5 mismatch go, and their disk counts below.
     for kept in out.parent.glob(f"{glob.escape(out.name)}.mismatch-*"):
         kept.unlink()
-    size = _size(url)
     chunks = -(-size // CHUNK_BYTES)
     done = _journaled(journal_path, part, size)
     if done is None:
@@ -507,12 +515,19 @@ def downsample_fastq(
 
 
 def fetch_one(
-    url: str, md5: str, raw: Path, out: Path, *, fraction: float, connections: int = 24
+    url: str,
+    md5: str,
+    size: int,
+    raw: Path,
+    out: Path,
+    *,
+    fraction: float,
+    connections: int = 24,
 ) -> Path:
     """`download` the file to the hidden `raw`, `downsample_fastq` it into `out`, delete
     `raw`. An interrupted run resumes the download, or redoes only the downsample when `raw`
     is complete."""
-    download(url, md5, raw, connections=connections)
+    download(url, md5, size, raw, connections=connections)
     downsample_fastq(raw, out, fraction=fraction)
     raw.unlink()
     return out
@@ -535,17 +550,19 @@ def fetch(
     if library.bases is None:
         if not all(out.exists() for out in outs):
             raws = [folder / "raw" / out.name for out in outs]
-            for url, md5, raw in zip(library.urls, library.md5s, raws, strict=True):
-                download(url, md5, raw, connections=connections)
+            for (url, md5, size), raw in zip(library.files(), raws, strict=True):
+                download(url, md5, size, raw, connections=connections)
             downsample(raws[0], raws[1], outs[0].parent, target_bases=target_bases)
             for raw in raws:
                 raw.unlink()
         return outs
     fraction = sample_fraction(library.bases, target_bases)
-    for url, md5, out in zip(library.urls, library.md5s, outs, strict=True):
+    for (url, md5, size), out in zip(library.files(), outs, strict=True):
         if not out.exists():
             raw = folder / f".raw-{out.name}"
-            fetch_one(url, md5, raw, out, fraction=fraction, connections=connections)
+            fetch_one(
+                url, md5, size, raw, out, fraction=fraction, connections=connections
+            )
     return outs
 
 
