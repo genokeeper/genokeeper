@@ -82,7 +82,9 @@ caller's model and every calibration sample are T7's. VCF input is not supported
 
 **Requirements:**
 - a Mac with Apple silicon and 48 GB of memory or more: Docker needs 36 GB of it, and macOS
-  needs the rest. It is the only platform a whole genome has been run and calibrated on. On
+  needs the rest. The polygenic scores, which set that figure, now run with 16 GB; the other
+  steps have not been measured below 36 GB
+  ([#50](https://github.com/genokeeper/genokeeper/issues/50)). It is the only platform a whole genome has been run and calibrated on. On
   Linux x86_64 a genome cannot be run to its results yet
   ([On Linux x86_64](#on-linux-x86_64)); Intel Macs and Linux on arm64 are tracked in
   [#48](https://github.com/genokeeper/genokeeper/issues/48);
@@ -184,7 +186,7 @@ Read [Terms you accept](#terms-you-accept) before step 5.
 
 #### On Linux x86_64
 
-Not ready for a genome yet: the polygenic scores' pipeline is still set up for arm64, and when it
+Not ready for a genome yet: the polygenic scores' pipeline has not been run there, and when it
 fails `genokeeper run` stops with exit code 2 and writes no results (step 9). What has been run,
 on Ubuntu 24.04: the test suite, the bootstrap's host tools, and the build of the 21 images made
 here. What has not: the rest of the bootstrap, any genome or calibration table, WSL2, rootless

@@ -130,6 +130,9 @@ class AncestryFineTable:
     bootstraps: int = 0
     range_coverage: list[int] = field(default_factory=lambda: [0, 0])
     range_ok: bool = False
+    # The 5th, 25th, 50th, 75th and 95th percentile of the held-out individuals' repeat
+    # spread: where a person's own repeat spread sits among them.
+    repeat_spread: list[float] = field(default_factory=list[float])
 
     def named_small(self) -> set[str]:
         """The small groups whose leave-one-out check passed."""
@@ -150,6 +153,10 @@ def p99(values: Sequence[float]) -> float:
     """The 99th percentile by the nearest-rank rule."""
     ordered = sorted(values)
     return ordered[max(0, math.ceil(0.99 * len(ordered)) - 1)]
+
+
+def _quantile(ordered: Sequence[float], q: float) -> float:
+    return ordered[min(len(ordered) - 1, int(q * len(ordered)))]
 
 
 def claims(o: Outcome, factor: float, outlier: float) -> bool:
@@ -237,7 +244,9 @@ def summarise(
     covered = sum(v["covered"] for v in mixtures.values())
     accuracy: dict[str, list[int]] = {}
     for o in outcomes:
-        if o.group in nameable:
+        # A small group's folds could not always give it a centre: its count is the
+        # leave-one-out one in `small`.
+        if o.group in nameable and o.group not in small:
             row = accuracy.setdefault(o.group, [0, 0])
             row[0] += o.first == o.group
             row[1] += 1
@@ -304,6 +313,10 @@ def summarise(
         bootstraps=fine_admixture.BOOTSTRAPS,
         range_coverage=[covered, cases],
         range_ok=cases > 0 and covered >= COVERAGE_MIN * cases,
+        repeat_spread=[
+            round(_quantile(sorted(o.repeat_spread for o in outcomes), q), 5)
+            for q in (0.05, 0.25, 0.5, 0.75, 0.95)
+        ],
     )
 
 

@@ -23,6 +23,7 @@ from genokeeper.calibrate.ancestry_fine import (
     summarise,
 )
 from genokeeper.sources.ancestry import (
+    ANCESTRY_NOTE,
     TOO_FEW,
     AncestrySource,
     closest_claim,
@@ -357,6 +358,46 @@ def test_the_source_is_unassessed_without_a_table_or_a_result(tmp_path: Path) ->
     )
     assert done["kind"] == "finding" and done["validity"] == "limited"
     assert done["actionable"] is False and done["exclusion"] is False
+    # The table's own reason wins over the generic one when a result exists but no table does.
+    why = "no current ancestry_fine table: its inputs changed"
+    stale = row(
+        AncestrySource(None, None, None, {"closest": why}, {}, closest=_result())
+    )
+    assert stale["reason"] == why
+    # Every finding ends with the fixed sentence; an unassessed one does not claim it.
+    assert str(done["reason"]).endswith(ANCESTRY_NOTE)
+    assert ANCESTRY_NOTE not in str(no_table["reason"])
+
+
+def test_a_named_small_group_shows_its_leave_one_out_count_only() -> None:
+    result = _result(
+        distances={"S": 0.05, "A": 0.5, "B": 0.9},
+        groups={
+            "S": {"n": 7, "spread": 0.2},
+            "A": {"n": 30, "spread": 0.2},
+            "B": {"n": 40, "spread": 0.2},
+        },
+    )
+    small = {"S": {"n": 7, "right": 7, "tested": 7, "named": True}}
+    _, reasons, _ = closest_claim(
+        result, _table(small=small, accuracy={"A": [8, 10], "S": [4, 7]})
+    )
+    assert not any("held out, " in r for r in reasons)
+    assert any("7 of 7 held-out" in r for r in reasons)
+
+
+def test_the_too_few_samples_note_is_not_added_to_a_clear_claim() -> None:
+    result = _result(
+        groups={
+            "A": {"n": 30, "spread": 0.2},
+            "B": {"n": 40, "spread": 0.2},
+            "S": {"n": 7, "spread": 0.2},
+        },
+        distances={"A": 0.1, "B": 0.5, "S": 0.9},
+    )
+    fields, reasons, _ = closest_claim(result, _table())
+    assert fields is not None and fields["clearly_closest"] is True
+    assert TOO_FEW not in reasons
 
 
 def test_the_calibration_row_refuses_without_the_reference(tmp_path: Path) -> None:

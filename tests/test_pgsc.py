@@ -21,7 +21,7 @@ from fixtures.pgsc_mini import CONTAINED, PINNED, write_results, write_task
 
 from genokeeper import pipeline, tools
 from genokeeper.config import load_grading
-from genokeeper.containers import IMAGES, PLATFORMS
+from genokeeper.containers import IMAGES, PLATFORMS, DockerUnavailable
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.genelists import load_gene_lists
 from genokeeper.genotype.gvcf import OTHER_ALLELE_WARNING as OTHER
@@ -57,6 +57,12 @@ from genokeeper.store.db import (
 )
 from genokeeper.store.writer import StoreWriter
 from genokeeper.variants.key import make_vid
+
+
+@pytest.fixture(autouse=True)
+def _dockers_own_user(monkeypatch: pytest.MonkeyPatch) -> None:
+    """As on a Mac: `container_user` asks the test machine's Docker on Linux."""
+    monkeypatch.setattr(pgsc, "container_user", lambda: None)
 
 
 def _tar_zst(path: Path, members: dict[str, bytes]) -> Path:
@@ -297,10 +303,13 @@ def test_target_positions_take_their_reference_from_the_fasta(tmp_path: Path) ->
 # --- pgsc_calc's run and its containment -----------------------------------------------------
 
 
-def test_config_keeps_arm_options_and_adds_network_none() -> None:
+def test_config_keeps_arm_options_and_adds_network_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Our config is the arm profile's `docker.runOptions` plus `--network none`, and pins
     each of pgsc_calc's container labels (conf/modules.config) to its digest."""
-    text = pgsc.nextflow_config(PINNED)
+    monkeypatch.setitem(PLATFORMS, "pgsc_plink2", "linux/arm64")
+    text = pgsc.nextflow_config(PINNED, 16 * 2**30)
     assert (
         "docker.runOptions = '-u $(id -u):$(id -g) --platform=linux/arm64 --network none'"
         in text.splitlines()
@@ -322,7 +331,43 @@ def test_config_keeps_arm_options_and_adds_network_none() -> None:
     for label, ref in PINNED.items():
         assert f"    withLabel: {label} {{\n        container = '{ref}'\n    }}" in text
     with pytest.raises(ValueError, match="plink2"):
-        pgsc.nextflow_config(PINNED | {"plink2": "ghcr.io/pgscatalog/plink2:2.00a5.10"})
+        pgsc.nextflow_config(
+            PINNED | {"plink2": "ghcr.io/pgscatalog/plink2:2.00a5.10"}, 16 * 2**30
+        )
+
+
+def test_config_runs_as_the_user_whose_files_the_mounts_hold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Under rootless Docker the container's root is the caller, and any other id cannot
+    write to pgsc_calc's task folders."""
+    monkeypatch.setattr(pgsc, "container_user", lambda: "0:0")
+    text = pgsc.nextflow_config(PINNED, 16 * 2**30)
+    assert "docker.runOptions = '-u 0:0 --platform=" in text
+
+
+@pytest.mark.parametrize(
+    ("platform", "profile"),
+    [("linux/arm64", "docker,arm"), ("linux/amd64", "docker")],
+)
+def test_pgsc_calc_runs_for_its_images_platform(
+    monkeypatch: pytest.MonkeyPatch, platform: str, profile: str
+) -> None:
+    """The profile and the containers' platform are those of the pinned images: pgsc_calc's
+    arm profile would ask Docker for arm64 images on an x86_64 host."""
+    monkeypatch.setitem(PLATFORMS, "pgsc_plink2", platform)
+    assert pgsc.profile() == profile
+    assert (
+        f"docker.runOptions = '-u $(id -u):$(id -g) --platform={platform} --network none'"
+        in pgsc.nextflow_config(PINNED, 16 * 2**30).splitlines()
+    )
+
+
+def test_config_schedules_by_dockers_memory() -> None:
+    """Nextflow adds up its tasks' requests against this machine's memory unless told
+    otherwise; the containers share Docker's, which is smaller."""
+    text = pgsc.nextflow_config(PINNED, 16 * 2**30)
+    assert "executor.memory = '16384 MB'" in text.splitlines()
 
 
 def test_containment_refuses_unpinned_task(tmp_path: Path) -> None:
@@ -388,6 +433,121 @@ def test_low_confidence_read_as_pandas_writes_it(
         pgsc.parse_results(tmp_path / "other")
 
 
+def _scoring_file(path: Path, variants: int) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows = "".join(f"rs{n}\tA\n" for n in range(variants))
+    path.write_bytes(gzip.compress(f"#pgs_id\nrsID\teffect_allele\n{rows}".encode()))
+    return path
+
+
+def test_score_batches_fit_dockers_memory_by_their_variants(tmp_path: Path) -> None:
+    """Consecutive files share a batch while their variants, not their number, fit the
+    memory; every file is in exactly one batch, in the order given."""
+    files = [
+        _scoring_file(tmp_path / f"{i}.txt.gz", n)
+        for i, n in enumerate((4, 4, 1, 9, 2))
+    ]
+    kb = pgsc.BYTES_PER_VARIANT
+    assert pgsc.score_batches(files, 10 * kb) == [files[:3], files[3:4], files[4:]]
+    assert pgsc.score_batches(files, 20 * kb) == [files]
+
+
+def test_a_scoring_file_too_big_for_docker_runs_alone_and_is_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    files = [
+        _scoring_file(tmp_path / f"{name}.txt.gz", n)
+        for name, n in (("small", 2), ("huge", 30), ("last", 2))
+    ]
+    batches = pgsc.score_batches(files, 10 * pgsc.BYTES_PER_VARIANT)
+    assert batches == [[f] for f in files]
+    warned = capsys.readouterr().err
+    assert "huge.txt.gz" in warned and "30 variants" in warned
+    assert "Docker Desktop (Settings, Resources)" in warned
+    assert "small.txt.gz" not in warned and "last.txt.gz" not in warned
+
+
+def _batched_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, image: Sequence[str]
+) -> tuple[Path, list[set[str]]]:
+    """`run_pgsc_calc` on three scores that need two batches, batch N launched with
+    `image[N]`; its results and the scores of each Nextflow run."""
+    lab = tmp_path / "lab"
+    rates = {"PGS000018": 0.9, "PGS000903": 0.6, "PGS000134": 0.8}
+    scores = [_scoring_file(pgsc.scoring_file(lab, i), 4) for i in rates]
+    ran: list[set[str]] = []
+    works: set[str] = set()
+
+    def nextflow(
+        args: list[str], *, env: dict[str, str] | None = None, cwd: Path | None = None
+    ) -> str:
+        given = Path(args[args.index("--scorefile") + 1])
+        ids = {p.name[:9] for p in given.parent.glob(given.name)}
+        works.add(args[args.index("-w") + 1])
+        write_task(Path(args[args.index("-w") + 1]), image[len(ran)], n=len(ran))
+        write_results(
+            Path(args[args.index("--outdir") + 1]), {i: rates[i] for i in ids}
+        )
+        ran.append(ids)
+        return ""
+
+    monkeypatch.setattr(pgsc, "run_tool", nextflow)
+    monkeypatch.setattr(pgsc, "docker_memory", lambda: 8 * pgsc.BYTES_PER_VARIANT)
+    target = tmp_path / "target.vcf.gz"
+    out = tmp_path / "step"
+    out.mkdir()
+    results = pgsc.run_pgsc_calc(target, scores, pgsc.panel_path(lab), out, lab=lab)
+    assert len(works) == 1  # what pgsc_calc stores there of the panel is built once
+    return results, ran
+
+
+def test_batches_merge_into_what_one_run_gives(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results, ran = _batched_run(tmp_path, monkeypatch, [PINNED["plink2"]] * 2)
+    assert ran == [{"PGS000018", "PGS000903"}, {"PGS000134"}]
+    single = tmp_path / "single"
+    write_results(single, {"PGS000018": 0.9, "PGS000903": 0.6, "PGS000134": 0.8})
+    assert pgsc.parse_results(results) == pgsc.parse_results(single)
+    assert pgsc.parse_similarity(results) == pgsc.parse_similarity(single)
+
+
+def test_every_batch_passes_the_containment_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The last batch's unpinned task refuses the whole run."""
+    images = [PINNED["plink2"], "ghcr.io/pgscatalog/plink2:2.00a5.10"]
+    with pytest.raises(pgsc.ContainmentRefused, match="pinned"):
+        _batched_run(tmp_path, monkeypatch, images)
+
+
+def test_a_docker_that_damages_appends_is_refused_before_pgsc_calc(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """pgsc_calc's relabel step appends to its outputs, in containers Nextflow starts, so
+    `run_container` never sees them: the check has to come from here."""
+
+    def refuse(folder: Path) -> None:
+        assert folder == tmp_path / "step"
+        raise DockerUnavailable("Docker damages files")
+
+    monkeypatch.setattr(pgsc, "check_appends", refuse)
+    with pytest.raises(DockerUnavailable, match="damages"):
+        _batched_run(tmp_path, monkeypatch, [])  # no image: a run would fail on it
+
+
+@pytest.mark.parametrize("read", [pgsc.parse_results, pgsc.parse_similarity])
+def test_batches_that_place_the_sample_differently_are_refused(
+    tmp_path: Path, read: Any
+) -> None:
+    """Every batch projects the same genotypes on the same panel: a difference is a fault,
+    and no batch's answer is picked over another's."""
+    write_results(tmp_path / "batch-01", {"PGS000018": 0.9})
+    write_results(tmp_path / "batch-02", {"PGS000903": 0.9}, population="MID")
+    with pytest.raises(pgsc.PgscFailed, match="batches disagree"):
+        read(tmp_path)
+
+
 def test_run_pgsc_calc_offline_on_local_files_inside_its_step(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -397,13 +557,12 @@ def test_run_pgsc_calc_offline_on_local_files_inside_its_step(
     the local scoring files (never `--pgs_id`), offline, with our config and the arm
     profile, scoring every score whatever its overlap, with pgsc_calc's default for
     multi-allelic matches and NXF_TEMP created; the results are kept only after the
-    containment check passed. Docker with less than 36 GiB of memory warns, naming the
-    user's setting, and the run goes on."""
+    containment check passed. Docker with less than its memory floor warns, naming the
+    user's setting, and the run goes on; no task asks for more than Docker has."""
     lab = tmp_path / "lab"
     scores = [pgsc.scoring_file(lab, i) for i in ("PGS000018", "PGS000903")]
     for path in scores:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("#pgs_id\n")
+        _scoring_file(path, 2)
     target = tmp_path / "step" / "input" / "target.vcf.gz"
     target.parent.mkdir(parents=True)
     target.write_bytes(b"vcf")
@@ -424,11 +583,11 @@ def test_run_pgsc_calc_offline_on_local_files_inside_its_step(
     gate = tmp_path / "coreslot-gate"
     gate.touch()
     monkeypatch.setattr(tools, "GATE", gate)
-    monkeypatch.setattr(pgsc, "docker_memory", lambda: int(35.9 * 2**30))
+    monkeypatch.setattr(pgsc, "docker_memory", lambda: int(14.9 * 2**30))
     seen["image"] = PINNED["plink2"]
     results = pgsc.run_pgsc_calc(target, scores, pgsc.panel_path(lab), out, lab=lab)
     warned = capsys.readouterr().err
-    assert "35.9 GiB" in warned and "Docker Desktop (Settings, Resources)" in warned
+    assert "14.9 GiB" in warned and "Docker Desktop (Settings, Resources)" in warned
     assert set(pgsc.parse_results(results)) == {"PGS000018", "PGS000903"}
     args = seen["args"]
     assert args[args.index("--") + 1 :][:3] == [
@@ -441,9 +600,12 @@ def test_run_pgsc_calc_offline_on_local_files_inside_its_step(
         pgsc.LABEL,
     ]  # one gate, the whole run
     joined = " ".join(args)
-    assert "-profile docker,arm" in joined and "--target_build GRCh38" in joined
+    assert (
+        f"-profile {pgsc.profile()} -c" in joined and "--target_build GRCh38" in joined
+    )
     assert f"--run_ancestry {pgsc.panel_path(lab)}" in joined
     assert "--min_overlap 0" in joined and "--keep_multiallelic" not in joined
+    assert f"--max_memory {int(14.9 * 1024)}.MB" in joined
     assert "--pgs_id" not in joined and "--efo_id" not in joined
     assert seen["env"]["NXF_OFFLINE"] == "true"
     assert seen["env"]["NXF_HOME"] == str(pgsc.nxf_home(lab))

@@ -141,7 +141,8 @@ function typingHeadline(claim) {
       const near = claim.closest || [];
       if (claim.no_close_group || !near.length) return t("closest_none");
       if (claim.clearly_closest) return t("closest_clear", { group: near[0].group, n: near[0].n });
-      return t("closest_near", { groups: near.map((g) => `${g.group} (${g.n})`).join(", ") });
+      const listed = near.map((g) => `${g.group} (${g.n})`).join(", ");
+      return t(claim.nearer_unnamed_group ? "closest_unnamed" : "closest_near", { groups: listed });
     }
     case "ancestry_fine_admixture": {
       const groups = (claim.groups || []).map((g) => `${g.group} ${g.amount_uncertain ? t("fine_uncertain") : `${g.low}-${g.high}%`}`).join(", ");

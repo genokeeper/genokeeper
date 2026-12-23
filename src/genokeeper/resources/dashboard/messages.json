@@ -85,6 +85,10 @@
     "en": "nearest reference groups, not ranked: {groups}",
     "ru": "ближайшие референсные группы, без ранжирования: {groups}"
   },
+  "closest_unnamed": {
+    "en": "a reference group with too few samples to name is as close or closer; nearest nameable groups, not ranked: {groups}",
+    "ru": "референсная группа со слишком малым числом образцов, чтобы её назвать, так же близка или ближе; ближайшие названные группы, без ранжирования: {groups}"
+  },
   "closest_none": {
     "en": "no reference group is close",
     "ru": "ни одна референсная группа не близка"
