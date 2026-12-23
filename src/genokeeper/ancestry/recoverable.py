@@ -93,21 +93,32 @@ def merge_path(people: Sequence[Person], threshold: float) -> list[Part]:
 
 
 def held_out(
-    ref: Path, p_dir: Path, train_keep: Path, work: Path, *, reuse: bool = True
+    ref: Path,
+    p_dir: Path,
+    train_keep: Path,
+    work: Path,
+    *,
+    reuse: bool = True,
+    fixed: Path | None = None,
 ) -> list[Person]:
     """The reference's individuals that are not in `train_keep` (the P file's training set)
     and whose group is one of `p_dir`'s labels, projected on `p_dir` (one container, one
-    thread); (own label, shares) each."""
+    thread); (own label, shares) each. `fixed`: a `held-keep.txt` of an earlier run, whose
+    individuals are used instead (those of them that `ref` has), so two references are judged
+    on the same people."""
     spec = json.loads((p_dir / fine_admixture.GROUPS_FILE).read_text())
     label_of = {g: label for label in spec["groups"] for g in label.split(SEPARATOR)}
-    trained = {
-        line.split("\t")[1] for line in train_keep.read_text().splitlines() if line
-    }
-    test = [
-        (g, i)
-        for g, i in panel_fine.read_fam(ref / "pruned.fam")
-        if i not in trained and g in label_of
-    ]
+    here = panel_fine.read_fam(ref / "pruned.fam")
+    if fixed is not None:
+        wanted = {
+            line.split("\t")[1] for line in fixed.read_text().splitlines() if line
+        }
+        test = [(g, i) for g, i in here if i in wanted and g in label_of]
+    else:
+        trained = {
+            line.split("\t")[1] for line in train_keep.read_text().splitlines() if line
+        }
+        test = [(g, i) for g, i in here if i not in trained and g in label_of]
     keep = work / "held-keep.txt"
     work.mkdir(parents=True, exist_ok=True)
     keep.write_text("".join(f"{g}\t{i}\n" for g, i in test))
@@ -119,12 +130,46 @@ def held_out(
     return [(label_of[g], row) for (g, _), row in zip(order, rows, strict=True)]
 
 
-def describe(people: Sequence[Person]) -> dict[str, object]:
-    """Per-label recovery and, per threshold, the parts (group names only, no individuals)."""
+def rebuild(
+    ref: Path, labels_dir: Path, train_keep: Path, held_keep: Path, work: Path
+) -> tuple[list[Person], dict[str, int]]:
+    """The same measurement on another reference (other sites): P built on `ref` from the
+    individuals of `train_keep` (those of them `ref` has) with the labels of `labels_dir`'s
+    groups.json, then the held-out individuals of `held_keep` projected on it. Also the number
+    of training individuals per label."""
+    spec = json.loads((labels_dir / fine_admixture.GROUPS_FILE).read_text())
+    merged = {g: label for label in spec["groups"] for g in label.split(SEPARATOR)}
+    ids = {line.split("\t")[1] for line in train_keep.read_text().splitlines() if line}
+    train_rows = [
+        (g, i) for g, i in panel_fine.read_fam(ref / "pruned.fam") if i in ids
+    ]
+    keep = work / "train-keep.txt"
+    work.mkdir(parents=True, exist_ok=True)
+    keep.write_text("".join(f"{g}\t{i}\n" for g, i in train_rows))
+    p_dir = work / "p"
+    if not fine_admixture.p_ready(p_dir):
+        closest.subset_bed(ref / "pruned.bed", keep, work / "train" / "pruned")
+        fine_admixture.build_p(work / "train", merged, p_dir, keep_q=True)
+    sizes: dict[str, int] = {}
+    for g, _ in train_rows:
+        if g in merged:
+            sizes[merged[g]] = sizes.get(merged[g], 0) + 1
+    return held_out(ref, p_dir, keep, work, fixed=held_keep), sizes
+
+
+def describe(
+    people: Sequence[Person], trained: Mapping[str, int] | None = None
+) -> dict[str, object]:
+    """Per-label recovery (and the label's training individuals when known) and, per
+    threshold, the parts (group names only, no individuals)."""
+    trained = trained or {}
     return {
         "individuals": len(people),
         "labels": [
-            _score(frozenset([label]), people).__dict__
+            {
+                **_score(frozenset([label]), people).__dict__,
+                "trained": trained.get(label),
+            }
             for label in sorted({p[0] for p in people})
         ],
         "by threshold": {
@@ -135,8 +180,17 @@ def describe(people: Sequence[Person]) -> dict[str, object]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    if args[:1] == ["rebuild"] and len(args) == 6:
+        ref, labels, keep, held, work = (Path(a) for a in args[1:])
+        people, trained = rebuild(ref, labels, keep, held, work)
+        print(json.dumps(describe(people, trained), indent=1))
+        return 0
     if len(args) != 4:
-        print("usage: recoverable REF P_DIR TRAIN_KEEP WORK", file=sys.stderr)
+        print(
+            "usage: recoverable REF P_DIR TRAIN_KEEP WORK\n"
+            "       recoverable rebuild REF LABELS_DIR TRAIN_KEEP HELD_KEEP WORK",
+            file=sys.stderr,
+        )
         return 2
     ref, p_dir, keep, work = (Path(a) for a in args)
     print(json.dumps(describe(held_out(ref, p_dir, keep, work)), indent=1))

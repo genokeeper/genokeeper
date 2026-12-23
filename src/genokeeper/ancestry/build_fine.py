@@ -48,7 +48,10 @@ def has_reference(lab: Path) -> bool:
 
 
 def build_fine_panel(
-    lab: Path, *, opener: panel_fine.Opener = panel_fine.open_url
+    lab: Path,
+    *,
+    opener: panel_fine.Opener = panel_fine.open_url,
+    prune_r2: float | None = None,
 ) -> Path:  # pyright: ignore[reportPrivateUsage]
     """Build the reference; the path of its manifest. `ValueError` for a checksum that does
     not match, a reference that still holds the trio or a relative of it."""
@@ -73,7 +76,12 @@ def build_fine_panel(
     sites, sites_dropped = panel_fine.lift_sites(
         source[f"{package}.bim"], source[panel_fine.CHAIN_NAME], grch38_fasta(lab)
     )
-    panel_fine.build_reference(source, kept, sites, out)
+    prune = (
+        panel_fine.PRUNE
+        if prune_r2 is None
+        else (*panel_fine.PRUNE[:3], str(prune_r2), *panel_fine.PRUNE[4:])
+    )
+    panel_fine.build_reference(source, kept, sites, out, prune=prune)
     relatives: dict[str, float] = {}
     check: dict[str, object] = {
         "trio_check": "not run: the kept individuals are pinned"
@@ -93,14 +101,19 @@ def build_fine_panel(
     data = panel_fine.manifest(
         source, people_dropped, sites_dropped, len(sites),
         out / "pruned.fam", out / "pruned.bim",
-        {**check, "kinship_threshold": trio.KINSHIP, "n_pc": closest.N_PC},
+        {
+            **check,
+            "kinship_threshold": trio.KINSHIP,
+            "n_pc": closest.N_PC,
+            **({} if prune_r2 is None else {"prune": " ".join(prune)}),
+        },
     )  # fmt: skip
     return panel_fine.write_manifest(out / MANIFEST, data)
 
 
-def _handler(_args: argparse.Namespace) -> int:
+def _handler(args: argparse.Namespace) -> int:
     try:
-        path = build_fine_panel(load_paths().lab)
+        path = build_fine_panel(load_paths().lab, prune_r2=args.prune_r2)
     except (ValueError, OSError, DockerUnavailable, ToolFailed, ToolMissing) as e:
         print(f"genokeeper: build-fine-panel: {e}", file=sys.stderr)
         return 1
@@ -116,5 +129,11 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
         "build-fine-panel",
         help="download AADR's Human Origins modern samples (653 MB, once) and build the"
         " fine-scale reference",
+    )
+    p.add_argument(
+        "--prune-r2",
+        type=float,
+        default=None,
+        help="measurement only: the pruning's r2 (default: the reference's own, 0.1)",
     )
     p.set_defaults(handler=_handler)

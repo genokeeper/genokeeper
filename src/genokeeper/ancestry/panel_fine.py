@@ -326,10 +326,11 @@ def build_reference(
     people: Sequence[Individual],
     sites: Sequence[Site],
     out: Path,
+    prune: Sequence[str] = PRUNE,
 ) -> Path:
     """`out/pruned.{bed,bim,fam}`: `people` at `sites`, REF the
     FASTA's base (the bim's A2, ALT the A1, as `ancestry.admixture` reads them), pruned by
-    `PRUNE`; the fam's family id is the group. plink2 runs offline in pgsc_calc's image.
+    `prune` (`PRUNE` unless a measurement asks for another); the fam's family id is the group. plink2 runs offline in pgsc_calc's image.
     Returns the bed."""
     out.mkdir(parents=True, exist_ok=True)
     package = source[f"{PACKAGE}.bed"]
@@ -352,7 +353,7 @@ def build_reference(
             ],
             mounts,
         )  # fmt: skip
-        _plink2(["--pfile", "/out/.all", *PRUNE, "--out", "/out/.prune"], mounts)
+        _plink2(["--pfile", "/out/.all", *prune, "--out", "/out/.prune"], mounts)
         _plink2(
             [
                 "--pfile", "/out/.all", "--extract", "/out/.prune.prune.in",
