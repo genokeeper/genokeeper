@@ -133,7 +133,9 @@ def test_a_docker_that_loses_appended_bytes_is_refused_before_the_step(
     commands = _append_docker(monkeypatch, lose=1)
     mounts = [(tmp_path, "/out", False)]
     for _ in range(2):  # a refusal is not remembered as a pass
-        with pytest.raises(DockerUnavailable, match="Virtual Machine") as refused:
+        with pytest.raises(
+            DockerUnavailable, match="Apple Virtualization framework"
+        ) as refused:
             run_container("verifybamid2", ["tool"], mounts=mounts)
         assert len(str(refused.value).splitlines()) == 1
     assert all("--entrypoint" in c for c in commands)  # the step never started
