@@ -47,6 +47,9 @@ PINS = (
 # A site genotyped in fewer than this share of the cohort is left out.
 MAX_MISSING = 0.05
 _COMPLEMENT = str.maketrans("ACGT", "TGCA")
+SHARED_TABLE = (
+    "shared_sites.tsv"  # cohort id, site id, contig, position, REF, flipped (0 or 1)
+)
 
 
 def _plink2(args: Sequence[str], work: Path) -> None:
@@ -80,11 +83,12 @@ def compare(
     lifted: dict[str, tuple[str, int, str]],
     panel: dict[tuple[str, int], panel_fine.Site],
     missing: dict[str, float],
-) -> tuple[list[panel_fine.Site], Counter[str]]:
-    """The panel's sites the cohort shares, and the sites lost per cause. `lifted`: the
+) -> tuple[list[tuple[str, panel_fine.Site, bool]], Counter[str]]:
+    """The sites the cohort shares with the panel as (cohort id, the panel's site, whether
+    the cohort's alleles are the complement of the panel's), and the sites lost per cause. `lifted`: the
     cohort's variant id -> (GRCh38 contig, position, strand of the lift)."""
     lost = Counter[str]()
-    kept: list[panel_fine.Site] = []
+    kept: list[tuple[str, panel_fine.Site, bool]] = []
     for vid, (contig, pos, strand) in lifted.items():
         site = panel.get((contig, pos))
         if site is None:
@@ -104,7 +108,7 @@ def compare(
         if {site.ref, site.alt} not in (alleles, flipped):
             lost["alleles differ"] += 1
             continue
-        kept.append(site)
+        kept.append((vid, site, {site.ref, site.alt} != alleles))
     return kept, lost
 
 
@@ -165,6 +169,7 @@ def overlap(lab: Path, work: Path) -> dict[str, object]:
             "--freq",
             "--missing",
             "variant-only",
+            "--make-pgen",
             "--out",
             "/work/gse",
         ],
@@ -177,12 +182,17 @@ def overlap(lab: Path, work: Path) -> dict[str, object]:
         panel,
         read_missing(work / "gse.vmiss"),
     )
-    (work / "shared_sites.txt").write_text("".join(f"{s.id}\n" for s in kept))
+    (work / "shared_sites.txt").write_text("".join(f"{s.id}\n" for _, s, _ in kept))
+    (work / SHARED_TABLE).write_text(
+        "".join(
+            f"{v}\t{s.id}\t{s.chrom}\t{s.pos}\t{s.ref}\t{int(f)}\n" for v, s, f in kept
+        )
+    )
     pruned = lab / build_fine.FOLDER / "pruned.bim"
     inside = None
     if pruned.is_file():
         ids = {line.split("\t")[1] for line in pruned.read_text().splitlines()}
-        inside = len(ids & {s.id for s in kept})
+        inside = len(ids & {s.id for _, s, _ in kept})
     return {
         "cohort sites lifted": len(lifted),
         "cohort sites dropped": dict(dropped),

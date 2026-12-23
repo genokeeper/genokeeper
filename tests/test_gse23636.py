@@ -34,7 +34,11 @@ def test_a_site_is_shared_when_the_alleles_agree_in_either_orientation() -> None
     }
     missing = {"rs1": 0.0, "rs2": 0.01, "rs3": 0.0, "rs5": 0.5, "rs6": 0.05}
     kept, lost = gse23636.compare(cohort, lifted, panel, missing)
-    assert [s.pos for s in kept] == [1, 2, 6]
+    assert [(s.pos, flipped) for _, s, flipped in kept] == [
+        (1, False),
+        (2, True),
+        (6, False),
+    ]
     assert lost["alleles differ"] == 1
     assert lost["not variable in the cohort"] == 1
     assert lost["not a site of the reference"] == 1  # rs7
