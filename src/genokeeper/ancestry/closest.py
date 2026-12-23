@@ -45,6 +45,12 @@ NEAREST = 3
 # design threshold, not measured: the table's held-out individuals have every site.
 MIN_OVERLAP = 0.75
 PCA_PREFIX = "pca"
+# A fixed thread count and workspace, not a cap: plink2 takes every core and half the memory
+# otherwise, so a run depends on the machine. Fixed, every machine runs the same; measured
+# byte-identical at 1, 8 and the default thread count on Linux x86_64. On a machine with fewer
+# than 8 cores plink2 still runs 8 threads.
+PLINK_THREADS = 8
+PLINK_MEMORY_MB = 6000
 
 # What a result's step key holds besides the reference's files: the settings above.
 DESIGN = f"closest-1:{N_PC}:{REPLICATES}:{BLOCK}:{KEEP_FRACTION}:{SEED}"
@@ -55,7 +61,14 @@ Coordinates = dict[str, list[float]]  # individual id -> N_PC coordinates
 def _plink2(args: Sequence[str], mounts: Sequence[tuple[Path, str, bool]]) -> None:
     run_container(
         "pgsc_plink2",
-        ["plink2", *args],
+        [
+            "plink2",
+            "--threads",
+            str(PLINK_THREADS),
+            "--memory",
+            str(PLINK_MEMORY_MB),
+            *args,
+        ],
         mounts=mounts,
         platform=PLATFORMS["pgsc_plink2"],
         label=LABEL,
