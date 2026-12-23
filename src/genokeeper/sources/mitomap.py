@@ -10,6 +10,8 @@ moderate (limited for a row ClinGen classifies VUS, `[VUS*]`), on the call
 calibration's or haplocheck's reason): a known copy a finding, an unknown one unassessed.
 The rest are
 dropped as `not carried` or `ClinVar claim`. Nothing is actionable or flagged `exclusion`.
+A run with no reads to call chrM from states none: every listed variant is dropped under
+`not_run`, the reason.
 """
 
 import csv
@@ -93,6 +95,7 @@ class MitomapSource:
     heteroplasmy_withheld: str | None = None
     strata: StrataIndex = field(default_factory=lambda: StrataIndex({}))
     tool: str = MITOMAP_TOOL
+    not_run: str | None = None
 
     def collect(self, ctx: RunContext) -> Collected:
         """One statement per carried Confirmed variant ClinVar does not claim."""
@@ -100,6 +103,14 @@ class MitomapSource:
         rows: list[Row] = []
         dropped = {NOT_CARRIED: 0, CLINVAR_CLAIM: 0}
         variants = load_mitomap()
+        if self.not_run is not None:
+            return Collected(
+                tool=self.tool,
+                rows=[],
+                extra={},
+                input_rows=len(variants),
+                dropped={self.not_run: len(variants)},
+            )
         for v in variants:
             if (v.pos, v.alt) not in carried:
                 dropped[NOT_CARRIED] += 1

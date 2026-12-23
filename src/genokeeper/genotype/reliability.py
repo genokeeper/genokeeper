@@ -11,6 +11,11 @@ HG003's truth does not reach (`ExtraCells`, `calibrate.hg002_cells`) rate such a
 by ploidy. Context flags are the GIAB stratifications the site falls in; every flag blocks
 the high level. `guard_allele_fraction` warns a heterozygote at a low allele fraction and,
 in the clonal genes, caps it at low.
+
+A call somebody else made (`grade_foreign`, a run built from a VCF) has no measured rate
+anywhere: no table was measured on its pipeline. It is graded by the same rules on its
+caller's own GQ, warned `not_calibrated`, and never shows high, which stays a measured
+level.
 """
 
 import gzip
@@ -33,6 +38,13 @@ OUTSIDE_CALIBRATED = "outside calibrated regions"
 HAPLOID_HET = "het on a haploid contig"
 DEPTH_WARNING = "depth outside expected range"
 AF_LOW = "allele fraction low"
+
+
+def not_calibrated(caller: str) -> str:
+    """The warning of every known genotype of a run built from `caller`'s VCF."""
+    return f"not calibrated: called by {caller} outside this pipeline"
+
+
 AF_CLONAL = (
     "allele fraction low: may be clonal, not inherited; confirm in another tissue"
 )
@@ -242,15 +254,80 @@ def grade_called(
     allele called at its position is always capped: the cells score called records, so
     none measures an indel missed beside another call."""
     flags = strata.flags_at(chrom, pos)
-    warnings = list(called.warnings)
-    low = called.dosage == "unknown"
     measured = (
         None
-        if low
+        if called.dosage == "unknown"
         else _measured(
             called, chrom, pos, flags, indel, table, benchmark, extra, haploid
         )
     )
+    return _graded(
+        called,
+        chrom,
+        pos,
+        flags,
+        measured,
+        medians=medians,
+        grading=grading,
+        indel=indel,
+        haploid=haploid,
+        unmeasured=OUTSIDE_CALIBRATED,
+        ceiling=Level.HIGH,
+    )
+
+
+def grade_foreign(
+    called: Called,
+    chrom: str,
+    pos: int,
+    *,
+    strata: StrataIndex,
+    medians: Mapping[str, float],
+    grading: Grading,
+    indel: bool,
+    haploid: bool,
+    caller: str,
+) -> Reliability:
+    """Grade a call read from a gVCF that `caller` (its header's name and version, a
+    label) made outside this pipeline. No calibration table applies to it, so `p_wrong` is
+    None everywhere; a known genotype is warned `not_calibrated(caller)`, and its level is
+    judged by `grade_called`'s rules on the caller's own 10^(-GQ/10), never above medium:
+    high is a measured level. Flags, the depth warning, the indel caps and the haploid
+    heterozygote are `grade_called`'s."""
+    return _graded(
+        called,
+        chrom,
+        pos,
+        strata.flags_at(chrom, pos),
+        None,
+        medians=medians,
+        grading=grading,
+        indel=indel,
+        haploid=haploid,
+        unmeasured=not_calibrated(caller),
+        ceiling=Level.MEDIUM,
+    )
+
+
+def _graded(
+    called: Called,
+    chrom: str,
+    pos: int,
+    flags: tuple[str, ...],
+    measured: CellRate | None,
+    *,
+    medians: Mapping[str, float],
+    grading: Grading,
+    indel: bool,
+    haploid: bool,
+    unmeasured: str,
+    ceiling: Level,
+) -> Reliability:
+    """`grade_called`'s rules on a call whose cell's rate is `measured` (None: nothing
+    measured it, which warns `unmeasured`); `ceiling` is the best level it may show, high
+    or medium."""
+    warnings = list(called.warnings)
+    low = called.dosage == "unknown"
     if measured is not None:
         p_wrong: float | None = measured.rate
         rate = measured.rate
@@ -258,7 +335,7 @@ def grade_called(
         p_wrong = None
         rate = None if called.gq is None else 10 ** (-called.gq / 10)
         if not low and called.row_type in _CELL_ROW_TYPES:
-            warnings.append(OUTSIDE_CALIBRATED)
+            warnings.append(unmeasured)
     capped = False
     if indel and not low:
         if called.row_type == RowType.REF_BLOCK:
@@ -274,7 +351,7 @@ def grade_called(
         warnings.append(DEPTH_WARNING)
     if rate is None or rate > grading.p_low or low:
         level = Level.LOW
-    elif rate <= grading.p_high and not flags and not capped:
+    elif rate <= grading.p_high and not flags and not capped and ceiling == Level.HIGH:
         level = Level.HIGH
     else:
         level = Level.MEDIUM
