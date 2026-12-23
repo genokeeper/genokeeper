@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Self
 
 import pysam
 import pytest
@@ -625,6 +626,7 @@ def test_clinvar_part_of_an_earlier_week_is_not_resumed(
     work = Path(lab["GENOKEEPER_HOME"]) / "clinvar" / ".download"
     work.mkdir(parents=True)
     (work / "GRCh38.md5.part").write_bytes(b"0123")
+    (work / f"{name}.tbi.part").write_bytes(b"not this index")
     (work / "clinvar_20261004.vcf.gz.part").write_bytes(b"last week's first bytes")
     done = _run(env, "step_clinvar")
     assert done.returncode == 0, done.stderr
@@ -868,7 +870,7 @@ def test_checkpoint_on_disk_is_recognised_and_md5_checked(
     fetched = Path(env["CURL_LOG"]).read_text().splitlines()
     assert fetched == [f"{DV_BASE}/{DV_FILES[0]}"]
     assert not manifest.exists()
-    assert not (folder / ".download").exists()
+    assert not list((folder / ".download").iterdir())
 
 
 # Copies $SERVE/CGD.txt.gz to the -o file, dated as the server's Last-Modified when given
@@ -1144,7 +1146,10 @@ def test_hg003_cut_transfer_resumes_and_md5_refuses(calibration: Calibration) ->
     c = calibration
     where = _hg003_paths(c.home)
     cut = {**c.env, "CUT_MARK": str(c.serve.parent / "cut"), "CUT_BYTES": "10"}
-    first = _run(cut, f"{c.pins}; with_calibration=1; step_hg003")
+    # Stopped by the user while it waits to go on.
+    first = _run(
+        cut, f"sleep() {{ exit 1; }}; {c.pins}; with_calibration=1; step_hg003"
+    )
     assert first.returncode != 0
     part = where["fastq"] / f"{c.fastq[0]}.part"
     assert part.stat().st_size == 10  # kept, to be resumed
@@ -1404,77 +1409,164 @@ def test_every_download_is_bounded() -> None:
         if "curl " in line and not line.lstrip().startswith("#")
     ]
     assert len(calls) == 1
-    bounds = {"--connect-timeout", "--speed-limit", "--speed-time"}
-    assert bounds | {"--retry-all-errors"} <= set(calls[0])
+    assert {"--connect-timeout", "--speed-limit", "--speed-time"} <= set(calls[0])
+    # With --retry curl empties what an attempt fetched, and 8.14 ends with 0 on failures.
+    assert not [word for word in calls[0] if word.startswith("--retry")]
 
 
-class _Cutting(BaseHTTPRequestHandler):
-    """Answers with 1,000 bytes announced and closes after 400, the first `cuts` times."""
+BODY = bytes(i * 7 % 251 for i in range(1000))  # a splice at a wrong place shows
 
-    cuts = 0
 
+class _Server(ThreadingHTTPServer):
+    """Serves BODY; each reply announces the rest of it and is cut after `cut` bytes, the
+    first `cuts` times. `starts` is the first byte each request asked for."""
+
+    def __init__(self, cuts: int = 0, status: int = 200, ranges: bool = True) -> None:
+        super().__init__(("127.0.0.1", 0), _Serve)
+        self.cuts, self.status, self.ranges = cuts, status, ranges
+        self.starts: list[int] = []
+        self.url = f"http://127.0.0.1:{self.server_address[1]}/f"
+
+    def __enter__(self) -> Self:
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.shutdown()
+        self.server_close()
+
+
+class _Serve(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
-        cls = type(self)
+        server = self.server
+        assert isinstance(server, _Server)
         start = int(self.headers.get("Range", "bytes=0-")[6:].split("-")[0])
+        server.starts.append(start)
+        if server.status != 200:
+            self.send_error(server.status)
+            return
+        if start and not server.ranges:
+            start = 0
+        if start >= len(BODY):
+            self.send_error(416)
+            return
         self.send_response(206 if start else 200)
-        self.send_header("Content-Length", str(1000 - start))
+        self.send_header("Content-Length", str(len(BODY) - start))
         if start:
             self.send_header("Content-Range", f"bytes {start}-999/1000")
         self.end_headers()
-        self.wfile.write(b"x" * (1000 - start if cls.cuts < 1 else 400))
+        rest = BODY[start:]
+        self.wfile.write(rest[:400] if len(server.starts) <= server.cuts else rest)
         self.wfile.flush()
-        cls.cuts -= 1
         self.connection.shutdown(socket.SHUT_RDWR)
 
     def log_message(self, format: str, *args: object) -> None:
         pass
 
 
-@pytest.fixture
-def real_curl(lab: dict[str, str], tmp_path: Path) -> dict[str, str]:
-    """`lab` with this machine's own curl, one retry after a second: what is tested is
-    what the real tool does with the script's options."""
+def _fetch(
+    lab: dict[str, str], call: str, out: Path, url: str, curl: str = ""
+) -> tuple[int, bytes | None]:
+    """`call` (fetch URL OUT, fetch_md5 URL OUT MD5) with no wait between attempts, by this
+    machine's own curl or the script `curl`: the exit code, and what is under OUT."""
     found = shutil.which("curl")
     assert found is not None
-    bin_dir = tmp_path / "real-curl"
+    bin_dir = out.parent / "curl-bin"
     _executable(
-        bin_dir / "curl",
-        f'#!/bin/sh\nexec "{found}" "$@" --retry 1 --retry-delay 1 --noproxy "*"\n',
+        bin_dir / "curl", curl or f'#!/bin/sh\nexec "{found}" --noproxy "*" "$@"\n'
     )
-    return {**lab, "PATH": f"{bin_dir}:{lab['PATH']}"}
+    done = _run(
+        {**lab, "PATH": f"{bin_dir}:{lab['PATH']}"},
+        f'sleep() {{ :; }}; u="{url}"; o="{out}"; '
+        f"m={hashlib.md5(BODY).hexdigest()}; {call}",
+    )
+    return done.returncode, out.read_bytes() if out.exists() else None
 
 
 @pytest.mark.parametrize(
-    ("cuts", "code", "size"), [(1, 0, 1000), (9, 18, None)], ids=["once", "every time"]
+    ("call", "cuts", "starts", "code"),
+    [
+        ('fetch_md5 "$u" "$o" "$m"', 9, [0, 400, 800], 0),
+        ('fetch "$u" "$o"', 1, [0, 0], 0),
+        ('fetch "$u" "$o"', 9, [0] * 6, 18),
+        ('if fetch "$u" "$o"; then exit 0; else exit 9; fi', 9, [0] * 6, 9),
+    ],
+    ids=["resumed", "whole-once", "whole-every-time", "as-a-condition"],
 )
-def test_a_cut_transfer_is_retried_and_never_filed_short(
-    real_curl: dict[str, str], tmp_path: Path, cuts: int, code: int, size: int | None
+def test_a_cut_transfer_is_tried_again_and_never_filed_short(
+    lab: dict[str, str],
+    tmp_path: Path,
+    call: str,
+    cuts: int,
+    starts: list[int],
+    code: int,
 ) -> None:
-    """curl 8.14.1, macOS 27.3's own, ends with 0 after a failure `--retry` alone does not
-    retry, a cut transfer among them: 400 of 1,000 bytes were filed as the whole file."""
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _Cutting)
-    _Cutting.cuts = cuts
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    out = tmp_path / "file"
-    try:
-        done = _run(
-            real_curl, f'fetch "http://127.0.0.1:{server.server_address[1]}/f" "{out}"'
-        )
-    finally:
-        server.shutdown()
-        server.server_close()
-    assert done.returncode == code, done.stderr
-    assert (out.stat().st_size if out.exists() else None) == size
+    """A file whose checksum follows goes on where the last attempt stopped; one without
+    a checksum starts whole each time, so no two versions of it can be spliced."""
+    with _Server(cuts) as server:
+        got = _fetch(lab, call, tmp_path / "file", server.url)
+    assert (got, server.starts) == ((code, None if code else BODY), starts)
 
 
-def test_a_refused_connection_fails_the_download(
-    real_curl: dict[str, str], tmp_path: Path
+@pytest.mark.parametrize(("status", "tries"), [(404, 1), (403, 1), (429, 6), (503, 6)])
+def test_only_an_http_error_that_may_pass_is_tried_again(
+    lab: dict[str, str], tmp_path: Path, status: int, tries: int
 ) -> None:
-    with socket.socket() as free:  # a port nothing listens on once it is closed
-        free.bind(("127.0.0.1", 0))
-        url = f"http://127.0.0.1:{free.getsockname()[1]}/f"
-    done = _run(real_curl, f'download -o "{tmp_path / "file"}" "{url}"')
-    assert done.returncode == 7, done.stderr
+    with _Server(status=status) as server:
+        got = _fetch(lab, 'fetch "$u" "$o"', tmp_path / "file", server.url)
+    assert (got, len(server.starts)) == ((22, None), tries)
+
+
+@pytest.mark.parametrize(
+    ("call", "code", "tries"),
+    [
+        ('fetch "$u" "$o"', 7, 6),
+        ('fetch "$u" "$o"', 28, 2),
+        ('fetch_md5 "$u" "$o" "$m"', 28, 6),
+        ('fetch "$u" "$o"', 23, 1),
+        ('fetch "$u" "$o"', 60, 1),
+    ],
+    ids=["refused", "stalled", "stalled-resumed", "unwritable", "certificate"],
+)
+def test_attempts_follow_what_curl_says_went_wrong(
+    lab: dict[str, str], tmp_path: Path, call: str, code: int, tries: int
+) -> None:
+    """A stall has cost five minutes: a file that starts whole again gets one more try."""
+    log = tmp_path / "tries"
+    stub = f'#!/bin/sh\necho x >> "{log}"\nexit {code}\n'
+    assert _fetch(lab, call, tmp_path / "file", "http://x/f", stub) == (code, None)
+    assert len(log.read_text().splitlines()) == tries
+
+
+def test_a_part_the_server_cannot_go_on_from_is_never_filed_unchecked(
+    lab: dict[str, str], tmp_path: Path
+) -> None:
+    out, part = tmp_path / "file", tmp_path / "file.part"
+    call = 'fetch_md5 "$u" "$o" "$m"'
+    # No byte ranges: from the start, once.
+    part.write_bytes(BODY[:300])
+    with _Server(ranges=False) as server:
+        assert _fetch(lab, call, out, server.url) == (0, BODY)
+    assert server.starts == [300, 0]
+    out.unlink()
+    # Already whole: nothing more to fetch, and the checksum passes it.
+    part.write_bytes(BODY)
+    with _Server() as server:
+        assert _fetch(lab, call, out, server.url) == (0, BODY)
+    assert server.starts == [1000]
+    out.unlink()
+    # Longer than the file: the checksum refuses it, and the next run starts whole.
+    part.write_bytes(BODY + b"more")
+    with _Server() as server:
+        assert _fetch(lab, call, out, server.url) == (1, None)
+        assert not part.exists()
+        assert _fetch(lab, call, out, server.url) == (0, BODY)
+    assert server.starts == [1004, 0]
+    # Without a checksum a part left by an earlier run is not looked at.
+    part.write_bytes(b"another file")
+    with _Server() as server:
+        assert _fetch(lab, 'fetch "$u" "$o"', out, server.url) == (0, BODY)
+    assert server.starts == [0]
 
 
 def test_cpic_rows_unchanged_since_an_earlier_day_are_not_filed_again(
@@ -1685,12 +1777,45 @@ def test_pgs_scoring_files_checked_against_their_published_md5(
     assert [c.split()[-1] for c in calls[-2 * len(ids) :]] == [
         f"{PGS_SCORES_BASE}/{i}/ScoringFiles/Harmonized/{n}{suffix}"
         for i, n in zip(ids, names, strict=True)
-        for suffix in ("", ".md5")
+        for suffix in (".md5", "")
     ]
     assert all(" -C " not in f" {c} " for c in calls)
     again = _run(env, "step_pgs_scores; check=1; step_pgs_scores")
     assert (again.returncode, again.stdout) == (0, "")
     assert len(Path(env["CURL_LOG"]).read_text().splitlines()) == len(calls)
+
+
+def test_scoring_files_already_checked_are_kept_when_one_fails(
+    lab: dict[str, str], tmp_path: Path
+) -> None:
+    """The next run fetches only what is missing, and what the PGS Catalog changed since:
+    a kept file passes only with the md5 published now."""
+    env, serve = _serving(lab, tmp_path)
+    ids = [s.pgs_id for s in load_scores()]
+    names = [f"{i}_hmPOS_GRCh38.txt.gz" for i in ids]
+
+    def publish(name: str, text: str) -> None:
+        (serve / name).write_bytes(gzip.compress(text.encode()))
+        md5 = hashlib.md5((serve / name).read_bytes()).hexdigest()
+        (serve / f"{name}.md5").write_text(f"{md5}  {name}\n")
+
+    for name in names:
+        publish(name, name)
+    (serve / names[3]).unlink()
+    home = Path(lab["GENOKEEPER_HOME"])
+    assert _run(env, "step_pgs_scores").returncode == 22
+    assert not scoring_file(home, ids[0]).exists()
+    publish(names[3], names[3])
+    publish(names[1], "harmonised again")
+    log = Path(env["CURL_LOG"])
+    before = len(log.read_text().splitlines())
+    done = _run(env, "step_pgs_scores")
+    assert done.returncode == 0, done.stderr
+    fetched = [c.split("/")[-1] for c in log.read_text().splitlines()[before:]]
+    assert [n for n in fetched if not n.endswith(".md5")] == [names[1], *names[3:]]
+    for i, name in zip(ids, names, strict=True):
+        assert scoring_file(home, i).read_bytes() == (serve / name).read_bytes()
+    assert not (home / "pgs" / "scores" / ".download").exists()
 
 
 def test_research_scoring_files_are_fetched_without_touching_the_chosen(
