@@ -1092,6 +1092,13 @@ def _slice3f_claims(tmp_path: Path) -> dict[str, dict[str, Any]]:
                 "sites": 100,
                 "genotyped": 0.95,
             },
+            fine_admixture={
+                "ranges": {
+                    "Greek.HO": {"share": 0.7, "low": 0.6, "high": 0.8},
+                    "Sardinian.HO": {"share": 0.3, "low": 0.2, "high": 0.4},
+                },
+                "genotyped": 0.95,
+            },
             fine_table=AncestryFineTable(
                 folds=5,
                 seed=1,
@@ -1103,6 +1110,8 @@ def _slice3f_claims(tmp_path: Path) -> dict[str, dict[str, Any]]:
                 clear_factor=2.0,
                 outlier_scaled=3.0,
                 small={},
+                range_coverage=[9, 10],
+                range_ok=True,
             ),
         ),
         TraitSource(graded={allele: graded for allele in TRAIT_ALLELES}),
@@ -1119,7 +1128,13 @@ def _slice3f_claims(tmp_path: Path) -> dict[str, dict[str, Any]]:
 SLICE3F_TYPES = (
     *("hla_allele", "hla_association", "hla_coeliac", "hla_table", "hla_kir"),
     *("mitomap", "hhv6_ici", "roh_summary", "blood_group", "ancestry_similarity"),
-    *("ancestry_admixture", "ancestry_neanderthal", "ancestry_closest", "trait"),
+    *(
+        "ancestry_admixture",
+        "ancestry_neanderthal",
+        "ancestry_closest",
+        "ancestry_fine_admixture",
+        "trait",
+    ),
 )
 
 

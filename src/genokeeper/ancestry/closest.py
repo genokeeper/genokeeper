@@ -63,6 +63,20 @@ def _plink2(args: Sequence[str], mounts: Sequence[tuple[Path, str, bool]]) -> No
     )
 
 
+def subset_bed(bed: Path, keep: Path, out: Path) -> Path:
+    """`bed` restricted to the individuals in `keep` (`FID IID` rows), written by plink2 as
+    `out`.bed/.bim/.fam."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    _plink2(
+        [
+            "--bfile", f"/bed/{bed.stem}", "--keep", f"/keep/{keep.name}",
+            "--make-bed", "--out", f"/out/{out.stem}",
+        ],
+        [(bed.parent, "/bed", True), (keep.parent, "/keep", True), (out.parent, "/out", False)],
+    )  # fmt: skip
+    return out.with_suffix(".bed")
+
+
 def run_pca(bed: Path, out: Path, *, keep: Path | None = None) -> None:
     """The PCA of `bed` (`keep`: a file of `FID IID` rows to use, in a folder the call
     mounts) into `out`: the allele counts and the allele weights `project` reads."""

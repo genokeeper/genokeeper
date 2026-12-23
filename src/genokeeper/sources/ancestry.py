@@ -24,7 +24,8 @@ from typing import Any
 
 from genokeeper.ancestry.archaic import ARCHAIC_GENOME_BP, ArchaicShare
 from genokeeper.ancestry.closest import MIN_GROUP, MIN_OVERLAP, NEAREST
-from genokeeper.calibrate.ancestry_fine import AncestryFineTable
+from genokeeper.ancestry.fine_admixture import TOLERANCE, coarse_disagreements, shown
+from genokeeper.calibrate.ancestry_fine import COVERAGE_MIN, AncestryFineTable
 from genokeeper.prs.pgsc import PGSC_CALC_VERSION, PopSimilarity
 from genokeeper.sources import INFORMATION_NOTE, Collected, Fields, Row, RunContext
 from genokeeper.sources.panel import CLAIM_SCHEMA
@@ -54,6 +55,7 @@ _TOOLS = {
     "admixture": f"fastmixture {FASTMIXTURE_VERSION}",
     "neanderthal": f"hmmix {HMMIX_VERSION}",
     "closest": "plink2 2.00a5 (AADR v62 Human Origins)",
+    "fine-admixture": "fastmixture 1.3.0, plink2 2.00a5 (AADR v62 Human Origins)",
 }
 
 
@@ -147,6 +149,68 @@ def closest_claim(
     return fields, [*reasons, ANCESTRY_NOTE], None
 
 
+FINE_ADMIXTURE = (
+    "genetic similarity to reference samples (AADR Human Origins), shares of merged"
+    " reference groups by supervised fastmixture; each range is the 5th to 95th percentile of"
+    " 100 repeats on random halves of the 1 Mb blocks, widened to the nearest 10 points"
+)
+NOT_DISTINGUISHED = "shares under 5% are not distinguished"
+
+
+def fine_admixture_claim(
+    result: Mapping[str, Any],
+    closest: Mapping[str, Any] | None,
+    coarse: Mapping[str, float] | None,
+    table: AncestryFineTable,
+) -> tuple[dict[str, object] | None, list[str], str | None]:
+    """The percentages claim's fields, reasons and, when nothing can be said, why. Withheld
+    when too few sites are genotyped, the person is beyond every reference group (the
+    closest statement's `far` rule), the table's simulated mixtures did not hold the ranges
+    to their coverage, or the coarse result disagrees with the fine shares by more than
+    `TOLERANCE`; a range wider than `MAX_WIDTH` reads "present, amount uncertain"."""
+    genotyped = float(result["genotyped"])
+    if genotyped < MIN_OVERLAP:
+        return (
+            None,
+            [],
+            (
+                f"not assessed: {genotyped:.0%} of the reference's sites are genotyped in"
+                f" your calls, below the {MIN_OVERLAP:.0%} needed"
+            ),
+        )
+    if closest is not None and closest.get("no_close_group"):
+        return (
+            None,
+            [],
+            "not assessed: no reference group is close, so shares would mislead",
+        )
+    if not table.range_ok:
+        got, of = table.range_coverage
+        return (
+            None,
+            [],
+            (
+                f"not assessed: on simulated mixtures the shown ranges held the true share"
+                f" in {got} of {of} cases, below the {COVERAGE_MIN:.0%} required"
+            ),
+        )
+    found: Mapping[str, Mapping[str, float]] = result["ranges"]
+    if coarse is not None:
+        bad = coarse_disagreements(found, coarse)
+        if bad:
+            return (
+                None,
+                [],
+                (
+                    "not assessed: the coarse result disagrees with the fine shares for "
+                    + ", ".join(bad)
+                    + f" by more than {TOLERANCE * 100:g} points"
+                ),
+            )
+    fields = shown(found)
+    return fields, [FINE_ADMIXTURE, NOT_DISTINGUISHED, ANCESTRY_NOTE], None
+
+
 @dataclass(frozen=True)
 class AncestrySource:
     """The run's similarity, admixture proportions and archaic share (each None when it
@@ -159,6 +223,7 @@ class AncestrySource:
     withheld: Mapping[str, str]
     tool: str = ANCESTRY_TOOL
     closest: Mapping[str, Any] | None = None
+    fine_admixture: Mapping[str, Any] | None = None
     fine_table: AncestryFineTable | None = None
 
     def _closest(self) -> tuple[dict[str, object] | None, list[str], str | None]:
@@ -169,11 +234,23 @@ class AncestrySource:
             return None, [], "no current ancestry_fine table: run genokeeper calibrate"
         return closest_claim(self.closest, self.fine_table)
 
+    def _fine(self) -> tuple[dict[str, object] | None, list[str], str | None]:
+        """The percentages statement's fields, reasons and why it is unassessed."""
+        if self.fine_admixture is None:
+            return None, [], None
+        if self.fine_table is None:
+            return None, [], "no current ancestry_fine table: run genokeeper calibrate"
+        closest = self._closest()[0] if self.closest is not None else None
+        return fine_admixture_claim(
+            self.fine_admixture, closest, self.admixture, self.fine_table
+        )
+
     def _results(self) -> dict[str, tuple[dict[str, object] | None, list[str]]]:
         """Per statement: its claim's own fields (None without a result) and its
         reasons."""
         sim, admix, arch = self.similarity, self.admixture, self.archaic
         closest_fields, closest_reasons, _ = self._closest()
+        fine_fields, fine_reasons, _ = self._fine()
         return {
             "similarity": (
                 None
@@ -202,6 +279,7 @@ class AncestrySource:
                 [ARCHAIC],
             ),
             "closest": (closest_fields, closest_reasons),
+            "fine-admixture": (fine_fields, fine_reasons),
         }
 
     def collect(self, ctx: RunContext) -> Collected:
@@ -211,6 +289,8 @@ class AncestrySource:
             kind, reason = Kind.FINDING, "; ".join([*reasons, INFORMATION_NOTE])
             if name == "closest" and self._closest()[2] is not None:
                 kind, reason = Kind.UNASSESSED, str(self._closest()[2])
+            elif name == "fine-admixture" and self._fine()[2] is not None:
+                kind, reason = Kind.UNASSESSED, str(self._fine()[2])
             elif name in self.not_run:
                 kind, reason = Kind.UNASSESSED, self.not_run[name]
             elif name in self.withheld:
@@ -219,7 +299,7 @@ class AncestrySource:
                 kind, reason = Kind.UNASSESSED, NOT_RUN
             claim = {
                 "schema": CLAIM_SCHEMA,
-                "type": f"ancestry_{name}",
+                "type": f"ancestry_{name.replace('-', '_')}",
                 **(fields if kind is Kind.FINDING and fields is not None else {}),
             }
             statement: Fields = {

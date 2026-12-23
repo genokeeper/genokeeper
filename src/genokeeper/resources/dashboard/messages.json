@@ -89,6 +89,12 @@
     "en": "no reference group is close",
     "ru": "ни одна референсная группа не близка"
   },
+  "fine_shares": {
+    "en": "similarity to reference groups: {groups}",
+    "ru": "сходство с референсными группами: {groups}"
+  },
+  "fine_mixed": {"en": "mixed: {groups}", "ru": "смешанное: {groups}"},
+  "fine_uncertain": {"en": "present, amount uncertain", "ru": "присутствует, доля неопределённа"},
   "neanderthal": {"en": "Neanderthal DNA share {share}%", "ru": "доля неандертальской ДНК {share}%"},
   "no_neanderthal": {
     "en": "Neanderthal DNA share not determined",

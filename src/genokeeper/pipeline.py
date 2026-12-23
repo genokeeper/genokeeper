@@ -135,6 +135,7 @@ from genokeeper.align import (
     refuse_non_fastq,
 )
 from genokeeper.ancestry import closest as fine_closest
+from genokeeper.ancestry import fine_admixture
 from genokeeper.ancestry.admixture import (
     pruned_alleles,
     read_groups,
@@ -3734,6 +3735,9 @@ NO_FINE_REFERENCE = "not run: no fine reference; run genokeeper build-fine-panel
 ADMIXTURE_STEP_VERSION = "2"  # 2: one row per pruned.bim row
 ARCHAIC_STEP_VERSION = "1"
 CLOSEST_STEP_VERSION = "1"
+FINE_ADMIXTURE_STEP_VERSION = "1"
+FINE_ADMIXTURE_STEP = "fine-admixture"
+FINE_ADMIXTURE_JSON = "fine_admixture.json"
 # The fine reference's files a person's projection reads (their sha256 is in the step key).
 FINE_REFERENCE_FILES = (
     "pruned.bim",
@@ -3779,6 +3783,7 @@ class TypingResults:
     admixture: dict[str, float] | None = None
     archaic: ArchaicShare | None = None
     closest: dict[str, object] | None = None
+    fine_admixture: dict[str, object] | None = None
     failed: dict[str, str] = field(default_factory=dict)
 
 
@@ -3821,6 +3826,9 @@ def typing_steps(
     - `closest` (only with the fine reference built, `ancestry.build_fine`): our calls at
       its sites, projected on its PCA (`ancestry.closest.project_person`), with the share of
       the sites we genotyped.
+    - `fine-admixture` (only with the fine reference and its P file, built by `calibrate
+      --only ancestry_fine`): the same calls projected on the merged groups' P file
+      (`ancestry.fine_admixture.person_ranges`), with 100 half-block repeats for the ranges.
 
     `calls_key` stands for the calls and their grading (the run's: its call step and its
     calibration table; the calibration's: the call step and its own grade): every step that
@@ -4028,7 +4036,8 @@ def typing_steps(
 
     fine = fine_reference_dir(lab)
 
-    def build_closest(out: Path) -> None:
+    def fine_target(out: Path) -> tuple[Path, Path]:
+        """The user's calls at the fine reference's sites: the VCF and its bed."""
         alleles = pruned_alleles(fine / "pruned.bim")
         calls = graded(alleles, out / "scratch")
         target = write_target_vcf(
@@ -4036,11 +4045,11 @@ def typing_steps(
             out / "target.vcf.gz",
             one_row_per_alt=True,
         )
-        found = fine_closest.project_person(
-            to_bed(target, out / "bed" / "target.bed", output_chr="chr26"),
-            fine,
-            out / "projection",
-        )
+        return target, to_bed(target, out / "bed" / "target.bed", output_chr="chr26")
+
+    def build_closest(out: Path) -> None:
+        target, bed = fine_target(out)
+        found = fine_closest.project_person(bed, fine, out / "projection")
         found["genotyped"] = fine_closest.genotyped_share(target)
         (out / CLOSEST_JSON).write_text(json.dumps(found))
 
@@ -4077,6 +4086,40 @@ def typing_steps(
         build_archaic,
         lambda path: ArchaicShare(**json.loads(path.read_text())),
     )
+
+    def build_fine_admixture(out: Path) -> None:
+        target, bed = fine_target(out)
+        found: dict[str, object] = {
+            "ranges": fine_admixture.person_ranges(
+                fine_admixture.person_dosages(bed, fine / "pruned.bim"),
+                fine,
+                fine / fine_admixture.P_DIR,
+                out / "work",
+            ),
+            "genotyped": fine_closest.genotyped_share(target),
+        }
+        (out / FINE_ADMIXTURE_JSON).write_text(json.dumps(found))
+
+    fine_p = fine / fine_admixture.P_DIR
+    fine_percentages = (
+        step(
+            FINE_ADMIXTURE_STEP,
+            "fine_admixture",
+            FINE_ADMIXTURE_STEP_VERSION,
+            lambda: (
+                [calls_key, IMAGES["pgsc_plink2"], IMAGES["fastmixture"]]
+                + [sha(fine / "pruned.bim")]
+                + [sha(f) for f in sorted(fine_p.glob("*")) if f.is_file()]
+            ),
+            FINE_ADMIXTURE_JSON,
+            build_fine_admixture,
+            lambda path: json.loads(path.read_text()),
+        )
+        if (fine / FINE_MANIFEST).is_file()
+        and (fine_p / fine_admixture.GROUPS_FILE).is_file()
+        else None
+    )
+
     results = TypingResults(
         optitype=optitype,
         t1k=t1k,
@@ -4094,6 +4137,7 @@ def typing_steps(
         admixture=admixture,
         archaic=archaic,
         closest=closest,
+        fine_admixture=fine_percentages,
         failed=failed,
     )
     return results, steps
@@ -5219,6 +5263,13 @@ def run_genome(
         if fine_table is None
         else typing_not_run(CLOSEST_STEP)
     )
+    fine_admixture_not_run = (
+        closest_not_run
+        if closest_not_run is not None
+        else typing_not_run(FINE_ADMIXTURE_STEP)
+        if typing.fine_admixture is None
+        else None
+    )
     no_population = None if similarity is not None else f"not run: {similarity_failed}"
     typing_sources: list[Source] = [
         HlaSource(
@@ -5266,6 +5317,7 @@ def run_genome(
             admixture=typing.admixture,
             archaic=typing.archaic,
             closest=typing.closest,
+            fine_admixture=typing.fine_admixture,
             fine_table=fine_table,
             not_run={
                 name: why
@@ -5274,6 +5326,7 @@ def run_genome(
                     "admixture": typing_not_run(ADMIXTURE_STEP),
                     "neanderthal": typing_not_run(ARCHAIC_STEP),
                     "closest": closest_not_run,
+                    "fine-admixture": fine_admixture_not_run,
                 }.items()
                 if why is not None
             },

@@ -143,6 +143,10 @@ function typingHeadline(claim) {
       if (claim.clearly_closest) return t("closest_clear", { group: near[0].group, n: near[0].n });
       return t("closest_near", { groups: near.map((g) => `${g.group} (${g.n})`).join(", ") });
     }
+    case "ancestry_fine_admixture": {
+      const groups = (claim.groups || []).map((g) => `${g.group} ${g.amount_uncertain ? t("fine_uncertain") : `${g.low}-${g.high}%`}`).join(", ");
+      return t(claim.mixed ? "fine_mixed" : "fine_shares", { groups: groups || t("unknown_pl") });
+    }
     case "ancestry_neanderthal":
       return typeof claim.share === "number" ? t("neanderthal", { share: (100 * claim.share).toFixed(2) }) : t("no_neanderthal");
     case "trait": {

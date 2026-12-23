@@ -634,6 +634,23 @@ Each finding has these keys:
     leave-one-out count, and that a group with too few samples may also be close; say it
     with those words and end with the reason's last sentence;
 
+  for the percentages over merged reference groups (`ancestry_fine_admixture`, id
+  `ancestry:fine-admixture`), with its `type` as above:
+  - `groups`: up to four merged groups with a share of at least 5%, largest first:
+    - `group`: the merged group's panel labels joined with ` + `;
+    - `low`: the range's lower end in whole percent (a multiple of 10, never a point
+      value); null when `amount_uncertain`;
+    - `high`: its upper end, likewise;
+    - `amount_uncertain`: true when the range is wider than 30 points: say "present,
+      amount uncertain", never a number;
+  - `mixed`: true when the largest share is under 60%: say the person sits between groups;
+  - `not_distinguished`: how many groups have under 5%, not told apart;
+  - the statement is unassessed when the nearest group is "no close group", when simulated
+    mixtures did not hold the ranges to their coverage, or when the coarse
+    `ancestry_admixture` result disagrees by more than 15 points: give the reason as it is;
+  - the reason says what the numbers measure (similarity to reference samples, not a family
+    tree, religion, identity or nationality); end with the reason's last sentence;
+
   for the Neanderthal share (`ancestry_neanderthal`, id `ancestry:neanderthal`), with its
   `type` as above:
   - `neanderthal_bp`: the bases hmmix decodes as Neanderthal segments;

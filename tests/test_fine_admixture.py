@@ -1,0 +1,205 @@
+"""The percentages over merged reference groups: merging, ranges, what is shown, and the
+statement's reasons for withholding."""
+
+import random
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from genokeeper.ancestry import fine_admixture as fa
+from genokeeper.calibrate.ancestry_fine import AncestryFineTable, _judge, _mix
+from genokeeper.sources.ancestry import fine_admixture_claim
+
+CENTERS = {"A": [0.0, 0.0], "B": [0.1, 0.0], "C": [5.0, 5.0]}
+SIZES = {"A": 20, "B": 20, "C": 20}
+
+
+def _pairs(own: str, first: str, right: int, wrong: int) -> list[tuple[str, str]]:
+    return [(own, own)] * right + [(own, first)] * wrong
+
+
+def test_a_group_below_the_accuracy_bound_joins_its_nearest_neighbour() -> None:
+    pairs = _pairs("A", "B", 5, 15) + _pairs("B", "A", 10, 10) + _pairs("C", "C", 20, 0)
+    merged = fa.merge_groups(pairs, CENTERS, SIZES)
+    assert merged == {"A": "A + B", "B": "A + B", "C": "C"}
+
+
+def test_groups_above_the_bound_stay_apart() -> None:
+    pairs = _pairs("A", "B", 19, 1) + _pairs("B", "A", 18, 2)
+    assert fa.merge_groups(pairs, CENTERS, SIZES) == {"A": "A", "B": "B"}
+
+
+def test_merging_recomputes_accuracy_on_the_merged_labels() -> None:
+    # B is often ranked A, which stops counting as a miss once they are one group.
+    pairs = _pairs("A", "B", 5, 15) + _pairs("B", "A", 5, 15)
+    merged = fa.merge_groups(pairs, CENTERS, SIZES)
+    assert merged["A"] == merged["B"]
+    assert fa.accuracy_by_label(pairs, merged) == {"A + B": (40, 40)}
+
+
+def test_widen_goes_outward_to_tens() -> None:
+    assert fa.widen(0.23, 0.41) == (0.2, 0.5)
+    assert fa.widen(0.3, 0.4) == (0.3, 0.4)
+    assert fa.widen(0.0, 1.0) == (0.0, 1.0)
+
+
+def test_ranges_use_the_5th_to_95th_percentile_of_the_repeats() -> None:
+    repeats = [{"X": i / 100, "Y": 1 - i / 100} for i in range(40, 61)]
+    found = fa.ranges([{"X": 0.5, "Y": 0.5}, *repeats])
+    assert found["X"]["share"] == 0.5
+    assert (found["X"]["low"], found["X"]["high"]) == (0.4, 0.6)
+
+
+def test_shown_hides_small_shares_marks_wide_ranges_and_mixed() -> None:
+    found = {
+        "A": {"share": 0.55, "low": 0.4, "high": 0.7},
+        "B": {"share": 0.40, "low": 0.1, "high": 0.6},
+        "C": {"share": 0.03, "low": 0.0, "high": 0.1},
+    }
+    out = fa.shown(found)
+    assert out["mixed"] is True
+    assert out["not_distinguished"] == 1
+    groups: Any = out["groups"]
+    assert [g["group"] for g in groups] == ["A", "B"]
+    assert (groups[0]["low"], groups[0]["high"]) == (40, 70)
+    assert groups[1] == {
+        "group": "B",
+        "low": None,
+        "high": None,
+        "amount_uncertain": True,
+    }
+
+
+def test_shown_lists_at_most_four_groups() -> None:
+    found = {str(i): {"share": 0.1, "low": 0.0, "high": 0.2} for i in range(8)}
+    assert len(fa.shown(found)["groups"]) == fa.MAX_SHOWN  # type: ignore[arg-type]
+
+
+def test_bed_round_trips_dosages_with_missing(tmp_path: Path) -> None:
+    bim = tmp_path / "ref.bim"
+    bim.write_text("".join(f"1\tv{i}\t0\t{i + 1}\tA\tG\n" for i in range(5)))
+    samples = {"a": [0, 1, 2, None, 1], "b": [2, 2, None, 0, 0], "c": [1] * 5}
+    bed = fa.write_bed(tmp_path / "s" / "s.bed", bim, samples)
+    got = fa.read_dosages(bed, 3, [0, 1, 2])
+    assert [got[0], got[1], got[2]] == list(samples.values())
+    assert bed.with_suffix(".fam").read_text().splitlines()[1].split()[1] == "b"
+
+
+def test_bootstrap_samples_blank_half_the_blocks(tmp_path: Path) -> None:
+    bim = tmp_path / "ref.bim"
+    bim.write_text("".join(f"1\tv{i}\t0\t{i * 600_000 + 1}\tA\tG\n" for i in range(20)))
+    out = fa.bootstrap_samples("p", [1] * 20, bim, n=3)
+    assert list(out) == ["p", "p.b0", "p.b1", "p.b2"]
+    assert out["p"] == [1] * 20
+    kept = [sum(d is not None for d in out[f"p.b{k}"]) for k in range(3)]
+    assert all(0 < n < 20 for n in kept)
+
+
+def test_person_dosages_match_by_id_and_alleles(tmp_path: Path) -> None:
+    ref = tmp_path / "ref.bim"
+    ref.write_text(
+        "1\tchr1:1:A:G\t0\t1\tG\tA\n1\tchr1:2:A:G\t0\t2\tG\tA\n1\tchr1:3:A:G\t0\t3\tG\tA\n"
+    )
+    got = tmp_path / "t" / "t.bed"
+    got.parent.mkdir()
+    got.with_suffix(".bim").write_text(
+        "1\tchr1:1:A:G\t0\t1\tG\tA\n1\tchr1:2:A:G\t0\t2\tA\tG\n"
+    )
+    fa.write_bed(got, got.with_suffix(".bim"), {"me": [2, 1]})
+    # Site 2's alleles are swapped, site 3 is absent: both missing.
+    assert fa.person_dosages(got, ref) == [2, None, None]
+
+
+def test_coarse_bounds_and_disagreements() -> None:
+    found = {
+        "Greek.HO": {"share": 0.6},
+        "Han.HO": {"share": 0.2},
+        "Druze.HO + Greek.HO": {"share": 0.2},
+    }
+    low, high = fa.coarse_bounds(found)["EUR"]
+    assert (low, high) == pytest.approx((0.6, 0.8))
+    assert fa.coarse_disagreements(found, {"EUR": 0.75, "EAS": 0.2}) == []
+    assert fa.coarse_disagreements(found, {"EUR": 0.3, "AFR": 0.0}) == ["EUR"]
+    assert fa.coarse_disagreements(found, {"EAS": 0.5}) == ["EAS"]
+
+
+def test_mix_follows_the_weights_and_keeps_missing() -> None:
+    n = 4000
+    ones, zeros = [2] * n, [0] * n
+    got = _mix([ones, zeros], [0.7, 0.3], random.Random(1))
+    assert sum(d or 0 for d in got) / (2 * n) == pytest.approx(0.7, abs=0.03)
+    assert None in _mix([[None] * 50, zeros * 1][0:1] * 2, [0.5, 0.5], random.Random(1))
+
+
+def test_judge_counts_covered_wide_error_and_false_groups() -> None:
+    found = {
+        "A": {"share": 0.7, "low": 0.6, "high": 0.8},
+        "B": {"share": 0.2, "low": 0.0, "high": 0.5},
+        "C": {"share": 0.1, "low": 0.0, "high": 0.2},
+    }
+    got = _judge(found, {"A": 0.7, "B": 0.3})
+    assert got["covered"] == 2  # both donors' true shares are inside their ranges
+    assert got["wide"] == 1 and got["false"] == 1
+    assert got["error"] == pytest.approx(0.1)
+
+
+def _table(**kw: Any) -> AncestryFineTable:
+    base: dict[str, Any] = {
+        "folds": 5, "seed": 1, "n_pc": 20, "replicates": 10, "sites": 100,
+        "accuracy": {}, "clear": {}, "clear_factor": 2.0, "outlier_scaled": 3.0,
+        "small": {}, "range_coverage": [9, 10], "range_ok": True,
+    }  # fmt: skip
+    return AncestryFineTable(**{**base, **kw})
+
+
+def _result(**kw: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "ranges": {
+            "Greek.HO": {"share": 0.7, "low": 0.6, "high": 0.8},
+            "Han.HO": {"share": 0.3, "low": 0.2, "high": 0.4},
+        },
+        "genotyped": 0.95,
+    }
+    return {**base, **kw}
+
+
+def test_claim_is_shown_with_ranges() -> None:
+    fields, reasons, why = fine_admixture_claim(
+        _result(), None, {"EUR": 0.7, "EAS": 0.3}, _table()
+    )
+    assert why is None and fields is not None
+    assert [g["group"] for g in fields["groups"]] == ["Greek.HO", "Han.HO"]  # type: ignore[index]
+    assert reasons[-1].startswith("This describes similarity")
+
+
+@pytest.mark.parametrize(
+    ("result", "closest", "coarse", "table", "words"),
+    [
+        (_result(genotyped=0.5), None, None, _table(), "genotyped"),
+        (
+            _result(),
+            {"no_close_group": True},
+            None,
+            _table(),
+            "no reference group is close",
+        ),
+        (
+            _result(),
+            None,
+            None,
+            _table(range_ok=False, range_coverage=[5, 10]),
+            "5 of 10",
+        ),
+        (_result(), None, {"EUR": 0.0, "EAS": 1.0}, _table(), "disagrees"),
+    ],
+)
+def test_claim_is_withheld_with_its_reason(
+    result: dict[str, Any],
+    closest: dict[str, Any] | None,
+    coarse: dict[str, float] | None,
+    table: AncestryFineTable,
+    words: str,
+) -> None:
+    fields, _, why = fine_admixture_claim(result, closest, coarse, table)
+    assert fields is None and why is not None and words in why
