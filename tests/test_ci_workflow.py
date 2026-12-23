@@ -105,11 +105,25 @@ def test_code_moved_into_docs_is_a_change_to_code(repo: Path) -> None:
 
 
 def test_a_decision_that_fails_says_nothing(repo: Path) -> None:
-    """The base commit is missing: no answer, and `checks` runs unless the answer is "false"."""
+    """The base commit is missing: no answer, which is not the plain "no" that skips `checks`."""
     status, output = _run(repo)
     assert status != 0
     assert output == ""
-    assert "needs.changes.outputs.code != 'false'" in WORKFLOW.read_text()
+
+
+def test_only_a_plain_no_skips_the_checks() -> None:
+    """Without `!cancelled()` GitHub skips `checks` when `changes` fails or is skipped, and a
+    skipped job satisfies a required check."""
+    job = re.search(
+        r"\n  checks:\n    needs: changes\n(?:    #.*\n)*    if: >-\n((?: {6}.*\n)+)",
+        WORKFLOW.read_text(),
+    )
+    assert job, "ci.yml has no `checks` with `needs: changes` and a condition"
+    condition = " ".join(job[1].split())
+    assert condition.startswith(
+        "${{ !cancelled() && needs.changes.outputs.code != 'false' && ("
+    )
+    assert condition.endswith(") }}")
 
 
 def test_a_push_and_a_pull_request_ignore_the_same_paths() -> None:

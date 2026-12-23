@@ -57,12 +57,12 @@ jobs:
           # The pull request merged into its base, and that merge's parents: the first is the base.
           fetch-depth: 2
           persist-credentials: false
-      # The excluded paths are those of `paths-ignore` above. Without rename detection a file
-      # moved into docs/ still counts by the path it left.
+      # The excluded paths are those of `paths-ignore` above. A file moved into docs/ still counts
+      # by the path it left: its new path is excluded, so git sees a deletion.
       - name: Does anything but text change?
         id: decide
         run: |
-          files=$(git diff --name-only --no-renames HEAD^1 HEAD -- . \
+          files=$(git diff --name-only HEAD^1 HEAD -- . \
             ':(exclude,glob)**/*.md' \
             ':(exclude,glob)docs/**' \
             ':(exclude,glob)LICENSE' \
