@@ -73,3 +73,31 @@ def test_the_context_is_the_system_trust_store() -> None:
     import truststore
 
     assert isinstance(net._context(), truststore.SSLContext)  # pyright: ignore[reportPrivateUsage]
+
+
+def test_the_system_trust_store_context_reaches_urllib(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Dropping the context (the original defect) would leave every other test green."""
+    import truststore
+
+    seen: dict[str, object] = {}
+
+    def record(url: object, timeout: float, context: object = None) -> None:
+        seen["context"] = context
+
+    monkeypatch.setattr(net.urllib.request, "urlopen", record)
+    net.urlopen("https://example.invalid/", timeout=1)
+    assert isinstance(seen["context"], truststore.SSLContext)
+
+
+def test_no_download_bypasses_net() -> None:
+    package = Path(net.__file__).parent
+    direct = [
+        f"{path.relative_to(package)}: {call}"
+        for path in package.rglob("*.py")
+        if path.name != "net.py"
+        for call in ("urllib.request.urlopen(", "ssl.create_default_context(")
+        if call in path.read_text()
+    ]
+    assert direct == []

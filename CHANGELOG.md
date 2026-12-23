@@ -9,7 +9,7 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   (`truststore`, MIT). Python's own root file on a Mac lacks two newer roots, so
   `build-fine-panel` could not fetch UCSC's chain file and `check-updates` recorded both ClinGen
   sources as failed for about two months; a certificate that is still refused is one line
-  naming the host.
+  naming the host. On macOS `SSL_CERT_FILE` no longer changes which roots Python's downloads trust.
 - `genokeeper run --reads FILE` takes a BAM or CRAM that holds every read of a DNBSEQ-T7 run:
   the reads are written back as a FASTQ pair, once, and aligned, called and graded as a pair
   is, so the calibration tables apply. A CRAM needs `--reference`, the FASTA it was compressed
