@@ -480,10 +480,16 @@ network off: `genokeeper run`, `query`, `show`, `genotype`, `changes` and `dashb
   Homebrew or, on Linux, from conda-forge and bioconda. A run from a BAM or CRAM
   (`run --reads`) adds seqtk, from the same source, which counts the reads of the FASTQ pair
   samtools writes from your file. As far as we know, none of the five makes a network call
-  of its own here. One case is known where samtools could: it looks for a CRAM's reference
-  in `REF_PATH`, which can name a server, when the reference it is given lacks a contig.
-  Every samtools call that reads a CRAM names its reference: the lab's FASTA, or for
-  `run --reads` an index made from the FASTA you give. No test checks any of this.
+  of its own here. One case is known where samtools and mosdepth could: decoding a CRAM's
+  reads, each looks for the reference in `REF_PATH`, which can name a server, when the
+  index of the reference it is given lacks a contig. Every call here that decodes a CRAM's
+  reads names its reference; the calls that only check a file, read its header or index it
+  name none, since they decode no read. For `run --reads` that reference comes with an
+  index made afresh from the FASTA you give. Every other call uses the lab's FASTA and
+  trusts the index the bootstrap wrote beside it. Tests check the reference argument of
+  some of these calls, and that `run --reads` finds its reference with `REF_PATH` pointing
+  elsewhere (`tests/test_reads.py`, `tests/test_paralogs.py`, `tests/test_insertions.py`).
+  No test watches a host tool's sockets.
 - Every other tool that reads them runs in a pinned container started with
   `--network none --pull never`. Genokeeper starts each such container in one place:
   `run_container` in `src/genokeeper/containers.py`, tested in `tests/test_containers.py`.
@@ -495,10 +501,14 @@ network off: `genokeeper run`, `query`, `show`, `genotype`, `changes` and `dashb
 - VEP runs with `--offline` on its local cache.
 - `test_a_run_opens_no_network_connection` (in `tests/test_pipeline_invariants.py`) runs the
   pipeline of `genokeeper run` on a mini genome, with its containers and several tool calls
-  faked, and refuses every name lookup and socket connection of the Python process. The run
-  completes and attempts none. The test does not see a subprocess's sockets: not those of the
-  host tools above, and not those of the containers, which it replaces. The containers rely on
-  `--network none`, which `tests/test_containers.py` checks on the `docker run` command line.
+  faked, and refuses every name lookup and connection made through Python's `socket`
+  module. The run completes and attempts none. That is all the test proves. It does not see
+  a subprocess's sockets: not those of the host tools above, and not those of the
+  containers, which it replaces. The containers rely on `--network none`, which
+  `tests/test_containers.py` checks on the `docker run` command line. It does not see a
+  connection a C library opens inside the Python process either (BR-071): pysam reads VCF,
+  FASTA and index files there, each a local path, and the only CRAMs it opens are the
+  calibration's public libraries, each with its reference named.
 - The dashboard is one static page whose Content-Security-Policy is `default-src 'none'`, so it
   can load nothing. A PubMed link opens only when you click it.
 
@@ -509,6 +519,8 @@ network off: `genokeeper run`, `query`, `show`, `genotype`, `changes` and `dashb
 | `bash scripts/bootstrap.sh` | the download hosts of the tools and references ([docs/reference.md](docs/reference.md#building-the-store)) | requests for public files, each checked by its checksum; Homebrew runs with `HOMEBREW_NO_ANALYTICS=1`, and rtg-tools runs with crash reports and usage logging off |
 | `genokeeper refresh` | the same public release hosts | requests for public files |
 | `genokeeper build-fine-panel` | `media.githubusercontent.com` and `raw.githubusercontent.com` (AADR's Human Origins package on the Poseidon mirror) and `hgdownload.soe.ucsc.edu` (the hg19 to hg38 chain) | requests for five public files (the package's `.bed` and `.bim` from the first host, its `.fam` and `.janno` from the second, the chain from UCSC), each checked by its pinned sha256 |
+| `genokeeper build-faf`, which `bootstrap.sh --with-gnomad` runs | `storage.googleapis.com` (gnomAD's public bucket) | requests for the gnomAD v4.1 joint sites files and their size and md5 |
+| `python -m genokeeper.calibrate.hg002 fetch`, which `bootstrap.sh --with-hg002` and `--with-hg004` run | `ftp.sra.ebi.ac.uk` (ENA) and `ftp.cngb.org` (CNGB) | requests for the public reads of the reference samples |
 | `genokeeper check-updates`, and the daily check if you install it (`genokeeper schedule install`) | the release endpoints of ClinVar, ClinGen, GenCC, ClinPGx, the GWAS Catalog, MedlinePlus, LitVar, CGD, the PGS Catalog, gnomAD and CSpec, and GitHub's release API | version requests, with no sample, run or user identifier |
 | `genokeeper demo` | GitHub: the release of `genokeeper/hg002-demo` the package pins | requests for the demo's manifest (checked against the sha256 the package pins), store and refresh-log record (each against the manifest) |
 | `python -m genokeeper.demo build` (maintainer only) | NCBI's ClinVar archive | requests for ClinVar 20260503, its `.md5` and its `.tbi` |
