@@ -132,14 +132,14 @@ def test_download_resumes_and_fetches_only_missing_chunks(
     out = tmp_path / "out" / ".raw"
     monkeypatch.setenv("FAIL_FROM", str(3 * 400))
     with pytest.raises(ToolFailed):
-        download(fq.as_uri(), _md5(fq), out, connections=1)
+        download(fq.as_uri(), _md5(fq), fq.stat().st_size, out, connections=1)
     assert not out.exists()
     journal = out.with_name(".raw.journal").read_text().splitlines()
     assert journal == [f"{size} 400", "0", "1", "2"]  # one connection: in order
     assert out.with_name(".raw.part").stat().st_size == size
     log.write_text("")
     monkeypatch.delenv("FAIL_FROM")
-    download(fq.as_uri(), _md5(fq), out, connections=4)
+    download(fq.as_uri(), _md5(fq), fq.stat().st_size, out, connections=4)
     assert sorted(int(x) for x in log.read_text().split()) == [
         i * 400 for i in range(3, chunks)
     ]
@@ -147,26 +147,24 @@ def test_download_resumes_and_fetches_only_missing_chunks(
     assert list(out.parent.iterdir()) == [out]  # part, journal and chunks are gone
     log.write_text("")
     download(
-        fq.as_uri(), "0" * 32, out
+        fq.as_uri(), "0" * 32, fq.stat().st_size, out
     )  # present: verified when it landed, not refetched
     assert log.read_text() == ""
 
 
-# Serves $SERVE_FILE as an http file: `-I` answers its Content-Length, a ranged request writes
-# those bytes and, as $MODE says, the headers of a real 206, of a 200, or of another range.
-# The range from $INJECT_FROM (logged to $INJECT_LOG) gets $INJECT_XML over the middle of its
-# body, on its first request or, with INJECT=always, on every one. The range from
-# $REDIRECT_FROM (logged to $REDIRECT_LOG) is answered with a 301 and its short body twice
-# or, with REDIRECT=always, every time.
+# Serves $SERVE_FILE as an http file: a ranged request writes those bytes and, as $MODE
+# says, the headers of a real 206, of a 200, or of another range. The range from
+# $INJECT_FROM (logged to $INJECT_LOG) gets $INJECT_XML over the middle of its body, on its
+# first request or, with INJECT=always, on every one. The range from $REDIRECT_FROM (logged
+# to $REDIRECT_LOG) is answered with a 301 and its short body twice or, with
+# REDIRECT=always, every time.
 HTTP_CURL = """#!/bin/bash
-range=; out=; hdr=; head=0; prev=
+range=; out=; hdr=; prev=
 for a; do
   case "$prev" in -r) range=$a ;; -o) out=$a ;; -D) hdr=$a ;; esac
-  [ "$a" = -fsSIL ] && head=1
   prev=$a
 done
 size=$(wc -c < "$SERVE_FILE" | tr -d ' ')
-if [ "$head" = 1 ]; then printf 'HTTP/1.1 200 OK\\r\\nContent-Length: %s\\r\\n\\r\\n' "$size"; exit 0; fi
 a=${range%-*}; b=${range#*-}
 if [ "$a" = "${REDIRECT_FROM:-x}" ]; then
   echo "$a" >> "$REDIRECT_LOG"
@@ -214,11 +212,12 @@ def test_download_requires_the_range_asked_for(
     url = "https://example.test/r_1.fastq.gz"
     if mode == "ok":
         assert (
-            download(url, _md5(fq), out, connections=3).read_bytes() == fq.read_bytes()
+            download(url, _md5(fq), fq.stat().st_size, out, connections=3).read_bytes()
+            == fq.read_bytes()
         )
         return
     with pytest.raises(ValueError, match=r"bytes \d+-\d+: (HTTP 200|Content-Range)"):
-        download(url, _md5(fq), out, connections=1)
+        download(url, _md5(fq), fq.stat().st_size, out, connections=1)
     assert out.with_name(".raw.journal").read_text().splitlines()[1:] == []
     assert not out.exists()
 
@@ -240,14 +239,15 @@ def test_download_refetches_a_redirected_chunk(
     url = "http://example.test/r_1.fastq.gz"
     if redirect == "twice":
         assert (
-            download(url, _md5(fq), out, connections=1).read_bytes() == fq.read_bytes()
+            download(url, _md5(fq), fq.stat().st_size, out, connections=1).read_bytes()
+            == fq.read_bytes()
         )
         assert log.read_text().split() == ["2000"] * 3
         return
     with pytest.raises(
         ValueError, match=r"bytes 2000-2999: .*another size in 20 tries"
     ):
-        download(url, _md5(fq), out, connections=1)
+        download(url, _md5(fq), fq.stat().st_size, out, connections=1)
     assert log.read_text().split() == ["2000"] * 20
     assert out.with_name(".raw.journal").read_text().split("\n")[1:-1] == ["0", "1"]
 
@@ -265,19 +265,10 @@ def _serving(handler: type[BaseHTTPRequestHandler]) -> Iterator[str]:
         server.server_close()
 
 
-def test_download_follows_a_redirect_to_another_host(tmp_path: Path) -> None:
-    """The real curl against a server that sends every request to another one, as CNGB's
-    does since 2026-12-23 (BR-053): each range comes from the second server."""
-    fq = _source(tmp_path)
-    data = fq.read_bytes()
-    ranges: list[str] = []
+def _file_server(data: bytes, ranges: list[str]) -> type[BaseHTTPRequestHandler]:
+    """Serves `data` by range, logging each range asked for."""
 
     class Files(BaseHTTPRequestHandler):
-        def do_HEAD(self) -> None:
-            self.send_response(200)
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-
         def do_GET(self) -> None:
             ranges.append(self.headers["Range"])
             first, last = map(int, ranges[-1].removeprefix("bytes=").split("-"))
@@ -291,27 +282,77 @@ def test_download_follows_a_redirect_to_another_host(tmp_path: Path) -> None:
         def log_message(self, format: str, *args: object) -> None:
             pass
 
-    with _serving(Files) as files:
+    return Files
 
-        class Moved(BaseHTTPRequestHandler):
-            def do_GET(self) -> None:
-                self.send_response(307)
-                self.send_header("Location", files + self.path)
-                self.send_header("Content-Length", "5")
-                self.end_headers()
-                if self.command == "GET":
-                    self.wfile.write(b"moved")
 
-            do_HEAD = do_GET
+def _redirecting_to(url: str) -> type[BaseHTTPRequestHandler]:
+    class Moved(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(307)
+            self.send_header("Location", url)
+            self.send_header("Content-Length", "5")
+            self.end_headers()
+            self.wfile.write(b"moved")
 
-            def log_message(self, format: str, *args: object) -> None:
-                pass
+        def log_message(self, format: str, *args: object) -> None:
+            pass
 
-        with _serving(Moved) as moved:
-            out = tmp_path / "out" / ".raw"
-            download(f"{moved}/r_1.fastq.gz", _md5(fq), out, connections=2)
+    return Moved
+
+
+# The downloader's curl without its retries, which only wait here; and the same allowed to
+# follow a redirect to plain HTTP, as the local servers speak.
+NO_RETRY = [x for x in hg002._CURL if x not in ("--retry", "5", "--retry-all-errors")]
+PLAIN = ["=http" if x == "=https" else x for x in NO_RETRY]
+
+
+@pytest.mark.parametrize("curl_exit", ["its own", "0"])
+def test_download_follows_a_redirect_over_https_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, curl_exit: str
+) -> None:
+    """The real curl against a server that sends every request to another one, as CNGB's
+    does since 2026-12-23 (BR-053). A run cut off leaves its first chunk; a rerun whose
+    redirect leaves HTTPS is refused and keeps that chunk, whichever status curl exits with
+    (macOS's 8.14.1 can exit 0 on a refused redirect, 8.23.0 exits 1); a rerun that may
+    follow it asks only for the missing chunk."""
+    monkeypatch.setattr(hg002, "CHUNK_BYTES", 300)
+    fq = _source(tmp_path)
+    data, size = fq.read_bytes(), fq.stat().st_size
+    assert 300 < size <= 600  # two chunks: none is left to start after the second fails
+    ranges: list[str] = []
+    log = _shim(tmp_path, monkeypatch)
+    out = tmp_path / "out" / ".raw"
+    part, journal = out.with_name(".raw.part"), out.with_name(".raw.journal")
+    with (
+        _serving(_file_server(data, ranges)) as files,
+        _serving(_redirecting_to(f"{files}/r_1.fastq.gz")) as moved,
+    ):
+        url = f"{moved}/r_1.fastq.gz"
+        monkeypatch.setattr(hg002, "_CURL", PLAIN)
+        monkeypatch.setenv("FAIL_FROM", "300")
+        with pytest.raises(ToolFailed):
+            download(url, _md5(fq), size, out, connections=1)
+        monkeypatch.delenv("FAIL_FROM")
+        kept = part.read_bytes()
+        assert kept[:300] == data[:300]
+        assert journal.read_text() == f"{size} 300\n0\n"
+
+        monkeypatch.setattr(hg002, "_CURL", NO_RETRY)
+        shim = tmp_path / "shim" / "curl"
+        real = shim.read_text()
+        if curl_exit == "0":
+            shim.write_text(real.replace("exec ", "") + "exit 0\n")
+        with pytest.raises((ToolFailed, ValueError)):
+            download(url, _md5(fq), size, out, connections=1)
+        shim.write_text(real)
+        assert (part.read_bytes(), journal.read_text()) == (kept, f"{size} 300\n0\n")
+        assert ranges == ["bytes=0-299"]  # the second server was not asked again
+
+        monkeypatch.setattr(hg002, "_CURL", PLAIN)
+        download(url, _md5(fq), size, out, connections=1)
     assert out.read_bytes() == data
-    assert ranges == [f"bytes=0-{len(data) - 1}"]
+    assert ranges == ["bytes=0-299", f"bytes=300-{size - 1}"]
+    assert set(log.read_text().split()) == {"0", "300"}
 
 
 # What ENA's storage gateway writes over ~202 bytes of a 206 body when it loses its backend.
@@ -340,12 +381,13 @@ def test_download_refetches_a_chunk_holding_the_gateway_error(
     url = "https://example.test/r_1.fastq.gz"
     if inject == "once":
         assert (
-            download(url, _md5(fq), out, connections=1).read_bytes() == fq.read_bytes()
+            download(url, _md5(fq), fq.stat().st_size, out, connections=1).read_bytes()
+            == fq.read_bytes()
         )
         assert log.read_text().split() == ["2000", "2000"]
         return
     with pytest.raises(ValueError, match=r"bytes 2000-2999 \(chunk 2\).*5 tries"):
-        download(url, _md5(fq), out, connections=1)
+        download(url, _md5(fq), fq.stat().st_size, out, connections=1)
     assert log.read_text().split() == ["2000"] * 5
     assert out.with_name(".raw.journal").read_text().split("\n")[1:-1] == ["0", "1"]
     assert out.with_name(".raw.part").read_bytes()[2000:3000] == bytes(1000)
@@ -370,13 +412,16 @@ def test_download_refetches_journaled_chunks_holding_the_gateway_error(
     journal.write_text(f"{size} 1000\n" + "".join(f"{i}\n" for i in range(chunks)))
     monkeypatch.setenv("FAIL_FROM", "2000")
     with pytest.raises(ToolFailed):
-        download(fq.as_uri(), _md5(fq), out, connections=1)
+        download(fq.as_uri(), _md5(fq), fq.stat().st_size, out, connections=1)
     assert journal.read_text().split("\n")[1:-1] == [
         str(i) for i in range(chunks) if i != 2
     ]
     monkeypatch.delenv("FAIL_FROM")
     log.write_text("")
-    assert download(fq.as_uri(), _md5(fq), out).read_bytes() == fq.read_bytes()
+    assert (
+        download(fq.as_uri(), _md5(fq), fq.stat().st_size, out).read_bytes()
+        == fq.read_bytes()
+    )
     assert log.read_text().split() == ["2000"]
 
 
@@ -397,7 +442,13 @@ def test_download_survives_a_short_write(
         )
 
     monkeypatch.setattr(os, "pwrite", half_first)
-    out = download(fq.as_uri(), _md5(fq), tmp_path / "out" / ".raw", connections=1)
+    out = download(
+        fq.as_uri(),
+        _md5(fq),
+        fq.stat().st_size,
+        tmp_path / "out" / ".raw",
+        connections=1,
+    )
     assert out.read_bytes() == fq.read_bytes()
     assert len(calls) > 1 and calls[1] == calls[0] - calls[0] // 2
 
@@ -412,7 +463,7 @@ def test_download_starts_over_for_another_size(
     out.with_name(".raw.part").write_bytes(b"x" * 10)
     out.with_name(".raw.journal").write_text("10 400\n0\n")
     (out.parent / ".raw.chunks").mkdir()
-    download(fq.as_uri(), _md5(fq), out, connections=3)
+    download(fq.as_uri(), _md5(fq), fq.stat().st_size, out, connections=3)
     assert out.read_bytes() == fq.read_bytes()
 
 
@@ -427,7 +478,7 @@ def test_download_md5_mismatch_keeps_the_file(
     with pytest.raises(
         ValueError, match=rf"md5 mismatch.*{_md5(fq)}, not {'0' * 32}.*\d+ chunks"
     ):
-        download(fq.as_uri(), "0" * 32, out, connections=2)
+        download(fq.as_uri(), "0" * 32, fq.stat().st_size, out, connections=2)
     # The journal goes, the file stays for inspection, under a hidden name.
     kept = out.with_name(f".raw.mismatch-{_md5(fq)}")
     assert [p.name for p in out.parent.iterdir()] == [kept.name]
@@ -435,7 +486,7 @@ def test_download_md5_mismatch_keeps_the_file(
     err = capsys.readouterr().err
     assert "0 of " in err and "chunks already in the journal" in err and "MB/s" in err
     # A later download removes the leftover first (its disk counts), and lands the file.
-    download(fq.as_uri(), _md5(fq), out, connections=2)
+    download(fq.as_uri(), _md5(fq), fq.stat().st_size, out, connections=2)
     assert [p.name for p in out.parent.iterdir()] == [".raw"]
 
 
@@ -454,7 +505,7 @@ def test_download_refuses_without_free_space(
     monkeypatch.setattr(hg002.shutil, "disk_usage", lambda _p: SimpleNamespace(free=5))
     out = tmp_path / "out" / ".raw"
     with pytest.raises(RunRefused, match=r"needs \d+ GB free"):
-        download(fq.as_uri(), _md5(fq), out)
+        download(fq.as_uri(), _md5(fq), fq.stat().st_size, out)
     assert list(out.parent.iterdir()) == []
     raw = tmp_path / "raw.fastq.gz"
     raw.write_bytes(fq.read_bytes())
@@ -478,7 +529,12 @@ def test_fetch_one_keeps_pairs_and_deletes_raw(tmp_path: Path) -> None:
         (out.parent / f".{out.name}.deadbeef.chunks").mkdir()
         outs.append(
             fetch_one(
-                fq.as_uri(), _md5(fq), folder / f".raw-{fq.name}", out, fraction=0.5
+                fq.as_uri(),
+                _md5(fq),
+                fq.stat().st_size,
+                folder / f".raw-{fq.name}",
+                out,
+                fraction=0.5,
             )
         )
     kept = _names(outs[0])
@@ -500,7 +556,7 @@ def test_cut_stream_lands_nothing_and_keeps_the_raw(tmp_path: Path) -> None:
     raw = tmp_path / "lib" / ".raw-r_1.fastq.gz"
     out = tmp_path / "lib" / "downsampled" / fq.name
     with pytest.raises(ToolFailed):
-        fetch_one(fq.as_uri(), _md5(fq), raw, out, fraction=0.5)
+        fetch_one(fq.as_uri(), _md5(fq), fq.stat().st_size, raw, out, fraction=0.5)
     assert not out.exists()
     assert list(out.parent.iterdir()) == []  # no hidden temporary
     assert (
@@ -520,6 +576,7 @@ def test_chunks_and_connections_give_one_output(
         fetch_one(
             fq.as_uri(),
             _md5(fq),
+            fq.stat().st_size,
             tmp_path / name / ".raw",
             out,
             fraction=0.5,
@@ -533,7 +590,7 @@ def _library(tmp_path: Path) -> Library:
     src = tmp_path / "src"
     src.mkdir(exist_ok=True)
     urls = ((src / "lib_1.fastq.gz").as_uri(), (src / "lib_2.fastq.gz").as_uri())
-    return Library("pcr", "SRRX", urls, ("a" * 32, "b" * 32), bases=1000)
+    return Library("pcr", "SRRX", urls, ("a" * 32, "b" * 32), (10, 20), bases=1000)
 
 
 def test_fetch_skips_present(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -543,12 +600,19 @@ def test_fetch_skips_present(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     first, second = downsampled_pair(lab, "pcr")
     first.parent.mkdir(parents=True)
     first.write_bytes(b"there")
-    streamed: list[tuple[str, str, Path, Path, float]] = []
+    streamed: list[tuple[str, str, int, Path, Path, float]] = []
 
     def fake(
-        url: str, md5: str, raw: Path, out: Path, *, fraction: float, **_: object
+        url: str,
+        md5: str,
+        size: int,
+        raw: Path,
+        out: Path,
+        *,
+        fraction: float,
+        **_: object,
     ) -> Path:
-        streamed.append((url, md5, raw, out, fraction))
+        streamed.append((url, md5, size, raw, out, fraction))
         out.write_bytes(b"new")
         return out
 
@@ -556,7 +620,7 @@ def test_fetch_skips_present(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     got = fetch(lab, lib, target_bases=250)
     assert got == (first, second)
     raw = hg002_dir(lab) / "pcr" / ".raw-lib_2.fastq.gz"
-    assert streamed == [(lib.urls[1], lib.md5s[1], raw, second, 0.25)]
+    assert streamed == [(lib.urls[1], lib.md5s[1], 20, raw, second, 0.25)]
     assert first.read_bytes() == b"there"
 
 
@@ -570,10 +634,10 @@ def test_fetch_counts_a_library_without_bases(
     monkeypatch.setitem(SAMPLE_LIBRARIES, "pcr", lib)
     outs = downsampled_pair(lab, "pcr")
     raw = hg002_dir(lab) / "pcr" / "raw"
-    got: list[tuple[str, str, Path]] = []
+    got: list[tuple[str, str, int, Path]] = []
 
-    def fake_download(url: str, md5: str, out: Path, **_: object) -> Path:
-        got.append((url, md5, out))
+    def fake_download(url: str, md5: str, size: int, out: Path, **_: object) -> Path:
+        got.append((url, md5, size, out))
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(b"raw")
         return out
@@ -592,8 +656,8 @@ def test_fetch_counts_a_library_without_bases(
     monkeypatch.setattr(hg002, "downsample", fake_downsample)
     assert fetch(lab, lib, target_bases=250) == outs
     assert got == [
-        (lib.urls[0], lib.md5s[0], raw / outs[0].name),
-        (lib.urls[1], lib.md5s[1], raw / outs[1].name),
+        (lib.urls[0], lib.md5s[0], 10, raw / outs[0].name),
+        (lib.urls[1], lib.md5s[1], 20, raw / outs[1].name),
     ]
     assert list(raw.iterdir()) == []
     assert fetch(lab, lib, target_bases=250) == outs
@@ -640,6 +704,7 @@ def test_libraries_pinned() -> None:
                 f"{SRA}/SRR385/077/SRR38517577/SRR38517577_2.fastq.gz",
             ),
             ("c018da93350a7b0313b9edb27ea56aa5", "0073c089fad9d9d9f4af2975389af638"),
+            (97534199435, 104626874091),
             294758313900,
             calls=True,
         ),
@@ -651,6 +716,7 @@ def test_libraries_pinned() -> None:
                 f"{SRA}/SRR385/078/SRR38517578/SRR38517578_2.fastq.gz",
             ),
             ("f5cffb64f16efeca3b06f602b1d0d171", "d4a2a7484c27a4829ee961eb3a0a22eb"),
+            (47232603608, 50450947370),
             151918693321,
         ),
     }
@@ -786,6 +852,7 @@ def test_hg004_pinned() -> None:
             f"{CNGB}/E200029822_L01_UDB-452_2.fq.gz",
         ),
         ("179cb9ee9f6baa77ba7e23ea472365f5", "1a37dc8d44c2ec77583eb7508a1b9d88"),
+        (68560002046, 75510489279),
         None,
         "HG004",
         "female",
