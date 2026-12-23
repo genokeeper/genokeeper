@@ -104,6 +104,82 @@ def test_container_always_offline_and_pinned(docker: Path, tmp_path: Path) -> No
     assert "@sha256:" in run[image]
 
 
+def _append_docker(monkeypatch: pytest.MonkeyPatch, *, lose: int) -> list[list[str]]:
+    """Stands in for `run_tool`: the check's container writes its files on the mount, the
+    last one `lose` bytes short; returns the commands run."""
+    commands: list[list[str]] = []
+
+    def run(args: list[str]) -> str:
+        commands.append(args)
+        if "--entrypoint" in args:
+            mount = args[args.index("--mount") + 1]
+            folder = Path(mount.split("source=")[1].split(",")[0])
+            data = (folder / "source").read_bytes() * containers.APPEND_COPIES
+            for n in range(1, containers.APPEND_FILES + 1):
+                short = lose if n == containers.APPEND_FILES else 0
+                (folder / str(n)).write_bytes(data[: len(data) - short])
+        return ""
+
+    monkeypatch.setattr(containers, "run_tool", run)
+    monkeypatch.setattr(containers, "_appends_checked", False)
+    return commands
+
+
+def test_a_docker_that_loses_appended_bytes_is_refused_before_the_step(
+    docker: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Docker Desktop's shared folder dropped bytes of a file a container appended to, and
+    the tool that wrote it reported success."""
+    commands = _append_docker(monkeypatch, lose=1)
+    mounts = [(tmp_path, "/out", False)]
+    for _ in range(2):  # a refusal is not remembered as a pass
+        with pytest.raises(DockerUnavailable, match="Virtual Machine") as refused:
+            run_container("verifybamid2", ["tool"], mounts=mounts)
+        assert len(str(refused.value).splitlines()) == 1
+    assert all("--entrypoint" in c for c in commands)  # the step never started
+    assert not list(tmp_path.glob(".append-*"))
+
+
+def test_appends_are_checked_once_on_the_first_writable_mount(
+    docker: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = _append_docker(monkeypatch, lose=0)
+    ref, out = tmp_path / "ref", tmp_path / "out"
+    ref.mkdir()
+    out.mkdir()
+    run_container("verifybamid2", ["tool"], mounts=[(ref, "/ref", True)])
+    for _ in range(2):
+        run_container(
+            "verifybamid2",
+            ["tool"],
+            mounts=[(ref, "/ref", True), (out, "/out", False)],
+            platform=PLATFORM,
+        )
+    read_only, check, step, again = commands
+    assert "--entrypoint" not in [*read_only, *step, *again]
+    assert f"source={out.resolve()}" in check[check.index("--mount") + 1]
+    assert check[:7] == [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--pull",
+        "never",
+    ]
+    # Its own native image: an emulated one, as this step's is, did not show the fault.
+    assert IMAGES["pgsc_zstd"] in check
+
+
+def test_native_linux_has_no_shared_folder_to_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = _append_docker(monkeypatch, lose=1)
+    monkeypatch.setattr(containers, "LINUX", True)
+    containers.check_appends(tmp_path)
+    assert not commands
+
+
 def test_docker_not_running_names_docker(
     docker: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

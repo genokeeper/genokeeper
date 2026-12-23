@@ -15,6 +15,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   before it writes results. The whole bootstrap has not been run there.
 - The calibration downloader follows redirects: CNGB began to answer every request with one, which
   stopped HG004's download.
+- On a Mac, `genokeeper` refuses to start its containers when Docker damages files they append
+  to in a shared folder. Docker Desktop 4.102.0 with the docker-vmm engine did, with no error, so
+  a result could be wrong without a sign (BR-055).
 
 ## [0.3.1] — 2026-12-17
 
