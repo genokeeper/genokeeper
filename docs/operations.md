@@ -76,6 +76,15 @@ more ([#50](https://github.com/genokeeper/genokeeper/issues/50)). Change it in D
 Settings, Resources. DeepVariant sizes its work to Docker's memory, so less memory only makes it
 slower.
 
+**Alignment memory.** bwa and `samtools sort` run on the machine itself, not in Docker. The run reads
+how much memory it may use (the machine's, or on Linux a lower limit set by systemd or a container),
+gives the sort what the rest leaves, and prints the choice. With 16 GiB and 11 threads that is 579 MiB
+for each thread; a machine with more keeps the usual 768. On a Mac, Docker's memory is not taken off:
+macOS may swap if both are busy. "the alignment needs about … GiB of memory" is a refusal before
+anything starts, and "samtools sort was killed" means that the memory ran out all the same, for example
+beside other programs. Run it again with fewer `--threads`; no finished step is repeated
+([BR-096](bugs/BR-096.md)).
+
 **"Docker damages files its containers append to"** (Mac only). Before its first container that
 writes, a run appends to test files in a shared folder and reads them back; the bytes differed.
 Docker Desktop 4.102.0 with the Docker VMM engine does this, and a result made on it could be wrong
