@@ -25,7 +25,7 @@ FOLDER = "ancestry-fine"
 MANIFEST = "manifest.json"
 # SHA-256 of the kept individuals ("group<TAB>id" lines, in the package's order) that the
 # kinship check passed on: no one of them is above `trio.KINSHIP` to HG002, HG003 or HG004
-# (highest 0.041, measured on the pinned package, 4,024 individuals).
+# (the 4,024 individuals of the pinned package).
 CHECKED_KEPT = "45f903c2d464da47482bbb310a697e492440d59bd863dca85926a77f0e7316fc"
 
 
