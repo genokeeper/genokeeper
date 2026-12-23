@@ -27,7 +27,8 @@ and a contig, an allele or a version when it is one short token.
 bgzipped and indexed, its contigs under `chr` names and its sample under the run's name,
 and beside it the variant records alone, as DeepVariant writes its plain VCF. Its one pass
 over every record also counts the autosome bases under a called genotype, which
-`judge_whole_genome` holds against a whole genome's with the calls' Ti/Tv and het/hom.
+`judge_whole_genome` holds against a whole genome's with the calls' Ti/Tv and het/hom,
+and the variant records it wrote as no-calls, which the run says.
 """
 
 import gzip
@@ -64,9 +65,9 @@ _FILTERED = (
 # Bumped when `import_calls` writes other files from the same input.
 IMPORT_VERSION = "1"
 # The least share of the autosomes a whole genome's calls cover at 10 reads or more.
-# Measured on public GIAB gVCFs of Google's DeepVariant case studies: a DNBSEQ-T7+ whole
-# genome (HG002, DeepVariant 1.10.0, 40x) covers 0.945, an exome (HG003) 0.013 and
-# RNA-seq (HG005) 0.007.
+# Measured on public GIAB gVCFs of Google's DeepVariant case studies: three whole genomes
+# cover 0.945 (DNBSEQ-T7+, HG002, DeepVariant 1.10.0, 40x), 0.929 and 0.929 (Illumina,
+# HG003, 1.10.0 and 1.6.1 on the same reads); an exome (HG003) 0.013; RNA-seq (HG005) 0.007.
 MIN_AUTOSOME_COVERED = 0.8
 # The share of allele-balanced SNVs on the mappable non-PAR chrX (`sex.x_het_share`) that
 # tells one X from two in a file of calls. On chrX of the same case studies' VCFs, six
@@ -409,32 +410,41 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
 class Imported:
     """An accepted gVCF as the run reads it: `gvcf` bgzipped and indexed, with `chr`
     contig names and the run's sample name; `vcf`, its variant records without the unseen
-    allele, indexed; and the share of the reference's autosome bases under a called
-    genotype at the reader's depth."""
+    allele, indexed; the share of the reference's autosome bases under a called genotype
+    at the reader's depth; and how many variant records, being under another filter than
+    the reader knows, were written as no-calls."""
 
     gvcf: Path
     vcf: Path
     autosome_covered: float
+    made_no_call: int
 
 
-def _autosome_covered(gvcf: Path, fasta: Path, min_dp: int) -> float:
-    """The autosome bases of `gvcf` under a called genotype (a reference block whose
-    MIN_DP is at least `min_dp`, or a variant record), over the autosomes' length in
-    `fasta`'s index. One streamed pass: a whole genome's gVCF holds tens of millions of
-    blocks."""
+_READER_FILTERS = frozenset({"PASS", "RefCall", "NoCall"})
+
+
+def _measured(source: Path, fasta: Path, min_dp: int) -> tuple[float, int]:
+    """Of the accepted file `source`, read as the import writes it: the autosome bases
+    under a called genotype (a reference block whose MIN_DP is at least `min_dp`, or a
+    variant record the reader may read), over the autosomes' length in `fasta`'s index;
+    and the count of variant records on `fasta`'s contigs under another filter than
+    `_READER_FILTERS`, which the import writes as no-calls (`_FILTERED` says the same to
+    bcftools). One streamed pass: a whole genome's gVCF holds tens of millions of blocks."""
     require("bcftools")
     total = 0
+    known: set[str] = set()
     with Path(f"{fasta}.fai").open() as index:
         for line in index:
             name, length = line.split("\t")[:2]
+            known.add(name)
             if name in _AUTOSOMES:
                 total += int(length)
-    query = ["bcftools", "query", "-f", "%CHROM\t%POS\t%END\t[%GT\t%MIN_DP]\n"]
-    covered = 0
+    fields = "%CHROM\t%POS\t%END\t%ALT\t%FILTER\t[%GT\t%MIN_DP]\n"
+    covered = made_no_call = 0
     with (
         tempfile.TemporaryFile("w+") as said,
         subprocess.Popen(
-            [*query, str(gvcf)],
+            ["bcftools", "query", "-f", fields, str(source)],
             stdout=subprocess.PIPE,
             stderr=said,
             stdin=subprocess.DEVNULL,
@@ -443,7 +453,13 @@ def _autosome_covered(gvcf: Path, fasta: Path, min_dp: int) -> float:
     ):
         assert tool.stdout is not None
         for line in tool.stdout:
-            chrom, start, end, gt, depth = line.rstrip("\n").split("\t")
+            chrom, start, end, alt, filt, gt, depth = line.rstrip("\n").split("\t")
+            chrom = ucsc_contig(chrom)
+            if chrom not in known:
+                continue
+            if alt != _BLOCK and filt not in _READER_FILTERS:
+                made_no_call += 1
+                continue
             if chrom not in _AUTOSOMES or "." in gt:
                 continue
             if depth != "." and int(depth) < min_dp:
@@ -452,7 +468,7 @@ def _autosome_covered(gvcf: Path, fasta: Path, min_dp: int) -> float:
         if tool.wait():
             said.seek(0)
             raise ToolFailed(tool.returncode, tool.args, "", said.read())
-    return covered / total if total else 0.0
+    return (covered / total if total else 0.0), made_no_call
 
 
 def import_calls(
@@ -465,8 +481,7 @@ def import_calls(
     threads: int = 2,
 ) -> Imported:
     """Write `accepted`'s gVCF into the folder `out` as `<name>.g.vcf.gz` and its variant
-    records as `<name>.vcf.gz`, both indexed, and measure its coverage of the autosomes
-    (`Imported`). The sample is renamed `name`; `1`-style contigs become `chr1`-style;
+    records as `<name>.vcf.gz`, both indexed, and measure it (`Imported`, `_measured`). The sample is renamed `name`; `1`-style contigs become `chr1`-style;
     records on a contig `fasta` does not have are left out; a header without contig
     lengths takes them from `fasta`'s index. Genotypes, qualities and depths are copied
     as written, but for one rule: a variant record under another filter than PASS,
@@ -511,7 +526,7 @@ def import_calls(
     variants += ["-e", f'N_ALT=1 && ALT="{_BLOCK}"', "-Oz", "-o", str(vcf), str(gvcf)]
     run_tool(variants)
     run_tool(["bcftools", "index", "-t", str(vcf)])
-    return Imported(gvcf, vcf, _autosome_covered(gvcf, fasta, min_dp))
+    return Imported(gvcf, vcf, *_measured(accepted.path, fasta, min_dp))
 
 
 def judge_whole_genome(
