@@ -359,7 +359,8 @@ sends the `genokeeper query` answers it reads to Anthropic through your Claude C
 The optional `genokeeper explain` sends findings to Anthropic as well. No other step sends your
 data off the machine.
 
-**11. The daily update check (optional).** It notifies you when a source has a newer release.
+**11. The daily update check (optional).** It notifies you when a source has a newer release,
+and once when a source could not be checked for three days.
 It never fetches or grades anything: you run `uv run genokeeper refresh` when you choose.
 
 ```bash
