@@ -5671,7 +5671,6 @@ def run_genome(
                 "caller": foreign.caller,
                 "version": foreign.version,
                 "contigs": foreign.contigs,
-                "fractions": foreign.fractions,
                 **imported,
             },
         }

@@ -409,9 +409,6 @@ def test_a_file_without_allele_depths_needs_the_sex(
     with connect(genome.store) as con:
         het = _row(con, run_id, BRCA1_HET[0])
         drug = _row(con, run_id, DRUG[0])
-        inputs = _inputs_json(con, run_id)
-    # What the allele-fraction guard and the sex could not read is on the run's record.
-    assert inputs["vcf"]["fractions"] is False
     assert (het["dosage"], het["ad"], het["level"]) == ("1", None, "medium")
     assert drug["dosage"] == "2"
 

@@ -74,7 +74,9 @@ IMPORT_VERSION = "3"
 # HG003, 1.10.0 and 1.6.1 on the same reads); an exome (HG003) 0.013; RNA-seq (HG005) 0.007.
 MIN_AUTOSOME_COVERED = 0.8
 # The share of allele-balanced SNVs on the mappable non-PAR chrX (`sex.x_het_share`) that
-# tells one X from two in a file of calls. On chrX of the same case studies' VCFs, six
+# tells one X from two in a file of calls. The share is counted under `[dosage] het_low`,
+# `het_high` and `min_x_sites` and `[reliability] min_dp` as they stood when these were
+# measured: a change to one of them moves the measure, and the bounds are measured again. On chrX of the same case studies' VCFs, six
 # male files of two men (HG002, HG003; Illumina and PacBio; DeepVariant and DeepTrio
 # 1.4.0 and 1.10.0) give 0.052 to 0.315, and five female files of one woman (HG004;
 # Illumina and PacBio; DeepTrio 1.4.0 to 1.10.0) give 0.591 to 0.647; a share between
@@ -103,16 +105,14 @@ class CallsRefused(RuntimeError):
 @dataclass(frozen=True)
 class Accepted:
     """A gVCF `check_calls` took: the caller and version its header declares (labels;
-    the version only when it reads as one, else `UNREADABLE_VERSION`), whether its contigs
-    are named `chr1` or `1`, and whether its variant records carry
-    allele depths (`AD`), which the sex inference and the allele-fraction guard read. The
-    sample's name is not carried: nothing reads it, and it is the file author's text."""
+    the version only when it reads as one, else `UNREADABLE_VERSION`) and whether its
+    contigs are named `chr1` or `1`. The sample's name is not carried: nothing reads it,
+    and it is the file author's text."""
 
     path: Path
     caller: str
     version: str
     contigs: Literal["chr", "plain"]
-    fractions: bool
 
 
 # What a refusal shows, and `Accepted.version` holds, for a header's version line that
@@ -375,7 +375,7 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
 
     if header.version is None:
         raise CallsRefused(f"{path}: called by {header.caller()}; {_FROM_DEEPVARIANT}")
-    blocks = variants = with_depths = 0
+    blocks = 0
     odd = next(
         (
             f"FORMAT {k} is not declared"
@@ -397,11 +397,8 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
             blocks += 1
             if "MIN_DP" not in keys:
                 odd = f"a reference block without MIN_DP at {where}"
-        else:
-            variants += 1
-            with_depths += "AD" in keys
-            if fields[6] == ".":
-                odd = f"a variant record without a FILTER at {where}"
+        elif fields[6] == ".":
+            odd = f"a variant record without a FILTER at {where}"
     if odd is not None:
         raise CallsRefused(
             f"{path}: its header says {CALLER} {header.version}, but its records are"
@@ -419,7 +416,6 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
         caller=CALLER,
         version=header.version,
         contigs="chr" if records[0][0].startswith("chr") else "plain",
-        fractions=with_depths == variants if variants else "AD" in header.formats,
     )
 
 
