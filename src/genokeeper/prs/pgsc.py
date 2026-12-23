@@ -101,11 +101,12 @@ _PANEL_MEMBERS = (".pgen", ".psam", ".pvar.zst", ".king.cutoff.out.id")
 # never fails a run on overlap.
 MIN_OVERLAP = 0.75
 # pgsc_calc's score handling, not its ancestry step, sets the memory a run needs, and it
-# follows the variants of all the scoring files one run is given, not their number: 6.7
-# million variants took FORMAT_SCOREFILES 7.2 GB in one file and 6.2 GB in six. On public
-# HG002 genotypes it was the largest process, with a peak of 12.8 GB for 16.7 million
-# variants and 16.9 GB for 24.6 million, at most 0.77 kB for each; MATCH_VARIANTS and
-# MATCH_COMBINE stayed below it (Nextflow traces, 2026-12-23). The rest is a margin.
+# follows the variants of all the scoring files one run is given, not their number. Its
+# largest process, FORMAT_SCOREFILES, took 11.9 and 12.9 GB for full batches of 16.7 and 15.8
+# million variants, and 7.2 GB for one file of 6.7 million: at most 1.1 kB a variant for one
+# large file alone, 0.8 kB for a full batch (the container's own peak, swap off, 2026-12-23;
+# Nextflow's trace adds up its processes' peaks and says more). The rest of a full batch is a
+# margin.
 BYTES_PER_VARIANT = 1000
 # What Docker's VM reports when it is given 16 GB is a little less. Below this a run warns,
 # naming the setting; no adversary, so no refusal: an out-of-memory task fails in Nextflow.

@@ -31,9 +31,10 @@
 #
 # Steps, each skipped when its outputs exist with the sha256 recorded in
 # $GENOKEEPER_HOME/bootstrap-manifest.tsv (step<TAB>path<TAB>sha256):
-#   tools       bcftools, samtools, bgzip and tabix (brew installs only the missing ones); on
-#               Linux x86_64 every host tool of both tools steps, Java and unzip instead, from
-#               scripts/host-tools.linux-64.lock into tools/linux-64/, linked in tools/bin/;
+#   tools       bcftools, samtools, bgzip, tabix and seqtk (brew installs only the missing
+#               ones); on Linux x86_64 every host tool of both tools steps, Java and unzip
+#               instead, from scripts/host-tools.linux-64.lock into tools/linux-64/, linked in
+#               tools/bin/;
 #   clinvar     the ClinVar GRCh38 weekly VCF with its .tbi, md5-verified and read through
 #               by the run's own ClinVar reader (genokeeper.panel.build) before it is filed,
 #               in clinvar/<##fileDate as YYYYMMDD>/clinvar_GRCh38.vcf.gz;
@@ -681,11 +682,11 @@ step_tools() {
 
 step_brew_tools() {
   local tool formula formulas=""
-  for tool in bcftools samtools bgzip tabix; do
+  for tool in bcftools samtools bgzip tabix seqtk; do
     command -v "$tool" >/dev/null && continue
     case "$tool" in
-      bcftools | samtools) formula=$tool ;;
-      *) formula=htslib ;;
+      bgzip | tabix) formula=htslib ;;
+      *) formula=$tool ;;
     esac
     if [ "$check" = 1 ]; then
       missing "tool $tool (brew install $formula)"

@@ -61,26 +61,27 @@ rm -rf "${GENOKEEPER_HOME:-$HOME/genome-lab}" # removes the lab
 Then delete the checkout. It holds your FASTQ in `data/raw/` and your results in `reports/`, so
 move out what you want to keep first. Remove the `GENOKEEPER_HOME` line from your shell profile
 if you added one. The Homebrew formulas the bootstrap installed (bcftools, samtools, htslib,
-bwa, mosdepth, openjdk, openjdk@21) and the ones you installed (uv, seqtk, terminal-notifier)
+seqtk, bwa, mosdepth, openjdk, openjdk@21) and the ones you installed (uv, terminal-notifier)
 can go with `brew uninstall` if nothing else needs them. On Linux the tools go with the lab:
 remove the line that put its `tools/bin` on PATH.
 
 ## Troubleshooting
 
 **Docker memory.** The polygenic scores' matching steps used to need the most, 34.6 GB on a 30x
-genome. They now run in batches of scoring files sized from Docker's memory: with Docker taken
-to have 16 GB, a full batch peaked at 12.8 GB. A run warns when Docker has less than that, and
-names a scoring file too big for the memory there is. The other steps have not been measured
-with less than 36 GB, so the README still asks for it, which needs a Mac with 48 GB or more
-([#50](https://github.com/genokeeper/genokeeper/issues/50)). Change it in Docker Desktop,
-Settings, Resources. DeepVariant sizes its work to Docker's memory, so less memory only makes
-it slower.
+genome. They now run in batches of scoring files sized from Docker's memory, and on public HG002
+genotypes all 45 chosen scores ran with Docker at 16 GB. A run warns when Docker has less than
+that, and names a scoring file too big for the memory there is. The other steps have not been
+measured with less than 36 GB, so the README still asks for it, which needs a Mac with 48 GB or
+more ([#50](https://github.com/genokeeper/genokeeper/issues/50)). Change it in Docker Desktop,
+Settings, Resources. DeepVariant sizes its work to Docker's memory, so less memory only makes it
+slower.
 
 **"Docker damages files its containers append to"** (Mac only). Before its first container that
 writes, a run appends to test files in a shared folder and reads them back; the bytes differed.
-Docker Desktop 4.102.0 with the docker-vmm engine does this, and a result made on it could be wrong
-with no error. Try another engine in Settings, General, Virtual Machine Options, or another Docker
-Desktop version, then rerun: the check decides. No cure is confirmed yet
+Docker Desktop 4.102.0 with the Docker VMM engine does this, and a result made on it could be wrong
+with no error. In Docker Desktop's Settings, General, Virtual Machine Options, change it to Apple
+Virtualization framework and rerun. That cured it on the Mac where it was found, and for the
+[report to Docker](https://github.com/docker/desktop-feedback/issues/839)
 ([BR-055](bugs/BR-055.md)). A step made before this check, while such a Docker ran, may hold damaged
 files and is not detected.
 

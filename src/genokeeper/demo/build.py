@@ -25,6 +25,7 @@ from genokeeper.refresh import FOLDERS, REFRESHED, dated_folders
 from genokeeper.refresh_log import RefreshRecord, SourceOutcome, SourceStatus
 
 BASE_CLINVAR = "20260503"
+BASE_CLINVAR_BYTES = 191828677  # the server's Content-Range, read 2026-12-23
 # NCBI files each archived release under its year: `{CLINVAR_BASE_URL}{year}/`.
 CLINVAR_BASE_URL = "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38/archive_2.0/"
 # From an empty root; a full build left 101 GB there (2026-11-13). With `MARGIN_BYTES`, 125 GB.
@@ -57,7 +58,7 @@ def fetch_base_clinvar(root: Path) -> Path:
     tbi = out.with_name(out.name + ".tbi")
     part = tbi.with_name(tbi.name + ".part")
     try:
-        hg002.download(url, expected, out)
+        hg002.download(url, expected, BASE_CLINVAR_BYTES, out)
         if fetched or not tbi.is_file():
             with (
                 urllib.request.urlopen(url + ".tbi", timeout=60) as response,

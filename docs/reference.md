@@ -295,6 +295,7 @@ at 0.33 and `y_absent_max` at 0.06. `[af_guard]`'s `min_het_vaf` of 0.25 comes f
 PCR-free alone: 2,138,950 true heterozygous SNVs, 1.399% of them below 0.30.
 
 `genokeeper run` reads the paired FASTQ in `data/raw/` (`--fastq1`/`--fastq2` name them),
+or the reads of a BAM or CRAM ([below](#reads-from-a-bam-or-cram)),
 checks the reads come from the platform the T7 checkpoint was trained on, aligns them with
 bwa, refuses a sample that fails the QC gate (`config/grading.toml` [qc]) before calling,
 calls it with DeepVariant into a gVCF and chrM with mutserve, and grades every claim of the
@@ -575,6 +576,109 @@ the research layer); the ClinVar record of that variant stays a limited row whos
 the annotation, so the variant is never stronger through ClinVar. A ClinVar drug-response record with no
 ClinPGx annotation at 1B-2B is limited, with the reason in words. A refresh grades the same
 calls by this rule, so a drug result can change grade at it.
+
+### Reads from a BAM or CRAM
+
+`genokeeper run --reads FILE` takes a BAM or CRAM that holds every read of the run, for a
+delivery without FASTQ or one whose FASTQ was deleted. With no FASTQ in `data/raw/`, the one
+`*.bam` or `*.cram` there is taken without the flag. The provider's alignment is never used:
+its aligner, reference and flags are not the ones the calibration tables were measured with.
+The reads are written back as a gzipped FASTQ pair (`samtools collate | samtools fastq`), once,
+under `reports/work/reads/`, and the run goes on from the platform gate as it does for any pair.
+
+- **Which records become reads.** Every primary record, once. A secondary or supplementary
+  record is another alignment of a read already there. Duplicates, reads that failed the
+  provider's QC and unmapped reads stay: they were in the FASTQ, and the run marks duplicates
+  itself. Qualities kept in `OQ` are the ones written.
+- **A CRAM needs `--reference FASTA`**, the FASTA its provider aligned to. Every contig's MD5 in
+  the CRAM's header must be that FASTA's, so a FASTA of another build or naming is refused,
+  naming the contig. That FASTA is the only source of the reference: samtools is given an
+  index made from it for the run, in a temporary folder, so an older index beside the file
+  cannot send it to `REF_PATH`, a cache or the path in the CRAM's header, and nothing is
+  written beside your file. The FASTA is read plain or under bgzip, not gzip. The flag is
+  needed once; later runs and `genokeeper refresh` reuse the pair. A CRAM given without it,
+  in a lab that holds no converted pair, is refused in seconds with the flag named.
+- **Refused in seconds, before anything else:** a file that is neither BAM nor CRAM by its first
+  bytes, or cut short; read groups of more than one sample; and, among the first 100,000
+  records, reads of another platform (the same test of read names and quality levels as for
+  FASTQ; the header's `PL` is not read, since DNBSEQ data is often labelled ILLUMINA), reads
+  that are not paired, a hard-clipped primary record (its bases are not in the file), and
+  qualities the header says were recalibrated (`@PG` naming BQSR) with no `OQ` kept: the
+  FASTQ, or a file that kept `OQ`, is what the run takes then. Recalibration is detected from
+  the header's program records (`@PG`) alone: a program named for the step (`ApplyBQSR`,
+  `BaseRecalibrator`, anything with `bqsr` in its name), or a command line that names it as an
+  option or a word (`-BQSR`, `--run-bqsr`, `BQSR=…`, `ApplyBQSR`). Of a `KEY=value` token
+  only the key is read. Any other token with a slash or a dot in it is not read unless it
+  starts with a dash; an option's value made of letters alone is read (`-T nobqsr` counts),
+  and an option that turns the step off is taken as naming it,
+  so a file can be refused although its qualities are the sequencer's. The run's FASTQ is the
+  way past a wrong refusal. No header of a sequencing provider's own pipeline was at hand to
+  check these spellings against (BR-066), and the rule is due a redesign (BR-069). A run
+  without samtools or seqtk on the PATH is refused here too.
+- **Refused after the conversion:** a pair whose reads and bases are not the file's (`samtools
+  stats` against `seqtk size`). That is how a read without its mate, or a single-end read, past
+  the first records is found; such a file was filtered and is not a whole run.
+- **Disk:** free space of 3.6 times a CRAM's size, or 2.6 times a BAM's, on the disk that holds
+  `reports/`, checked once the file is hashed and before any read is written. The CRAM
+  factor was measured on the calibration libraries; the
+  BAM factor is derived from it. The pair stays in the step cache, about twice a CRAM's size.
+- **Time:** one pass to count the reads and one to write them, before the alignment.
+
+What this does not check. The pair's reads come in another order than the delivered FASTQ's,
+and bwa estimates the insert size per batch of reads, so single alignments can differ from a
+run on the FASTQ; the calibration's HG002 and HG003 libraries were re-aligned from pairs in the
+same order. Pairs a provider removed whole cannot be seen. A hard clip past the first records
+is not looked for. Recalibrated qualities are seen only when the header names the step. A
+read with no qualities past the first records is written with a constant one (BR-064). The
+tests run invented reads, where the pair, the alignment and the stored rows equal the FASTQ
+run's; a whole genome has not been run from a BAM or CRAM yet.
+
+## The fine-scale reference
+
+`genokeeper build-fine-panel` builds the reference that the fine-scale similarity statements
+read (the statements themselves come in later changes). Nothing sample-level ships with
+genokeeper: the command downloads AADR's Human Origins modern samples (v62, CC0 1.0, the
+Poseidon mirror's package, 653 MB once) and UCSC's hg19 to hg38 chain into `<lab>/ancestry-fine/source/`, each file
+pinned by sha256 (a mismatch refuses), and writes `pruned.{bed,bim,fam}` and `manifest.json`
+beside it. Cite Mallick et al. 2024 (Sci Data 11:182) and the Dataverse record
+doi:10.7910/DVN/FFIDCW; the original studies of the groups are listed in AADR's annotation file.
+
+The steps: the individuals kept are those AADR assesses PASS, whose group label is not
+`Ignore_…` or `…-QCremove` and whose id is not one of the GIAB trio's; the sites are lifted
+with pyliftover (MIT; a pure-Python reader of the chain file, no network at run time), a site on
+the reverse strand has its alleles complemented, and a site is kept only if the GRCh38 FASTA's
+base is one of its two alleles. A/T and C/G sites would pass that check on either strand, so
+they are dropped first. The reference is then LD-pruned (plink2, window 1000, step 50, r² 0.1,
+MAF 0.01) in pgsc_calc's image, offline. The trio's genotypes at the kept sites come from GIAB's
+public benchmark sets under `<lab>/giab/` (a called variant, homozygous reference inside the
+benchmark regions, missing elsewhere), and KING kinship against every kept individual removes
+any with kinship above 0.0442 (third degree or closer) to HG002, HG003 or HG004; the build then
+checks the written fam and fails if the trio or a relative is in it. A KING table that does not
+read HG002's parents as first degree (above 0.177) refuses the build: it could not see the
+trio's relatives either.
+
+The benchmark sets come with `scripts/bootstrap.sh --with-calibration`, `--with-hg002` and
+`--with-hg004`, which also fetch reads, so a default lab does not have them. Without them the
+build skips the kinship check and builds only if the kept individuals are exactly the 4,024 the
+check passed on (a pinned checksum of their ids; the package is pinned, so the list is a
+constant); any other selection refuses in one line before the plink2 runs, naming the missing
+sets. The manifest says which happened (`trio_check`). A failed build removes the manifest, so
+a half-built folder is not a reference.
+
+**What the first build measured** (2026-12-23, v62 HO Modern):
+
+- 4,316 individuals: 292 dropped (291 labelled `Ignore_`, 1 assessed QUESTIONABLE), 4,024 kept in
+  356 groups; 48 groups have at least 20 individuals. No id of the trio is in the package.
+- The Ashkenazi group holds 8 individuals, **7 of them assessed PASS**: the eighth (YZ024) is
+  marked as a probable sample mix-up with an Iran_Zoroastrian sample. The reference has 7.
+- 584,131 sites: 4,411 are not autosomal, 138 are unmapped, 42 map off the autosomes; 579,540
+  are lifted and every one of them has a FASTA base that is one of its alleles. None is
+  palindromic: the Human Origins array was designed without A/T and C/G sites, so the strand
+  rule drops nothing here. 43,087 remain after pruning.
+- No kept individual has kinship above 0.0442 to the trio. KING read HG002 against HG003 and
+  HG004 at 0.245 and 0.250, and the trio's calls at the kept sites are 99.6%, 98.5% and 98.6%
+  genotyped.
+- Not run: the same check on genokeeper's own calls for the trio.
 
 ## Asking about the genome
 

@@ -1,0 +1,164 @@
+"""`genokeeper build-fine-panel` (`genokeeper.ancestry.build_fine`): the steps in order, a
+relative of the trio dropped, the manifest written; each step is a stand-in."""
+
+import json
+from collections import Counter
+from collections.abc import Iterable
+from pathlib import Path
+
+import pytest
+
+from genokeeper.ancestry import build_fine, panel_fine, trio
+from genokeeper.cli import build_parser
+
+P = panel_fine.PACKAGE
+
+
+def test_the_subcommand_is_registered() -> None:
+    args = build_parser().parse_args(["build-fine-panel"])
+    assert args.handler is build_fine._handler  # pyright: ignore[reportPrivateUsage]
+
+
+def _stub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, relatives: dict[str, float]):
+    src = tmp_path / "src"
+    src.mkdir()
+    files = {
+        f"{P}.fam": "G\tA1\t0\t0\t1\t0\nG\tK1\t0\t0\t1\t0\n",
+        f"{P}.janno": "Poseidon_ID\tGroup_Name\tAADR_Assessment\nA1\tG\tPASS\nK1\tG\tPASS\n",
+        f"{P}.bim": "1\ta\t0\t10\tG\tA\n",
+        f"{P}.bed": "bed",
+        panel_fine.CHAIN_NAME: "chain",
+    }
+    for name, text in files.items():
+        (src / name).write_text(text)
+    monkeypatch.setattr(
+        panel_fine, "fetch", lambda *_a, **_k: {n: src / n for n in files}
+    )
+    monkeypatch.setattr(
+        panel_fine, "lift_sites", lambda *_a: ([], Counter({"unmapped": 3}))
+    )
+
+    def build(source, people, sites, out: Path, **_kw) -> Path:  # type: ignore[no-untyped-def]
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "pruned.fam").write_text(
+            "".join(f"{p.group}\t{p.iid}\t0\t0\t0\t-9\n" for p in people)
+        )
+        (out / "pruned.bim").write_text("1\tx\t0\t10\tG\tA\n")
+        return out / "pruned.bed"
+
+    def drop(out: Path, ids: Iterable[str]) -> None:
+        gone = set(ids)
+        keep = [
+            l
+            for l in (out / "pruned.fam").read_text().splitlines()
+            if l.split()[1] not in gone
+        ]
+        (out / "pruned.fam").write_text("".join(f"{l}\n" for l in keep))
+
+    giab = tmp_path / "giab"
+    giab.mkdir()
+    (giab / "f").write_text("")
+    monkeypatch.setattr(
+        trio,
+        "trio_members",
+        lambda _lab: [trio.TrioMember(n, giab / "f", giab / "f") for n in trio.TRIO],
+    )
+    monkeypatch.setattr(panel_fine, "build_reference", build)
+    monkeypatch.setattr(panel_fine, "drop_individuals", drop)
+    monkeypatch.setattr(
+        trio,
+        "kinship_to_trio",
+        lambda *_a, **_k: (relatives, {"HG002": 0.9}, {"HG002-HG003": 0.25}),
+    )
+
+
+def test_a_relative_is_dropped_and_counted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _stub(tmp_path, monkeypatch, {"K1": 0.25})
+    lab = tmp_path / "lab"
+    path = build_fine.build_fine_panel(lab)
+    assert (lab / "ancestry-fine" / "pruned.fam").read_text().count("\n") == 2 - 1
+    data = json.loads(path.read_text())
+    assert data["individuals_dropped"] == {"related to the GIAB trio": 1}
+    assert data["sites_dropped"] == {"unmapped": 3}
+    assert data["groups"] == {"G": 1}
+    assert data["trio_check"] == "run"
+    assert data["trio_call_rate"] == {"HG002": 0.9}
+    assert data["trio_own_kinship"] == {"HG002-HG003": 0.25}
+
+
+def test_the_build_fails_when_the_final_fam_holds_a_relative(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _stub(tmp_path, monkeypatch, {"K1": 0.25})
+    monkeypatch.setattr(panel_fine, "drop_individuals", lambda *_a: None)
+    with pytest.raises(ValueError, match="relative"):
+        build_fine.build_fine_panel(tmp_path / "lab")
+
+
+def _without_sets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _stub(tmp_path, monkeypatch, {})
+    missing = tmp_path / "none"
+    monkeypatch.setattr(
+        trio,
+        "trio_members",
+        lambda _lab: [trio.TrioMember(n, missing, missing) for n in trio.TRIO],
+    )
+
+    def no_check(*_a, **_k):  # type: ignore[no-untyped-def]
+        raise AssertionError("the kinship check must not run without the sets")
+
+    monkeypatch.setattr(trio, "kinship_to_trio", no_check)
+
+
+def test_without_the_benchmark_sets_an_unchecked_selection_refuses_before_plink2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _without_sets(tmp_path, monkeypatch)
+
+    def no_lift(*_a, **_k):  # type: ignore[no-untyped-def]
+        raise AssertionError("refusal comes before the site lift")
+
+    monkeypatch.setattr(panel_fine, "lift_sites", no_lift)
+    with pytest.raises(ValueError, match="--with-hg002"):
+        build_fine.build_fine_panel(tmp_path / "lab")
+
+
+def test_without_the_sets_the_pinned_selection_builds_and_says_the_check_did_not_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _without_sets(tmp_path, monkeypatch)
+    kept = [panel_fine.Individual("G", i, "PASS") for i in ("A1", "K1")]
+    monkeypatch.setattr(build_fine, "CHECKED_KEPT", build_fine.kept_digest(kept))
+    path = build_fine.build_fine_panel(tmp_path / "lab")
+    data = json.loads(path.read_text())
+    assert data["trio_check"].startswith("not run")
+    assert "trio_call_rate" not in data
+
+
+def test_a_failed_build_removes_the_old_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _without_sets(tmp_path, monkeypatch)
+    lab = tmp_path / "lab"
+    (lab / "ancestry-fine").mkdir(parents=True)
+    old = lab / "ancestry-fine" / build_fine.MANIFEST
+    old.write_text("{}")
+    with pytest.raises(ValueError):
+        build_fine.build_fine_panel(lab)
+    assert not old.exists()
+
+
+def test_the_command_reports_a_refusal_in_one_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def refuse(_lab: Path) -> Path:
+        raise ValueError("no sets")
+
+    monkeypatch.setattr(build_fine, "build_fine_panel", refuse)
+    monkeypatch.setattr(
+        build_fine, "load_paths", lambda: type("P", (), {"lab": tmp_path})()
+    )
+    assert build_fine._handler(build_parser().parse_args(["build-fine-panel"])) == 1  # pyright: ignore[reportPrivateUsage]
+    assert capsys.readouterr().err == "genokeeper: build-fine-panel: no sets\n"
