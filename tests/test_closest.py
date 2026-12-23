@@ -263,3 +263,27 @@ def test_the_calibration_row_refuses_without_the_reference(tmp_path: Path) -> No
     assert "ancestry_fine" in build.ROWS
     with pytest.raises(RunRefused, match="build-fine-panel"):
         build._ancestry_fine(tmp_path, 1)  # pyright: ignore[reportPrivateUsage]
+
+
+def test_to_bed_can_name_contigs_as_the_reference_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without `--output-chr chr26` plink2 writes variant ids as `1:817186:G:A`, which a
+    reference whose ids read `chr1:817186:G:A` does not match: every site is skipped."""
+    from genokeeper.ancestry import admixture
+
+    seen: list[list[str]] = []
+
+    def fake(name: str, args: list[str], **kwargs: object) -> None:
+        seen.append(args)
+        (tmp_path / "out" / "t.bed").write_text("")
+
+    monkeypatch.setattr(admixture, "run_container", fake)
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "t.vcf.gz").write_text("")
+    admixture.to_bed(
+        tmp_path / "in" / "t.vcf.gz", tmp_path / "out" / "t.bed", output_chr="chr26"
+    )
+    admixture.to_bed(tmp_path / "in" / "t.vcf.gz", tmp_path / "out" / "t.bed")
+    assert seen[0][seen[0].index("--output-chr") + 1] == "chr26"
+    assert "--output-chr" not in seen[1]

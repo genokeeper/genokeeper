@@ -4037,7 +4037,9 @@ def typing_steps(
             one_row_per_alt=True,
         )
         found = fine_closest.project_person(
-            to_bed(target, out / "bed" / "target.bed"), fine, out / "projection"
+            to_bed(target, out / "bed" / "target.bed", output_chr="chr26"),
+            fine,
+            out / "projection",
         )
         found["genotyped"] = fine_closest.genotyped_share(target)
         (out / CLOSEST_JSON).write_text(json.dumps(found))

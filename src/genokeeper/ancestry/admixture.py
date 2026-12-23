@@ -49,15 +49,18 @@ def read_q(path: Path, groups: Sequence[str]) -> dict[str, float]:
     return dict(zip(groups, (float(v) for v in rows[0]), strict=True))
 
 
-def to_bed(vcf: Path, out: Path) -> Path:
+def to_bed(vcf: Path, out: Path, *, output_chr: str | None = None) -> Path:
     """`vcf` (the user's calls at `pruned_alleles`) as the PLINK bed `out` with its bim
-    and fam, by plink2 in pgsc_calc's image; `out`."""
+    and fam, by plink2 in pgsc_calc's image; `out`. `output_chr` (plink2's `--output-chr`, e.g.
+    `chr26`) names the contigs in the variant ids as well: without it plink2 writes `1:…`,
+    which a reference whose ids read `chr1:…` does not match."""
     out.parent.mkdir(parents=True, exist_ok=True)
     run_container(
         "pgsc_plink2",
         [
-            "plink2", "--vcf", f"/in/{vcf.name}", "--set-all-var-ids", "@:#:$r:$a",
-            "--make-bed", "--out", f"/out/{out.stem}",
+            "plink2", "--vcf", f"/in/{vcf.name}",
+            *(["--output-chr", output_chr] if output_chr else []),
+            "--set-all-var-ids", "@:#:$r:$a", "--make-bed", "--out", f"/out/{out.stem}",
         ],
         mounts=[(vcf.parent, "/in", True), (out.parent, "/out", False)],
         platform=PLATFORMS["pgsc_plink2"],
