@@ -561,20 +561,38 @@ record() {
   mv "$tmp" "$manifest"
 }
 
-# download CURL_ARG...: curl with the bootstrap's retries and bounds, the one place it runs:
-# a connection not made in a minute, or a transfer under 1 KB/s for 5 minutes, fails and is
-# retried, so a stalled server cannot block a bootstrap or a refresh. --retry-all-errors
-# also retries a cut transfer, and is what makes curl 8.14.0 and 8.14.1 (macOS 27.3's own)
-# report one: with --retry alone they end with 0 after any failure they do not retry (BR-091).
+# download CURL_ARG...: curl with the bootstrap's bounds, the one place it runs, tried up to
+# six times: a connection not made in a minute, or a transfer under 1 KB/s for 5 minutes,
+# fails, so a stalled server cannot block a bootstrap or a refresh. curl's own retry is off,
+# also when the user's curl config asks for it: it empties what the last attempt fetched
+# (BR-095), and curl 8.14 then ends with 0 on a failure it does not retry (BR-091). `-C -`, first, goes on from the part on disk: only for a
+# caller that compares a checksum afterwards, which alone tells a whole file from a spliced one.
 download() {
-  curl -fL --retry 5 --retry-all-errors --retry-delay 10 --connect-timeout 60 --speed-limit 1024 --speed-time 300 "$@"
+  local try code status
+  for ((try = 1; ; try++)); do
+    code=0
+    status=$(curl -fL -w '%{http_code}' --connect-timeout 60 --speed-limit 1024 --speed-time 300 --retry 0 "$@") || code=$?
+    # 416: the part is as long as the server's file or longer; the caller's checksum decides.
+    if [ "$code" = 0 ] || [ "$1 $status" = "-C 416" ]; then return 0; fi
+    case "$code $status" in
+      "22 408" | "22 429" | "22 5"*) ;;
+      # The server's refusal, or an address, disk or certificate at fault: the same next time.
+      "22 "* | "1 "* | "2 "* | "3 "* | "23 "* | "60 "* | "77 "*) return "$code" ;;
+      # A stall costs 5 minutes: once more for a file that starts from its first byte again.
+      "28 "*) [ "$1" = -C ] || try=$((try + 2)) ;;
+      "33 "*) shift 2 ;; # the server cannot resume: without -C -, from the first byte
+    esac
+    [ "$try" -lt 6 ] || return "$code"
+    say "that download failed (curl's exit code $code); trying again in 10 seconds"
+    sleep 10
+  done
 }
 
-# fetch URL DEST: download through DEST.part, resuming a partial file.
+# fetch URL DEST: a file with no checksum of its own yet: whole through DEST.part, never
+# resumed, since nothing here could tell a part of another version.
 fetch() {
   say "downloading $1"
-  download -C - -o "$2.part" "$1"
-  mv "$2.part" "$2"
+  download -o "$2.part" "$1" && mv "$2.part" "$2"
 }
 
 # genokeeper_run COMMAND...: COMMAND (python, genokeeper) in the project's environment.
@@ -716,7 +734,6 @@ step_clinvar() {
   if [ -n "$refresh" ]; then rm -rf "$work"; fi
   mkdir -p "$work"
   base=$clinvar_base/vcf_GRCh38/weekly
-  rm -f "$work/GRCh38.md5.part" # the weekly .md5 is another file each week
   fetch "$base/clinvar.vcf.gz.md5" "$work/GRCh38.md5"
   read -r md5 path < "$work/GRCh38.md5" || die "empty ClinVar GRCh38 .md5"
   name=$(basename "$path")
@@ -724,10 +741,8 @@ step_clinvar() {
     clinvar_[0-9]*.vcf.gz) ;;
     *) die "unexpected name in the ClinVar GRCh38 .md5: $name" ;;
   esac
-  # Under the release's own name: a part cut in an earlier week is never resumed onto it.
-  fetch "$base/$name" "$work/$name"
+  fetch_md5 "$base/$name" "$work/$name" "$md5"
   fetch "$base/$name.tbi" "$work/$name.tbi"
-  [ "$(md5of "$work/$name")" = "$md5" ] || die "md5 mismatch for $base/$name"
   tabix -l "$work/$name" > /dev/null || die "unreadable index $base/$name.tbi"
   date=$(bcftools view -h "$work/$name" | sed -n 's/^##fileDate=//p' | sed 's/-//g')
   [[ "$date" =~ ^[0-9]{8}$ ]] || die "no ##fileDate in $base/$name"
@@ -781,7 +796,6 @@ step_clingen() {
   fi
   work=$lab/clingen/.download
   mkdir -p "$work"
-  rm -f "$work/$clingen_file.part"
   fetch "$clingen_url" "$work/$clingen_file"
   date=$(genokeeper_python -c '
 import sys
@@ -826,11 +840,8 @@ step_grch38_fasta() {
   fetch "$grch38_base/md5checksums.txt" "$work/md5checksums.txt"
   md5=$(awk -v n="./$grch38_name" '$2 == n { print $1 }' "$work/md5checksums.txt")
   [ -n "$md5" ] || die "$grch38_name is not in $grch38_base/md5checksums.txt"
-  [ -f "$work/$grch38_name" ] || fetch "$grch38_base/$grch38_name" "$work/$grch38_name"
-  if [ "$(md5of "$work/$grch38_name")" != "$md5" ]; then
-    rm -f "$work/$grch38_name"
-    die "md5 mismatch for $grch38_base/$grch38_name"
-  fi
+  [ -f "$work/$grch38_name" ] && [ "$(md5of "$work/$grch38_name")" = "$md5" ] ||
+    fetch_md5 "$grch38_base/$grch38_name" "$work/$grch38_name" "$md5"
   gzip -dc "$work/$grch38_name" > "$dest.tmp"
   mv "$dest.tmp" "$dest"
   samtools faidx "$dest"
@@ -977,8 +988,7 @@ print(giab38_dir(load_paths().lab))') || die "cannot read the GIAB GRCh38 path"
     fi
     read -r md5 rel < <(awk -v n="$name" '{ b = $2; sub(/.*\//, "", b) } b == n { print $1, $2 }' \
       "$dir/.download/$giab38_md5s") || die "$name is not in $giab38_base/$giab38_md5s"
-    fetch "$giab38_base/$rel" "$dir/.download/$name"
-    [ "$(md5of "$dir/.download/$name")" = "$md5" ] || die "md5 mismatch for $giab38_base/$rel"
+    fetch_md5 "$giab38_base/$rel" "$dir/.download/$name" "$md5"
     mv "$dir/.download/$name" "$dir/$name"
     tabix -f -p bed "$dir/$name" || die "$giab38_base/$rel is not a bgzipped BED"
   done
@@ -1015,11 +1025,7 @@ step_dv_model() {
     md5=${entry#*:}
     # On disk with the pinned md5 (fetched before): recognised, not fetched again.
     [ -f "$dir/$name" ] && [ "$(md5of "$dir/$name")" = "$md5" ] && continue
-    fetch "$dv_model_base/$name" "$dir/.download/$name"
-    if [ "$(md5of "$dir/.download/$name")" != "$md5" ]; then
-      rm -rf "$dir/.download"
-      die "md5 mismatch for $dv_model_base/$name"
-    fi
+    fetch_md5 "$dv_model_base/$name" "$dir/.download/$name" "$md5"
     mv "$dir/.download/$name" "$dir/$name"
   done
   rm -rf "$dir/.download"
@@ -1412,10 +1418,11 @@ step_stellarpgx() {
 # which a cut or garbled transfer cannot pass because the comparison runs on the bytes on
 # this disk before they are filed. It is no defence against EBI's own server serving other
 # bytes (the .md5 comes from it too); a re-harmonised file is filed, and the run records
-# each file's sha256 (run.inputs.prs.scores), so the change is never silent.
+# each file's sha256 (run.inputs.prs.scores), so the change is never silent. A run that failed
+# leaves the files it checked in .download; the next keeps those that have today's md5.
 # pgs_fetch_scores STEP WHAT IDS: those scoring files, under their own step in the manifest.
 pgs_fetch_scores() {
-  local step=$1 what=$2 ids=$3 dir id name url outputs=()
+  local step=$1 what=$2 ids=$3 dir id name url new md5 outputs=()
   dir=$lab/pgs/scores
   for id in $ids; do outputs+=("$dir/${id}_hmPOS_GRCh38.txt.gz"); done
   step_done "$step" "${outputs[@]}" && return
@@ -1423,18 +1430,17 @@ pgs_fetch_scores() {
     missing "${#outputs[@]} $what ($pgs_scores_base/)"
     return
   fi
-  rm -rf "$dir/.download"
   mkdir -p "$dir/.download"
   for id in $ids; do
     name=${id}_hmPOS_GRCh38.txt.gz
     url=$pgs_scores_base/$id/ScoringFiles/Harmonized/$name
+    new=$dir/.download/$name
+    download -o "$new.md5" "$url.md5"
+    md5=$(awk '{ print $1; exit }' "$new.md5")
+    [ -f "$new" ] && [ "$(md5of "$new")" = "$md5" ] && continue
     say "downloading $url"
-    download -o "$dir/.download/$name" "$url"
-    download -o "$dir/.download/$name.md5" "$url.md5"
-    [ "$(md5of "$dir/.download/$name")" = "$(awk '{ print $1; exit }' "$dir/.download/$name.md5")" ] || {
-      rm -rf "$dir/.download"
-      die "md5 mismatch for $url against $url.md5"
-    }
+    download -o "$new" "$url"
+    [ "$(md5of "$new")" = "$md5" ] || { rm -f "$new"; die "md5 mismatch for $url against $url.md5"; }
   done
   for id in $ids; do
     mv "$dir/.download/${id}_hmPOS_GRCh38.txt.gz" "$dir/${id}_hmPOS_GRCh38.txt.gz"
@@ -1517,10 +1523,11 @@ step_gnomad_faf() {
 }
 
 # fetch_md5 URL DEST MD5: download through DEST.part (resuming one a cut transfer left) and
-# rename it to DEST only when its md5 is MD5; a mismatch removes it and refuses. DEST under
-# its final name is therefore a verified file: its anchor comes from the md5 written in this
-# script, which a server serving other bytes, or a transfer resumed onto a changed file,
-# cannot move because the comparison runs on the bytes on this disk.
+# rename it to DEST only when its md5 is MD5; a mismatch removes it and refuses. The comparison
+# runs on the bytes on this disk, so no cut transfer, and none resumed onto a changed file, gets
+# DEST's name. A server serving other bytes is refused only where MD5 is written in this script
+# (the DeepVariant checkpoint, the panel, the truth files, the FASTQs, Parascopy); ClinVar's VCF,
+# the GRCh38 FASTA and the GIAB BEDs pass an md5 fetched from the same server in the same run.
 fetch_md5() {
   say "downloading $1"
   download -C - -o "$2.part" "$1"
