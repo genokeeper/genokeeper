@@ -11,8 +11,12 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - Linux x86_64: the bootstrap installs pinned host tools into the lab without root, every image has
   a native linux/amd64 build, containers write files as the calling user, and `genokeeper
   schedule` sets up a systemd user timer. Not ready for a genome there yet: the
-  polygenic scores' pipeline is still set up for arm64, and its failure stops `genokeeper run`
-  before it writes results. The whole bootstrap has not been run there.
+  polygenic scores' pipeline now follows the host's platform but has not been run there, and a
+  failure of it stops `genokeeper run` before it writes results. The whole bootstrap has not been
+  run there.
+- The polygenic scores run in batches of scoring files that fit Docker's memory. A full batch at
+  16 GB peaked at 12.8 GB, where one run of all chosen scores had peaked at 34.6 GB. The other
+  steps have not been measured below 36 GB, so the requirement stays for now.
 - The calibration downloader follows redirects: CNGB began to answer every request with one, which
   stopped HG004's download.
 

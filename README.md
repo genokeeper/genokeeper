@@ -183,7 +183,7 @@ Read [Terms you accept](#terms-you-accept) before step 5.
 
 #### On Linux x86_64
 
-Not ready for a genome yet: the polygenic scores' pipeline is still set up for arm64, and when it
+Not ready for a genome yet: the polygenic scores' pipeline has not been run there, and when it
 fails `genokeeper run` stops with exit code 2 and writes no results (step 9). What has been run,
 on Ubuntu 24.04: the test suite, the bootstrap's host tools, and the build of the 21 images made
 here. What has not: the rest of the bootstrap, any genome or calibration table, WSL2, rootless
