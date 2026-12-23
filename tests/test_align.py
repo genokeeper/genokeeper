@@ -358,7 +358,7 @@ def test_one_gate_wraps_the_whole_pipeline(
 
 @pytest.mark.parametrize(
     ("gib", "threads", "mib"),
-    [(16, 8, 768), (16, 11, 579), (16, 14, 440), (48, 14, 768), (11, 8, 184)],
+    [(16, 8, 696), (16, 11, 486), (16, 14, 366), (48, 14, 768), (12, 8, 184)],
 )
 def test_the_sort_gets_what_the_rest_of_the_alignment_leaves(
     gib: int, threads: int, mib: int
@@ -373,7 +373,7 @@ def test_an_alignment_that_cannot_fit_is_refused_before_it_starts(
     monkeypatch.setattr(align_module, "memory_limit", lambda: 8 * 2**30)
     monkeypatch.setattr(align_module, "require", lambda *_: None)
     fq = tmp_path / "x.fq.gz"
-    with pytest.raises(AlignmentStopped, match=r"needs about 10\.[0-9] GiB.*8\.0 GiB"):
+    with pytest.raises(AlignmentStopped, match=r"needs about 11\.6 GiB.*8\.0 GiB"):
         align(fq, fq, tmp_path / "x.fa", tmp_path / "x.cram", sample="x", threads=8)
     assert list(tmp_path.iterdir()) == []
 
@@ -418,14 +418,14 @@ def test_a_smaller_sort_memory_writes_the_same_alignment(
         ) as cram:
             sort = [p["CL"] for p in cram.header.to_dict()["PG"] if " sort " in p["CL"]]
             written.append([r.to_string() for r in cram.fetch(until_eof=True)])
-        assert f"-m {768 if gib == 48 else 440}M" in sort[0]
+        assert f"-m {768 if gib == 48 else 366}M" in sort[0]
     assert written[0] == written[1]
     said = (
         "genokeeper: aligning with {}; samtools sort gets {} MiB for each, with {} GiB"
     )
     assert capsys.readouterr().err == (
         f"{said.format('1 thread', 768, '48.0')} of memory to use\n"
-        f"{said.format('14 threads', 440, '16.0')} of memory to use\n"
+        f"{said.format('14 threads', 366, '16.0')} of memory to use\n"
     )
 
 

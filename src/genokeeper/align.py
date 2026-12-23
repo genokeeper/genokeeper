@@ -43,10 +43,10 @@ _ARCHIVED = re.compile(r"^@[SED]RR\d+\.\d+\s+(?=[A-Z]+\d)")
 _KNOWN = {"E": "DNBSEQ-T7", "V": "DNBSEQ-G400", "ML": "DNBSEQ-T7+"}
 
 
-# The memory of an alignment beside its sort, measured with 8 and 11 threads on 85 billion
-# bases (BR-096): 7.8 GiB with 8, most of it bwa's index, and about 72 MiB for each thread of
-# bwa's; 1.8 GiB more is left free, for the system and the page cache.
-BESIDE_SORT = 9 * 2**30
+# The memory of an alignment beside what the sort is given, measured on 85 billion bases
+# (BR-096): 8.5 GiB at the most in a whole one with 8 threads, most of it bwa's index, and
+# about 72 MiB for each thread of bwa's. Some 2 GiB more is left for the system and the page cache.
+BESIDE_SORT = 10 * 2**30
 BWA_THREAD = 72 * 2**20
 # For all threads together: with less, the sort of one genome is hundreds of files.
 SORT_LEAST = 2**30
