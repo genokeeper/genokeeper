@@ -1317,7 +1317,7 @@ def calls_step(
     """`accepted`'s gVCF as the run reads it (`calls.import_calls`), where a run from reads
     has its call step's: `<work>/calls/<key>/sample.g.vcf.gz`, its variant records beside
     it and `IMPORTED` with the share of the autosomes its calls cover and the count of
-    variant records written as no-calls. The key holds the
+    records written as no-calls. The key holds the
     file's sha256 `sha`, the FASTA's, bcftools' version and `[min_dp]`, which that share
     counts by. Raises `ToolFailed` when bcftools cannot read the file through."""
 
@@ -4324,12 +4324,14 @@ def run_genome(
     where the call step does; the calls must cover a whole genome
     (`calls.judge_whole_genome`); the sex, when not given, is the calls' (`sex_of_calls`).
     Every call is graded by `grade_foreign`: no measured rate, never high, and a warning
-    naming the caller. No alignment, calibration table or step that reads a CRAM is looked
-    for or started: chrM, the outside pharmacogenomic callers, read-backed phase, stage 3,
-    the deletion screen, slice 3d, coverage, dosage, HLA and HHV-6 are each unassessed with
-    `calls.NEEDS_READS`, through the path a missing table or a failed tool takes. The run
-    records `kind: "calls"` and the file in `inputs`, and one store holds runs of one kind
-    (`_check_kind`).
+    naming the caller. No alignment is looked for and no step that reads a CRAM starts:
+    chrM, the outside pharmacogenomic callers, read-backed phase, stage 3, the deletion
+    screen, slice 3d, coverage, dosage, HLA and HHV-6 are each unassessed with
+    `calls.NEEDS_READS`, through the path a missing table or a failed tool takes. The
+    genotype, stage 3, deletion and slice 3d tables are not opened; the `foundation` table
+    is opened and decides nothing; the slice 3f table gates what calls give (blood groups,
+    runs of homozygosity, ancestry). The run records `kind: "calls"` and the file in
+    `inputs`, and one working folder holds runs of one kind (`_check_kind`).
 
     Raises `RunRefused`,
     before any step, on a store another schema version wrote or another process holds, a
@@ -6256,7 +6258,7 @@ def _genome(args: argparse.Namespace) -> int:
         if made_no_call := inputs["vcf"]["made_no_call"]:
             # The count alone: a filter's name is text the file's author wrote.
             print(
-                "variant records under another filter than PASS, RefCall and NoCall,"
+                "records under another filter than PASS, RefCall and NoCall,"
                 f" read as no-calls (genotype unknown): {made_no_call}"
             )
     print(table)
@@ -6301,8 +6303,8 @@ def register(subparsers: Subparsers) -> None:
         help="the FASTA a --reads CRAM was compressed against (its provider's"
         " reference); the only source of the reference, and not needed for a BAM",
     )
-    # One person's GRCh38 gVCF from DeepVariant, in place of the reads. Judged
-    # (`checked_calls`), not yet run, so not shown in the help.
+    # One person's GRCh38 gVCF from DeepVariant, in place of the reads. Not shown in the
+    # help until a whole genome has been run from one and compared with a run from reads.
     g.add_argument("--vcf", type=Path, help=argparse.SUPPRESS)
     g.add_argument(
         "--clinvar38",

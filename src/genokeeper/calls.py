@@ -28,10 +28,10 @@ a fixed word. So a refusal holds numbers and tokens of the file and nothing else
 
 `import_calls` then writes what the run's steps read in place of its own call: the gVCF
 bgzipped and indexed, its contigs under `chr` names and its sample under the run's name,
-and beside it the variant records alone, as DeepVariant writes its plain VCF. Its one pass
-over every record also counts the autosome bases under a called genotype, which
-`judge_whole_genome` holds against a whole genome's with the calls' Ti/Tv and het/hom,
-and the variant records it wrote as no-calls, which the run says.
+and beside it the variant records alone, as DeepVariant writes its plain VCF. Two more
+passes, each of its own, count the records it wrote as no-calls, which the run says, and
+the autosome bases under a called genotype in the file written, which
+`judge_whole_genome` holds against a whole genome's with the calls' Ti/Tv and het/hom.
 """
 
 import gzip
@@ -424,8 +424,8 @@ class Imported:
     """An accepted gVCF as the run reads it: `gvcf` bgzipped and indexed, with `chr`
     contig names and the run's sample name; `vcf`, its variant records without the unseen
     allele, indexed; the share of the reference's autosome bases under a called genotype
-    at the reader's depth; and how many variant records, being under another filter than
-    the reader knows, were written as no-calls."""
+    at the reader's depth; and how many records, being under another filter than the
+    reader knows, were written as no-calls."""
 
     gvcf: Path
     vcf: Path
@@ -482,16 +482,17 @@ def import_calls(
     (`Imported`). The sample is renamed `name`; `1`-style contigs become `chr1`-style;
     records on a contig `fasta` does not have are left out; a header without contig
     lengths takes them from `fasta`'s index. Genotypes, qualities and depths are copied
-    as written, but for one rule: a variant record under another filter than PASS,
-    RefCall and NoCall (DeepVariant's headers declare `LowQual`; past the records the
-    gate read, a cleared `.`) holds no genotype a run may read, and is written as a
-    no-call (GT `./.`, FILTER `NoCall`). The reader, which stops at such a filter in a
-    run from reads, then gives the record's position, every base it spans and an allele
-    that deletes it as unknown. Those records are counted by bcftools on the same
-    contigs under the same expression, in a pass of its own, before they are rewritten.
-    bcftools writes `PASS` on a block's empty FILTER in the filter's pass; no step reads
-    a block's. Raises `ToolFailed` when bcftools cannot read
-    the file through."""
+    as written, but for one rule: a record under another filter than PASS, RefCall and
+    NoCall holds no genotype a run may read, and is written as a no-call (GT `./.`,
+    FILTER `NoCall`). For a variant record that is any other filter (DeepVariant's
+    headers declare `LowQual`) and, past the records the gate read, none (`.`); for a
+    reference block, which is written with none, any other. The reader, which stops at
+    such a filter in a run from reads and never looks at a block's, then gives the
+    record's position, every base it spans and an allele that deletes it as unknown.
+    Those records are counted by bcftools on the same contigs under the same expression,
+    in a pass of its own, before they are rewritten. bcftools writes `PASS` on a block's
+    empty FILTER in the filter's pass; no step reads a block's. Raises `ToolFailed` when
+    a bcftools command fails."""
     gvcf, vcf = out / f"{name}.g.vcf.gz", out / f"{name}.vcf.gz"
     with Path(f"{fasta}.fai").open() as index:
         known = [line.split("\t")[:2] for line in index]

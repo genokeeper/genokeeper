@@ -480,7 +480,7 @@ def test_the_run_says_how_many_records_it_read_as_no_calls(
 
     out = capsys.readouterr().out
     line = (
-        "variant records under another filter than PASS, RefCall and NoCall, read as"
+        "records under another filter than PASS, RefCall and NoCall, read as"
         " no-calls (genotype unknown): 1\n"
     )
     assert out.count(line) == 2 and "LowQual" not in out
