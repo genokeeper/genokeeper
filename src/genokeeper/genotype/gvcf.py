@@ -13,6 +13,10 @@ which honours a block's `END`. For each claim (track design, stage 2a, "The call
 - a no-call (`./.`, a record's or a block's) stays unknown (`NOCALL_REASON`), and so does no
   coverage (a block with MIN_DP 0, which DeepVariant writes `0/0` with GQ 1, or no record at
   all; `NO_COVERAGE_REASON`);
+- a variant record under any other filter than PASS, RefCall and NoCall (DeepVariant's
+  headers declare `LowQual`) is the caller's own refusal of it: unknown, the filter named
+  (`filtered_reason`), at its position, on every base its REF spans and for an allele that
+  deletes its position;
 - another allele called at the position, and not the claim's, gives dosage 0 with
   `OTHER_ALLELE_WARNING`: DeepVariant writes every candidate at a position into one record;
 - a position inside a called deletion with no record of its own, or a called `*` allele where
@@ -52,6 +56,12 @@ NOCALL_REASON = "genotype unknown: no-call"
 NO_COVERAGE_REASON = "genotype unknown: no coverage"
 MULTI_BASE_REASON = "genotype unknown: inside a multi-base record"
 MASKED_REASON = "genotype unknown: in a masked false duplication of the reference"
+
+
+def filtered_reason(filt: str) -> str:
+    """Why a record under the caller's filter `filt` gives no genotype."""
+    return f"genotype unknown: filtered by the caller ({filt})"
+
 
 # A reference block's GQ is binomial and capped at 50 (DeepVariant's gVCF; track design 2a).
 BLOCK_GQ_CAP = 50
@@ -112,20 +122,20 @@ class _Record:
     def nocall(self) -> bool:
         return not self.gt or None in self.gt or self.filt == "NoCall"
 
+    @property
+    def filtered(self) -> bool:
+        """A variant record the caller put under a filter of its own."""
+        return not self.block and self.filt not in _ROW_TYPES
+
     def called(self) -> set[int]:
         """The ALT numbers its genotype calls (1-based)."""
         return {i for i in self.gt if i is not None and i > 0}
 
     def row_type(self) -> RowType:
+        """A filtered record's is `NOCALL`: like a no-call, it holds no genotype."""
         if self.block:
             return RowType.REF_BLOCK
-        row_type = _ROW_TYPES.get(self.filt)
-        if row_type is None:
-            raise ValueError(
-                f"unexpected FILTER {self.filt!r} at {self.chrom}:{self.pos}:"
-                " expected PASS, RefCall or NoCall"
-            )
-        return row_type
+        return _ROW_TYPES.get(self.filt, RowType.NOCALL)
 
     def gt_text(self, *, haploid: bool) -> str:
         indices = ["." if i is None else str(i) for i in self.gt]
@@ -236,6 +246,10 @@ def _from_record(rec: _Record, allele: int | None, *, haploid: bool) -> Called:
     in it, or None when the record does not hold it."""
     row_type = rec.row_type()
     gt = rec.gt_text(haploid=haploid)
+    if rec.filtered:
+        return _unknown(
+            filtered_reason(rec.filt), row_type, gt=gt, gq=rec.gq, dp=rec.dp, ad=rec.ad
+        )
     if rec.nocall:
         return _unknown(
             NOCALL_REASON, RowType.NOCALL, gt=gt, gq=rec.gq, dp=rec.dp, ad=rec.ad
@@ -300,6 +314,13 @@ def _call(
         deciding = next((r for r in at if r.nocall or r.called()), at[0])
         return _from_record(deciding, None, haploid=haploid)
     spanning = [r for r in variants if r.pos < pos <= r.end]
+    filtered = next((r for r in spanning if r.filtered), None)
+    if filtered is not None:
+        return _unknown(
+            filtered_reason(filtered.filt),
+            RowType.NOCALL,
+            gt=filtered.gt_text(haploid=haploid),
+        )
     if any(_deletes(r) for r in spanning if not r.nocall):
         return _unknown(INSIDE_DELETION_REASON)
     if spanning:
@@ -313,12 +334,13 @@ def _call(
     if not any(b.pos <= pos <= b.end for b in blocks):
         return _unknown(NO_COVERAGE_REASON)
     min_dp = min((b.min_dp for b in blocks if b.min_dp is not None), default=None)
-    # A no-call record on a base the claim deletes leaves it unknown, as a no-call block does.
+    # A no-call or filtered record on a base the claim deletes leaves it unknown, as a
+    # no-call block does.
     deleted = [r for r in variants if pos < r.pos <= last]
-    nocall = next((r for r in blocks + deleted if r.nocall), None)
+    nocall = next((r for r in blocks + deleted if r.nocall or r.filtered), None)
     if nocall is not None:
         return _unknown(
-            NOCALL_REASON,
+            filtered_reason(nocall.filt) if nocall.filtered else NOCALL_REASON,
             RowType.NOCALL,
             gt=nocall.gt_text(haploid=haploid),
             gq=nocall.gq,

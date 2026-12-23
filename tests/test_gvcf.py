@@ -38,6 +38,7 @@ from genokeeper.genotype.gvcf import (
     OTHER_ALLELE_WARNING,
     Called,
     calls_at,
+    filtered_reason,
 )
 from genokeeper.genotype.reliability import (
     DEPTH_WARNING,
@@ -289,6 +290,58 @@ def test_nocall_record_on_a_deleted_base_unknown(tmp_path: Path) -> None:
     called = _calls(tmp_path, records, [deletion])[deletion]
     assert (called.dosage, called.row_type) == ("unknown", RowType.NOCALL)
     assert called.warnings == (NOCALL_REASON,)
+
+
+def test_filtered_record_unknown_with_its_filter(tmp_path: Path) -> None:
+    # A filter the reader does not know (every DeepVariant header declares LowQual): the
+    # caller's own verdict on the record, never an exception.
+    held, other = _snv("chr1", 2001), _snv("chr1", 2001, 1)
+    records = [
+        block("chr1", 1901, 2000),
+        variant("chr1", 2001, 1, [held[3]], gt="0/1", gq=9, ad=[8, 8], filt="LowQual"),
+        block("chr1", 2002, 2100),
+    ]
+    calls = _calls(tmp_path, records, [held, other])
+    for claim in (held, other):
+        called = calls[claim]
+        assert (called.gt, called.dosage, called.row_type) == (
+            "0/1",
+            "unknown",
+            RowType.NOCALL,
+        )
+        assert called.warnings == (
+            "genotype unknown: filtered by the caller (LowQual)",
+        )
+        assert called.warnings == (filtered_reason("LowQual"),)
+        assert _grade(called, claim).level == Level.LOW
+
+
+def test_filtered_record_leaves_the_bases_it_spans_unknown(tmp_path: Path) -> None:
+    inside = _snv("chr1", 3003)
+    records = [
+        block("chr1", 2900, 3000),
+        variant(
+            "chr1", 3001, 4, [ref("chr1", 3001)], gt="0/1", gq=9, ad=[8, 8],
+            filt="LowQual",
+        ),
+        block("chr1", 3005, 3400),
+    ]  # fmt: skip
+    called = _calls(tmp_path, records, [inside])[inside]
+    assert called.dosage == "unknown"
+    assert called.warnings == (filtered_reason("LowQual"),)
+
+
+def test_filtered_record_on_a_deleted_base_unknown(tmp_path: Path) -> None:
+    deletion = ("chr1", 3001, ref("chr1", 3001, 4), ref("chr1", 3001))
+    alt = other_base(ref("chr1", 3003))
+    records = [
+        block("chr1", 2900, 3002),
+        variant("chr1", 3003, 1, [alt], gt="0/1", gq=9, ad=[8, 8], filt="LowQual"),
+        block("chr1", 3004, 3400),
+    ]
+    called = _calls(tmp_path, records, [deletion])[deletion]
+    assert (called.dosage, called.row_type) == ("unknown", RowType.NOCALL)
+    assert called.warnings == (filtered_reason("LowQual"),)
 
 
 def test_no_coverage_unknown(tmp_path: Path) -> None:
