@@ -489,7 +489,7 @@ def mixtures(
             for n, d in enumerate(x for x in drawn if x[0] == ratio)
         ]
         for c in range(0, len(mixes), af.CHUNK):
-            samples: dict[str, fine_admixture.Dosages] = {}
+            samples: dict[str, Sequence[int | None]] = {}
             for name, genome in mixes[c : c + af.CHUNK]:
                 samples |= fine_admixture.bootstrap_samples(name, genome, bim)
             fine_admixture.write_bed(

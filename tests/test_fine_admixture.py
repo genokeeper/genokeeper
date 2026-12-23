@@ -302,3 +302,20 @@ def test_labels_are_chosen_by_recovery_on_one_fold_and_named_by_their_groups(
     )
     assert labels == {"x": "x + y", "y": "x + y", "z": "z"}
     assert recovery["x + y"][2] == 8 and recovery["z"][0] == 1.0
+
+
+def test_masked_bootstrap_copies_are_the_lists_they_replace(tmp_path: Path) -> None:
+    bim = tmp_path / "ref.bim"
+    bim.write_text("".join(f"1\tv{i}\t0\t{i * 600_000 + 1}\tA\tG\n" for i in range(20)))
+    genome = [(None, 0, 1, 2)[i % 4] for i in range(20)]
+    out = fa.bootstrap_samples("p", genome, bim, n=4)
+    ids = [f"v{i}" for i in range(20)]
+    for k, keep in enumerate(fa.closest.block_subsets(bim, 4)):
+        want = [d if ids[i] in set(keep) else None for i, d in enumerate(genome)]
+        assert list(out[f"p.b{k}"]) == want
+        assert len(out[f"p.b{k}"]) == 20 and out[f"p.b{k}"][3] == want[3]
+    # the written bed holds exactly what the lists would have written
+    mine = fa.write_bed(tmp_path / "a" / "s.bed", bim, out)
+    lists = {n: list(v) for n, v in out.items()}
+    ref = fa.write_bed(tmp_path / "b" / "s.bed", bim, lists)
+    assert mine.read_bytes() == ref.read_bytes()
