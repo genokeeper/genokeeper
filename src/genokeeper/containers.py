@@ -30,7 +30,6 @@ Four controls, each with its anchor:
 import hashlib
 import os
 import platform as host_platform
-import secrets
 import shutil
 import subprocess
 import sys
@@ -461,32 +460,32 @@ def container_user() -> str | None:
     return "0:0" if "name=rootless" in options else f"{os.getuid()}:{os.getgid()}"
 
 
-# The check's writes: files, each opened once and appended to in 4 KiB pieces, APPEND_COPIES
-# times 1 MiB. On Docker Desktop 4.102.0 (docker-vmm engine) 60 starts of 60 found the fault,
-# in about 0.5 s each (BR-055).
+# The check's writes: files, each opened again for every line appended to it. The fault follows
+# a file's last close: Docker VMM then tells the container's kernel a size that can be out of
+# date, and the next append lands there. On one Mac that has it, files held open while they
+# were appended to came out whole in 72 of 72, and files opened again for each of 300 lines
+# were damaged in 30 of 33: at that rate all of these pass about once in 200 million (BR-055).
 APPEND_IMAGE = "pgsc_zstd"
 APPEND_FILES = 8
-APPEND_COPIES = 4
+APPEND_LINES = 400
 _appends_checked = False
 
 
 def check_appends(folder: Path) -> None:
     """Refuse (`DockerUnavailable`) a Docker whose shared folders damage a file a container
     appends to, before the first container of this process that writes to one, `folder`. The
-    check runs in one small image native to Apple silicon, never in the step's own: in an
-    Intel one, emulated, the same writes did not show the fault, which such images suffer
-    too. Some tools append to their
-    outputs, and with Docker Desktop's docker-vmm engine bytes went missing with no error
-    (BR-055). Native Linux mounts the folder itself: nothing to check."""
+    check runs in one small image native to Apple silicon, never in the step's own: an
+    emulated Intel one suffers the fault too, and an earlier form of the check missed it
+    there. Some tools append to their outputs, and with Docker Desktop's docker-vmm engine bytes went missing with no error
+    (BR-055). The files are compared here, on the host. Native Linux mounts the folder
+    itself: nothing to check."""
     global _appends_checked
     if _appends_checked or LINUX:
         return
     with tempfile.TemporaryDirectory(dir=folder, prefix=".append-") as tmp:
-        source = secrets.token_bytes(2**20)
-        (Path(tmp) / "source").write_bytes(source)
         script = (
-            f"for f in $(seq {APPEND_FILES}); do for i in $(seq {APPEND_COPIES}); do"
-            " dd if=/check/source bs=4k || exit 1; done >> /check/$f || exit 1; done"
+            f"for f in $(seq {APPEND_FILES}); do for i in $(seq {APPEND_LINES}); do"
+            ' echo "$f $i" >> /check/$f || exit 1; done; done'
         )
         _run_docker(
             APPEND_IMAGE,
@@ -497,10 +496,12 @@ def check_appends(folder: Path) -> None:
                 "--entrypoint", "/bin/sh", IMAGES[APPEND_IMAGE], "-c", script,
             ],
         )  # fmt: skip
-        written = [
-            (Path(tmp) / str(n)).read_bytes() for n in range(1, APPEND_FILES + 1)
-        ]
-    if any(data != source * APPEND_COPIES for data in written):
+        whole = all(
+            (Path(tmp) / str(f)).read_bytes()
+            == b"".join(b"%d %d\n" % (f, i) for i in range(1, APPEND_LINES + 1))
+            for f in range(1, APPEND_FILES + 1)
+        )
+    if not whole:
         raise DockerUnavailable(
             "Docker damages files its containers append to in a shared folder, so results"
             " would be wrong without an error: in Docker Desktop (Settings, General, Virtual"
@@ -529,9 +530,10 @@ def run_container(
     path, read-only) bind mounts; behind the core gate as `label` when given.
 
     The image is never pulled here (`--pull never`): the bootstrap pulls and checks it.
-    Raises `DockerUnavailable` when `docker info` fails or Docker cannot start the
-    container (`DOCKER_RUN_FAILED`) or damages what one appends to (`check_appends`), `ToolFailed` (with the container's stderr) when the
-    tool fails, and `ValueError` for a mount path Docker would misread."""
+    Raises `DockerUnavailable` when `docker info` fails or Docker cannot start the container
+    (`DOCKER_RUN_FAILED`) or damages what one appends to (`check_appends`), `ToolFailed`
+    (with the container's stderr) when the tool fails, and `ValueError` for a mount path
+    Docker would misread."""
     user = container_user()
     if user is None:
         _docker_info()
