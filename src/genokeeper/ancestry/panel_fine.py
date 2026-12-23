@@ -26,13 +26,14 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import tempfile
-import urllib.request
+import urllib.parse
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, Self
 
 import pysam
 from pyliftover import LiftOver
@@ -49,6 +50,11 @@ CHAIN_URL = (
     "https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz"
 )
 CHAIN_NAME = "hg19ToHg38.over.chain.gz"
+# As the project's other downloads: redirects stay on HTTPS, a stalled transfer is cut and tried again.
+CURL = [
+    "curl", "-fsS", "--proto-redir", "=https", "--retry", "5", "--retry-all-errors",
+    "--connect-timeout", "30", "--speed-limit", "10000", "--speed-time", "120",
+]  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -105,8 +111,52 @@ _CHUNK = 1 << 20
 Opener = Callable[[str], IO[bytes]]
 
 
+class _Curl:
+    """A download streamed from `curl`, which every other download of the project uses: it
+    verifies the server's certificate against the system's trust store, which completes a
+    chain the server sends incomplete (Python's `urllib` does not: UCSC's host, measured
+    2026-12-23). Verification stays on; a failed transfer or a bad certificate is one line
+    naming the host."""
+
+    def __init__(self, url: str) -> None:
+        self.host = urllib.parse.urlsplit(url).hostname or url
+        try:
+            self.proc = subprocess.Popen(
+                [*CURL, url],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+        except FileNotFoundError:
+            raise ValueError(
+                f"cannot download from {self.host}: curl is not installed; install it"
+                " and run the command again"
+            ) from None
+
+    def read(self, size: int = -1) -> bytes:
+        assert self.proc.stdout is not None
+        return self.proc.stdout.read(size)
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, kind: object, *_rest: object) -> None:
+        assert self.proc.stdout is not None and self.proc.stderr is not None
+        if kind is not None:
+            self.proc.kill()
+        err = self.proc.stderr.read().decode(errors="replace").strip()
+        self.proc.stdout.close()
+        self.proc.stderr.close()
+        if self.proc.wait() != 0 and kind is None:
+            why = err.splitlines()[-1] if err else f"curl exit {self.proc.returncode}"
+            raise ValueError(
+                f"cannot download from {self.host}: {why}; check the network and run the"
+                " command again (a certificate error is never bypassed)"
+            )
+
+
 def open_url(url: str) -> IO[bytes]:
-    return urllib.request.urlopen(url, timeout=60)
+    return _Curl(url)  # pyright: ignore[reportReturnType]
 
 
 def fetch(lab_source: Path, *, opener: Opener = open_url) -> dict[str, Path]:

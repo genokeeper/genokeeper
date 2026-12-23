@@ -6,7 +6,7 @@ import hashlib
 import io
 from collections.abc import Sequence
 from pathlib import Path
-from typing import IO
+from typing import IO, Any
 
 import pysam
 import pytest
@@ -257,3 +257,37 @@ def test_build_reference_runs_plink2_three_times(
     assert "--indep-pairwise" in second
     assert "--extract" in third
     assert not list(out.glob(".*"))
+
+
+def test_the_default_opener_streams_a_file_through_curl(tmp_path: Path) -> None:
+    import http.server
+    import threading
+
+    (tmp_path / "f.bin").write_bytes(b"chain bytes")
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *a: Any, **k: Any) -> None:
+            super().__init__(*a, directory=str(tmp_path), **k)
+
+        def log_message(self, format: str, *args: Any) -> None:
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Quiet)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{server.server_address[1]}/f.bin"
+        with panel_fine.open_url(url) as response:
+            assert response.read() == b"chain bytes"
+        with (
+            pytest.raises(ValueError, match=r"^cannot download from 127\.0\.0\.1: .*"),
+            panel_fine.open_url(url + ".missing") as response,
+        ):
+            response.read()
+    finally:
+        server.shutdown()
+
+
+def test_a_missing_curl_is_one_line(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(panel_fine, "CURL", ["curl-that-does-not-exist"])
+    with pytest.raises(ValueError, match=r"hgdownload\.example: curl is not installed"):
+        panel_fine.open_url("https://hgdownload.example/x")

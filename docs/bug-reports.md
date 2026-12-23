@@ -63,7 +63,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (32)
+## Fixed (33)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -99,6 +99,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-042](bugs/BR-042.md) | A MANE Select transcript absent from REVEL's file gets no REVEL score, so its missense is graded by AlphaMissense alone | `fix/revel-no-transcript-match` |
 | [BR-043](bugs/BR-043.md) | small_variants re-scores HG003's recorded gVCF after the caller changed and stamps the table with the new caller's versions | `fix/br-043-caller-reuse` |
 | [BR-053](bugs/BR-053.md) | CNGB redirects every range request, and the calibration downloader does not follow it, so HG004 cannot be fetched | `fix/cngb-redirect` |
+| [BR-081](bugs/BR-081.md) | build-fine-panel cannot download the UCSC chain file with Python's urllib on a Mac | `fix/fine-panel-chain-download` |
 
 ## Void identifiers (0)
 
