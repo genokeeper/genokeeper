@@ -5,6 +5,13 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+- `genokeeper build-fine-panel` builds the reference for fine-scale genetic similarity (first
+  step; no statement uses it yet): it downloads AADR's Human Origins modern samples (v62, CC0,
+  653 MB, each file pinned by sha256) and the UCSC hg19 to hg38 chain, lifts the sites to
+  GRCh38 with pyliftover, drops palindromic sites and sites the FASTA does not support, and
+  writes a pruned PLINK reference under `ancestry-fine/` in the lab with a manifest of what
+  was dropped and why. The GIAB trio and every individual KING finds related to it are kept
+  out, and the build fails if one remains.
 - The platform gate's refusals say what the reads are: Illumina read names (a UMI field
   included), names in neither DNBSEQ's shape nor Illumina's, or a file that mixes kinds. An
   Illumina read whose instrument ID starts with E no longer reads as "flowcell prefix E".
