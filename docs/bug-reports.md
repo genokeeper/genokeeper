@@ -44,8 +44,8 @@ files, not this one. How to file, close and reference an entry:
 | [BR-076](bugs/BR-076.md) | low | prs | pgsc_calc's batch rule allows 1,000 bytes a variant, less than one large scoring file alone needed, and is measured only with Docker at 16 GB | 2026-12-23 |
 | [BR-077](bugs/BR-077.md) | low | prs | The low Docker memory warning says pgsc_calc needs 16 GB, though less was never measured | 2026-12-23 |
 | [BR-078](bugs/BR-078.md) | low | refresh | Moves of a score too small to report do not add up over several snapshots | 2026-12-23 |
-| [BR-082](bugs/BR-082.md) | medium | refresh | check-updates never announces a source it could not check for many days in a row | 2026-12-23 |
 | [BR-083](bugs/BR-083.md) | low | refresh | Python downloads follow an https-to-http redirect, accept a short read and time out per read | 2026-12-23 |
+| [BR-084](bugs/BR-084.md) | low | refresh | A clock that goes backwards adds days to a failing source's count | 2026-12-23 |
 
 ## Partially fixed (3)
 
@@ -66,7 +66,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (34)
+## Fixed (35)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -104,6 +104,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-053](bugs/BR-053.md) | CNGB redirects every range request, and the calibration downloader does not follow it, so HG004 cannot be fetched | `fix/cngb-redirect` |
 | [BR-079](bugs/BR-079.md) | Commit c034e25's message says batches change no result; rounding moves some | `feature/pgsc-batches-e30b30` |
 | [BR-081](bugs/BR-081.md) | build-fine-panel and check-updates cannot verify two hosts' certificates with Python's own root file on a Mac | `fix/fine-panel-chain-download` |
+| [BR-082](bugs/BR-082.md) | check-updates never announces a source it could not check for many days in a row | `fix/announce-failing-source` |
 
 ## Void identifiers (0)
 
