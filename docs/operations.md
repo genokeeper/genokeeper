@@ -82,8 +82,14 @@ Docker Desktop 4.102.0 with the Docker VMM engine does this, and a result made o
 with no error. In Docker Desktop's Settings, General, Virtual Machine Options, change it to Apple
 Virtualization framework and rerun. That cured it on the Mac where it was found, and for the
 [report to Docker](https://github.com/docker/desktop-feedback/issues/839)
-([BR-055](bugs/BR-055.md)). Restarting Docker without that change does not. A step made before this check, while such a Docker ran, may hold damaged
-files and is not detected.
+([BR-055](bugs/BR-055.md)). Restarting Docker without that change does not. A step made before this
+check, while such a Docker ran, may hold damaged files and is not detected.
+
+**"a container could not append to a file in a shared folder"** (Mac only). The same check could
+not write one of its files; the message quotes the error. Look first at the free space in the
+folder it names: a full disk does this on any engine. If there is room and the engine is Docker
+VMM, change it as above: it has been seen to refuse such a write with "Resource temporarily
+unavailable".
 
 **Docker on Linux.** "this user may not use Docker" means the Docker service refuses your user:
 join the `docker` group, which gives root on the machine, or set up

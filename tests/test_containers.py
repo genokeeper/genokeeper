@@ -184,7 +184,58 @@ def test_the_append_check_opens_its_files_again_for_every_append(
     monkeypatch.setattr(containers, "LINUX", False)
     containers.check_appends(tmp_path)
     ((*_, script),) = commands
-    assert script.endswith(">> /check/$f || exit 1; done; done")
+    assert script.endswith(">> /check/$f || exit 3; done; done")
+
+
+def _failing_check(monkeypatch: pytest.MonkeyPatch, code: int, said: str) -> None:
+    """The check's container ends with `code`, having said `said`."""
+
+    def run(args: list[str]) -> str:
+        raise ToolFailed(code, args, "", said + "\n")
+
+    monkeypatch.setattr(containers, "run_tool", run)
+    monkeypatch.setattr(containers, "_appends_checked", False)
+    monkeypatch.setattr(containers, "LINUX", False)
+
+
+@pytest.mark.parametrize(
+    "error", ["No space left on device", "Resource temporarily unavailable"]
+)
+def test_an_append_that_fails_is_refused_with_its_own_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: str
+) -> None:
+    """A full disk and Docker VMM both make an append fail: the message quotes the error and
+    names what to look at, and claims no damage, for no file was compared."""
+    said = f"/bin/sh: 1: cannot create /check/7: {error}"
+    _failing_check(monkeypatch, 3, said)
+    for _ in range(2):  # not remembered as a pass
+        with pytest.raises(DockerUnavailable) as refused:
+            containers.check_appends(tmp_path)
+        message = str(refused.value)
+        assert said in message
+        assert "damages" not in message
+        assert message.index(f"free space in {tmp_path}") < message.index("Docker VMM")
+        assert len(message.splitlines()) == 1
+
+
+def test_a_check_that_did_not_run_is_no_failed_append(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`docker run` ends with 1 when it cannot reach Docker."""
+    _failing_check(monkeypatch, 1, "failed to connect to the docker API")
+    with pytest.raises(ToolFailed):
+        containers.check_appends(tmp_path)
+
+
+def test_the_append_checks_script_ends_with_3_when_a_write_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = _append_docker(monkeypatch, lose=0)
+    monkeypatch.setattr(containers, "LINUX", False)
+    containers.check_appends(tmp_path)
+    (tmp_path / "2").mkdir()  # a file no append can open
+    script = commands[0][-1].replace("/check", str(tmp_path))
+    assert subprocess.run(["/bin/sh", "-c", script], check=False).returncode == 3
 
 
 def test_native_linux_has_no_shared_folder_to_check(
