@@ -677,7 +677,7 @@ be either reference or never looked at, and no negative could be stated from it.
   is kept whole; one that starts inside it is left out whole, so the few bases it covered
   past the interval read as `genotype unknown: no coverage`.
 - **A file called without the mask states no genotype in twelve regions.** Each masked
-  region is a false copy of a true one (1,237,625 bases in all; CBS, SIK1 and KCNE1 are in
+  region is a false copy of a true one (1,237,625 bases in all; CBS, KCNE1 and SIK1 are in
   chr21's, PRODH in chr22's). A caller on the reference without the mask saw the reads of each true
   copy shared with its false one, so it can write a variant there as confident reference.
   When a record left out above has a real base, the file was called without the mask, and

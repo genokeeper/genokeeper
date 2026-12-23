@@ -574,7 +574,7 @@ def test_a_file_called_without_the_mask_states_no_genotype_where_reads_were_shar
     left_out = "records on bases the reference masks as GRCh38's false duplications,"
     not_assessed = (
         "the file was called on a reference without that mask: genotypes in the 2"
-        " regions whose reads it shares with a false copy (CBS, SIK1, KCNE1, PRODH"
+        " regions whose reads it shares with a false copy (CBS, KCNE1, SIK1, PRODH"
         " among their genes) are not assessed from this file; a run from the reads"
         " assesses them\n"
     )
