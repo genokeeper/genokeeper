@@ -1,6 +1,7 @@
 """The extended reference: the cohort's reference part appended to the panel's people."""
 
 import random
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -188,3 +189,30 @@ def test_the_mixtures_are_drawn_in_the_order_the_parameters_give() -> None:
     first = af._mix([test[pid], dosage], af.MIXTURES["90:10"], rng)  # pyright: ignore[reportPrivateUsage]
     assert drawn[0] == ("90:10", label, iid, pid, first)
     assert {d[1] for d in drawn} <= set(by_label)
+
+
+def test_sites_with_a_call_rate_under_98_percent_in_either_source() -> None:
+    got = extended.flag_sites(
+        {"a": 0.0, "b": 0.03, "c": 0.02, "d": 0.0},
+        {"a": 0.0, "b": 0.0, "c": 0.0, "d": 0.5},
+    )
+    assert got["shared sites"] == 4
+    assert (
+        got["call rate under 0.98 in the panel's people"] == 1
+    )  # b; 0.02 is not under
+    assert got["in the cohort"] == 1 and got["in either"] == 2
+    assert got["fraction in either"] == 0.5
+
+
+def test_accuracy_gap_pools_the_groups_both_tables_hold() -> None:
+    full, ext = _table(False), _table(False)
+    full = replace(full, accuracy={"A": [90, 100], "B": [10, 20], "C": [1, 1]})
+    ext = replace(ext, accuracy={"A": [88, 100], "B": [11, 20], "D": [0, 9]})
+    got = extended.accuracy_gap(full, ext)
+    assert got["groups in both"] == 2
+    assert got["full-panel model [right, total]"] == [100, 120]
+    assert got["extended model [right, total]"] == [99, 120]
+    assert got["difference, extended minus full, in points"] == -0.83
+    assert got["within 3 points"] is True
+    far = replace(ext, accuracy={"A": [80, 100], "B": [11, 20]})
+    assert extended.accuracy_gap(full, far)["within 3 points"] is False

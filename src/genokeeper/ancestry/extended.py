@@ -37,7 +37,7 @@ from genokeeper.ancestry import (
     panel_fine,
     recoverable,
 )
-from genokeeper.ancestry.gse23636 import COHORT
+from genokeeper.ancestry.gse23636 import COHORT, read_missing
 from genokeeper.calibrate import ancestry_fine as af
 from genokeeper.config import load_paths
 
@@ -103,6 +103,9 @@ MIX_ERROR_MAX = 0.08
 # by every test of the main split; a test that passes on the main seed and fails on two or
 # more of these five is unstable and counts as failed.
 FURTHER_SEEDS = tuple(20261223 + k for k in range(1, 6))
+# Reported, never gated (7.1 item 5's third figure and the section 7 condition on the model).
+CALL_RATE_MIN = 0.98
+ACCURACY_GAP_POINTS = 3.0
 
 _BYTES = tuple(tuple((b >> (2 * k)) & 3 for k in range(4)) for b in range(256))
 _MAGIC = b"\x6c\x1b\x01"
@@ -522,6 +525,78 @@ def mixtures(
     }
 
 
+def flag_sites(
+    panel: Mapping[str, float], cohort: Mapping[str, float]
+) -> dict[str, Any]:
+    """The share of the sites with a call rate under `CALL_RATE_MIN` (a missing share above
+    its complement) in the panel's people, in the cohort, or in either."""
+    limit = 1 - CALL_RATE_MIN
+    sites = sorted(set(panel) | set(cohort))
+    low_panel = {v for v in sites if panel.get(v, 0.0) > limit}
+    low_cohort = {v for v in sites if cohort.get(v, 0.0) > limit}
+    either = low_panel | low_cohort
+    return {
+        "shared sites": len(sites),
+        "call rate under 0.98 in the panel's people": len(low_panel),
+        "in the cohort": len(low_cohort),
+        "in either": len(either),
+        "fraction in either": round(len(either) / len(sites), 4) if sites else 0.0,
+    }
+
+
+def chip_failure(out: Path, work: Path, parts: dict[str, list[str]]) -> dict[str, Any]:
+    """`flag_sites` from plink2's per-site missingness of the panel's people (the reference
+    without the cohort's reference part) and of the whole cohort, at the reference's sites."""
+    in_part = set(parts["reference"])
+    keep = work / "chip-keep.txt"
+    keep.write_text(
+        "".join(
+            f"{g}\t{i}\n"
+            for g, i in panel_fine.read_fam(out / "pruned.fam")
+            if i not in in_part
+        )
+    )
+    folder = work / "chip"
+    folder.mkdir(parents=True, exist_ok=True)
+    closest._plink2(  # pyright: ignore[reportPrivateUsage]
+        ["--bfile", "/bed/pruned", "--keep", "/keep/chip-keep.txt", "--missing",
+         "variant-only", "--out", "/out/panel"],
+        [(out, "/bed", True), (keep.parent, "/keep", True), (folder, "/out", False)],
+    )  # fmt: skip
+    closest._plink2(  # pyright: ignore[reportPrivateUsage]
+        [
+            "--bfile",
+            f"/bed/{COHORT}",
+            "--missing",
+            "variant-only",
+            "--out",
+            "/out/cohort",
+        ],
+        [(work, "/bed", True), (folder, "/out", False)],
+    )
+    return flag_sites(
+        read_missing(folder / "panel.vmiss"), read_missing(folder / "cohort.vmiss")
+    )
+
+
+def accuracy_gap(
+    full: af.AncestryFineTable, ext: af.AncestryFineTable
+) -> dict[str, Any]:
+    """The two models' top-1 accuracy pooled over the groups of 20 or more individuals that
+    both tables hold, and whether they are within `ACCURACY_GAP_POINTS` points."""
+    groups = sorted(set(full.accuracy) & set(ext.accuracy))
+    f = [sum(full.accuracy[g][k] for g in groups) for k in (0, 1)]
+    e = [sum(ext.accuracy[g][k] for g in groups) for k in (0, 1)]
+    gap = 100 * (e[0] / e[1] - f[0] / f[1]) if f[1] and e[1] else 0.0
+    return {
+        "groups in both": len(groups),
+        "full-panel model [right, total]": f,
+        "extended model [right, total]": e,
+        "difference, extended minus full, in points": round(gap, 2),
+        "within 3 points": abs(gap) <= ACCURACY_GAP_POINTS,
+    }
+
+
 def _row(table: af.AncestryFineTable, shares: dict[str, Any], n: int) -> dict[str, Any]:
     """What the label's own percentage row further needs: the rule of `gse23636`'s docstring
     and 7.1 item 6 (i) and (ii); (iii) and (iv) are `specificity` and `mixtures`."""
@@ -543,7 +618,11 @@ def _row(table: af.AncestryFineTable, shares: dict[str, Any], n: int) -> dict[st
 
 
 def assess(
-    work: Path, out: Path, table: af.AncestryFineTable, lab: Path
+    work: Path,
+    out: Path,
+    table: af.AncestryFineTable,
+    lab: Path,
+    full_table: Path | None = None,
 ) -> dict[str, Any]:
     """The table's figures, then the held-out test part projected once and judged."""
     parts = json.loads((work / "split.json").read_text())["parts"]
@@ -587,6 +666,14 @@ def assess(
         "test part": verdicts,
         "shares of the test part": shares,
         "row": _row(table, shares, len(parts["test"])),
+        "chip-specific failure (7.1 item 5, reported only)": chip_failure(
+            out, work, parts
+        ),
+        "accuracy against the full-panel model (spec 7)": accuracy_gap(
+            af.AncestryFineTable.from_json(full_table.read_text()), table
+        )
+        if full_table
+        else "not computed: no --full-table",
     }
     kept = os.environ.get(af.KEEP_ENV)
     if kept:
@@ -611,19 +698,23 @@ def assess(
     return result
 
 
-def measure(work: Path, out: Path, lab: Path) -> dict[str, Any]:
+def measure(
+    work: Path, out: Path, lab: Path, full_table: Path | None = None
+) -> dict[str, Any]:
     """The table on the extended reference `out`, then `assess`."""
     table = af.build_table(out)
     (out / "table.json").write_text(table.to_json())
     (out / "report.txt").write_text(af.report(table) + "\n")
-    return assess(work, out, table, lab)
+    return assess(work, out, table, lab, full_table)
 
 
-def report(work: Path, out: Path, lab: Path) -> dict[str, Any]:
+def report(
+    work: Path, out: Path, lab: Path, full_table: Path | None = None
+) -> dict[str, Any]:
     """`assess` on a finished run's `table.json`: the cheap stages again, none of the
     table's (leave-one-out, folds, mixtures), whose files stay where `KEEP_ENV` kept them."""
     table = af.AncestryFineTable.from_json((out / "table.json").read_text())
-    return assess(work, out, table, lab)
+    return assess(work, out, table, lab, full_table)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -633,6 +724,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("out", type=Path, help="the extended reference's folder")
     parser.add_argument("--threads", type=int, default=fine_admixture.THREADS)
+    parser.add_argument(
+        "--full-table",
+        type=Path,
+        help="the full-panel model's table.json, for the accuracy comparison",
+    )
     parser.add_argument(
         "--report",
         action="store_true",
@@ -644,7 +740,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not (args.out / "pruned.bed").is_file():
         build_reference(lab, args.work, args.out)
     done = report if args.report else measure
-    print(json.dumps(done(args.work, args.out, lab), indent=1))
+    print(json.dumps(done(args.work, args.out, lab, args.full_table), indent=1))
     return 0
 
 
