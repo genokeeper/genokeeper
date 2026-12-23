@@ -477,22 +477,38 @@ every connection it makes, followed by the evidence that the rest of it makes no
 **Offline by construction.** Once the bootstrap has built the lab, these commands work with the
 network off: `genokeeper run`, `query`, `show`, `genotype`, `changes` and `dashboard`.
 - bwa, samtools, bcftools and mosdepth read your reads and calls on the host, as installed by
-  Homebrew or, on Linux, from conda-forge and bioconda; as far as we know, none of them makes a network call of its own. No test checks
-  this.
+  Homebrew or, on Linux, from conda-forge and bioconda. A run from a BAM or CRAM
+  (`run --reads`) adds seqtk, from the same source, which counts the reads of the FASTQ pair
+  samtools writes from your file. As far as we know, none of the five makes a network call
+  of its own here. One case is known where samtools and mosdepth could: decoding a CRAM's
+  reads, each looks for the reference in `REF_PATH`, which can name a server, when the
+  index of the reference it is given lacks a contig. Every call here that decodes a CRAM's
+  reads names its reference; the calls that only check a file, read its header or index it
+  name none, since they decode no read. For `run --reads` that reference comes with an
+  index made afresh from the FASTA you give. Every other call uses the lab's FASTA and
+  trusts the index the bootstrap wrote beside it. Tests check the reference argument of
+  some of these calls, and that `run --reads` finds its reference with `REF_PATH` pointing
+  elsewhere (`tests/test_reads.py`, `tests/test_paralogs.py`, `tests/test_insertions.py`).
+  No test watches a host tool's sockets.
 - Every other tool that reads them runs in a pinned container started with
   `--network none --pull never`. Genokeeper starts each such container in one place:
   `run_container` in `src/genokeeper/containers.py`, tested in `tests/test_containers.py`.
 - The two Nextflow pipelines, pgsc_calc and StellarPGx, start their tasks' containers
-  themselves. Each task gets `--network none`, Nextflow runs with `NXF_OFFLINE` set, and
+  themselves. Nextflow itself runs on the host, on the Java the bootstrap put in the lab,
+  with `NXF_OFFLINE` set; each task gets `--network none`, and
   `check_containment` reads every task's launch line after the run and refuses results whose
   container lacked the flag (`src/genokeeper/prs/pgsc.py`, `src/genokeeper/pgx/stellarpgx.py`).
 - VEP runs with `--offline` on its local cache.
 - `test_a_run_opens_no_network_connection` (in `tests/test_pipeline_invariants.py`) runs the
   pipeline of `genokeeper run` on a mini genome, with its containers and several tool calls
-  faked, and refuses every name lookup and socket connection of the Python process. The run
-  completes and attempts none. The test does not see a subprocess's sockets: not those of the
-  host tools above, and not those of the containers, which it replaces. The containers rely on
-  `--network none`, which `tests/test_containers.py` checks on the `docker run` command line.
+  faked, and refuses every name lookup and connection made through Python's `socket`
+  module. The run completes and attempts none. That is all the test proves. It does not see
+  a subprocess's sockets: not those of the host tools above, and not those of the
+  containers, which it replaces. The containers rely on `--network none`, which
+  `tests/test_containers.py` checks on the `docker run` command line. It does not see a
+  connection a C library opens inside the Python process either (BR-071): pysam reads VCF,
+  FASTA and index files there, each a local path, and the only CRAMs it opens are the
+  calibration's public libraries, each with its reference named.
 - The dashboard is one static page whose Content-Security-Policy is `default-src 'none'`, so it
   can load nothing. A PubMed link opens only when you click it.
 
@@ -503,6 +519,8 @@ network off: `genokeeper run`, `query`, `show`, `genotype`, `changes` and `dashb
 | `bash scripts/bootstrap.sh` | the download hosts of the tools and references ([docs/reference.md](docs/reference.md#building-the-store)) | requests for public files, each checked by its checksum; Homebrew runs with `HOMEBREW_NO_ANALYTICS=1`, and rtg-tools runs with crash reports and usage logging off |
 | `genokeeper refresh` | the same public release hosts | requests for public files |
 | `genokeeper build-fine-panel` | `media.githubusercontent.com` and `raw.githubusercontent.com` (AADR's Human Origins package on the Poseidon mirror) and `hgdownload.soe.ucsc.edu` (the hg19 to hg38 chain) | requests for five public files (the package's `.bed` and `.bim` from the first host, its `.fam` and `.janno` from the second, the chain from UCSC), each checked by its pinned sha256 |
+| `genokeeper build-faf`, which `bootstrap.sh --with-gnomad` runs | `storage.googleapis.com` (gnomAD's public bucket) | requests for the gnomAD v4.1 joint sites files and their size and md5 |
+| `python -m genokeeper.calibrate.hg002 fetch`, which `bootstrap.sh --with-hg002` and `--with-hg004` run | `ftp.sra.ebi.ac.uk` (ENA) for HG002; `ftp.cngb.org` (CNGB) for HG004, which redirects each request to `dbftp.genomics.cn`. The fetch follows a redirect, over HTTPS only, to whichever host the origin names | requests for the public reads of the reference samples |
 | `genokeeper check-updates`, and the daily check if you install it (`genokeeper schedule install`) | the release endpoints of ClinVar, ClinGen, GenCC, ClinPGx, the GWAS Catalog, MedlinePlus, LitVar, CGD, the PGS Catalog, gnomAD and CSpec, and GitHub's release API | version requests, with no sample, run or user identifier |
 | `genokeeper demo` | GitHub: the release of `genokeeper/hg002-demo` the package pins | requests for the demo's manifest (checked against the sha256 the package pins), store and refresh-log record (each against the manifest) |
 | `python -m genokeeper.demo build` (maintainer only) | NCBI's ClinVar archive | requests for ClinVar 20260503, its `.md5` and its `.tbi` |
@@ -512,6 +530,12 @@ network off: `genokeeper run`, `query`, `show`, `genotype`, `changes` and `dashb
 Nothing in the table runs on its own except the daily check, which you install yourself. The
 last two rows are the only ones that send finding data, and only when you ask a question or run
 `explain`.
+
+Every row that downloads follows redirects, so a host named above can pass a request on to
+another host of its choosing: the bootstrap's curl runs with `-L`, the reference samples'
+fetch with `-L` held to HTTPS, and the other commands fetch with Python's `urlopen`, which
+follows them. The one redirect known today is CNGB's, in its row. Each request is still only
+a request for a public file.
 
 **Without a language model.** Nothing needs one.
 - The dashboard shows every finding with its sources, and leaves the explanation empty until
