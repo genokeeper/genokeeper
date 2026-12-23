@@ -21,8 +21,8 @@ files, not this one. How to file, close and reference an entry:
 | [BR-050](bugs/BR-050.md) | low | containers | Containers write as the wrong user on Linux when Docker remaps users without being rootless | 2026-12-22 |
 | [BR-051](bugs/BR-051.md) | low | bootstrap | Linux hosts still get Homebrew and Docker Desktop instructions for Java and Docker memory | 2026-12-22 |
 | [BR-052](bugs/BR-052.md) | low | ci | The images workflow starts a shell as the calling user, not the tool itself | 2026-12-22 |
-| [BR-055](bugs/BR-055.md) | low | ci | The Dependabot test reads the config as text, so it passes on configurations that would let the image lists be bumped | 2026-12-23 |
 | [BR-056](bugs/BR-056.md) | low | calibrate/hg002.py | A server that ignores byte ranges could fill the disk before the calibration downloader notices | 2026-12-23 |
+| [BR-057](bugs/BR-057.md) | low | ci | The Dependabot test reads the config as text, so it passes on configurations that would let the image lists be bumped | 2026-12-23 |
 
 ## Partially fixed (2)
 
