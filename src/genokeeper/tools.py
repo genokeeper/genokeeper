@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import string
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -48,6 +49,23 @@ def require(*tools: str) -> None:
     for tool in tools:
         if shutil.which(tool) is None:
             raise ToolMissing(tool)
+
+
+# The first characters of a path that no tool gives a meaning of its own.
+_PLAIN_FIRST = frozenset(string.ascii_letters + string.digits + "._/")
+
+
+def as_argument(path: Path) -> str:
+    """`path` as one argument of a tool's command line. A tool can read a first character
+    as something other than a name: `-` begins an option (`-oX` writes a file X), and bwa
+    runs what follows `<` as a command. A path that begins with a letter, a digit, `.`,
+    `_` or `/` is passed as written; any other gets `./` before it, which names the same
+    file. A file `genokeeper run` is given on its command line (the FASTQ pair, a BAM or
+    CRAM, its reference, a VCF) goes through here wherever it is a tool's argument by
+    itself; as an option's value (`--reference X`) it is read as a name already. The
+    modules run as `python -m` (`masking`, `calibrate.spikein`) pass theirs as typed."""
+    text = str(path)
+    return text if text[:1] in _PLAIN_FIRST else f"./{text}"
 
 
 class ToolFailed(subprocess.CalledProcessError):

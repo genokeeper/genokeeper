@@ -6,7 +6,8 @@ with Haplogrep3's haplogroup, its quality and tree, and the chrM positions it re
 for want of reads. Its validity follows the quality (builder's call, the plan's cut-offs):
 strong at 0.9 and above, moderate at 0.8, limited below. When too much of chrM is uncovered
 (`haplogroup.too_uncovered`) no haplogroup is stated: the claim is unassessed, its reason
-the coverage.
+the coverage. A run with no reads to call chrM from states none either, its reason
+`not_run`.
 """
 
 import json
@@ -31,12 +32,13 @@ def haplogroup_validity(quality: float) -> Validity:
 @dataclass(frozen=True)
 class MitoSource:
     """Haplogrep3's haplogroup (None: not stated, chrM too uncovered), the chrM positions
-    below `min_dp` reads, and that depth."""
+    below `min_dp` reads, and that depth; `not_run` is why chrM was not called at all."""
 
     haplogroup: Haplogroup | None
     uncovered: Sequence[int]
     min_dp: int
     tool: str = MITO_TOOL
+    not_run: str | None = None
 
     def collect(self, ctx: RunContext) -> Collected:
         """The haplogroup's one statement."""
@@ -44,7 +46,7 @@ class MitoSource:
         holes = len(self.uncovered)
         if found is None:
             validity, level = Validity.LIMITED, "Haplogrep3 not run"
-            reason = (
+            reason = self.not_run or (
                 f"{holes} of {RCRS_LENGTH} chrM positions below {self.min_dp} reads;"
                 " no haplogroup stated"
             )
