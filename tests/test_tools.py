@@ -10,10 +10,13 @@ from genokeeper.tools import ToolFailed, ToolMissing, as_argument, gated, run_to
 
 
 def test_a_typed_path_that_begins_with_a_dash_is_no_option(tmp_path: Path) -> None:
-    """`-oX` as a tool's argument is its option `-o X`; `./-oX` is the file."""
+    """`-oX` as a tool's argument is its option `-o X`, and bwa runs what follows `<`;
+    `./` before either is the file."""
     assert as_argument(Path("-oX.vcf")) == "./-oX.vcf"
+    for odd in ("<touch x; cat r.fq", " <x.fq", "|x", "@x", "+x", "~x", "\tx"):
+        assert as_argument(Path(odd)) == f"./{odd}"
     assert as_argument(Path("./-oX.vcf")) == "./-oX.vcf"  # pathlib drops the `./`
-    for kept in ("x.vcf", "data/-x.vcf", "/lab/-x.vcf", "../-x.vcf"):
+    for kept in ("x.vcf", "data/-x.vcf", "/lab/-x.vcf", "../-x.vcf", ".x", "_x", "9x"):
         assert as_argument(Path(kept)) == kept
     (tmp_path / "-n").write_text("the file\n")
     assert run_tool(["cat", as_argument(Path("-n"))], cwd=tmp_path) == "the file\n"

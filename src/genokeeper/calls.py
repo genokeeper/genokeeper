@@ -67,7 +67,7 @@ _FILTERED = (
     f' && (FILTER!="." || N_ALT>1 || ALT!="{_BLOCK}")'
 )
 # Bumped when `import_calls` writes other files from the same input.
-IMPORT_VERSION = "2"
+IMPORT_VERSION = "3"
 # The least share of the autosomes a whole genome's calls cover at 10 reads or more.
 # Measured on public GIAB gVCFs of Google's DeepVariant case studies: three whole genomes
 # cover 0.945 (DNBSEQ-T7+, HG002, DeepVariant 1.10.0, 40x), 0.929 and 0.929 (Illumina,
