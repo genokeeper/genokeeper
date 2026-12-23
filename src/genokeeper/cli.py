@@ -21,6 +21,7 @@ from genokeeper import (
     refresh,
     schedule,
 )
+from genokeeper.ancestry import build_fine
 from genokeeper.calibrate import build as calibrate
 from genokeeper.demo import install as demo
 from genokeeper.evidence import frequency
@@ -42,6 +43,7 @@ REGISTRARS: tuple[Registrar, ...] = (
     calibrate.register,
     frequency.register,
     demo.register,
+    build_fine.register,
 )
 
 
