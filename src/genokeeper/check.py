@@ -56,7 +56,6 @@ WHOLE_MAX = 64 * 1024 * 1024
 # so its probe sends a HEAD (`head`), never a GET, and compares the validators it answers.
 GENCC_URL = "https://thegencc.org/download/action/submissions-export-tsv?format=new"
 HEADS = frozenset({GENCC_URL})
-MISSING = "missing"  # a recorded specification that CSpec's list no longer holds
 NOT_DAILY = (
     "not checked daily: GenCC gives no change date; genokeeper refresh fetches it"
 )
@@ -66,6 +65,7 @@ REFRESH_DAYS = (
 USER_AGENT = "genokeeper-check-updates (version probes only)"
 
 FAILING_DAYS = 3  # a source unread on this many days of checks in a row is announced
+FAILING_LISTED = 5  # by name when at most this many are; more are counted
 
 type Http = Callable[[str], tuple[bytes, Mapping[str, str]]]
 type Kind = Literal["refreshed", "pinned", "cspec"]
@@ -556,7 +556,7 @@ _NOTICE: dict[Language, dict[str, str]] = {
         "never": "No refresh has run yet: genokeeper refresh.",
         "last": "The last refresh was {days} ago: genokeeper refresh.",
         "failing": "Could not be checked for {days} days or more",
-        "offline": "No source could be checked for {days} days or more.",
+        "many": "{count} of {all} sources",
     },
     "ru": {
         "refreshed": "Новые версии источников",
@@ -565,7 +565,7 @@ _NOTICE: dict[Language, dict[str, str]] = {
         "never": "Обновление ещё не запускалось: genokeeper refresh.",
         "last": "Последнее обновление было {days} назад: genokeeper refresh.",
         "failing": "Не удалось проверить {days} дня или дольше",
-        "offline": "Ни один источник не удалось проверить {days} дня или дольше.",
+        "many": "источники, {count} из {all}",
     },
 }
 # Recorded, never news: MedlinePlus is rebuilt daily and is no grading input; the PGS
@@ -643,7 +643,7 @@ def _cspec_found(up: str, local: str) -> list[Found]:
     for svi, version in (pair.split("=") for pair in local.split(",")):
         name = f"cspec:{svi}"
         if svi not in now:
-            found.append(Found(name, "cspec", None, version, "failed", MISSING))
+            found.append(Found(name, "cspec", None, version, "failed", "missing"))
             continue
         status: Status = "same" if now[svi] == version else "newer"
         found.append(Found(name, "cspec", now[svi], version, status))
@@ -720,12 +720,12 @@ def _failing(
     """The sources that could not be read, each with the `days` of checks in a row on which
     it was not (this machine's days: a second check on one day adds none, and a day without
     a check neither adds nor resets), the `last` of them, and whether it was `announced`. A
-    source that answered is not here, whatever else kept it from being compared: no version
-    of it in the lab, a specification gone from CSpec's list, GenCC's missing validators."""
+    source that answered but has no version in the lab, or whose HEAD gives nothing to
+    compare (`NOT_DAILY`), is not here."""
     today = now.astimezone().date().isoformat()
     failing: dict[str, dict[str, Any]] = {}
     for f in found:
-        if f.upstream is not None or f.error in (NOT_DAILY, MISSING):
+        if f.upstream is not None or f.error == NOT_DAILY:
             continue
         was = before.get(f.name, {"days": 0, "last": "", "announced": False})
         days = was["days"] + (was["last"] != today)
@@ -801,13 +801,14 @@ def pending(
     }
 
 
-def _unread(state: Mapping[str, Any]) -> list[str]:
-    """The sources unread on `FAILING_DAYS` days of checks in a row and not yet announced."""
-    return sorted(
-        name
-        for name, count in state.get("failing", {}).items()
-        if name in LABELS and count["days"] >= FAILING_DAYS and not count["announced"]
-    )
+def _unread(state: Mapping[str, Any]) -> dict[str, bool]:
+    """The sources unread on `FAILING_DAYS` days of checks in a row, by name, each with
+    whether it was announced. One specification of CSpec's is no source of its own."""
+    return {
+        name: count["announced"]
+        for name, count in sorted(state.get("failing", {}).items())
+        if name in LABELS and count["days"] >= FAILING_DAYS
+    }
 
 
 def notice(
@@ -818,9 +819,10 @@ def notice(
     lang: Language = "en",
 ) -> str | None:
     """The text in `lang` announcing what is newer, unless this very set was already
-    announced (`state["notified"]`), and the sources that stay unread (`_unread`); None
-    when there is neither. Source names, versions and days only: never a gene or a
-    variant."""
+    announced (`state["notified"]`), and the sources that stay unread (`_unread`) once one
+    of them was not announced: the new ones by name, or above `FAILING_LISTED` how many of
+    all sources stay unread; None when there is neither. Source names, versions and days
+    only: never a gene or a variant."""
     found = pending(state, last_refresh, now)
     if found.items() <= state["notified"].items():
         found = {}
@@ -840,10 +842,12 @@ def notice(
         days = (now - last_refresh).days
         unit = "дн." if lang == "ru" else "day" if days == 1 else "days"
         parts.append(text["last"].format(days=f"{days} {unit}"))
-    if len(unread) == len(PROBES):  # this machine's connection, not the sources
-        parts.append(text["offline"].format(days=FAILING_DAYS))
-    elif unread:
-        listed = ", ".join(labels[n] for n in unread)
+    if new := [labels[n] for n, announced in unread.items() if not announced]:
+        listed = (
+            ", ".join(new)
+            if len(new) <= FAILING_LISTED
+            else text["many"].format(count=len(unread), all=len(PROBES))
+        )
         parts.append(f"{text['failing'].format(days=FAILING_DAYS)}: {listed}.")
     return " ".join(parts) or None
 
@@ -923,6 +927,7 @@ def register(subparsers: Subparsers) -> None:
     c.add_argument(
         "--notify",
         action="store_true",
-        help="send a macOS notification when there is news (once per set of versions)",
+        help="send a macOS notification when there is news (once per set of versions) or a"
+        " source could not be checked for three days (once until it works again)",
     )
     c.set_defaults(handler=_command)

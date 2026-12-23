@@ -940,8 +940,9 @@ whose answer is not the shape of that source's version (a captive portal's page,
 tag), is "could not check", never "up to date". With `--notify`, as the daily check on a Mac runs
 it, a source that could not be read on three days of checks in a row is named in one
 notification, and not again until it has read once and then failed for three days more. Several
-checks on one day count once, a day without a check does not count, and when no source at all can
-be read the notification says that instead of listing them. A pinned component (PharmCAT, IPD-IMGT/HLA,
+checks on one day count once, and a day without a check does not count. Up to five sources are
+named; above that the notification says how many of all sources could not be checked, as on a
+machine that was offline, and the dashboard names them. A pinned component (PharmCAT, IPD-IMGT/HLA,
 Ensembl VEP, Haplogrep3, STRchive, ExpansionHunter (its repeat catalog), Yleaf, PGS Catalog, gnomAD, CGD) and a ClinGen CSpec specification of a
 `[bs1_by_gene]` gene (`src/genokeeper/resources/cspec_versions.tsv`) are reported when newer,
 never applied; edit a threshold by hand with its source, and the specification's version

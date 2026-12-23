@@ -12,7 +12,7 @@ import time
 import tomllib
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -926,29 +926,44 @@ def test_a_source_that_reads_again_starts_its_count_anew(tmp_path: Path) -> None
 
 
 def test_checks_of_one_day_count_once_and_a_day_without_a_check_not_at_all(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
-    """The day is this machine's: 17:00 and 23:30 UTC are two days in Tokyo."""
-    monkeypatch.setenv("TZ", "UTC")
+    days = Days(tmp_path)
+    for d in (0, 0.001, 0.002, 5, 5.001):
+        days.check(d, "cpic")
+    assert days.sent == []
+    days.check(9, "cpic")
+    assert len(days.sent) == 1
+
+
+@pytest.fixture
+def tokyo(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """This machine is in Tokyo, nine hours ahead of UTC."""
+    monkeypatch.setenv("TZ", "Asia/Tokyo")
     time.tzset()
-    try:
-        days = Days(tmp_path)
-        for d in (0, 0.01, 0.02, 0.27, 5, 5.01):
-            days.check(d, "cpic")
-        assert days.sent == []
-        days.check(9, "cpic")
-        assert len(days.sent) == 1
-        monkeypatch.setenv("TZ", "Asia/Tokyo")
-        time.tzset()
-        abroad = Days(tmp_path / "abroad")
-        for d in (0, 0.27, 1.27):  # the 28th, still the 28th, the 29th
-            abroad.check(d, "cpic")
-        assert abroad.sent == []
-        abroad.check(2.27, "cpic")
-        assert len(abroad.sent) == 1
-    finally:
-        monkeypatch.undo()
-        time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+@pytest.mark.usefixtures("tokyo")
+@pytest.mark.parametrize(
+    ("hours", "announced"),
+    [
+        # 23:00 on the 27th, 01:00 on the 28th and on the 29th in Tokyo; two days in UTC.
+        ((-3, -1, 23), 1),
+        # 08:00 and 10:00 on the 28th, 10:00 on the 29th in Tokyo; three days in UTC.
+        ((6, 8, 32), 0),
+    ],
+    ids=["three days here, two in UTC", "two days here, three in UTC"],
+)
+def test_the_days_counted_are_this_machines(
+    tmp_path: Path, hours: tuple[int, ...], announced: int
+) -> None:
+    days = Days(tmp_path)
+    for hour in hours:  # after `NOW`, 17:00 UTC on the 27th
+        days.check(hour / 24, "cpic")
+    assert len(days.sent) == announced
 
 
 def test_a_source_that_breaks_later_is_announced_alone(tmp_path: Path) -> None:
@@ -975,16 +990,36 @@ def test_a_failure_is_announced_at_the_next_check_that_can(tmp_path: Path) -> No
     assert len(days.sent) == 2 and days.sent[0] == days.sent[1]
 
 
-def test_a_new_lab_that_was_never_online_is_told_once_without_a_list(
-    tmp_path: Path,
+ALL = tuple(p.name for p in PROBES)
+
+
+@pytest.mark.parametrize(
+    ("earlier", "then", "text"),
+    [
+        ((), ALL[:5], None),
+        ((), ALL[:6], f"6 of {len(ALL)} sources."),
+        ((), ALL, f"{len(ALL)} of {len(ALL)} sources."),
+        (("cpic",), ALL, f"{len(ALL)} of {len(ALL)} sources."),
+    ],
+    ids=["five", "six", "offline", "offline after one was announced"],
+)
+def test_more_than_five_sources_are_counted_not_listed(
+    tmp_path: Path, earlier: tuple[str, ...], then: tuple[str, ...], text: str | None
 ) -> None:
-    """Every source failing is this machine's connection, not the sources."""
+    """The lab here is empty, as one that was never online."""
     days = Days(tmp_path)
     days.lab = tmp_path / "empty"
-    everything = [p.name for p in PROBES]
-    for d in range(6):
-        days.check(d, *everything)
-    assert days.sent == ["No source could be checked for 3 days or more."]
+    if earlier:
+        for d in range(3):
+            days.check(d, *earlier)
+        assert days.sent.pop() == "Could not be checked for 3 days or more: CPIC."
+    for d in range(3, 9):
+        days.check(d, *then)
+    (sent,) = days.sent
+    if text is None:
+        assert all(check.LABELS[name] in sent for name in then) and " of " not in sent
+    else:
+        assert sent == f"Could not be checked for 3 days or more: {text}"
 
 
 def test_a_source_that_answered_is_not_announced_as_unchecked(tmp_path: Path) -> None:
