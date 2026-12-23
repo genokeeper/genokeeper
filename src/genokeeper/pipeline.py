@@ -125,7 +125,7 @@ from typing import TYPE_CHECKING, Any, Concatenate, cast
 import duckdb
 import pysam
 
-from genokeeper import __version__, reads, timings
+from genokeeper import __version__, calls, reads, timings
 from genokeeper import coverage as gene_coverage
 from genokeeper.align import (
     Platform,
@@ -5729,6 +5729,25 @@ def checked_reads(paths: Paths, source: Path, reference: Path | None) -> None:
         raise _cram_needs_reference(source)
 
 
+def checked_calls(paths: Paths, source: Path) -> calls.Accepted:
+    """The gVCF `source` as `calls.check_calls` took it, judged in seconds and before any
+    table is looked for; refuse (`RunRefused`) one it refuses. The lab's GRCh38 FASTA is
+    what proves the file's build: on a lab without it everything else is still judged, so
+    a file on another build or from another caller is named before any download, and a
+    file that passed is refused naming the bootstrap."""
+    fasta = grch38_fasta(paths.lab)
+    indexed = fasta.is_file() and Path(f"{fasta}.fai").is_file()
+    try:
+        accepted = calls.check_calls(source, fasta if indexed else None)
+    except calls.CallsRefused as e:
+        raise RunRefused(_one_line(e)) from e
+    if accepted is None:
+        raise _bootstrap_missing(
+            f"no GRCh38 FASTA with its .fai at {fasta}, which proves a VCF's build"
+        )
+    return accepted
+
+
 def reads_step(
     paths: Paths, source: Path, reference: Path | None, *, threads: int | None = None
 ) -> tuple[Path, Path]:
@@ -5826,6 +5845,22 @@ def _genome_command(args: argparse.Namespace) -> int:
 def _genome(args: argparse.Namespace) -> int:
     paths = load_paths()
     try:
+        if args.vcf is not None:
+            beside = [
+                f"--{name}"
+                for name in ("fastq1", "fastq2", "reads", "reference")
+                if getattr(args, name) is not None
+            ]
+            if beside:
+                raise RunRefused(
+                    f"--vcf takes the place of {', '.join(beside)}: give one input"
+                )
+            # Before the FAF table and ClinVar are looked for.
+            checked_calls(paths, args.vcf)
+            raise RunRefused(
+                f"{args.vcf}: a GRCh38 DeepVariant gVCF; a run from a VCF is not"
+                " available in this version"
+            )
         if (args.fastq1 is None) != (args.fastq2 is None):
             raise RunRefused("--fastq1 and --fastq2 go together: give both, or neither")
         if args.reads is not None and args.fastq1 is not None:
@@ -5933,6 +5968,9 @@ def register(subparsers: Subparsers) -> None:
         help="the FASTA a --reads CRAM was compressed against (its provider's"
         " reference); the only source of the reference, and not needed for a BAM",
     )
+    # One person's GRCh38 gVCF from DeepVariant, in place of the reads. Judged
+    # (`checked_calls`), not yet run, so not shown in the help.
+    g.add_argument("--vcf", type=Path, help=argparse.SUPPRESS)
     g.add_argument(
         "--clinvar38",
         type=Path,
