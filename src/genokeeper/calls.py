@@ -93,6 +93,15 @@ _FORMAT = re.compile(r"##FORMAT=<ID=([^,>]+)")
 _DAMAGED = (EOFError, zlib.error, gzip.BadGzipFile)
 
 
+def built_from(calls_from: str) -> str:
+    """What a text surface says first of a run built from a VCF; `calls_from` is the
+    caller's label as the run's tools record it."""
+    return (
+        f"built from a VCF called by {calls_from}: genotypes carry no measured error"
+        " rate, and results that need reads are not assessed"
+    )
+
+
 class CallsRefused(RuntimeError):
     """The file is not one person's GRCh38 gVCF from DeepVariant."""
 

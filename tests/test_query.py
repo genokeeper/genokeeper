@@ -9,6 +9,7 @@ import pytest
 from fixtures import snapshots_mini as sm
 from fixtures.store_mini import RUN, TOOLS, Row, seed, seed_coverage
 
+from genokeeper.calls import built_from
 from genokeeper.carrier import genotype
 from genokeeper.cli import main
 from genokeeper.insertions import INSERTIONS_TOOL
@@ -801,6 +802,34 @@ def test_an_unassessed_claim_without_a_call_row_is_unknown(
     assert "genotype: no call row - unknown, not a result" in out
     assert "kind: unassessed" in out
     assert "gene-level" not in out
+
+
+def test_cli_query_says_when_the_run_was_built_from_a_vcf(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The text opens with it; `--json` carries the caller under `versions.calls_from`,
+    which a run from reads does not have."""
+    path = tmp_path / "genomelab.duckdb"
+    con = connect(path)
+    seed(con, [Row("clinvar:96", pos=1096)])
+    con.close()
+    assert main(["query", "--db", str(path)]) == 0
+    assert "built from a VCF" not in capsys.readouterr().out
+    con = connect(path)
+    tools = json.dumps({**TOOLS, "calls_from": "DeepVariant 1.10.0"})
+    con.execute("UPDATE run SET tools = ?", [tools])
+    con.close()
+
+    assert main(["query", "--db", str(path)]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[:2] == [
+        "run 20261018T120000Z-aaaaaa: 1 findings",
+        built_from("DeepVariant 1.10.0"),
+    ]
+    assert lines[1].startswith("built from a VCF called by DeepVariant 1.10.0: ")
+    assert main(["query", "--db", str(path), "--json"]) == 0
+    document = json.loads(capsys.readouterr().out)
+    assert document["versions"]["calls_from"] == "DeepVariant 1.10.0"
 
 
 def test_cli_query_prints_unassessed_counts_and_lists_them_on_request(

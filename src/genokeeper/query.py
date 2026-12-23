@@ -39,6 +39,7 @@ from typing import TYPE_CHECKING, Any
 
 import duckdb
 
+from genokeeper.calls import built_from
 from genokeeper.config import load_paths
 from genokeeper.evidence.pgx import GENE_UNRESOLVED
 from genokeeper.insertions import INSERTIONS_TOOL
@@ -756,6 +757,8 @@ def _query_command(args: argparse.Namespace) -> int:
         print(json.dumps(result.to_json(), indent=2, ensure_ascii=False))
         return 0
     print(f"run {result.run_id}: {len(result.findings)} findings")
+    if (calls_from := result.versions.get("calls_from")) is not None:
+        print(built_from(calls_from))
     for finding in result.findings:
         print()
         print(_text_block(finding))

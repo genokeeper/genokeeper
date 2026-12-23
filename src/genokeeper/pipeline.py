@@ -6271,9 +6271,8 @@ def _genome(args: argparse.Namespace) -> int:
     print(f"run {run_id}")
     if (calls_from := tools.get("calls_from")) is not None:
         print(
-            f"built from a VCF called by {calls_from}: genotypes carry no measured error"
-            " rate, and results that need reads are not assessed. Whether the file was"
-            " merged, normalised or lifted over after its caller wrote it cannot be checked"
+            f"{calls.built_from(calls_from)}. Whether the file was merged, normalised"
+            " or lifted over after its caller wrote it cannot be checked"
         )
     print(table)
     print("QC: " + ", ".join(f"{k} {v:.4g}" for k, v in sorted(metrics.items())))
