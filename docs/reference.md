@@ -605,9 +605,10 @@ under `reports/work/reads/`, and the run goes on from the platform gate as it do
   FASTQ, or a file that kept `OQ`, is what the run takes then. Recalibration is detected from
   the header's program records (`@PG`) alone: a program named for the step (`ApplyBQSR`,
   `BaseRecalibrator`, anything with `bqsr` in its name), or a command line that names it as an
-  option or a word (`-BQSR`, `--run-bqsr`, `BQSR=…`, `ApplyBQSR`). A token with a slash or a
-  dot in it is not read unless it starts with a dash; an option's value made of letters alone
-  is read (`-T nobqsr` counts), and an option that turns the step off is taken as naming it,
+  option or a word (`-BQSR`, `--run-bqsr`, `BQSR=…`, `ApplyBQSR`). Of a `KEY=value` token
+  only the key is read. Any other token with a slash or a dot in it is not read unless it
+  starts with a dash; an option's value made of letters alone is read (`-T nobqsr` counts),
+  and an option that turns the step off is taken as naming it,
   so a file can be refused although its qualities are the sequencer's. The run's FASTQ is the
   way past a wrong refusal. No header of a sequencing provider's own pipeline was at hand to
   check these spellings against (BR-066), and the rule is due a redesign (BR-069). A run
