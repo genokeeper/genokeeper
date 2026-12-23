@@ -719,9 +719,8 @@ against every centre. A "clearly closest" claim is wrong when the individual's g
 one. Measured on 2026-12-23 on the pinned package, after Docker Desktop's engine switch (the
 append fault no longer reproduces), twice, with an identical `table.json`:
 
-- 1,713 held-out individuals belong to the 49 groups that can be named (48 with 20 or more
-  individuals and the Ashkenazi group); the nearest centre of all is their own group's for 919
-  (54%); 11 groups reach 90% and 6 reach all. The rest have a neighbouring centre nearer, often
+- 1,706 held-out individuals belong to the 48 groups with 20 or more individuals; the nearest
+  centre of all is their own group's for 915 (54%); 11 groups reach 90% and 6 reach all. The rest have a neighbouring centre nearer, often
   one of a group with too few individuals to name (Yoruba.HO is 0 of 21, with YRI.HO beside it;
   Dong.HO 0 of 20; Qiang.HO 0 of 20); each statement shows its first group's held-out count;
 - "clearly closest": the factor is chosen as the smallest of 2, 3, 4, 6 and 8 whose claims,
@@ -734,15 +733,18 @@ append fault no longer reproduces), twice, with an identical `table.json`:
   "clearly closest" (none wrong), 925 get the nearest groups unranked, 640 get "a group with too
   few samples to name is as close or closer" and 32 "no reference group is close"; of the 2,311
   individuals of the other 307 groups, 3 are "clearly closest" (all three wrong), 216 get the
-  unranked list, 2,024 the too-few-samples note and 68 "no reference group is close". The claim
+  unranked list, 2,024 the too-few-samples note and 68 "no reference group is close" (the 1,713
+  include the 7 Ashkenazi individuals, which are counted by their leave-one-out check below, not
+  in the 1,706 above). The claim
   is therefore rare and rarely wrong; most people get a list, not a ranking;
 - no reference group is close: beyond 3.07 spreads from the centre of the individual's own group,
   the 99th percentile over held-out individuals of every group that has a centre;
 - the Ashkenazi group has 7 individuals that AADR assesses PASS. Each was left out in turn, the
   PCA rebuilt, and its nearest centre of all read: 7 of 7 nearest to it, so the group may be
   named, with the note "supported by 7 of 7 held-out reference individuals; not confirmed on an
-  independent set". The pass mark is at most one miss; applied to every small group of the
-  reference it would pass 111 of 159, so it is weak evidence ([BR-072](bugs/BR-072.md)).
+  independent set". The pass mark is at most one miss; applied with the same rule (each
+  individual's nearest centre of all, from the folds) to the 221 groups of 5 to 19 individuals it
+  passes 40, so it is weak evidence ([BR-072](bugs/BR-072.md)).
 
 Sizes of the claim: 0 wrong of 116 claims on the nameable groups' individuals has a 95%
 (Clopper-Pearson) upper bound of 3.1%; pooled over everyone, 3 wrong of 119 claims is 0.5% to
@@ -755,7 +757,7 @@ neighbouring groups are, not the number of sites. Limits the table does not remo
 used every individual, relatives within a group sit in different folds, folds are not stratified
 by group, and the repeat spread comes from ten repeats of one person
 ([BR-075](bugs/BR-075.md)). The repeat spreads of the three GIAB benchmark genomes fall between
-the 12th and the 47th percentile of the held-out array individuals', so the factor transfers
+the 11th and the 45th percentile of the held-out array individuals', so the factor transfers
 for benchmark-quality genotypes; whether it does for every sequencing run is not measured.
 
 ## Asking about the genome
