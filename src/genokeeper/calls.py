@@ -58,18 +58,32 @@ class CallsRefused(RuntimeError):
 
 @dataclass(frozen=True)
 class Accepted:
-    """A gVCF `check_calls` took: its one sample, the caller and version its header
-    declares (labels), whether its contigs are named `chr1` or `1`, what proved its build,
-    and whether its variant records carry allele depths (`AD`), which the sex inference
-    and the allele-fraction guard read."""
+    """A gVCF `check_calls` took: the caller and version its header declares (labels;
+    the version only when it reads as one, else `UNREADABLE_VERSION`), whether its contigs
+    are named `chr1` or `1`, what proved its build, and whether its variant records carry
+    allele depths (`AD`), which the sex inference and the allele-fraction guard read. The
+    sample's name is not carried: nothing reads it, and it is the file author's text."""
 
     path: Path
-    sample: str
     caller: str
     version: str
     contigs: Literal["chr", "plain"]
     build_proven_by: str
     fractions: bool
+
+
+# What `Accepted.version` holds when the header's version line is not a version.
+UNREADABLE_VERSION = "(version not readable)"
+# Text a file's author chose reaches a refusal line, a stored warning or the run's record
+# only as one such token: no control character, no space, so no terminal sequence and no
+# sentence written for whoever, person or agent, reads the output.
+_TOKEN = re.compile(r"[0-9A-Za-z<>*._+-]{1,32}")
+_VERSION = re.compile(r"[0-9]+(\.[0-9]+){1,3}([-+.][0-9A-Za-z]{1,12})?")
+
+
+def _token(text: str) -> str:
+    """`text` when it is one `_TOKEN`, else `?`."""
+    return text if _TOKEN.fullmatch(text) else "?"
 
 
 @dataclass
@@ -82,8 +96,10 @@ class _Header:
     gatk: bool = False
 
     def caller(self) -> str:
-        if self.source:
-            return self.source
+        """The caller a refusal names: `##source`'s first word when it is one `_TOKEN`."""
+        named = _token((self.source or "").split(" ")[0])
+        if named != "?":
+            return named
         return "GATK" if self.gatk else "an unnamed caller"
 
 
@@ -107,9 +123,11 @@ def _read(path: Path) -> tuple[_Header, list[list[str]]]:
             elif declared := _FORMAT.match(line):
                 header.formats.add(declared[1])
             elif line.startswith("##DeepVariant_version="):
-                header.version = line.partition("=")[2].strip()
+                written = line.partition("=")[2].strip()
+                known = _VERSION.fullmatch(written) and len(written) <= 32
+                header.version = written if known else UNREADABLE_VERSION
             elif line.startswith("##source="):
-                header.source = header.source or line.partition("=")[2].strip()[:60]
+                header.source = header.source or line.partition("=")[2]
             elif line.startswith("##GATKCommandLine"):
                 header.gatk = True
         elif line.startswith("#"):
@@ -161,7 +179,7 @@ def _ref_mismatch(
         compared += 1
         if base != there:
             return compared, (
-                f"its REF at {chrom}:{pos + offset} is {base},"
+                f"its REF at {_token(chrom)}:{pos + offset} is {_token(base)},"
                 f" GRCh38 has {there or 'no base there'}"
             )
     return compared, None
@@ -271,12 +289,12 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
     for fields in records:
         if odd is not None:
             break
-        where = f"{fields[0]}:{fields[1]}"
+        where = f"{_token(fields[0])}:{fields[1]}"
         alts = fields[4].split(",")
         keys = fields[8].split(":") if len(fields) > 8 else []
         symbolic = next((a for a in alts if a.startswith("<") and a != _BLOCK), None)
         if symbolic is not None:
-            odd = f"ALT {symbolic} at {where}"
+            odd = f"ALT {_token(symbolic)} at {where}"
         elif alts == [_BLOCK]:
             blocks += 1
             if "MIN_DP" not in keys:
@@ -298,7 +316,6 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
         return None
     return Accepted(
         path=path,
-        sample=header.samples[0],
         caller=CALLER,
         version=header.version,
         contigs="chr" if records[0][0].startswith("chr") else "plain",
