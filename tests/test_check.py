@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import threading
+import time
 import tomllib
 import urllib.error
 import urllib.request
@@ -837,6 +838,9 @@ def test_every_notice_template_is_in_its_language_and_names_no_gene_or_variant(
         (newer_state(pharmcat="3.5.0"), NOW - timedelta(days=2)),
         (newer_state(**{"cspec:GN002": "2.1"}), NOW - timedelta(days=2)),
     ]
+    unread = {"days": 3, "last": "2026-10-27", "announced": False}
+    for names in (["cpic", "clingen"], [p.name for p in PROBES]):
+        cases.append(({**newer_state(), "failing": dict.fromkeys(names, unread)}, None))
     for state, refreshed in cases:
         text = notice(state, refreshed, NOW, lang=lang)
         assert text is not None
@@ -844,7 +848,188 @@ def test_every_notice_template_is_in_its_language_and_names_no_gene_or_variant(
         assert not re.search(r"""["'`\\$;&|<>\n]""", text)
         assert not re.search(r"\brs[0-9]+|\bchr[0-9XYM]|[0-9]+:[ACGT]+>?", text)
         assert not genes & set(re.findall(r"[A-Za-z0-9-]+", text)), text
-    assert set(check.LABELS) == {p.name for p in PROBES if p.kind != "cspec"}
+    assert set(check.LABELS) == {p.name for p in PROBES}
+
+
+# --- a source that stays unreadable ----------------------------------------------------------
+
+
+def broken(*names: str) -> check.Http:
+    """Every probe answers but those of `names`, which cannot be reached."""
+
+    def fetch(url: str) -> Reply:
+        if URLS[url].name in names:
+            raise urllib.error.URLError("no route to host")
+        return replay(url)
+
+    return fetch
+
+
+class Days:
+    """Checks of one lab with a notifier: `sent` holds the texts it was given. Nothing is
+    newer in the lab, so a text is about a source that could not be checked."""
+
+    def __init__(self, tmp_path: Path) -> None:
+        self.lab = lab_matching(tmp_path)
+        self.sent: list[str] = []
+        self.notifier_code = 0
+
+    def _notify(self, text: str) -> int:
+        self.sent.append(text)
+        return self.notifier_code
+
+    def check(self, day: float, *names: str, notify: bool = True) -> int:
+        """The exit code of a check `day` days after `NOW` in which `names` fail."""
+        _, code = check.run(
+            self.lab,
+            broken(*names),
+            NOW + timedelta(days=day),
+            notifier=self._notify if notify else None,
+        )
+        return code
+
+
+BOTH = ("clingen", "clingen_dosage")
+BOTH_TEXT = (
+    "Could not be checked for 3 days or more: ClinGen (validity),"
+    " ClinGen (dosage sensitivity)."
+)
+
+
+def test_sources_that_fail_three_days_are_announced_once_together(
+    tmp_path: Path,
+) -> None:
+    days = Days(tmp_path)
+    assert [days.check(d, *BOTH) for d in (0, 1)] == [0, 0]
+    assert days.sent == []
+    assert days.check(2, *BOTH) == 0
+    assert days.sent == [BOTH_TEXT]
+    for d in range(3, 9):
+        days.check(d, *BOTH)
+    assert len(days.sent) == 1
+
+
+def test_a_source_that_reads_again_starts_its_count_anew(tmp_path: Path) -> None:
+    days = Days(tmp_path)
+    for d in (0, 1, 3, 4):  # it read on day 2
+        days.check(d, "cpic")
+        if d == 1:
+            days.check(2)
+    assert days.sent == []
+    days.check(5, "cpic")
+    assert len(days.sent) == 1
+    days.check(6)  # it works, and breaks again
+    for d in (7, 8, 9):
+        assert len(days.sent) == 1
+        days.check(d, "cpic")
+    assert len(days.sent) == 2 and days.sent[0] == days.sent[1]
+
+
+def test_checks_of_one_day_count_once_and_a_day_without_a_check_not_at_all(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The day is this machine's: 17:00 and 23:30 UTC are two days in Tokyo."""
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    try:
+        days = Days(tmp_path)
+        for d in (0, 0.01, 0.02, 0.27, 5, 5.01):
+            days.check(d, "cpic")
+        assert days.sent == []
+        days.check(9, "cpic")
+        assert len(days.sent) == 1
+        monkeypatch.setenv("TZ", "Asia/Tokyo")
+        time.tzset()
+        abroad = Days(tmp_path / "abroad")
+        for d in (0, 0.27, 1.27):  # the 28th, still the 28th, the 29th
+            abroad.check(d, "cpic")
+        assert abroad.sent == []
+        abroad.check(2.27, "cpic")
+        assert len(abroad.sent) == 1
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def test_a_source_that_breaks_later_is_announced_alone(tmp_path: Path) -> None:
+    days = Days(tmp_path)
+    for d in range(3):
+        days.check(d, "cpic")
+    for d in range(3, 6):
+        days.check(d, "cpic", "gwas")
+    assert len(days.sent) == 2
+    assert "CPIC" in days.sent[0] and "CPIC" not in days.sent[1]
+    assert "GWAS" in days.sent[1]
+
+
+def test_a_failure_is_announced_at_the_next_check_that_can(tmp_path: Path) -> None:
+    """A check without `--notify` counts its day; a notifier that failed is tried again."""
+    days = Days(tmp_path)
+    for d in range(3):
+        days.check(d, "cpic", notify=False)
+    days.notifier_code = 1
+    assert days.check(3, "cpic") == 1
+    days.notifier_code = 0
+    assert days.check(4, "cpic") == 0
+    assert days.check(5, "cpic") == 0
+    assert len(days.sent) == 2 and days.sent[0] == days.sent[1]
+
+
+def test_a_new_lab_that_was_never_online_is_told_once_without_a_list(
+    tmp_path: Path,
+) -> None:
+    """Every source failing is this machine's connection, not the sources."""
+    days = Days(tmp_path)
+    days.lab = tmp_path / "empty"
+    everything = [p.name for p in PROBES]
+    for d in range(6):
+        days.check(d, *everything)
+    assert days.sent == ["No source could be checked for 3 days or more."]
+
+
+def test_a_source_that_answered_is_not_announced_as_unchecked(tmp_path: Path) -> None:
+    """In an empty lab each source reads but has no version here to compare; GenCC without a
+    validator is left to the refresh on purpose. Neither is a source out of reach."""
+    lab, sent = tmp_path / "empty", list[str]()
+    for d in range(5):
+        state, _ = check.run(
+            lab,
+            reply_with("gencc", b"", {"content-type": "text/plain"}),
+            NOW + timedelta(days=d),
+            notifier=lambda text: sent.append(text) or 0,
+        )
+    failed = check.summary(state)["failed"]  # pyright: ignore[reportPossiblyUnboundVariable]
+    assert {"gencc", "clinvar"} <= set(failed)  # the dashboard still names them
+    assert not any("checked" in text for text in sent)
+
+
+def test_a_notice_joins_what_is_newer_and_what_could_not_be_checked() -> None:
+    state = newer_state(clinvar="20261101")
+    state["failing"] = {
+        name: {"days": 3, "last": "2026-10-27", "announced": False}
+        for name in ("cpic", "cspec")
+    }
+    assert notice(state, NOW - timedelta(days=30), NOW) == (
+        "New source releases: ClinVar 20261101."
+        " The last refresh was 30 days ago: genokeeper refresh."
+        " Could not be checked for 3 days or more: CPIC, ClinGen CSpec."
+    )
+    state["notified"] = {"clinvar": "20261101"}
+    assert notice(state, None, NOW, lang="ru") == (
+        "Не удалось проверить 3 дня или дольше: CPIC, ClinGen CSpec."
+    )
+
+
+def test_a_check_json_with_a_broken_count_is_not_read(tmp_path: Path) -> None:
+    lab = tmp_path / "lab"
+    state = run_check(lab, broken("cpic"), NOW)
+    assert state["failing"]["cpic"]["days"] == 1
+    state["failing"]["cpic"]["days"] = "many"
+    (lab / "refresh" / "check.json").write_text(json.dumps(state))
+    assert check.read_state(lab) is None
+    del state["failing"]  # as a version before this one wrote it
+    (lab / "refresh" / "check.json").write_text(json.dumps(state))
+    assert check.read_state(lab) == state
 
 
 # --- the command -----------------------------------------------------------------------------
