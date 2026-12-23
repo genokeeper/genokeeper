@@ -291,3 +291,10 @@ def test_a_missing_curl_is_one_line(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(panel_fine, "CURL", ["curl-that-does-not-exist"])
     with pytest.raises(ValueError, match=r"hgdownload\.example: curl is not installed"):
         panel_fine.open_url("https://hgdownload.example/x")
+
+
+def test_the_download_command_line_never_weakens_verification() -> None:
+    assert panel_fine.CURL[0] == "curl"
+    at = panel_fine.CURL.index("--proto-redir")
+    assert panel_fine.CURL[at : at + 2] == ["--proto-redir", "=https"]
+    assert not {"-k", "--insecure", "--proxy-insecure"} & set(panel_fine.CURL)

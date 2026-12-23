@@ -30,7 +30,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
-from genokeeper import refresh_log
+from genokeeper import curl_http, refresh_log
 from genokeeper.config import load_paths
 from genokeeper.evidence.clingen import DOSAGE_FILE, FILE_NAME
 from genokeeper.evidence.gencc import GENCC_FILE
@@ -573,7 +573,7 @@ def head(url: str) -> Mapping[str, str]:
     request = urllib.request.Request(
         url, headers={"User-Agent": USER_AGENT}, method="HEAD"
     )
-    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+    with curl_http.urlopen(request, timeout=TIMEOUT) as response:
         return {k.lower(): v for k, v in response.headers.items()}
 
 
@@ -588,7 +588,7 @@ def http(url: str) -> tuple[bytes, Mapping[str, str]]:
     if not whole:
         asked["Range"] = f"bytes=0-{MAX_BODY - 1}"
     request = urllib.request.Request(url, headers=asked)
-    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+    with curl_http.urlopen(request, timeout=TIMEOUT) as response:
         body = response.read(WHOLE_MAX if whole else MAX_BODY)
         return body, {k.lower(): v for k, v in response.headers.items()}
 
