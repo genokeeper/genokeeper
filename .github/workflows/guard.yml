@@ -1,7 +1,7 @@
 # The genome-data guard (no genomic path, no file over 5 MB, no data file outside the data
 # folders, among the tracked files nor in any commit pushed), apart from the heavy checks in
 # ci.yml so that it runs on every push and pull request with no path filter: text files are the
-# likeliest route for someone's genome data, and for a fork's pull request it is the only check.
+# likeliest route for someone's genome data, and a change to them alone starts no run of ci.yml.
 # It installs nothing.
 #
 # The guard is the one check that must hold before the push: it runs as the pre-commit hook and,
