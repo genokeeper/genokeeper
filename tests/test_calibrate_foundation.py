@@ -173,6 +173,7 @@ def test_foundation_is_registered_after_3c_tables() -> None:
         "paralogs",
         "foundation",
         "slice3f",
+        "ancestry_fine",
     ]
     assert tables.TABLES["hg002_cells"].needs == ("small_variants",)
     assert tables.TABLES["foundation"].needs == ()

@@ -89,6 +89,7 @@ TABLES: dict[str, Table] = {
         _row("paralogs"),
         _row("foundation"),
         _row("slice3f"),
+        _row("ancestry_fine"),
     )
 }
 

@@ -123,4 +123,12 @@ TABLE_SAMPLES: dict[str, Measured] = {
         "Withholds what no library could measure; the rest carry the test that confirms"
         " them.",
     ),
+    "ancestry_fine": Measured(
+        "Closest reference populations (fine-scale ancestry)",
+        "reference individuals, each held out in turn",
+        "held-out reference samples",
+        "the panel's own group labels",
+        "Sets how far apart two groups must be before one is called clearly closest;"
+        " withholds the claim when no distance is reliable.",
+    ),
 }

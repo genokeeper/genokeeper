@@ -61,6 +61,8 @@ from typing import TYPE_CHECKING, Any
 
 import pysam
 
+from genokeeper.ancestry.build_fine import FOLDER as FINE_FOLDER
+from genokeeper.ancestry.build_fine import MANIFEST as FINE_MANIFEST
 from genokeeper.bloodgroups import DEPENDS as BLOODGROUP_DEPENDS
 from genokeeper.bloodgroups import (
     POSITIONS_FILE,
@@ -80,6 +82,10 @@ from genokeeper.calibrate import (
     rtg_path,
     table_dir,
 )
+from genokeeper.calibrate.ancestry_fine import NAME as FINE_NAME
+from genokeeper.calibrate.ancestry_fine import build_table as build_fine_table
+from genokeeper.calibrate.ancestry_fine import versions as fine_versions
+from genokeeper.calibrate.ancestry_fine import write_ancestry_fine
 from genokeeper.calibrate.classes import (
     OUTSIDE_BENCHMARK,
     ClassTable,
@@ -2341,6 +2347,23 @@ def _slice3f(lab: Path, threads: int) -> None:
     print(f"slice 3f calibration table: {folder}")
 
 
+def _ancestry_fine(lab: Path, threads: int) -> None:
+    """The fine reference's held-out table (`calibrate.ancestry_fine`). Refuses without the
+    reference, which `genokeeper build-fine-panel` builds."""
+    ref = lab / FINE_FOLDER
+    if not (ref / FINE_MANIFEST).is_file() or not (ref / "pca").is_dir():
+        raise RunRefused(
+            f"no fine reference under {ref}: run `genokeeper build-fine-panel`"
+        )
+    folder = write_table(
+        lab,
+        FINE_NAME,
+        lambda staging: write_ancestry_fine(staging, build_fine_table(ref)),
+        fine_versions(lab),
+    )
+    print(f"fine ancestry calibration table: {folder}")
+
+
 type Versions = Callable[[Path], dict[str, str]]
 type Builder = Callable[[Path, int], None]
 # Each registered table's versions and builder (`tables.TABLES` reaches them here).
@@ -2366,6 +2389,7 @@ ROWS: dict[str, tuple[Versions, Builder]] = {
         build_paralogs,
     ),
     "slice3f": (slice3f_versions, _slice3f),
+    "ancestry_fine": (fine_versions, _ancestry_fine),
 }
 
 
