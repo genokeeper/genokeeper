@@ -43,6 +43,7 @@ dependencies = [
     "duckdb==1.5.*",
     "pyliftover>=0.4.1,<0.5",
     "pysam",
+    "truststore>=0.10.5",
 ]
 
 [project.scripts]

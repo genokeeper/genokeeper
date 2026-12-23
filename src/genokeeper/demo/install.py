@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING, Any
 
 import duckdb
 
-from genokeeper import __version__, refresh_log
+from genokeeper import __version__, net, refresh_log
 from genokeeper.config import DEMO_MARKER, load_paths, skill_resource
 from genokeeper.dashboard import write_dashboard
 from genokeeper.demo import MANIFEST, REFRESH_LOG_FILE, STORE_FILE
@@ -80,7 +80,7 @@ class DemoRefused(Exception):
 
 def _open(url: str) -> http.client.HTTPResponse:
     request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
-    return urllib.request.urlopen(request, timeout=TIMEOUT)
+    return net.urlopen(request, timeout=TIMEOUT)
 
 
 def pinned() -> tuple[str, str]:

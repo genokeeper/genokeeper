@@ -536,8 +536,8 @@ last two rows are the only ones that send finding data, and only when you ask a 
 
 Every row that downloads follows redirects, so a host named above can pass a request on to
 another host of its choosing: the bootstrap's curl runs with `-L`, the reference samples'
-fetch with `-L` held to HTTPS, and the other commands fetch with Python's `urlopen`, which
-follows them. The one redirect known today is CNGB's, in its row. Each request is still only
+fetch with `-L` held to HTTPS, and the other commands fetch with Python's `urlopen` (through `genokeeper.net`, which
+checks certificates against the operating system's trust store), which follows them. The one redirect known today is CNGB's, in its row. Each request is still only
 a request for a public file.
 
 **Without a language model.** Nothing needs one.
