@@ -11,6 +11,7 @@ from GEO; plink2 (pgsc_calc's image, offline) reads the genotype file.
 import argparse
 import gzip
 import json
+import random
 import shutil
 import sys
 from collections import Counter
@@ -19,7 +20,8 @@ from pathlib import Path
 
 from pyliftover import LiftOver
 
-from genokeeper.ancestry import build_fine, panel_fine
+from genokeeper.ancestry import build_fine, panel_fine, trio
+from genokeeper.ancestry import fine_admixture as fa
 from genokeeper.config import grch38_fasta, load_paths
 from genokeeper.containers import PLATFORMS, run_container
 from genokeeper.typing_files import LABEL
@@ -200,6 +202,214 @@ def overlap(lab: Path, work: Path) -> dict[str, object]:
         "shared with the same alleles": len(kept),
         "lost": dict(lost),
         "of the reference's pruned sites, shared": inside,
+    }
+
+
+# --- the cohort at a reference's sites, its cleaning and the split --------------------------
+
+MIN_CALL_RATE = 0.97
+SPLIT_SEED = 20261223
+TEST_MAX = 200
+TEST_SHARE = 0.45
+MIN_PART = 100
+PANEL_GROUP = "Jew_Ashkenazi.HO"
+COHORT = "cohort"
+
+
+def _read_table(path: Path) -> list[dict[str, str]]:
+    lines = path.read_text().splitlines()
+    head = [c.lstrip("#") for c in lines[0].split()]
+    return [dict(zip(head, line.split())) for line in lines[1:]]
+
+
+def write_cohort(lab: Path, work: Path) -> Path:
+    """`work/cohort.{bed,bim,fam}`: the cohort at the sites of `lab`'s (pruned) reference, as
+    that reference writes them (GRCh38 ids and positions, A2 the FASTA's base), the
+    cohort's alleles complemented where `overlap` found the other strand."""
+    ref_ids = {
+        line.split("\t")[1]
+        for line in (lab / build_fine.FOLDER / "pruned.bim").read_text().splitlines()
+    }
+    rows = [
+        line.split("\t")
+        for line in (work / SHARED_TABLE).read_text().splitlines()
+        if line.split("\t")[1] in ref_ids
+    ]
+    (work / "keep_rs.txt").write_text("".join(f"{r[0]}\n" for r in rows))
+    (work / "rename.txt").write_text("".join(f"{r[0]}\t{r[1]}\n" for r in rows))
+    (work / "chr.txt").write_text(
+        "".join(f"{r[1]}\t{r[2].removeprefix('chr')}\n" for r in rows)
+    )
+    (work / "pos.txt").write_text("".join(f"{r[1]}\t{r[3]}\n" for r in rows))
+    (work / "ref.txt").write_text("".join(f"{r[1]}\t{r[4]}\n" for r in rows))
+    steps = (
+        ["--pfile", "/work/gse", "--extract", "/work/keep_rs.txt", "--make-pgen", "--out", "/work/c1"],
+        ["--pfile", "/work/c1", "--update-name", "/work/rename.txt", "--make-pgen", "--out", "/work/c2"],
+        ["--pfile", "/work/c2", "--update-chr", "/work/chr.txt", "2", "1",
+         "--update-map", "/work/pos.txt", "2", "1", "--sort-vars", "--make-pgen", "--out", "/work/c3"],
+        ["--pfile", "/work/c3", "--update-alleles", "/work/flip.txt", "--make-pgen", "--out", "/work/c4"],
+        ["--pfile", "/work/c4", "--ref-allele", "/work/ref.txt", "2", "1",
+         "--make-bed", "--out", f"/work/{COHORT}"],
+    )  # fmt: skip
+    for step in steps:
+        if step[-1] == "/work/c4":
+            _write_complements(
+                work / "c3.pvar", {r[1] for r in rows if r[5] == "1"}, work / "flip.txt"
+            )
+        _plink2(step, work)
+    return work / f"{COHORT}.bed"
+
+
+def _write_complements(pvar: Path, ids: set[str], out: Path) -> None:
+    """plink2's `--update-alleles` lines (id, REF, ALT, new REF, new ALT) that rename each
+    of `ids`' alleles to the other strand's (plink2 2.00a5 has no `--flip`)."""
+    lines = []
+    for row in pvar.read_text().splitlines():
+        if row.startswith("#"):
+            continue
+        _chrom, _pos, vid, ref, alt = row.split("\t")[:5]
+        if vid in ids:
+            c = _COMPLEMENT
+            lines.append(
+                f"{vid}\t{ref}\t{alt}\t{ref.translate(c)}\t{alt.translate(c)}\n"
+            )
+    out.write_text("".join(lines))
+
+
+def drop_one_of_each_pair(
+    pairs: Sequence[tuple[str, str, float]],
+    call_rate: dict[str, float],
+    threshold: float,
+) -> set[str]:
+    """One person of every pair above `threshold`, the one with the lower call rate (then
+    the later id), and never a person already dropped."""
+    gone: set[str] = set()
+    for a, b, kinship in sorted(pairs, key=lambda p: (-p[2], p[0], p[1])):
+        if kinship <= threshold or a in gone or b in gone:
+            continue
+        gone.add(min((a, b), key=lambda i: (call_rate[i], i)))
+    return gone
+
+
+def split(
+    people: Sequence[str], seed: int = SPLIT_SEED
+) -> tuple[list[str], list[str]] | None:
+    """(reference part, test part) of the cleaned cohort: the test part is
+    min(`TEST_MAX`, floor(`TEST_SHARE` of them)) people drawn by `seed`; None when either
+    part would be under `MIN_PART`."""
+    ordered = sorted(people)
+    n_test = min(TEST_MAX, int(TEST_SHARE * len(ordered)))
+    if n_test < MIN_PART or len(ordered) - n_test < MIN_PART:
+        return None
+    test = set(random.Random(seed).sample(ordered, n_test))
+    return [p for p in ordered if p not in test], sorted(test)
+
+
+def prepare(lab: Path, work: Path) -> dict[str, object]:
+    """Clean the cohort and split it, from `work`'s `overlap` files and `lab`'s reference;
+    writes `work/split.json` (ids; keep it out of any report) and returns the counts. A
+    person is dropped for a call rate under `MIN_CALL_RATE` at the reference's sites, for
+    being one of a pair above KING's `trio.KINSHIP` inside the cohort, and for kinship above
+    `trio.FIRST_DEGREE` to a panel individual of `PANEL_GROUP` or to a GIAB trio member."""
+    bed = write_cohort(lab, work)
+    _plink2(
+        ["--bfile", f"/work/{COHORT}", "--missing", "sample-only", "--out", "/work/cm"],
+        work,
+    )
+    rates = {r["IID"]: 1.0 - float(r["F_MISS"]) for r in _read_table(work / "cm.smiss")}
+    _plink2(
+        ["--bfile", f"/work/{COHORT}", "--make-king-table", "--king-table-filter",
+         str(trio.KINSHIP), "--out", "/work/king"],
+        work,
+    )  # fmt: skip
+    inside = trio.read_kin0(work / "king.kin0")
+    # The panel's own people of the group, at the same sites, in one bed with the cohort.
+    reference = lab / build_fine.FOLDER
+    cohort_fam = [
+        line.split()[1] for line in (work / f"{COHORT}.fam").read_text().splitlines()
+    ]
+    cohort_ids = [
+        line.split("\t")[1]
+        for line in (work / f"{COHORT}.bim").read_text().splitlines()
+    ]
+    panel_site = {
+        line.split("\t")[1]: n
+        for n, line in enumerate((reference / "pruned.bim").read_text().splitlines())
+    }
+    panel_fam = [
+        line.split() for line in (reference / "pruned.fam").read_text().splitlines()
+    ]
+    rows_of_group = [n for n, f in enumerate(panel_fam) if f[0] == PANEL_GROUP]
+    members = [panel_fam[n] for n in rows_of_group]
+    group = fa.read_dosages(reference / "pruned.bed", len(panel_fam), rows_of_group)
+    cohort_dosages = fa.read_dosages(bed, len(cohort_fam), list(range(len(cohort_fam))))
+    together: dict[str, fa.Dosages] = {
+        cohort_fam[n]: cohort_dosages[n] for n in range(len(cohort_fam))
+    }
+    for n in rows_of_group:
+        together[panel_fam[n][1]] = [group[n][panel_site[i]] for i in cohort_ids]
+    fa.write_bed(work / "both.bed", work / f"{COHORT}.bim", together)
+    _plink2(
+        ["--bfile", "/work/both", "--make-king-table", "--king-table-filter",
+         str(trio.KINSHIP), "--out", "/work/kingboth"],
+        work,
+    )  # fmt: skip
+    panel_ids = {m[1] for m in members}
+    across = [
+        (a, b, k)
+        for a, b, k in trio.read_kin0(work / "kingboth.kin0")
+        if (a in panel_ids) != (b in panel_ids)
+    ]
+    related_to_group = {
+        (b if a in panel_ids else a) for a, b, k in across if k > trio.FIRST_DEGREE
+    }
+    members_trio = trio.trio_members(lab)
+    if all(m.vcf.is_file() and m.bed.is_file() for m in members_trio):
+        related_to_trio = set(trio.kinship_to_trio(bed, members_trio)[0])
+        trio_check = "run"
+    else:
+        related_to_trio, trio_check = set(), "not run: no GIAB sets in the lab"
+    low = {i for i, r in rates.items() if r < MIN_CALL_RATE}
+    left = {i: r for i, r in rates.items() if i not in low}
+    paired = drop_one_of_each_pair(
+        [p for p in inside if p[0] in left and p[1] in left], rates, trio.KINSHIP
+    )
+    kept = sorted(set(left) - paired - related_to_group - related_to_trio)
+    parts = split(kept)
+    (work / "split.json").write_text(
+        json.dumps(
+            {
+                "seed": SPLIT_SEED,
+                "cleaned": kept,
+                "parts": None
+                if parts is None
+                else {"reference": parts[0], "test": parts[1]},
+            },
+            indent=1,
+        )
+    )
+    return {
+        "cohort individuals": len(rates),
+        "sites": len((work / f"{COHORT}.bim").read_text().splitlines()),
+        "call rate under 0.97": len(low),
+        "pairs above 0.0442 inside the cohort (before cleaning)": len(inside),
+        "pairs above 0.177 inside the cohort": sum(
+            k > trio.FIRST_DEGREE for _, _, k in inside
+        ),
+        "panel group individuals": len(members),
+        "cohort-panel pairs above 0.0442": len(across),
+        "cohort-panel pairs above 0.177": sum(
+            k > trio.FIRST_DEGREE for _, _, k in across
+        ),
+        "dropped as one of a related pair": len(paired),
+        "dropped as related to the panel group": len(related_to_group),
+        "trio check": trio_check,
+        "dropped as related to the trio": len(related_to_trio),
+        "cleaned": len(kept),
+        "split": None
+        if parts is None
+        else {"reference": len(parts[0]), "test": len(parts[1])},
+        "seed": SPLIT_SEED,
     }
 
 

@@ -54,3 +54,20 @@ def test_plink2_tables_are_read_by_column_name(tmp_path: Path) -> None:
     vmiss.write_text("#CHROM\tID\tMISSING_CT\tOBS_CT\tF_MISS\n1\trs1\t4\t942\t0.004\n")
     assert gse23636.read_frequencies(afreq) == {"rs1": ("A", "G")}
     assert gse23636.read_missing(vmiss) == {"rs1": 0.004}
+
+
+def test_one_person_of_each_related_pair_goes_the_one_with_fewer_calls() -> None:
+    rates = {"a": 0.99, "b": 0.98, "c": 0.995, "d": 0.99}
+    pairs = [("a", "b", 0.25), ("b", "c", 0.2), ("c", "d", 0.01)]
+    assert gse23636.drop_one_of_each_pair(pairs, rates, 0.0442) == {"b"}
+
+
+def test_the_split_is_seeded_and_sized_by_the_design() -> None:
+    people = [f"p{i:03d}" for i in range(400)]
+    reference, test = gse23636.split(people) or ([], [])
+    assert len(test) == 180 and len(reference) == 220
+    assert set(reference).isdisjoint(test)
+    assert gse23636.split(list(reversed(people))) == (reference, test)
+    assert gse23636.split(people[:150]) is None  # a part under 100
+    reference, test = gse23636.split([f"q{i}" for i in range(471)]) or ([], [])
+    assert len(test) == 200 and len(reference) == 271
