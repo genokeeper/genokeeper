@@ -174,9 +174,7 @@ Read [Terms you accept](#terms-you-accept) before step 5.
 
 **1. Prerequisites.**
 - Xcode's command line tools (`xcode-select --install`) and [Homebrew](https://brew.sh).
-- uv and seqtk: `brew install uv seqtk`. The bootstrap installs neither. A run from a BAM or
-  CRAM checks for seqtk at its start; a run from FASTQ does not, and the steps that cut a
-  reference sample down (7 and 8) stop without it.
+- uv: `brew install uv`. The bootstrap does not install it.
 - Rosetta (`softwareupdate --install-rosetta`): eight of the pinned images are published for
   Intel (linux/amd64) only.
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), running for every step
@@ -249,8 +247,9 @@ checked, how long it takes and how much disk it needs.
 
 Then check, in seconds and before any download, that the reads come from the platform this
 version supports. With nothing else installed yet, the first run checks read 1's first 100,000
-reads and stops (a BAM or CRAM needs samtools and seqtk on the PATH for this, and its first
-100,000 records are checked):
+reads and stops. Of a BAM or CRAM it checks the first 100,000 records, and needs samtools and
+seqtk for that. Step 5 installs both; to check now on a Mac, run `brew install samtools seqtk`
+first.
 
 ```bash
 uv run genokeeper run
