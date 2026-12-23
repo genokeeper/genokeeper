@@ -19,6 +19,7 @@ The rule, fixed before any held-out projection was run:
 """
 
 import json
+import random
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -157,6 +158,55 @@ def rebuild(
     return held_out(ref, p_dir, keep, work, fixed=held_keep), sizes
 
 
+def split_half(
+    ref: Path,
+    labels_dir: Path,
+    train_keep: Path,
+    held_keep: Path,
+    work: Path,
+    *,
+    seed: int = 20261223,
+) -> tuple[list[Person], dict[str, int]]:
+    """The control for what a recovery figure means: the largest label's individuals (training
+    and held-out alike) are dealt at random into two fake labels, `HALF_A` and `HALF_B`, which
+    are one population; `rebuild` then builds P and projects as for any other reference. Two
+    labels that are one population cannot do better than about half each; the figure is the
+    floor for a label that has one neighbour it cannot be told from."""
+    spec = json.loads((labels_dir / fine_admixture.GROUPS_FILE).read_text())
+    here = panel_fine.read_fam(ref / "pruned.fam")
+    sizes: dict[str, int] = {}
+    label_of = {g: label for label in spec["groups"] for g in label.split(SEPARATOR)}
+    for g, _ in here:
+        if g in label_of:
+            sizes[label_of[g]] = sizes.get(label_of[g], 0) + 1
+    big = max(sizes, key=sizes.__getitem__)
+    members = sorted(i for g, i in here if label_of.get(g) == big)
+    rng = random.Random(seed)
+    rng.shuffle(members)
+    half = {i: "HALF_A" if k % 2 == 0 else "HALF_B" for k, i in enumerate(members)}
+    ref2 = work / "ref"
+    ref2.mkdir(parents=True, exist_ok=True)
+    for name in ("pruned.bed", "pruned.bim"):
+        (ref2 / name).unlink(missing_ok=True)
+        (ref2 / name).symlink_to((ref / name).resolve())
+    fam = (ref / "pruned.fam").read_text().splitlines()
+    (ref2 / "pruned.fam").write_text(
+        "".join(
+            " ".join([half.get(f.split()[1], f.split()[0]), *f.split()[1:]]) + "\n"
+            for f in fam
+            if f.strip()
+        )
+    )
+    labels2 = work / "labels"
+    labels2.mkdir(parents=True, exist_ok=True)
+    groups = {k: v for k, v in spec["groups"].items() if k != big}
+    groups |= {"HALF_A": len(groups) + 1, "HALF_B": len(groups) + 2}
+    (labels2 / fine_admixture.GROUPS_FILE).write_text(
+        json.dumps({"K": len(groups), "groups": groups})
+    )
+    return rebuild(ref2, labels2, train_keep, held_keep, work / "run")
+
+
 def describe(
     people: Sequence[Person], trained: Mapping[str, int] | None = None
 ) -> dict[str, object]:
@@ -180,6 +230,14 @@ def describe(
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    if args[:1] == ["--threads"] and len(args) > 2:
+        fine_admixture.THREADS = closest.PLINK_THREADS = int(args[1])
+        args = args[2:]
+    if args[:1] == ["split-half"] and len(args) == 6:
+        ref, labels, keep, held, work = (Path(a) for a in args[1:])
+        people, trained = split_half(ref, labels, keep, held, work)
+        print(json.dumps(describe(people, trained), indent=1))
+        return 0
     if args[:1] == ["rebuild"] and len(args) == 6:
         ref, labels, keep, held, work = (Path(a) for a in args[1:])
         people, trained = rebuild(ref, labels, keep, held, work)
@@ -187,8 +245,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if len(args) != 4:
         print(
-            "usage: recoverable REF P_DIR TRAIN_KEEP WORK\n"
-            "       recoverable rebuild REF LABELS_DIR TRAIN_KEEP HELD_KEEP WORK",
+            "usage: recoverable [--threads N] REF P_DIR TRAIN_KEEP WORK\n"
+            "       recoverable rebuild REF LABELS_DIR TRAIN_KEEP HELD_KEEP WORK\n"
+            "       recoverable split-half REF LABELS_DIR TRAIN_KEEP HELD_KEEP WORK",
             file=sys.stderr,
         )
         return 2

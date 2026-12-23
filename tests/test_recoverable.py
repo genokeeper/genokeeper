@@ -77,3 +77,34 @@ def test_rebuild_trains_on_the_old_people_and_projects_the_old_held_out(
     people, sizes = r.rebuild(ref, labels, train, held, tmp_path / "w")
     assert built["kept"] == [["a1", "b1"], ["a2", "b2"]]  # "new" is in neither list
     assert [p[0] for p in people] == ["A", "B"] and sizes == {"A": 1, "B": 1}
+
+
+def test_split_half_deals_the_largest_label_into_two_fake_labels(
+    tmp_path, monkeypatch
+) -> None:
+    import json
+
+    ref = tmp_path / "ref"
+    ref.mkdir()
+    (ref / "pruned.bed").write_bytes(b"x")
+    (ref / "pruned.bim").write_text("")
+    fam = [("A", f"a{i}") for i in range(6)] + [("B", f"b{i}") for i in range(2)]
+    (ref / "pruned.fam").write_text("".join(f"{g} {i} 0 0 0 -9\n" for g, i in fam))
+    labels = tmp_path / "labels"
+    labels.mkdir()
+    (labels / "groups.json").write_text(
+        json.dumps({"K": 2, "groups": {"A": 1, "B": 2}})
+    )
+    seen: dict[str, object] = {}
+
+    def fake(ref2, labels2, train, held, work):
+        seen["fam"] = (ref2 / "pruned.fam").read_text().splitlines()
+        seen["groups"] = json.loads((labels2 / "groups.json").read_text())["groups"]
+        return [], {}
+
+    monkeypatch.setattr(r, "rebuild", fake)
+    r.split_half(ref, labels, tmp_path / "t", tmp_path / "h", tmp_path / "w")
+    assert sorted(seen["groups"]) == ["B", "HALF_A", "HALF_B"]  # type: ignore[arg-type]
+    firsts = [line.split()[0] for line in seen["fam"]]  # type: ignore[union-attr]
+    assert firsts.count("HALF_A") == 3 and firsts.count("HALF_B") == 3
+    assert firsts[6:] == ["B", "B"]
