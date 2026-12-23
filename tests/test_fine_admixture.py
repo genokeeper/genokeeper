@@ -1,6 +1,7 @@
 """The percentages over merged reference groups: merging, ranges, what is shown, and the
 statement's reasons for withholding."""
 
+import json
 import random
 from pathlib import Path
 from typing import Any
@@ -203,3 +204,76 @@ def test_claim_is_withheld_with_its_reason(
 ) -> None:
     fields, _, why = fine_admixture_claim(result, closest, coarse, table)
     assert fields is None and why is not None and words in why
+
+
+def _simulation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workers: int):
+    """`simulate` on a tiny reference with the containers stubbed: projections answer from a
+    hash of the sample's name and count how many run at once."""
+    import hashlib
+    import threading
+    import time
+
+    from genokeeper.calibrate import ancestry_fine as af
+
+    tmp_path = tmp_path / f"run{workers}"
+    ref = tmp_path / "ref"
+    ref.mkdir(parents=True)
+    sites = 40
+    bim = ref / "pruned.bim"
+    bim.write_text("".join(f"1\ts{i}\t0\t{i * 600_000}\tA\tG\n" for i in range(sites)))
+    groups = {"A": "x", "B": "x", "C": "y", "D": "z"}
+    fam = [(g, f"{g}{i}") for g in groups for i in range(8)]
+    fa.write_bed(
+        ref / "pruned.bed",
+        bim,
+        {i: [(len(i) + s) % 3 for s in range(sites)] for _, i in fam},
+    )
+    (ref / "pruned.fam").write_text("".join(f"{g} {i} 0 0 0 -9\n" for g, i in fam))
+    fold_of = {i: 0 for _, i in fam}
+    labels = sorted(set(groups.values()))
+    live = {"now": 0, "most": 0}
+    lock = threading.Lock()
+
+    def build_p(ref_: Path, merged: object, out: Path, *, keep_q: bool = False) -> Path:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / fa.GROUPS_FILE).write_text(
+            json.dumps({"K": 3, "groups": {k: n for n, k in enumerate(labels)}})
+        )
+        return out
+
+    def project(bed: Path, p_dir: Path, out: Path, *, reuse: bool = False):
+        with lock:
+            live["now"] += 1
+            live["most"] = max(live["most"], live["now"])
+        time.sleep(0.05)
+        with lock:
+            live["now"] -= 1
+        names = [
+            line.split()[1] for line in bed.with_suffix(".fam").read_text().splitlines()
+        ]
+        rows = []
+        for n in names:
+            h = hashlib.sha256(n.encode()).digest()
+            raw = [h[0] + 1, h[1] + 1, h[2] + 1]
+            rows.append({k: v / sum(raw) for k, v in zip(labels, raw)})
+        return rows
+
+    monkeypatch.setattr(fa, "build_p", build_p)
+    monkeypatch.setattr(fa, "project", project)
+    monkeypatch.setattr(af.closest, "subset_bed", lambda *a, **k: None)
+    monkeypatch.setattr(af, "PER_KIND", 3)
+    monkeypatch.setattr(af, "CHUNK", 2)
+    work = tmp_path / "work"
+    work.mkdir()
+    result = af.simulate(ref, groups, fam, fold_of, work, False, workers)
+    return result, live["most"], work
+
+
+def test_simulation_projections_may_run_side_by_side_with_the_same_numbers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    one, most_one, _ = _simulation(tmp_path, monkeypatch, 1)
+    four, most_four, _ = _simulation(tmp_path, monkeypatch, 4)
+    assert one == four
+    assert most_one == 1
+    assert most_four > 1

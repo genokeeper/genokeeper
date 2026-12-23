@@ -36,6 +36,7 @@ import shutil
 import tempfile
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -394,7 +395,7 @@ def measure(ref: Path, work: Path, keep_files: bool = False) -> AncestryFineTabl
         sites=sites,
         nameable=nameable,
         merged=merged,
-        mixtures=simulate(ref, merged, fam, fold_of, work, keep_files),
+        mixtures=simulate(ref, merged, fam, fold_of, work, keep_files, workers()),
     )
 
 
@@ -443,6 +444,7 @@ def simulate(
     fold_of: Mapping[str, int],
     work: Path,
     keep_files: bool = False,
+    workers: int = 1,
 ) -> dict[str, dict[str, Any]]:
     """Case 3 of the design (`keep_files`: leave each chunk's inputs and outputs in `work`): mixtures of held-out individuals of different merged groups at known
     weights (`MIXTURES`, `PER_KIND` of each), projected with their `BOOTSTRAPS` copies on a
@@ -457,7 +459,8 @@ def simulate(
     )
     closest.subset_bed(ref / "pruned.bed", keep, train / "pruned")
     p_dir = work / "sim-p"
-    fine_admixture.build_p(train, merged, p_dir)
+    if not (keep_files and fine_admixture.p_ready(p_dir)):
+        fine_admixture.build_p(train, merged, p_dir, keep_q=keep_files)
     dosages = fine_admixture.read_dosages(
         ref / "pruned.bed", len(fam), [rows[i] for _, i in donors]
     )
@@ -467,7 +470,9 @@ def simulate(
     definitions: dict[str, dict[str, Any]] = {}
     rng = random.Random(SEED)
     bim = ref / "pruned.bim"
-    found: dict[str, dict[str, Any]] = {}
+    # Every mixture is drawn first, in this order, so the rng does not depend on how the
+    # projections below are scheduled.
+    jobs: list[tuple[str, int, list[tuple[str, dict[str, float]]]]] = []
     for kind, weights in MIXTURES.items():
         mixes = []
         for m in range(PER_KIND):
@@ -481,25 +486,37 @@ def simulate(
             mixes.append(
                 (f"{kind}.{m}", truth, _mix([d for _, d in parts], weights, rng))
             )
-        total: Counter[str] = Counter()
         for c in range(0, len(mixes), CHUNK):
             chunk = mixes[c : c + CHUNK]
             samples: dict[str, fine_admixture.Dosages] = {}
             for name, _, genome in chunk:
                 samples |= fine_admixture.bootstrap_samples(name, genome, bim)
-            bed = fine_admixture.write_bed(
-                work / f"mix-{kind}-{c}" / "s.bed", bim, samples
-            )
-            shares = fine_admixture.project(
-                bed, p_dir, work / f"mix-{kind}-{c}" / "out"
-            )
+            fine_admixture.write_bed(work / f"mix-{kind}-{c}" / "s.bed", bim, samples)
+            jobs.append((kind, c, [(n, t) for n, t, _ in chunk]))
+
+    # Each projection is one container on one thread with the same seed and P file, so the
+    # numbers do not depend on how many run at once.
+    def run(job: tuple[str, int, list[tuple[str, dict[str, float]]]]):
+        folder = work / f"mix-{job[0]}-{job[1]}"
+        return fine_admixture.project(
+            folder / "s.bed", p_dir, folder / "out", reuse=keep_files
+        )
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        projected = list(pool.map(run, jobs))
+    found: dict[str, dict[str, Any]] = {}
+    step = 1 + fine_admixture.BOOTSTRAPS
+    for kind, weights in MIXTURES.items():
+        total: Counter[str] = Counter()
+        for (k, c, chunk), shares in zip(jobs, projected):
+            if k != kind:
+                continue
             # Rows come back in the order written: each mixture's own, then its copies.
-            step = 1 + fine_admixture.BOOTSTRAPS
-            for k, (_, truth, _) in enumerate(chunk):
-                got = fine_admixture.ranges(shares[k * step : (k + 1) * step])
+            for n, (_, truth) in enumerate(chunk):
+                got = fine_admixture.ranges(shares[n * step : (n + 1) * step])
                 total.update(_judge(got, truth))
             if not keep_files:
-                shutil.rmtree(work / f"mix-{kind}-{c}")
+                shutil.rmtree(work / f"mix-{k}-{c}")
         cases = PER_KIND * len(weights)
         found[kind] = {
             "mixtures": PER_KIND,
@@ -575,6 +592,13 @@ def _small_groups(
 
 
 KEEP_ENV = "GENOKEEPER_ANCESTRY_FINE_WORK"
+WORKERS_ENV = "GENOKEEPER_ANCESTRY_FINE_WORKERS"
+
+
+def workers() -> int:
+    """How many projections of the simulation run at once (default 1; the result does not
+    depend on it)."""
+    return max(1, int(os.environ.get(WORKERS_ENV, "1")))
 
 
 def build_table(ref: Path) -> AncestryFineTable:

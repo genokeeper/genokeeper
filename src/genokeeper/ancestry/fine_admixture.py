@@ -148,7 +148,18 @@ def write_labels(ref: Path, merged: Mapping[str, str], out: Path) -> dict[str, i
     return numbers
 
 
-def build_p(ref: Path, merged: Mapping[str, str], out: Path) -> Path:
+def p_ready(p_dir: Path) -> bool:
+    """Whether `p_dir` holds a finished `build_p` result."""
+    try:
+        k = int(json.loads((p_dir / GROUPS_FILE).read_text())["K"])
+    except OSError, ValueError, KeyError:
+        return False
+    return (p_dir / f"reference.K{k}.s{SEED}.P").is_file()
+
+
+def build_p(
+    ref: Path, merged: Mapping[str, str], out: Path, *, keep_q: bool = False
+) -> Path:
     """fastmixture's supervised run over `ref/pruned.bed` with the merged labels
     (`write_labels`): the P file in `out`. One container, offline, gated `LABEL`."""
     numbers = write_labels(ref, merged, out)
@@ -167,7 +178,8 @@ def build_p(ref: Path, merged: Mapping[str, str], out: Path) -> Path:
     if not p_file.is_file():
         raise ValueError(f"fastmixture wrote no {p_file.name}")
     for extra in (*out.glob("reference.*.Q"), *out.glob("reference.*.log")):
-        extra.unlink()
+        if not keep_q:
+            extra.unlink()
     return p_file
 
 
@@ -250,14 +262,20 @@ def read_q_rows(path: Path, groups: Sequence[str]) -> list[dict[str, float]]:
     return [dict(zip(groups, map(float, r), strict=True)) for r in rows]
 
 
-def project(bed: Path, p_dir: Path, out: Path) -> list[dict[str, float]]:
+def project(
+    bed: Path, p_dir: Path, out: Path, *, reuse: bool = False
+) -> list[dict[str, float]]:
     """Every sample of `bed` projected on the P file in `p_dir`: one row of shares per
-    sample, keyed by merged label."""
+    sample, keyed by merged label. `reuse`: an `out` that already holds the answer (its Q
+    file) is read, not computed again."""
     spec = json.loads((p_dir / GROUPS_FILE).read_text())
     k = int(spec["K"])
     groups = sorted(spec["groups"], key=spec["groups"].__getitem__)
     p_file = p_dir / f"reference.K{k}.s{SEED}.P"
     out.mkdir(parents=True, exist_ok=True)
+    q = out / f"projection.K{k}.s{SEED}.Q"
+    if reuse and q.is_file():
+        return read_q_rows(q, groups)
     run_container(
         "fastmixture",
         [
@@ -269,7 +287,6 @@ def project(bed: Path, p_dir: Path, out: Path) -> list[dict[str, float]]:
         platform=PLATFORMS["fastmixture"],
         label=LABEL,
     )  # fmt: skip
-    q = out / f"projection.K{k}.s{SEED}.Q"
     if not q.is_file():
         raise RuntimeError(f"fastmixture wrote no {q.name}")
     return read_q_rows(q, groups)
