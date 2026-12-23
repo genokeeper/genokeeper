@@ -258,6 +258,7 @@ def test_the_run_records_the_file_it_was_built_from(
     assert 0 < vcf["autosome_covered"] < 0.01
     assert vcf["made_no_call"] == 0
     assert inputs["calibration"] == {"present": False, "reason": NEEDS_READS}
+    assert inputs["haplocheck"]["status"] == "not run"
     assert inputs["sex"] == {"value": "male", "decided_by": "given"}
     assert inputs["pgx"]["phase"] == NEEDS_READS
     assert inputs["pgx"]["ugt1a1_28_trusted"] is False
@@ -523,6 +524,36 @@ def test_the_sex_not_given_is_read_from_the_calls_on_chrx(
     with connect(genome.store) as con:
         inputs = _inputs_json(con, run_id)
     assert inputs["sex"] == {"value": sex, "decided_by": SEX_FROM_CALLS}
+
+
+@pytest.mark.parametrize(
+    ("share", "decided"),
+    [
+        (calls.X_SHARE_MALE_MAX, "male"),
+        (calls.X_SHARE_MALE_MAX + 0.01, None),
+        (calls.X_SHARE_FEMALE_MIN - 0.01, None),
+        (calls.X_SHARE_FEMALE_MIN, "female"),
+    ],
+)
+def test_the_sex_of_calls_is_decided_by_the_two_measured_bounds(
+    genome: Genome,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    share: float,
+    decided: str | None,
+) -> None:
+    """A share between the bounds is neither sex: the run names `--sex`."""
+    monkeypatch.setattr(pipeline, "x_het_share", lambda *_, **__: (share, 20_000))
+    read = lambda: pipeline.sex_of_calls(  # noqa: E731
+        genome.lab.paths.lab / "unread.vcf.gz",
+        lab=genome.lab.paths.lab,
+        grading=_grading(),
+    )
+
+    if decided is None:
+        with pytest.raises(RunRefused, match="--sex"):
+            read()
+    else:
+        assert read() == decided
 
 
 def test_with_the_typing_table_what_calls_give_is_typed_and_what_reads_give_is_not(
