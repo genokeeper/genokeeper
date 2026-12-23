@@ -31,8 +31,8 @@ from genokeeper.calibrate.stage3 import HG002_BENCH_BED, HG002_TRUTH_VCF
 from genokeeper.containers import PLATFORMS, run_container
 from genokeeper.typing_files import LABEL
 
-# KING's cut between fourth degree and third degree or closer (0.0442, as in the KING and
-# plink2 manuals).
+# KING's lower bound of third degree (kinship 0.0442; second degree starts at 0.0884, first at
+# 0.177): Manichaikul et al. 2010, Bioinformatics 26:2867, the inference table.
 KINSHIP = 0.0442
 # KING's lower bound of first degree, and the trio's names.
 FIRST_DEGREE = 0.177
