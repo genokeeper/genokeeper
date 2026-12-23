@@ -335,6 +335,25 @@ def test_a_file_name_that_begins_with_a_dash_is_read_as_a_file(
     assert not Path("x.bam").exists()
 
 
+def test_a_reference_name_that_begins_with_a_dash_is_read_as_a_file(
+    tmp_path: Path, fasta: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """samtools would read `-oKEPT.fa` as its option `-o`, and write over `KEPT.fa`."""
+    source, _ = _good(tmp_path, fasta, "cram")
+    monkeypatch.chdir(source.parent)
+    shutil.copy(fasta, "-oKEPT.fa")
+    kept = Path("KEPT.fa")
+    kept.write_text("a file the person already had\n")
+    typed = Path("-oKEPT.fa")
+
+    check_reads(source, typed)
+    out = (tmp_path / "1.fq.gz", tmp_path / "2.fq.gz")
+    to_fastq(source, typed, out, threads=1)
+
+    assert counts(source, typed, threads=1) == fastq_counts(out)
+    assert kept.read_text() == "a file the person already had\n"
+
+
 @pytest.mark.tools
 def test_a_file_that_is_neither_bam_nor_cram_is_refused(tmp_path: Path) -> None:
     text = tmp_path / "reads.bam"

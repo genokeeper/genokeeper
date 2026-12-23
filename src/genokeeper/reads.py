@@ -133,7 +133,7 @@ def _check_reference(cram: Path, contigs: dict[str, str | None], fasta: Path) ->
     if not fasta.is_file():
         raise ReadsRefused(f"missing input: the reference FASTA {fasta}")
     try:
-        listed = run_tool(gated("dna:qc", ["samtools", "dict", str(fasta)]))
+        listed = run_tool(gated("dna:qc", ["samtools", "dict", as_argument(fasta)]))
     except ToolFailed as e:
         raise ReadsRefused(
             f"{fasta}: not a FASTA samtools reads: {_last_line(e)}"
