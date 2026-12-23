@@ -30,6 +30,19 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   `not covered:` means no method or score qualifies, so say "not covered" and the reason,
   never "genotype unknown", and where the claim holds `withheld`, what it holds too (see
   Withheld values).
+- **A run built from a VCF says so first.** When `versions` holds `calls_from` (for
+  example `DeepVariant 1.10.0`), the run was built from a file of calls somebody else made,
+  not from reads. Open every answer with it: "this run was built from a VCF called by
+  DeepVariant 1.10.0; its genotypes carry no measured error rate, and results that need
+  reads are not assessed". Then, for each genotype: `reliability.p_wrong` is null, `level`
+  is never `high`, and `warnings` holds `not calibrated: called by … outside this pipeline`.
+  For a carried variant say "not calibrated: called by that caller, not checked by
+  genokeeper; confirm in a clinical laboratory". For a reference genotype say "reference
+  according to the caller's reference block (GQ n); not calibrated". A claim whose reason
+  is `needs the reads: this run was built from a VCF` is not assessed and never a
+  negative: chrM and the haplogroups, CYP2D6, CYP2B6, HLA and MT-RNR1, repeats, SMN1,
+  deletions, copy number, insertions, paralog loci, Lp(a), per-gene coverage and phase.
+  Say that a run from the BAM, CRAM or FASTQ (`genokeeper run --reads`) gives them.
 - **A withheld value is never a result.** Where a calibration table withheld what a tool
   measured, the statement stays unassessed and its claim keeps the value under `withheld`.
   Report it with its reliability, the reason and its significance, never as the user's
@@ -152,6 +165,8 @@ Fit the filters to the question:
   it no germline classification, as a prediction: see Predicted findings): say so, never
   that it is absent. Without a `gnomad_faf` key the run was
   graded before the gnomAD frequency table: say population frequency was not checked.
+  With a `calls_from` key (the caller and version a VCF's header declares; `deepvariant`
+  is then absent) the run was built from a VCF: see the ground rule above.
   `show` and `genotype` print no `versions`: read them from `query --json --run <run_id>`.
 - `findings` — the kept findings, already in order: by source first (every source but the
   stage-3 ones and `vep`, then the stage-3 screens `smn`, `expansionhunter`, `yleaf`,
@@ -310,7 +325,10 @@ Each finding has these keys:
     without the correct copies of GRCh38's false duplications) and outside HG002's cells
     (v5.0q's benchmark, which holds none of some copies, such as chr22:18.8–18.9 Mb; with
     HG002's cells not current, every call outside HG003's regions): its `p_wrong` is null and its `level` rests
-    on DeepVariant's own estimate; say so. Two warnings mark a reference inferred rather
+    on DeepVariant's own estimate; say so. `not calibrated: called by … outside this pipeline` (the
+    caller and its version in between) marks every call of a run built from a VCF: no error rate was
+    measured for that caller's calls, and its `level` is the caller's own GQ estimate,
+    never above `medium`. Two warnings mark a reference inferred rather
     than called: `another allele called at this position` (`dosage` `0` because a
     different ALT was called there) and `indel site in a reference block; reference
     inferred`; for an insertion or deletion outside the calibrated regions they keep the
