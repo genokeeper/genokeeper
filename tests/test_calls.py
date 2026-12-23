@@ -403,19 +403,25 @@ def test_the_run_command_judges_a_vcf_before_any_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _lab(tmp_path, monkeypatch, reference=True)
-    monkeypatch.setattr(
-        pipeline, "open_faf_table", lambda *_a, **_k: pytest.fail("a table was opened")
-    )
+    opened: list[str] = []
+
+    def table(*_a: object, **_k: object) -> object:
+        opened.append("faf")
+        raise pipeline.RunRefused("the tables are looked for next")
+
+    monkeypatch.setattr(pipeline, "open_faf_table", table)
     listed = _write(tmp_path / "person.vcf", [RECORDS[1].replace(",<*>", "")])
     whole = _write(tmp_path / "person.g.vcf", RECORDS)
 
     assert _refused_run(capsys, "--vcf", str(listed)).startswith(
         f"genokeeper run: {listed}: lists only variant sites"
     )
+    assert opened == []
+    # An accepted file goes on to the run, whose tables are looked for only now.
     assert _refused_run(capsys, "--vcf", str(whole)) == (
-        f"genokeeper run: {whole}: a GRCh38 DeepVariant gVCF; a run from a VCF is not"
-        " available in this version"
+        "genokeeper run: the tables are looked for next"
     )
+    assert opened == ["faf"]
 
 
 @pytest.mark.parametrize(

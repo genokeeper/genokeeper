@@ -48,6 +48,14 @@ SAMPLE = 100_000
 CALLER = "DeepVariant"
 
 _BLOCK = "<*>"
+# Bumped when `import_calls` writes other files from the same input.
+IMPORT_VERSION = "1"
+# The least share of the autosomes a whole genome's calls cover at the reader's depth.
+MIN_AUTOSOME_COVERED = 0.8
+# The share of allele-balanced SNVs on the mappable non-PAR chrX (`sex.x_het_share`) that
+# tells one X from two in a file of calls.
+X_SHARE_MALE_MAX = 0.42
+X_SHARE_FEMALE_MIN = 0.54
 _AUTOSOMES = frozenset(f"chr{n}" for n in range(1, 23))
 _PRIMARY = _AUTOSOMES | {"chrX", "chrY"}
 # chr1's length in the two other assemblies a person's calls are likely to be on (UCSC's
@@ -387,7 +395,7 @@ def import_calls(
     file through."""
     gvcf, vcf = out / f"{name}.g.vcf.gz", out / f"{name}.vcf.gz"
     with Path(f"{fasta}.fai").open() as index:
-        known = [line.split("\t")[0] for line in index]
+        known = [line.split("\t")[:2] for line in index]
     with tempfile.TemporaryDirectory(prefix=".import-", dir=out) as scratch:
         work = Path(scratch)
         source = accepted.path
@@ -404,7 +412,9 @@ def import_calls(
         # Only the reference's contigs: a file aligned to a reference with decoys or
         # alternate contigs holds records no step can place.
         copied = work / "copied.g.vcf.gz"
-        kept = ["bcftools", "view", "-t", ",".join(known)]
+        whole = work / "contigs.tsv"  # a file: a contig's name may hold `:` or `,`
+        whole.write_text("".join(f"{c}\t1\t{length}\n" for c, length in known))
+        kept = ["bcftools", "view", "-T", str(whole)]
         run_tool([*kept, *to_file, str(copied), str(source)])
         sample = work / "sample.txt"
         sample.write_text(f"{name}\n")
