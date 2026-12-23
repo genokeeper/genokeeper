@@ -71,3 +71,19 @@ def test_the_split_is_seeded_and_sized_by_the_design() -> None:
     assert gse23636.split(people[:150]) is None  # a part under 100
     reference, test = gse23636.split([f"q{i}" for i in range(471)]) or ([], [])
     assert len(test) == 200 and len(reference) == 271
+
+
+def test_the_command_line_has_a_prepare_option(monkeypatch, tmp_path) -> None:
+    seen: list[str] = []
+    monkeypatch.setattr(
+        gse23636, "prepare", lambda lab, work: seen.append("prepare") or {}
+    )
+    monkeypatch.setattr(
+        gse23636, "overlap", lambda lab, work: seen.append("overlap") or {}
+    )
+    monkeypatch.setattr(
+        gse23636, "load_paths", lambda: type("P", (), {"lab": tmp_path})()
+    )
+    assert gse23636.main([str(tmp_path / "w"), "--prepare"]) == 0
+    assert gse23636.main([str(tmp_path / "w")]) == 0
+    assert seen == ["prepare", "overlap"]

@@ -420,9 +420,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "work", type=Path, help="folder for the downloads and the outputs"
     )
+    parser.add_argument(
+        "--prepare",
+        action="store_true",
+        help="instead of the overlap: clean the cohort at the lab's reference sites and split it",
+    )
     args = parser.parse_args(argv)
     args.work.mkdir(parents=True, exist_ok=True)
-    print(json.dumps(overlap(load_paths().lab, args.work), indent=1))
+    lab = load_paths().lab
+    done = prepare(lab, args.work) if args.prepare else overlap(lab, args.work)
+    print(json.dumps(done, indent=1))
     return 0
 
 
