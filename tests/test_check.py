@@ -1024,9 +1024,10 @@ def test_a_check_json_with_a_broken_count_is_not_read(tmp_path: Path) -> None:
     lab = tmp_path / "lab"
     state = run_check(lab, broken("cpic"), NOW)
     assert state["failing"]["cpic"]["days"] == 1
-    state["failing"]["cpic"]["days"] = "many"
-    (lab / "refresh" / "check.json").write_text(json.dumps(state))
-    assert check.read_state(lab) is None
+    for broken_count in ({"cpic": {**state["failing"]["cpic"], "days": "many"}}, []):
+        state["failing"] = broken_count
+        (lab / "refresh" / "check.json").write_text(json.dumps(state))
+        assert check.read_state(lab) is None
     del state["failing"]  # as a version before this one wrote it
     (lab / "refresh" / "check.json").write_text(json.dumps(state))
     assert check.read_state(lab) == state

@@ -685,7 +685,9 @@ def read_state(lab: Path) -> dict[str, Any] | None:
         assert isinstance(state["sources"], list) and isinstance(
             state["notified"], dict
         )
-        for count in state.get("failing", {}).values():
+        failing = state.get("failing", {})
+        assert isinstance(failing, dict)
+        for count in failing.values():
             assert isinstance(count["days"], int) and "last" in count
             assert "announced" in count
     except OSError, ValueError, KeyError, TypeError, AssertionError:
