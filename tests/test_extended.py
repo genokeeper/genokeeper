@@ -133,7 +133,8 @@ def test_the_parameters_of_the_row_tests_are_the_ones_fixed_before_the_run() -> 
     assert {"Italy", "Israel", "Yemen", "Turkey", "Georgia", "Spain", "Greece"} <= (
         extended.NEIGHBOUR_COUNTRIES
     )
-    assert not {"Iran", "France", "Egypt", "Algeria"} & extended.NEIGHBOUR_COUNTRIES
+    assert {"Iran", "Egypt"} <= extended.NEIGHBOUR_COUNTRIES
+    assert not {"France", "Algeria", "Pakistan"} & extended.NEIGHBOUR_COUNTRIES
     assert extended.MIX_RATIOS == ("90:10", "70:30", "50:50")
     assert set(extended.MIX_RATIOS) <= set(af.MIXTURES)
     assert (extended.MIX_PER_RATIO, extended.MIX_ERROR_MAX) == (25, 0.08)
@@ -148,7 +149,7 @@ def test_neighbours_are_labels_of_twenty_in_the_regions_by_modal_country(
     people = (
         [("Italian_North.HO", f"i{k}", "Italy") for k in range(20)]
         + [("Few.HO", f"f{k}", "Spain") for k in range(19)]  # under 20
-        + [("Iranian.HO", f"r{k}", "Iran") for k in range(30)]  # Southern Asia
+        + [("Iranian.HO", f"r{k}", "Iran") for k in range(30)]  # Iran is in the rule
         + [("Basque.HO", f"b{k}", "France") for k in range(20)]
         + [("Basque.HO", f"s{k}", "Spain") for k in range(9)]  # modal France
         + [("Georgian.HO", f"g{k}", "Georgia") for k in range(10)]
@@ -167,6 +168,7 @@ def test_neighbours_are_labels_of_twenty_in_the_regions_by_modal_country(
     )
     assert extended.neighbours(out, janno) == {
         "Georgian.HO": 20,
+        "Iranian.HO": 30,
         "Italian_North.HO": 20,
     }
 

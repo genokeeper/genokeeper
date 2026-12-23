@@ -61,13 +61,15 @@ CHI2_MEDIAN = (
 # (iii) The neighbouring labels, by the spec's words "Southern European, Levantine and Middle
 # Eastern groups with at least 20 panel individuals": a label of the reference with at least
 # `NEIGHBOUR_MIN` individuals whose most common `Country` in the panel's .janno is one of
-# `NEIGHBOUR_COUNTRIES`, the United Nations geoscheme's (M49) Southern Europe and Western Asia
-# (the latter holds the Levant and the Arabian peninsula; Iran is Southern Asia, Egypt Northern
-# Africa, France Western Europe, so Iranian, Iran_Zoroastrian, Basque and Mozabite are not
-# neighbours by this rule). On the lab's reference it gives 12 labels, 505 individuals:
-# BedouinA 25, Druze 39, Georgian 23, Greek 20, Italian_North 39, Italian_South 21,
-# Palestinian 34, Sardinian 25, Spanish 172, Turkish 50, Yemeni_Highlands 29, Yemeni_Northwest
-# 28 (all `.HO`); the report prints the labels and counts it resolves. The test: of the
+# `NEIGHBOUR_COUNTRIES`: the United Nations geoscheme's (M49) Southern Europe and Western Asia
+# (the latter holds the Levant and the Arabian peninsula), and Iran and Egypt, which M49 leaves
+# out (Southern Asia, Northern Africa) and an ordinary definition of the Middle East holds.
+# France (Basque, modal country) and Algeria (Mozabite) stay out. On the lab's reference it
+# gives 14 labels, 567 individuals: BedouinA 25, Druze 39, Georgian 23, Greek 20, Iran_Zoroastrian
+# 24, Iranian 38, Italian_North 39, Italian_South 21, Palestinian 34, Sardinian 25, Spanish 172,
+# Turkish 50, Yemeni_Highlands 29, Yemeni_Northwest
+# 28 (all `.HO`; the one label with Egypt as modal country, Egyptian, has 18 and is under the
+# minimum); the report prints the labels and counts it resolves. The test: of the
 # neighbouring labels' individuals of the mixtures' donor fold (never in the P file they are
 # projected on), at least `NEIGHBOUR_SPECIFIC` have under `NEIGHBOUR_SHARE_MAX` of their share
 # on the Ashkenazi label.
@@ -84,6 +86,8 @@ NEIGHBOUR_COUNTRIES = frozenset(
         "Armenia", "Azerbaijan", "Bahrain", "Cyprus", "Georgia", "Iraq", "Israel",
         "Jordan", "Kuwait", "Lebanon", "Oman", "Palestine", "Qatar", "Saudi Arabia",
         "Syria", "Turkey", "United Arab Emirates", "Yemen",
+        # Middle East by the ordinary definition, outside the two M49 regions
+        "Iran", "Egypt",
     }
 )  # fmt: skip
 # (iv) Mixtures of a held-out person of the label with a neighbouring individual, as the
