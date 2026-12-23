@@ -2,8 +2,11 @@
 
 from pathlib import Path
 
-from genokeeper.ancestry import extended
+import pytest
+
+from genokeeper.ancestry import closest, extended
 from genokeeper.ancestry import fine_admixture as fa
+from genokeeper.calibrate import ancestry_fine as af
 
 
 def _bed(
@@ -47,3 +50,76 @@ def test_the_cohort_people_join_the_reference_at_the_reference_sites(
     assert (tmp_path / "out" / "pruned.bim").read_text() == (
         tmp_path / "ref" / "pruned.bim"
     ).read_text()
+
+
+def test_wilson_lower_end_and_the_naming_gate_at_the_designs_numbers() -> None:
+    assert extended.wilson_low(200, 200) == pytest.approx(200 / (200 + 1.96**2))
+    assert extended.wilson_low(0, 0) == 0.0
+    # 180 of 200 is exactly 0.90 and its lower end (0.8505) clears 0.85
+    assert extended.naming_gate(180, 200, True)["named"] is True
+    assert extended.naming_gate(179, 200, True)["named"] is False  # 0.895
+    # 18 of 20 is 0.90 but its lower end is far under 0.85
+    gate = extended.naming_gate(18, 20, True)
+    assert gate["share at least 0.90"] and not gate["lower end at least 0.85"]
+    assert gate["named"] is False
+    assert extended.naming_gate(199, 200, False)["named"] is False  # batch check failed
+
+
+def test_batch_distance_is_in_held_out_standard_deviations() -> None:
+    held = [[float(k % 2)] * 10 for k in range(10)]  # mean 0.5, sd 0.527
+    panel = [[0.5 + 0.527046] * 10] * 3
+    d = extended.batch_distances(panel, held)
+    assert len(d) == 10 and d[0] == pytest.approx(1.0, abs=1e-4)
+    assert extended.batch_distances([[0.5] * 10], held) == [0.0] * 10
+
+
+def test_inflation_is_the_median_chi_square_over_its_expectation() -> None:
+    same = [[0, 1, 2], [2, 1, 0]]
+    assert extended.inflation(same, same) == 0.0
+    # panel all 2, part all 0: p1 = 1, p2 = 0, p = 0.5, chi2 = 1 / (0.25 * (1/4 + 1/4)) = 8
+    assert extended.inflation([[2, 2], [2, 2]], [[0, 0], [0, 0]]) == pytest.approx(
+        8 / extended.CHI2_MEDIAN
+    )
+    # a missing call is left out, and a site with no variation is skipped
+    assert extended.inflation([[2, None, 0]], [[0, 0, 0]]) == pytest.approx(
+        (1.0 / (0.25 * (1 / 2 + 1 / 2))) / extended.CHI2_MEDIAN
+    )
+
+
+def _table(small_named: bool) -> af.AncestryFineTable:
+    return af.AncestryFineTable(
+        folds=5,
+        seed=1,
+        n_pc=20,
+        replicates=10,
+        sites=1,
+        accuracy={"Other": [9, 10]},
+        clear={},
+        clear_factor=None,
+        outlier_scaled=0.0,
+        small={extended.GROUP: {"named": small_named}},
+    )
+
+
+def test_the_label_is_told_whatever_its_leave_one_out_count() -> None:
+    assert extended._nameable(_table(False)) == {"Other", extended.GROUP}  # pyright: ignore[reportPrivateUsage]
+    assert extended._nameable(_table(True)) == {"Other", extended.GROUP}  # pyright: ignore[reportPrivateUsage]
+
+
+def test_five_fold_count_reads_the_kept_projections(tmp_path: Path) -> None:
+    out, kept = tmp_path / "out", tmp_path / "keep"
+    out.mkdir()
+    people = [(extended.GROUP, f"a{i}") for i in range(20)] + [
+        ("B", f"b{i}") for i in range(20)
+    ]
+    (out / "pruned.fam").write_text("".join(f"{g} {i} 0 0 0 -9\n" for g, i in people))
+    header = "#FID IID " + " ".join(f"PC{k}_AVG" for k in range(1, closest.N_PC + 1))
+    rows = [header]
+    for g, i in people:
+        x = 0.0 if g == extended.GROUP and i != "a0" else 10.0  # a0 sits with B
+        rows.append(f"{g} {i} {x} " + " ".join(["0"] * (closest.N_PC - 1)))
+    for k in range(af.FOLDS):
+        folder = kept / f"fold{k}" / "all"
+        folder.mkdir(parents=True)
+        (folder / "score.sscore").write_text("\n".join(rows) + "\n")
+    assert extended.five_fold(out, kept) == [19, 20]

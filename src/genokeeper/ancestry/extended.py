@@ -1,5 +1,6 @@
 """The extended model (PR 4): the fine reference plus the reference part of GSE23636's Ashkenazi
-cohort, at the sites the two share, judged under the rule fixed in `gse23636`'s docstring.
+cohort, at the sites the two share, judged under the rule fixed in `gse23636`'s docstring and by the design's checks (section 7 and
+7.1 of the spec, `2026-12-22-fine-ancestry-design.md`).
 
 `build_reference` writes `out/pruned.{bed,bim,fam}`: the lab's reference people (its sites are
 the shared ones) and the cohort's reference part, all labelled `GROUP`, and the PCA and centres
@@ -7,11 +8,19 @@ the shared ones) and the cohort's reference part, all labelled `GROUP`, and the 
 labels chosen by recovery, mixtures), then projects the held-out test part once: on the PCA
 (what the production rule tells each person) and on the final P file (the share of each label).
 Everything it prints is a count; the ids of `split.json` stay in the work folder.
+
+The Ashkenazi label is named by the design's check (a), not by its leave-one-out count: at
+least `NAMING_SHARE` of the held-out people have it as their nearest group, the Wilson 95%
+interval's lower end is at least `NAMING_WILSON`, and the chip batch check (7.1 item 5) passes.
+The leave-one-out count (the full-panel model's check (b), written for 7 people) is only
+reported. `report` repeats the cheap stages from a finished `table.json`.
 """
 
 import argparse
 import json
+import math
 import os
+import statistics
 import sys
 from collections import Counter
 from collections.abc import Sequence
@@ -30,6 +39,19 @@ from genokeeper.calibrate import ancestry_fine as af
 from genokeeper.config import load_paths
 
 GROUP = "Jew_Ashkenazi.HO"
+# The design's numbers (spec section 7, check (a); 7.1 items 5 and 6); none is chosen here.
+NAMING_SHARE = 0.90
+NAMING_WILSON = 0.85
+WILSON_Z = 1.96
+BATCH_COMPONENTS = 10
+BATCH_D_MAX = 1.2
+BATCH_INFLATION_MAX = 1.3
+ROW_LARGEST = 0.90
+ROW_MEDIAN = 0.70
+ROW_MIN_PEOPLE = 15
+CHI2_MEDIAN = (
+    0.4549364231195724  # the median of a chi-square variable of one degree of freedom
+)
 _BYTES = tuple(tuple((b >> (2 * k)) & 3 for k in range(4)) for b in range(256))
 _MAGIC = b"\x6c\x1b\x01"
 
@@ -104,13 +126,127 @@ def build_reference(lab: Path, work: Path, out: Path) -> Path:
     return out / "pruned.bed"
 
 
+def wilson_low(k: int, n: int) -> float:
+    """The lower end of the Wilson 95% interval of `k` out of `n`."""
+    if n == 0:
+        return 0.0
+    p, z2 = k / n, WILSON_Z**2
+    centre = (p + z2 / (2 * n)) / (1 + z2 / n)
+    half = WILSON_Z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / (1 + z2 / n)
+    return centre - half
+
+
+def naming_gate(near: int, n: int, batch_ok: bool) -> dict[str, Any]:
+    """The design's check (a): of `n` held-out people `near` have the label as their nearest
+    group; named only if that is at least `NAMING_SHARE`, the Wilson lower end at least
+    `NAMING_WILSON`, and the batch check passed."""
+    share, low = (near / n if n else 0.0), wilson_low(near, n)
+    return {
+        "people": n,
+        "nearest group is the Ashkenazi group": near,
+        "share": round(share, 4),
+        "Wilson 95% lower end": round(low, 4),
+        "share at least 0.90": share >= NAMING_SHARE,
+        "lower end at least 0.85": low >= NAMING_WILSON,
+        "batch check passed": batch_ok,
+        "named": batch_ok and share >= NAMING_SHARE and low >= NAMING_WILSON,
+    }
+
+
+def batch_distances(
+    panel: Sequence[Sequence[float]], held: Sequence[Sequence[float]]
+) -> list[float]:
+    """Per component of the first `BATCH_COMPONENTS`: the distance between the panel people's
+    mean and the held-out people's mean, in held-out standard deviations (7.1 item 5)."""
+    return [
+        abs(
+            statistics.fmean(p[k] for p in panel) - statistics.fmean(h[k] for h in held)
+        )
+        / statistics.stdev(h[k] for h in held)
+        for k in range(BATCH_COMPONENTS)
+    ]
+
+
+def inflation(
+    panel: Sequence[Sequence[int | None]], part: Sequence[Sequence[int | None]]
+) -> float:
+    """The genomic-control inflation of the allele-frequency difference between two groups of
+    people: the median over sites of (p1 - p2)^2 / (p (1 - p) (1/2n1 + 1/2n2)), over the
+    median of a chi-square of one degree of freedom."""
+    stats: list[float] = []
+    for v in range(len(panel[0])):
+        a = [x for d in panel if (x := d[v]) is not None]
+        b = [x for d in part if (x := d[v]) is not None]
+        if not a or not b:
+            continue
+        p = (sum(a) + sum(b)) / (2 * (len(a) + len(b)))
+        if p <= 0 or p >= 1:
+            continue
+        diff = sum(a) / (2 * len(a)) - sum(b) / (2 * len(b))
+        stats.append(diff**2 / (p * (1 - p) * (1 / (2 * len(a)) + 1 / (2 * len(b)))))
+    return statistics.median(stats) / CHI2_MEDIAN
+
+
+def _batch(out: Path, work: Path, parts: dict[str, list[str]]) -> dict[str, Any]:
+    """7.1 item 5, from coordinates and allele frequencies only: the panel's own people of the
+    label against the held-out people, on the extended PCA, and against the reference part."""
+    fam = panel_fine.read_fam(out / "pruned.fam")
+    in_part = set(parts["reference"])
+    panel_rows = [k for k, (g, i) in enumerate(fam) if g == GROUP and i not in in_part]
+    part_rows = [k for k, (_, i) in enumerate(fam) if i in in_part]
+    coords = closest.project(
+        out / "pruned.bed", out / closest.PCA_DIR, work / "ref-pca"
+    )
+    held = closest.read_scores(work / "test-pca" / "score.sscore")
+    d = batch_distances([coords[fam[k][1]] for k in panel_rows], list(held.values()))
+    dosages = fine_admixture.read_dosages(
+        out / "pruned.bed", len(fam), [*panel_rows, *part_rows]
+    )
+    lam = inflation([dosages[k] for k in panel_rows], [dosages[k] for k in part_rows])
+    ok = all(x <= BATCH_D_MAX for x in d) and lam < BATCH_INFLATION_MAX
+    return {
+        "panel people of the label": len(panel_rows),
+        "reference part people": len(part_rows),
+        "distance per component (first 10)": [round(x, 3) for x in d],
+        "largest distance": round(max(d), 3),
+        "all at most 1.2": all(x <= BATCH_D_MAX for x in d),
+        "inflation": round(lam, 3),
+        "inflation under 1.3": lam < BATCH_INFLATION_MAX,
+        "passed": ok,
+    }
+
+
+def _nameable(table: af.AncestryFineTable) -> set[str]:
+    """The groups the held-out people may be told: the table's, and the label, whatever its
+    leave-one-out count (that count is not its gate here)."""
+    return set(table.accuracy) | {GROUP}
+
+
+def five_fold(out: Path, kept: Path) -> list[int]:
+    """[right, total]: the label's people, each in its own fold's kept projection, nearest to
+    their own group's centre of the other folds."""
+    fam = panel_fine.read_fam(out / "pruned.fam")
+    group_of = {i: g for g, i in fam}
+    fold_of = af.assign_folds(fam)
+    right = total = 0
+    for k in range(af.FOLDS):
+        coords = closest.read_scores(kept / f"fold{k}" / "all" / "score.sscore")
+        cents = af._cents(  # pyright: ignore[reportPrivateUsage]
+            coords, group_of, {i for _, i in fam if fold_of[i] != k}
+        )
+        for iid in (i for g, i in fam if g == GROUP and fold_of[i] == k):
+            total += 1
+            right += closest.ranked(coords[iid], cents)[0][0] == GROUP
+    return [right, total]
+
+
 def _verdicts(
     table: af.AncestryFineTable, out: Path, test_bed: Path, work: Path, n: int
 ) -> dict[str, Any]:
     rule = af.Rule(
         table.clear_factor, table.outlier_scaled, tuple(table.gated), table.clear
     )
-    nameable = set(table.accuracy) | table.named_small()
+    nameable = _nameable(table)
     cents = closest.read_centroids(out)
     sites = len(_ids(out / "pruned.bim"))
     pca = out / closest.PCA_DIR
@@ -123,20 +259,23 @@ def _verdicts(
             closest.project(test_bed, pca, work / f"test-rep{r}", extract=listing)
         )
     told: Counter[str] = Counter()
+    first: Counter[str] = Counter()
     nearest: Counter[str] = Counter()
     for iid, x in coords.items():
         o = af._outcome(  # pyright: ignore[reportPrivateUsage]
             GROUP, -1, x, [r[iid] for r in reps], cents, nameable, sites
         )
         told[af.judge(o, rule)] += 1
+        first[o.first] += 1
         nearest[o.first_named] += 1
     return {
         "people": n,
         "told": dict(told),
-        "nearest named group is the Ashkenazi group": nearest[GROUP],
-        "nearest named group otherwise": {
-            g: c for g, c in sorted(nearest.items(), key=lambda t: -t[1]) if g != GROUP
+        "nearest group is the Ashkenazi group": first[GROUP],
+        "nearest group otherwise": {
+            g: c for g, c in sorted(first.items(), key=lambda t: -t[1]) if g != GROUP
         },
+        "nearest named group is the Ashkenazi group": nearest[GROUP],
     }
 
 
@@ -152,18 +291,36 @@ def _shares(
     return {
         "the Ashkenazi group's label": mine,
         "its share, mean": round(sum(own) / len(own), 4),
+        "its share, median": round(statistics.median(own), 4),
         "its share, people above 0.5": sum(x > 0.5 for x in own),
         "its share, people above 0.8": sum(x > 0.8 for x in own),
         "label with the largest share": dict(top.most_common()),
     }
 
 
-def measure(work: Path, out: Path) -> dict[str, Any]:
-    """The table on the extended reference `out`, then the test part projected once."""
+def _row(table: af.AncestryFineTable, shares: dict[str, Any], n: int) -> dict[str, Any]:
+    """What the label's own percentage row further needs: the rule of `gse23636`'s docstring
+    and 7.1 item 6 (i) and (ii). Items (iii) and (iv) are not computed here."""
+    mine = shares.get("the Ashkenazi group's label", "")
+    rec = table.recovery.get(mine, [0.0, 0.0, 0.0])
+    largest = shares.get("label with the largest share", {}).get(mine, 0)
+    median = shares.get("its share, median", 0.0)
+    return {
+        "recovery of the label, held-out people": [round(rec[0], 4), int(rec[2])],
+        "recovers at least 0.8 at 15 or more people": rec[0] >= af.LABEL_THRESHOLD
+        and rec[2] >= ROW_MIN_PEOPLE,
+        "mixture ranges hold the true share": table.range_coverage,
+        "mixture ranges enough": table.range_ok,
+        "label is the largest component, of the test part": [largest, n],
+        "largest component at least 0.90": n > 0 and largest / n >= ROW_LARGEST,
+        "median share at least 0.70": median >= ROW_MEDIAN,
+        "specificity and mixtures of held-out people (7.1 item 6 iii, iv)": "not computed",
+    }
+
+
+def assess(work: Path, out: Path, table: af.AncestryFineTable) -> dict[str, Any]:
+    """The table's figures, then the held-out test part projected once and judged."""
     parts = json.loads((work / "split.json").read_text())["parts"]
-    table = af.build_table(out)
-    (out / "table.json").write_text(table.to_json())
-    (out / "report.txt").write_text(af.report(table) + "\n")
     test_bed = work / "test" / "pruned.bed"
     merge_beds(
         out / "pruned.bed",
@@ -178,18 +335,32 @@ def measure(work: Path, out: Path) -> dict[str, Any]:
     closest.subset_bed(
         work / "with-test" / "pruned.bed", keep_file, test_bed.with_suffix("")
     )
+    verdicts = _verdicts(table, out, test_bed, work, len(parts["test"]))
+    batch = _batch(out, work, parts)
+    shares = _shares(table, out, test_bed, work)
     result: dict[str, Any] = {
         "table": {
             "reference people": len(panel_fine.read_fam(out / "pruned.fam")),
-            "ashkenazi group size": table.accuracy.get(GROUP, [0, 0])[1],
-            "accuracy": table.accuracy.get(GROUP),
+            "ashkenazi group size": sum(
+                1 for g, _ in panel_fine.read_fam(out / "pruned.fam") if g == GROUP
+            ),
             "factor kept": table.clear_factor,
             "claims out of fold (nested)": table.nested,
             "ranges held": table.range_coverage,
             "labels at the kept threshold": table.recovery,
+            "leave-one-out count of the label (individuals, nearest, tested)": table.small.get(
+                GROUP
+            ),
         },
-        "test part": _verdicts(table, out, test_bed, work, len(parts["test"])),
-        "shares of the test part": _shares(table, out, test_bed, work),
+        "naming gate (spec 7, check a)": naming_gate(
+            verdicts["nearest group is the Ashkenazi group"],
+            len(parts["test"]),
+            bool(batch["passed"]),
+        ),
+        "batch check (spec 7.1 item 5)": batch,
+        "test part": verdicts,
+        "shares of the test part": shares,
+        "row": _row(table, shares, len(parts["test"])),
     }
     kept = os.environ.get(af.KEEP_ENV)
     if kept:
@@ -200,7 +371,25 @@ def measure(work: Path, out: Path) -> dict[str, Any]:
             Path(kept) / "sim-held",
         )
         result["recovery before merging"] = recoverable.describe(held)
+        result["five-fold count of the label [right, total]"] = five_fold(
+            out, Path(kept)
+        )
     return result
+
+
+def measure(work: Path, out: Path) -> dict[str, Any]:
+    """The table on the extended reference `out`, then `assess`."""
+    table = af.build_table(out)
+    (out / "table.json").write_text(table.to_json())
+    (out / "report.txt").write_text(af.report(table) + "\n")
+    return assess(work, out, table)
+
+
+def report(work: Path, out: Path) -> dict[str, Any]:
+    """`assess` on a finished run's `table.json`: the cheap stages again, none of the
+    table's (leave-one-out, folds, mixtures), whose files stay where `KEEP_ENV` kept them."""
+    table = af.AncestryFineTable.from_json((out / "table.json").read_text())
+    return assess(work, out, table)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -210,12 +399,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("out", type=Path, help="the extended reference's folder")
     parser.add_argument("--threads", type=int, default=fine_admixture.THREADS)
+    parser.add_argument(
+        "--report",
+        action="store_true",
+        help="read out/table.json instead of building the table",
+    )
     args = parser.parse_args(argv)
     fine_admixture.THREADS = closest.PLINK_THREADS = args.threads
     lab = load_paths().lab
     if not (args.out / "pruned.bed").is_file():
         build_reference(lab, args.work, args.out)
-    print(json.dumps(measure(args.work, args.out), indent=1))
+    done = report if args.report else measure
+    print(json.dumps(done(args.work, args.out), indent=1))
     return 0
 
 

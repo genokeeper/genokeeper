@@ -342,6 +342,13 @@ def _cents(
     return closest.centroids(own, group_of, minimum=MIN_CENTROID)
 
 
+def assign_folds(fam: Sequence[tuple[str, str]]) -> dict[str, int]:
+    """Each individual's fold: the ids shuffled by `SEED`, dealt round the `FOLDS` folds."""
+    order = [iid for _, iid in fam]
+    random.Random(SEED).shuffle(order)
+    return {iid: k % FOLDS for k, iid in enumerate(order)}
+
+
 def measure(ref: Path, work: Path, keep_files: bool = False) -> AncestryFineTable:
     """The table for the reference in `ref`, its scratch files under `work`. Containers:
     plink2 in pgsc_calc's image."""
@@ -356,9 +363,7 @@ def measure(ref: Path, work: Path, keep_files: bool = False) -> AncestryFineTabl
         for g, (n, right, tested) in small.items()
         if tested == n and right >= tested - SMALL_MISSES
     }
-    order = [iid for _, iid in fam]
-    random.Random(SEED).shuffle(order)
-    fold_of = {iid: k % FOLDS for k, iid in enumerate(order)}
+    fold_of = assign_folds(fam)
     subsets = closest.block_subsets(ref / "pruned.bim")
     sites = sum(1 for _ in (ref / "pruned.bim").open())
     outcomes: list[Outcome] = []
