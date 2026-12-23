@@ -498,6 +498,16 @@ def _banner(banner: Sequence[str] | None) -> str:
     return f'<details class="frame-note"><summary>{summary}</summary>{shown}</details>'
 
 
+def _calls_note(payload: dict[str, Any]) -> str:
+    """For a run built from a VCF (its tools name `calls_from`), the line that says so,
+    shown under the intended use; none for a run from reads."""
+    caller = payload["versions"].get("calls_from")
+    if caller is None:
+        return ""
+    text = payload["messages"]["calls_note"].replace("{caller}", caller)
+    return f'<p class="frame-note">{html.escape(text)}</p>'
+
+
 def render(payload: dict[str, Any], banner: Sequence[str] | None = None) -> str:
     """The page for `payload`: `page.html` with its language, CSP, style, script, data,
     headings and `banner` (`_banner`'s) filled in."""
@@ -514,6 +524,7 @@ def render(payload: dict[str, Any], banner: Sequence[str] | None = None) -> str:
         "data": json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c"),
         "lang": html.escape(payload["lang"]),
         "banner": _banner(banner),
+        "calls_note": _calls_note(payload),
         **{key: html.escape(payload["messages"][key]) for key in _PAGE},
     }
     # One pass over the template: a filled-in part is never searched for placeholders.

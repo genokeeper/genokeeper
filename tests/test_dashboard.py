@@ -242,6 +242,38 @@ def test_page_states_its_intended_use(
         )
 
 
+CALLS_NOTE = {
+    "en": (
+        "Built from a VCF called by DeepVariant <1.10.0> outside genokeeper. Genotypes"
+        " carry no measured error rate, and results that need reads are not assessed."
+    ),
+    "ru": (
+        "Построено по VCF, который вне genokeeper получен программой DeepVariant"
+        " <1.10.0>. У генотипов нет измеренной вероятности ошибки, а результаты,"
+        " которым нужны прочтения, не оценены."
+    ),
+}
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_a_store_built_from_a_vcf_says_so_above_the_heading(
+    con: duckdb.DuckDBPyConnection, lang: Language
+) -> None:
+    """Fixed text between the intended use and the heading, not folded, the caller's
+    label escaped; a store built from reads has no such line."""
+    reads = _outside_data(render(payload(con, None, NO_CACHE, lang=lang)))
+    assert 'class="frame-note"' not in reads
+    tools = json.dumps({**TOOLS, "calls_from": "DeepVariant <1.10.0>"})
+    con.execute("UPDATE run SET tools = ?", [tools])
+
+    shown = _outside_data(render(payload(con, None, NO_CACHE, lang=lang)))
+
+    line = f'<p class="frame-note">{html.escape(CALLS_NOTE[lang])}</p>'
+    assert shown.count(line) == 1
+    assert shown.index('class="intended-use"') < shown.index(line) < shown.index("<h1>")
+    assert shown.replace(line, "", 1) == reads
+
+
 def test_written_dashboard_states_its_intended_use(
     con: duckdb.DuckDBPyConnection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
