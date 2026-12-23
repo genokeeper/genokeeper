@@ -10,6 +10,8 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   `build-fine-panel` could not fetch UCSC's chain file and `check-updates` recorded both ClinGen
   sources as failed for about two months; a certificate that is still refused is one line
   naming the host. On macOS `SSL_CERT_FILE` no longer changes which roots Python's downloads trust.
+- The daily update check on a Mac sends one notification naming a source it could not check on
+  three days in a row, then is silent about it until it has worked and broken again (BR-082).
 - `genokeeper run --reads FILE` takes a BAM or CRAM that holds every read of a DNBSEQ-T7 run:
   the reads are written back as a FASTQ pair, once, and aligned, called and graded as a pair
   is, so the calibration tables apply. A CRAM needs `--reference`, the FASTA it was compressed
@@ -62,8 +64,11 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - On a Mac, `genokeeper` refuses to start its containers when Docker damages files they append
   to in a shared folder. Docker Desktop 4.102.0 with the docker-vmm engine did, with no error, so
   a result could be wrong without a sign (BR-055).
+- On Linux x86_64 the bootstrap installs the polygenic-score tools: the Nextflow plugin's release zip,
+  which the pinned unzip refuses as a zip bomb, is unpacked by the pinned JDK's `jar` (BR-086). Not yet
+  run: the scores themselves on Linux.
 - The bootstrap installs seqtk on a Mac too, and `--check` lists it when it is missing: a run from a
-  BAM or CRAM needs it.
+  BAM or CRAM needs it, and so do the calibration steps that cut a reference sample down.
 
 ## [0.3.1] — 2026-12-17
 

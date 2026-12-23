@@ -52,6 +52,7 @@ def build_fine_panel(
     *,
     opener: panel_fine.Opener = panel_fine.open_url,
     only_sites: Path | None = None,
+    prune_r2: float | None = None,
 ) -> Path:  # pyright: ignore[reportPrivateUsage]
     """Build the reference; the path of its manifest. `ValueError` for a checksum that does
     not match, a reference that still holds the trio or a relative of it. `only_sites`: a
@@ -81,7 +82,12 @@ def build_fine_panel(
     if only_sites is not None:
         wanted = set(only_sites.read_text().split())
         sites = [s for s in sites if s.id in wanted]
-    panel_fine.build_reference(source, kept, sites, out)
+    prune = (
+        panel_fine.PRUNE
+        if prune_r2 is None
+        else (*panel_fine.PRUNE[:3], str(prune_r2), *panel_fine.PRUNE[4:])
+    )
+    panel_fine.build_reference(source, kept, sites, out, prune=prune)
     relatives: dict[str, float] = {}
     check: dict[str, object] = {
         "trio_check": "not run: the kept individuals are pinned"
@@ -106,6 +112,7 @@ def build_fine_panel(
             "kinship_threshold": trio.KINSHIP,
             "n_pc": closest.N_PC,
             **({"only_sites": len(sites)} if only_sites is not None else {}),
+            **({} if prune_r2 is None else {"prune": " ".join(prune)}),
         },
     )  # fmt: skip
     return panel_fine.write_manifest(out / MANIFEST, data)
@@ -113,7 +120,9 @@ def build_fine_panel(
 
 def _handler(args: argparse.Namespace) -> int:
     try:
-        path = build_fine_panel(load_paths().lab, only_sites=args.only_sites)
+        path = build_fine_panel(
+            load_paths().lab, only_sites=args.only_sites, prune_r2=args.prune_r2
+        )
     except (ValueError, OSError, DockerUnavailable, ToolFailed, ToolMissing) as e:
         print(f"genokeeper: build-fine-panel: {e}", file=sys.stderr)
         return 1
@@ -134,5 +143,11 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
         "--only-sites",
         type=Path,
         help="keep only the sites whose ids this file lists (a measurement on a smaller set)",
+    )
+    p.add_argument(
+        "--prune-r2",
+        type=float,
+        default=None,
+        help="measurement only: the pruning's r2 (default: the reference's own, 0.1)",
     )
     p.set_defaults(handler=_handler)

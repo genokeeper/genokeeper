@@ -1365,8 +1365,14 @@ step_pgs_tools() {
   done
   rm -rf "$dir/nxf-home/plugins/nf-schema-$nf_schema_version" "$dir/pgsc_calc/$pgsc_calc_commit"
   mkdir -p "$dir/nxf-home/plugins/nf-schema-$nf_schema_version" "$dir/pgsc_calc/$pgsc_calc_commit"
-  # -o: the release zip lists classes/META-INF/ twice, which would make unzip ask.
-  unzip -q -o "$work/${nf_schema_url##*/}" -d "$dir/nxf-home/plugins/nf-schema-$nf_schema_version"
+  if [ "$host" = Linux-x86_64 ]; then
+    # The pinned unzip refuses this release zip as a zip bomb: two entries of its central
+    # directory name the same bytes (BR-086). The pinned JDK's jar unpacks the same files.
+    (cd "$dir/nxf-home/plugins/nf-schema-$nf_schema_version" && "$java/bin/jar" xf "$work/${nf_schema_url##*/}")
+  else
+    # -o: the release zip lists classes/META-INF/ twice, which would make unzip ask.
+    unzip -q -o "$work/${nf_schema_url##*/}" -d "$dir/nxf-home/plugins/nf-schema-$nf_schema_version"
+  fi
   tar -xzf "$work/${pgsc_calc_url##*/}" -C "$dir/pgsc_calc/$pgsc_calc_commit" --strip-components 1
   mv "$work/${nextflow_url##*/}" "$nextflow"
   chmod +x "$nextflow"
