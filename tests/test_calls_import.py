@@ -227,11 +227,22 @@ def test_records_on_a_contig_the_reference_lacks_are_left_out(tmp_path: Path) ->
     filtered = (
         "chrUn_decoy\t501\t.\tA\tC,<*>\t0\tLowQual\t.\tGT:GQ:DP:AD\t0/1:3:9:5,4,0"
     )
+    # A `1` in a file of `chr1` names is another contig to bcftools, and left out too:
+    # what is measured is the file written, not the file given read under other names.
+    other_names = [
+        block("chr1", 1, 2999).replace("chr1", "1", 1),
+        variant(
+            "chr1", 3000, 1, [other_base(ref("chr1", 3000))], gt="0/1", gq=3,
+            ad=[5, 4], filt="LowQual",
+        ).replace("chr1", "1", 1),
+    ]  # fmt: skip
     imported = _imported(
-        tmp_path, [*RECORDS, decoy, filtered], contigs={**CONTIGS, "chrUn_decoy": 600}
+        tmp_path,
+        [*RECORDS, decoy, filtered, *other_names],
+        contigs={**CONTIGS, "chrUn_decoy": 600, "1": CONTIGS["chr1"]},
     )
     fasta = tmp_path / "ref" / "ref.fa"
-    # A record that is left out is not one the import made a no-call.
+    # A record that is left out is not one the import made a no-call, nor covers a base.
     assert imported.made_no_call == 0
     assert imported.autosome_covered == pytest.approx(2000 / 4000)
 

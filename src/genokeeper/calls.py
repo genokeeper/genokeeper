@@ -63,7 +63,7 @@ _FILTERED = (
     f' && (N_ALT>1 || ALT!="{_BLOCK}")'
 )
 # Bumped when `import_calls` writes other files from the same input.
-IMPORT_VERSION = "1"
+IMPORT_VERSION = "2"
 # The least share of the autosomes a whole genome's calls cover at 10 reads or more.
 # Measured on public GIAB gVCFs of Google's DeepVariant case studies: three whole genomes
 # cover 0.945 (DNBSEQ-T7+, HG002, DeepVariant 1.10.0, 40x), 0.929 and 0.929 (Illumina,
@@ -420,31 +420,24 @@ class Imported:
     made_no_call: int
 
 
-_READER_FILTERS = frozenset({"PASS", "RefCall", "NoCall"})
-
-
-def _measured(source: Path, fasta: Path, min_dp: int) -> tuple[float, int]:
-    """Of the accepted file `source`, read as the import writes it: the autosome bases
-    under a called genotype (a reference block whose MIN_DP is at least `min_dp`, or a
-    variant record the reader may read), over the autosomes' length in `fasta`'s index;
-    and the count of variant records on `fasta`'s contigs under another filter than
-    `_READER_FILTERS`, which the import writes as no-calls (`_FILTERED` says the same to
-    bcftools). One streamed pass: a whole genome's gVCF holds tens of millions of blocks."""
+def _autosome_covered(gvcf: Path, fasta: Path, min_dp: int) -> float:
+    """The autosome bases of `gvcf` under a called genotype (a reference block whose
+    MIN_DP is at least `min_dp`, or a variant record), over the autosomes' length in
+    `fasta`'s index. One streamed pass: a whole genome's gVCF holds tens of millions of
+    blocks."""
     require("bcftools")
     total = 0
-    known: set[str] = set()
     with Path(f"{fasta}.fai").open() as index:
         for line in index:
             name, length = line.split("\t")[:2]
-            known.add(name)
             if name in _AUTOSOMES:
                 total += int(length)
-    fields = "%CHROM\t%POS\t%END\t%ALT\t%FILTER\t[%GT\t%MIN_DP]\n"
-    covered = made_no_call = 0
+    query = ["bcftools", "query", "-f", "%CHROM\t%POS\t%END\t[%GT\t%MIN_DP]\n"]
+    covered = 0
     with (
         tempfile.TemporaryFile("w+") as said,
         subprocess.Popen(
-            ["bcftools", "query", "-f", fields, str(source)],
+            [*query, str(gvcf)],
             stdout=subprocess.PIPE,
             stderr=said,
             stdin=subprocess.DEVNULL,
@@ -453,13 +446,7 @@ def _measured(source: Path, fasta: Path, min_dp: int) -> tuple[float, int]:
     ):
         assert tool.stdout is not None
         for line in tool.stdout:
-            chrom, start, end, alt, filt, gt, depth = line.rstrip("\n").split("\t")
-            chrom = ucsc_contig(chrom)
-            if chrom not in known:
-                continue
-            if alt != _BLOCK and filt not in _READER_FILTERS:
-                made_no_call += 1
-                continue
+            chrom, start, end, gt, depth = line.rstrip("\n").split("\t")
             if chrom not in _AUTOSOMES or "." in gt:
                 continue
             if depth != "." and int(depth) < min_dp:
@@ -468,7 +455,7 @@ def _measured(source: Path, fasta: Path, min_dp: int) -> tuple[float, int]:
         if tool.wait():
             said.seek(0)
             raise ToolFailed(tool.returncode, tool.args, "", said.read())
-    return (covered / total if total else 0.0), made_no_call
+    return covered / total if total else 0.0
 
 
 def import_calls(
@@ -481,7 +468,8 @@ def import_calls(
     threads: int = 2,
 ) -> Imported:
     """Write `accepted`'s gVCF into the folder `out` as `<name>.g.vcf.gz` and its variant
-    records as `<name>.vcf.gz`, both indexed, and measure it (`Imported`, `_measured`). The sample is renamed `name`; `1`-style contigs become `chr1`-style;
+    records as `<name>.vcf.gz`, both indexed, and measure the gVCF written
+    (`Imported`). The sample is renamed `name`; `1`-style contigs become `chr1`-style;
     records on a contig `fasta` does not have are left out; a header without contig
     lengths takes them from `fasta`'s index. Genotypes, qualities and depths are copied
     as written, but for one rule: a variant record under another filter than PASS,
@@ -489,8 +477,10 @@ def import_calls(
     gate read, a cleared `.`) holds no genotype a run may read, and is written as a
     no-call (GT `./.`, FILTER `NoCall`). The reader, which stops at such a filter in a
     run from reads, then gives the record's position, every base it spans and an allele
-    that deletes it as unknown. bcftools writes `PASS` on a block's empty FILTER in the
-    same pass; no step reads a block's. Raises `ToolFailed` when bcftools cannot read
+    that deletes it as unknown. Those records are counted by bcftools on the same
+    contigs under the same expression, in a pass of its own, before they are rewritten.
+    bcftools writes `PASS` on a block's empty FILTER in the filter's pass; no step reads
+    a block's. Raises `ToolFailed` when bcftools cannot read
     the file through."""
     gvcf, vcf = out / f"{name}.g.vcf.gz", out / f"{name}.vcf.gz"
     with Path(f"{fasta}.fai").open() as index:
@@ -515,6 +505,9 @@ def import_calls(
         whole.write_text("".join(f"{c}\t1\t{length}\n" for c, length in known))
         kept = ["bcftools", "filter", "-T", str(whole)]
         kept += ["-e", _FILTERED, "-s", "NoCall", "-S", "."]
+        # One character a record: nothing of the person's is read into memory.
+        count = ["bcftools", "query", "-T", str(whole), "-i", _FILTERED, "-f", "x\n"]
+        made_no_call = len(run_tool([*count, str(source)]).splitlines())
         run_tool([*kept, *to_file, str(copied), str(source)])
         sample = work / "sample.txt"
         sample.write_text(f"{name}\n")
@@ -526,7 +519,7 @@ def import_calls(
     variants += ["-e", f'N_ALT=1 && ALT="{_BLOCK}"', "-Oz", "-o", str(vcf), str(gvcf)]
     run_tool(variants)
     run_tool(["bcftools", "index", "-t", str(vcf)])
-    return Imported(gvcf, vcf, *_measured(accepted.path, fasta, min_dp))
+    return Imported(gvcf, vcf, _autosome_covered(gvcf, fasta, min_dp), made_no_call)
 
 
 def judge_whole_genome(

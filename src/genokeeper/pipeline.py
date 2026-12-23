@@ -4593,12 +4593,17 @@ def run_genome(
     vcf = gvcf.with_name(f"{GENOME_SAMPLE}.vcf.gz")
     steps["call_qc"] = call_qc_step(work, called=steps["call"], bcftools=bcftools)
     metrics |= json.loads(steps["call_qc"].path.read_text())
-    imported: dict[str, float] = {}
+    imported: dict[str, object] = {}
     if foreign is None:
         qc_gate(metrics, grading)
     else:
-        imported = json.loads(gvcf.with_name(IMPORTED).read_text())
-        share = float(imported["autosome_covered"])
+        measured = json.loads(gvcf.with_name(IMPORTED).read_text())
+        share = float(measured["autosome_covered"])
+        # Read strictly: an import that did not count is not one that found none.
+        imported = {
+            "autosome_covered": share,
+            "made_no_call": int(measured["made_no_call"]),
+        }
         try:
             calls.judge_whole_genome(
                 foreign.path,
@@ -6241,7 +6246,7 @@ def _genome(args: argparse.Namespace) -> int:
             " rate, and results that need reads are not assessed. Whether the file was"
             " merged, normalised or lifted over after its caller wrote it cannot be checked"
         )
-        if made_no_call := inputs.get("vcf", {}).get("made_no_call"):
+        if made_no_call := inputs["vcf"]["made_no_call"]:
             # The count alone: a filter's name is text the file's author wrote.
             print(
                 "variant records under another filter than PASS, RefCall and NoCall,"
