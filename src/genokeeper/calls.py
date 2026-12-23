@@ -12,9 +12,13 @@ guard against a wrong answer, and their anchors are the file's own bytes, which 
 cannot move: the REF base of each record against the lab's FASTA, the ALT and FORMAT of
 its records, and whether any record is a reference block. A `##contig` length is a second,
 weaker proof of the build. The header's caller and version are self-declared and cannot be
-checked: they are shown and recorded, never used to choose a behaviour. What these checks
-cannot see: whether the file is one whole germline genome (an exome or a filtered file
-looks the same in its first records), and anything past the records read.
+checked: they are shown, never used to choose a behaviour. What these checks cannot see:
+whether the file is one whole germline genome (an exome or a filtered file looks the same
+in its first records), and anything past the records read.
+
+The file is a person's genome and its header is its author's text. The gate reads a local
+regular file and writes nothing; of the file's own text a refusal shows only a position,
+and a contig, an allele or a version when it is one short token.
 """
 
 import gzip
@@ -23,15 +27,12 @@ import zlib
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
 
 import pysam
 
 from genokeeper.align import PlatformRefused, head
 from genokeeper.variants.key import ucsc_contig
 
-# The one reason of every statement a run built from a VCF cannot make.
-NEEDS_READS = "needs the reads: this run was built from a VCF"
 # The records `check_calls` reads: as many as the reads gate takes from a BAM.
 SAMPLE = 100_000
 CALLER = "DeepVariant"
@@ -58,27 +59,30 @@ class CallsRefused(RuntimeError):
 
 @dataclass(frozen=True)
 class Accepted:
-    """A gVCF `check_calls` took: the caller and version its header declares (labels;
-    the version only when it reads as one, else `UNREADABLE_VERSION`), whether its contigs
-    are named `chr1` or `1`, what proved its build, and whether its variant records carry
-    allele depths (`AD`), which the sex inference and the allele-fraction guard read. The
-    sample's name is not carried: nothing reads it, and it is the file author's text."""
+    """A gVCF `check_calls` took."""
 
     path: Path
-    caller: str
-    version: str
-    contigs: Literal["chr", "plain"]
-    build_proven_by: str
-    fractions: bool
 
 
-# What `Accepted.version` holds when the header's version line is not a version.
+# What a refusal shows for a header's version line that is not a version.
 UNREADABLE_VERSION = "(version not readable)"
-# Text a file's author chose reaches a refusal line, a stored warning or the run's record
-# only as one such token: no control character, no space, so no terminal sequence and no
-# sentence written for whoever, person or agent, reads the output.
+# Text a file's author chose reaches a refusal line only as one such token: no control
+# character, no space, so no terminal sequence and no sentence written for whoever,
+# person or agent, reads the output.
 _TOKEN = re.compile(r"[0-9A-Za-z<>*._+-]{1,32}")
 _VERSION = re.compile(r"[0-9]+(\.[0-9]+){1,3}([-+.][0-9A-Za-z]{1,12})?")
+# The callers a refusal names, each by a word of its `##source` line. Nothing else of
+# that line is shown: it can hold a person's name or a path.
+_KNOWN_CALLERS = (
+    "HaplotypeCaller",
+    "GATK",
+    "DRAGEN",
+    "Strelka",
+    "freeBayes",
+    "bcftools",
+)
+# A POS longer than this is no position on any chromosome.
+_POS_DIGITS = 10
 
 
 def _token(text: str) -> str:
@@ -92,15 +96,13 @@ class _Header:
     formats: set[str]
     lengths: dict[str, int]
     version: str | None = None
+    # The first of `_KNOWN_CALLERS` a `##source` line names.
     source: str | None = None
     gatk: bool = False
 
     def caller(self) -> str:
-        """The caller a refusal names: `##source`'s first word when it is one `_TOKEN`."""
-        named = _token((self.source or "").split(" ")[0])
-        if named != "?":
-            return named
-        return "GATK" if self.gatk else "an unnamed caller"
+        """The caller a refusal names."""
+        return self.source or ("GATK" if self.gatk else "another caller")
 
 
 def _lines(path: Path) -> Iterator[str]:
@@ -111,8 +113,13 @@ def _lines(path: Path) -> Iterator[str]:
         yield from f
 
 
+def _is_position(text: str) -> bool:
+    return text.isascii() and text.isdigit() and len(text) <= _POS_DIGITS
+
+
 def _read(path: Path) -> tuple[_Header, list[list[str]]]:
-    """The header and the first `SAMPLE` records, each split into its columns."""
+    """The header and the first `SAMPLE` records, each split into its columns; no record
+    of a file that does not hold one sample, whose lines can be thousands of columns."""
     header = _Header(samples=[], formats=set(), lengths={})
     records: list[list[str]] = []
     for number, line in enumerate(_lines(path), start=1):
@@ -127,14 +134,19 @@ def _read(path: Path) -> tuple[_Header, list[list[str]]]:
                 known = _VERSION.fullmatch(written) and len(written) <= 32
                 header.version = written if known else UNREADABLE_VERSION
             elif line.startswith("##source="):
-                header.source = header.source or line.partition("=")[2]
+                said = line.lower()
+                header.source = header.source or next(
+                    (name for name in _KNOWN_CALLERS if name.lower() in said), None
+                )
             elif line.startswith("##GATKCommandLine"):
                 header.gatk = True
         elif line.startswith("#"):
             header.samples = line.split("\t")[9:]
+            if len(header.samples) != 1:
+                break
         elif line:
             fields = line.split("\t")
-            if len(fields) < 8 or not fields[1].isdigit():
+            if len(fields) < 8 or not _is_position(fields[1]):
                 raise CallsRefused(f"{path}: line {number} is not a VCF record")
             records.append(fields)
             if len(records) >= SAMPLE:
@@ -168,8 +180,17 @@ def _ref_mismatch(
 ) -> tuple[int, str | None]:
     """The reference bases compared at a record on a contig of `fasta`, and the first
     difference as text, or None. A base the FASTA has as `N` (a gap, or a block the lab's
-    reference masks) is not compared."""
+    reference masks) is not compared, nor is a record at position 0, the format's
+    telomere; a record past the contig's end is a difference."""
     name = ucsc_contig(chrom)
+    length = fasta.get_reference_length(name)
+    if pos < 1:
+        return 0, None
+    if pos > length:
+        return 0, (
+            f"its record at {_token(chrom)}:{pos} is past the end of GRCh38's {name},"
+            f" {length} bases"
+        )
     have = fasta.fetch(name, pos - 1, pos - 1 + len(ref)).upper()
     compared = 0
     for offset, base in enumerate(ref.upper()):
@@ -230,15 +251,20 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
     that needs none is still refused, and None is returned for a file that passed it: its
     build is then not proven.
 
-    In this order: not a VCF (a BCF is named); no sample, or several; imputed genotypes
+    In this order: no such file, or a directory or a pipe; a file that cannot be read;
+    not a VCF (a BCF is named); no sample, or several; imputed genotypes
     (`DS` or `GP` declared); a primary contig whose declared length is not the FASTA's
     (GRCh37 and T2T-CHM13 named by chr1's); no record; a REF base that is not the FASTA's,
-    or no record on a contig of the FASTA to compare; a caller that is not DeepVariant by
-    its header, or records that are not DeepVariant's gVCF (a symbolic ALT other than
-    `<*>`, a FORMAT field of the dialect not declared, a block without `MIN_DP`); and no
-    reference block at all, which is a VCF that lists only variant sites."""
-    if not path.is_file():
+    a record past its contig's end, or no record on a contig of the FASTA to compare; a
+    caller that is not DeepVariant by its header, or records that are not DeepVariant's
+    gVCF (a symbolic ALT other than `<*>`, a FORMAT field of the dialect not declared, a
+    block without `MIN_DP`); and no reference block at all, which is a VCF that lists
+    only variant sites."""
+    if not path.exists():
         raise CallsRefused(f"{path}: no such file")
+    if not path.is_file():
+        what = "a directory, not a file" if path.is_dir() else "not a regular file"
+        raise CallsRefused(f"{path}: {what}")
     try:
         start = head(path)
         if start.startswith(b"BCF"):
@@ -255,6 +281,8 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
             f"{path}: a damaged or incomplete gzip file ({' '.join(str(e).split())});"
             " copy or download it again"
         ) from e
+    except OSError as e:
+        raise CallsRefused(f"{path}: cannot be read ({e.strerror})") from e
 
     if not header.samples:
         raise CallsRefused(
@@ -277,7 +305,7 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
 
     if header.version is None:
         raise CallsRefused(f"{path}: called by {header.caller()}; {_FROM_DEEPVARIANT}")
-    blocks = variants = with_depths = 0
+    blocks = 0
     odd = next(
         (
             f"FORMAT {k} is not declared"
@@ -299,9 +327,6 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
             blocks += 1
             if "MIN_DP" not in keys:
                 odd = f"a reference block without MIN_DP at {where}"
-        else:
-            variants += 1
-            with_depths += "AD" in keys
     if odd is not None:
         raise CallsRefused(
             f"{path}: its header says {CALLER} {header.version}, but its records are"
@@ -314,11 +339,4 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
         )
     if proven is None:
         return None
-    return Accepted(
-        path=path,
-        caller=CALLER,
-        version=header.version,
-        contigs="chr" if records[0][0].startswith("chr") else "plain",
-        build_proven_by=proven,
-        fractions=with_depths == variants if variants else "AD" in header.formats,
-    )
+    return Accepted(path=path)
