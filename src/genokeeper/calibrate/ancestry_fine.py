@@ -47,7 +47,7 @@ from genokeeper.calibrate.tables import Current
 
 NAME = "ancestry_fine"
 TABLE = "table.json"
-FORMAT = 2
+FORMAT = 3
 FOLDS = 5
 SEED = 20261223
 CLEAR_FACTORS = (2.0, 3.0, 4.0, 6.0, 8.0)
@@ -60,7 +60,7 @@ GATE_MIN_CLAIMS = 10
 SMALL_GROUPS = ("Jew_Ashkenazi.HO",)
 # Of the small group's individuals, how many may miss and the group still be named.
 SMALL_MISSES = 1
-DESIGN = "2"
+DESIGN = "3"
 # Simulated mixtures (case 3 of the design): the weights per kind, how many of each.
 MIXTURES = {"90:10": (0.9, 0.1), "70:30": (0.7, 0.3), "50:50": (0.5, 0.5), "50:30:20": (0.5, 0.3, 0.2)}  # fmt: skip
 PER_KIND = 25
@@ -74,7 +74,9 @@ class Outcome:
     nearest (of every group with a centre, nameable or not), whether that group can be named,
     the gap to the second nearest centre, the repeat spread of the first's distance, the
     first's distance in units of its spread, and the individual's distance to its own centre
-    in units of that centre's spread (None for a group with no centre)."""
+    in units of that centre's spread (None for a group with no centre). `first_named` is the
+    nearest of the groups that can be named only: the percentages' merged groups are judged
+    by it, since a group that cannot be named is not one of them."""
 
     group: str
     fold: int
@@ -84,6 +86,7 @@ class Outcome:
     repeat_spread: float
     first_scaled: float
     own_scaled: float | None
+    first_named: str = ""
 
 
 @dataclass(frozen=True)
@@ -100,7 +103,7 @@ class Rule:
 
 @dataclass(frozen=True)
 class AncestryFineTable:
-    """The measures `ancestry:closest` reads. `accuracy`: per nameable group, of its held-out
+    """The measures `ancestry:closest` reads. `accuracy`: per group of 20 or more individuals, of its held-out
     individuals how many have its own centre nearest of all centres ([right, total]). `rule`
     fields: the factor for "clearly closest" (None: never), the outlier distance, the groups
     whose "clearly closest" claims were too often wrong (`gated`: never called clear) and
@@ -130,9 +133,6 @@ class AncestryFineTable:
     bootstraps: int = 0
     range_coverage: list[int] = field(default_factory=lambda: [0, 0])
     range_ok: bool = False
-    # The 5th, 25th, 50th, 75th and 95th percentile of the held-out individuals' repeat
-    # spread: where a person's own repeat spread sits among them.
-    repeat_spread: list[float] = field(default_factory=list[float])
 
     def named_small(self) -> set[str]:
         """The small groups whose leave-one-out check passed."""
@@ -153,10 +153,6 @@ def p99(values: Sequence[float]) -> float:
     """The 99th percentile by the nearest-rank rule."""
     ordered = sorted(values)
     return ordered[max(0, math.ceil(0.99 * len(ordered)) - 1)]
-
-
-def _quantile(ordered: Sequence[float], q: float) -> float:
-    return ordered[min(len(ordered) - 1, int(q * len(ordered)))]
 
 
 def claims(o: Outcome, factor: float, outlier: float) -> bool:
@@ -262,7 +258,7 @@ def summarise(
         rule = Rule(None, rule.outlier, (), rule.clear)
     told: dict[str, dict[str, int]] = {}
     for o in outcomes:
-        kind = "own group nameable" if o.group in nameable else "other groups"
+        kind = "own group can be named" if o.group in nameable else "other groups"
         row = told.setdefault(
             kind,
             {
@@ -305,7 +301,7 @@ def summarise(
             k: [r, t]
             for k, (r, t) in sorted(
                 fine_admixture.accuracy_by_label(
-                    [(o.group, o.first) for o in outcomes], merged
+                    [(o.group, o.first_named) for o in outcomes], merged
                 ).items()
             )
         },
@@ -313,10 +309,6 @@ def summarise(
         bootstraps=fine_admixture.BOOTSTRAPS,
         range_coverage=[covered, cases],
         range_ok=cases > 0 and covered >= COVERAGE_MIN * cases,
-        repeat_spread=[
-            round(_quantile(sorted(o.repeat_spread for o in outcomes), q), 5)
-            for q in (0.05, 0.25, 0.5, 0.75, 0.95)
-        ],
     )
 
 
@@ -391,7 +383,7 @@ def measure(ref: Path, work: Path) -> AncestryFineTable:
             )
     sizes = closest.read_centroids(ref)
     merged = fine_admixture.merge_groups(
-        [(o.group, o.first) for o in outcomes if o.group in nameable],
+        [(o.group, o.first_named) for o in outcomes if o.group in nameable],
         {g: c.center for g, c in sizes.items()},
         {g: c.n for g, c in sizes.items()},
     )
@@ -533,6 +525,11 @@ def _outcome(
         found.repeat_spread,
         order[0] / cents[first].spread,
         own,
+        min(
+            (g for g in found.distances if g in nameable),
+            key=found.distances.__getitem__,
+            default="",
+        ),
     )
 
 
@@ -601,7 +598,7 @@ def report(table: AncestryFineTable) -> str:
     total = sum(v[1] for v in table.accuracy.values())
     lines = [
         (
-            f"held-out individuals of nameable groups whose own centre is the nearest of all:"
+            f"held-out individuals of the groups with 20 or more individuals whose own centre is the nearest of all:"
             f" {right} of {total} ({len(table.accuracy)} groups, {table.folds} folds,"
             f" {table.n_pc} components, {table.sites} sites)"
         ),
