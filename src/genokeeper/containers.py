@@ -30,9 +30,11 @@ Four controls, each with its anchor:
 import hashlib
 import os
 import platform as host_platform
+import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -459,6 +461,63 @@ def container_user() -> str | None:
     return "0:0" if "name=rootless" in options else f"{os.getuid()}:{os.getgid()}"
 
 
+# The check's writes: files, each opened once and appended to in 4 KiB pieces, APPEND_COPIES
+# times 1 MiB. On Docker Desktop 4.102.0 (docker-vmm engine) 60 starts of 60 found the fault,
+# in about 0.5 s each (BR-055).
+APPEND_IMAGE = "pgsc_zstd"
+APPEND_FILES = 8
+APPEND_COPIES = 4
+_appends_checked = False
+
+
+def check_appends(folder: Path) -> None:
+    """Refuse (`DockerUnavailable`) a Docker whose shared folders damage a file a container
+    appends to, before the first container of this process that writes to one, `folder`. The
+    check runs in one small image native to Apple silicon, never in the step's own: in an
+    Intel one, emulated, the same writes did not show the fault, which such images suffer
+    too. Some tools append to their
+    outputs, and with Docker Desktop's docker-vmm engine bytes went missing with no error
+    (BR-055). Native Linux mounts the folder itself: nothing to check."""
+    global _appends_checked
+    if _appends_checked or LINUX:
+        return
+    with tempfile.TemporaryDirectory(dir=folder, prefix=".append-") as tmp:
+        source = secrets.token_bytes(2**20)
+        (Path(tmp) / "source").write_bytes(source)
+        script = (
+            f"for f in $(seq {APPEND_FILES}); do for i in $(seq {APPEND_COPIES}); do"
+            " dd if=/check/source bs=4k || exit 1; done >> /check/$f || exit 1; done"
+        )
+        _run_docker(
+            APPEND_IMAGE,
+            [
+                "docker", "run", "--rm", "--network", "none", "--pull", "never",
+                "--platform", PLATFORMS[APPEND_IMAGE],
+                "--mount", _mount(Path(tmp), "/check", read_only=False),
+                "--entrypoint", "/bin/sh", IMAGES[APPEND_IMAGE], "-c", script,
+            ],
+        )  # fmt: skip
+        written = [
+            (Path(tmp) / str(n)).read_bytes() for n in range(1, APPEND_FILES + 1)
+        ]
+    if any(data != source * APPEND_COPIES for data in written):
+        raise DockerUnavailable(
+            "Docker damages files its containers append to in a shared folder, so results"
+            " would be wrong without an error: try another virtual machine engine in Docker"
+            " Desktop (Settings, General, Virtual Machine Options), or another version of"
+            " it, and rerun"
+        )
+    _appends_checked = True
+
+
+def _mount(host: Path, target: str, *, read_only: bool) -> str:
+    source = str(host.resolve())
+    if "," in source or "," in target:
+        raise ValueError(f"a mount path with a comma: {source} -> {target}")
+    option = f"type=bind,source={source},target={target}"
+    return f"{option},readonly" if read_only else option
+
+
 def run_container(
     name: str,
     args: Sequence[str],
@@ -472,7 +531,7 @@ def run_container(
 
     The image is never pulled here (`--pull never`): the bootstrap pulls and checks it.
     Raises `DockerUnavailable` when `docker info` fails or Docker cannot start the
-    container (`DOCKER_RUN_FAILED`), `ToolFailed` (with the container's stderr) when the
+    container (`DOCKER_RUN_FAILED`) or damages what one appends to (`check_appends`), `ToolFailed` (with the container's stderr) when the
     tool fails, and `ValueError` for a mount path Docker would misread."""
     user = container_user()
     if user is None:
@@ -484,14 +543,20 @@ def run_container(
     if platform is not None:
         command += ["--platform", platform]
     for host, target, read_only in mounts:
-        source = str(host.resolve())
-        if "," in source or "," in target:
-            raise ValueError(f"a mount path with a comma: {source} -> {target}")
-        option = f"type=bind,source={source},target={target}"
-        command += ["--mount", f"{option},readonly" if read_only else option]
+        command += ["--mount", _mount(host, target, read_only=read_only)]
     command += [IMAGES[name], *args]
+    for host, _, read_only in mounts:
+        if not read_only:
+            check_appends(host)
+            break
+    _run_docker(name, gated(label, command) if label is not None else command)
+
+
+def _run_docker(name: str, command: list[str]) -> None:
+    """Run the `docker run` of the image `name`; `DockerUnavailable` when Docker cannot
+    start it."""
     try:
-        run_tool(gated(label, command) if label is not None else command)
+        run_tool(command)
     except ToolFailed as e:
         if e.returncode != DOCKER_RUN_FAILED:
             raise
