@@ -123,3 +123,18 @@ def test_five_fold_count_reads_the_kept_projections(tmp_path: Path) -> None:
         folder.mkdir(parents=True)
         (folder / "score.sscore").write_text("\n".join(rows) + "\n")
     assert extended.five_fold(out, kept) == [19, 20]
+
+
+def test_the_parameters_of_the_row_tests_are_the_ones_fixed_before_the_run() -> None:
+    assert extended.NEIGHBOUR_MIN == 20
+    assert extended.NEIGHBOUR_SHARE_MAX == 0.10 and extended.NEIGHBOUR_SPECIFIC == 0.90
+    assert {"Italy", "Israel", "Yemen", "Turkey", "Georgia", "Spain", "Greece"} <= (
+        extended.NEIGHBOUR_COUNTRIES
+    )
+    assert not {"Iran", "France", "Egypt", "Algeria"} & extended.NEIGHBOUR_COUNTRIES
+    assert extended.MIX_RATIOS == ("90:10", "70:30", "50:50")
+    assert set(extended.MIX_RATIOS) <= set(af.MIXTURES)
+    assert (extended.MIX_PER_RATIO, extended.MIX_ERROR_MAX) == (25, 0.08)
+    assert extended.FURTHER_SEEDS == (
+        20261224, 20261225, 20261226, 20261227, 20261228,
+    )  # fmt: skip

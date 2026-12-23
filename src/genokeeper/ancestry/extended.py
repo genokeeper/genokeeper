@@ -52,6 +52,55 @@ ROW_MIN_PEOPLE = 15
 CHI2_MEDIAN = (
     0.4549364231195724  # the median of a chi-square variable of one degree of freedom
 )
+# Parameters of the label's row tests (spec 7.1 item 6 iii and iv) and of the stability seeds
+# (item 3), fixed on 2026-12-23 before the extended run's outcomes were read; none is tuned later.
+#
+# (iii) The neighbouring labels, by the spec's words "Southern European, Levantine and Middle
+# Eastern groups with at least 20 panel individuals": a label of the reference with at least
+# `NEIGHBOUR_MIN` individuals whose most common `Country` in the panel's .janno is one of
+# `NEIGHBOUR_COUNTRIES`, the United Nations geoscheme's (M49) Southern Europe and Western Asia
+# (the latter holds the Levant and the Arabian peninsula; Iran is Southern Asia, Egypt Northern
+# Africa, France Western Europe, so Iranian, Iran_Zoroastrian, Basque and Mozabite are not
+# neighbours by this rule). On the lab's reference it gives 12 labels, 505 individuals:
+# BedouinA 25, Druze 39, Georgian 23, Greek 20, Italian_North 39, Italian_South 21,
+# Palestinian 34, Sardinian 25, Spanish 172, Turkish 50, Yemeni_Highlands 29, Yemeni_Northwest
+# 28 (all `.HO`); the report prints the labels and counts it resolves. The test: of the
+# neighbouring labels' individuals of the mixtures' donor fold (never in the P file they are
+# projected on), at least `NEIGHBOUR_SPECIFIC` have under `NEIGHBOUR_SHARE_MAX` of their share
+# on the Ashkenazi label.
+NEIGHBOUR_MIN = 20
+NEIGHBOUR_SHARE_MAX = 0.10
+NEIGHBOUR_SPECIFIC = 0.90
+NEIGHBOUR_COUNTRIES = frozenset(
+    {
+        # Southern Europe
+        "Albania", "Andorra", "Bosnia and Herzegovina", "Croatia", "Greece", "Italy",
+        "Malta", "Montenegro", "North Macedonia", "Portugal", "San Marino", "Serbia",
+        "Slovenia", "Spain", "Holy See",
+        # Western Asia
+        "Armenia", "Azerbaijan", "Bahrain", "Cyprus", "Georgia", "Iraq", "Israel",
+        "Jordan", "Kuwait", "Lebanon", "Oman", "Palestine", "Qatar", "Saudi Arabia",
+        "Syria", "Turkey", "United Arab Emirates", "Yemen",
+    }
+)  # fmt: skip
+# (iv) Mixtures of a held-out person of the label with a neighbouring individual, as the
+# table's mixtures are drawn (`ancestry_fine.simulate`): the ratios of its first three kinds,
+# the label's person taking the first weight; `MIX_PER_RATIO` of each, from `random.Random(
+# ancestry_fine.SEED)` with, per mixture, the neighbouring merged label drawn first (from the
+# sorted ones, never the label's own merged label), then its individual, then the label's
+# person (from the sorted test part), then the genome (`ancestry_fine._mix`); the donors of
+# the neighbouring side come from the donor fold; projected with the bootstrap copies on the
+# P file built without that fold (`mix-p`); judged on the label's own share only: its mean
+# absolute error over the mixtures of all three ratios at most `MIX_ERROR_MAX`, and its range
+# holding the true share (as `_judge`) in at least `ancestry_fine.COVERAGE_MIN` of them.
+MIX_RATIOS = ("90:10", "70:30", "50:50")
+MIX_PER_RATIO = 25
+MIX_ERROR_MAX = 0.08
+# Item 3: the five further splits of the cleaned cohort, `gse23636.split` seeds, each judged
+# by every test of the main split; a test that passes on the main seed and fails on two or
+# more of these five is unstable and counts as failed.
+FURTHER_SEEDS = tuple(20261223 + k for k in range(1, 6))
+
 _BYTES = tuple(tuple((b >> (2 * k)) & 3 for k in range(4)) for b in range(256))
 _MAGIC = b"\x6c\x1b\x01"
 
