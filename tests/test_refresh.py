@@ -726,7 +726,7 @@ def test_retention_runs_after_a_complete_refresh(lab: Lab) -> None:
 _VAR = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*|[0-9])")
 _VALUED = {
     *("-o", "-D", "-C", "-w", "--range"),
-    *("--connect-timeout", "--speed-limit", "--speed-time"),
+    *("--connect-timeout", "--speed-limit", "--speed-time", "--retry"),
 }
 # Variables a refreshed step's URL may hold besides the script's literal constants, each
 # with what makes it the same for every user.

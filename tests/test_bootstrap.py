@@ -1410,8 +1410,10 @@ def test_every_download_is_bounded() -> None:
     ]
     assert len(calls) == 1
     assert {"--connect-timeout", "--speed-limit", "--speed-time"} <= set(calls[0])
-    # With --retry curl empties what an attempt fetched, and 8.14 ends with 0 on failures.
-    assert not [word for word in calls[0] if word.startswith("--retry")]
+    # When curl itself retries it empties what an attempt fetched, and 8.14 ends with 0 on
+    # failures: off, in words that also overrule the user's curl config.
+    retries = [i for i, word in enumerate(calls[0]) if word.startswith("--retry")]
+    assert [calls[0][i : i + 2] for i in retries] == [["--retry", "0"]]
 
 
 BODY = bytes(i * 7 % 251 for i in range(1000))  # a splice at a wrong place shows
@@ -1506,6 +1508,22 @@ def test_a_cut_transfer_is_tried_again_and_never_filed_short(
     with _Server(cuts) as server:
         got = _fetch(lab, call, tmp_path / "file", server.url)
     assert (got, server.starts) == ((code, None if code else BODY), starts)
+
+
+@pytest.mark.parametrize("config", ["retry = 2\n", "retry = 2\nretry-all-errors\n"])
+def test_a_retry_line_in_the_users_curl_config_changes_nothing(
+    lab: dict[str, str], tmp_path: Path, config: str
+) -> None:
+    """With the first, curl 8.14 alone would end a cut transfer with 0; with the second,
+    any curl would empty the part between its own attempts."""
+    (tmp_path / ".curlrc").write_text(config + "retry-delay = 1\n")
+    env = {**lab, "CURL_HOME": str(tmp_path)}
+    with _Server(cuts=9) as server:
+        got = _fetch(env, 'fetch "$u" "$o"', tmp_path / "file", server.url)
+    assert (got, server.starts) == ((18, None), [0] * 6)
+    with _Server(cuts=9) as server:
+        got = _fetch(env, 'fetch_md5 "$u" "$o" "$m"', tmp_path / "resumed", server.url)
+    assert (got, server.starts) == ((0, BODY), [0, 400, 800])
 
 
 @pytest.mark.parametrize(("status", "tries"), [(404, 1), (403, 1), (429, 6), (503, 6)])

@@ -563,15 +563,15 @@ record() {
 
 # download CURL_ARG...: curl with the bootstrap's bounds, the one place it runs, tried up to
 # six times: a connection not made in a minute, or a transfer under 1 KB/s for 5 minutes,
-# fails, so a stalled server cannot block a bootstrap or a refresh. curl's own --retry is not
-# used: it empties what the last attempt fetched (BR-095), and curl 8.14 then ends with 0 on a
-# failure it does not retry (BR-091). `-C -`, first, goes on from the part on disk: only for a
+# fails, so a stalled server cannot block a bootstrap or a refresh. curl's own retry is off,
+# also when the user's curl config asks for it: it empties what the last attempt fetched
+# (BR-095), and curl 8.14 then ends with 0 on a failure it does not retry (BR-091). `-C -`, first, goes on from the part on disk: only for a
 # caller that compares a checksum afterwards, which alone tells a whole file from a spliced one.
 download() {
   local try code status
   for ((try = 1; ; try++)); do
     code=0
-    status=$(curl -fL -w '%{http_code}' --connect-timeout 60 --speed-limit 1024 --speed-time 300 "$@") || code=$?
+    status=$(curl -fL -w '%{http_code}' --connect-timeout 60 --speed-limit 1024 --speed-time 300 --retry 0 "$@") || code=$?
     # 416: the part is as long as the server's file or longer; the caller's checksum decides.
     if [ "$code" = 0 ] || [ "$1 $status" = "-C 416" ]; then return 0; fi
     case "$code $status" in
@@ -1523,10 +1523,11 @@ step_gnomad_faf() {
 }
 
 # fetch_md5 URL DEST MD5: download through DEST.part (resuming one a cut transfer left) and
-# rename it to DEST only when its md5 is MD5; a mismatch removes it and refuses. DEST under
-# its final name is therefore a verified file: its anchor comes from the md5 written in this
-# script, which a server serving other bytes, or a transfer resumed onto a changed file,
-# cannot move because the comparison runs on the bytes on this disk.
+# rename it to DEST only when its md5 is MD5; a mismatch removes it and refuses. The comparison
+# runs on the bytes on this disk, so no cut transfer, and none resumed onto a changed file, gets
+# DEST's name. A server serving other bytes is refused only where MD5 is written in this script
+# (the DeepVariant checkpoint, the panel, the truth files, the FASTQs, Parascopy); ClinVar's VCF,
+# the GRCh38 FASTA and the GIAB BEDs pass an md5 fetched from the same server in the same run.
 fetch_md5() {
   say "downloading $1"
   download -C - -o "$2.part" "$1"

@@ -13,8 +13,10 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - The bootstrap and `genokeeper refresh` no longer file a download whose transfer curl saw cut
   short. With curl 8.14.1, which macOS 27.3 ships, such a transfer counted as complete, and the
   plain-text files of ClinGen, GenCC and ClinVar's citations have no checksum that would show it.
-  Cut transfers and refused connections are now tried again, and a file with a checksum goes on
-  where it stopped; an error that will not pass, such as a missing file, fails at once. After one
+  Cut transfers and refused connections are now tried again, whatever a curl config says about
+  retries. The large files whose checksum the download step itself compares, such as the score
+  panel and the FASTQs, go on where they stopped; every other file, the scoring files among them,
+  starts whole. An error that will not pass, such as a missing file, fails at once. After one
   scoring file fails, the next run keeps those already checked. A server that announces no length,
   or sends a short file as a complete one, can still pass (BR-091, which also says how to replace a
   file that may be short).
