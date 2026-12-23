@@ -82,8 +82,10 @@ Docker Desktop 4.102.0 with the Docker VMM engine does this, and a result made o
 with no error. In Docker Desktop's Settings, General, Virtual Machine Options, change it to Apple
 Virtualization framework and rerun. That cured it on the Mac where it was found, and for the
 [report to Docker](https://github.com/docker/desktop-feedback/issues/839)
-([BR-055](bugs/BR-055.md)). Restarting Docker without that change does not. A step made before this check, while such a Docker ran, may hold damaged
-files and is not detected.
+([BR-055](bugs/BR-055.md)). Restarting Docker without that change does not. An error in
+brackets in the message, such as "Resource temporarily unavailable", means that an append was
+refused, which that engine does too. A full disk also refuses one, so check the free space then. A
+step made before this check, while such a Docker ran, may hold damaged files and is not detected.
 
 **Docker on Linux.** "this user may not use Docker" means the Docker service refuses your user:
 join the `docker` group, which gives root on the machine, or set up

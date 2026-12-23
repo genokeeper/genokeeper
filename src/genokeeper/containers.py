@@ -469,44 +469,58 @@ def container_user() -> str | None:
 APPEND_IMAGE = "pgsc_zstd"
 APPEND_FILES = 24
 APPEND_LINES = 400
+# What the check's script ends with when an append is refused; `docker run` itself ends with
+# 1 when it cannot reach Docker, and with 125 to 127 when it cannot start the container.
+APPEND_REFUSED = 3
 _appends_checked = False
 
 
 def check_appends(folder: Path) -> None:
-    """Refuse (`DockerUnavailable`) a Docker whose shared folders damage a file a container
-    appends to, before the first container of this process that writes to one, `folder`. The
-    check runs in one small image native to Apple silicon, never in the step's own: an
-    emulated Intel one suffers the fault too, and an earlier form of the check missed it
-    there. Some tools append to their outputs, and with Docker Desktop's docker-vmm engine bytes went missing with no error
-    (BR-055). The files are compared here, on the host. Native Linux mounts the folder
-    itself: nothing to check."""
+    """Refuse (`DockerUnavailable`) a Docker whose shared folders damage a file a
+    container appends to, or refuse the append, before the first container of this process
+    that writes to one, `folder`. The check runs in one small image native to Apple
+    silicon, never in the step's own: an emulated Intel one suffers the fault too, and an
+    earlier form of the check missed it there. Some tools append to their outputs, and
+    with Docker Desktop's docker-vmm engine bytes went missing with no error (BR-055). The
+    files are compared here, on the host. Native Linux mounts the folder itself: nothing
+    to check."""
     global _appends_checked
     if _appends_checked or LINUX:
         return
     with tempfile.TemporaryDirectory(dir=folder, prefix=".append-") as tmp:
         script = (
             f"for f in $(seq {APPEND_FILES}); do for i in $(seq {APPEND_LINES}); do"
-            ' echo "$f $i" >> /check/$f || exit 1; done; done'
+            f' echo "$f $i" >> /check/$f || exit {APPEND_REFUSED}; done; done'
         )
-        _run_docker(
-            APPEND_IMAGE,
-            [
-                "docker", "run", "--rm", "--network", "none", "--pull", "never",
-                "--platform", PLATFORMS[APPEND_IMAGE],
-                "--mount", _mount(Path(tmp), "/check", read_only=False),
-                "--entrypoint", "/bin/sh", IMAGES[APPEND_IMAGE], "-c", script,
-            ],
-        )  # fmt: skip
-        whole = all(
-            (Path(tmp) / str(f)).read_bytes()
-            == b"".join(b"%d %d\n" % (f, i) for i in range(1, APPEND_LINES + 1))
-            for f in range(1, APPEND_FILES + 1)
-        )
+        refused = ""
+        try:
+            _run_docker(
+                APPEND_IMAGE,
+                [
+                    "docker", "run", "--rm", "--network", "none", "--pull", "never",
+                    "--platform", PLATFORMS[APPEND_IMAGE],
+                    "--mount", _mount(Path(tmp), "/check", read_only=False),
+                    "--entrypoint", "/bin/sh", IMAGES[APPEND_IMAGE], "-c", script,
+                ],
+            )  # fmt: skip
+        except ToolFailed as e:
+            if e.returncode != APPEND_REFUSED:
+                raise
+            whole = False
+            said = (e.stderr or "").strip().splitlines()
+            refused = f" ({said[-1].strip()})" if said else ""
+        else:
+            whole = all(
+                (Path(tmp) / str(f)).read_bytes()
+                == b"".join(b"%d %d\n" % (f, i) for i in range(1, APPEND_LINES + 1))
+                for f in range(1, APPEND_FILES + 1)
+            )
     if not whole:
         raise DockerUnavailable(
-            "Docker damages files its containers append to in a shared folder, so results"
-            " would be wrong without an error: in Docker Desktop (Settings, General, Virtual"
-            " Machine Options) change Docker VMM to Apple Virtualization framework, and rerun"
+            f"Docker damages files its containers append to in a shared folder{refused},"
+            " so results would be wrong without an error: in Docker Desktop (Settings,"
+            " General, Virtual Machine Options) change Docker VMM to Apple Virtualization"
+            " framework, and rerun"
         )
     _appends_checked = True
 

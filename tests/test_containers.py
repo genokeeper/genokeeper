@@ -184,7 +184,44 @@ def test_the_append_check_opens_its_files_again_for_every_append(
     monkeypatch.setattr(containers, "LINUX", False)
     containers.check_appends(tmp_path)
     ((*_, script),) = commands
-    assert script.endswith(">> /check/$f || exit 1; done; done")
+    assert script.endswith(">> /check/$f || exit 3; done; done")
+
+
+@pytest.mark.parametrize(
+    ("code", "refused"), [(3, DockerUnavailable), (1, ToolFailed), (127, ToolFailed)]
+)
+def test_an_append_the_shared_folder_refuses_is_a_refusal_like_a_damaged_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int, refused: type[Exception]
+) -> None:
+    """The faulty engine also refused to open a file again, with EAGAIN. Only the check's own
+    write ends its container with 3: a Docker it cannot reach ends `docker run` with 1."""
+    said = "/bin/sh: 1: cannot create /check/7: Resource temporarily unavailable"
+
+    def run(args: list[str]) -> str:
+        raise ToolFailed(code, args, "", said + "\n")
+
+    monkeypatch.setattr(containers, "run_tool", run)
+    monkeypatch.setattr(containers, "_appends_checked", False)
+    monkeypatch.setattr(containers, "LINUX", False)
+    with pytest.raises(refused) as error:
+        containers.check_appends(tmp_path)
+    with pytest.raises(refused):  # not remembered as a pass
+        containers.check_appends(tmp_path)
+    if refused is DockerUnavailable:
+        assert "Apple Virtualization framework" in str(error.value)
+        assert said in str(error.value)
+        assert len(str(error.value).splitlines()) == 1
+
+
+def test_the_append_checks_script_ends_with_3_when_a_write_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = _append_docker(monkeypatch, lose=0)
+    monkeypatch.setattr(containers, "LINUX", False)
+    containers.check_appends(tmp_path)
+    (tmp_path / "2").mkdir()  # a file no append can open
+    script = commands[0][-1].replace("/check", str(tmp_path))
+    assert subprocess.run(["/bin/sh", "-c", script], check=False).returncode == 3
 
 
 def test_native_linux_has_no_shared_folder_to_check(
