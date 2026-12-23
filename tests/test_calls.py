@@ -100,7 +100,6 @@ def test_a_deepvariant_gvcf_is_accepted(
         caller="DeepVariant",
         version="1.10.0",
         contigs="chr",
-        build_proven_by="contig lengths and REF bases",
         fractions=True,
     )
 
@@ -118,7 +117,7 @@ def test_a_header_without_contig_lengths_is_judged_on_ref(
 ) -> None:
     path = _write(tmp_path / "person.g.vcf", RECORDS, contigs=None)
 
-    assert _accepted(path, fasta).build_proven_by == "REF bases"
+    assert _accepted(path, fasta).path == path
 
 
 def test_no_allele_depths_is_recorded(tmp_path: Path, fasta: Path) -> None:
@@ -194,10 +193,9 @@ def test_a_damaged_gzip_is_one_line(tmp_path: Path, fasta: Path) -> None:
     path = tmp_path / "cut.g.vcf.gz"
     path.write_bytes(whole.read_bytes()[:-20])
 
-    refusal = _refusal(path, fasta)
-
-    assert refusal.startswith(f"{path}: ")
-    assert "\n" not in refusal
+    assert _refusal(path, fasta) == (
+        f"{path}: a damaged or incomplete gzip file; copy or download it again"
+    )
 
 
 @pytest.mark.parametrize(
@@ -529,7 +527,15 @@ def _said_version(tmp_path: Path, fasta: Path, version: str) -> str:
 
 @pytest.mark.parametrize(
     "version",
-    ["1.10.0" + HOSTILE, HOSTILE, "1.10.0 with words", "v" * 40, "", "1.10.0\u202e"],
+    [
+        "1.10.0" + HOSTILE,
+        HOSTILE,
+        "1.10.0 with words",
+        "v" * 40,
+        "",
+        "1.10.0\u202e",
+        "1" * 30 + ".0.0",  # a version by its shape, and longer than a token
+    ],
 )
 def test_a_version_that_is_not_one_is_not_shown(
     tmp_path: Path, fasta: Path, version: str
@@ -573,12 +579,65 @@ def _at(position: str) -> list[str]:
     return [RECORDS[0].replace("chr1\t1\t", f"chr1\t{position}\t", 1), *RECORDS[1:]]
 
 
-@pytest.mark.parametrize("position", ["\u00b2", "9" * 11, "9" * 5000, "-1", "1.0", ""])
+# What the file writes where a number belongs, and is none the gate reads.
+NOT_NUMBERS = ["\u00b2", "\uff11", "9" * 11, "9" * 5000, "-1", "+1", "1.0", ""]
+
+
+@pytest.mark.parametrize("position", NOT_NUMBERS)
 def test_a_position_that_is_not_one(tmp_path: Path, fasta: Path, position: str) -> None:
     path = _write(tmp_path / "odd.g.vcf", _at(position))
 
     line = len(HEADER.splitlines()) + len(CONTIGS) + 2
     assert _refusal(path, fasta) == f"{path}: line {line} is not a VCF record"
+
+
+@pytest.mark.parametrize("length", NOT_NUMBERS)
+def test_a_contig_length_that_is_not_one_declares_none(
+    tmp_path: Path, fasta: Path, length: str
+) -> None:
+    """The header's other number. Such a line is read as a contig line without a
+    length: the records' REF bases still prove the build."""
+    header = HEADER + f"##contig=<ID=chr1,length={length}>\n"
+    path = _write(tmp_path / "odd.g.vcf", RECORDS, header=header, contigs=None)
+
+    assert _accepted(path, fasta).path == path
+    assert check_calls(path, None) is None
+
+
+def test_only_a_contig_line_declares_a_length(tmp_path: Path, fasta: Path) -> None:
+    # As long before its `<` as `##contig=` is, so only the line's name tells them apart.
+    header = HEADER + "##region=<ID=chr1,length=249250621>\n"
+    path = _write(tmp_path / "other.g.vcf", RECORDS, header=header, contigs=None)
+
+    assert _accepted(path, fasta).path == path
+
+
+def test_a_contig_length_is_shown_in_at_most_ten_digits(
+    tmp_path: Path, fasta: Path
+) -> None:
+    header = HEADER + "##contig=<ID=chr1,length=9999999999>\n"
+    path = _write(tmp_path / "odd.g.vcf", RECORDS, header=header, contigs=None)
+
+    assert _refusal(path, fasta) == (
+        f"{path}: not a GRCh38 file (chr1 is 9999999999 bases, GRCh38's is"
+        f" {CONTIGS['chr1']}); {FROM_READS}"
+    )
+
+
+def test_no_line_is_read_past_its_bound(tmp_path: Path, fasta: Path) -> None:
+    """A line of the file is the third thing bounded where it enters, with a number and
+    a shown token: a file without a line break is not read into memory."""
+    start = "##note="
+    fits = HEADER + start + "x" * (calls.LINE - len(start) - 1) + "\n"
+    path = _write(tmp_path / "long.g.vcf", RECORDS, header=fits)
+    longer = _write(tmp_path / "longer.g.vcf", RECORDS, header=fits[:-1] + "x\n")
+
+    assert _accepted(path, fasta).path == path
+    line = len(HEADER.splitlines()) + 1
+    assert _refusal(longer, fasta) == (
+        f"{longer}: line {line} is longer than {calls.LINE} characters, which no line"
+        " of one person's gVCF is"
+    )
 
 
 def test_a_position_past_the_end_of_its_chromosome(tmp_path: Path, fasta: Path) -> None:
