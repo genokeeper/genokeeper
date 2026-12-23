@@ -64,6 +64,7 @@ def _stub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, relatives: dict[str, 
         lambda _lab: [trio.TrioMember(n, giab / "f", giab / "f") for n in trio.TRIO],
     )
     monkeypatch.setattr(panel_fine, "build_reference", build)
+    monkeypatch.setattr(build_fine.closest, "write_reference", lambda _out: None)
     monkeypatch.setattr(panel_fine, "drop_individuals", drop)
     monkeypatch.setattr(
         trio,
@@ -162,3 +163,18 @@ def test_the_command_reports_a_refusal_in_one_line(
     )
     assert build_fine._handler(build_parser().parse_args(["build-fine-panel"])) == 1  # pyright: ignore[reportPrivateUsage]
     assert capsys.readouterr().err == "genokeeper: build-fine-panel: no sets\n"
+
+
+def test_the_checked_selection_is_tied_to_the_pins() -> None:
+    """`CHECKED_KEPT` holds ids only. Changing a pinned file or the kinship threshold must
+    come with a new kinship run and a new `CHECKED_KEPT`, then this digest."""
+    import hashlib
+
+    text = (
+        "".join(f"{p.name}={p.sha256}\n" for p in panel_fine.PINNED)
+        + f"kinship={trio.KINSHIP}\n"
+    )
+    assert (
+        hashlib.sha256(text.encode()).hexdigest()
+        == "9ff12fc64180a91263463014602603a2dfdb2d788bfb9783ed058204f9f2c5fd"
+    )

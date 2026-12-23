@@ -251,8 +251,10 @@ pipeline's) in dependency order, each swapped in whole, and says "current" for t
 table whose inputs are missing is skipped with one line naming them and the command that
 supplies them (exit 2). `--only NAME` builds that table alone (`small_variants`,
 `hg002_cells`, `stage3`, `deletions`, `cnv`, `insertions`, `paralogs`, `foundation`,
-`slice3f`) and
-refuses while one it needs is stale. The `small_variants` table downsamples HG003's FASTQ by bases to your run's (the total
+`slice3f`, `ancestry_fine`) and refuses while one it needs is stale. `ancestry_fine` is optional:
+a lab without the reference of `genokeeper build-fine-panel` leaves it out of the default
+command, of "tables current" counts and of the refresh plan, and only `--only ancestry_fine`
+asks for it (and refuses, naming that command). The `small_variants` table downsamples HG003's FASTQ by bases to your run's (the total
 a `genokeeper run` recorded in its QC; it refuses before one has) into
 `calibration/hg003/downsampled/`, runs it through the run's
 own align, QC gate, sex (refusing unless male) and call steps, scores its gVCF against GIAB's truth with rtg, and writes the
@@ -638,11 +640,12 @@ run's; a whole genome has not been run from a BAM or CRAM yet.
 ## The fine-scale reference
 
 `genokeeper build-fine-panel` builds the reference that the fine-scale similarity statements
-read (the statements themselves come in later changes). Nothing sample-level ships with
+read (`ancestry:closest`, below). Nothing sample-level ships with
 genokeeper: the command downloads AADR's Human Origins modern samples (v62, CC0 1.0, the
 Poseidon mirror's package, 653 MB once) and UCSC's hg19 to hg38 chain into `<lab>/ancestry-fine/source/`, each file
-pinned by sha256 (a mismatch refuses), and writes `pruned.{bed,bim,fam}` and `manifest.json`
-beside it. Cite Mallick et al. 2024 (Sci Data 11:182) and the Dataverse record
+pinned by sha256 (a mismatch refuses), and writes `pruned.{bed,bim,fam}`, `manifest.json`, `centroids.json` (group counts, centres and
+spreads; no individual's coordinates) and `pca/` (plink2's eigenvalues, allele weights and
+frequencies) beside it. Cite Mallick et al. 2024 (Sci Data 11:182) and the Dataverse record
 doi:10.7910/DVN/FFIDCW; the original studies of the groups are listed in AADR's annotation file.
 
 The steps: the individuals kept are those AADR assesses PASS, whose group label is not
@@ -681,6 +684,85 @@ a half-built folder is not a reference.
   HG004 at 0.245 and 0.250, and the trio's calls at the kept sites are 99.6%, 98.5% and 98.6%
   genotyped.
 - Not run: the same check on genokeeper's own calls for the trio.
+
+### Closest reference groups
+
+`ancestry:closest` says which reference groups a genome is nearest to, as **genetic similarity to
+reference samples**: not what a person is, not a heritage, not a nationality. The reference's
+20 principal components come from plink2 (`--pca 20 allele-wts`); the person and each reference
+individual are projected through the same `--score` call, so their coordinates are comparable.
+A group's centre is the mean of its individuals' coordinates; groups of 20 or more individuals
+can be named, and the nearest three by Euclidean distance are listed with the panel's own label,
+the number of reference individuals, the distance and the group's spread. Every ancestry
+statement ends with: "This describes similarity of your DNA to reference samples. It says
+nothing about religion, identity or nationality, and it does not change any health result."
+
+How far a repeat of the measurement moves the answer is measured on the person: the genotypes
+are projected ten more times on a random half of the 1 Mb blocks of sites, and the standard
+deviation of the first group's distance is the *repeat spread*. Every group with a centre
+competes, whether or not it has enough individuals to be named. A group is "clearly closest"
+only when its centre is the nearest of all, it can be named, its own claims were not too often
+wrong in the table, and the gap to the second centre of any group exceeds the table's factor
+times that spread; with no factor measured nothing is called clear. When the nearest centre
+belongs to a group with too few samples to name, the statement lists the nearest groups that can
+be named and says that such a group is as close or closer ("a reference group with too few
+samples to name is as close or closer"). A person whose nearest centre is farther than 99% of
+held-out reference individuals are from their own gets "no reference group is close". With fewer
+than 75% of the reference's sites genotyped in the calls the statement is unassessed (that
+threshold is a design value, not measured). A group with fewer than 20 reference individuals is
+never named unless the table names it; unless the statement is "clearly closest", it says
+that a group with too few samples may also be close and the panel cannot tell. Every ancestry
+finding's stored reason ends with the sentence above; an unassessed statement carries only its
+reason.
+
+The table `ancestry_fine` (`genokeeper calibrate --only ancestry_fine`, which needs the
+reference of `genokeeper build-fine-panel`) holds what the statement reads. It is measured by
+five-fold cross-validation over the reference (seed fixed): for each fold the PCA is rebuilt
+without the fold and **every** held-out individual, whatever its group, is projected and ranked
+against every centre. A "clearly closest" claim is wrong when the individual's group is another
+one. Measured on 2026-12-23 on the pinned package, after Docker Desktop's engine switch (the
+append fault no longer reproduces), twice, with an identical `table.json`:
+
+- 1,706 held-out individuals belong to the 48 groups with 20 or more individuals; the nearest
+  centre of all is their own group's for 915 (54%); 11 groups reach 90% and 6 reach all. The rest have a neighbouring centre nearer, often
+  one of a group with too few individuals to name (Yoruba.HO is 0 of 21, with YRI.HO beside it;
+  Dong.HO 0 of 20; Qiang.HO 0 of 20); each statement shows its first group's held-out count;
+- "clearly closest": the factor is chosen as the smallest of 2, 3, 4, 6 and 8 whose claims,
+  over all 4,024 held-out individuals and after leaving out groups whose own claims are wrong
+  more than 5% of the time, are wrong at most 4% of the time over at least 30 claims. Claims
+  [claims, wrong] by factor: 2: [218, 11], 3: [270, 20], 4: [232, 13], 6: [172, 11],
+  8: [119, 3]; factor 8 is kept and no group is left out. Judging each fold by the factor chosen
+  on the other four folds gives 119 claims, 3 wrong (2.5%), under the 5% the claim promises;
+- what each kind of person is told: of the 1,713 individuals of nameable groups, 116 are
+  "clearly closest" (none wrong), 925 get the nearest groups unranked, 640 get "a group with too
+  few samples to name is as close or closer" and 32 "no reference group is close"; of the 2,311
+  individuals of the other 307 groups, 3 are "clearly closest" (all three wrong), 216 get the
+  unranked list, 2,024 the too-few-samples note and 68 "no reference group is close" (the 1,713
+  include the 7 Ashkenazi individuals, which are counted by their leave-one-out check below, not
+  in the 1,706 above). The claim
+  is therefore rare and rarely wrong; most people get a list, not a ranking;
+- no reference group is close: beyond 3.07 spreads from the centre of the individual's own group,
+  the 99th percentile over held-out individuals of every group that has a centre;
+- the Ashkenazi group has 7 individuals that AADR assesses PASS. Each was left out in turn, the
+  PCA rebuilt, and its nearest centre of all read: 7 of 7 nearest to it, so the group may be
+  named, with the note "supported by 7 of 7 held-out reference individuals; not confirmed on an
+  independent set". The pass mark is at most one miss; applied with the same rule (each
+  individual's nearest centre of all, from the folds) to the 221 groups of 5 to 19 individuals it
+  passes 40, so it is weak evidence ([BR-072](bugs/BR-072.md)).
+
+Sizes of the claim: 0 wrong of 116 claims on the nameable groups' individuals has a 95%
+(Clopper-Pearson) upper bound of 3.1%; pooled over everyone, 3 wrong of 119 claims is 0.5% to
+7.2%. The held-out people are the reference's own mix of groups, not the mix of people who run
+genokeeper; the rows for factors 2 to 6 count claims after gating on the same individuals, and
+the factor grid and marks were set after a first table.
+
+The LD-pruning stays at r² 0.1 with 43,087 sites. What limits the ranking is how distinguishable
+neighbouring groups are, not the number of sites. Limits the table does not remove: the pruning
+used every individual, relatives within a group sit in different folds, folds are not stratified
+by group, and the repeat spread comes from ten repeats of one person
+([BR-075](bugs/BR-075.md)). The repeat spreads of the three GIAB benchmark genomes fall between
+the 11th and the 45th percentile of the held-out array individuals', so the factor transfers
+for benchmark-quality genotypes; whether it does for every sequencing run is not measured.
 
 ## Asking about the genome
 

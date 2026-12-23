@@ -77,6 +77,22 @@
   },
   "low_confidence": {"en": " (low confidence)", "ru": " (низкая уверенность)"},
   "ancestry_admixture": {"en": "ancestry proportions: {shares}", "ru": "доли предков: {shares}"},
+  "closest_clear": {
+    "en": "closest reference group: {group} ({n} reference individuals)",
+    "ru": "ближайшая референсная группа: {group} ({n} референсных образцов)"
+  },
+  "closest_near": {
+    "en": "nearest reference groups, not ranked: {groups}",
+    "ru": "ближайшие референсные группы, без ранжирования: {groups}"
+  },
+  "closest_unnamed": {
+    "en": "a reference group with too few samples to name is as close or closer; nearest nameable groups, not ranked: {groups}",
+    "ru": "референсная группа со слишком малым числом образцов, чтобы её назвать, так же близка или ближе; ближайшие названные группы, без ранжирования: {groups}"
+  },
+  "closest_none": {
+    "en": "no reference group is close",
+    "ru": "ни одна референсная группа не близка"
+  },
   "neanderthal": {"en": "Neanderthal DNA share {share}%", "ru": "доля неандертальской ДНК {share}%"},
   "no_neanderthal": {
     "en": "Neanderthal DNA share not determined",

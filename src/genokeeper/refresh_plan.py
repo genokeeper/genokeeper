@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from genokeeper import refresh_log, timings
-from genokeeper.calibrate.tables import TABLES, stale_tables
+from genokeeper.calibrate.tables import stale_tables, wanted_tables
 from genokeeper.check import read_state, summary
 from genokeeper.config import Paths
 from genokeeper.identity import analyser_identity
@@ -102,8 +102,9 @@ def plan(paths: Paths) -> list[str]:
     lines.append("")
     lines.append("How complete the lab is:")
     stale = stale_tables(lab)
+    wanted = wanted_tables(lab)
     lines.append(
-        f"  calibration tables current: {len(TABLES) - len(stale)} of {len(TABLES)}"
+        f"  calibration tables current: {len(wanted) - len(stale)} of {len(wanted)}"
     )
     if stale:
         lines.append(f"    not current: {', '.join(stale)} (`genokeeper calibrate`)")

@@ -134,6 +134,7 @@ from genokeeper.align import (
     check_platform,
     refuse_non_fastq,
 )
+from genokeeper.ancestry import closest as fine_closest
 from genokeeper.ancestry.admixture import (
     pruned_alleles,
     read_groups,
@@ -146,6 +147,8 @@ from genokeeper.ancestry.archaic import (
     read_segments,
     run_hmmix,
 )
+from genokeeper.ancestry.build_fine import MANIFEST as FINE_MANIFEST
+from genokeeper.ancestry.build_fine import reference_dir as fine_reference_dir
 from genokeeper.annotate.vep import CACHE_VERSION as VEP_CACHE_VERSION
 from genokeeper.annotate.vep import (
     SPLICEAI_NAMES,
@@ -3729,18 +3732,29 @@ HHV6_STEP_VERSION = "1"
 ROH_SITES_STEP_VERSION = "1"
 ROH_STEP_VERSION = "1"
 BLOODGROUPS_STEP_VERSION = "1"
+NO_FINE_REFERENCE = "not run: no fine reference; run genokeeper build-fine-panel"
 ADMIXTURE_STEP_VERSION = "2"  # 2: one row per pruned.bim row
 ARCHAIC_STEP_VERSION = "1"
+CLOSEST_STEP_VERSION = "1"
+# The fine reference's files a person's projection reads (their sha256 is in the step key).
+FINE_REFERENCE_FILES = (
+    "pruned.bim",
+    "manifest.json",
+    "centroids.json",
+    "pca/pca.eigenvec.allele",
+    "pca/pca.acount",
+)
 # The typing steps' names in `TypingResults.failed` ("<tool> failed: <line>").
 HHV6_STEP, ROH_STEP, RBCEQ2_STEP = "HHV-6", "ROH", "RBCeq2"
-ADMIXTURE_STEP, ARCHAIC_STEP = "fastmixture", "hmmix"
+ADMIXTURE_STEP, ARCHAIC_STEP, CLOSEST_STEP = "fastmixture", "hmmix", "closest"
 HHV6_COVERAGE = "coverage.tsv"
 ROH_SITES, ROH_OUT = "sites.vcf.gz", "roh.txt"
 RBCEQ2_SITES = "rbceq2_sites.vcf"
-BLOODGROUPS_JSON, ADMIXTURE_JSON, ARCHAIC_JSON = (
+BLOODGROUPS_JSON, ADMIXTURE_JSON, ARCHAIC_JSON, CLOSEST_JSON = (
     "bloodgroups.json",
     "admixture.json",
     "archaic.json",
+    "closest.json",
 )
 
 
@@ -3766,6 +3780,7 @@ class TypingResults:
     bloodgroup_unchecked: dict[str, tuple[str, ...]] = field(default_factory=dict)
     admixture: dict[str, float] | None = None
     archaic: ArchaicShare | None = None
+    closest: dict[str, object] | None = None
     failed: dict[str, str] = field(default_factory=dict)
 
 
@@ -3788,10 +3803,12 @@ def typing_steps(
     table: Slice3fTable | None,
     level: Callable[[Allele, Called], Level | None],
     tools: Mapping[str, str],
+    with_fine: bool = True,
 ) -> tuple[TypingResults, dict[str, _Step]]:
     """Slice 3f's typing steps on one library (its CRAM `cram`, align key `cram_key`; its
     PASS calls `vcf` and indexed `gvcf`), each cached under `work`. The run and the slice 3f
     calibration both run through here.
+    `with_fine=False` leaves the `closest` step out (the calibration of slice 3f never needs it).
 
     - `hla_reads`, `optitype` and `t1k`: `outside_steps`' own (`hla_only`), so a run
       reuses the MHC reads and both callers' results;
@@ -3804,7 +3821,10 @@ def typing_steps(
     - `bloodgroups`: RBCeq2 on our calls at its positions (`bloodgroups.rbceq2_positions`),
       written by PharmCAT's writer with each call graded by `level`;
     - `admixture`: our calls at the panel's pruned SNPs, projected by fastmixture;
-    - `archaic`: hmmix on `vcf`.
+    - `archaic`: hmmix on `vcf`;
+    - `closest` (only with the fine reference built, `ancestry.build_fine`): our calls at
+      its sites, projected on its PCA (`ancestry.closest.project_person`), with the share of
+      the sites we genotyped.
 
     `calls_key` stands for the calls and their grading (the run's: its call step and its
     calibration table; the calibration's: the call step and its own grade): every step that
@@ -4010,6 +4030,41 @@ def typing_steps(
         lambda path: {g: float(v) for g, v in json.loads(path.read_text()).items()},
     )
 
+    fine = fine_reference_dir(lab)
+
+    def build_closest(out: Path) -> None:
+        alleles = pruned_alleles(fine / "pruned.bim")
+        calls = graded(alleles, out / "scratch")
+        target = write_target_vcf(
+            ((a, calls[a], level(a, calls[a])) for a in alleles),
+            out / "target.vcf.gz",
+            one_row_per_alt=True,
+        )
+        found = fine_closest.project_person(
+            to_bed(target, out / "bed" / "target.bed", output_chr="chr26"),
+            fine,
+            out / "projection",
+        )
+        found["genotyped"] = fine_closest.genotyped_share(target)
+        (out / CLOSEST_JSON).write_text(json.dumps(found))
+
+    closest = (
+        step(
+            CLOSEST_STEP,
+            "closest",
+            CLOSEST_STEP_VERSION,
+            lambda: (
+                [calls_key, IMAGES["pgsc_plink2"], fine_closest.DESIGN]
+                + [sha(fine / name) for name in FINE_REFERENCE_FILES]
+            ),
+            CLOSEST_JSON,
+            build_closest,
+            lambda path: json.loads(path.read_text()),
+        )
+        if with_fine and (fine / FINE_MANIFEST).is_file()
+        else None
+    )
+
     hmmix_inputs = [p for p in files.required() if p.is_relative_to(files.hmmix)]
 
     def build_archaic(out: Path) -> None:
@@ -4042,6 +4097,7 @@ def typing_steps(
         else {s: tuple(n) for s, n in blood["unchecked"].items()},
         admixture=admixture,
         archaic=archaic,
+        closest=closest,
         failed=failed,
     )
     return results, steps
@@ -4275,6 +4331,7 @@ def run_genome(
     # Slice 3f's typing steps run only with a current slice 3f table; without one each
     # statement it gates is unassessed with the reason, and the run goes on.
     # Imported here: the calibration's modules import the pipeline.
+    from genokeeper.calibrate.ancestry_fine import open_ancestry_fine
     from genokeeper.calibrate.slice3f import CHRM_KEY, HHV6_KEY, ROH_KEY, open_slice3f
 
     slice3f_calibrated, slice3f_table, slice3f_reason = open_slice3f(lab, grading)
@@ -5158,6 +5215,14 @@ def run_genome(
         ]
         return "; ".join(failed) or None
 
+    fine_table, fine_reason = open_ancestry_fine(lab)
+    closest_not_run = (
+        NO_FINE_REFERENCE
+        if not (fine_reference_dir(lab) / FINE_MANIFEST).is_file()
+        else fine_reason
+        if fine_table is None
+        else typing_not_run(CLOSEST_STEP)
+    )
     no_population = None if similarity is not None else f"not run: {similarity_failed}"
     typing_sources: list[Source] = [
         HlaSource(
@@ -5204,12 +5269,15 @@ def run_genome(
             similarity=similarity,
             admixture=typing.admixture,
             archaic=typing.archaic,
+            closest=typing.closest,
+            fine_table=fine_table,
             not_run={
                 name: why
                 for name, why in {
                     "similarity": similarity_failed,
                     "admixture": typing_not_run(ADMIXTURE_STEP),
                     "neanderthal": typing_not_run(ARCHAIC_STEP),
+                    "closest": closest_not_run,
                 }.items()
                 if why is not None
             },
