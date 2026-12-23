@@ -366,8 +366,9 @@ def profile() -> str:
 
 def nextflow_config(digests: Mapping[str, str], memory: int) -> str:
     """Our Nextflow config: the arm profile's `docker.runOptions` (nextflow.config at the
-    pinned commit) for the images' platform and this host's `container_user`, with `--network none` appended, each of pgsc_calc's container labels (`PGSC_LABELS`) pinned to its image
-    by digest (`digests`, label -> `repo@sha256:<digest>`), and pgsc_calc's retry rule
+    pinned commit) for the images' platform and this host's `container_user`, with
+    `--network none` appended, each of pgsc_calc's container labels (`PGSC_LABELS`) pinned
+    to its image by digest (`digests`, label -> `repo@sha256:<digest>`), and its retry rule
     with `terminate` for its `finish`, by a selector because two of its processes set
     `finish` themselves and a process's own setting outranks a plain `process` one: a
     task that failed for good while another was out of memory left that one's retry
@@ -427,8 +428,9 @@ def run_pgsc_calc(
     Docker's memory (`score_batches`), its results in `results/batch-<n>`; the results'
     directory, once `check_containment` passed after each. The batches share the work dir:
     what pgsc_calc stores there (its `storeDir`s: the panel, the target, their intersection
-    and PCA) depends on no scoring file, so the first batch builds it for all. Warns on stderr when Docker's VM has less than
-    `MIN_DOCKER_MEMORY`. Raises `ContainmentRefused`, and what `run_tool` raises.
+    and PCA) depends on no scoring file, so the first batch builds it for all. Warns on
+    stderr when Docker's VM has less than `MIN_DOCKER_MEMORY`. Raises `ContainmentRefused`,
+    and what `run_tool` raises.
 
     Multi-allelic matches keep pgsc_calc's default (dropped), the path its authors run
     with the HGDP+1kGP panel: with `--keep_multiallelic true` the panel's scoring lost
@@ -615,11 +617,11 @@ def _similarity_row(results: Path) -> dict[str, str]:
 
 
 def parse_results(results: Path) -> dict[str, ScoreResult]:
-    """Each score's result from pgsc_calc's `results` directory, its batches merged: the match rate from the
-    sampleset's match summary (matched variants over all the score's), the percentile and Z
-    from its scores, the closest population from its population similarity. `PgscFailed`
-    for a missing table, a sample not there exactly once, or batches that disagree on its
-    population similarity."""
+    """Each score's result from pgsc_calc's `results` directory, its batches merged: the
+    match rate from the sampleset's match summary (matched variants over all the score's),
+    the percentile and Z from its scores, the closest population from its population
+    similarity. `PgscFailed` for a missing table, a sample not there exactly once, or
+    batches that disagree on its population similarity."""
     owner = _similarity_row(results)
     counts: dict[str, list[int]] = {}
     rows: list[dict[str, str]] = []

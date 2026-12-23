@@ -681,6 +681,64 @@ def test_effect_keys_in_another_order_are_no_change(tmp_path: Path) -> None:
     assert dates(tmp_path)["clinvar:1"].last_changed == date(2026, 10, 1)
 
 
+def _score(**values: Any) -> dict[str, Any]:
+    """A polygenic score's statement, as `sources.prs` stores it, with these values."""
+    score = {
+        "percentile": 29.95,
+        "z": -0.52561,
+        "population": "EUR",
+        "match_rate": 0.98,
+        "z_norm2": -0.51234,
+        "decile": 3,
+    }
+    return statement(
+        "pgsc_calc:PGS000018",
+        vid=None,
+        gene=None,
+        source="pgsc_calc",
+        effect={"relative": None, "absolute": None, "score": score | values},
+    )
+
+
+@pytest.mark.parametrize(
+    "moved",
+    [
+        {"z": -0.52565, "z_norm2": -0.51230},
+        {"z": -0.52547, "z_norm2": -0.51248, "percentile": 29.71},
+        {"z": -0.52547, "percentile": 30.19, "decile": 4},
+    ],
+    ids=["z", "percentile", "across a decile's edge"],
+)
+def test_a_score_run_in_other_batches_is_no_change(
+    tmp_path: Path, moved: dict[str, Any]
+) -> None:
+    write(tmp_path, D1, [_score()])
+    write(tmp_path, D2, [_score(**moved)])
+    assert diff(tmp_path, D1, D2) == []
+    assert dates(tmp_path)["pgsc_calc:PGS000018"].last_changed == date(2026, 10, 1)
+
+
+@pytest.mark.parametrize(
+    "moved",
+    [
+        {"z": -0.52361},
+        {"z_norm2": -0.51034},
+        {"percentile": 31.05, "decile": 4},
+        {"percentile": None, "z": None, "z_norm2": None, "decile": None},
+        {"match_rate": 0.981},
+        {"population": "AMR"},
+    ],
+    ids=["z", "z_norm2", "percentile", "unscored", "match rate", "population"],
+)
+def test_a_score_that_really_moved_is_a_change(
+    tmp_path: Path, moved: dict[str, Any]
+) -> None:
+    write(tmp_path, D1, [_score()])
+    write(tmp_path, D2, [_score(**moved)])
+    (change,) = diff(tmp_path, D1, D2)
+    assert change.fields == ("effect",)
+
+
 @pytest.fixture
 def utc_plus_3(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """A time zone east of UTC: UTC+3 (POSIX writes it Etc/GMT-3)."""

@@ -82,7 +82,9 @@ caller's model and every calibration sample are T7's. VCF input is not supported
 
 **Requirements:**
 - a Mac with Apple silicon and 48 GB of memory or more: Docker needs 36 GB of it, and macOS
-  needs the rest. It is the only platform a whole genome has been run and calibrated on. On
+  needs the rest. The polygenic scores, which set that figure, now run with 16 GB; the other
+  steps have not been measured below 36 GB
+  ([#50](https://github.com/genokeeper/genokeeper/issues/50)). It is the only platform a whole genome has been run and calibrated on. On
   Linux x86_64 a genome cannot be run to its results yet
   ([On Linux x86_64](#on-linux-x86_64)); Intel Macs and Linux on arm64 are tracked in
   [#48](https://github.com/genokeeper/genokeeper/issues/48);
