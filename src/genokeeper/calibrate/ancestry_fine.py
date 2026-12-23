@@ -350,7 +350,7 @@ def measure(ref: Path, work: Path, keep_files: bool = False) -> AncestryFineTabl
     group_of = {iid: g for g, iid in fam}
     sizes = Counter(g for g, _ in fam)
     big = {g for g, n in sizes.items() if n >= MIN_GROUP}
-    small = _small_groups(bed, fam, group_of, work)
+    small = _small_groups(bed, fam, group_of, work, keep_files)
     nameable = big | {
         g
         for g, (n, right, tested) in small.items()
@@ -619,9 +619,12 @@ def _small_groups(
     fam: Sequence[tuple[str, str]],
     group_of: Mapping[str, str],
     work: Path,
+    keep_files: bool = False,
 ) -> dict[str, tuple[int, int, int]]:
     """Each of `SMALL_GROUPS` present in the reference: leave one of its individuals out,
-    rebuild the PCA, and see whether it is nearest to its own group."""
+    rebuild the PCA, and see whether it is nearest to its own group. With `keep_files`, an
+    individual's finished answer (`verdict`, written whole under a temporary name and renamed,
+    so a half-written file never exists) is read back instead of computed again."""
     found = {}
     for group in SMALL_GROUPS:
         members = [i for g, i in fam if g == group]
@@ -631,6 +634,10 @@ def _small_groups(
         for m, iid in enumerate(members):
             scratch = work / f"loo-{group}-{m}"
             scratch.mkdir(parents=True, exist_ok=True)
+            done = scratch / "verdict"
+            if keep_files and done.is_file():
+                right += done.read_text() == "1"
+                continue
             train = {i for _, i in fam if i != iid}
             train_file = _write_keep(
                 scratch / "train.txt", [(g, i) for g, i in fam if i in train]
@@ -638,7 +645,11 @@ def _small_groups(
             closest.run_pca(bed, scratch / "pca", keep=train_file)
             coords = closest.project(bed, scratch / "pca", scratch / "all")
             cents = _cents(coords, group_of, train)
-            right += closest.ranked(coords[iid], cents)[0][0] == group
+            hit = closest.ranked(coords[iid], cents)[0][0] == group
+            if keep_files:
+                (scratch / "verdict.tmp").write_text("1" if hit else "0")
+                (scratch / "verdict.tmp").replace(done)
+            right += hit
         found[group] = (len(members), right, len(members))
     return found
 

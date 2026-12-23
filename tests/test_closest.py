@@ -18,6 +18,7 @@ from genokeeper.calibrate.ancestry_fine import (
     AncestryFineTable,
     Outcome,
     Rule,
+    _small_groups,
     judge,
     p99,
     summarise,
@@ -457,3 +458,35 @@ def test_plink2_runs_under_a_thread_and_memory_limit(
     )
     closest._plink2(["--bfile", "/x"], [])  # pyright: ignore[reportPrivateUsage]
     assert seen == [["plink2", "--threads", "8", "--memory", "6000", "--bfile", "/x"]]
+
+
+def test_leave_one_out_resumes_from_finished_verdicts_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the keep folder, a finished member is read back; a half-written one is not
+    trusted (no `verdict`, only its temporary name); without it everything is computed."""
+    group = SMALL_GROUPS[0]
+    fam = [(group, "a"), (group, "b"), ("O", "c")]
+    group_of = {"a": group, "b": group, "c": "O"}
+    calls: list[str] = []
+
+    def pca(bed: Path, out: Path, *, keep: Path | None = None) -> None:
+        calls.append(out.parent.name)
+
+    monkeypatch.setattr(closest, "run_pca", pca)
+    monkeypatch.setattr(
+        closest, "project", lambda *a, **k: {"a": [0.0], "b": [0.0], "c": [9.0]}
+    )
+    monkeypatch.setattr(closest, "ranked", lambda x, cents: [(group, 0.0)])
+    monkeypatch.setattr("genokeeper.calibrate.ancestry_fine._cents", lambda *a: {})
+    bed = tmp_path / "x.bed"
+    assert _small_groups(bed, fam, group_of, tmp_path, True) == {group: (2, 2, 2)}
+    assert len(calls) == 2
+    (tmp_path / f"loo-{group}-1" / "verdict").unlink()
+    (tmp_path / f"loo-{group}-1" / "verdict.tmp").write_text("1")
+    calls.clear()
+    assert _small_groups(bed, fam, group_of, tmp_path, True) == {group: (2, 2, 2)}
+    assert [c for c in calls] == [f"loo-{group}-1"]  # only the unfinished one again
+    calls.clear()
+    _small_groups(bed, fam, group_of, tmp_path)
+    assert len(calls) == 2
