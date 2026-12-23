@@ -677,8 +677,8 @@ be either reference or never looked at, and no negative could be stated from it.
   is kept whole; one that starts inside it is left out whole, so the few bases it covered
   past the interval read as `genotype unknown: no coverage`.
 - **A file called without the mask states no genotype in twelve regions.** Each masked
-  region is a false copy of a true one (1,237,625 bases in all; CBS, KCNE1, CRYAA and U2AF1
-  are in chr21's). A caller on the reference without the mask saw the reads of each true
+  region is a false copy of a true one (1,237,625 bases in all; CBS, SIK1 and KCNE1 are in
+  chr21's, PRODH in chr22's). A caller on the reference without the mask saw the reads of each true
   copy shared with its false one, so it can write a variant there as confident reference.
   When a record left out above has a real base, the file was called without the mask, and
   every genotype in those twelve regions, reference included, is `genotype unknown: this
@@ -686,7 +686,7 @@ be either reference or never looked at, and no negative could be stated from it.
   this region's reads are shared with a false copy; a run from the reads reads it`. That
   holds for every statement and for what PharmCAT, the scores, runs of homozygosity, blood
   groups and genetic similarity are given. The run prints one line naming the regions'
-  count. A file called on the masked reference is graded there as anywhere.
+  count and those four genes. A file called on the masked reference is graded there as anywhere.
 - **Sex** is `--sex`, or read from chrX: the share of SNVs on the mappable non-PAR chrX whose
   allele depths are balanced (at most 0.42 is male, at least 0.54 female; six male and five
   female public files give 0.05 to 0.32 and 0.59 to 0.65). A share between the two, or a file
@@ -719,7 +719,11 @@ and may have lost records on the way. Whether a file with no record on the maske
 called on the masked reference: one called without the mask and then cut to a set of regions
 looks the same, is recorded as `masked`, and has its genotypes in the twelve regions stated.
 The Neanderthal share and the run's own measures of the file (Ti/Tv, het/hom, the depth
-medians, the sex) read the variant records as written, the twelve regions included. Whether the caller's GQ means for that caller's version
+medians) read the variant records as written, the twelve regions included. On one public
+whole genome called without the mask the regions hold 4,048 of 6,538,964 variant records
+(0.06%), with a het/hom of 1.43 against the file's 1.45, and seven `PASS` records on the
+2,031 of their bases the Neanderthal step counts as callable. None of the regions is on
+chrX, which the sex is read from. Whether the caller's GQ means for that caller's version
 and reads what it means here. Past the first 100,000 records, a
 variant record's REF is checked against the reference, and nothing else is but by bcftools
 reading the file through and by the whole-genome bounds; a reference block's REF is not

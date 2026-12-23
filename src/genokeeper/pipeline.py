@@ -260,7 +260,7 @@ from genokeeper.config import (
     load_paths,
 )
 from genokeeper.containers import IMAGES, DockerUnavailable, image_missing
-from genokeeper.coverage import REFERENCE_LIMITED, CoverageRow
+from genokeeper.coverage import CoverageRow
 from genokeeper.deletions.callers import (
     caller_filter,
     caller_min_length,
@@ -6327,7 +6327,7 @@ def _genome(args: argparse.Namespace) -> int:
             print(
                 "the file was called on a reference without that mask: genotypes in"
                 f" the {len(load_correct_copies())} regions whose reads it shares with"
-                f" a false copy ({', '.join(REFERENCE_LIMITED)} among their genes) are"
+                f" a false copy ({', '.join(calls.SHARED_GENES)} among their genes) are"
                 " not assessed from this file; a run from the reads assesses them"
             )
     print(table)

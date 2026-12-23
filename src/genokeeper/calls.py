@@ -65,6 +65,10 @@ UNMASKED_REASON = (
     " false duplications, where this region's reads are shared with a false copy; a run"
     " from the reads reads it"
 )
+# The genes of those regions the run names to a person: CBS first, then the three a run
+# from reads of HG002 holds the most statements in (of 959 there on ClinVar 20261108:
+# CBS 736, SIK1 67, KCNE1 66, PRODH 46).
+SHARED_GENES = ("CBS", "SIK1", "KCNE1", "PRODH")
 # The records `check_calls` reads: as many as the reads gate takes from a BAM.
 SAMPLE = 100_000
 CALLER = "DeepVariant"
