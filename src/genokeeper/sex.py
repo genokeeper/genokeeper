@@ -109,6 +109,31 @@ def sex_from_ratios(x_ratio: float, y_ratio: float, t: DosageThresholds) -> Sex:
     )
 
 
+def sex_from_x_share(
+    share: float | None, sites: int, *, male_max: float, female_min: float
+) -> Sex:
+    """The sex a file of calls shows when there are no reads to measure depth on:
+    `x_het_share`'s `share` of allele-balanced chrX SNVs over its `sites`. One X leaves
+    few balanced sites (at most `male_max`), two leave many (at least `female_min`); a
+    share between them, or too few sites to state one (None), refuses (`SexRefused`)
+    naming `--sex`. The share is read from allele depths, so it does not depend on
+    whether the caller wrote a male's chrX as haploid."""
+    if share is None:
+        raise SexRefused(
+            f"cannot tell the sex from the calls: {sites} supported chrX SNVs with"
+            " allele depths are too few; give --sex male or --sex female"
+        )
+    if share <= male_max:
+        return "male"
+    if share >= female_min:
+        return "female"
+    raise SexRefused(
+        f"cannot tell the sex from the calls: {share:.3f} of the supported chrX SNVs"
+        f" are allele-balanced, between one X (at most {male_max}) and two (at least"
+        f" {female_min}); give --sex male or --sex female"
+    )
+
+
 def infer_sex(
     cram: Path,
     *,

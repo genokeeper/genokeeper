@@ -25,7 +25,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from genokeeper.tools import ToolFailed, gated, require
+from genokeeper.tools import ToolFailed, as_argument, gated, require
 
 # The original DNBSEQ-T7 names its flowcells E...: the platform the T7 checkpoint wants.
 T7_FLOWCELL = "E"
@@ -228,7 +228,7 @@ def align(
     stages = [
         # -K: a fixed batch size makes the output independent of the thread count.
         ["bwa", "mem", "-t", t, "-K", "100000000", "-Y", "-R", group, str(fasta)]
-        + [str(fastq1), str(fastq2)],
+        + [as_argument(fastq1), as_argument(fastq2)],
         ["samtools", "fixmate", "-m", "-u", "-@", t, "-", "-"],
         ["samtools", "sort", "-u", "-@", t, "-T", str(work / "sort"), "-"],
         ["samtools", "markdup", "-@", t, "-T", str(work / "markdup")]
