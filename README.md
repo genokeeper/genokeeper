@@ -477,13 +477,19 @@ every connection it makes, followed by the evidence that the rest of it makes no
 **Offline by construction.** Once the bootstrap has built the lab, these commands work with the
 network off: `genokeeper run`, `query`, `show`, `genotype`, `changes` and `dashboard`.
 - bwa, samtools, bcftools and mosdepth read your reads and calls on the host, as installed by
-  Homebrew or, on Linux, from conda-forge and bioconda; as far as we know, none of them makes a network call of its own. No test checks
-  this.
+  Homebrew or, on Linux, from conda-forge and bioconda. A run from a BAM or CRAM
+  (`run --reads`) adds seqtk, from the same source, which counts the reads of the FASTQ pair
+  samtools writes from your file. As far as we know, none of the five makes a network call
+  of its own here. One case is known where samtools could: it looks for a CRAM's reference
+  in `REF_PATH`, which can name a server, when the reference it is given lacks a contig.
+  Every samtools call that reads a CRAM names its reference: the lab's FASTA, or for
+  `run --reads` an index made from the FASTA you give. No test checks any of this.
 - Every other tool that reads them runs in a pinned container started with
   `--network none --pull never`. Genokeeper starts each such container in one place:
   `run_container` in `src/genokeeper/containers.py`, tested in `tests/test_containers.py`.
 - The two Nextflow pipelines, pgsc_calc and StellarPGx, start their tasks' containers
-  themselves. Each task gets `--network none`, Nextflow runs with `NXF_OFFLINE` set, and
+  themselves. Nextflow itself runs on the host, on the Java the bootstrap put in the lab,
+  with `NXF_OFFLINE` set; each task gets `--network none`, and
   `check_containment` reads every task's launch line after the run and refuses results whose
   container lacked the flag (`src/genokeeper/prs/pgsc.py`, `src/genokeeper/pgx/stellarpgx.py`).
 - VEP runs with `--offline` on its local cache.
