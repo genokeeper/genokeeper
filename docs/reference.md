@@ -579,7 +579,7 @@ calls by this rule, so a drug result can change grade at it.
 `genokeeper build-fine-panel` builds the reference that the fine-scale similarity statements
 read (the statements themselves come in later changes). Nothing sample-level ships with
 genokeeper: the command downloads AADR's Human Origins modern samples (v62, CC0 1.0, the
-Poseidon mirror's package, 630 MB once) and UCSC's hg19 to hg38 chain into `<lab>/ancestry-fine/source/`, each file
+Poseidon mirror's package, 653 MB once) and UCSC's hg19 to hg38 chain into `<lab>/ancestry-fine/source/`, each file
 pinned by sha256 (a mismatch refuses), and writes `pruned.{bed,bim,fam}` and `manifest.json`
 beside it. Cite Mallick et al. 2024 (Sci Data 11:182) and the Dataverse record
 doi:10.7910/DVN/FFIDCW; the original studies of the groups are listed in AADR's annotation file.
@@ -593,9 +593,18 @@ they are dropped first. The reference is then LD-pruned (plink2, window 1000, st
 MAF 0.01) in pgsc_calc's image, offline. The trio's genotypes at the kept sites come from GIAB's
 public benchmark sets under `<lab>/giab/` (a called variant, homozygous reference inside the
 benchmark regions, missing elsewhere), and KING kinship against every kept individual removes
-any with kinship above 0.0442 to HG002, HG003 or HG004; the build then checks the written fam and
-fails if the trio or a relative is in it. A KING table that does not read HG002's parents as
-first degree (above 0.177) refuses the build: it could not see the trio's relatives either.
+any with kinship above 0.0442 (third degree or closer) to HG002, HG003 or HG004; the build then
+checks the written fam and fails if the trio or a relative is in it. A KING table that does not
+read HG002's parents as first degree (above 0.177) refuses the build: it could not see the
+trio's relatives either.
+
+The benchmark sets come with `scripts/bootstrap.sh --with-calibration`, `--with-hg002` and
+`--with-hg004`, which also fetch reads, so a default lab does not have them. Without them the
+build skips the kinship check and builds only if the kept individuals are exactly the 4,024 the
+check passed on (a pinned checksum of their ids; the package is pinned, so the list is a
+constant); any other selection refuses in one line before the plink2 runs, naming the missing
+sets. The manifest says which happened (`trio_check`). A failed build removes the manifest, so
+a half-built folder is not a reference.
 
 **What the first build measured** (2026-12-23, v62 HO Modern):
 

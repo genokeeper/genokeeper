@@ -95,7 +95,7 @@ BGZIP_THREADS = 4
 # `fetch`'s exit status before `genokeeper run` recorded the bases a library is downsampled
 # to: the bootstrap goes on to its later steps rather than stopping (its step_hg002, step_hg004).
 NOT_YET = 3
-_CURL = ["curl", "-fsS", "--retry", "5", "--retry-all-errors"]
+_CURL = ["curl", "-fsSL", "--retry", "5", "--retry-all-errors"]
 # A connection that stalls for two minutes is cut and retried.
 _STALL = ["--connect-timeout", "30", "--speed-limit", "10000", "--speed-time", "120"]
 
@@ -103,7 +103,7 @@ _ENA = "https://ftp.sra.ebi.ac.uk/vol1/fastq"
 # The gateway's in-band error, observed 2026-10-27: it overwrites part of a correct 206 body.
 _GATEWAY_ERROR = b"<Error><Code>"
 _TRIES = 5
-# A chunk's tries when the body comes back short (a redirect saved as the body).
+# A chunk's tries when the body comes back short (a transfer cut off).
 _SHORT_TRIES = 20
 
 
@@ -288,8 +288,8 @@ class _Download:
         gateway = 0
         for _ in range(_SHORT_TRIES):
             self.curl(command)
-            # A short body is fetched again: CNGB's HTTP answers about two in five
-            # requests with a redirect to its HTTPS, observed 2026-11-01.
+            # A short body is fetched again. Redirects are followed: CNGB answers every
+            # request with one to another host, observed 2026-12-23 (BR-053).
             if dest.stat().st_size != last - first + 1:
                 continue
             # file:// has no response headers to check.

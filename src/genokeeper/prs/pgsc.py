@@ -65,7 +65,13 @@ from pathlib import Path
 
 import pysam
 
-from genokeeper.containers import IMAGES, PLATFORMS, docker_memory, run_container
+from genokeeper.containers import (
+    IMAGES,
+    PLATFORMS,
+    check_appends,
+    docker_memory,
+    run_container,
+)
 from genokeeper.genotype.gvcf import Allele, Called
 from genokeeper.genotype.sites import site_genotype
 from genokeeper.phasing import Phase
@@ -424,6 +430,7 @@ def run_pgsc_calc(
         "NXF_JAVA_HOME": str(java_home(lab)),
         "NXF_TEMP": str(out_dir / "tmp"),
     }
+    check_appends(out_dir)  # Nextflow starts the containers itself
     run_tool(gated(LABEL, command), env=env, cwd=out_dir)
     check_containment(out_dir / "work")
     return out_dir / "results"

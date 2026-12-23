@@ -1,5 +1,5 @@
 """The GIAB trio against the fine reference: which reference individuals are related to
-HG002, HG003 or HG004 (KING kinship above `KINSHIP`, second degree or closer).
+HG002, HG003 or HG004 (KING kinship above `KINSHIP`, third degree or closer).
 
 The trio's genotypes at the reference's sites come from GIAB's public benchmark sets under
 `<lab>/giab/` (NIST's files, not anyone's own data): at a site, a called variant's
@@ -31,7 +31,8 @@ from genokeeper.calibrate.stage3 import HG002_BENCH_BED, HG002_TRUTH_VCF
 from genokeeper.containers import PLATFORMS, run_container
 from genokeeper.typing_files import LABEL
 
-# KING's cut between third degree and second degree or closer (the plink2 manual's 0.0442).
+# KING's cut between fourth degree and third degree or closer (0.0442, as in the KING and
+# plink2 manuals).
 KINSHIP = 0.0442
 # KING's lower bound of first degree, and the trio's names.
 FIRST_DEGREE = 0.177

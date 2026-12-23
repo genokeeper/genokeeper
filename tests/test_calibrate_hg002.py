@@ -9,7 +9,11 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -223,8 +227,8 @@ def test_download_requires_the_range_asked_for(
 def test_download_refetches_a_redirected_chunk(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, redirect: str
 ) -> None:
-    """A range answered with a redirect's short body (CNGB's HTTP) is fetched again; after
-    20 short answers the chunk is refused, never written or journaled."""
+    """A range answered with a short body (a redirect curl did not follow) is fetched again;
+    after 20 short answers the chunk is refused, never written or journaled."""
     monkeypatch.setattr(hg002, "CHUNK_BYTES", 1000)
     fq = _source(tmp_path, reads=5000)
     _http(tmp_path, monkeypatch, fq, "ok")
@@ -246,6 +250,68 @@ def test_download_refetches_a_redirected_chunk(
         download(url, _md5(fq), out, connections=1)
     assert log.read_text().split() == ["2000"] * 20
     assert out.with_name(".raw.journal").read_text().split("\n")[1:-1] == ["0", "1"]
+
+
+@contextmanager
+def _serving(handler: type[BaseHTTPRequestHandler]) -> Iterator[str]:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+
+def test_download_follows_a_redirect_to_another_host(tmp_path: Path) -> None:
+    """The real curl against a server that sends every request to another one, as CNGB's
+    does since 2026-12-23 (BR-053): each range comes from the second server."""
+    fq = _source(tmp_path)
+    data = fq.read_bytes()
+    ranges: list[str] = []
+
+    class Files(BaseHTTPRequestHandler):
+        def do_HEAD(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+
+        def do_GET(self) -> None:
+            ranges.append(self.headers["Range"])
+            first, last = map(int, ranges[-1].removeprefix("bytes=").split("-"))
+            body = data[first : last + 1]
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {first}-{last}/{len(data)}")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    with _serving(Files) as files:
+
+        class Moved(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                self.send_response(307)
+                self.send_header("Location", files + self.path)
+                self.send_header("Content-Length", "5")
+                self.end_headers()
+                if self.command == "GET":
+                    self.wfile.write(b"moved")
+
+            do_HEAD = do_GET
+
+            def log_message(self, format: str, *args: object) -> None:
+                pass
+
+        with _serving(Moved) as moved:
+            out = tmp_path / "out" / ".raw"
+            download(f"{moved}/r_1.fastq.gz", _md5(fq), out, connections=2)
+    assert out.read_bytes() == data
+    assert ranges == [f"bytes=0-{len(data) - 1}"]
 
 
 # What ENA's storage gateway writes over ~202 bytes of a 206 body when it loses its backend.
