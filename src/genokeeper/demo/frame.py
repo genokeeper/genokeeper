@@ -45,7 +45,7 @@ class Measured:
 
     measures: str
     samples: str
-    for_hg002: Literal["related sample", "same sample"]
+    for_hg002: Literal["related sample", "same sample", "not HG002"]
     truth: str
     does: str
 
@@ -126,7 +126,7 @@ TABLE_SAMPLES: dict[str, Measured] = {
     "ancestry_fine": Measured(
         "Closest reference populations (fine-scale ancestry)",
         "reference individuals, each held out in turn",
-        "held-out reference samples",
+        "not HG002",
         "the panel's own group labels",
         "Sets how far apart two groups must be before one is called clearly closest;"
         " withholds the claim when no distance is reliable.",

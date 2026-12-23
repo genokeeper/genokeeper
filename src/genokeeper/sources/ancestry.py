@@ -7,18 +7,24 @@ actionable, never flagged `exclusion`, its source level the tool and its version
 - `ancestry:admixture`: fastmixture's projection on the panel's superpopulations
   (`ancestry.admixture.run_projection`), `ADMIXTURE`;
 - `ancestry:neanderthal`: hmmix's archaic share (`ancestry.archaic.archaic_share`),
-  `ARCHAIC` (R6).
+  `ARCHAIC` (R6);
+- `ancestry:closest`: the reference groups nearest in the fine reference's principal
+  components (`ancestry.closest`), gated by `calibrate.ancestry_fine`'s table: without a
+  current one, or with too few of the sites genotyped, it is unassessed with the reason.
 
 Each carries `INFORMATION_NOTE`: none of them is checked against a reference genome here.
 A result missing, a step in `not_run` or in `withheld` (keyed `similarity`, `admixture`,
-`neanderthal`) leaves its statement unassessed with the reason.
+`neanderthal`, `closest`) leaves its statement unassessed with the reason.
 """
 
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from genokeeper.ancestry.archaic import ARCHAIC_GENOME_BP, ArchaicShare
+from genokeeper.ancestry.closest import MIN_GROUP, MIN_OVERLAP, NEAREST
+from genokeeper.calibrate.ancestry_fine import AncestryFineTable
 from genokeeper.prs.pgsc import PGSC_CALC_VERSION, PopSimilarity
 from genokeeper.sources import INFORMATION_NOTE, Collected, Fields, Row, RunContext
 from genokeeper.sources.panel import CLAIM_SCHEMA
@@ -33,13 +39,112 @@ ADMIXTURE = (
     " other panels"
 )
 ARCHAIC = "every non-African genome carries some; about 1–2% by this method"
+CLOSEST = "genetic similarity to reference samples (AADR Human Origins), by distance in principal components"
+ANCESTRY_NOTE = (
+    "This describes similarity of your DNA to reference samples. It says nothing about"
+    " religion, identity or nationality, and it does not change any health result."
+)
+TOO_FEW = (
+    "a reference group with too few samples may also be close; this panel cannot tell"
+)
 LOW_CONFIDENCE = "closest population assigned with low confidence"
 NOT_RUN = "not run"
 _TOOLS = {
     "similarity": f"pgsc_calc {PGSC_CALC_VERSION}",
     "admixture": f"fastmixture {FASTMIXTURE_VERSION}",
     "neanderthal": f"hmmix {HMMIX_VERSION}",
+    "closest": "plink2 2.00a5 (AADR v62 Human Origins)",
 }
+
+
+def closest_claim(
+    result: Mapping[str, Any], table: AncestryFineTable
+) -> tuple[dict[str, object] | None, list[str], str | None]:
+    """The claim's fields, its reasons and, when nothing can be said, why: `(None, [],
+    reason)`. Only groups with `MIN_GROUP` reference individuals, or a small group the
+    table named after its leave-one-out check, are ranked; a group with fewer is never the
+    answer, and the statement says so."""
+    genotyped = float(result["genotyped"])
+    if genotyped < MIN_OVERLAP:
+        return (
+            None,
+            [],
+            (
+                f"not assessed: {genotyped:.0%} of the reference's sites are genotyped in"
+                f" your calls, below the {MIN_OVERLAP:.0%} needed"
+            ),
+        )
+    groups: Mapping[str, Mapping[str, float]] = result["groups"]
+    named_small = table.named_small()
+    ranked = sorted(
+        (
+            (float(d), g)
+            for g, d in result["distances"].items()
+            if groups[g]["n"] >= MIN_GROUP or g in named_small
+        ),
+    )
+    if not ranked:
+        return None, [], "not assessed: no reference group can be named"
+    spread = float(result["repeat_spread"])
+    first_d, first = ranked[0]
+    reasons = [CLOSEST]
+    far = first_d / groups[first]["spread"] > table.outlier_scaled
+    clear = (
+        not far
+        and table.clear_factor is not None
+        and len(ranked) > 1
+        and ranked[1][0] - first_d > table.clear_factor * spread
+    )
+    nearest: list[dict[str, object]] = [
+        {
+            "group": g,
+            "n": int(groups[g]["n"]),
+            "distance": round(d, 5),
+            "spread": round(groups[g]["spread"], 5),
+        }
+        for d, g in ranked[:NEAREST]
+    ]
+    if far:
+        reasons.append(
+            "no reference group is close: the distance to the nearest is beyond what 99%"
+            " of held-out reference individuals show to their own group"
+        )
+        nearest = []
+    elif clear:
+        reasons.append(
+            f"clearly closest: the gap to the second group is more than"
+            f" {table.clear_factor:g} times how far a repeat of the measurement moves it"
+        )
+    else:
+        reasons.append("not clearly closest: the nearest groups are listed, not ranked")
+    held = table.accuracy.get(first)
+    if not far and held:
+        reasons.append(
+            f"held out, the reference ranked {first} first for {held[0]} of its"
+            f" {held[1]} individuals"
+        )
+    for entry in nearest:
+        if (
+            entry["group"] in named_small
+            and groups[str(entry["group"])]["n"] < MIN_GROUP
+        ):
+            v = table.small[str(entry["group"])]
+            reasons.append(
+                f"{entry['group']} has few reference individuals ({v['n']}): supported by"
+                f" {v['right']} of {v['tested']} held-out reference individuals; not"
+                " confirmed on an independent set"
+            )
+    if any(v["n"] < MIN_GROUP and g not in named_small for g, v in groups.items()):
+        reasons.append(TOO_FEW)
+    fields: dict[str, object] = {
+        "closest": nearest,
+        "clearly_closest": clear,
+        "no_close_group": far,
+        "repeat_spread": round(spread, 5),
+        "genotyped": round(genotyped, 4),
+        "reference_sites": int(result["sites"]),
+    }
+    return fields, [*reasons, ANCESTRY_NOTE], None
 
 
 @dataclass(frozen=True)
@@ -53,11 +158,22 @@ class AncestrySource:
     not_run: Mapping[str, str]
     withheld: Mapping[str, str]
     tool: str = ANCESTRY_TOOL
+    closest: Mapping[str, Any] | None = None
+    fine_table: AncestryFineTable | None = None
+
+    def _closest(self) -> tuple[dict[str, object] | None, list[str], str | None]:
+        """The closest statement's fields, reasons and why it is unassessed."""
+        if self.closest is None:
+            return None, [], None
+        if self.fine_table is None:
+            return None, [], "no current ancestry_fine table: run genokeeper calibrate"
+        return closest_claim(self.closest, self.fine_table)
 
     def _results(self) -> dict[str, tuple[dict[str, object] | None, list[str]]]:
         """Per statement: its claim's own fields (None without a result) and its
         reasons."""
         sim, admix, arch = self.similarity, self.admixture, self.archaic
+        closest_fields, closest_reasons, _ = self._closest()
         return {
             "similarity": (
                 None
@@ -85,6 +201,7 @@ class AncestrySource:
                 },
                 [ARCHAIC],
             ),
+            "closest": (closest_fields, closest_reasons),
         }
 
     def collect(self, ctx: RunContext) -> Collected:
@@ -92,7 +209,9 @@ class AncestrySource:
         rows: list[Row] = []
         for name, (fields, reasons) in self._results().items():
             kind, reason = Kind.FINDING, "; ".join([*reasons, INFORMATION_NOTE])
-            if name in self.not_run:
+            if name == "closest" and self._closest()[2] is not None:
+                kind, reason = Kind.UNASSESSED, str(self._closest()[2])
+            elif name in self.not_run:
                 kind, reason = Kind.UNASSESSED, self.not_run[name]
             elif name in self.withheld:
                 kind, reason = Kind.UNASSESSED, self.withheld[name]

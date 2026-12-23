@@ -137,6 +137,12 @@ function typingHeadline(claim) {
       const shares = Object.entries(claim.proportions || {}).sort(([, a], [, b]) => b - a);
       return t("ancestry_admixture", { shares: shares.map(([group, share]) => `${group} ${percent(share)}`).join(", ") || t("unknown_pl") });
     }
+    case "ancestry_closest": {
+      const near = claim.closest || [];
+      if (claim.no_close_group || !near.length) return t("closest_none");
+      if (claim.clearly_closest) return t("closest_clear", { group: near[0].group, n: near[0].n });
+      return t("closest_near", { groups: near.map((g) => `${g.group} (${g.n})`).join(", ") });
+    }
     case "ancestry_neanderthal":
       return typeof claim.share === "number" ? t("neanderthal", { share: (100 * claim.share).toFixed(2) }) : t("no_neanderthal");
     case "trait": {

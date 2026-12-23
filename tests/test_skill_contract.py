@@ -23,6 +23,7 @@ from fixtures.store_mini import Row, seed, seed_coverage
 from genokeeper import cli
 from genokeeper.ancestry.archaic import ArchaicShare
 from genokeeper.bloodgroups import DEPENDS, SystemCall
+from genokeeper.calibrate.ancestry_fine import AncestryFineTable
 from genokeeper.calibrate.tables import NOT_CALIBRATED as DOSAGE_NOT_CALIBRATED
 from genokeeper.carrier import genotype
 from genokeeper.changes import report
@@ -1081,6 +1082,28 @@ def _slice3f_claims(tmp_path: Path) -> dict[str, dict[str, Any]]:
             ArchaicShare(57_768_000, 1_704_000, 0.011324),
             not_run={},
             withheld={},
+            closest={
+                "distances": {"A": 0.1, "B": 0.5},
+                "repeat_spread": 0.01,
+                "groups": {
+                    "A": {"n": 30, "spread": 0.2},
+                    "B": {"n": 40, "spread": 0.2},
+                },
+                "sites": 100,
+                "genotyped": 0.95,
+            },
+            fine_table=AncestryFineTable(
+                folds=5,
+                seed=1,
+                n_pc=20,
+                replicates=10,
+                sites=100,
+                accuracy={},
+                clear={},
+                clear_factor=2.0,
+                outlier_scaled=3.0,
+                small={},
+            ),
         ),
         TraitSource(graded={allele: graded for allele in TRAIT_ALLELES}),
     ]
@@ -1096,7 +1119,7 @@ def _slice3f_claims(tmp_path: Path) -> dict[str, dict[str, Any]]:
 SLICE3F_TYPES = (
     *("hla_allele", "hla_association", "hla_coeliac", "hla_table", "hla_kir"),
     *("mitomap", "hhv6_ici", "roh_summary", "blood_group", "ancestry_similarity"),
-    *("ancestry_admixture", "ancestry_neanderthal", "trait"),
+    *("ancestry_admixture", "ancestry_neanderthal", "ancestry_closest", "trait"),
 )
 
 

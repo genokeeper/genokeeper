@@ -16,16 +16,19 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from genokeeper.ancestry import panel_fine, trio
+from genokeeper.ancestry import closest, panel_fine, trio
 from genokeeper.config import grch38_fasta, load_paths
 from genokeeper.containers import DockerUnavailable
-from genokeeper.tools import ToolFailed
+from genokeeper.tools import ToolFailed, ToolMissing
 
 FOLDER = "ancestry-fine"
 MANIFEST = "manifest.json"
 # SHA-256 of the kept individuals ("group<TAB>id" lines, in the package's order) that the
 # kinship check passed on: no one of them is above `trio.KINSHIP` to HG002, HG003 or HG004
-# (the 4,024 individuals of the pinned package).
+# (the 4,024 individuals of the pinned package). It is tied to the ids alone: a change to
+# `panel_fine.PINNED`, `select` or `trio.KINSHIP` needs the check run again and this value
+# replaced with it; `tests/test_build_fine.py` fails when the pinned files or the threshold
+# change.
 CHECKED_KEPT = "45f903c2d464da47482bbb310a697e492440d59bd863dca85926a77f0e7316fc"
 
 
@@ -80,10 +83,11 @@ def build_fine_panel(
         panel_fine.drop_individuals(out, relatives)
         people_dropped["related to the GIAB trio"] = len(relatives)
     panel_fine.assert_trio_absent(out / "pruned.fam", relatives)
+    closest.write_reference(out)
     data = panel_fine.manifest(
         source, people_dropped, sites_dropped, len(sites),
         out / "pruned.fam", out / "pruned.bim",
-        {**check, "kinship_threshold": trio.KINSHIP},
+        {**check, "kinship_threshold": trio.KINSHIP, "n_pc": closest.N_PC},
     )  # fmt: skip
     return panel_fine.write_manifest(out / MANIFEST, data)
 
@@ -91,7 +95,7 @@ def build_fine_panel(
 def _handler(_args: argparse.Namespace) -> int:
     try:
         path = build_fine_panel(load_paths().lab)
-    except (ValueError, OSError, DockerUnavailable, ToolFailed) as e:
+    except (ValueError, OSError, DockerUnavailable, ToolFailed, ToolMissing) as e:
         print(f"genokeeper: build-fine-panel: {e}", file=sys.stderr)
         return 1
     print(

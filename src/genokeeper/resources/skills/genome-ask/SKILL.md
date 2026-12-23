@@ -611,6 +611,29 @@ Each finding has these keys:
   - `proportions`: a map of the panel's superpopulations (AFR, CSA, EAS, EUR, MID; the
     admixed AMR has no share of its own) to the share fastmixture gives each;
 
+  for the closest reference groups (`ancestry_closest`, id `ancestry:closest`), with its
+  `type` as above:
+  - `closest`: up to three reference groups, nearest first; empty when `no_close_group`
+    is true:
+    - `group`: the panel's own label for it;
+    - `n`: its reference individuals;
+    - `distance`: from the genome's coordinates to the group's centre;
+    - `spread`: the group's own spread around its centre;
+  - `clearly_closest`: true only when the gap to the second group exceeds a factor the
+    calibration measured times the repeat spread, with at most a few wrong claims among
+    held-out reference individuals; false means the listed groups are not ranked;
+  - `no_close_group`: true when the nearest group is farther than 99% of held-out
+    reference individuals are from their own;
+  - `repeat_spread`: how far the first group's distance moves between repeated
+    measurements on half of the sites;
+  - `genotyped`: the share of the reference's sites our calls genotype (below 0.75 the
+    statement is unassessed);
+  - `reference_sites`: the reference's sites;
+  - the reason says what the numbers measure (genetic similarity to reference samples,
+    never what a person is), the held-out count for the first group, a small group's
+    leave-one-out count, and that a group with too few samples may also be close; say it
+    with those words and end with the reason's last sentence;
+
   for the Neanderthal share (`ancestry_neanderthal`, id `ancestry:neanderthal`), with its
   `type` as above:
   - `neanderthal_bp`: the bases hmmix decodes as Neanderthal segments;

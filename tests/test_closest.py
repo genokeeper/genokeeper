@@ -1,0 +1,256 @@
+"""Closest reference populations: the projection's pure parts (`ancestry.closest`), the
+held-out table's summary (`calibrate.ancestry_fine`) and what the statement says of a
+result (`sources.ancestry.closest_claim`). plink2 is a recording stand-in; the measured
+table is built by `genokeeper calibrate --only ancestry_fine`."""
+
+import gzip
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+from genokeeper.ancestry import closest
+from genokeeper.ancestry.closest import MIN_GROUP, MIN_OVERLAP, Centroid
+from genokeeper.calibrate.ancestry_fine import (
+    SMALL_GROUPS,
+    AncestryFineTable,
+    Outcome,
+    p99,
+    summarise,
+)
+from genokeeper.sources.ancestry import (
+    ANCESTRY_NOTE,
+    TOO_FEW,
+    AncestrySource,
+    closest_claim,
+)
+
+
+def test_centroid_is_the_mean_and_the_spread_the_rms_distance() -> None:
+    coords = {f"i{k}": [float(k), 0.0] for k in range(5)} | {"x": [0.0, 9.0]}
+    group_of = {f"i{k}": "A" for k in range(5)} | {"x": "B"}
+    found = closest.centroids(coords, group_of, minimum=5)
+    assert set(found) == {"A"}  # B has one individual
+    assert found["A"].n == 5 and found["A"].center == (2.0, 0.0)
+    assert found["A"].spread == pytest.approx(math.sqrt((4 + 1 + 0 + 1 + 4) / 5))
+
+
+def test_ranking_is_by_raw_distance() -> None:
+    cents = {
+        "wide": Centroid(30, (1.0, 0.0), 10.0),
+        "tight": Centroid(30, (2.0, 0.0), 0.1),
+    }
+    assert [g for g, _ in closest.ranked([0.0, 0.0], cents)] == ["wide", "tight"]
+
+
+def test_repeat_spread_is_the_sd_of_the_first_groups_distance() -> None:
+    reps = [{"A": 1.0, "B": 9.0}, {"A": 3.0, "B": 0.0}, {"A": 2.0, "B": 5.0}]
+    assert closest.repeat_spread("A", reps) == pytest.approx(1.0)
+    assert closest.repeat_spread("A", reps[:1]) == 0.0
+
+
+def test_block_subsets_keep_whole_blocks_and_are_seeded(tmp_path: Path) -> None:
+    rows = [
+        f"{chrom}\tv{chrom}_{pos}\t0\t{pos}\tA\tG"
+        for chrom in (1, 2)
+        for pos in range(0, 8_000_000, 1_000_000)
+    ]
+    bim = tmp_path / "r.bim"
+    bim.write_text("\n".join(rows) + "\n")
+    first = closest.block_subsets(bim, 3)
+    assert first == closest.block_subsets(bim, 3)
+    assert len(first) == 3 and all(len(s) == 8 for s in first)  # half of 16 blocks
+    assert len({tuple(s) for s in first}) > 1
+
+
+def test_genotyped_share_counts_missing_calls(tmp_path: Path) -> None:
+    vcf = tmp_path / "t.vcf.gz"
+    with gzip.open(vcf, "wt") as f:
+        f.write("##x\n#CHROM\tPOS\n")
+        for gt in ("0/1", "./.", "1/1", "0/0"):
+            f.write(f"chr1\t1\t.\tA\tG\t.\tPASS\t.\tGT\t{gt}\n")
+    assert closest.genotyped_share(vcf) == 0.75
+
+
+def test_project_runs_one_score_call_with_the_pcas_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[list[str]] = []
+
+    def fake(name: str, args: list[str], **kwargs: object) -> None:
+        seen.append(args)
+        (tmp_path / "out" / "score.sscore").write_text(
+            "#FID\tIID\tALLELE_CT\tNAMED_ALLELE_DOSAGE_SUM\t"
+            + "\t".join(f"PC{k}_AVG" for k in range(1, closest.N_PC + 1))
+            + "\n"
+            + "0\ta\t10\t10\t"
+            + "\t".join("0.5" for _ in range(closest.N_PC))
+            + "\n"
+        )
+
+    monkeypatch.setattr(closest, "run_container", fake)
+    (tmp_path / "bed").mkdir()
+    (tmp_path / "pca").mkdir()
+    coords = closest.project(
+        tmp_path / "bed" / "x.bed", tmp_path / "pca", tmp_path / "out"
+    )
+    assert coords == {"a": [0.5] * closest.N_PC}
+    args = seen[0]
+    assert "--read-freq" in args and "/pca/pca.acount" in args
+    assert "/pca/pca.eigenvec.allele" in args
+    assert args[args.index("--score-col-nums") + 1] == f"7-{6 + closest.N_PC}"
+
+
+# --- the table ------------------------------------------------------------------------------
+
+
+def test_p99_is_nearest_rank() -> None:
+    assert p99(list(map(float, range(1, 101)))) == 99.0
+    assert p99([5.0]) == 5.0
+
+
+def _outcomes(right: int, wrong: int, gap: float) -> list[Outcome]:
+    return [Outcome("A", "A", gap, 1.0, 1.0)] * right + [
+        Outcome("A", "B", gap, 1.0, 5.0)
+    ] * wrong
+
+
+def test_summarise_keeps_the_smallest_factor_with_few_wrong_claims() -> None:
+    # 40 held-out people: gap 3 is above factor 2 only; 2 of 40 wrong is 5%, allowed.
+    table = summarise(_outcomes(38, 2, 3.0), {}, sites=100)
+    assert table.clear["2.0"] == [40, 2]
+    assert table.clear["3.0"] == [0, 0]
+    assert table.clear_factor == 2.0
+    assert table.accuracy == {"A": [38, 40]}
+    assert table.outlier_scaled == 5.0
+
+
+def test_summarise_names_no_factor_when_claims_are_wrong_or_too_few() -> None:
+    assert summarise(_outcomes(30, 10, 9.0), {}, sites=1).clear_factor is None
+    assert summarise(_outcomes(10, 0, 9.0), {}, sites=1).clear_factor is None
+
+
+def test_small_group_is_named_after_at_most_one_miss() -> None:
+    small = {"S": (7, 6, 7), "T": (7, 5, 7), "U": (7, 7, 6)}
+    table = summarise(_outcomes(30, 0, 9.0), small, sites=1)
+    assert table.named_small() == {"S"}  # T misses twice; U left one out of the test
+    assert SMALL_GROUPS == ("Jew_Ashkenazi.HO",)
+
+
+def test_table_round_trips_through_json() -> None:
+    table = summarise(_outcomes(38, 2, 3.0), {"S": (7, 6, 7)}, sites=100)
+    assert AncestryFineTable.from_json(table.to_json()) == table
+    bad = json.loads(table.to_json()) | {"format": 99}
+    with pytest.raises(ValueError, match="format"):
+        AncestryFineTable.from_json(json.dumps(bad))
+
+
+# --- the statement --------------------------------------------------------------------------
+
+
+def _table(**kw: object) -> AncestryFineTable:
+    base: dict[str, object] = {
+        "folds": 5, "seed": 1, "n_pc": 20, "replicates": 10, "sites": 100,
+        "accuracy": {"A": [8, 10]}, "clear": {}, "clear_factor": 2.0,
+        "outlier_scaled": 3.0, "small": {},
+    }  # fmt: skip
+    return AncestryFineTable(**{**base, **kw})  # type: ignore[arg-type]
+
+
+def _result(**kw: object) -> dict[str, object]:
+    base: dict[str, object] = {
+        "distances": {"A": 0.1, "B": 0.5, "C": 0.9},
+        "repeat_spread": 0.05,
+        "groups": {
+            "A": {"n": 30, "spread": 0.2},
+            "B": {"n": 40, "spread": 0.2},
+            "C": {"n": 50, "spread": 0.2},
+        },
+        "sites": 100,
+        "genotyped": 0.95,
+    }
+    return {**base, **kw}
+
+
+def test_a_gap_above_the_measured_factor_is_clearly_closest() -> None:
+    fields, reasons, why = closest_claim(_result(), _table())
+    assert why is None and fields is not None
+    assert fields["clearly_closest"] is True and fields["no_close_group"] is False
+    assert [g["group"] for g in fields["closest"]] == ["A", "B", "C"]  # type: ignore[index]
+    assert any("held out" in r and "8 of its 10" in r for r in reasons)
+    assert reasons[-1] == ANCESTRY_NOTE
+
+
+def test_a_small_gap_lists_groups_without_calling_one_clear() -> None:
+    fields, reasons, _ = closest_claim(_result(repeat_spread=0.5), _table())
+    assert fields is not None and fields["clearly_closest"] is False
+    assert any(r.startswith("not clearly closest") for r in reasons)
+
+
+def test_without_a_measured_factor_nothing_is_clear() -> None:
+    fields, _, _ = closest_claim(_result(), _table(clear_factor=None))
+    assert fields is not None and fields["clearly_closest"] is False
+
+
+def test_a_far_person_has_no_close_group() -> None:
+    far = _result(distances={"A": 2.0, "B": 2.5, "C": 3.0})  # 2.0 / 0.2 = 10 > 3
+    fields, reasons, _ = closest_claim(far, _table())
+    assert fields is not None and fields["no_close_group"] is True
+    assert fields["closest"] == [] and fields["clearly_closest"] is False
+    assert any("no reference group is close" in r for r in reasons)
+
+
+def test_low_overlap_is_unassessed_with_the_numbers() -> None:
+    fields, _, why = closest_claim(_result(genotyped=MIN_OVERLAP - 0.01), _table())
+    assert fields is None and why is not None and "74%" in why and "75%" in why
+
+
+def test_a_small_group_is_never_named_unless_the_table_names_it() -> None:
+    result = _result(
+        distances={"S": 0.05, "A": 0.1, "B": 0.5},
+        groups={
+            "S": {"n": 7, "spread": 0.2},
+            "A": {"n": 30, "spread": 0.2},
+            "B": {"n": 40, "spread": 0.2},
+        },
+    )
+    fields, reasons, _ = closest_claim(result, _table())
+    assert fields is not None
+    assert next(g["group"] for g in fields["closest"]) == "A"  # type: ignore[index]
+    assert TOO_FEW in reasons
+    small = {"S": {"n": 7, "right": 6, "tested": 7, "named": True}}
+    fields, reasons, _ = closest_claim(result, _table(small=small))
+    assert fields is not None
+    assert next(g["group"] for g in fields["closest"]) == "S"  # type: ignore[index]
+    assert any("6 of 7 held-out" in r and "not confirmed" in r for r in reasons)
+    assert TOO_FEW not in reasons
+    assert 7 < MIN_GROUP
+
+
+def test_the_source_is_unassessed_without_a_table_or_a_result(tmp_path: Path) -> None:
+    from fixtures.run_context import run_context
+
+    def row(source: AncestrySource) -> dict[str, object]:
+        rows = source.collect(run_context(tmp_path)).rows
+        return next(
+            r.statement
+            for r in rows
+            if r.statement["statement_id"] == "ancestry:closest"
+        )
+
+    no_table = row(
+        AncestrySource(None, None, None, {}, {}, closest=_result(), fine_table=None)
+    )
+    assert no_table["kind"] == "unassessed" and "ancestry_fine" in str(
+        no_table["reason"]
+    )
+    missing = row(
+        AncestrySource(None, None, None, {"closest": "not run: no fine reference"}, {})
+    )
+    assert missing["reason"] == "not run: no fine reference"
+    done = row(
+        AncestrySource(None, None, None, {}, {}, closest=_result(), fine_table=_table())
+    )
+    assert done["kind"] == "finding" and done["validity"] == "limited"
+    assert done["actionable"] is False and done["exclusion"] is False

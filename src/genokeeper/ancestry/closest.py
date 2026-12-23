@@ -18,6 +18,7 @@ to the second group above `clear_factor` times it, a factor the calibration tabl
 (`calibrate.ancestry_fine`) measures; with none measured nothing is called clear.
 """
 
+import gzip
 import json
 import math
 import random
@@ -41,7 +42,13 @@ BLOCK = 1_000_000
 KEEP_FRACTION = 0.5
 SEED = 1
 NEAREST = 3
+# The share of the reference's sites our calls must genotype for a person to be placed. A
+# design threshold, not measured: the table's held-out individuals have every site.
+MIN_OVERLAP = 0.75
 PCA_PREFIX = "pca"
+
+# What a result's step key holds besides the reference's files: the settings above.
+DESIGN = f"closest-1:{N_PC}:{REPLICATES}:{BLOCK}:{KEEP_FRACTION}:{SEED}"
 
 Coordinates = dict[str, list[float]]  # individual id -> N_PC coordinates
 
@@ -271,3 +278,15 @@ def project_person(bed: Path, ref: Path, out: Path) -> dict[str, object]:
         "groups": {g: {"n": c.n, "spread": c.spread} for g, c in cents.items()},
         "sites": found.sites,
     }
+
+
+def genotyped_share(vcf: Path) -> float:
+    """The share of `vcf`'s rows (the user's calls at the reference's sites, one site per
+    row) that carry a genotype: the rest are `./.`."""
+    total = called = 0
+    with gzip.open(vcf, "rt") as handle:
+        for line in handle:
+            if not line.startswith("#"):
+                total += 1
+                called += not line.rstrip("\n").endswith("\t./.")
+    return called / total if total else 0.0
