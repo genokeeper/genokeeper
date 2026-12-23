@@ -1869,6 +1869,60 @@ def test_pgs_tools_pinned_by_sha256(lab: dict[str, str], tmp_path: Path) -> None
     assert len(Path(env["CURL_LOG"]).read_text().splitlines()) == len(calls)
 
 
+# Stands in for conda-forge's unzip 6.0, which refuses nf-schema's release zip: two entries of
+# its central directory name the same bytes (BR-086). Any other archive is not its concern here.
+REFUSING_UNZIP = """#!/usr/bin/env bash
+echo "error: invalid zip file with overlapped components (possible zip bomb)" >&2
+exit 12
+"""
+# Stands in for the JDK's `jar xf ZIP`: unpacks into the current folder and logs the call.
+FAKE_JAR = """#!/usr/bin/env bash
+echo "$PWD $*" >> "$JAR_LOG"
+[ "$1" = xf ] || exit 2
+exec python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(".")' "$2"
+"""
+
+
+def test_pgs_tools_unpack_the_plugin_with_jar_on_linux(
+    lab: dict[str, str], tmp_path: Path
+) -> None:
+    """On Linux x86_64 the nf-schema zip is unpacked by the pinned JDK's `jar`: the pinned
+    unzip refuses that release zip, whose central directory lists two files twice."""
+    env, serve = _serving(lab, tmp_path)
+    env["JAR_LOG"] = str(tmp_path / "jar.log")
+    home = Path(lab["GENOKEEPER_HOME"])
+    lock = SCRIPT.parent / "host-tools.linux-64.lock"
+    jvm = home / "tools" / "linux-64" / _sha256(lock)[:12] / "lib" / "jvm" / "bin"
+    _executable(jvm / "java", "#!/bin/sh\n")
+    _executable(jvm / "jar", FAKE_JAR)
+    _executable(Path(env["PATH"].split(":")[0]) / "unzip", REFUSING_UNZIP)
+    served = {
+        f"nextflow-{NEXTFLOW_VERSION}-dist": b"#!/bin/sh\necho nextflow\n",
+        f"nf-schema-{NF_SCHEMA_VERSION}.zip": _duplicated_zip("META-INF/MANIFEST.MF"),
+        f"{PGSC_CALC_COMMIT}.tar.gz": _tar_gz(
+            f"pgsc_calc-{PGSC_CALC_COMMIT}", {"main.nf": "workflow {}\n"}
+        ),
+    }
+    for name, data in served.items():
+        (serve / name).write_bytes(data)
+    pins = "; ".join(
+        f"{var}={_sha256(serve / name)}"
+        for var, name in zip(
+            ("nextflow_sha256", "nf_schema_sha256", "pgsc_calc_sha256"),
+            served,
+            strict=True,
+        )
+    )
+    done = _run(env, f"{pins}; step_pgs_tools", host=LINUX)
+    assert done.returncode == 0, done.stderr
+    plugin = nxf_home(home) / "plugins" / f"nf-schema-{NF_SCHEMA_VERSION}"
+    assert (plugin / "META-INF" / "MANIFEST.MF").read_text() == "m\n"
+    (call,) = Path(env["JAR_LOG"]).read_text().splitlines()
+    assert call.startswith(f"{plugin} xf ")
+    assert (pgsc_calc_dir(home) / "main.nf").is_file()
+    assert java_home(home).resolve() == jvm.parent.resolve()
+
+
 def test_stellarpgx_is_unpacked_only_with_its_pin(
     lab: dict[str, str], tmp_path: Path
 ) -> None:
