@@ -61,7 +61,7 @@ rm -rf "${GENOKEEPER_HOME:-$HOME/genome-lab}" # removes the lab
 Then delete the checkout. It holds your FASTQ in `data/raw/` and your results in `reports/`, so
 move out what you want to keep first. Remove the `GENOKEEPER_HOME` line from your shell profile
 if you added one. The Homebrew formulas the bootstrap installed (bcftools, samtools, htslib,
-bwa, mosdepth, openjdk, openjdk@21) and the ones you installed (uv, seqtk, terminal-notifier)
+seqtk, bwa, mosdepth, openjdk, openjdk@21) and the ones you installed (uv, terminal-notifier)
 can go with `brew uninstall` if nothing else needs them. On Linux the tools go with the lab:
 remove the line that put its `tools/bin` on PATH.
 

@@ -36,6 +36,8 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - On a Mac, `genokeeper` refuses to start its containers when Docker damages files they append
   to in a shared folder. Docker Desktop 4.102.0 with the docker-vmm engine did, with no error, so
   a result could be wrong without a sign (BR-055).
+- The bootstrap installs seqtk on a Mac too, and `--check` lists it when it is missing: a run from a
+  BAM or CRAM needs it.
 
 ## [0.3.1] — 2026-12-17
 
