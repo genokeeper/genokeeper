@@ -138,15 +138,19 @@ def notify(
     run: Callable[..., subprocess.CompletedProcess[bytes]] = subprocess.run,
 ) -> int:
     """Show `text` as a notification and return the notifier's exit status (`NO_NOTIFIER`
-    without one). The text is one argument of `terminal-notifier` (the path `install` wrote
-    into the plist's environment), never part of a script."""
+    without one that starts). The text is one argument of `terminal-notifier` (the path
+    `install` wrote into the plist's environment), never part of a script."""
     found = terminal_notifier or (
         Path(path) if (path := getenv("NOTIFIER", environ)) else None
     )
     if found is None:
         return NO_NOTIFIER
     argv = [str(found), "-title", TITLE, "-message", text]
-    done = run(argv, check=False, capture_output=True, stdin=subprocess.DEVNULL)
+    try:
+        done = run(argv, check=False, capture_output=True, stdin=subprocess.DEVNULL)
+    except OSError as e:  # uninstalled since `install`, for one
+        print(f"genokeeper: {found} did not start: {e.strerror}", file=sys.stderr)
+        return NO_NOTIFIER
     if done.returncode != 0 and done.stderr:
         # The notifier's own reason, e.g. "Notifications are not allowed for this application".
         sys.stderr.write(done.stderr.decode(errors="replace"))
