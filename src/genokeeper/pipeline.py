@@ -1953,9 +1953,11 @@ def pgsc_step(
     low call goes in as a no-call), cached under `<work>/<step>/<key>/` with its results.
     The key holds the target VCF's, the scoring files' and the panel's sha256, pgsc_calc's
     commit, Nextflow's version and the images: a grade the calibration table moved
-    rebuilds it. Docker not running, pgsc_calc failing, or a task
-    the containment check cannot verify refuses the run (`RunRefused`), and nothing of the
-    step is kept: a failed Nextflow's stdout and `.nextflow.log` go to
+    rebuilds it. The batches Docker's memory splits the scores into are not in the key:
+    by rounding they can move a Z in its fourth decimal and a percentile by a fraction of a
+    point, which `history` reads as no change. Docker not running, pgsc_calc failing, or a
+    task the containment check cannot verify refuses the run (`RunRefused`), and nothing of
+    the step is kept: a failed Nextflow's stdout and `.nextflow.log` go to
     `<work>/<step>-failed/`, which the next failure replaces and the refusal names.
     `one_row_per_alt` is the research run's: the alleles of its 27 files pile up on one
     position, and plink2 refuses more than 254 ALTs on a row and drops any row with two."""

@@ -709,6 +709,7 @@ def genome(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Genome:
     fake_nextflow = FakeNextflow()
     monkeypatch.setattr(pgsc, "run_tool", fake_nextflow)
     monkeypatch.setattr(pgsc, "docker_memory", lambda: 64 * 2**30)
+    monkeypatch.setattr(pgsc, "container_user", lambda: None)
     write_gwas(lab.paths.lab / "gwas" / GWAS_RELEASE / GWAS_DOWNLOAD, GWAS_ROWS)
     fake_haplogrep = FakeHaplogrep()
     monkeypatch.setattr(haplogroup, "run_container", fake_haplogrep)

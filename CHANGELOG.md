@@ -41,8 +41,17 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - Linux x86_64: the bootstrap installs pinned host tools into the lab without root, every image has
   a native linux/amd64 build, containers write files as the calling user, and `genokeeper
   schedule` sets up a systemd user timer. Not ready for a genome there yet: the
-  polygenic scores' pipeline is still set up for arm64, and its failure stops `genokeeper run`
-  before it writes results. The whole bootstrap has not been run there.
+  polygenic scores' pipeline now follows the host's platform but has not been run there, and a
+  failure of it stops `genokeeper run` before it writes results. The whole bootstrap has not been
+  run there.
+- The polygenic scores run in batches of scoring files that fit Docker's memory. On public HG002
+  genotypes all 45 chosen scores ran with Docker at 16 GB; one run of them all had peaked at
+  34.6 GB on another genome. Which scores share a batch moves results by rounding alone: against a
+  single run, 25 scores of HG002 and of the panel's 3,330 people differed by at most 0.00014 in Z
+  and 0.24 points in the percentile, and HG002's own percentiles not at all. `genokeeper changes`
+  and the Changes tab no longer list a score that moved by 0.001 in Z and one percentile point or
+  less. The other steps have not been measured with less than 36 GB, so the requirement stays for
+  now.
 - The calibration downloader follows redirects, over HTTPS only: CNGB began to answer
   every request with one, which stopped HG004's download.
 - On a Mac, `genokeeper` refuses to start its containers when Docker damages files they append
