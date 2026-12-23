@@ -462,11 +462,12 @@ def container_user() -> str | None:
 
 # The check's writes: files, each opened again for every line appended to it. The fault follows
 # a file's last close: Docker VMM then tells the container's kernel a size that can be out of
-# date, and the next append lands there. On one Mac that has it, files held open while they
-# were appended to came out whole in 72 of 72, and files opened again for each of 300 lines
-# were damaged in 30 of 33: at that rate all of these pass about once in 200 million (BR-055).
+# date, and the next append lands there. On a second Mac that has it, files held open while
+# they were appended to came out whole in 72 of 72, and 8 files written as here were damaged in
+# 20 rounds of 20, but only 76 files of the 160, and one of the 8 in two rounds. At that rate
+# 8 files would all pass about once in 170 rounds, and 24 about once in 5 million (BR-055).
 APPEND_IMAGE = "pgsc_zstd"
-APPEND_FILES = 8
+APPEND_FILES = 24
 APPEND_LINES = 400
 _appends_checked = False
 
