@@ -80,10 +80,11 @@ def _last_line(failed: ToolFailed) -> str:
 def _names_recalibration(tags: dict[str, str]) -> bool:
     """Whether a `@PG` record names base quality recalibration: in the program's name (`ID`,
     `PN`), or in its command line (`CL`) as an option's name (`--run-bqsr`, `-BQSR`,
-    `BQSR=table`) or a word of letters alone (`ApplyBQSR`). An option's value and any other
-    token are not read: they are paths and file names, which can spell anything. What an
-    option is set to is not read either, so one that turns the step off is taken as naming
-    it."""
+    `BQSR=table`) or a word of letters alone (`ApplyBQSR`). A token that starts with no dash
+    and holds a character that is not a letter (a path, a file name, a list) is not read.
+    An option's value of letters alone is read as a word (`-T nobqsr` names it), and what an
+    option is set to is not, so one that turns the step off is taken as naming it. BR-069
+    lists what this refuses wrongly and what it misses."""
     if _RECALIBRATED.search(f"{tags.get('ID', '')} {tags.get('PN', '')}"):
         return True
     for token in tags.get("CL", "").split():
