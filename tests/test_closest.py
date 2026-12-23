@@ -431,3 +431,14 @@ def test_to_bed_can_name_contigs_as_the_reference_does(
     admixture.to_bed(tmp_path / "in" / "t.vcf.gz", tmp_path / "out" / "t.bed")
     assert seen[0][seen[0].index("--output-chr") + 1] == "chr26"
     assert "--output-chr" not in seen[1]
+
+
+def test_plink2_runs_under_a_thread_and_memory_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[list[str]] = []
+    monkeypatch.setattr(
+        closest, "run_container", lambda name, command, **kw: seen.append(command)
+    )
+    closest._plink2(["--bfile", "/x"], [])  # pyright: ignore[reportPrivateUsage]
+    assert seen == [["plink2", "--threads", "8", "--memory", "6000", "--bfile", "/x"]]
