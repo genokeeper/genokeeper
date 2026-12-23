@@ -1,0 +1,52 @@
+"""`ancestry.gse23636`: which of the cohort's sites the reference shares, and why the rest
+do not (plink2's files are read as text; no container runs)."""
+
+from pathlib import Path
+
+from genokeeper.ancestry import gse23636
+from genokeeper.ancestry.panel_fine import Site
+
+
+def _site(pos: int, ref: str, alt: str) -> Site:
+    return Site(pos, "chr1", pos, ref, alt, alt, ref)
+
+
+def test_a_site_is_shared_when_the_alleles_agree_in_either_orientation() -> None:
+    panel = {
+        ("chr1", p): _site(p, r, a)
+        for p, r, a in [
+            (1, "G", "A"),
+            (2, "G", "A"),
+            (3, "G", "A"),
+            (4, "G", "A"),
+            (5, "G", "A"),
+            (6, "G", "A"),
+        ]
+    }
+    lifted = {f"rs{p}": ("chr1", p, "+") for p in range(1, 8)}
+    cohort = {
+        "rs1": ("A", "G"),  # the same pair
+        "rs2": ("T", "C"),  # the other strand
+        "rs3": ("A", "C"),  # a different pair
+        "rs4": (".", "."),  # one allele only
+        "rs5": ("A", "G"),  # too many missing
+        "rs6": ("G", "A"),
+    }
+    missing = {"rs1": 0.0, "rs2": 0.01, "rs3": 0.0, "rs5": 0.5, "rs6": 0.05}
+    kept, lost = gse23636.compare(cohort, lifted, panel, missing)
+    assert [s.pos for s in kept] == [1, 2, 6]
+    assert lost["alleles differ"] == 1
+    assert lost["not variable in the cohort"] == 1
+    assert lost["not a site of the reference"] == 1  # rs7
+    assert sum(lost.values()) == 4
+
+
+def test_plink2_tables_are_read_by_column_name(tmp_path: Path) -> None:
+    afreq = tmp_path / "a.afreq"
+    afreq.write_text(
+        "#CHROM\tID\tREF\tALT\tALT_FREQS\tOBS_CT\n1\trs1\tA\tG\t0.3\t942\n"
+    )
+    vmiss = tmp_path / "a.vmiss"
+    vmiss.write_text("#CHROM\tID\tMISSING_CT\tOBS_CT\tF_MISS\n1\trs1\t4\t942\t0.004\n")
+    assert gse23636.read_frequencies(afreq) == {"rs1": ("A", "G")}
+    assert gse23636.read_missing(vmiss) == {"rs1": 0.004}

@@ -48,10 +48,15 @@ def has_reference(lab: Path) -> bool:
 
 
 def build_fine_panel(
-    lab: Path, *, opener: panel_fine.Opener = panel_fine.open_url
+    lab: Path,
+    *,
+    opener: panel_fine.Opener = panel_fine.open_url,
+    only_sites: Path | None = None,
 ) -> Path:  # pyright: ignore[reportPrivateUsage]
     """Build the reference; the path of its manifest. `ValueError` for a checksum that does
-    not match, a reference that still holds the trio or a relative of it."""
+    not match, a reference that still holds the trio or a relative of it. `only_sites`: a
+    file of site ids (`Site.id`, one per line); the reference keeps only those sites before
+    pruning, which is how a measurement runs on a smaller set (`ancestry.gse23636`)."""
     out = reference_dir(lab)
     (out / MANIFEST).unlink(
         missing_ok=True
@@ -73,6 +78,9 @@ def build_fine_panel(
     sites, sites_dropped = panel_fine.lift_sites(
         source[f"{package}.bim"], source[panel_fine.CHAIN_NAME], grch38_fasta(lab)
     )
+    if only_sites is not None:
+        wanted = set(only_sites.read_text().split())
+        sites = [s for s in sites if s.id in wanted]
     panel_fine.build_reference(source, kept, sites, out)
     relatives: dict[str, float] = {}
     check: dict[str, object] = {
@@ -93,14 +101,19 @@ def build_fine_panel(
     data = panel_fine.manifest(
         source, people_dropped, sites_dropped, len(sites),
         out / "pruned.fam", out / "pruned.bim",
-        {**check, "kinship_threshold": trio.KINSHIP, "n_pc": closest.N_PC},
+        {
+            **check,
+            "kinship_threshold": trio.KINSHIP,
+            "n_pc": closest.N_PC,
+            **({"only_sites": len(sites)} if only_sites is not None else {}),
+        },
     )  # fmt: skip
     return panel_fine.write_manifest(out / MANIFEST, data)
 
 
-def _handler(_args: argparse.Namespace) -> int:
+def _handler(args: argparse.Namespace) -> int:
     try:
-        path = build_fine_panel(load_paths().lab)
+        path = build_fine_panel(load_paths().lab, only_sites=args.only_sites)
     except (ValueError, OSError, DockerUnavailable, ToolFailed, ToolMissing) as e:
         print(f"genokeeper: build-fine-panel: {e}", file=sys.stderr)
         return 1
@@ -116,5 +129,10 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
         "build-fine-panel",
         help="download AADR's Human Origins modern samples (653 MB, once) and build the"
         " fine-scale reference",
+    )
+    p.add_argument(
+        "--only-sites",
+        type=Path,
+        help="keep only the sites whose ids this file lists (a measurement on a smaller set)",
     )
     p.set_defaults(handler=_handler)

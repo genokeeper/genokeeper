@@ -154,7 +154,7 @@ def test_a_failed_build_removes_the_old_manifest(
 def test_the_command_reports_a_refusal_in_one_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def refuse(_lab: Path) -> Path:
+    def refuse(_lab: Path, only_sites: Path | None = None) -> Path:
         raise ValueError("no sets")
 
     monkeypatch.setattr(build_fine, "build_fine_panel", refuse)

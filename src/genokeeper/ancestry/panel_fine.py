@@ -123,13 +123,15 @@ def _refused(url: str, error: OSError) -> str:
     return f"cannot download from {host}: {why}; check the network and run the command again"
 
 
-def fetch(lab_source: Path, *, opener: Opener = open_url) -> dict[str, Path]:
-    """Each `PINNED` file in `lab_source` (name -> path), downloaded when missing or when its
+def fetch(
+    lab_source: Path, *, opener: Opener = open_url, pins: Sequence[Pinned] | None = None
+) -> dict[str, Path]:
+    """Each pinned file (`pins`, by default `PINNED`) in `lab_source` (name -> path), downloaded when missing or when its
     sha256 differs, through a `.part` file renamed only on a match. `ValueError` on a
     mismatch after the download: nothing wrong is left in place."""
     lab_source.mkdir(parents=True, exist_ok=True)
     found = {}
-    for pin in PINNED:
+    for pin in PINNED if pins is None else pins:
         path = lab_source / pin.name
         if not path.is_file() or _sha256(path) != pin.sha256:
             part = path.with_name(path.name + ".part")
