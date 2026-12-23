@@ -229,7 +229,7 @@ def _simulation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workers: int):
         {i: [(len(i) + s) % 3 for s in range(sites)] for _, i in fam},
     )
     (ref / "pruned.fam").write_text("".join(f"{g} {i} 0 0 0 -9\n" for g, i in fam))
-    fold_of = {i: 0 for _, i in fam}
+    fold_of = {i: af.DONOR_FOLD for _, i in fam}
     labels = sorted(set(groups.values()))
     live = {"now": 0, "most": 0}
     lock = threading.Lock()
@@ -277,3 +277,32 @@ def test_simulation_projections_may_run_side_by_side_with_the_same_numbers(
     assert one == four
     assert most_one == 1
     assert most_four > 1
+
+
+def test_labels_are_chosen_by_recovery_on_one_fold_and_named_by_their_groups(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from genokeeper.ancestry import recoverable as rec
+    from genokeeper.calibrate import ancestry_fine as af
+
+    ref = tmp_path / "ref"
+    ref.mkdir()
+    fam = [(g, f"{g}{i}") for g in "ABC" for i in range(3)]
+    fold_of = {i: (0 if i.endswith("0") else 1) for _, i in fam}
+    people: list[rec.Person] = (
+        [("x", {"x": 0.5, "y": 0.4, "z": 0.1})] * 4
+        + [("y", {"x": 0.4, "y": 0.5, "z": 0.1})] * 4
+        + [("z", {"z": 1.0})] * 4
+    )
+    monkeypatch.setattr(fa, "build_p", lambda *a, **k: tmp_path)
+    monkeypatch.setattr(af.closest, "subset_bed", lambda *a, **k: None)
+    monkeypatch.setattr(af.recoverable, "held_out", lambda *a, **k: people)
+    labels, recovery = af.select_labels(
+        ref, {"A": "x", "B": "y", "C": "z"}, fam, fold_of, tmp_path
+    )
+    assert (
+        labels == {"x": "x + y", "y": "x + y", "z": "z"}
+        or labels == {"A": "A", "B": "B", "C": "C"}
+        or set(labels.values()) == {"x + y", "z"}
+    )
+    assert recovery["x + y"][2] == 8 and recovery["z"][0] == 1.0

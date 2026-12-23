@@ -41,7 +41,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from genokeeper.ancestry import closest, fine_admixture
+from genokeeper.ancestry import closest, fine_admixture, recoverable
 from genokeeper.ancestry.closest import MIN_CENTROID, MIN_GROUP, REPLICATES, Centroid
 from genokeeper.ancestry.panel_fine import read_fam
 from genokeeper.calibrate import tables
@@ -62,7 +62,12 @@ GATE_MIN_CLAIMS = 10
 SMALL_GROUPS = ("Jew_Ashkenazi.HO",)
 # Of the small group's individuals, how many may miss and the group still be named.
 SMALL_MISSES = 1
-DESIGN = "3"
+DESIGN = "4"
+LABEL_THRESHOLD = 0.8  # a label stays when its held-out individuals recover this share (recoverable.py)
+SELECT_FOLD = 0  # the fold whose individuals choose the labels
+DONOR_FOLD = (
+    1  # the fold the mixtures' donors come from: never used to choose the labels
+)
 # Simulated mixtures (case 3 of the design): the weights per kind, how many of each.
 MIXTURES = {"90:10": (0.9, 0.1), "70:30": (0.7, 0.3), "50:50": (0.5, 0.5), "50:30:20": (0.5, 0.3, 0.2)}  # fmt: skip
 PER_KIND = 25
@@ -135,6 +140,8 @@ class AncestryFineTable:
     bootstraps: int = 0
     range_coverage: list[int] = field(default_factory=lambda: [0, 0])
     range_ok: bool = False
+    recovery: dict[str, list[float]] = field(default_factory=dict[str, list[float]])
+    recovery_threshold: float = 0.0
 
     def named_small(self) -> set[str]:
         """The small groups whose leave-one-out check passed."""
@@ -229,6 +236,7 @@ def summarise(
     nameable: set[str],
     merged: Mapping[str, str] | None = None,
     mixtures: Mapping[str, Mapping[str, Any]] | None = None,
+    recovery: Mapping[str, Sequence[float]] | None = None,
 ) -> AncestryFineTable:
     """The table from the held-out `outcomes` (every individual of every group), the
     `nameable` groups and each small group's (individuals, nearest to their own group,
@@ -311,6 +319,8 @@ def summarise(
         bootstraps=fine_admixture.BOOTSTRAPS,
         range_coverage=[covered, cases],
         range_ok=cases > 0 and covered >= COVERAGE_MIN * cases,
+        recovery={k: list(v) for k, v in sorted((recovery or {}).items())},
+        recovery_threshold=LABEL_THRESHOLD if recovery else 0.0,
     )
 
 
@@ -389,13 +399,19 @@ def measure(ref: Path, work: Path, keep_files: bool = False) -> AncestryFineTabl
         {g: c.center for g, c in sizes.items()},
         {g: c.n for g, c in sizes.items()},
     )
+    merged, recovery = select_labels(ref, merged, fam, fold_of, work, keep_files)
+    if len(set(merged.values())) < 2:
+        merged, recovery = {}, {}
     return summarise(
         outcomes,
         small,
         sites=sites,
         nameable=nameable,
         merged=merged,
-        mixtures=simulate(ref, merged, fam, fold_of, work, keep_files, workers()),
+        mixtures=simulate(ref, merged, fam, fold_of, work, keep_files, workers())
+        if merged
+        else {},
+        recovery=recovery,
     )
 
 
@@ -437,6 +453,38 @@ def _judge(
     return {"covered": covered, "wide": wide, "error": error, "false": false}
 
 
+def select_labels(
+    ref: Path,
+    merged: Mapping[str, str],
+    fam: Sequence[tuple[str, str]],
+    fold_of: Mapping[str, int],
+    work: Path,
+    keep_files: bool = False,
+) -> tuple[dict[str, str], dict[str, list[float]]]:
+    """The labels a percentage may be shown for (`recoverable`): a P file built without
+    `SELECT_FOLD` on `merged`, that fold's individuals projected on it once, and labels merged
+    until each recovers `LABEL_THRESHOLD` of its own share. group -> new label, and per new
+    label [recovery, share of individuals above half, individuals]; measured on the fold that
+    chose the labels, so optimistic: the mixtures use another fold."""
+    keep = _write_keep(
+        work / "sim-keep.txt", [(g, i) for g, i in fam if fold_of[i] != SELECT_FOLD]
+    )
+    train = work / "sim-train"
+    p_dir = work / "sim-p"
+    if not (keep_files and fine_admixture.p_ready(p_dir)):
+        closest.subset_bed(ref / "pruned.bed", keep, train / "pruned")
+        fine_admixture.build_p(train, merged, p_dir, keep_q=keep_files)
+    people = recoverable.held_out(ref, p_dir, keep, work / "sim-held", reuse=keep_files)
+    labels: dict[str, str] = {}
+    recovery: dict[str, list[float]] = {}
+    for part in recoverable.merge_path(people, LABEL_THRESHOLD):
+        groups = sorted(g for m in part.members for g in m.split(recoverable.SEPARATOR))
+        label = recoverable.SEPARATOR.join(groups)
+        labels |= dict.fromkeys(groups, label)
+        recovery[label] = [round(part.recovery, 4), round(part.above_half, 4), part.n]
+    return labels, recovery
+
+
 def simulate(
     ref: Path,
     merged: Mapping[str, str],
@@ -452,13 +500,13 @@ def simulate(
     whose true share lies inside the shown range, those shown wider than the width limit,
     the mean absolute error of the point estimates and the groups shown that are no donor."""
     rows = {iid: i for i, (_, iid) in enumerate(fam)}
-    donors = [(g, iid) for g, iid in fam if fold_of[iid] == 0 and g in merged]
-    train = work / "sim-train"
+    donors = [(g, iid) for g, iid in fam if fold_of[iid] == DONOR_FOLD and g in merged]
+    train = work / "mix-train"
     keep = _write_keep(
-        work / "sim-keep.txt", [(g, i) for g, i in fam if fold_of[i] != 0]
+        work / "mix-keep.txt", [(g, i) for g, i in fam if fold_of[i] != DONOR_FOLD]
     )
     closest.subset_bed(ref / "pruned.bed", keep, train / "pruned")
-    p_dir = work / "sim-p"
+    p_dir = work / "mix-p"
     if not (keep_files and fine_admixture.p_ready(p_dir)):
         fine_admixture.build_p(train, merged, p_dir, keep_q=keep_files)
     dosages = fine_admixture.read_dosages(
@@ -474,6 +522,8 @@ def simulate(
     # projections below are scheduled.
     jobs: list[tuple[str, int, list[tuple[str, dict[str, float]]]]] = []
     for kind, weights in MIXTURES.items():
+        if len(by_label) < len(weights):
+            continue
         mixes = []
         for m in range(PER_KIND):
             labels = rng.sample(sorted(by_label), len(weights))
@@ -507,6 +557,8 @@ def simulate(
     found: dict[str, dict[str, Any]] = {}
     step = 1 + fine_admixture.BOOTSTRAPS
     for kind, weights in MIXTURES.items():
+        if len(by_label) < len(weights):
+            continue
         total: Counter[str] = Counter()
         for (k, c, chunk), shares in zip(jobs, projected):
             if k != kind:
@@ -612,9 +664,10 @@ def build_table(ref: Path) -> AncestryFineTable:
     else:
         with tempfile.TemporaryDirectory(dir=ref, prefix=".measure-") as tmp:
             table = measure(ref, Path(tmp))
-    fine_admixture.build_p(
-        ref, table.merged, ref / fine_admixture.P_DIR, keep_q=bool(kept)
-    )
+    if table.merged:
+        fine_admixture.build_p(
+            ref, table.merged, ref / fine_admixture.P_DIR, keep_q=bool(kept)
+        )
     return table
 
 
@@ -681,6 +734,10 @@ def report(table: AncestryFineTable) -> str:
         f"merged groups: {len(table.merged)} groups into {len(merged)}"
         f" ({len(joined)} of them joined: {'; '.join(joined) or 'none'})"
     )
+    for label, (rec, half, n) in table.recovery.items():
+        lines.append(
+            f"label {label}: recovers {rec} of its own share (share of people above half {half}, {n} held-out)"
+        )
     for kind, v in table.mixtures.items():
         lines.append(
             f"mixture {kind}: {v['covered']} of {v['cases']} true shares inside their range,"
