@@ -27,8 +27,9 @@ def _publish(folder: Path, md5: str | None = None) -> None:
     (folder / f"{name}.md5").write_text(f"{digest}  {name}\n")
 
 
-def _download(url: str, md5: str, out: Path) -> Path:
+def _download(url: str, md5: str, size: int, out: Path) -> Path:
     """`hg002.download` without curl: BODY, refused (as it does) on another md5."""
+    assert size == demo_build.BASE_CLINVAR_BYTES
     if hashlib.md5(BODY).hexdigest() != md5:
         raise ValueError(f"{url}: md5 mismatch")
     out.parent.mkdir(parents=True, exist_ok=True)

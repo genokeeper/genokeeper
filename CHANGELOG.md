@@ -5,6 +5,24 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+- `genokeeper run --reads FILE` takes a BAM or CRAM that holds every read of a DNBSEQ-T7 run:
+  the reads are written back as a FASTQ pair, once, and aligned, called and graded as a pair
+  is, so the calibration tables apply. A CRAM needs `--reference`, the FASTA it was compressed
+  against, checked by the MD5s in its header and the only source its reads are decoded from.
+  Another platform's file, more than one sample, hard-clipped or unpaired reads and a file
+  with reads missing are refused with the reason. Run on invented reads so far, not on a
+  whole genome
+  ([#73](https://github.com/genokeeper/genokeeper/issues/73)).
+- `genokeeper run` given a BAM, a CRAM or a VCF as FASTQ, as either file of the pair, says in
+  one line which format it is instead of ending in a traceback, and a gzip file cut short or
+  corrupted is refused as damaged.
+- `genokeeper build-fine-panel` builds the reference for fine-scale genetic similarity (first
+  step; no statement uses it yet): it downloads AADR's Human Origins modern samples (v62, CC0,
+  653 MB, each file pinned by sha256) and the UCSC hg19 to hg38 chain, lifts the sites to
+  GRCh38 with pyliftover, drops palindromic sites and sites the FASTA does not support, and
+  writes a pruned PLINK reference under `ancestry-fine/` in the lab with a manifest of what
+  was dropped and why. The GIAB trio and every individual KING finds related to it are kept
+  out, and the build fails if one remains.
 - The platform gate's refusals say what the reads are: Illumina read names (a UMI field
   included), names in neither DNBSEQ's shape nor Illumina's, or a file that mixes kinds. An
   Illumina read whose instrument ID starts with E no longer reads as "flowcell prefix E".
@@ -13,8 +31,8 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   schedule` sets up a systemd user timer. Not ready for a genome there yet: the
   polygenic scores' pipeline is still set up for arm64, and its failure stops `genokeeper run`
   before it writes results. The whole bootstrap has not been run there.
-- The calibration downloader follows redirects: CNGB began to answer every request with one, which
-  stopped HG004's download.
+- The calibration downloader follows redirects, over HTTPS only: CNGB began to answer
+  every request with one, which stopped HG004's download.
 - On a Mac, `genokeeper` refuses to start its containers when Docker damages files they append
   to in a shared folder. Docker Desktop 4.102.0 with the docker-vmm engine did, with no error, so
   a result could be wrong without a sign (BR-055).

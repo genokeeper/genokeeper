@@ -72,7 +72,7 @@ from genokeeper.pipeline import (
     STORE_NAME,
     RunRefused,
     _newest_dated,
-    fastq_pair,
+    default_pair,
     newest_clinvar38,
     newest_gene_validity,
     newest_pharmgkb,
@@ -648,7 +648,7 @@ def _command(args: argparse.Namespace) -> int:
             flush=True,
         )
         try:
-            fastq1, fastq2 = fastq_pair(paths.raw)
+            fastq1, fastq2 = default_pair(paths)
             return run_genome(
                 paths,
                 fastq1=fastq1,

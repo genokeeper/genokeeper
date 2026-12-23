@@ -1,8 +1,8 @@
 """The calibration samples re-aligned from their CRAMs (HG003, both HG002 libraries): their
 FASTQ were deleted after the first alignment, so the reads come back out of the old CRAM.
 
-`cram_to_fastq` runs `samtools collate -O -u | samtools fastq -n -F 0x900 -0 /dev/null -s
-/dev/null` against NCBI's unmasked FASTA, the only one an old CRAM decodes against: every
+`cram_to_fastq` converts (`genokeeper.reads.to_fastq`, which a run's `--reads` shares)
+against NCBI's unmasked FASTA, the only one an old CRAM decodes against: every
 primary read, unmapped included and duplicates kept, as a gzipped pair. The pair is refused
 unless its reads and bases (`fastq_counts`) equal the old CRAM's (`cram_counts`, `samtools
 stats`), and `python -m genokeeper.calibrate.hg002 realign` refuses the new alignment unless
@@ -19,12 +19,10 @@ imports `records` and `pipeline`, never the `hg002` CLI, which imports it.
 
 import json
 import os
-import secrets
-import shlex
 import shutil
-import subprocess
 from pathlib import Path
 
+from genokeeper import reads
 from genokeeper.calibrate import calibration_dir, hg003_dir, layout
 from genokeeper.calibrate.records import (
     ALIGNED,
@@ -39,12 +37,11 @@ from genokeeper.calibrate.records import (
 from genokeeper.checksum import sha256_cached
 from genokeeper.config import unmasked_fasta
 from genokeeper.pipeline import GENOME_SAMPLE, IDENTITIES, RunRefused
-from genokeeper.tools import ToolFailed, gated, require, run_tool
+from genokeeper.tools import require
 
-# Free disk a re-alignment needs, times the old CRAM's size: collate's level-1 temporaries
-# (about 1.6x) and the gzipped pair (about 2x) exist together, and the alignment after it
-# holds the pair and the new CRAM (about 3x); `need_space` keeps its margin beyond.
-REALIGN_SPACE = 3.6
+# Free disk a re-alignment needs, times the old CRAM's size (`reads.SPACE`); `need_space`
+# keeps its margin beyond.
+REALIGN_SPACE = reads.SPACE[reads.CRAM]
 _CRAM = f"{GENOME_SAMPLE}.cram"
 _FASTQ = ("*.fq.gz", "*.fastq.gz")
 
@@ -65,28 +62,12 @@ def cram_counts(cram: Path, fasta: Path, *, threads: int) -> tuple[int, int]:
             f"missing input: the FASTA {cram} decodes against, {fasta}; run"
             " scripts/bootstrap.sh"
         )
-    out = run_tool(
-        gated(
-            "dna:qc",
-            ["samtools", "stats", "-@", str(threads), "--reference", str(fasta)]
-            + [str(cram)],
-        )
-    )
-    found: dict[str, int] = {}
-    for line in out.splitlines():
-        fields = line.split("\t")
-        if fields[0] == "SN" and fields[1] in ("raw total sequences:", "total length:"):
-            found[fields[1]] = int(fields[2])
-    return found["raw total sequences:"], found["total length:"]
+    return reads.counts(cram, fasta, threads=threads)
 
 
 def fastq_counts(pair: tuple[Path, Path]) -> tuple[int, int]:
-    """The reads and bases of both files of `pair`, as `seqtk size` counts them, summed."""
-    reads = bases = 0
-    for fastq in pair:
-        n, b = run_tool(gated("dna:downsample", ["seqtk", "size", str(fastq)])).split()
-        reads, bases = reads + int(n), bases + int(b)
-    return reads, bases
+    """The reads and bases of both files of `pair`, summed (`reads.fastq_counts`)."""
+    return reads.fastq_counts(pair)
 
 
 def check_counts(expected: tuple[int, int], found: tuple[int, int], what: str) -> None:
@@ -103,13 +84,10 @@ def cram_to_fastq(
     cram: Path, fasta: Path, out: tuple[Path, Path], *, threads: int
 ) -> tuple[Path, Path]:
     """Every primary read of `cram` (decoded against `fasta`), unmapped included and
-    duplicates kept, as the gzipped pair `out`, mates in one order and named as in the CRAM:
-    `samtools collate -O -u | samtools fastq -n -F 0x900 -0 /dev/null -s /dev/null` as one
-    `bash -c` behind the core gate (`dna:downsample`). collate's temporaries go to a hidden
-    `.collate-<hex>/` folder beside `out` on the lab's disk, removed after; the pair lands
-    under hidden names renamed only when every stage exited 0, both or neither. Raises
-    `RunRefused` without `REALIGN_SPACE` times the CRAM's size free, `ToolFailed` when a
-    stage fails, `ToolMissing` without samtools; a killed run's leftovers are removed."""
+    duplicates kept, as the gzipped pair `out`, mates in one order and named as in the CRAM
+    (`reads.to_fastq`), beside `out` on the lab's disk. Raises `RunRefused` without
+    `REALIGN_SPACE` times the CRAM's size free, `ToolFailed` when a stage fails,
+    `ToolMissing` without samtools; a killed run's leftovers are removed first."""
     require("samtools")
     folder = out[0].parent
     folder.mkdir(parents=True, exist_ok=True)
@@ -119,36 +97,7 @@ def cram_to_fastq(
     need_space(
         folder, int(REALIGN_SPACE * cram.stat().st_size), f"re-aligning {cram.name}"
     )
-    scratch = folder / f".collate-{secrets.token_hex(4)}"
-    scratch.mkdir()
-    tag = secrets.token_hex(4)
-    # samtools fastq compresses a file whose name ends in .gz.
-    tmps = [o.with_name(f".{o.name}.{tag}.gz") for o in out]
-    t = str(threads)
-    collate = ["samtools", "collate", "-O", "-u", "-@", t, "--reference", str(fasta)]
-    collate += ["-T", f"{scratch}/", str(cram)]
-    fastq = ["samtools", "fastq", "-n", "-F", "0x900", "-0", "/dev/null", "-s"]
-    fastq += ["/dev/null", "-@", t, "-1", str(tmps[0]), "-2", str(tmps[1]), "-"]
-    script = f"set -o pipefail; {shlex.join(collate)} | {shlex.join(fastq)}"
-    command = gated("dna:downsample", ["bash", "-c", script])
-    try:
-        done = subprocess.run(
-            command,
-            check=False,
-            capture_output=True,
-            text=True,
-            errors="replace",
-            stdin=subprocess.DEVNULL,
-        )
-        if done.returncode != 0:
-            raise ToolFailed(done.returncode, command, None, done.stderr)
-        for tmp, final in zip(tmps, out, strict=True):
-            os.replace(tmp, final)
-    finally:
-        for tmp in tmps:
-            tmp.unlink(missing_ok=True)
-        shutil.rmtree(scratch, ignore_errors=True)
-    return out
+    return reads.to_fastq(cram, fasta, out, threads=threads)
 
 
 def hg003_pair(lab: Path) -> tuple[Path, Path]:
