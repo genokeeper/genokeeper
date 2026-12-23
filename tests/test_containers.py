@@ -208,7 +208,8 @@ def test_a_hung_docker_is_unavailable(
     monkeypatch.setattr(containers, "DOCKER_INFO_TIMEOUT", 0.5)
     with pytest.raises(DockerUnavailable, match="did not answer"):
         run_container("verifybamid2", ["true"], mounts=[])
-    assert _calls(docker) == [["info"]]  # nothing run
+    # Nothing run. On a busy machine the stub is stopped before it logs even `info`.
+    assert not docker.exists() or _calls(docker) == [["info"]]
 
 
 def test_docker_memory_is_the_vms_memtotal(
