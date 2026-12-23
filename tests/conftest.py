@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from genokeeper import env, tools
+from genokeeper import containers, env, tools
 
 
 @pytest.fixture(autouse=True)
@@ -38,6 +38,13 @@ def no_machine_gate(monkeypatch: pytest.MonkeyPatch) -> None:
     runs), so nothing queues behind the machine's core budget."""
     monkeypatch.setenv("GENOKEEPER_GATE", "/nonexistent-gate")
     monkeypatch.setattr(tools, "GATE", Path("/nonexistent-gate"))
+
+
+@pytest.fixture(autouse=True)
+def appends_checked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Docker's shared folders count as tested (`containers.check_appends`), so no test's
+    stubbed Docker sees the check's container; a test of the check clears it."""
+    monkeypatch.setattr(containers, "_appends_checked", True)
 
 
 @pytest.fixture(scope="session")

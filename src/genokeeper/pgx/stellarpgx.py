@@ -17,7 +17,7 @@ import shutil
 from dataclasses import replace
 from pathlib import Path
 
-from genokeeper.containers import IMAGES, container_user
+from genokeeper.containers import IMAGES, check_appends, container_user
 from genokeeper.pgx.cyp2d6 import canonical_diplotype, shown_call
 from genokeeper.pgx.outside import (
     LABEL,
@@ -196,6 +196,7 @@ def run_stellarpgx(cram: Path, fasta: Path, out_dir: Path, lab: Path) -> CallerC
         "NXF_JAVA_HOME": str(java_home(lab)),
         "NXF_TEMP": str(out_dir),
     }
+    check_appends(out_dir)  # Nextflow starts the containers itself
     run_tool(gated(LABEL, command), env=env, cwd=out_dir)
     try:
         check_containment(out_dir / "work", pinned={IMAGES["stellarpgx"]})

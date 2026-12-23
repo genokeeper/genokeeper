@@ -21,7 +21,7 @@ from fixtures.pgsc_mini import CONTAINED, PINNED, write_results, write_task
 
 from genokeeper import pipeline, tools
 from genokeeper.config import load_grading
-from genokeeper.containers import IMAGES, PLATFORMS
+from genokeeper.containers import IMAGES, PLATFORMS, DockerUnavailable
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.genelists import load_gene_lists
 from genokeeper.genotype.gvcf import OTHER_ALLELE_WARNING as OTHER
@@ -519,6 +519,21 @@ def test_every_batch_passes_the_containment_check(
     images = [PINNED["plink2"], "ghcr.io/pgscatalog/plink2:2.00a5.10"]
     with pytest.raises(pgsc.ContainmentRefused, match="pinned"):
         _batched_run(tmp_path, monkeypatch, images)
+
+
+def test_a_docker_that_damages_appends_is_refused_before_pgsc_calc(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """pgsc_calc's relabel step appends to its outputs, in containers Nextflow starts, so
+    `run_container` never sees them: the check has to come from here."""
+
+    def refuse(folder: Path) -> None:
+        assert folder == tmp_path / "step"
+        raise DockerUnavailable("Docker damages files")
+
+    monkeypatch.setattr(pgsc, "check_appends", refuse)
+    with pytest.raises(DockerUnavailable, match="damages"):
+        _batched_run(tmp_path, monkeypatch, [])  # no image: a run would fail on it
 
 
 @pytest.mark.parametrize("read", [pgsc.parse_results, pgsc.parse_similarity])

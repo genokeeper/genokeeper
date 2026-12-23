@@ -68,6 +68,7 @@ import pysam
 from genokeeper.containers import (
     IMAGES,
     PLATFORMS,
+    check_appends,
     container_user,
     docker_memory,
     run_container,
@@ -458,6 +459,7 @@ def run_pgsc_calc(
         "NXF_JAVA_HOME": str(java_home(lab)),
         "NXF_TEMP": str(out_dir / "tmp"),
     }
+    check_appends(out_dir)  # Nextflow starts the containers itself
     for n, batch in enumerate(score_batches(scores, memory), start=1):
         scored = out_dir / "scores" / f"batch-{n:02d}"
         scored.mkdir(parents=True)
