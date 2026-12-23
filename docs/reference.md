@@ -638,6 +638,69 @@ read with no qualities past the first records is written with a constant one (BR
 tests run invented reads, where the pair, the alignment and the stored rows equal the FASTQ
 run's; a whole genome has not been run from a BAM or CRAM yet.
 
+### Calls from a gVCF
+
+`genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant, for
+someone who has the calls and not the reads. With no reads in `data/raw/`, the one `*.vcf.gz`
+or `*.vcf` there is taken without the flag. With a BAM or CRAM, use `--reads` instead: a run
+from reads gives everything below, with measured error rates, and what a file of calls cannot.
+
+A gVCF and not a plain VCF, because only a gVCF says at each site whether the person is
+reference, variant or unread. A plain VCF lists variant sites, so a site it does not list could
+be either reference or never looked at, and no negative could be stated from it.
+
+- **Refused in seconds, in one line, before any table is looked for:** a file that is not a VCF
+  (a BCF is named), a directory, a file that cannot be read; no sample, or several; imputed
+  genotypes (`DS` or `GP`); another build (GRCh37 and T2T-CHM13 are named by chr1's length;
+  otherwise the first REF base that is not the lab's reference's); another caller by its
+  header; records that are not DeepVariant's gVCF (a symbolic ALT other than `<*>`, a block
+  without `MIN_DP`, a variant record whose FILTER is `.`); and a file with no reference block,
+  which is a plain VCF. The header and the first 100,000 records are read.
+- **Refused after the import:** a file that is not one whole germline genome. Its calls must
+  cover at least 80% of the autosomes at 10 reads or more (a public whole genome covers 94%,
+  an exome 1%), and their Ti/Tv and het/hom must sit inside `[qc]`'s bounds.
+- **The import** writes the file bgzipped and indexed under `reports/work/calls/`, with
+  `1`-style contig names as `chr1`, records on contigs the lab's reference lacks left out, and
+  the sample under the run's own name; and beside it the variant records alone. Genotypes,
+  qualities and depths are copied as written, with one rule: a variant record under another
+  filter than `PASS`, `RefCall` and `NoCall` is written as a no-call, so its site, every base
+  it spans and an allele that deletes it are `genotype unknown: no call`.
+- **Sex** is `--sex`, or read from chrX: the share of SNVs on the mappable non-PAR chrX whose
+  allele depths are balanced (at most 0.42 is male, at least 0.54 female; six male and five
+  female public files give 0.05 to 0.32 and 0.59 to 0.65). A share between the two, or a file
+  without allele depths, refuses and names `--sex`.
+- **Every genotype is graded without a measured error rate.** The calibration tables were
+  measured on this pipeline's own calls from DNBSEQ-T7 reads; they say nothing of another
+  caller's version, model, reads or reference. So `p_wrong` is null, the level comes from the
+  caller's own GQ and is never above medium, and each call carries the warning `not
+  calibrated: called by <caller> <version> outside this pipeline`. The caller and version are
+  what the header declares; nothing checks them. A genotype is stored unphased.
+- **Not assessed, with the reason `needs the reads: this run was built from a VCF`:** chrM
+  (ClinVar's chrM claims, MITOMAP, the mitochondrial haplogroup), CYP2D6, CYP2B6, HLA-A, HLA-B
+  and MT-RNR1 for PharmCAT, read-backed phase, repeats, SMN1 and SMN2, the Y haplogroup, the
+  deletion screen, copy number, insertions, paralog loci, Lp(a), per-gene coverage, the
+  sex-chromosome dosage check, HLA typing and HHV-6. None of these is a negative.
+- **Assessed as in a run from reads:** ClinVar's claims, PharmCAT on its positions, ClinPGx,
+  polygenic scores, GWAS associations, VEP-predicted findings, traits and, with a current
+  slice 3f table, blood groups, runs of homozygosity and genetic similarity.
+- **One kind of run per working folder.** A store that holds runs from reads refuses a VCF,
+  and the reverse, naming another working folder (which may share the lab), so `changes`
+  never compares calls from reads with a file's. `genokeeper refresh` on a store built from
+  a VCF runs on the VCF in `data/raw/`.
+- **Where it says so:** `genokeeper run` prints one line after the run's id; the dashboard
+  shows one under its intended use; `query` opens with it, and `query --json` names the
+  caller under `versions.calls_from`, which the `genome-ask` skill reads.
+
+What this does not check. Whether the file was merged, normalised, filtered by position or
+lifted over from another build after its caller wrote it: a lifted file has GRCh38's REF bases
+and may have lost records on the way. Whether the caller's GQ means for that caller's version
+and reads what it means here. Records past the first 100,000 are checked only by bcftools
+reading the file through and by the whole-genome bounds. The file is read where it lies,
+read-only; the import's copy stays under the working folder's `reports/`, and no part of it is
+sent anywhere. The lab needs the same bootstrap as for a run from reads, though the aligner
+and DeepVariant are not started. The tests run invented files, where each rule above is
+asserted; a whole genome has not been run from a gVCF yet.
+
 ## The fine-scale reference
 
 `genokeeper build-fine-panel` builds the reference that the fine-scale similarity statements

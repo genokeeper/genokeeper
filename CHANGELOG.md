@@ -20,6 +20,14 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   with reads missing are refused with the reason. Run on invented reads so far, not on a
   whole genome
   ([#73](https://github.com/genokeeper/genokeeper/issues/73)).
+- `genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant,
+  for someone with calls and no reads. Its genotypes carry no measured error rate (the level
+  comes from the caller's GQ, never above medium), and whatever is read from the alignment is
+  not assessed, with the reason: chrM, the haplogroups, CYP2D6 and HLA, repeats, SMN1,
+  deletions, copy number, insertions, paralog loci, coverage and phase. A plain VCF, another
+  caller's file, another build, several samples, an exome or a panel are refused in one line.
+  A working folder holds runs of one kind. Run on invented files so far, not on a whole genome
+  ([#74](https://github.com/genokeeper/genokeeper/issues/74)).
 - `genokeeper run` given a BAM, a CRAM or a VCF as FASTQ, as either file of the pair, says in
   one line which format it is instead of ending in a traceback, and a gzip file cut short or
   corrupted is refused as damaged.
