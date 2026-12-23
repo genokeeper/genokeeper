@@ -240,6 +240,11 @@ def _unknown(reason: str, *, dp: int | None = None) -> Called:
     )  # fmt: skip
 
 
+def unread(reason: str) -> Called:
+    """A chrM allele no reads were looked at for: unknown, with `reason`."""
+    return _unknown(reason)
+
+
 def grade_mito(
     called: Called,
     chrom: str,
