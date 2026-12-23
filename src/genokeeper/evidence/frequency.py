@@ -64,6 +64,7 @@ from typing import IO, TYPE_CHECKING, Any, cast
 
 import duckdb
 
+from genokeeper import net
 from genokeeper.checksum import sha256_file
 from genokeeper.config import Grading, load_grading, load_paths, unmasked_fasta
 from genokeeper.store.db import sql_string
@@ -257,7 +258,7 @@ class FafTable:
 
 # --- building the table -----------------------------------------------------------------
 
-# `urllib.request.urlopen` or a stand-in: (request, timeout=seconds) -> a readable response.
+# `net.urlopen` or a stand-in: (request, timeout=seconds) -> a readable response.
 type Opener = Callable[..., Any]
 
 
@@ -295,9 +296,7 @@ def _get(url: str, start: int | None = None) -> urllib.request.Request:
     return urllib.request.Request(url, headers=headers, method="GET")
 
 
-def object_metadata(
-    chrom: str, *, opener: Opener = urllib.request.urlopen
-) -> tuple[int, str]:
+def object_metadata(chrom: str, *, opener: Opener = net.urlopen) -> tuple[int, str]:
     """The size and the base64 md5 the bucket lists for `gnomad_url(chrom)`."""
     with opener(_get(metadata_url(chrom)), timeout=_TIMEOUT) as response:
         data = json.load(response)
@@ -424,7 +423,7 @@ def build_chromosome(
     *,
     floor: float,
     fasta: Path,
-    opener: Opener = urllib.request.urlopen,
+    opener: Opener = net.urlopen,
     expected: tuple[int, str] | None = None,
     two_tier: TwoTier | None = None,
 ) -> int:
