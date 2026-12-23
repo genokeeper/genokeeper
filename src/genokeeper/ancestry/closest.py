@@ -45,8 +45,10 @@ NEAREST = 3
 # design threshold, not measured: the table's held-out individuals have every site.
 MIN_OVERLAP = 0.75
 PCA_PREFIX = "pca"
-# plink2's own limits (it takes every core and half the memory otherwise); the results do not
-# depend on them.
+# A fixed thread count and workspace, not a cap: plink2 takes every core and half the memory
+# otherwise, so a run depends on the machine. Fixed, every machine runs the same; measured
+# byte-identical at 1, 8 and the default thread count on Linux x86_64. On a machine with fewer
+# than 8 cores plink2 still runs 8 threads.
 PLINK_THREADS = 8
 PLINK_MEMORY_MB = 6000
 
@@ -71,20 +73,6 @@ def _plink2(args: Sequence[str], mounts: Sequence[tuple[Path, str, bool]]) -> No
         platform=PLATFORMS["pgsc_plink2"],
         label=LABEL,
     )
-
-
-def subset_bed(bed: Path, keep: Path, out: Path) -> Path:
-    """`bed` restricted to the individuals in `keep` (`FID IID` rows), written by plink2 as
-    `out`.bed/.bim/.fam."""
-    out.parent.mkdir(parents=True, exist_ok=True)
-    _plink2(
-        [
-            "--bfile", f"/bed/{bed.stem}", "--keep", f"/keep/{keep.name}",
-            "--make-bed", "--out", f"/out/{out.stem}",
-        ],
-        [(bed.parent, "/bed", True), (keep.parent, "/keep", True), (out.parent, "/out", False)],
-    )  # fmt: skip
-    return out.with_suffix(".bed")
 
 
 def run_pca(bed: Path, out: Path, *, keep: Path | None = None) -> None:
