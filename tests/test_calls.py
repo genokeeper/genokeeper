@@ -1,0 +1,325 @@
+"""The VCF gate: one person's GRCh38 gVCF from DeepVariant is accepted, and everything
+else is refused in one line that starts with the file's path.
+
+Every file here is invented: the mini reference of `fixtures.gvcf_mini` and a few records
+on it. The gate reads text and the FASTA through pysam, so these tests need no bcftools.
+"""
+
+import gzip
+from pathlib import Path
+
+import pytest
+from fixtures.gvcf_mini import (
+    CONTIGS,
+    HEADER,
+    SEQUENCES,
+    block,
+    other_base,
+    ref,
+    variant,
+    write_fasta,
+)
+
+from genokeeper import calls
+from genokeeper.calls import Accepted, CallsRefused, check_calls
+
+COLUMNS = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT"
+FROM_READS = (
+    "genokeeper reads GRCh38. With the BAM, CRAM or FASTQ, run from the reads (--reads)"
+)
+RECORDS = [
+    block("chr1", 1, 99),
+    variant("chr1", 100, 1, [other_base(ref("chr1", 100))], gt="0/1", gq=40, ad=[9, 9]),
+    block("chr1", 101, 4000),
+    block("chrX", 1, 4000),
+]
+
+
+def _write(
+    path: Path,
+    records: list[str],
+    *,
+    header: str = HEADER,
+    contigs: dict[str, int] | None = CONTIGS,
+    samples: tuple[str, ...] = ("mini",),
+    compress: bool = False,
+) -> Path:
+    lines = "".join(
+        f"##contig=<ID={c},length={n}>\n" for c, n in (contigs or {}).items()
+    )
+    text = (
+        header
+        + lines
+        + "\t".join([COLUMNS, *samples])
+        + "\n"
+        + "".join(f"{r}\n" for r in records)
+    )
+    if compress:
+        with gzip.open(path, "wt") as f:
+            f.write(text)
+    else:
+        path.write_text(text)
+    return path
+
+
+@pytest.fixture
+def fasta(tmp_path: Path) -> Path:
+    return write_fasta(tmp_path / "ref" / "ref.fa")
+
+
+def _refusal(path: Path, fasta: Path) -> str:
+    with pytest.raises(CallsRefused) as refused:
+        check_calls(path, fasta)
+    return str(refused.value)
+
+
+def _without(header: str, *starts: str) -> str:
+    return "".join(
+        line for line in header.splitlines(keepends=True) if not line.startswith(starts)
+    )
+
+
+@pytest.mark.parametrize("compress", [False, True])
+def test_a_deepvariant_gvcf_is_accepted(
+    tmp_path: Path, fasta: Path, compress: bool
+) -> None:
+    path = _write(tmp_path / "person.g.vcf", RECORDS, compress=compress)
+
+    assert check_calls(path, fasta) == Accepted(
+        path=path,
+        sample="mini",
+        caller="DeepVariant",
+        version="1.10.0",
+        contigs="chr",
+        build_proven_by="contig lengths and REF bases",
+        fractions=True,
+    )
+
+
+def test_plain_contig_names_are_accepted_as_grch38(tmp_path: Path, fasta: Path) -> None:
+    records = [r.replace("chr", "", 1) for r in RECORDS]
+    renamed = {name.removeprefix("chr"): length for name, length in CONTIGS.items()}
+    path = _write(tmp_path / "person.g.vcf", records, contigs=renamed)
+
+    assert check_calls(path, fasta).contigs == "plain"
+
+
+def test_a_header_without_contig_lengths_is_judged_on_ref(
+    tmp_path: Path, fasta: Path
+) -> None:
+    path = _write(tmp_path / "person.g.vcf", RECORDS, contigs=None)
+
+    assert check_calls(path, fasta).build_proven_by == "REF bases"
+
+
+def test_no_allele_depths_is_recorded(tmp_path: Path, fasta: Path) -> None:
+    bare = [
+        r.replace("GT:GQ:DP:AD:VAF:PL", "GT:GQ:DP:PL").replace(":9,9,0:0.5,0:", ":")
+        for r in RECORDS
+    ]
+    path = _write(tmp_path / "person.g.vcf", bare)
+
+    assert check_calls(path, fasta).fractions is False
+
+
+def test_only_the_first_records_are_read(
+    tmp_path: Path, fasta: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wrong = block("chrX", 1, 4000).replace(f"\t{ref('chrX', 1)}\t", "\tN\t", 1)
+    monkeypatch.setattr(calls, "SAMPLE", 3)
+    path = _write(tmp_path / "person.g.vcf", [*RECORDS[:3], wrong])
+
+    assert check_calls(path, fasta).sample == "mini"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"@read/1\nACGT\n+\nFFFF\n", b"", b"##fileformat=BEDv1\n"],
+    ids=["fastq", "empty", "other"],
+)
+def test_not_a_vcf(tmp_path: Path, fasta: Path, content: bytes) -> None:
+    path = tmp_path / "file.vcf"
+    path.write_bytes(content)
+
+    assert _refusal(path, fasta) == f"{path}: not a VCF file"
+
+
+def test_a_bcf_is_named(tmp_path: Path, fasta: Path) -> None:
+    path = tmp_path / "person.bcf"
+    path.write_bytes(gzip.compress(b"BCF\x02\x02" + b"\0" * 64))
+
+    assert _refusal(path, fasta) == (
+        f"{path}: a BCF file; write it as VCF first (bcftools view -Oz)"
+    )
+
+
+def test_a_damaged_gzip_is_one_line(tmp_path: Path, fasta: Path) -> None:
+    whole = _write(tmp_path / "whole.g.vcf.gz", RECORDS, compress=True)
+    path = tmp_path / "cut.g.vcf.gz"
+    path.write_bytes(whole.read_bytes()[:-20])
+
+    refusal = _refusal(path, fasta)
+
+    assert refusal.startswith(f"{path}: ")
+    assert "\n" not in refusal
+
+
+@pytest.mark.parametrize(
+    ("samples", "said"),
+    [
+        (("a", "b", "c"), "holds 3 samples; a run reads one person's sample"),
+        ((), "holds no sample; a run reads one person's genotypes"),
+    ],
+)
+def test_one_sample(
+    tmp_path: Path, fasta: Path, samples: tuple[str, ...], said: str
+) -> None:
+    records = [
+        "\t".join([*r.split("\t")[:9], *[r.split("\t")[9]] * len(samples)])
+        for r in RECORDS
+    ]
+    path = _write(tmp_path / "many.g.vcf", records, samples=samples)
+
+    assert _refusal(path, fasta) == f"{path}: {said}"
+
+
+@pytest.mark.parametrize("field", ["DS", "GP"])
+def test_imputed_genotypes(tmp_path: Path, fasta: Path, field: str) -> None:
+    header = HEADER + f'##FORMAT=<ID={field},Number=1,Type=Float,Description="x">\n'
+    path = _write(tmp_path / "imputed.vcf", RECORDS, header=header)
+
+    assert _refusal(path, fasta) == (
+        f"{path}: imputed genotypes (FORMAT {field}), not sequencing calls"
+    )
+
+
+@pytest.mark.parametrize(
+    ("length", "build"),
+    [
+        (249250621, "a GRCh37 file"),
+        (248387328, "a T2T-CHM13 file"),
+        (4001, "not a GRCh38 file"),
+    ],
+)
+def test_another_build_by_contig_length(
+    tmp_path: Path, fasta: Path, length: int, build: str
+) -> None:
+    path = _write(
+        tmp_path / "old.g.vcf", RECORDS, contigs={"chr1": length, "chrX": 4000}
+    )
+
+    assert _refusal(path, fasta) == (
+        f"{path}: {build} (chr1 is {length} bases, GRCh38's is 4000); {FROM_READS}"
+    )
+
+
+def test_another_build_by_ref_bases(tmp_path: Path, fasta: Path) -> None:
+    base = ref("chr1", 101)
+    wrong = other_base(base)
+    moved = block("chr1", 101, 4000).replace(f"\t{base}\t", f"\t{wrong}\t", 1)
+    path = _write(
+        tmp_path / "old.g.vcf", [*RECORDS[:2], moved, RECORDS[3]], contigs=None
+    )
+
+    assert _refusal(path, fasta) == (
+        f"{path}: not a GRCh38 file (its REF at chr1:101 is {wrong}, GRCh38 has {base});"
+        f" {FROM_READS}"
+    )
+
+
+def test_a_masked_reference_base_is_not_a_mismatch(tmp_path: Path) -> None:
+    masked = tmp_path / "ref" / "masked.fa"
+    masked.parent.mkdir()
+    sequence = "N" * 50 + SEQUENCES["chr1"][50:]
+    masked.write_text(f">chr1\n{sequence}\n>chrX\n{SEQUENCES['chrX']}\n")
+    path = _write(tmp_path / "person.g.vcf", RECORDS)
+
+    assert check_calls(path, masked).sample == "mini"
+
+
+def test_no_record_on_the_reference_proves_nothing(tmp_path: Path, fasta: Path) -> None:
+    elsewhere = [r.replace("chr1\t", "chrUn_1\t", 1) for r in RECORDS[:3]]
+    path = _write(tmp_path / "odd.g.vcf", elsewhere, contigs=None)
+
+    assert _refusal(path, fasta) == (
+        f"{path}: none of its first {len(elsewhere)} records is on a GRCh38 chromosome,"
+        f" so its build cannot be checked; {FROM_READS}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("extra", "named"),
+    [
+        ("##source=HaplotypeCaller\n", "HaplotypeCaller"),
+        ('##GATKCommandLine=<ID=HaplotypeCaller,CommandLine="x">\n', "GATK"),
+        ("", "an unnamed caller"),
+    ],
+)
+def test_another_caller(tmp_path: Path, fasta: Path, extra: str, named: str) -> None:
+    header = _without(HEADER, "##DeepVariant_version") + extra
+    records = [r.replace("<*>", "<NON_REF>") for r in RECORDS]
+    path = _write(tmp_path / "gatk.g.vcf", records, header=header)
+
+    assert _refusal(path, fasta) == (
+        f"{path}: called by {named}; genokeeper reads gVCFs from: DeepVariant"
+    )
+
+
+def test_a_deepvariant_header_over_other_records(tmp_path: Path, fasta: Path) -> None:
+    records = [r.replace("<*>", "<NON_REF>") for r in RECORDS]
+    path = _write(tmp_path / "odd.g.vcf", records)
+
+    assert _refusal(path, fasta) == (
+        f"{path}: its header says DeepVariant 1.10.0, but its records are not written"
+        " as DeepVariant writes a gVCF (ALT <NON_REF> at chr1:1); genokeeper reads"
+        " gVCFs from: DeepVariant"
+    )
+
+
+def test_a_field_of_the_dialect_not_declared(tmp_path: Path, fasta: Path) -> None:
+    path = _write(
+        tmp_path / "odd.g.vcf", RECORDS, header=_without(HEADER, "##FORMAT=<ID=GQ,")
+    )
+
+    assert _refusal(path, fasta) == (
+        f"{path}: its header says DeepVariant 1.10.0, but its records are not written"
+        " as DeepVariant writes a gVCF (FORMAT GQ is not declared); genokeeper reads"
+        " gVCFs from: DeepVariant"
+    )
+
+
+def test_a_block_without_its_depth(tmp_path: Path, fasta: Path) -> None:
+    bare = (
+        block("chr1", 1, 99)
+        .replace("GT:GQ:MIN_DP:PL", "GT:GQ:PL")
+        .replace(":50:17:", ":50:")
+    )
+    path = _write(tmp_path / "odd.g.vcf", [bare, *RECORDS[1:]])
+
+    assert _refusal(path, fasta) == (
+        f"{path}: its header says DeepVariant 1.10.0, but its records are not written"
+        " as DeepVariant writes a gVCF (a reference block without MIN_DP at chr1:1);"
+        " genokeeper reads gVCFs from: DeepVariant"
+    )
+
+
+def test_a_plain_vcf_lists_only_variant_sites(tmp_path: Path, fasta: Path) -> None:
+    listed = RECORDS[1].replace(",<*>", "")
+    path = _write(tmp_path / "person.vcf", [listed])
+
+    assert _refusal(path, fasta) == (
+        f"{path}: lists only variant sites, so a site it does not list could be"
+        " reference or unread; pass the gVCF, or the BAM or CRAM as --reads"
+    )
+
+
+def test_no_records(tmp_path: Path, fasta: Path) -> None:
+    path = _write(tmp_path / "empty.g.vcf", [])
+
+    assert _refusal(path, fasta) == f"{path}: holds no record"
+
+
+def test_a_missing_file(tmp_path: Path, fasta: Path) -> None:
+    path = tmp_path / "absent.g.vcf.gz"
+
+    assert _refusal(path, fasta) == f"{path}: no such file"
