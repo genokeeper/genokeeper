@@ -41,6 +41,7 @@ _PRIMARY = frozenset({*(f"chr{n}" for n in range(1, 23)), "chrX", "chrY"})
 # chr1's length in the two other assemblies a person's calls are likely to be on (UCSC's
 # hg19 and hs1 chrom.sizes, read 2026-12-23); GRCh38's is 248,956,422.
 _CHR1_BUILDS = {249_250_621: "a GRCh37 file", 248_387_328: "a T2T-CHM13 file"}
+_GRCH38_CHR1 = 248_956_422
 _FROM_READS = (
     "genokeeper reads GRCh38. With the BAM, CRAM or FASTQ, run from the reads (--reads)"
 )
@@ -166,11 +167,50 @@ def _ref_mismatch(
     return compared, None
 
 
-def check_calls(path: Path, fasta: Path) -> Accepted:
+def _prove_build(
+    path: Path, header: _Header, records: list[list[str]], fasta: Path | None
+) -> str | None:
+    """Refuse (`CallsRefused`) a file on another build than `fasta`'s, by a primary
+    contig's declared length and by every read record's REF bases; what proved the build.
+    With no `fasta` nothing can prove it: only a chr1 length of a known other assembly
+    refuses, and None is returned."""
+    if fasta is None:
+        chr1 = {ucsc_contig(n): v for n, v in header.lengths.items()}.get("chr1")
+        if chr1 in _CHR1_BUILDS:
+            raise CallsRefused(
+                f"{path}: {_CHR1_BUILDS[chr1]} (chr1 is {chr1} bases, GRCh38's is"
+                f" {_GRCH38_CHR1}); {_FROM_READS}"
+            )
+        return None
+    with pysam.FastaFile(str(fasta)) as reference:
+        by_length = _refuse_build_by_length(path, header, reference)
+        known = set(reference.references)
+        compared = 0
+        for fields in records:
+            chrom, pos, ref = fields[0], int(fields[1]), fields[3]
+            if ucsc_contig(chrom) not in known:
+                continue
+            bases, mismatch = _ref_mismatch(reference, chrom, pos, ref)
+            compared += bases
+            if mismatch is not None:
+                raise CallsRefused(
+                    f"{path}: not a GRCh38 file ({mismatch}); {_FROM_READS}"
+                )
+    if records and not compared:
+        raise CallsRefused(
+            f"{path}: none of its first {len(records)} records is on a GRCh38"
+            f" chromosome, so its build cannot be checked; {_FROM_READS}"
+        )
+    return "contig lengths and REF bases" if by_length else "REF bases"
+
+
+def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
     """Refuse (`CallsRefused`), in one line starting with `path`, a file a run cannot be
     built from; return what was read of one it can. `fasta` is the lab's GRCh38 FASTA,
     indexed. Only the header and the first `SAMPLE` records are read, as text, plain or
-    gzipped; nothing is written.
+    gzipped; nothing is written. With no `fasta` (a lab before its bootstrap) everything
+    that needs none is still refused, and None is returned for a file that passed it: its
+    build is then not proven.
 
     In this order: not a VCF (a BCF is named); no sample, or several; imputed genotypes
     (`DS` or `GP` declared); a primary contig whose declared length is not the FASTA's
@@ -213,27 +253,9 @@ def check_calls(path: Path, fasta: Path) -> Accepted:
                 f"{path}: imputed genotypes (FORMAT {field}), not sequencing calls"
             )
 
-    with pysam.FastaFile(str(fasta)) as reference:
-        by_length = _refuse_build_by_length(path, header, reference)
-        if not records:
-            raise CallsRefused(f"{path}: holds no record")
-        known = set(reference.references)
-        compared = 0
-        for fields in records:
-            chrom, pos, ref = fields[0], int(fields[1]), fields[3]
-            if ucsc_contig(chrom) not in known:
-                continue
-            bases, mismatch = _ref_mismatch(reference, chrom, pos, ref)
-            compared += bases
-            if mismatch is not None:
-                raise CallsRefused(
-                    f"{path}: not a GRCh38 file ({mismatch}); {_FROM_READS}"
-                )
-    if not compared:
-        raise CallsRefused(
-            f"{path}: none of its first {len(records)} records is on a GRCh38"
-            f" chromosome, so its build cannot be checked; {_FROM_READS}"
-        )
+    proven = _prove_build(path, header, records, fasta)
+    if not records:
+        raise CallsRefused(f"{path}: holds no record")
 
     if header.version is None:
         raise CallsRefused(f"{path}: called by {header.caller()}; {_FROM_DEEPVARIANT}")
@@ -272,12 +294,14 @@ def check_calls(path: Path, fasta: Path) -> Accepted:
             f"{path}: lists only variant sites, so a site it does not list could be"
             " reference or unread; pass the gVCF, or the BAM or CRAM as --reads"
         )
+    if proven is None:
+        return None
     return Accepted(
         path=path,
         sample=header.samples[0],
         caller=CALLER,
         version=header.version,
         contigs="chr" if records[0][0].startswith("chr") else "plain",
-        build_proven_by="contig lengths and REF bases" if by_length else "REF bases",
+        build_proven_by=proven,
         fractions=with_depths == variants if variants else "AD" in header.formats,
     )

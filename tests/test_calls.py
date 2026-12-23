@@ -20,8 +20,10 @@ from fixtures.gvcf_mini import (
     write_fasta,
 )
 
-from genokeeper import calls
+from genokeeper import calls, pipeline
 from genokeeper.calls import Accepted, CallsRefused, check_calls
+from genokeeper.cli import main
+from genokeeper.config import grch38_fasta
 
 COLUMNS = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT"
 FROM_READS = (
@@ -67,7 +69,13 @@ def fasta(tmp_path: Path) -> Path:
     return write_fasta(tmp_path / "ref" / "ref.fa")
 
 
-def _refusal(path: Path, fasta: Path) -> str:
+def _accepted(path: Path, fasta: Path) -> Accepted:
+    accepted = check_calls(path, fasta)
+    assert accepted is not None
+    return accepted
+
+
+def _refusal(path: Path, fasta: Path | None) -> str:
     with pytest.raises(CallsRefused) as refused:
         check_calls(path, fasta)
     return str(refused.value)
@@ -101,7 +109,7 @@ def test_plain_contig_names_are_accepted_as_grch38(tmp_path: Path, fasta: Path) 
     renamed = {name.removeprefix("chr"): length for name, length in CONTIGS.items()}
     path = _write(tmp_path / "person.g.vcf", records, contigs=renamed)
 
-    assert check_calls(path, fasta).contigs == "plain"
+    assert _accepted(path, fasta).contigs == "plain"
 
 
 def test_a_header_without_contig_lengths_is_judged_on_ref(
@@ -109,7 +117,7 @@ def test_a_header_without_contig_lengths_is_judged_on_ref(
 ) -> None:
     path = _write(tmp_path / "person.g.vcf", RECORDS, contigs=None)
 
-    assert check_calls(path, fasta).build_proven_by == "REF bases"
+    assert _accepted(path, fasta).build_proven_by == "REF bases"
 
 
 def test_no_allele_depths_is_recorded(tmp_path: Path, fasta: Path) -> None:
@@ -119,7 +127,7 @@ def test_no_allele_depths_is_recorded(tmp_path: Path, fasta: Path) -> None:
     ]
     path = _write(tmp_path / "person.g.vcf", bare)
 
-    assert check_calls(path, fasta).fractions is False
+    assert _accepted(path, fasta).fractions is False
 
 
 def test_only_the_first_records_are_read(
@@ -129,7 +137,7 @@ def test_only_the_first_records_are_read(
     monkeypatch.setattr(calls, "SAMPLE", 3)
     path = _write(tmp_path / "person.g.vcf", [*RECORDS[:3], wrong])
 
-    assert check_calls(path, fasta).sample == "mini"
+    assert _accepted(path, fasta).sample == "mini"
 
 
 @pytest.mark.parametrize(
@@ -234,7 +242,7 @@ def test_a_masked_reference_base_is_not_a_mismatch(tmp_path: Path) -> None:
     masked.write_text(f">chr1\n{sequence}\n>chrX\n{SEQUENCES['chrX']}\n")
     path = _write(tmp_path / "person.g.vcf", RECORDS)
 
-    assert check_calls(path, masked).sample == "mini"
+    assert _accepted(path, masked).sample == "mini"
 
 
 def test_no_record_on_the_reference_proves_nothing(tmp_path: Path, fasta: Path) -> None:
@@ -323,3 +331,119 @@ def test_a_missing_file(tmp_path: Path, fasta: Path) -> None:
     path = tmp_path / "absent.g.vcf.gz"
 
     assert _refusal(path, fasta) == f"{path}: no such file"
+
+
+def test_without_a_reference_the_build_is_not_proven(tmp_path: Path) -> None:
+    path = _write(tmp_path / "person.g.vcf", RECORDS)
+
+    assert check_calls(path, None) is None
+
+
+def test_without_a_reference_the_rest_is_still_refused(tmp_path: Path) -> None:
+    old = _write(
+        tmp_path / "old.g.vcf", RECORDS, contigs={"chr1": 249250621, "chrX": 155270560}
+    )
+    listed = _write(tmp_path / "person.vcf", [RECORDS[1].replace(",<*>", "")])
+    other = _write(
+        tmp_path / "other.g.vcf",
+        [r.replace("<*>", "<NON_REF>") for r in RECORDS],
+        header=_without(HEADER, "##DeepVariant_version"),
+    )
+
+    assert _refusal(old, None) == (
+        f"{old}: a GRCh37 file (chr1 is 249250621 bases, GRCh38's is 248956422);"
+        f" {FROM_READS}"
+    )
+    assert "lists only variant sites" in _refusal(listed, None)
+    assert "called by an unnamed caller" in _refusal(other, None)
+
+
+def _lab(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, reference: bool) -> None:
+    lab = tmp_path / "lab"
+    monkeypatch.setenv("GENOKEEPER_HOME", str(lab))
+    if reference:
+        write_fasta(grch38_fasta(lab))
+
+
+def _refused_run(capsys: pytest.CaptureFixture[str], *flags: str) -> str:
+    assert main(["run", *flags]) == 2
+    err = capsys.readouterr().err.strip()
+    assert len(err.splitlines()) == 1
+    return err
+
+
+def test_the_run_command_refuses_a_vcf_before_the_bootstrap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A newcomer's GRCh37 file on an empty lab: named at once, with no download asked."""
+    _lab(tmp_path, monkeypatch, reference=False)
+    old = _write(
+        tmp_path / "old.g.vcf", RECORDS, contigs={"chr1": 249250621, "chrX": 155270560}
+    )
+
+    assert _refused_run(capsys, "--vcf", str(old)) == (
+        f"genokeeper run: {old}: a GRCh37 file (chr1 is 249250621 bases, GRCh38's is"
+        f" 248956422); {FROM_READS}"
+    )
+
+
+def test_the_run_command_needs_the_reference_to_prove_a_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _lab(tmp_path, monkeypatch, reference=False)
+    path = _write(tmp_path / "person.g.vcf", RECORDS)
+
+    err = _refused_run(capsys, "--vcf", str(path))
+
+    assert err.startswith("genokeeper run: missing input: no GRCh38 FASTA")
+    assert err.endswith("run scripts/bootstrap.sh")
+
+
+def test_the_run_command_judges_a_vcf_before_any_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _lab(tmp_path, monkeypatch, reference=True)
+    monkeypatch.setattr(
+        pipeline, "open_faf_table", lambda *_a, **_k: pytest.fail("a table was opened")
+    )
+    listed = _write(tmp_path / "person.vcf", [RECORDS[1].replace(",<*>", "")])
+    whole = _write(tmp_path / "person.g.vcf", RECORDS)
+
+    assert _refused_run(capsys, "--vcf", str(listed)).startswith(
+        f"genokeeper run: {listed}: lists only variant sites"
+    )
+    assert _refused_run(capsys, "--vcf", str(whole)) == (
+        f"genokeeper run: {whole}: a GRCh38 DeepVariant gVCF; a run from a VCF is not"
+        " available in this version"
+    )
+
+
+@pytest.mark.parametrize(
+    ("flags", "beside"),
+    [
+        (["--reads", "x.bam"], "--reads"),
+        (["--fastq1", "a_1.fq.gz", "--fastq2", "a_2.fq.gz"], "--fastq1, --fastq2"),
+        (["--reads", "x.cram", "--reference", "ref.fa"], "--reads, --reference"),
+    ],
+)
+def test_the_run_command_takes_one_input(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    flags: list[str],
+    beside: str,
+) -> None:
+    _lab(tmp_path, monkeypatch, reference=False)
+
+    assert _refused_run(capsys, "--vcf", "person.g.vcf", *flags) == (
+        f"genokeeper run: --vcf takes the place of {beside}: give one input"
+    )
+
+
+def test_the_vcf_flag_is_not_advertised_yet(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit):
+        main(["run", "--help"])
+
+    assert "--vcf" not in capsys.readouterr().out
