@@ -254,3 +254,12 @@ def test_the_source_is_unassessed_without_a_table_or_a_result(tmp_path: Path) ->
     )
     assert done["kind"] == "finding" and done["validity"] == "limited"
     assert done["actionable"] is False and done["exclusion"] is False
+
+
+def test_the_calibration_row_refuses_without_the_reference(tmp_path: Path) -> None:
+    from genokeeper.calibrate import build
+    from genokeeper.pipeline import RunRefused
+
+    assert "ancestry_fine" in build.ROWS
+    with pytest.raises(RunRefused, match="build-fine-panel"):
+        build._ancestry_fine(tmp_path, 1)  # pyright: ignore[reportPrivateUsage]

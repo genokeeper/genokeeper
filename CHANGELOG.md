@@ -12,6 +12,13 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   writes a pruned PLINK reference under `ancestry-fine/` in the lab with a manifest of what
   was dropped and why. The GIAB trio and every individual KING finds related to it are kept
   out, and the build fails if one remains.
+- A new statement, `ancestry:closest`, names the reference groups nearest to your genome in the
+  fine-scale reference (AADR Human Origins), as genetic similarity to reference samples. A
+  group is called clearly closest only by a margin measured on held-out reference individuals
+  (`genokeeper calibrate --only ancestry_fine`); a group with too few samples is not named
+  unless a leave-one-out check passed; without the reference, the table, or enough genotyped
+  sites the statement is unassessed with the reason. The dashboard and the `genome-ask` skill
+  show it.
 - The platform gate's refusals say what the reads are: Illumina read names (a UMI field
   included), names in neither DNBSEQ's shape nor Illumina's, or a file that mixes kinds. An
   Illumina read whose instrument ID starts with E no longer reads as "flowcell prefix E".

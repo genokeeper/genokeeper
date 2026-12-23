@@ -621,6 +621,61 @@ a half-built folder is not a reference.
   genotyped.
 - Not run: the same check on genokeeper's own calls for the trio.
 
+### Closest reference groups
+
+`ancestry:closest` says which reference groups a genome is nearest to, as **genetic similarity to
+reference samples**: not what a person is, not a heritage, not a nationality. The reference's
+20 principal components come from plink2 (`--pca 20 allele-wts`); the person and each reference
+individual are projected through the same `--score` call, so their coordinates are comparable.
+A group's centre is the mean of its individuals' coordinates; groups of 20 or more individuals
+can be named, and the nearest three by Euclidean distance are listed with the panel's own label,
+the number of reference individuals, the distance and the group's spread. Every ancestry
+statement ends with: "This describes similarity of your DNA to reference samples. It says
+nothing about religion, identity or nationality, and it does not change any health result."
+
+How far a repeat of the measurement moves the answer is measured on the person: the genotypes
+are projected ten more times on a random half of the 1 Mb blocks of sites, and the standard
+deviation of the first group's distance is the *repeat spread*. A group is "clearly closest"
+only when the gap to the second exceeds the table's factor times that spread; with no factor
+measured nothing is called clear. A person whose nearest centre is farther than 99% of held-out
+reference individuals are from their own gets "no reference group is close". With fewer than
+75% of the reference's sites genotyped in the calls the statement is unassessed (that
+threshold is a design value, not measured). A group with fewer than 20 reference individuals is
+never named unless the table names it; the statement says that a group with too few samples may
+also be close and the panel cannot tell.
+
+The table `ancestry_fine` (`genokeeper calibrate --only ancestry_fine`, which needs the
+reference of `genokeeper build-fine-panel`) holds what the statement reads. It is measured by
+five-fold cross-validation over the reference (seed fixed): for each fold the PCA is rebuilt
+without the fold, the held-out individuals of groups with 20 or more are projected, and the
+group nearest to each is compared with its own. Measured on 2026-12-23 on the pinned package,
+after Docker Desktop's engine switch (the append fault no longer reproduces), twice, with an
+identical `table.json`:
+
+- the nearest group is the individual's own for 1,434 of 1,706 held-out individuals (84%) in 48
+  groups. Per group this runs from 3 of 20 (Balochi) to all (14 groups); 30 of the 48 groups reach 90%, and
+  each statement shows its first group's held-out count;
+- "clearly closest": factor 4 of the repeat spread, chosen as the smallest of 2, 3, 4, 6 and 8
+  that leaves at most 5% wrong among at least 30 claims: 874 claims, 38 wrong (4.3%); factor 3
+  gave 1,043 claims and 58 wrong (5.6%);
+- no reference group is close: beyond 2.39 spreads from the centre of the person's own group,
+  the 99th percentile of the held-out individuals;
+- the Ashkenazi group has 7 individuals that AADR assesses PASS. Each was left out in turn, the
+  PCA rebuilt, and its nearest group read: 7 of 7 nearest to it, so the group may be named, with
+  the note "supported by 7 of 7 held-out reference individuals; not confirmed on an independent
+  set". The pass mark is at most one miss.
+
+Where the design differed from the spec, measured in a prototype on the same held-out
+individuals (ranking over every group with a centre, so not the shipped table's figures): the
+raw distance ranked the right group first more often than the spread-scaled one (1,075 against
+1,047 of 1,706 at 10 components), and 20 components beat 10 (1,144 against 1,075, 67% against
+63%). The LD-pruning stays at r² 0.1 with 43,087 sites: a looser prune with 194,110 sites
+changed the prototype's held-out accuracy by about one point, so the sites are not what limits
+it. What limits it is how distinguishable neighbouring groups are: Balochi's 3 of 20 and
+Brahui's 11 of 21 in the table above are two such neighbours. The shipped ranking names only
+groups with 20 or more individuals (and the small group the table names), which is why its
+figure is higher than the prototype's.
+
 ## Asking about the genome
 
 Open Claude Code in this repository and ask in plain words ("am I a carrier of anything?",
