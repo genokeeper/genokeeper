@@ -255,6 +255,7 @@ def test_the_run_records_the_file_it_was_built_from(
     assert "NA00000" not in json.dumps(inputs)
     assert len(vcf["sha256"]) == 64
     assert 0 < vcf["autosome_covered"] < 0.01
+    assert vcf["made_no_call"] == 0
     assert inputs["calibration"] == {"present": False, "reason": NEEDS_READS}
     assert inputs["sex"] == {"value": "male", "decided_by": "given"}
     assert inputs["pgx"]["phase"] == NEEDS_READS
@@ -453,6 +454,43 @@ def test_the_run_command_builds_a_run_from_a_gvcf(
     assert f"coverage: not measured: {NEEDS_READS}\n" in out
     # Counts only: no genotype or position of the person's.
     assert "0/1" not in out and str(BRCA1_HET[1]) not in out
+    # No record of this file was under another filter: nothing is said of it.
+    assert "read as no-calls" not in out
+
+
+def test_the_run_says_how_many_records_it_read_as_no_calls(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A variant record under a filter the reader does not know is read as a no-call: the
+    run says how many, and nothing of the filter's name, which is the file author's text."""
+
+    def under_a_filter(record: str) -> str:
+        if not record.startswith(f"chr1\t{BRCA1_HET[1]}\t"):
+            return record
+        assert "\tPASS\t" in record
+        return record.replace("\tPASS\t", "\tLowQual\t", 1)
+
+    gvcf = _gvcf(genome, tmp_path / "in", under_a_filter)
+
+    assert cli.main([*_cli(genome, monkeypatch), "--vcf", str(gvcf)]) == 0
+    assert cli.main([*_cli(genome, monkeypatch), "--vcf", str(gvcf)]) == 0  # all cached
+
+    out = capsys.readouterr().out
+    line = (
+        "variant records under another filter than PASS, RefCall and NoCall, read as"
+        " no-calls (genotype unknown): 1\n"
+    )
+    assert out.count(line) == 2 and "LowQual" not in out
+    with connect(genome.store) as con:
+        run_id = con.execute(
+            "SELECT run_id FROM run ORDER BY started_at DESC LIMIT 1"
+        ).fetchall()[0][0]
+        het = _row(con, run_id, BRCA1_HET[0])
+        assert _inputs_json(con, run_id)["vcf"]["made_no_call"] == 1
+    assert het["dosage"] == "unknown"
 
 
 @pytest.mark.parametrize(

@@ -27,7 +27,8 @@ and a contig, an allele or a version when it is one short token.
 bgzipped and indexed, its contigs under `chr` names and its sample under the run's name,
 and beside it the variant records alone, as DeepVariant writes its plain VCF. Its one pass
 over every record also counts the autosome bases under a called genotype, which
-`judge_whole_genome` holds against a whole genome's with the calls' Ti/Tv and het/hom.
+`judge_whole_genome` holds against a whole genome's with the calls' Ti/Tv and het/hom,
+and the variant records it wrote as no-calls, which the run says.
 """
 
 import gzip
@@ -62,11 +63,11 @@ _FILTERED = (
     f' && (N_ALT>1 || ALT!="{_BLOCK}")'
 )
 # Bumped when `import_calls` writes other files from the same input.
-IMPORT_VERSION = "1"
+IMPORT_VERSION = "2"
 # The least share of the autosomes a whole genome's calls cover at 10 reads or more.
-# Measured on public GIAB gVCFs of Google's DeepVariant case studies: a DNBSEQ-T7+ whole
-# genome (HG002, DeepVariant 1.10.0, 40x) covers 0.945, an exome (HG003) 0.013 and
-# RNA-seq (HG005) 0.007.
+# Measured on public GIAB gVCFs of Google's DeepVariant case studies: three whole genomes
+# cover 0.945 (DNBSEQ-T7+, HG002, DeepVariant 1.10.0, 40x), 0.929 and 0.929 (Illumina,
+# HG003, 1.10.0 and 1.6.1 on the same reads); an exome (HG003) 0.013; RNA-seq (HG005) 0.007.
 MIN_AUTOSOME_COVERED = 0.8
 # The share of allele-balanced SNVs on the mappable non-PAR chrX (`sex.x_het_share`) that
 # tells one X from two in a file of calls. On chrX of the same case studies' VCFs, six
@@ -418,12 +419,14 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
 class Imported:
     """An accepted gVCF as the run reads it: `gvcf` bgzipped and indexed, with `chr`
     contig names and the run's sample name; `vcf`, its variant records without the unseen
-    allele, indexed; and the share of the reference's autosome bases under a called
-    genotype at the reader's depth."""
+    allele, indexed; the share of the reference's autosome bases under a called genotype
+    at the reader's depth; and how many variant records, being under another filter than
+    the reader knows, were written as no-calls."""
 
     gvcf: Path
     vcf: Path
     autosome_covered: float
+    made_no_call: int
 
 
 def _autosome_covered(gvcf: Path, fasta: Path, min_dp: int) -> float:
@@ -474,7 +477,7 @@ def import_calls(
     threads: int = 2,
 ) -> Imported:
     """Write `accepted`'s gVCF into the folder `out` as `<name>.g.vcf.gz` and its variant
-    records as `<name>.vcf.gz`, both indexed, and measure its coverage of the autosomes
+    records as `<name>.vcf.gz`, both indexed, and measure the gVCF written
     (`Imported`). The sample is renamed `name`; `1`-style contigs become `chr1`-style;
     records on a contig `fasta` does not have are left out; a header without contig
     lengths takes them from `fasta`'s index. Genotypes, qualities and depths are copied
@@ -483,8 +486,10 @@ def import_calls(
     gate read, a cleared `.`) holds no genotype a run may read, and is written as a
     no-call (GT `./.`, FILTER `NoCall`). The reader, which stops at such a filter in a
     run from reads, then gives the record's position, every base it spans and an allele
-    that deletes it as unknown. bcftools writes `PASS` on a block's empty FILTER in the
-    same pass; no step reads a block's. Raises `ToolFailed` when bcftools cannot read
+    that deletes it as unknown. Those records are counted by bcftools on the same
+    contigs under the same expression, in a pass of its own, before they are rewritten.
+    bcftools writes `PASS` on a block's empty FILTER in the filter's pass; no step reads
+    a block's. Raises `ToolFailed` when bcftools cannot read
     the file through."""
     gvcf, vcf = out / f"{name}.g.vcf.gz", out / f"{name}.vcf.gz"
     with Path(f"{fasta}.fai").open() as index:
@@ -509,6 +514,9 @@ def import_calls(
         whole.write_text("".join(f"{c}\t1\t{length}\n" for c, length in known))
         kept = ["bcftools", "filter", "-T", str(whole)]
         kept += ["-e", _FILTERED, "-s", "NoCall", "-S", "."]
+        # One character a record: nothing of the person's is read into memory.
+        count = ["bcftools", "query", "-T", str(whole), "-i", _FILTERED, "-f", "x\n"]
+        made_no_call = len(run_tool([*count, str(source)]).splitlines())
         run_tool([*kept, *to_file, str(copied), str(source)])
         sample = work / "sample.txt"
         sample.write_text(f"{name}\n")
@@ -520,7 +528,7 @@ def import_calls(
     variants += ["-e", f'N_ALT=1 && ALT="{_BLOCK}"', "-Oz", "-o", str(vcf), str(gvcf)]
     run_tool(variants)
     run_tool(["bcftools", "index", "-t", str(vcf)])
-    return Imported(gvcf, vcf, _autosome_covered(gvcf, fasta, min_dp))
+    return Imported(gvcf, vcf, _autosome_covered(gvcf, fasta, min_dp), made_no_call)
 
 
 def judge_whole_genome(

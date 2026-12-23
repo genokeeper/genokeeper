@@ -1309,7 +1309,8 @@ def calls_step(
 ) -> _Step:
     """`accepted`'s gVCF as the run reads it (`calls.import_calls`), where a run from reads
     has its call step's: `<work>/calls/<key>/sample.g.vcf.gz`, its variant records beside
-    it and `IMPORTED` with the share of the autosomes its calls cover. The key holds the
+    it and `IMPORTED` with the share of the autosomes its calls cover and the count of
+    variant records written as no-calls. The key holds the
     file's sha256 `sha`, the FASTA's, bcftools' version and `[min_dp]`, which that share
     counts by. Raises `ToolFailed` when bcftools cannot read the file through."""
 
@@ -1323,7 +1324,12 @@ def calls_step(
             threads=threads,
         )
         (out / IMPORTED).write_text(
-            json.dumps({"autosome_covered": imported.autosome_covered})
+            json.dumps(
+                {
+                    "autosome_covered": imported.autosome_covered,
+                    "made_no_call": imported.made_no_call,
+                }
+            )
         )
 
     return _cached(
@@ -4587,14 +4593,17 @@ def run_genome(
     vcf = gvcf.with_name(f"{GENOME_SAMPLE}.vcf.gz")
     steps["call_qc"] = call_qc_step(work, called=steps["call"], bcftools=bcftools)
     metrics |= json.loads(steps["call_qc"].path.read_text())
-    covered: float | None = None
+    imported: dict[str, object] = {}
     if foreign is None:
         qc_gate(metrics, grading)
     else:
-        share = float(
-            json.loads(gvcf.with_name(IMPORTED).read_text())["autosome_covered"]
-        )
-        covered = share
+        measured = json.loads(gvcf.with_name(IMPORTED).read_text())
+        share = float(measured["autosome_covered"])
+        # Read strictly: an import that did not count is not one that found none.
+        imported = {
+            "autosome_covered": share,
+            "made_no_call": int(measured["made_no_call"]),
+        }
         try:
             calls.judge_whole_genome(
                 foreign.path,
@@ -5655,7 +5664,7 @@ def run_genome(
                 "contigs": foreign.contigs,
                 "build_proven_by": foreign.build_proven_by,
                 "fractions": foreign.fractions,
-                "autosome_covered": covered,
+                **imported,
             },
         }
     inputs: dict[str, object] = {
@@ -6274,6 +6283,12 @@ def _genome(args: argparse.Namespace) -> int:
             f"{calls.built_from(calls_from)}. Whether the file was merged, normalised"
             " or lifted over after its caller wrote it cannot be checked"
         )
+        if made_no_call := inputs["vcf"]["made_no_call"]:
+            # The count alone: a filter's name is text the file's author wrote.
+            print(
+                "variant records under another filter than PASS, RefCall and NoCall,"
+                f" read as no-calls (genotype unknown): {made_no_call}"
+            )
     print(table)
     print("QC: " + ", ".join(f"{k} {v:.4g}" for k, v in sorted(metrics.items())))
     print(f"population frequency: {faf.describe()}")

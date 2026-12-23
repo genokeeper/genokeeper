@@ -107,6 +107,48 @@ def test_the_derived_vcf_holds_the_variant_records_without_the_unseen_allele(
     assert records[0].samples[0]["VAF"] == pytest.approx((0.5,))
 
 
+def test_pass_on_a_blocks_empty_filter_changes_nothing_a_run_reads(
+    tmp_path: Path,
+) -> None:
+    """bcftools writes `PASS` on a block's empty FILTER in the import's pass. The gVCF is
+    opened by the reader alone, which reads a block the same under either; the steps that
+    keep to `PASS` read the derived VCF, which holds no block."""
+    imported = _imported(tmp_path, RECORDS)
+    as_written = write_gvcf(tmp_path / "written" / "sample.g.vcf.gz", RECORDS)
+    fasta = tmp_path / "ref" / "ref.fa"
+    claims = [
+        HET,
+        ("chr1", 101, ref("chr1", 101), other_base(ref("chr1", 101))),
+        *(
+            (chrom, pos, ref(chrom, pos), other_base(ref(chrom, pos)))
+            for chrom, pos in (
+                ("chr1", 50),
+                ("chr1", 2500),
+                ("chr1", 3500),
+                ("chrX", 7),
+            )
+        ),
+    ]
+
+    def filters(path: Path) -> set[tuple[str, ...]]:
+        with pysam.VariantFile(str(path)) as gvcf:
+            return {
+                tuple(str(name) for name in r.filter)
+                for r in gvcf.fetch()
+                if r.alts == ("<*>",)
+            }
+
+    def read(path: Path, scratch: str) -> object:
+        return calls_at(
+            path, claims, fasta=fasta, haploid=diploid, scratch=tmp_path / scratch
+        )
+
+    assert (filters(as_written), filters(imported.gvcf)) == ({()}, {("PASS",)})
+    assert read(imported.gvcf, "a") == read(as_written, "b")
+    with pysam.VariantFile(str(imported.vcf)) as vcf:
+        assert all("<*>" not in (r.alts or ()) for r in vcf.fetch())
+
+
 def test_plain_contig_names_are_read_at_chr_names(tmp_path: Path) -> None:
     plain = [r.replace("chr", "", 1) for r in RECORDS]
     renamed = {name.removeprefix("chr"): length for name, length in CONTIGS.items()}
@@ -144,7 +186,9 @@ def test_autosome_covered_counts_called_bases_at_the_readers_depth(
     # chr1 is the mini reference's one autosome: 99 + 2 + 1899 of its 4000 bases are under
     # a called genotype at 10 reads or more; the block with no reads and the no-call block
     # are not, and chrX is not an autosome.
-    assert _imported(tmp_path, RECORDS).autosome_covered == pytest.approx(2000 / 4000)
+    imported = _imported(tmp_path, RECORDS)
+    assert imported.autosome_covered == pytest.approx(2000 / 4000)
+    assert imported.made_no_call == 0
 
 
 def test_a_file_that_is_not_a_whole_genome_is_refused(tmp_path: Path) -> None:
@@ -180,10 +224,27 @@ def test_records_on_a_contig_the_reference_lacks_are_left_out(tmp_path: Path) ->
     decoy = (
         "chrUn_decoy\t1\t.\tA\t<*>\t0\t.\tEND=500\tGT:GQ:MIN_DP:PL\t0/0:50:17:0,51,509"
     )
+    filtered = (
+        "chrUn_decoy\t501\t.\tA\tC,<*>\t0\tLowQual\t.\tGT:GQ:DP:AD\t0/1:3:9:5,4,0"
+    )
+    # A `1` in a file of `chr1` names is another contig to bcftools, and left out too:
+    # what is measured is the file written, not the file given read under other names.
+    other_names = [
+        block("chr1", 1, 2999).replace("chr1", "1", 1),
+        variant(
+            "chr1", 3000, 1, [other_base(ref("chr1", 3000))], gt="0/1", gq=3,
+            ad=[5, 4], filt="LowQual",
+        ).replace("chr1", "1", 1),
+    ]  # fmt: skip
     imported = _imported(
-        tmp_path, [*RECORDS, decoy], contigs={**CONTIGS, "chrUn_decoy": 500}
+        tmp_path,
+        [*RECORDS, decoy, filtered, *other_names],
+        contigs={**CONTIGS, "chrUn_decoy": 600, "1": CONTIGS["chr1"]},
     )
     fasta = tmp_path / "ref" / "ref.fa"
+    # A record that is left out is not one the import made a no-call, nor covers a base.
+    assert imported.made_no_call == 0
+    assert imported.autosome_covered == pytest.approx(2000 / 4000)
 
     with pysam.VariantFile(str(imported.gvcf)) as gvcf:
         assert {r.chrom for r in gvcf.fetch()} == set(CONTIGS)
@@ -227,6 +288,9 @@ def test_a_record_its_caller_filtered_is_imported_as_a_no_call(tmp_path: Path) -
     )
     imported = _imported(tmp_path, FILTERED, header=header)
 
+    assert imported.made_no_call == 3
+    # None of the three counts as covered: 99 + 900 + 1998 + 997 block bases of chr1.
+    assert imported.autosome_covered == pytest.approx(3994 / 4000)
     with pysam.VariantFile(str(imported.gvcf)) as gvcf:
         written = {
             r.pos: (list(r.filter.keys()), r.samples[0]["GT"])
