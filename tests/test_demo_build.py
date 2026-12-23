@@ -197,7 +197,7 @@ def test_base_clinvar_fetched_from_its_years_folder(
         raise OSError("offline")
 
     monkeypatch.setattr(demo_build, "BASE_CLINVAR", "20250105")
-    monkeypatch.setattr(demo_build.urllib.request, "urlopen", offline)
+    monkeypatch.setattr(demo_build.net, "urlopen", offline)
     with pytest.raises(BuildRefused, match="offline"):
         demo_build.fetch_base_clinvar(tmp_path)
     archive = "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38/archive_2.0/"

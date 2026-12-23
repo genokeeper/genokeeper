@@ -536,9 +536,19 @@ last two rows are the only ones that send finding data, and only when you ask a 
 
 Every row that downloads follows redirects, so a host named above can pass a request on to
 another host of its choosing: the bootstrap's curl runs with `-L`, the reference samples'
-fetch with `-L` held to HTTPS, and the other commands fetch with Python's `urlopen`, which
-follows them. The one redirect known today is CNGB's, in its row. Each request is still only
+fetch with `-L` held to HTTPS, and the other commands fetch with Python's `urlopen` (through `genokeeper.net`, which
+checks certificates against the operating system's trust store), which follows them. The one redirect known today is CNGB's, in its row. Each request is still only
 a request for a public file.
+
+Certificate checks. Python's downloads verify the server's certificate with the operating
+system's trust store. On macOS the system does the verifying: when a server does not send its
+full chain it may fetch the missing certificate from the certificate authority's own server
+(plain HTTP, port 80), and it may ask the authority whether a certificate was revoked. Such a
+request shows that authority this machine's address and which certificate is being checked,
+never anything about a genome. Observed: given only a host's own certificate, macOS connected
+out on port 80 for the missing one; in ordinary use of the commands no such connection was seen,
+because the servers send their full chains. Not established: whether macOS also makes
+revocation requests here. On Linux verification reads local files only.
 
 **Without a language model.** Nothing needs one.
 - The dashboard shows every finding with its sources, and leaves the explanation empty until
