@@ -19,12 +19,14 @@ from fixtures.genome_mini import write_slice3f
 from fixtures.grch38_mini import CONTIGS as GRCH38_CONTIGS
 from fixtures.gvcf_mini import HEADER
 from test_pipeline_invariants import (
+    BLOCK,
     BRCA1_HET,
     CGD_RECESSIVE,
     CHRM_CLAIM,
     DRUG,
     IN_BLOCK,
     NO_RECORD,
+    REFCALL,
     SECOND_RECESSIVE,
     Genome,
     _assert_part_unassessed,
@@ -491,6 +493,58 @@ def test_the_run_says_how_many_records_it_read_as_no_calls(
         het = _row(con, run_id, BRCA1_HET[0])
         assert _inputs_json(con, run_id)["vcf"]["made_no_call"] == 1
     assert het["dosage"] == "unknown"
+
+
+@pytest.mark.parametrize("reference", ["unmasked", "masked"])
+def test_a_file_called_without_the_mask_states_no_genotype_where_reads_were_shared(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    reference: str,
+) -> None:
+    """GRCh38 falsely duplicates a few regions. A caller on the reference without the
+    mask shares the reads of each true copy with its false one, so a variant there can
+    be written as reference: no genotype of such a file is stated there, a block's
+    reference among them. A file called on the masked reference is graded there as
+    anywhere. The file is told by what it holds on the masked bases, here a record with
+    a real base at the stand-in for a masked one."""
+    if reference == "unmasked":
+        mask = [("chr1", REFCALL[1] - 1, REFCALL[1])]
+        monkeypatch.setattr(calls, "load_mask", lambda: mask)
+    shared = [("chr1", BRCA1_HET[1] - 100, BRCA1_HET[1] + 100), ("chr1", *BLOCK)]
+    monkeypatch.setattr(pipeline, "load_correct_copies", lambda: shared)
+    gvcf = _gvcf(genome, tmp_path / "in")
+
+    assert cli.main([*_cli(genome, monkeypatch), "--vcf", str(gvcf)]) == 0
+
+    out = capsys.readouterr().out
+    with connect(genome.store) as con:
+        run_id = con.execute("SELECT run_id FROM run").fetchall()[0][0]
+        inputs = _inputs_json(con, run_id)
+        het, block, drug = (
+            _row(con, run_id, claim[0]) for claim in (BRCA1_HET, IN_BLOCK, DRUG)
+        )
+    left_out = "records on bases the reference masks as GRCh38's false duplications,"
+    not_assessed = (
+        "the file was called on a reference without that mask: genotypes in the 2"
+        " regions whose reads it shares with a false copy (CBS, KCNE1, CRYAA, U2AF1"
+        " among their genes) are not assessed from this file; a run from the reads"
+        " assesses them\n"
+    )
+    assert inputs["vcf"]["reference"] == reference
+    assert drug["dosage"] == "2"  # outside the two regions, in either file
+    if reference == "masked":
+        assert inputs["vcf"]["in_mask"] == 0
+        assert left_out not in out and not_assessed not in out
+        assert (het["kind"], het["dosage"]) == ("finding", "1")
+        assert (block["kind"], block["dosage"]) == ("non_finding", "0")
+        return
+    assert inputs["vcf"]["in_mask"] == 1
+    assert f"{left_out} left out: 1\n" in out and not_assessed in out
+    for row in (het, block):
+        assert (row["kind"], row["dosage"]) == ("unassessed", "unknown")
+        assert row["warnings"] == [calls.UNMASKED_REASON]
 
 
 @pytest.mark.parametrize(

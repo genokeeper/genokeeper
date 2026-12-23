@@ -35,11 +35,12 @@ the autosome bases under a called genotype in the file written, which
 """
 
 import gzip
+import os
 import re
 import subprocess
 import tempfile
 import zlib
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -48,12 +49,22 @@ import pysam
 
 from genokeeper.align import PlatformRefused, head
 from genokeeper.config import QcThresholds
+from genokeeper.masking import load_mask
 from genokeeper.qc import judge
+from genokeeper.regions import Interval
 from genokeeper.tools import ToolFailed, as_argument, require, run_tool
 from genokeeper.variants.key import ucsc_contig
 
 # The one reason of every statement a run built from a VCF cannot make.
 NEEDS_READS = "needs the reads: this run was built from a VCF"
+# A genotype of a file called on a reference without the mask, in a region whose reads
+# that reference shares with its false copy: the caller saw about half of them, at a
+# mapping quality that says so, and a variant there can be written as reference.
+UNMASKED_REASON = (
+    "genotype unknown: this file was called on a reference without the mask of GRCh38's"
+    " false duplications, where this region's reads are shared with a false copy; a run"
+    " from the reads reads it"
+)
 # The records `check_calls` reads: as many as the reads gate takes from a BAM.
 SAMPLE = 100_000
 CALLER = "DeepVariant"
@@ -424,13 +435,17 @@ class Imported:
     """An accepted gVCF as the run reads it: `gvcf` bgzipped and indexed, with `chr`
     contig names and the run's sample name; `vcf`, its variant records without the unseen
     allele, indexed; the share of the reference's autosome bases under a called genotype
-    at the reader's depth; and how many records, being under another filter than the
-    reader knows, were written as no-calls."""
+    at the reader's depth; how many records, being under another filter than the reader
+    knows, were written as no-calls; how many were left out for touching a base the
+    reference masks (`in_mask`); and whether one of those had a real base there
+    (`unmasked`: the file was called on a reference without the mask)."""
 
     gvcf: Path
     vcf: Path
     autosome_covered: float
     made_no_call: int
+    in_mask: int
+    unmasked: bool
 
 
 def _autosome_covered(gvcf: Path, fasta: Path, min_dp: int) -> float:
@@ -468,6 +483,42 @@ def _autosome_covered(gvcf: Path, fasta: Path, min_dp: int) -> float:
     return covered / total if total else 0.0
 
 
+def _touches(mask: Iterable[Interval]) -> str:
+    """A record that touches a base of `mask` (0-based, half-open), as a bcftools
+    expression: one that starts there, or whose REF reaches there. A reference block's
+    REF is its first base, so a block is judged by where it starts."""
+    return " || ".join(
+        f'(CHROM="{chrom}" && POS<={end} && POS+strlen(REF)>{start + 1})'
+        for chrom, start, end in mask
+    )
+
+
+def _piped(first: list[str], second: list[str]) -> str:
+    """`first`'s output read by `second`, and what `second` writes; `ToolFailed` names
+    the command that failed. What either says is kept nowhere: it can quote the file."""
+    require(first[0])
+    null = subprocess.DEVNULL
+    with subprocess.Popen(
+        first, stdin=null, stdout=subprocess.PIPE, stderr=null
+    ) as head:
+        tail = subprocess.run(
+            second,
+            stdin=head.stdout,
+            stdout=subprocess.PIPE,
+            stderr=null,
+            text=True,
+            check=False,
+        )
+        assert head.stdout is not None
+        head.stdout.close()  # a `second` that stopped early ends `first` too
+    # `first` killed by the closed pipe (a negative status) is `second`'s failure.
+    if head.returncode > 0 or not tail.returncode and head.returncode:
+        raise ToolFailed(head.returncode, first)
+    if tail.returncode:
+        raise ToolFailed(tail.returncode, second)
+    return tail.stdout
+
+
 def import_calls(
     accepted: Accepted,
     fasta: Path,
@@ -475,6 +526,7 @@ def import_calls(
     *,
     name: str,
     min_dp: int,
+    mask: Sequence[Interval] | None = None,
     threads: int = 2,
 ) -> Imported:
     """Write `accepted`'s gVCF into the folder `out` as `<name>.g.vcf.gz` and its variant
@@ -491,11 +543,27 @@ def import_calls(
     record's position, every base it spans and an allele that deletes it as unknown.
     Those records are counted by bcftools on the same contigs under the same expression,
     in a pass of its own, before they are rewritten. bcftools writes `PASS` on a block's
-    empty FILTER in the filter's pass; no step reads a block's. Raises `ToolFailed` when
-    a bcftools command fails."""
+    empty FILTER in the filter's pass; no step reads a block's.
+
+    `fasta` has N where GRCh38 falsely duplicates a region (`mask`, the committed
+    intervals when None), and a file called without that mask holds records there. A
+    record that touches a masked base (`_touches`) is left out before anything else and
+    counted: the lab reads no such base, and `bcftools norm`, which the reader and VEP's
+    input run against `fasta`, stops at each. A block that starts before the mask and
+    ends in it is kept whole; one that starts in it is left out whole, so the bases
+    after the mask that it covered have no record. One of them with a REF that is not N
+    shows the file was called without the mask.
+
+    Raises `ToolFailed` when a bcftools command fails, and `CallsRefused` when a variant
+    record written still has a REF `fasta` does not have: the check the later steps run
+    (`bcftools norm`), run here, so the file is refused in one line and at once."""
     gvcf, vcf = out / f"{name}.g.vcf.gz", out / f"{name}.vcf.gz"
     with Path(f"{fasta}.fai").open() as index:
         known = [line.split("\t")[:2] for line in index]
+    contigs = {contig for contig, _ in known}
+    masked = _touches(
+        i for i in (load_mask() if mask is None else mask) if i[0] in contigs
+    )
     with tempfile.TemporaryDirectory(prefix=".import-", dir=out) as scratch:
         work = Path(scratch)
         source = as_argument(accepted.path)
@@ -514,12 +582,23 @@ def import_calls(
         copied = work / "copied.g.vcf.gz"
         whole = work / "contigs.tsv"  # a file: a contig's name may hold `:` or `,`
         whole.write_text("".join(f"{c}\t1\t{length}\n" for c, length in known))
-        kept = ["bcftools", "filter", "-T", str(whole)]
-        kept += ["-e", _FILTERED, "-s", "NoCall", "-S", "."]
+        select = ["bcftools", "view", "--no-version", "-T", str(whole)]
+        in_mask, unmasked = 0, False
+        if masked:
+            # The REF alleles of the records in the mask, a block's one base each.
+            listed = ["bcftools", "query", "-i", masked, "-f", "%REF\n", source]
+            refs = run_tool(listed).splitlines()
+            in_mask = len(refs)
+            unmasked = any(not ref.upper().startswith("N") for ref in refs)
+            select += ["-e", masked]
+        # As text: a header that declares no contig cannot be written as BCF.
+        select += ["-Ov", source]
+        # Both read the records `select` keeps, so the count is of what is rewritten.
         # One character a record: nothing of the person's is read into memory.
-        count = ["bcftools", "query", "-T", str(whole), "-i", _FILTERED, "-f", "x\n"]
-        made_no_call = len(run_tool([*count, source]).splitlines())
-        run_tool([*kept, *to_file, str(copied), source])
+        count = ["bcftools", "query", "-i", _FILTERED, "-f", "x\n", "-"]
+        made_no_call = len(_piped(select, count).splitlines())
+        kept = ["bcftools", "filter", "-e", _FILTERED, "-s", "NoCall", "-S", "."]
+        _piped(select, [*kept, *to_file, str(copied), "-"])
         sample = work / "sample.txt"
         sample.write_text(f"{name}\n")
         header = ["bcftools", "reheader", "-s", str(sample), "--fai", f"{fasta}.fai"]
@@ -530,7 +609,20 @@ def import_calls(
     variants += ["-e", f'N_ALT=1 && ALT="{_BLOCK}"', "-Oz", "-o", str(vcf), str(gvcf)]
     run_tool(variants)
     run_tool(["bcftools", "index", "-t", str(vcf)])
-    return Imported(gvcf, vcf, _autosome_covered(gvcf, fasta, min_dp), made_no_call)
+    try:
+        check = ["bcftools", "norm", "--no-version", "-f", str(fasta), "-c", "e"]
+        run_tool([*check, "-Ou", "-o", os.devnull, str(vcf)])
+    except ToolFailed as e:
+        for written in (gvcf, vcf):
+            written.unlink()
+            Path(f"{written}.tbi").unlink()
+        raise CallsRefused(
+            f"{accepted.path}: a REF base past its first records is not the"
+            " reference's, so not a GRCh38 file as its caller wrote it (lifted over, or"
+            f" edited); {_FROM_READS}"
+        ) from e
+    covered = _autosome_covered(gvcf, fasta, min_dp)
+    return Imported(gvcf, vcf, covered, made_no_call, in_mask, unmasked)
 
 
 def judge_whole_genome(

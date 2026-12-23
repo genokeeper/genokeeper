@@ -241,7 +241,8 @@ def _unknown(reason: str, *, dp: int | None = None) -> Called:
 
 
 def unread(reason: str) -> Called:
-    """A chrM allele no reads were looked at for: unknown, with `reason`."""
+    """An allele nothing was read for: unknown, with `reason` (a chrM allele without
+    reads; an allele where a file's reference shares the reads with a false copy)."""
     return _unknown(reason)
 
 

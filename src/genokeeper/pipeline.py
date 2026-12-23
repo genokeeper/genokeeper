@@ -260,7 +260,7 @@ from genokeeper.config import (
     load_paths,
 )
 from genokeeper.containers import IMAGES, DockerUnavailable, image_missing
-from genokeeper.coverage import CoverageRow
+from genokeeper.coverage import REFERENCE_LIMITED, CoverageRow
 from genokeeper.deletions.callers import (
     caller_filter,
     caller_min_length,
@@ -390,6 +390,7 @@ from genokeeper.insertions import (
 )
 from genokeeper.masking import (
     correct_copies_sha256,
+    load_correct_copies,
     masked_bed,
     without_correct_copies,
 )
@@ -1335,6 +1336,8 @@ def calls_step(
                 {
                     "autosome_covered": imported.autosome_covered,
                     "made_no_call": imported.made_no_call,
+                    "in_mask": imported.in_mask,
+                    "unmasked": imported.unmasked,
                 }
             )
         )
@@ -4571,6 +4574,8 @@ def run_genome(
                 f" (exit status {e.returncode}). The file may be cut short, damaged or"
                 " out of order past its first records, or the working folder's disk full"
             ) from e
+        except calls.CallsRefused as e:
+            raise RunRefused(str(e)) from e
         if sex is None:
             sex = sex_of_calls(
                 steps["call"].path.with_name(f"{GENOME_SAMPLE}.vcf.gz"),
@@ -4605,6 +4610,8 @@ def run_genome(
     steps["call_qc"] = call_qc_step(work, called=steps["call"], bcftools=bcftools)
     metrics |= json.loads(steps["call_qc"].path.read_text())
     imported: dict[str, object] = {}
+    # The regions whose genotypes a file called without the mask cannot state.
+    shared: Sequence[Interval] = ()
     if foreign is None:
         qc_gate(metrics, grading)
     else:
@@ -4614,7 +4621,11 @@ def run_genome(
         imported = {
             "autosome_covered": share,
             "made_no_call": int(measured["made_no_call"]),
+            "in_mask": int(measured["in_mask"]),
+            "reference": "unmasked" if measured["unmasked"] is True else "masked",
         }
+        if measured["unmasked"] is True:
+            shared = load_correct_copies()
         try:
             calls.judge_whole_genome(
                 foreign.path,
@@ -4887,6 +4898,13 @@ def run_genome(
             )
         call = _called(data)
         if foreign is not None:
+            # Called without the mask: the reads of a region with a false copy were
+            # shared with it, so no genotype there is this file's to state.
+            if any(
+                c == chrom and start < pos - 1 + len(ref) and pos - 1 < end
+                for c, start, end in shared
+            ):
+                call = unread(calls.UNMASKED_REASON)
             if call.gt is not None:
                 call = replace(call, gt=call.gt.replace("|", "/"))
             reliability = grade_foreign(
@@ -6260,6 +6278,18 @@ def _genome(args: argparse.Namespace) -> int:
             print(
                 "records under another filter than PASS, RefCall and NoCall,"
                 f" read as no-calls (genotype unknown): {made_no_call}"
+            )
+        if in_mask := inputs["vcf"]["in_mask"]:
+            print(
+                "records on bases the reference masks as GRCh38's false duplications,"
+                f" left out: {in_mask}"
+            )
+        if inputs["vcf"]["reference"] == "unmasked":
+            print(
+                "the file was called on a reference without that mask: genotypes in"
+                f" the {len(load_correct_copies())} regions whose reads it shares with"
+                f" a false copy ({', '.join(REFERENCE_LIMITED)} among their genes) are"
+                " not assessed from this file; a run from the reads assesses them"
             )
     print(table)
     print("QC: " + ", ".join(f"{k} {v:.4g}" for k, v in sorted(metrics.items())))
