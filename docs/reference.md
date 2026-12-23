@@ -603,8 +603,12 @@ under `reports/work/reads/`, and the run goes on from the platform gate as it do
   that are not paired, a hard-clipped primary record (its bases are not in the file), and
   qualities the header says were recalibrated (`@PG` naming BQSR) with no `OQ` kept: the
   FASTQ, or a file that kept `OQ`, is what the run takes then. Recalibration is detected from
-  the header alone, by the program a `@PG` line names. A run without samtools or seqtk on
-  the PATH is refused here too.
+  the header's program records (`@PG`) alone: a program named for the step (`ApplyBQSR`,
+  `BaseRecalibrator`, anything with `bqsr` in its name), or a command line that names it as an
+  option or a word (`-BQSR`, `--run-bqsr`, `BQSR=…`, `ApplyBQSR`). Paths and file names in a
+  command line are not read, and an option that turns the step off is taken as naming it. No
+  header of BGI's own pipeline was at hand to check these spellings against (BR-066). A run
+  without samtools or seqtk on the PATH is refused here too.
 - **Refused after the conversion:** a pair whose reads and bases are not the file's (`samtools
   stats` against `seqtk size`). That is how a read without its mate, or a single-end read, past
   the first records is found; such a file was filtered and is not a whole run.

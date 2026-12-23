@@ -45,12 +45,11 @@ SAMPLE = 100_000
 # CRAM (about 3x). A BAM's is derived from it, a BAM being about 1.4x its CRAM; it has not
 # been measured on a delivered BAM.
 SPACE = {CRAM: 3.6, BAM: 2.6}
-# A program that recalibrates base qualities, by the name its `@PG` line gives (`ID`, `PN`):
-# GATK's ApplyBQSR and BaseRecalibrator, and the pipelines that name the step after them.
-# GATK 3 did it in PrintReads, where only the command line (`CL`) says so. No other
-# command line is read: an aligner's holds paths, and a path can spell anything.
+# Base quality recalibration as a header's program records (`@PG`) name it: GATK's ApplyBQSR
+# and BaseRecalibrator, GATK 3's `PrintReads -BQSR`, and pipelines that take it as an option
+# (`--run-bqsr`). `_names_recalibration` says where in a record it is looked for.
 _RECALIBRATED = re.compile(r"bqsr|baserecalibrator", re.IGNORECASE)
-_PRINTREADS = re.compile(r"printreads", re.IGNORECASE)
+_WORD = re.compile(r"[A-Za-z]+")
 _SECONDARY_OR_SUPPLEMENTARY = 0x900
 _PAIRED = 0x1
 
@@ -78,6 +77,27 @@ def _last_line(failed: ToolFailed) -> str:
     return lines[-1].strip() if lines else f"exit status {failed.returncode}"
 
 
+def _names_recalibration(tags: dict[str, str]) -> bool:
+    """Whether a `@PG` record names base quality recalibration: in the program's name (`ID`,
+    `PN`), or in its command line (`CL`) as an option's name (`--run-bqsr`, `-BQSR`,
+    `BQSR=table`) or a word of letters alone (`ApplyBQSR`). An option's value and any other
+    token are not read: they are paths and file names, which can spell anything. What an
+    option is set to is not read either, so one that turns the step off is taken as naming
+    it."""
+    if _RECALIBRATED.search(f"{tags.get('ID', '')} {tags.get('PN', '')}"):
+        return True
+    for token in tags.get("CL", "").split():
+        if token.startswith("-") or "=" in token:
+            name = token.lstrip("-").split("=", 1)[0]
+        elif _WORD.fullmatch(token):
+            name = token
+        else:
+            continue
+        if "/" not in name and _RECALIBRATED.search(name):
+            return True
+    return False
+
+
 def _header(path: Path) -> tuple[set[str], dict[str, str | None], str | None]:
     """From the header (`samtools view -H`, which needs no reference; `--no-PG` keeps out
     the line samtools would add for this very command, which holds the file's path): the
@@ -94,12 +114,8 @@ def _header(path: Path) -> tuple[set[str], dict[str, str | None], str | None]:
             samples.add(tags["SM"])
         elif kind == "@SQ" and "SN" in tags:
             contigs[tags["SN"]] = tags.get("M5")
-        elif kind == "@PG" and recalibrated is None:
-            program = f"{tags.get('ID', '')} {tags.get('PN', '')}"
-            if _RECALIBRATED.search(program) or (
-                _PRINTREADS.search(program) and _RECALIBRATED.search(tags.get("CL", ""))
-            ):
-                recalibrated = tags.get("ID", "@PG")
+        elif kind == "@PG" and recalibrated is None and _names_recalibration(tags):
+            recalibrated = tags.get("ID", "@PG")
     return samples, contigs, recalibrated
 
 
@@ -148,8 +164,9 @@ def _check_reference(cram: Path, contigs: dict[str, str | None], fasta: Path) ->
 @contextmanager
 def indexed(fasta: Path | None) -> Iterator[Path | None]:
     """`fasta` under a name of its own in a temporary folder, with an index (`samtools
-    faidx`) made there from its bytes: what every samtools command that decodes a CRAM is
-    given as its reference. None passes through, for a BAM.
+    faidx`) made there from its bytes: what the run's check and conversion give samtools as
+    a CRAM's reference (the calibration's re-alignment gives it the lab's FASTA as it is).
+    None passes through, for a BAM.
 
     samtools finds a contig through the `.fai` beside the FASTA it is given, and one it
     does not find there it looks for by MD5 in `REF_PATH` (which may be a URL) and

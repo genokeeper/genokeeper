@@ -249,7 +249,8 @@ checked, how long it takes and how much disk it needs.
 
 Then check, in seconds and before any download, that the reads come from the platform this
 version supports. With nothing else installed yet, the first run checks read 1's first 100,000
-reads and stops:
+reads and stops (a BAM or CRAM needs samtools and seqtk on the PATH for this, and its first
+100,000 records are checked):
 
 ```bash
 uv run genokeeper run

@@ -500,21 +500,34 @@ def test_a_path_or_command_line_that_spells_bqsr_is_not_recalibration(
     made = Reads()
     for i in range(8):
         made.pair(i)
-    aligned = ("bwa", "bwa mem /data/no-bqsr/ref.fa run_1.fq.gz run_2.fq.gz")
+    aligned = (
+        "bwa",
+        "bwa mem -R @RG\\tID:bqsr-free /data/no-bqsr/ref.fa my-nobqsr_1.fq.gz",
+    )
     check_reads(made.write(tmp_path / "my-nobqsr-run.bam", fasta, programs=[aligned]))
 
 
 @pytest.mark.tools
-def test_recalibration_named_only_in_printreads_command_line_is_seen(
-    tmp_path: Path, fasta: Path
+@pytest.mark.parametrize(
+    "program",
+    [
+        ("GATK PrintReads", "-T PrintReads -BQSR recal.table -I in.bam"),
+        ("MegaBOLT", "MegaBOLT --type full --run-bqsr 1 --outputdir /data/out"),
+        ("gatk", "java -jar /opt/gatk.jar ApplyBQSR -I in.bam -O out.bam"),
+        ("picard-like", "tool INPUT=in.bam BQSR=recal.table"),
+    ],
+)
+def test_recalibration_named_only_in_a_command_line_is_seen(
+    tmp_path: Path, fasta: Path, program: tuple[str, str]
 ) -> None:
-    """GATK 3 recalibrated with `PrintReads -BQSR`: the step is in the command line."""
+    """The step named as an option or a program word of a command line, where the
+    program's own name says nothing: GATK 3's `PrintReads -BQSR`, a pipeline's
+    `--run-bqsr`, a wrapper that runs `ApplyBQSR`, a `KEY=value` option."""
     made = Reads()
     for i in range(8):
         made.pair(i)
-    gatk3 = ("GATK PrintReads", "-T PrintReads -BQSR recal.table -I in.bam")
-    with pytest.raises(ReadsRefused, match="recalibrated.*GATK PrintReads"):
-        check_reads(made.write(tmp_path / "gatk3.bam", fasta, programs=[gatk3]))
+    with pytest.raises(ReadsRefused, match=f"recalibrated.*{program[0]}"):
+        check_reads(made.write(tmp_path / "named.bam", fasta, programs=[program]))
 
 
 # --- the run's step -----------------------------------------------------------------------
