@@ -318,6 +318,24 @@ def test_a_whole_t7_file_passes_the_checks(
     check_reads(source, _reference(suffix, fasta))
 
 
+def test_a_file_name_that_begins_with_a_dash_is_read_as_a_file(
+    tmp_path: Path, fasta: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """samtools would read `-ox.bam` as its option `-o` and the file as missing."""
+    source, _ = _good(tmp_path, fasta)
+    monkeypatch.chdir(source.parent)
+    source.rename("-ox.bam")
+    typed = Path("-ox.bam")
+
+    check_reads(typed)
+    out = (tmp_path / "1.fq.gz", tmp_path / "2.fq.gz")
+    to_fastq(typed, None, out, threads=1)
+
+    assert counts(typed, None, threads=1) == fastq_counts(out)
+    assert not Path("x.bam").exists()
+
+
+@pytest.mark.tools
 def test_a_file_that_is_neither_bam_nor_cram_is_refused(tmp_path: Path) -> None:
     text = tmp_path / "reads.bam"
     text.write_text("@HD\tVN:1.6\n")

@@ -11,6 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import duckdb
 import pytest
 from fixtures.genome_mini import bases as genome_bases
 from fixtures.genome_mini import variant as genome_variant
@@ -39,7 +40,7 @@ from test_pipeline_invariants import (
 
 from genokeeper import calls, cli, pipeline
 from genokeeper.calls import NEEDS_READS
-from genokeeper.pipeline import SEX_FROM_CALLS, RunRefused
+from genokeeper.pipeline import SEX_FROM_CALLS, STORE_NAME, RunRefused
 from genokeeper.store.db import connect
 
 pytestmark = pytest.mark.tools
@@ -291,7 +292,7 @@ def test_a_store_holds_runs_of_one_kind(
     with pytest.raises(RunRefused) as refused:
         _run_genome(genome)
     assert str(refused.value) == (
-        "this folder's store holds runs built from a VCF; run the reads from another"
+        "this working folder holds runs built from a VCF; run the reads from another"
         " working folder, which may share the lab"
     )
     assert genome.deepvariant.calls == 0
@@ -306,10 +307,57 @@ def test_a_store_of_runs_from_reads_refuses_a_vcf(
     with pytest.raises(RunRefused) as refused:
         _run_calls(genome, _gvcf(genome, tmp_path / "in"))
     assert str(refused.value) == (
-        "this folder's store holds runs built from reads; run a VCF from another"
+        "this working folder holds runs built from reads; run a VCF from another"
         " working folder, which may share the lab"
     )
     assert not (genome.lab.paths.reports / "work" / "calls").exists()
+
+
+@pytest.mark.parametrize("gone", [STORE_NAME, "snapshots"])
+@pytest.mark.parametrize("first", ["reads", "calls"])
+def test_the_folders_kind_outlives_its_store_and_its_snapshots(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    first: str,
+    gone: str,
+) -> None:
+    """A run's record is kept in the store and in its snapshot. `StoreTooOld` tells the
+    person to move the store aside, which leaves the snapshots `changes` compares; a
+    snapshots folder removed leaves the store, whose runs the next run exports again."""
+    gvcf = _gvcf(genome, tmp_path / "in")
+    runs: dict[str, Callable[[], str]] = {
+        "reads": lambda: _run_genome(genome),
+        "calls": lambda: _run_calls(genome, gvcf),
+    }
+    runs.pop(first)()
+    reports = genome.lab.paths.reports
+    (reports / gone).rename(tmp_path / "aside")
+    before = sorted(p.name for p in reports.iterdir())
+
+    with pytest.raises(RunRefused, match="this working folder holds runs built from"):
+        next(iter(runs.values()))()
+    assert sorted(p.name for p in reports.iterdir()) == before
+
+
+@pytest.mark.parametrize("kind", ["reads", "calls"])
+def test_a_store_file_without_a_table_is_a_new_store(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    kind: str,
+) -> None:
+    """A run killed between creating the store file and its schema leaves this; the
+    next run gives the file its schema and goes on, from reads as from a VCF."""
+    store = genome.lab.paths.reports / STORE_NAME
+    store.parent.mkdir(parents=True, exist_ok=True)
+    duckdb.connect(str(store)).close()
+
+    if kind == "reads":
+        run_id = _run_genome(genome)
+    else:
+        run_id = _run_calls(genome, _gvcf(genome, tmp_path / "in"))
+
+    with connect(store) as con:
+        assert con.execute("SELECT run_id FROM run").fetchall() == [(run_id,)]
 
 
 def test_phase_written_in_the_file_is_not_this_runs(
@@ -505,13 +553,14 @@ def test_with_the_typing_table_what_calls_give_is_typed_and_what_reads_give_is_n
     assert rows["ancestry:admixture"]["kind"] == "finding"
 
 
-def test_a_file_bcftools_cannot_read_through_is_refused_without_its_text(
+def test_a_failed_import_is_refused_without_the_files_text(
     genome: Genome,  # noqa: F811
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The gate reads the first records; a record out of order after them stops the
-    import. bcftools quotes the file in what it says, so only its status is shown."""
+    import. bcftools quotes the file in what it says, so the refusal names the import's
+    own command and its status, and blames neither the file nor the disk alone."""
     monkeypatch.setattr(calls, "SAMPLE", len(genome.deepvariant.records))
     gvcf = _gvcf(genome, tmp_path / "in")
     with gvcf.open("a") as f:
@@ -523,9 +572,12 @@ def test_a_file_bcftools_cannot_read_through_is_refused_without_its_text(
         _run_calls(genome, gvcf)
 
     assert re.fullmatch(
-        re.escape(f"{gvcf}: bcftools could not read it through (exit status ")
-        + r"\d+"
-        + re.escape("); `bcftools view` on the file shows where"),
+        re.escape(f"{gvcf}: could not be imported: bcftools ")
+        + r"(annotate|query|filter|reheader|index|view) failed \(exit status \d+\)"
+        + re.escape(
+            ". The file may be cut short, damaged or out of order past its first"
+            " records, or the working folder's disk full"
+        ),
         str(refused.value),
     )
     assert not genome.store.exists()

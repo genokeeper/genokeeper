@@ -49,7 +49,7 @@ import pysam
 from genokeeper.align import PlatformRefused, head
 from genokeeper.config import QcThresholds
 from genokeeper.qc import judge
-from genokeeper.tools import ToolFailed, require, run_tool
+from genokeeper.tools import ToolFailed, as_argument, require, run_tool
 from genokeeper.variants.key import ucsc_contig
 
 # The one reason of every statement a run built from a VCF cannot make.
@@ -59,11 +59,12 @@ SAMPLE = 100_000
 CALLER = "DeepVariant"
 
 _BLOCK = "<*>"
-# A variant record (a block is the record whose one ALT is `<*>`) under another filter
-# than the three the reader knows, as a bcftools expression.
+# A record under another filter than the three the reader knows, as a bcftools
+# expression. A reference block (the record whose one ALT is `<*>`) is written with no
+# filter, which is not one: a block under any other is such a record too.
 _FILTERED = (
     'FILTER!="PASS" && FILTER!="RefCall" && FILTER!="NoCall"'
-    f' && (N_ALT>1 || ALT!="{_BLOCK}")'
+    f' && (FILTER!="." || N_ALT>1 || ALT!="{_BLOCK}")'
 )
 # Bumped when `import_calls` writes other files from the same input.
 IMPORT_VERSION = "2"
@@ -450,16 +451,14 @@ def _autosome_covered(gvcf: Path, fasta: Path, min_dp: int) -> float:
                 total += int(length)
     query = ["bcftools", "query", "-f", "%CHROM\t%POS\t%END\t[%GT\t%MIN_DP]\n"]
     covered = 0
-    with (
-        tempfile.TemporaryFile("w+") as said,
-        subprocess.Popen(
-            [*query, str(gvcf)],
-            stdout=subprocess.PIPE,
-            stderr=said,
-            stdin=subprocess.DEVNULL,
-            text=True,
-        ) as tool,
-    ):
+    # What bcftools says can quote the file, and nothing shows it: it is kept nowhere.
+    with subprocess.Popen(
+        [*query, str(gvcf)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL,
+        text=True,
+    ) as tool:
         assert tool.stdout is not None
         for line in tool.stdout:
             chrom, start, end, gt, depth = line.rstrip("\n").split("\t")
@@ -469,8 +468,7 @@ def _autosome_covered(gvcf: Path, fasta: Path, min_dp: int) -> float:
                 continue
             covered += int(end) - int(start) + 1
         if tool.wait():
-            said.seek(0)
-            raise ToolFailed(tool.returncode, tool.args, "", said.read())
+            raise ToolFailed(tool.returncode, tool.args)
     return covered / total if total else 0.0
 
 
@@ -503,7 +501,7 @@ def import_calls(
         known = [line.split("\t")[:2] for line in index]
     with tempfile.TemporaryDirectory(prefix=".import-", dir=out) as scratch:
         work = Path(scratch)
-        source = accepted.path
+        source = as_argument(accepted.path)
         to_file = ["--no-version", "--threads", str(threads), "-Oz", "-o"]
         if accepted.contigs == "plain":
             names = work / "contigs.txt"
@@ -512,8 +510,8 @@ def import_calls(
             names.write_text("".join(f"{old}\t{new}\n" for old, new in plain.items()))
             renamed = work / "renamed.g.vcf.gz"
             rename = ["bcftools", "annotate", "--rename-chrs", str(names)]
-            run_tool([*rename, *to_file, str(renamed), str(source)])
-            source = renamed
+            run_tool([*rename, *to_file, str(renamed), source])
+            source = str(renamed)
         # Only the reference's contigs: a file aligned to a reference with decoys or
         # alternate contigs holds records no step can place.
         copied = work / "copied.g.vcf.gz"
@@ -523,8 +521,8 @@ def import_calls(
         kept += ["-e", _FILTERED, "-s", "NoCall", "-S", "."]
         # One character a record: nothing of the person's is read into memory.
         count = ["bcftools", "query", "-T", str(whole), "-i", _FILTERED, "-f", "x\n"]
-        made_no_call = len(run_tool([*count, str(source)]).splitlines())
-        run_tool([*kept, *to_file, str(copied), str(source)])
+        made_no_call = len(run_tool([*count, source]).splitlines())
+        run_tool([*kept, *to_file, str(copied), source])
         sample = work / "sample.txt"
         sample.write_text(f"{name}\n")
         header = ["bcftools", "reheader", "-s", str(sample), "--fai", f"{fasta}.fai"]

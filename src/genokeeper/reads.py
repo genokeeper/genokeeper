@@ -34,7 +34,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from genokeeper.align import PlatformRefused, head, judge_platform
-from genokeeper.tools import ToolFailed, gated, require, run_tool
+from genokeeper.tools import ToolFailed, as_argument, gated, require, run_tool
 
 BAM, CRAM = "BAM", "CRAM"
 # The records `check_reads` looks at: as many reads as the platform gate takes from a FASTQ.
@@ -108,7 +108,7 @@ def _header(path: Path) -> tuple[set[str], dict[str, str | None], str | None]:
     samples: set[str] = set()
     contigs: dict[str, str | None] = {}
     recalibrated: str | None = None
-    listed = run_tool(["samtools", "view", "-H", "--no-PG", str(path)])
+    listed = run_tool(["samtools", "view", "-H", "--no-PG", as_argument(path)])
     for line in listed.splitlines():
         kind, *fields = line.split("\t")
         tags = dict(f.split(":", 1) for f in fields if ":" in f)
@@ -234,7 +234,7 @@ def check_reads(
         )
     require("samtools")
     try:
-        run_tool(["samtools", "quickcheck", str(path)])
+        run_tool(["samtools", "quickcheck", as_argument(path)])
     except ToolFailed as e:
         raise ReadsRefused(
             f"{path}: cut short or damaged ({_last_line(e)}); copy or download it again"
@@ -256,7 +256,7 @@ def check_reads(
                     "dna:qc",
                     ["samtools", "head", "-h", "0", "-n", str(records)]
                     + _reference(fasta)
-                    + [str(path)],
+                    + [as_argument(path)],
                 )
             )
     except ToolFailed as e:
@@ -304,7 +304,7 @@ def counts(path: Path, reference: Path | None, *, threads: int) -> tuple[int, in
             "dna:qc",
             ["samtools", "stats", "-@", str(threads)]
             + _reference(reference)
-            + [str(path)],
+            + [as_argument(path)],
         )
     )
     found: dict[str, int] = {}
@@ -319,7 +319,9 @@ def fastq_counts(pair: tuple[Path, Path]) -> tuple[int, int]:
     """The reads and bases of both files of `pair`, as `seqtk size` counts them, summed."""
     reads = bases = 0
     for fastq in pair:
-        n, b = run_tool(gated("dna:downsample", ["seqtk", "size", str(fastq)])).split()
+        n, b = run_tool(
+            gated("dna:downsample", ["seqtk", "size", as_argument(fastq)])
+        ).split()
         reads, bases = reads + int(n), bases + int(b)
     return reads, bases
 
@@ -348,7 +350,7 @@ def to_fastq(
     tmps = [o.with_name(f".{o.name}.{tag}.gz") for o in out]
     t = str(threads)
     collate = ["samtools", "collate", "-O", "-u", "-@", t, *_reference(reference)]
-    collate += ["-T", f"{scratch}/", str(path)]
+    collate += ["-T", f"{scratch}/", as_argument(path)]
     fastq = ["samtools", "fastq", "-n", "-O", "-F", "0x900", "-0", "/dev/null", "-s"]
     fastq += ["/dev/null", "-@", t, "-1", str(tmps[0]), "-2", str(tmps[1]), "-"]
     script = f"set -o pipefail; {shlex.join(collate)} | {shlex.join(fastq)}"

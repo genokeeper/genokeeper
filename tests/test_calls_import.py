@@ -169,6 +169,31 @@ def test_plain_contig_names_are_read_at_chr_names(tmp_path: Path) -> None:
     assert (called.dosage, called.gq) == ("1", 40)
 
 
+@pytest.mark.parametrize("style", ["chr", "plain"])
+def test_a_file_name_that_begins_with_a_dash_is_read_as_a_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, style: str
+) -> None:
+    """bcftools would read `-oPWNED.g.vcf` as its option `-o` and write that file."""
+    fasta = write_fasta(tmp_path / "ref" / "ref.fa")
+    records, contigs = RECORDS, CONTIGS
+    if style == "plain":
+        records = [r.replace("chr", "", 1) for r in RECORDS]
+        contigs = {name.removeprefix("chr"): n for name, n in CONTIGS.items()}
+    lines = "".join(f"##contig=<ID={c},length={n}>\n" for c, n in contigs.items())
+    monkeypatch.chdir(tmp_path)
+    source = Path("-oPWNED.g.vcf")
+    source.write_text(HEADER + lines + COLUMNS + "\n" + "\n".join(records) + "\n")
+    accepted = check_calls(source, fasta)
+    assert accepted is not None
+    (tmp_path / "out").mkdir()
+
+    imported = import_calls(accepted, fasta, tmp_path / "out", name="sample", min_dp=10)
+
+    assert not Path("PWNED.g.vcf").exists()
+    with pysam.VariantFile(str(imported.gvcf)) as gvcf:
+        assert sum(1 for _ in gvcf) == len(RECORDS)
+
+
 def test_a_header_without_contig_lengths_is_imported(tmp_path: Path) -> None:
     imported = _imported(tmp_path, RECORDS, contigs=None)
     fasta = tmp_path / "ref" / "ref.fa"
@@ -269,13 +294,20 @@ FILTERED = [
         "chr1", 3003, 1, [other_base(ref("chr1", 3003))], gt="1/1", gq=3, ad=[0, 9],
         filt="Foo;LowQual",
     ),
-    block("chr1", 3004, 4000),
+    block("chr1", 3004, 3500),
+    block("chr1", 3501, 4000).replace("\t.\tEND=", "\tLowQual\tEND=", 1),
     block("chrX", 1, 4000),
 ]  # fmt: skip
 CLAIMS = [
     HET,  # at the filtered record
     ("chr1", 1003, ref("chr1", 1003), other_base(ref("chr1", 1003))),  # a base it spans
     DELETION,  # an allele that deletes its position
+    (
+        "chr1",
+        3600,
+        ref("chr1", 3600),
+        other_base(ref("chr1", 3600)),
+    ),  # a filtered block
 ]
 
 
@@ -288,19 +320,20 @@ def test_a_record_its_caller_filtered_is_imported_as_a_no_call(tmp_path: Path) -
     )
     imported = _imported(tmp_path, FILTERED, header=header)
 
-    assert imported.made_no_call == 3
-    # None of the three counts as covered: 99 + 900 + 1998 + 997 block bases of chr1.
-    assert imported.autosome_covered == pytest.approx(3994 / 4000)
+    assert imported.made_no_call == 4
+    # None of the four counts as covered: 99 + 900 + 1998 + 497 block bases of chr1.
+    assert imported.autosome_covered == pytest.approx(3494 / 4000)
     with pysam.VariantFile(str(imported.gvcf)) as gvcf:
         written = {
             r.pos: (list(r.filter.keys()), r.samples[0]["GT"])
             for r in gvcf
-            if r.alts != ("<*>",)
+            if r.alts != ("<*>",) or r.pos == 3501
         }
     assert written == {
         100: (["NoCall"], (None, None)),
         1001: (["NoCall"], (None, None)),
         3003: (["NoCall"], (None, None)),
+        3501: (["NoCall"], (None, None)),
     }
     fasta = tmp_path / "ref" / "ref.fa"
     called = calls_at(

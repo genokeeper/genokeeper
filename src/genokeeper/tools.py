@@ -50,6 +50,15 @@ def require(*tools: str) -> None:
             raise ToolMissing(tool)
 
 
+def as_argument(path: Path) -> str:
+    """`path` as one argument of a tool's command line. A path a person typed can begin
+    with `-`, which a tool reads as an option (`-oX` writes a file X); `./` before it
+    names the same file and is no option. Every path that comes from the command line
+    reaches a tool through here."""
+    text = str(path)
+    return f"./{text}" if text.startswith("-") else text
+
+
 class ToolFailed(subprocess.CalledProcessError):
     """A tool exited non-zero; the message carries what it wrote to stderr."""
 
