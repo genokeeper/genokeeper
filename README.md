@@ -520,7 +520,7 @@ network off: `genokeeper run`, `query`, `show`, `genotype`, `changes` and `dashb
 | `genokeeper refresh` | the same public release hosts | requests for public files |
 | `genokeeper build-fine-panel` | `media.githubusercontent.com` and `raw.githubusercontent.com` (AADR's Human Origins package on the Poseidon mirror) and `hgdownload.soe.ucsc.edu` (the hg19 to hg38 chain) | requests for five public files (the package's `.bed` and `.bim` from the first host, its `.fam` and `.janno` from the second, the chain from UCSC), each checked by its pinned sha256 |
 | `genokeeper build-faf`, which `bootstrap.sh --with-gnomad` runs | `storage.googleapis.com` (gnomAD's public bucket) | requests for the gnomAD v4.1 joint sites files and their size and md5 |
-| `python -m genokeeper.calibrate.hg002 fetch`, which `bootstrap.sh --with-hg002` and `--with-hg004` run | `ftp.sra.ebi.ac.uk` (ENA) and `ftp.cngb.org` (CNGB) | requests for the public reads of the reference samples |
+| `python -m genokeeper.calibrate.hg002 fetch`, which `bootstrap.sh --with-hg002` and `--with-hg004` run | `ftp.sra.ebi.ac.uk` (ENA) for HG002; `ftp.cngb.org` (CNGB) for HG004, which redirects each request to `dbftp.genomics.cn`. The fetch follows a redirect, over HTTPS only, to whichever host the origin names | requests for the public reads of the reference samples |
 | `genokeeper check-updates`, and the daily check if you install it (`genokeeper schedule install`) | the release endpoints of ClinVar, ClinGen, GenCC, ClinPGx, the GWAS Catalog, MedlinePlus, LitVar, CGD, the PGS Catalog, gnomAD and CSpec, and GitHub's release API | version requests, with no sample, run or user identifier |
 | `genokeeper demo` | GitHub: the release of `genokeeper/hg002-demo` the package pins | requests for the demo's manifest (checked against the sha256 the package pins), store and refresh-log record (each against the manifest) |
 | `python -m genokeeper.demo build` (maintainer only) | NCBI's ClinVar archive | requests for ClinVar 20260503, its `.md5` and its `.tbi` |
@@ -530,6 +530,12 @@ network off: `genokeeper run`, `query`, `show`, `genotype`, `changes` and `dashb
 Nothing in the table runs on its own except the daily check, which you install yourself. The
 last two rows are the only ones that send finding data, and only when you ask a question or run
 `explain`.
+
+Every row that downloads follows redirects, so a host named above can pass a request on to
+another host of its choosing: the bootstrap's curl runs with `-L`, the reference samples'
+fetch with `-L` held to HTTPS, and the other commands fetch with Python's `urlopen`, which
+follows them. The one redirect known today is CNGB's, in its row. Each request is still only
+a request for a public file.
 
 **Without a language model.** Nothing needs one.
 - The dashboard shows every finding with its sources, and leaves the explanation empty until
