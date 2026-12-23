@@ -181,6 +181,7 @@ def test_the_append_check_opens_its_files_again_for_every_append(
     """The fault follows a file's last close: on one Mac that has it, a file held open while
     it was appended to came out whole, and one opened again for each line did not (BR-055)."""
     commands = _append_docker(monkeypatch, lose=0)
+    monkeypatch.setattr(containers, "LINUX", False)
     containers.check_appends(tmp_path)
     ((*_, script),) = commands
     assert script.endswith(">> /check/$f || exit 1; done; done")
