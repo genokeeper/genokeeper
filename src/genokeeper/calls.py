@@ -64,15 +64,17 @@ _FILTERED = (
 # Bumped when `import_calls` writes other files from the same input.
 IMPORT_VERSION = "1"
 # The least share of the autosomes a whole genome's calls cover at 10 reads or more.
-# Measured on public GIAB gVCFs of Google's DeepVariant case studies: a DNBSEQ-T7 whole
+# Measured on public GIAB gVCFs of Google's DeepVariant case studies: a DNBSEQ-T7+ whole
 # genome (HG002, DeepVariant 1.10.0, 40x) covers 0.945, an exome (HG003) 0.013 and
 # RNA-seq (HG005) 0.007.
 MIN_AUTOSOME_COVERED = 0.8
 # The share of allele-balanced SNVs on the mappable non-PAR chrX (`sex.x_het_share`) that
-# tells one X from two in a file of calls. On the same case studies' VCFs four male files
-# (HG002, HG003; DeepVariant 1.4.0 and 1.10.0, DeepTrio 1.4.0) give 0.288 to 0.315 and the
-# one female file (HG004, DeepTrio 1.4.0) 0.647; a share between the bounds decides
-# nothing. A male's share is not near zero because these callers call his chrX as diploid.
+# tells one X from two in a file of calls. On chrX of the same case studies' VCFs, six
+# male files of two men (HG002, HG003; Illumina and PacBio; DeepVariant and DeepTrio
+# 1.4.0 and 1.10.0) give 0.052 to 0.315, and five female files of one woman (HG004;
+# Illumina and PacBio; DeepTrio 1.4.0 to 1.10.0) give 0.591 to 0.647; a share between
+# the bounds decides nothing. A short-read male's share is not near zero because these
+# callers call his chrX as diploid.
 X_SHARE_MALE_MAX = 0.42
 X_SHARE_FEMALE_MIN = 0.54
 _AUTOSOMES = frozenset(f"chr{n}" for n in range(1, 23))
