@@ -61,7 +61,7 @@ rm -rf "${GENOKEEPER_HOME:-$HOME/genome-lab}" # removes the lab
 Then delete the checkout. It holds your FASTQ in `data/raw/` and your results in `reports/`, so
 move out what you want to keep first. Remove the `GENOKEEPER_HOME` line from your shell profile
 if you added one. The Homebrew formulas the bootstrap installed (bcftools, samtools, htslib,
-bwa, mosdepth, openjdk, openjdk@21) and the ones you installed (uv, seqtk, terminal-notifier)
+seqtk, bwa, mosdepth, openjdk, openjdk@21) and the ones you installed (uv, terminal-notifier)
 can go with `brew uninstall` if nothing else needs them. On Linux the tools go with the lab:
 remove the line that put its `tools/bin` on PATH.
 
@@ -76,9 +76,10 @@ batches to lower this is tracked in [#50](https://github.com/genokeeper/genokeep
 
 **"Docker damages files its containers append to"** (Mac only). Before its first container that
 writes, a run appends to test files in a shared folder and reads them back; the bytes differed.
-Docker Desktop 4.102.0 with the docker-vmm engine does this, and a result made on it could be wrong
-with no error. Try another engine in Settings, General, Virtual Machine Options, or another Docker
-Desktop version, then rerun: the check decides. No cure is confirmed yet
+Docker Desktop 4.102.0 with the Docker VMM engine does this, and a result made on it could be wrong
+with no error. In Docker Desktop's Settings, General, Virtual Machine Options, change it to Apple
+Virtualization framework and rerun. That cured it on the Mac where it was found, and for the
+[report to Docker](https://github.com/docker/desktop-feedback/issues/839)
 ([BR-055](bugs/BR-055.md)). A step made before this check, while such a Docker ran, may hold damaged
 files and is not detected.
 

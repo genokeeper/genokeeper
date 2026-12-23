@@ -16,8 +16,8 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - `genokeeper run` given a BAM, a CRAM or a VCF as FASTQ, as either file of the pair, says in
   one line which format it is instead of ending in a traceback, and a gzip file cut short or
   corrupted is refused as damaged.
-- `genokeeper build-fine-panel` builds the reference for fine-scale genetic similarity (first
-  step; no statement uses it yet): it downloads AADR's Human Origins modern samples (v62, CC0,
+- `genokeeper build-fine-panel` builds the reference for fine-scale genetic similarity: it
+  downloads AADR's Human Origins modern samples (v62, CC0,
   653 MB, each file pinned by sha256) and the UCSC hg19 to hg38 chain, lifts the sites to
   GRCh38 with pyliftover, drops palindromic sites and sites the FASTA does not support, and
   writes a pruned PLINK reference under `ancestry-fine/` in the lab with a manifest of what
@@ -25,10 +25,15 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   out, and the build fails if one remains.
 - A new statement, `ancestry:closest`, names the reference groups nearest to your genome in the
   fine-scale reference (AADR Human Origins), as genetic similarity to reference samples. A
-  group is called clearly closest only by a margin measured on held-out reference individuals
-  (`genokeeper calibrate --only ancestry_fine`); a group with too few samples is not named
-  unless a leave-one-out check passed; without the reference, the table, or enough genotyped
-  sites the statement is unassessed with the reason. The dashboard and the `genome-ask` skill
+  group is called clearly closest only by a margin measured on every held-out reference
+  individual, whatever its group, and judged on folds that did not choose it
+  (`genokeeper calibrate --only ancestry_fine`); when the nearest centre belongs to a group with
+  too few samples to name, the statement says so instead of ranking; a group with too few samples
+  is not named unless a leave-one-out check passed; without the reference, the table, or enough
+  genotyped sites the statement is unassessed with the reason. `ancestry_fine` is optional: a lab
+  without the reference keeps the same default `genokeeper calibrate` and refresh plan as
+  before. Every ancestry finding now ends with the sentence that it describes similarity to
+  reference samples only. The dashboard and the `genome-ask` skill
   show it.
 - The platform gate's refusals say what the reads are: Illumina read names (a UMI field
   included), names in neither DNBSEQ's shape nor Illumina's, or a file that mixes kinds. An
@@ -43,6 +48,8 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - On a Mac, `genokeeper` refuses to start its containers when Docker damages files they append
   to in a shared folder. Docker Desktop 4.102.0 with the docker-vmm engine did, with no error, so
   a result could be wrong without a sign (BR-055).
+- The bootstrap installs seqtk on a Mac too, and `--check` lists it when it is missing: a run from a
+  BAM or CRAM needs it.
 
 ## [0.3.1] — 2026-12-17
 

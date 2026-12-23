@@ -78,22 +78,22 @@ def closest_claim(
         )
     groups: Mapping[str, Mapping[str, float]] = result["groups"]
     named_small = table.named_small()
-    ranked = sorted(
-        (
-            (float(d), g)
-            for g, d in result["distances"].items()
-            if groups[g]["n"] >= MIN_GROUP or g in named_small
-        ),
-    )
-    if not ranked:
-        return None, [], "not assessed: no reference group can be named"
+
+    def nameable(g: str) -> bool:
+        return groups[g]["n"] >= MIN_GROUP or g in named_small
+
+    # Every group with a centre competes, nameable or not: the table measured it so.
+    ranked = sorted((float(d), g) for g, d in result["distances"].items())
     spread = float(result["repeat_spread"])
     first_d, first = ranked[0]
     reasons = [CLOSEST]
     far = first_d / groups[first]["spread"] > table.outlier_scaled
+    unnamed = not nameable(first)
     clear = (
         not far
+        and not unnamed
         and table.clear_factor is not None
+        and first not in table.gated
         and len(ranked) > 1
         and ranked[1][0] - first_d > table.clear_factor * spread
     )
@@ -104,8 +104,10 @@ def closest_claim(
             "distance": round(d, 5),
             "spread": round(groups[g]["spread"], 5),
         }
-        for d, g in ranked[:NEAREST]
+        for d, g in [r for r in ranked if nameable(r[1])][:NEAREST]
     ]
+    if not nearest:
+        return None, [], "not assessed: no reference group can be named"
     if far:
         reasons.append(
             "no reference group is close: the distance to the nearest is beyond what 99%"
@@ -117,13 +119,23 @@ def closest_claim(
             f"clearly closest: the gap to the second group is more than"
             f" {table.clear_factor:g} times how far a repeat of the measurement moves it"
         )
+    elif unnamed:
+        reasons.append(
+            "a reference group with too few samples to name is as close or closer than"
+            " the groups listed: they are listed, not ranked"
+        )
+    elif first in table.gated:
+        reasons.append(
+            f"not clearly closest: on held-out reference individuals, claims of {first} as"
+            " clearly closest were often wrong; the nearest groups are listed, not ranked"
+        )
     else:
         reasons.append("not clearly closest: the nearest groups are listed, not ranked")
     held = table.accuracy.get(first)
     if not far and held:
         reasons.append(
-            f"held out, the reference ranked {first} first for {held[0]} of its"
-            f" {held[1]} individuals"
+            f"held out, {held[0]} of the {held[1]} reference individuals of {first} had"
+            " it as their nearest group"
         )
     for entry in nearest:
         if (
@@ -142,11 +154,12 @@ def closest_claim(
         "closest": nearest,
         "clearly_closest": clear,
         "no_close_group": far,
+        "nearer_unnamed_group": unnamed and not far,
         "repeat_spread": round(spread, 5),
         "genotyped": round(genotyped, 4),
         "reference_sites": int(result["sites"]),
     }
-    return fields, [*reasons, ANCESTRY_NOTE], None
+    return fields, reasons, None
 
 
 FINE_ADMIXTURE = (
@@ -286,7 +299,10 @@ class AncestrySource:
         """The three statements."""
         rows: list[Row] = []
         for name, (fields, reasons) in self._results().items():
-            kind, reason = Kind.FINDING, "; ".join([*reasons, INFORMATION_NOTE])
+            kind, reason = (
+                Kind.FINDING,
+                "; ".join([*reasons, INFORMATION_NOTE, ANCESTRY_NOTE]),
+            )
             if name == "closest" and self._closest()[2] is not None:
                 kind, reason = Kind.UNASSESSED, str(self._closest()[2])
             elif name == "fine-admixture" and self._fine()[2] is not None:

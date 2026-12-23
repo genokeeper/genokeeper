@@ -46,6 +46,10 @@ class Table:
     needs: tuple[str, ...]
     versions: Callable[[Path], dict[str, str]]
     build: Callable[[Path, int], None]
+    # False for a table whose optional input the lab lacks: it is then left out of the
+    # default `calibrate`, of `stale_tables` and of the counts, so an optional table never
+    # changes what the command does on a lab that did not ask for it. `--only` still runs it.
+    wanted: Callable[[Path], bool] = lambda lab: True
 
 
 @dataclass(frozen=True)
@@ -63,7 +67,11 @@ class Stale:
     reason: str
 
 
-def _row(name: str, needs: tuple[str, ...] = ()) -> Table:
+def _row(
+    name: str,
+    needs: tuple[str, ...] = (),
+    wanted: Callable[[Path], bool] = lambda lab: True,
+) -> Table:
     def versions(lab: Path) -> dict[str, str]:
         from genokeeper.calibrate.build import ROWS  # build imports the pipeline
 
@@ -74,7 +82,13 @@ def _row(name: str, needs: tuple[str, ...] = ()) -> Table:
 
         ROWS[name][1](lab, threads)
 
-    return Table(name, needs, versions, build)
+    return Table(name, needs, versions, build, wanted)
+
+
+def _has_fine_reference(lab: Path) -> bool:
+    from genokeeper.ancestry.build_fine import has_reference
+
+    return has_reference(lab)
 
 
 TABLES: dict[str, Table] = {
@@ -89,7 +103,7 @@ TABLES: dict[str, Table] = {
         _row("paralogs"),
         _row("foundation"),
         _row("slice3f"),
-        _row("ancestry_fine"),
+        _row("ancestry_fine", wanted=_has_fine_reference),
     )
 }
 
@@ -181,10 +195,20 @@ def _ordered(names: set[str]) -> list[str]:
     return ordered
 
 
+def wanted_tables(lab: Path) -> list[str]:
+    """The tables this lab asks for: every one but an optional table whose input is absent."""
+    return [name for name, table in TABLES.items() if table.wanted(lab)]
+
+
 def stale_tables(lab: Path) -> list[str]:
-    """The stale tables' names, every table before those that need it."""
+    """The stale tables' names among `wanted_tables`, every table before those that need
+    it."""
     return _ordered(
-        {name for name in TABLES if isinstance(open_table(lab, name), Stale)}
+        {
+            name
+            for name in wanted_tables(lab)
+            if isinstance(open_table(lab, name), Stale)
+        }
     )
 
 
@@ -215,6 +239,12 @@ def calibrate(lab: Path, *, only: str | None, report: bool, threads: int) -> int
     from genokeeper.pipeline import RunRefused  # the pipeline imports this module
 
     stale = stale_tables(lab)
+    if (
+        only in TABLES
+        and only not in stale
+        and isinstance(open_table(lab, only), Stale)
+    ):
+        stale = [*stale, only]  # an optional table asked for by name
     if only is not None:
         if only not in TABLES:
             print(
@@ -232,7 +262,7 @@ def calibrate(lab: Path, *, only: str | None, report: bool, threads: int) -> int
             return 2
         names = [only]
     else:
-        names = list(_ordered(set(TABLES)))
+        names = list(_ordered(set(wanted_tables(lab))))
     skipped: set[str] = set()
     code = 0
     for name in names:

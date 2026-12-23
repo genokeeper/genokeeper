@@ -78,6 +78,8 @@ def accuracy_by_label(
     (own group, group ranked first)."""
     found: dict[str, list[int]] = {}
     for own, first in pairs:
+        if own not in label_of:
+            continue
         row = found.setdefault(label_of[own], [0, 0])
         row[0] += label_of.get(first, first) == label_of[own]
         row[1] += 1

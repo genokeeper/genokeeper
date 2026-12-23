@@ -262,27 +262,44 @@ def test_a_rebuilt_clingen_file_is_filed_only_when_its_curations_change(
         assert _folders(folder) == ["20261018", "20261027"]
 
 
+# The Mac's tools of the first step and the formula each comes from. `run --reads` and the
+# calibration need seqtk.
+BREW_TOOLS = {
+    "bcftools": "bcftools",
+    "samtools": "samtools",
+    "bgzip": "htslib",
+    "tabix": "htslib",
+    "seqtk": "seqtk",
+}
+
+
 def test_brew_installs_without_analytics(lab: dict[str, str], tmp_path: Path) -> None:
     stubs = tmp_path / "brew-bin"
     _executable(
         stubs / "brew",
         '#!/bin/sh\necho "${HOMEBREW_NO_ANALYTICS:-unset} $*" >> "$BREW_LOG"\n',
     )
-    # No bcftools, samtools or htslib on this PATH: brew is asked for them. The system
+    # No bcftools, samtools, htslib or seqtk on this PATH: brew is asked for them. The system
     # directories are linked in without those tools, which a CI runner may have installed.
     system = tmp_path / "system-bin"
     system.mkdir()
     for directory in (Path("/usr/bin"), Path("/bin")):
         for tool in directory.iterdir():
             link = system / tool.name
-            if tool.name not in {"bcftools", "samtools", "bgzip", "tabix"} and not (
+            if tool.name not in {*BREW_TOOLS} and not (
                 link.exists() or link.is_symlink()
             ):
                 link.symlink_to(tool)
     env = {**lab, "PATH": f"{stubs}:{system}", "BREW_LOG": str(tmp_path / "b.log")}
+    listed = _run(env, "check=1; step_brew_tools")
+    assert listed.stdout.splitlines() == [
+        f"missing: tool {tool} (brew install {formula})"
+        for tool, formula in BREW_TOOLS.items()
+    ]
+    assert not Path(env["BREW_LOG"]).exists()  # --check installs nothing
     _run(env, "step_tools")
     assert Path(env["BREW_LOG"]).read_text().splitlines() == [
-        "1 install bcftools samtools htslib"
+        "1 install bcftools samtools htslib seqtk"
     ]
 
 

@@ -6,6 +6,7 @@ table is built by `genokeeper calibrate --only ancestry_fine`."""
 import gzip
 import json
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -16,11 +17,12 @@ from genokeeper.calibrate.ancestry_fine import (
     SMALL_GROUPS,
     AncestryFineTable,
     Outcome,
+    Rule,
+    judge,
     p99,
     summarise,
 )
 from genokeeper.sources.ancestry import (
-    ANCESTRY_NOTE,
     TOO_FEW,
     AncestrySource,
     closest_claim,
@@ -110,36 +112,102 @@ def test_p99_is_nearest_rank() -> None:
     assert p99([5.0]) == 5.0
 
 
-def _outcomes(right: int, wrong: int, gap: float) -> list[Outcome]:
-    return [Outcome("A", "A", gap, 1.0, 1.0)] * right + [
-        Outcome("A", "B", gap, 1.0, 5.0)
-    ] * wrong
+def _o(
+    group: str = "A",
+    first: str = "A",
+    *,
+    gap: float = 9.0,
+    fold: int = 0,
+    nameable: bool = True,
+    own: float | None = 1.0,
+    first_scaled: float = 1.0,
+) -> Outcome:
+    return Outcome(group, fold, first, nameable, gap, 1.0, first_scaled, own)
 
 
-def test_summarise_keeps_the_smallest_factor_with_few_wrong_claims() -> None:
-    # 40 held-out people: gap 3 is above factor 2 only; 2 of 40 wrong is 5%, allowed.
-    table = summarise(_outcomes(38, 2, 3.0), {}, sites=100)
-    assert table.clear["2.0"] == [40, 2]
+def _people(
+    right: int, wrong: int, gap: float, *, other: bool = False
+) -> list[Outcome]:
+    """Held-out people of group A, `right` of them with A nearest and `wrong` with B; folds
+    cycle so each of the five holds some. `other`: their group is not nameable."""
+    group = "Z" if other else "A"
+    made = [_o(group, "A", gap=gap) for _ in range(right)] + [
+        _o(group, f"B{k}", gap=gap, own=5.0)
+        for k in range(wrong)  # a different group each
+    ]
+    return [replace(o, fold=k % 5) for k, o in enumerate(made)]
+
+
+def _summary(
+    outcomes: list[Outcome], small: dict[str, tuple[int, int, int]] | None = None
+) -> AncestryFineTable:
+    return summarise(outcomes, small or {}, sites=100, nameable={"A", "B"})
+
+
+def test_select_keeps_the_smallest_factor_with_few_wrong_claims() -> None:
+    # 100 held-out people, gap 3: above factor 2 only; 3 of 100 wrong is under the 4% mark.
+    table = _summary(_people(97, 3, 3.0))
+    assert table.clear["2.0"] == [100, 3]
     assert table.clear["3.0"] == [0, 0]
     assert table.clear_factor == 2.0
-    assert table.accuracy == {"A": [38, 40]}
+    assert table.accuracy == {"A": [97, 100]}
     assert table.outlier_scaled == 5.0
 
 
-def test_summarise_names_no_factor_when_claims_are_wrong_or_too_few() -> None:
-    assert summarise(_outcomes(30, 10, 9.0), {}, sites=1).clear_factor is None
-    assert summarise(_outcomes(10, 0, 9.0), {}, sites=1).clear_factor is None
+def test_a_claim_of_a_person_from_an_unnameable_group_counts_as_wrong() -> None:
+    # 60 people of a group that cannot be named read A with a wide gap: every claim is wrong.
+    assert _summary(_people(60, 0, 9.0, other=True)).clear_factor is None
+    table = _summary(_people(97, 3, 3.0) + _people(20, 0, 3.0, other=True))
+    assert table.clear_factor is None  # A's claims are now wrong 20 times in 117
+
+
+def test_no_factor_when_claims_are_wrong_or_too_few() -> None:
+    assert _summary(_people(30, 10, 9.0)).clear_factor is None
+    assert _summary(_people(10, 0, 9.0)).clear_factor is None
+
+
+def test_a_factor_that_fails_out_of_fold_is_not_kept() -> None:
+    # Fold 0's people are wrong whenever fold 0 is judged by a rule from the others.
+    ok = [replace(o, fold=1 + k % 4) for k, o in enumerate(_people(120, 0, 3.0))]
+    bad = [_o("A", "B", gap=3.0, fold=0, own=2.0) for _ in range(12)]
+    table = _summary(ok + bad)
+    assert table.nested == [132, 12]
+    assert table.clear_factor is None  # 9% wrong out of fold
+
+
+def test_a_group_whose_own_claims_are_wrong_is_never_called_clear() -> None:
+    right_a = [_o("A", "A") for _ in range(60)]
+    right_b = [_o("B", "B") for _ in range(40)]
+    strangers = [_o("Z", "B", own=None) for _ in range(14)]  # B claims about a stranger
+    people = [
+        replace(o, fold=k % 5) for k, o in enumerate(right_a + right_b + strangers)
+    ]
+    table = _summary(people)
+    assert table.gated == ["B"]
+    assert table.clear_factor == 2.0
+    assert table.clear["2.0"] == [60, 0]
+    assert table.nested == [60, 0]
+
+
+def test_judge_tells_each_kind_of_person() -> None:
+    rule = Rule(4.0, 3.0, ("G",), {})
+    assert judge(_o(first_scaled=4.0), rule) == "far"
+    assert judge(_o(nameable=False), rule) == "unnamed"
+    assert judge(_o("G", "G", gap=9.0), rule) == "listed"  # G is gated
+    assert judge(_o("A", "A", gap=9.0), rule) == "clear"
+    assert judge(_o(gap=0.5), rule) == "listed"
+    assert judge(_o(gap=9.0), replace(rule, factor=None)) == "listed"
 
 
 def test_small_group_is_named_after_at_most_one_miss() -> None:
     small = {"S": (7, 6, 7), "T": (7, 5, 7), "U": (7, 7, 6)}
-    table = summarise(_outcomes(30, 0, 9.0), small, sites=1)
+    table = _summary(_people(97, 3, 3.0), small)
     assert table.named_small() == {"S"}  # T misses twice; U left one out of the test
     assert SMALL_GROUPS == ("Jew_Ashkenazi.HO",)
 
 
 def test_table_round_trips_through_json() -> None:
-    table = summarise(_outcomes(38, 2, 3.0), {"S": (7, 6, 7)}, sites=100)
+    table = _summary(_people(97, 3, 3.0), {"S": (7, 6, 7)})
     assert AncestryFineTable.from_json(table.to_json()) == table
     bad = json.loads(table.to_json()) | {"format": 99}
     with pytest.raises(ValueError, match="format"):
@@ -178,8 +246,7 @@ def test_a_gap_above_the_measured_factor_is_clearly_closest() -> None:
     assert why is None and fields is not None
     assert fields["clearly_closest"] is True and fields["no_close_group"] is False
     assert [g["group"] for g in fields["closest"]] == ["A", "B", "C"]  # type: ignore[index]
-    assert any("held out" in r and "8 of its 10" in r for r in reasons)
-    assert reasons[-1] == ANCESTRY_NOTE
+    assert any("held out, 8 of the 10" in r for r in reasons)
 
 
 def test_a_small_gap_lists_groups_without_calling_one_clear() -> None:
@@ -226,6 +293,42 @@ def test_a_small_group_is_never_named_unless_the_table_names_it() -> None:
     assert any("6 of 7 held-out" in r and "not confirmed" in r for r in reasons)
     assert TOO_FEW not in reasons
     assert 7 < MIN_GROUP
+
+
+def test_a_nearer_centre_that_cannot_be_named_stops_a_clear_claim() -> None:
+    result = _result(
+        distances={"S": 0.05, "A": 0.5, "B": 0.9},
+        groups={
+            "S": {"n": 7, "spread": 0.2},
+            "A": {"n": 30, "spread": 0.2},
+            "B": {"n": 40, "spread": 0.2},
+        },
+    )
+    fields, reasons, _ = closest_claim(result, _table())
+    assert fields is not None
+    assert fields["clearly_closest"] is False and fields["nearer_unnamed_group"] is True
+    assert [g["group"] for g in fields["closest"]] == ["A", "B"]  # type: ignore[index]
+    assert any("too few samples to name is as close or closer" in r for r in reasons)
+
+
+def test_a_gated_group_is_listed_not_called_clear() -> None:
+    fields, reasons, _ = closest_claim(_result(), _table(gated=["A"]))
+    assert fields is not None and fields["clearly_closest"] is False
+    assert any("often wrong" in r for r in reasons)
+
+
+def test_the_gap_is_to_the_second_centre_of_any_group() -> None:
+    # B is nameable and far; an unnameable S sits just behind A: the gap is to S.
+    result = _result(
+        distances={"A": 0.1, "S": 0.12, "B": 0.9},
+        groups={
+            "A": {"n": 30, "spread": 0.2},
+            "S": {"n": 7, "spread": 0.2},
+            "B": {"n": 40, "spread": 0.2},
+        },
+    )
+    fields, _, _ = closest_claim(result, _table())
+    assert fields is not None and fields["clearly_closest"] is False
 
 
 def test_the_source_is_unassessed_without_a_table_or_a_result(tmp_path: Path) -> None:

@@ -622,6 +622,9 @@ Each finding has these keys:
   - `clearly_closest`: true only when the gap to the second group exceeds a factor the
     calibration measured times the repeat spread, with at most a few wrong claims among
     held-out reference individuals; false means the listed groups are not ranked;
+  - `nearer_unnamed_group`: true when a reference group too small to name has a centre as
+    near as, or nearer than, the listed groups: say so, and never call the first listed
+    group clearly closest;
   - `no_close_group`: true when the nearest group is farther than 99% of held-out
     reference individuals are from their own;
   - `repeat_spread`: how far the first group's distance moves between repeated

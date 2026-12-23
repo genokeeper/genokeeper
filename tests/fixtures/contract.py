@@ -130,6 +130,7 @@ SLICE3F_FINDING_CONTRACT = {
     *("claim.proportions", "claim.neanderthal_bp", "claim.denisovan_bp"),
     *("claim.share", "claim.genome_bp"),
     *("claim.closest", "claim.clearly_closest", "claim.no_close_group"),
+    "claim.nearer_unnamed_group",
     *("claim.repeat_spread", "claim.genotyped", "claim.reference_sites"),
     *(f"claim.closest.{key}" for key in ("group", "n", "distance", "spread")),
     *("claim.groups", "claim.mixed", "claim.not_distinguished"),

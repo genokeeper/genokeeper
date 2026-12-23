@@ -35,7 +35,7 @@ def test_plan_without_measurements_says_so(
     lines = refresh_plan.plan(_paths(tmp_path))
     assert "  a refresh with a run: not measured yet" in lines
     assert "  a run that rebuilds no step: not measured yet" in lines
-    assert "  calibration tables current: 0 of 10" in lines
+    assert "  calibration tables current: 0 of 9" in lines
     assert "  bootstrap: 1 items missing (`bash scripts/bootstrap.sh --check`)" in lines
 
 

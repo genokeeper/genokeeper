@@ -251,8 +251,10 @@ pipeline's) in dependency order, each swapped in whole, and says "current" for t
 table whose inputs are missing is skipped with one line naming them and the command that
 supplies them (exit 2). `--only NAME` builds that table alone (`small_variants`,
 `hg002_cells`, `stage3`, `deletions`, `cnv`, `insertions`, `paralogs`, `foundation`,
-`slice3f`) and
-refuses while one it needs is stale. The `small_variants` table downsamples HG003's FASTQ by bases to your run's (the total
+`slice3f`, `ancestry_fine`) and refuses while one it needs is stale. `ancestry_fine` is optional:
+a lab without the reference of `genokeeper build-fine-panel` leaves it out of the default
+command, of "tables current" counts and of the refresh plan, and only `--only ancestry_fine`
+asks for it (and refuses, naming that command). The `small_variants` table downsamples HG003's FASTQ by bases to your run's (the total
 a `genokeeper run` recorded in its QC; it refuses before one has) into
 `calibration/hg003/downsampled/`, runs it through the run's
 own align, QC gate, sex (refusing unless male) and call steps, scores its gVCF against GIAB's truth with rtg, and writes the
@@ -605,9 +607,13 @@ under `reports/work/reads/`, and the run goes on from the platform gate as it do
   FASTQ, or a file that kept `OQ`, is what the run takes then. Recalibration is detected from
   the header's program records (`@PG`) alone: a program named for the step (`ApplyBQSR`,
   `BaseRecalibrator`, anything with `bqsr` in its name), or a command line that names it as an
-  option or a word (`-BQSR`, `--run-bqsr`, `BQSR=…`, `ApplyBQSR`). Paths and file names in a
-  command line are not read, and an option that turns the step off is taken as naming it. No
-  header of BGI's own pipeline was at hand to check these spellings against (BR-066). A run
+  option or a word (`-BQSR`, `--run-bqsr`, `BQSR=…`, `ApplyBQSR`). Of a `KEY=value` token
+  only the key is read. Any other token with a slash or a dot in it is not read unless it
+  starts with a dash; an option's value made of letters alone is read (`-T nobqsr` counts),
+  and an option that turns the step off is taken as naming it,
+  so a file can be refused although its qualities are the sequencer's. The run's FASTQ is the
+  way past a wrong refusal. No header of a sequencing provider's own pipeline was at hand to
+  check these spellings against (BR-066), and the rule is due a redesign (BR-069). A run
   without samtools or seqtk on the PATH is refused here too.
 - **Refused after the conversion:** a pair whose reads and bases are not the file's (`samtools
   stats` against `seqtk size`). That is how a read without its mate, or a single-end read, past
@@ -630,7 +636,7 @@ run's; a whole genome has not been run from a BAM or CRAM yet.
 ## The fine-scale reference
 
 `genokeeper build-fine-panel` builds the reference that the fine-scale similarity statements
-read (the statements themselves come in later changes). Nothing sample-level ships with
+read (`ancestry:closest`, below). Nothing sample-level ships with
 genokeeper: the command downloads AADR's Human Origins modern samples (v62, CC0 1.0, the
 Poseidon mirror's package, 653 MB once) and UCSC's hg19 to hg38 chain into `<lab>/ancestry-fine/source/`, each file
 pinned by sha256 (a mismatch refuses), and writes `pruned.{bed,bim,fam}` and `manifest.json`
@@ -688,46 +694,61 @@ nothing about religion, identity or nationality, and it does not change any heal
 
 How far a repeat of the measurement moves the answer is measured on the person: the genotypes
 are projected ten more times on a random half of the 1 Mb blocks of sites, and the standard
-deviation of the first group's distance is the *repeat spread*. A group is "clearly closest"
-only when the gap to the second exceeds the table's factor times that spread; with no factor
-measured nothing is called clear. A person whose nearest centre is farther than 99% of held-out
-reference individuals are from their own gets "no reference group is close". With fewer than
-75% of the reference's sites genotyped in the calls the statement is unassessed (that
+deviation of the first group's distance is the *repeat spread*. Every group with a centre
+competes, whether or not it has enough individuals to be named. A group is "clearly closest"
+only when its centre is the nearest of all, it can be named, its own claims were not too often
+wrong in the table, and the gap to the second centre of any group exceeds the table's factor
+times that spread; with no factor measured nothing is called clear. When the nearest centre
+belongs to a group with too few samples to name, the statement lists the nearest groups that can
+be named and says that such a group is as close or closer ("a reference group with too few
+samples to name is as close or closer"). A person whose nearest centre is farther than 99% of
+held-out reference individuals are from their own gets "no reference group is close". With fewer
+than 75% of the reference's sites genotyped in the calls the statement is unassessed (that
 threshold is a design value, not measured). A group with fewer than 20 reference individuals is
 never named unless the table names it; the statement says that a group with too few samples may
-also be close and the panel cannot tell.
+also be close and the panel cannot tell. Every ancestry finding's stored reason ends with the
+sentence above.
 
 The table `ancestry_fine` (`genokeeper calibrate --only ancestry_fine`, which needs the
 reference of `genokeeper build-fine-panel`) holds what the statement reads. It is measured by
 five-fold cross-validation over the reference (seed fixed): for each fold the PCA is rebuilt
-without the fold, the held-out individuals of groups with 20 or more are projected, and the
-group nearest to each is compared with its own. Measured on 2026-12-23 on the pinned package,
-after Docker Desktop's engine switch (the append fault no longer reproduces), twice, with an
-identical `table.json`:
+without the fold and **every** held-out individual, whatever its group, is projected and ranked
+against every centre. A "clearly closest" claim is wrong when the individual's group is another
+one. Measured on 2026-12-23 on the pinned package, after Docker Desktop's engine switch (the
+append fault no longer reproduces), twice, with an identical `table.json`:
 
-- the nearest group is the individual's own for 1,434 of 1,706 held-out individuals (84%) in 48
-  groups. Per group this runs from 3 of 20 (Balochi) to all (14 groups); 30 of the 48 groups reach 90%, and
-  each statement shows its first group's held-out count;
-- "clearly closest": factor 4 of the repeat spread, chosen as the smallest of 2, 3, 4, 6 and 8
-  that leaves at most 5% wrong among at least 30 claims: 874 claims, 38 wrong (4.3%); factor 3
-  gave 1,043 claims and 58 wrong (5.6%);
-- no reference group is close: beyond 2.39 spreads from the centre of the person's own group,
-  the 99th percentile of the held-out individuals;
+- 1,713 held-out individuals belong to the 49 groups that can be named (48 with 20 or more
+  individuals and the Ashkenazi group); the nearest centre of all is their own group's for 919
+  (54%); 11 groups reach 90% and 6 reach all. The rest have a neighbouring centre nearer, often
+  one of a group with too few individuals to name (Yoruba.HO is 0 of 21, with YRI.HO beside it;
+  Dong.HO 0 of 20; Qiang.HO 0 of 20); each statement shows its first group's held-out count;
+- "clearly closest": the factor is chosen as the smallest of 2, 3, 4, 6 and 8 whose claims,
+  over all 4,024 held-out individuals and after leaving out groups whose own claims are wrong
+  more than 5% of the time, are wrong at most 4% of the time over at least 30 claims. Claims
+  [claims, wrong] by factor: 2: [218, 11], 3: [270, 20], 4: [232, 13], 6: [172, 11],
+  8: [119, 3]; factor 8 is kept and no group is left out. Judging each fold by the factor chosen
+  on the other four folds gives 119 claims, 3 wrong (2.5%), under the 5% the claim promises;
+- what each kind of person is told: of the 1,713 individuals of nameable groups, 116 are
+  "clearly closest" (none wrong), 925 get the nearest groups unranked, 640 get "a group with too
+  few samples to name is as close or closer" and 32 "no reference group is close"; of the 2,311
+  individuals of the other 307 groups, 3 are "clearly closest" (all three wrong), 216 get the
+  unranked list, 2,024 the too-few-samples note and 68 "no reference group is close". The claim
+  is therefore rare and rarely wrong; most people get a list, not a ranking;
+- no reference group is close: beyond 3.07 spreads from the centre of the individual's own group,
+  the 99th percentile over held-out individuals of every group that has a centre;
 - the Ashkenazi group has 7 individuals that AADR assesses PASS. Each was left out in turn, the
-  PCA rebuilt, and its nearest group read: 7 of 7 nearest to it, so the group may be named, with
-  the note "supported by 7 of 7 held-out reference individuals; not confirmed on an independent
-  set". The pass mark is at most one miss.
+  PCA rebuilt, and its nearest centre of all read: 7 of 7 nearest to it, so the group may be
+  named, with the note "supported by 7 of 7 held-out reference individuals; not confirmed on an
+  independent set". The pass mark is at most one miss; applied to every small group of the
+  reference it would pass 111 of 159, so it is weak evidence ([BR-072](bugs/BR-072.md)).
 
-Where the design differed from the spec, measured in a prototype on the same held-out
-individuals (ranking over every group with a centre, so not the shipped table's figures): the
-raw distance ranked the right group first more often than the spread-scaled one (1,075 against
-1,047 of 1,706 at 10 components), and 20 components beat 10 (1,144 against 1,075, 67% against
-63%). The LD-pruning stays at r² 0.1 with 43,087 sites: a looser prune with 194,110 sites
-changed the prototype's held-out accuracy by about one point, so the sites are not what limits
-it. What limits it is how distinguishable neighbouring groups are: Balochi's 3 of 20 and
-Brahui's 11 of 21 in the table above are two such neighbours. The shipped ranking names only
-groups with 20 or more individuals (and the small group the table names), which is why its
-figure is higher than the prototype's.
+The LD-pruning stays at r² 0.1 with 43,087 sites. What limits the ranking is how distinguishable
+neighbouring groups are, not the number of sites. Limits the table does not remove: the pruning
+used every individual, relatives within a group sit in different folds, folds are not stratified
+by group, and the repeat spread comes from ten repeats of one person
+([BR-075](bugs/BR-075.md)). The repeat spreads of the three GIAB benchmark genomes fall between
+the 12th and the 47th percentile of the held-out array individuals', so the factor transfers
+for benchmark-quality genotypes; whether it does for every sequencing run is not measured.
 
 ## Asking about the genome
 

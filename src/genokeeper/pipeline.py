@@ -3806,10 +3806,12 @@ def typing_steps(
     table: Slice3fTable | None,
     level: Callable[[Allele, Called], Level | None],
     tools: Mapping[str, str],
+    with_fine: bool = True,
 ) -> tuple[TypingResults, dict[str, _Step]]:
     """Slice 3f's typing steps on one library (its CRAM `cram`, align key `cram_key`; its
     PASS calls `vcf` and indexed `gvcf`), each cached under `work`. The run and the slice 3f
     calibration both run through here.
+    `with_fine=False` leaves the `closest` step out (the calibration of slice 3f never needs it).
 
     - `hla_reads`, `optitype` and `t1k`: `outside_steps`' own (`hla_only`), so a run
       reuses the MHC reads and both callers' results;
@@ -4066,7 +4068,7 @@ def typing_steps(
             build_closest,
             lambda path: json.loads(path.read_text()),
         )
-        if (fine / FINE_MANIFEST).is_file()
+        if with_fine and (fine / FINE_MANIFEST).is_file()
         else None
     )
 
