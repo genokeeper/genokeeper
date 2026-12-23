@@ -5986,10 +5986,15 @@ def fastq_pair(raw: Path) -> tuple[Path, Path]:
     return found[0], found[1]
 
 
+_VCF_NAMES = (".vcf.gz", ".vcf")
+
+
 def delivered(raw: Path) -> tuple[Path, Path] | Path:
     """What a run with no input flag reads from `raw`: the FASTQ pair (`fastq_pair`) when
-    any FASTQ is there, else the one `*.bam` or `*.cram`; refuse (`RunRefused`) several of
-    those, or nothing at all."""
+    any FASTQ is there, else the one `*.bam` or `*.cram`, else the one VCF (a name ending
+    in `_VCF_NAMES`; any VCF, so that the gate says why a plain one is not read). Reads
+    come first: they give everything a VCF gives and more. Refuse (`RunRefused`) several
+    alignment files, several VCFs, or nothing at all."""
     if [*raw.glob("*.fq.gz"), *raw.glob("*.fastq.gz")]:
         return fastq_pair(raw)
     found = sorted({*raw.glob("*.bam"), *raw.glob("*.cram")})
@@ -5997,12 +6002,20 @@ def delivered(raw: Path) -> tuple[Path, Path] | Path:
         raise RunRefused(
             f"{len(found)} BAM or CRAM files in {raw}; name the one to read with --reads"
         )
-    if not found:
+    if found:
+        return found[0]
+    vcfs = sorted({f for ending in _VCF_NAMES for f in raw.glob(f"*{ending}")})
+    if len(vcfs) > 1:
         raise RunRefused(
-            f"missing input: expected two FASTQ files (*.fq.gz, *.fastq.gz) or one BAM or"
-            f" CRAM in {raw}, found none; name them with --fastq1 and --fastq2, or --reads"
+            f"{len(vcfs)} VCF files in {raw}; name the gVCF to read with --vcf"
         )
-    return found[0]
+    if not vcfs:
+        raise RunRefused(
+            "missing input: expected two FASTQ files (*.fq.gz, *.fastq.gz), one BAM or"
+            f" CRAM, or one gVCF (*.g.vcf.gz) in {raw}, found none; name them with"
+            " --fastq1 and --fastq2, --reads or --vcf"
+        )
+    return vcfs[0]
 
 
 def _cram_needs_reference(source: Path) -> RunRefused:
@@ -6124,15 +6137,28 @@ def reads_step(
     return step.path, step.path.with_name(names[1])
 
 
-def default_pair(paths: Paths) -> tuple[Path, Path]:
-    """The FASTQ pair a run with no input flag reads: `delivered`'s, a BAM or CRAM there
-    read back through `checked_reads` and `reads_step` (a CRAM only from its cached pair,
-    there being no `--reference`). `genokeeper refresh` runs on it."""
+@dataclass(frozen=True)
+class RunInput:
+    """What `run_genome` is built from: a FASTQ pair, or an accepted gVCF."""
+
+    fastq1: Path | None = None
+    fastq2: Path | None = None
+    foreign: calls.Accepted | None = None
+
+
+def default_input(paths: Paths) -> RunInput:
+    """What a run with no input flag is built from: `delivered`'s FASTQ pair; a BAM or
+    CRAM there read back through `checked_reads` and `reads_step` (a CRAM only from its
+    cached pair, there being no `--reference`); or the VCF there through `checked_calls`.
+    `genokeeper refresh` runs on it, so a store built from a VCF is refreshed from that
+    file alone."""
     found = delivered(paths.raw)
     if isinstance(found, tuple):
-        return found
+        return RunInput(*found)
+    if found.name.endswith(_VCF_NAMES):
+        return RunInput(foreign=checked_calls(paths, found))
     checked_reads(paths, found, None)
-    return reads_step(paths, found, None)
+    return RunInput(*reads_step(paths, found, None))
 
 
 def _genome_command(args: argparse.Namespace) -> int:
@@ -6177,6 +6203,18 @@ def _genome(args: argparse.Namespace) -> int:
                 if args.fastq1 is not None and args.fastq2 is not None
                 else delivered(paths.raw)
             )
+            if (
+                args.reads is None
+                and isinstance(found, Path)
+                and found.name.endswith(_VCF_NAMES)
+            ):
+                if args.reference is not None:
+                    raise RunRefused(
+                        "--reference goes with --reads: it is the FASTA a CRAM was"
+                        " compressed against"
+                    )
+                # Before the FAF table and ClinVar are looked for.
+                accepted, found = checked_calls(paths, found), None
             if args.reference is not None and isinstance(found, tuple):
                 raise RunRefused(
                     "--reference goes with --reads: it is the FASTA a CRAM was compressed"

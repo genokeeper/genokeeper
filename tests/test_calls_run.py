@@ -380,15 +380,61 @@ def test_calls_that_are_not_a_whole_genome_are_refused(
     assert not genome.store.exists()
 
 
+def _only_a_gvcf_in_raw(g: Genome) -> Path:
+    """The lab's delivery folder holding the person's gVCF and no reads."""
+    raw = g.lab.paths.raw
+    for reads in [*raw.glob("*.fq.gz"), *raw.glob("*.fastq.gz")]:
+        reads.unlink()
+    return _gvcf(g, raw)
+
+
+def test_the_gvcf_in_raw_is_what_a_run_with_no_flag_and_a_refresh_read(
+    genome: Genome,  # noqa: F811
+) -> None:
+    """`default_input` is what `genokeeper refresh` runs on: a store built from a VCF
+    is refreshed from the same file, with no reads."""
+    gvcf = _only_a_gvcf_in_raw(genome)
+
+    given = pipeline.default_input(genome.lab.paths)
+
+    assert (given.fastq1, given.fastq2) == (None, None)
+    assert given.foreign is not None and given.foreign.path == gvcf
+
+
+def test_a_plain_vcf_in_raw_is_refused_by_the_gate(
+    genome: Genome,  # noqa: F811
+) -> None:
+    gvcf = _only_a_gvcf_in_raw(genome)
+    plain = gvcf.with_name("person.vcf")
+    plain.write_text(
+        "".join(
+            line
+            for line in gvcf.read_text().splitlines(keepends=True)
+            if "<*>\t0\t" not in line
+        )
+    )
+    gvcf.unlink()
+
+    with pytest.raises(RunRefused, match="lists only variant sites"):
+        pipeline.default_input(genome.lab.paths)
+
+
+@pytest.mark.parametrize("named", [True, False])
 def test_the_run_command_builds_a_run_from_a_gvcf(
     genome: Genome,  # noqa: F811
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    named: bool,
 ) -> None:
-    gvcf = _gvcf(genome, tmp_path / "in")
+    """Named with `--vcf`, or the one VCF in the delivery folder with no reads there."""
+    if named:
+        flags = ["--vcf", str(_gvcf(genome, tmp_path / "in"))]
+    else:
+        _only_a_gvcf_in_raw(genome)
+        flags = []
 
-    assert cli.main([*_cli(genome, monkeypatch), "--vcf", str(gvcf)]) == 0
+    assert cli.main([*_cli(genome, monkeypatch), *flags]) == 0
 
     out = capsys.readouterr().out
     with connect(genome.store) as con:
