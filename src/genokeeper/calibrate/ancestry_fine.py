@@ -354,7 +354,7 @@ def measure(ref: Path, work: Path, keep_files: bool = False) -> AncestryFineTabl
     outcomes: list[Outcome] = []
     for k in range(FOLDS):
         scratch = work / f"fold{k}"
-        scratch.mkdir(parents=True)
+        scratch.mkdir(parents=True, exist_ok=True)
         test = [(g, i) for g, i in fam if fold_of[i] == k]
         train = {i for _, i in fam if fold_of[i] != k}
         train_file = _write_keep(
@@ -578,7 +578,7 @@ def _small_groups(
         right = 0
         for m, iid in enumerate(members):
             scratch = work / f"loo-{group}-{m}"
-            scratch.mkdir(parents=True)
+            scratch.mkdir(parents=True, exist_ok=True)
             train = {i for _, i in fam if i != iid}
             train_file = _write_keep(
                 scratch / "train.txt", [(g, i) for g, i in fam if i in train]
