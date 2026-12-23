@@ -617,8 +617,83 @@ def _row(table: af.AncestryFineTable, shares: dict[str, Any], n: int) -> dict[st
         "label is the largest component, of the test part": [largest, n],
         "largest component at least 0.90": n > 0 and largest / n >= ROW_LARGEST,
         "median share at least 0.70": median >= ROW_MEDIAN,
-        "row verdict": "not decided: the stability seeds of 7.1 item 3 have not run",
+        "row verdict": "",
     }
+
+
+TESTS: tuple[str, ...] = (
+    "naming gate (a)",
+    "batch check",
+    "recovery at 15 or more people",
+    "mixture ranges",
+    "largest component",
+    "median share",
+    "specificity (iii)",
+    "mixtures (iv)",
+)
+SEED_FILE = "verdicts.json"
+
+
+def split_verdicts(result: Mapping[str, Any]) -> dict[str, bool]:
+    """The pass or fail of each test of one split, from `assess`'s result (a test that was not
+    computed has failed)."""
+    row, spec = result["row"], result.get("row (iii) specificity", {})
+    mix = result.get("row (iv) mixtures with neighbours", {})
+    return {
+        "naming gate (a)": result["naming gate (spec 7, check a)"]["named"] is True,
+        "batch check": result["batch check (spec 7.1 item 5)"]["passed"] is True,
+        "recovery at 15 or more people": row[
+            "recovers at least 0.8 at 15 or more people"
+        ]
+        is True,
+        "mixture ranges": row["mixture ranges enough"] is True,
+        "largest component": row["largest component at least 0.90"] is True,
+        "median share": row["median share at least 0.70"] is True,
+        "specificity (iii)": spec.get("at least 0.90") is True,
+        "mixtures (iv)": mix.get("coverage at least 0.85") is True
+        and mix.get("error at most 0.08") is True,
+    }
+
+
+def load_seed_verdicts(root: Path) -> dict[int, dict[str, bool]]:
+    """The finished further seeds under `root` (`seed-<value>/verdicts.json`)."""
+    found: dict[int, dict[str, bool]] = {}
+    for seed in FURTHER_SEEDS:
+        path = root / f"seed-{seed}" / SEED_FILE
+        if path.is_file():
+            found[seed] = json.loads(path.read_text())["tests"]
+    return found
+
+
+def stability(
+    main: Mapping[str, bool], seeds: Mapping[int, Mapping[str, bool]]
+) -> dict[str, Any]:
+    """7.1 item 3: a test that passes on the main seed and fails on two or more of the further
+    seeds is unstable and counts as failed. Complete only with every further seed in."""
+    tests: dict[str, Any] = {}
+    for name, ok in main.items():
+        failed = sum(not v.get(name, False) for v in seeds.values())
+        unstable = ok and failed >= 2
+        tests[name] = {
+            "main seed": ok,
+            "failed on the further seeds": failed,
+            "unstable": unstable,
+            "counts as passed": ok and not unstable,
+        }
+    return {
+        "further seeds in": f"{len(seeds)} of {len(FURTHER_SEEDS)}",
+        "complete": len(seeds) == len(FURTHER_SEEDS),
+        "tests": tests,
+    }
+
+
+def _row_verdict(stable: dict[str, Any] | None) -> str:
+    if stable is None:
+        return "not decided: the stability seeds of 7.1 item 3 have not run"
+    if not stable["complete"]:
+        return f"not decided: provisional, stability pending ({stable['further seeds in']} further seeds in)"
+    failed = [t for t, v in stable["tests"].items() if not v["counts as passed"]]
+    return "shown" if not failed else f"not shown: failed {', '.join(failed)}"
 
 
 def assess(
@@ -627,6 +702,7 @@ def assess(
     table: af.AncestryFineTable,
     lab: Path,
     full_table: Path | None = None,
+    seeds: Path | None = None,
 ) -> dict[str, Any]:
     """The table's figures, then the held-out test part projected once and judged."""
     parts = json.loads((work / "split.json").read_text())["parts"]
@@ -699,26 +775,39 @@ def assess(
         result["five-fold count of the label [right, total]"] = five_fold(
             out, Path(kept)
         )
+    result["tests"] = split_verdicts(result)
+    stable = stability(result["tests"], load_seed_verdicts(seeds)) if seeds else None
+    if stable:
+        result["stability (7.1 item 3)"] = stable
+    result["row"]["row verdict"] = _row_verdict(stable)
     return result
 
 
 def measure(
-    work: Path, out: Path, lab: Path, full_table: Path | None = None
+    work: Path,
+    out: Path,
+    lab: Path,
+    full_table: Path | None = None,
+    seeds: Path | None = None,
 ) -> dict[str, Any]:
     """The table on the extended reference `out`, then `assess`."""
     table = af.build_table(out)
     (out / "table.json").write_text(table.to_json())
     (out / "report.txt").write_text(af.report(table) + "\n")
-    return assess(work, out, table, lab, full_table)
+    return assess(work, out, table, lab, full_table, seeds)
 
 
 def report(
-    work: Path, out: Path, lab: Path, full_table: Path | None = None
+    work: Path,
+    out: Path,
+    lab: Path,
+    full_table: Path | None = None,
+    seeds: Path | None = None,
 ) -> dict[str, Any]:
     """`assess` on a finished run's `table.json`: the cheap stages again, none of the
     table's (leave-one-out, folds, mixtures), whose files stay where `KEEP_ENV` kept them."""
     table = af.AncestryFineTable.from_json((out / "table.json").read_text())
-    return assess(work, out, table, lab, full_table)
+    return assess(work, out, table, lab, full_table, seeds)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -734,6 +823,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="the full-panel model's table.json, for the accuracy comparison",
     )
     parser.add_argument(
+        "--seeds", type=Path, help="the further seeds' folder (see `ancestry.seeds`)"
+    )
+    parser.add_argument(
         "--report",
         action="store_true",
         help="read out/table.json instead of building the table",
@@ -744,7 +836,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not (args.out / "pruned.bed").is_file():
         build_reference(lab, args.work, args.out)
     done = report if args.report else measure
-    print(json.dumps(done(args.work, args.out, lab, args.full_table), indent=1))
+    print(
+        json.dumps(
+            done(args.work, args.out, lab, args.full_table, args.seeds), indent=1
+        )
+    )
     return 0
 
 

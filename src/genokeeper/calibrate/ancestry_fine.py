@@ -342,6 +342,18 @@ def _cents(
     return closest.centroids(own, group_of, minimum=MIN_CENTROID)
 
 
+def save_outcomes(path: Path, outcomes: Sequence[Outcome]) -> None:
+    """`outcomes` written whole under a temporary name and renamed into place, so a file that
+    exists is a complete one."""
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps([asdict(o) for o in outcomes]))
+    tmp.replace(path)
+
+
+def load_outcomes(path: Path) -> list[Outcome]:
+    return [Outcome(**o) for o in json.loads(path.read_text())]
+
+
 def assign_folds(fam: Sequence[tuple[str, str]]) -> dict[str, int]:
     """Each individual's fold: the ids shuffled by `SEED`, dealt round the `FOLDS` folds."""
     order = [iid for _, iid in fam]
@@ -357,7 +369,11 @@ def measure(ref: Path, work: Path, keep_files: bool = False) -> AncestryFineTabl
     group_of = {iid: g for g, iid in fam}
     sizes = Counter(g for g, _ in fam)
     big = {g for g, n in sizes.items() if n >= MIN_GROUP}
-    small = _small_groups(bed, fam, group_of, work, keep_files)
+    small = (
+        {}
+        if os.environ.get(SKIP_SMALL_ENV)
+        else _small_groups(bed, fam, group_of, work, keep_files)
+    )
     nameable = big | {
         g
         for g, (n, right, tested) in small.items()
@@ -370,6 +386,10 @@ def measure(ref: Path, work: Path, keep_files: bool = False) -> AncestryFineTabl
     for k in range(FOLDS):
         scratch = work / f"fold{k}"
         scratch.mkdir(parents=True, exist_ok=True)
+        done = scratch / "outcomes.json"
+        if keep_files and done.is_file():
+            outcomes += load_outcomes(done)
+            continue
         test = [(g, i) for g, i in fam if fold_of[i] == k]
         train = {i for _, i in fam if fold_of[i] != k}
         train_file = _write_keep(
@@ -392,12 +412,13 @@ def measure(ref: Path, work: Path, keep_files: bool = False) -> AncestryFineTabl
                     extract=listing,
                 )
             )
-        for g, iid in test:
-            outcomes.append(
-                _outcome(
-                    g, k, coords[iid], [r[iid] for r in reps], cents, nameable, sites
-                )
-            )
+        found_here = [
+            _outcome(g, k, coords[iid], [r[iid] for r in reps], cents, nameable, sites)
+            for g, iid in test
+        ]
+        if keep_files:
+            save_outcomes(done, found_here)
+        outcomes += found_here
     sizes = closest.read_centroids(ref)
     merged = fine_admixture.merge_groups(
         [(o.group, o.first_named) for o in outcomes if o.group in nameable],
@@ -661,6 +682,8 @@ def _small_groups(
 
 KEEP_ENV = "GENOKEEPER_ANCESTRY_FINE_WORK"
 WORKERS_ENV = "GENOKEEPER_ANCESTRY_FINE_WORKERS"
+# Set (to anything), `measure` skips the leave-one-out stage: the label is not named by it.
+SKIP_SMALL_ENV = "GENOKEEPER_ANCESTRY_FINE_NO_LEAVE_ONE_OUT"
 
 
 def workers() -> int:
@@ -680,7 +703,9 @@ def build_table(ref: Path) -> AncestryFineTable:
     else:
         with tempfile.TemporaryDirectory(dir=ref, prefix=".measure-") as tmp:
             table = measure(ref, Path(tmp))
-    if table.merged:
+    if table.merged and not (
+        kept and fine_admixture.p_ready(ref / fine_admixture.P_DIR)
+    ):
         fine_admixture.build_p(
             ref, table.merged, ref / fine_admixture.P_DIR, keep_q=bool(kept)
         )

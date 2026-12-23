@@ -490,3 +490,13 @@ def test_leave_one_out_resumes_from_finished_verdicts_only(
     calls.clear()
     _small_groups(bed, fam, group_of, tmp_path)
     assert len(calls) == 2
+
+
+def test_a_folds_outcomes_are_saved_whole_and_read_back(tmp_path: Path) -> None:
+    from genokeeper.calibrate.ancestry_fine import load_outcomes, save_outcomes
+
+    done = tmp_path / "outcomes.json"
+    found = [_o("A", "A", gap=1.5), _o("B", "A", nameable=False)]
+    save_outcomes(done, found)
+    assert load_outcomes(done) == found
+    assert not done.with_suffix(".tmp").exists()  # only the renamed file is left
