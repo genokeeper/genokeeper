@@ -14,7 +14,7 @@ import shutil
 import socket
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -2307,6 +2307,33 @@ def test_a_kept_result_its_reader_refuses_is_called_again(
     assert (again["kind"], again["claim"]) == (whole["kind"], whole["claim"])
     assert {**genome.stage3.runs, **genome.slice3d.runs}[tool] == 2
     assert path.read_bytes() != damaged
+
+
+@pytest.mark.parametrize(
+    ("kept", "harm", "tool"),
+    [
+        (
+            "yleaf/*/yleaf/hg_prediction.hg",
+            lambda path: path.write_bytes(path.read_bytes()[:95]),
+            "yleaf",
+        ),
+        ("gauchian/*/gauchian.json", Path.unlink, "gauchian"),
+        (
+            "cnvpytor/*/calls.tsv",
+            lambda path: path.write_text("other\tchr1:1-9\t9\t1\t0\n"),
+            "cnvpytor",
+        ),
+    ],
+    ids=["cut inside a row", "FileNotFoundError", "KeyError"],
+)
+def test_each_kind_of_refusal_is_called_again(
+    genome: Genome, kept: str, harm: Callable[[Path], object], tool: str
+) -> None:
+    _run_genome(genome)
+    (path,) = (genome.lab.paths.reports / "work").glob(kept)
+    harm(path)
+    _run_genome(genome)
+    assert {**genome.stage3.runs, **genome.slice3d.runs}[tool] == 2
 
 
 @pytest.mark.parametrize("how", ["the tool fails", "the new one is refused"])

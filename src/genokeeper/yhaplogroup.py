@@ -78,15 +78,15 @@ def _stopped(folder: Path) -> str:
 
 
 def read_yleaf(path: Path) -> YHaplogroup | None:
-    """The one sample's haplogroup in Yleaf's prediction at `path`; None when Yleaf predicted
-    nothing (no row, or `NA`); `ValueError` for more than one sample."""
-    with path.open(newline="") as f:
-        rows = list(csv.DictReader(f, delimiter="\t"))
-    if len(rows) > 1:
-        raise ValueError(f"{path}: {len(rows)} samples, expected one sample")
-    if not rows or rows[0]["Hg"] in ("", "NA"):
+    """The one sample's haplogroup in Yleaf's prediction at `path`; None when it is `NA`.
+    `ValueError` unless the table is whole: Yleaf ends every line, and writes one row for
+    each sample it finished, also when it predicts nothing."""
+    table = [line.split("\t") for line in path.read_text("utf-8").split("\n")]
+    if len(table) != 3 or table[2] != [""] or len(table[0]) != len(table[1]):
+        raise ValueError(f"{path.name}: not one sample's whole table from Yleaf")
+    row = dict(zip(table[0], table[1], strict=True))
+    if row["Hg"] in ("", "NA"):
         return None
-    row = rows[0]
     return YHaplogroup(
         row["Hg"], row["Hg_marker"], float(row["QC-score"]), int(row["Valid_markers"])
     )
