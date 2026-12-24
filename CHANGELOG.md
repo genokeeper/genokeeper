@@ -22,7 +22,7 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   file that may be short).
 - An INSurVeyor stage that is killed, most often for want of memory, or fails now fails the
   insertion step, which names the stage. The tool itself went on and ended well, so a call set made
-  from part of the reads was taken as a whole one. A result cached earlier is used again; to have
+  from part of the reads could be taken as a whole one. A result cached earlier is used again; to have
   the insertions called anew, delete both `work/insurveyor/` and `work/insertions_union/` under
   the run's reports folder (BR-108).
 - The daily update check on a Mac sends one notification naming a source it could not check on
