@@ -1,14 +1,17 @@
-"""`ancestry.extended`: the second reference's build. The cohort, the panel and the genotypes
-are made up here; plink2's calls are stand-ins that write the files it would."""
+"""`ancestry.extended`: the second reference's build and its gate. The cohort, the panel and
+the genotypes are made up here; plink2's calls are stand-ins that write the files it would."""
 
 import gzip
 import json
+import math
+import statistics
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import pytest
 
 from genokeeper.ancestry import build_fine, closest, extended, gse23636, panel_fine
+from genokeeper.calibrate import ancestry_fine
 
 Genotypes = dict[str, list[int]]  # person -> the bed's two-bit code per site
 
@@ -235,3 +238,196 @@ def test_a_failed_fetch_leaves_no_folder(
         extended.build(lab)
     assert not extended.reference_dir(lab).exists()
     assert (build_fine.reference_dir(lab) / build_fine.MANIFEST).is_file()
+
+
+# --- the gate -------------------------------------------------------------------------------
+
+
+def test_wilson_lower_end_at_the_designs_numbers() -> None:
+    assert extended.wilson_low(200, 200) == pytest.approx(200 / (200 + 1.96**2))
+    assert round(extended.wilson_low(200, 200), 4) == 0.9812
+    assert round(extended.wilson_low(180, 200), 4) == 0.8506
+    assert extended.wilson_low(0, 0) == 0.0
+
+
+def test_batch_distance_is_in_held_out_standard_deviations() -> None:
+    held = [[float(k % 2)] * 10 for k in range(10)]  # mean 0.5, sd 0.527
+    panel = [[0.5 + 0.527046] * 10] * 3
+    d = extended.batch_distances(panel, held)
+    assert len(d) == 10 and d[0] == pytest.approx(1.0, abs=1e-4)
+    assert extended.batch_distances([[0.5] * 10], held) == [0.0] * 10
+
+
+def test_inflation_is_the_median_chi_square_over_its_expectation() -> None:
+    same = [[0, 1, 2], [2, 1, 0]]
+    assert extended.inflation(same, same) == 0.0
+    # panel all 2, part all 0: p1 = 1, p2 = 0, p = 0.5, chi2 = 1 / (0.25 * (1/4 + 1/4)) = 8
+    assert extended.inflation([[2, 2], [2, 2]], [[0, 0], [0, 0]]) == pytest.approx(
+        8 / extended.CHI2_MEDIAN
+    )
+    # a missing call is left out, and a site with no variation is skipped
+    assert extended.inflation([[2, None, 0]], [[0, 0, 0]]) == pytest.approx(
+        (1.0 / (0.25 * (1 / 2 + 1 / 2))) / extended.CHI2_MEDIAN
+    )
+
+
+OWN = [f"own{k}" for k in range(5)]  # the panel's own people of the group
+PART = [f"part{k}" for k in range(6)]  # the cohort's reference part
+FAR = [f"far{k}" for k in range(5)]
+DOSAGE = (2, None, 1, 0)  # by the bed's two-bit code
+
+
+def _held(near: int, people: int) -> list[list[float]]:
+    """Held-out coordinates: `near` people around the group's centre, the rest on `Far`'s."""
+    rows = [[1.0 if k % 2 else -1.0] * closest.N_PC for k in range(people)]
+    for row in rows[near:]:
+        row[0] = 50.0
+    return rows
+
+
+def _gate(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    held: Sequence[Sequence[float]],
+    *,
+    shift: float = 0.0,
+    lam: float = 1.0,
+) -> dict[str, object]:
+    """`measure_gate` over a made-up second reference whose held-out part projects to `held`.
+    The panel's own people sit on the held-out mean, moved by `shift` held-out standard
+    deviations on one component; the allele-frequency inflation is `lam`."""
+    ref = tmp_path / "ref"
+    ids = [f"chr1:{i}:G:A" for i in range(6)]
+    people = [*OWN, *PART, *FAR]
+    codes = _bed(ref / "pruned.bed", people, ids, 0)
+    (ref / "pruned.fam").write_text(
+        "".join(
+            f"{'Far' if n in FAR else extended.GROUP}\t{n}\t0\t0\t0\t-9\n"
+            for n in people
+        )
+    )
+    names = [f"t{k}" for k in range(len(held))]
+    _bed(extended.read_test(ref), names, ids, 1)
+    (ref / extended.SPLIT).write_text(json.dumps({"reference": PART, "test": names}))
+    rest = [0.0] * (closest.N_PC - 1)
+    (ref / closest.CENTROIDS).write_text(
+        json.dumps(
+            {
+                extended.GROUP: {"n": 11, "center": [0.0, *rest], "spread": 2.0},
+                "Far": {"n": 5, "center": [50.0, *rest], "spread": 1.0},
+            }
+        )
+    )
+    own_at = [statistics.fmean(col) for col in zip(*held, strict=True)]
+    own_at[3] += shift * statistics.stdev(row[3] for row in held)
+    asked: list[object] = []
+
+    def project(bed: Path, pca: Path, _out: Path) -> closest.Coordinates:
+        assert pca == ref / closest.PCA_DIR
+        if bed == extended.read_test(ref):
+            return {n: list(x) for n, x in zip(names, held, strict=True)}
+        return {n: own_at for n in people}
+
+    def inflation(panel: object, part: object) -> float:
+        asked.append((panel, part))
+        return lam
+
+    monkeypatch.setattr(closest, "project", project)
+    monkeypatch.setattr(extended, "inflation", inflation)
+    monkeypatch.setattr(
+        extended,
+        "fold_counts",
+        lambda _ref, _work: {
+            extended.GROUP: [9, 11],
+            "Far": [1, 5],
+            "Farther": [0, 30],
+        },
+    )
+    gate = extended.measure_gate(ref, tmp_path / "work")
+    # The frequencies compared are the panel's own people's and the reference part's.
+    assert asked == [
+        tuple([[DOSAGE[c] for c in codes[n]] for n in part] for part in (OWN, PART))
+    ]
+    return gate
+
+
+def test_the_gate_needs_all_three(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def gate(name: str, near: int, **kw: float) -> dict[str, object]:
+        return _gate(tmp_path / name, monkeypatch, _held(near, 200), **kw)
+
+    assert gate("all", 200) == {
+        "named": True,
+        "held_out": [200, 200],
+        "outlier_scaled": pytest.approx(math.sqrt(closest.N_PC) / 2),
+        "reference_people": 11,
+        "others": [1, 35],
+        "own_folds": [9, 11],
+        "batch": {"largest": 0.0, "inflation": 1.0, "passed": True},
+        "sites": 6,
+    }
+    moved = gate("moved", 200, shift=1.3)
+    assert moved["held_out"] == [200, 200] and moved["named"] is False
+    assert moved["batch"] == {"largest": 1.3, "inflation": 1.0, "passed": False}
+    inflated = gate("inflated", 200, lam=1.3)
+    assert inflated["held_out"] == [200, 200] and inflated["named"] is False
+    assert inflated["batch"] == {"largest": 0.0, "inflation": 1.3, "passed": False}
+    # 180 of 200 is a share of exactly 0.90 with a lower end of 0.8506; 179 is 0.895.
+    edge = gate("edge", 180)
+    assert edge["held_out"] == [180, 200] and edge["named"] is True
+    under = gate("under", 179)
+    assert under["held_out"] == [179, 200] and under["named"] is False
+    assert under["batch"] == edge["batch"] and edge["batch"]["passed"] is True  # type: ignore[index]
+
+
+def test_the_outlier_bound_is_the_test_parts_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The group's spread is 2, so these are 1 to 100 spreads from its centre.
+    step = 2.0 / math.sqrt(closest.N_PC)
+    held = [[step * k] * closest.N_PC for k in range(1, 101)]
+    gate = _gate(tmp_path, monkeypatch, held)
+    assert gate["outlier_scaled"] == pytest.approx(99)
+
+
+def test_fold_counts_use_only_the_other_folds_centres(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ref = tmp_path / "ref"
+    ref.mkdir()
+    fam = [
+        *(("A", f"a{k}") for k in range(15)),
+        *(("B", f"b{k}") for k in range(15)),
+        *((extended.GROUP, f"g{k}") for k in range(6)),
+    ]
+    (ref / "pruned.fam").write_text("".join(f"{g}\t{i}\t0\t0\t0\t-9\n" for g, i in fam))
+    fold_of = ancestry_fine.assign_folds(fam)
+    ours = [fold_of[i] for g, i in fam if g == extended.GROUP]
+    # Six people in five folds: a fold that holds two of them leaves the group four people,
+    # fewer than a centre needs, so those two cannot be right.
+    alone = sum(ours.count(k) == 1 for k in ours)
+    assert closest.MIN_CENTROID == 5 and 0 < alone < 6
+    # One person of A sits on the group's centre, held out in a fold where it has a centre.
+    stray = next(i for g, i in fam if g == "A" and ours.count(fold_of[i]) < 2)
+    at = {"A": [0.0, 0.0], "B": [10.0, 0.0], extended.GROUP: [0.0, 10.0]}
+    coords = {i: at[g] for g, i in fam} | {stray: at[extended.GROUP]}
+    kept: list[set[str]] = []
+    projected: list[Path] = []
+
+    def run_pca(_bed: Path, _out: Path, *, keep: Path) -> None:
+        kept.append({line.split()[1] for line in keep.read_text().splitlines()})
+
+    def project(_bed: Path, pca: Path, _out: Path) -> closest.Coordinates:
+        projected.append(pca)
+        return coords
+
+    monkeypatch.setattr(closest, "run_pca", run_pca)
+    monkeypatch.setattr(closest, "project", project)
+    assert extended.fold_counts(ref, tmp_path / "work") == {
+        "A": [1, 15],
+        "B": [0, 15],
+        extended.GROUP: [alone, 6],
+    }
+    assert kept == [{i for i in fold_of if fold_of[i] != k} for k in range(5)]
+    assert len(set(projected)) == 5 == len(projected)
