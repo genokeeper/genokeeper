@@ -355,7 +355,9 @@ def test_lpa_information(tmp_path: Path) -> None:
     assert statement["topic"] == str(Topic.WELLNESS)
     assert statement["validity"] == "limited"
     assert statement["reason"] == LPA_REASON
-    assert json.loads(str(statement["claim"]))["kiv2"] == 24.3
+    claim = json.loads(str(statement["claim"]))
+    # The dashboard's row shows the condition; without one it showed the type's name.
+    assert (claim["kiv2"], claim["condition"]) == (24.3, "lipoprotein(a) level")
     reason = "not covered: KILDA off HG002's count by 9.0 (30%)"
     (withheld,) = LpaSource(kiv2=24.3, withheld=reason, not_run=None).collect(ctx).rows
     assert withheld.statement["kind"] == str(Kind.UNASSESSED)

@@ -5674,6 +5674,7 @@ def run_genome(
         pairs = sorted({*pairs, (APOE_E4, APOE_E2)})
 
     phases: dict[Pair, Phase] = {}
+    phases_failed: str | None = None
     if cram is None:
         # No reads to phase with: each candidate pair stays unphased.
         phases = dict.fromkeys(pairs, Phase.UNPHASED)
@@ -5702,8 +5703,14 @@ def run_genome(
             )
         except DockerUnavailable as e:
             raise RunRefused(_one_line(e)) from e
-        for a, b, phase in json.loads(steps["phases"].path.read_text()):
-            phases[(_as_allele(a), _as_allele(b))] = Phase(phase)
+        except (ToolFailed, RuntimeError, ValueError, OSError) as e:
+            phases = dict.fromkeys(pairs, Phase.UNPHASED)
+            phases_failed = f"WhatsHap failed: {_failure(e)}"
+            said = f"candidate pairs left unphased: {phases_failed}"
+            print(f"genokeeper run: {said}", file=sys.stderr)
+        else:
+            for a, b, phase in json.loads(steps["phases"].path.read_text()):
+                phases[(_as_allele(a), _as_allele(b))] = Phase(phase)
 
     prs_source = PrsSource(
         scores=prs.scores,
@@ -5809,7 +5816,8 @@ def run_genome(
             "clingen_regions": slice3d.regions,
         },
         "phased_pairs": {
-            str(phase): sum(1 for p in phases.values() if p == phase) for phase in Phase
+            **{str(p): sum(1 for q in phases.values() if q == p) for p in Phase},
+            **({} if phases_failed is None else {"failed": phases_failed}),
         },
         "steps": {name: step.record() for name, step in steps.items()},
     }

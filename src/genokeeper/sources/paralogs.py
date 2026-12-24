@@ -498,6 +498,7 @@ class LpaSource:
             "schema": CLAIM_SCHEMA,
             "type": "lpa_kiv2",
             "gene": "LPA",
+            "condition": "lipoprotein(a) level",
             "kiv2": kiv2,
         }
         statement: Fields = {
