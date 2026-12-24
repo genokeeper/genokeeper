@@ -24,6 +24,17 @@ ClinPGx and the GWAS Catalog and grades your calls on them again. An optional da
 when a newer release is out. It never runs the refresh for you.
 <!-- release-notes:end -->
 
+**Will it work for you today?**
+- **Your files:** the reads of an original DNBSEQ-T7 run of about 30x, as a FASTQ pair. One BAM or
+  CRAM of the whole run is taken too (a CRAM with its reference FASTA), but no whole genome has been
+  run that way yet. Not Illumina reads, not a VCF, not a 23andMe-style file.
+- **Your machine:** a Mac with Apple silicon and 48 GB of memory, 1 TB of free disk, about 1.5 TB of
+  downloads and several days.
+- **No match?** [How Genokeeper compares](#how-genokeeper-compares) names tools that take other
+  files or ask for less memory.
+- **No genome?** [Open the HG002 dashboard](https://genokeeper.github.io/genokeeper/dashboard.html):
+  the results of a public reference genome, in your browser, with nothing to install.
+
 **Status:** alpha (0.3.x), one maintainer, tested only on Apple-silicon Macs; until 1.0 a minor
 version may change commands and outputs ([CHANGELOG](CHANGELOG.md)). **Use:** the code is
 AGPL-3.0-or-later, but five components the bootstrap fetches are non-commercial only, so the
@@ -589,10 +600,21 @@ accuracy, and no group listed there endorses its output.
 - **Report sites you upload a raw-data file to.** They read a file you send to their servers.
   Genokeeper starts from the FASTQ, and its pipeline uploads none of your data
   ([Privacy and network](#privacy-and-network)).
+- **Personal tools that start from reads**, such as [OwnGenome](https://github.com/GeiserX/OwnGenome).
+  What follows about it is from its own documentation, read on 2026-12-24. It takes FASTQ, BAM or
+  VCF from any vendor, long reads too, and runs on Linux, Windows (WSL2) and Macs, where it says
+  emulation makes it 2 to 5 times slower on Apple silicon. It asks for 16 GB of memory at least and
+  recommends 32 GB; a 16 GB machine needs swap for the polygenic scores. It asks for about 700 GB of
+  free disk from FASTQ. It publishes its accuracy on HG002 for SNVs and indels, inside and outside
+  difficult regions too, and for structural variants as a whole. Genokeeper takes only a DNBSEQ-T7's reads and needs a larger
+  Mac. What it adds is an error rate on the single result: each genotype that a Genome in a Bottle
+  truth set reaches shows the chance it is wrong, measured on calls of the same kind. We found no
+  such rate per result in the OwnGenome pages we read. If your reads are Illumina's, or your machine
+  has less than 48 GB but meets those needs, OwnGenome fits and Genokeeper does not.
 - **Open-source tools that start from a VCF**, such as OpenCRAVAT or PharmCAT on its own. They
   annotate calls that some other pipeline made. Genokeeper makes the calls itself and measures
-  their error rate; PharmCAT is one of the tools it runs. If your reads are not from a DNBSEQ-T7,
-  or you only have a VCF, those tools fit better: Genokeeper refuses other sequencers' reads.
+  the error rate of each kind; PharmCAT is one of the tools it runs. If you only have a VCF, those
+  tools fit better.
 - **General pipelines**, such as nf-core/sarek. They take many sequencers and run on clusters
   and clouds. Genokeeper is one fixed pipeline for one person's genome on one Mac, with the
   grading, the findings store, the dashboard and the refresh built in.
@@ -627,9 +649,9 @@ connection.
 
 ### Can I try it without sequencing my genome?
 
-Yes. `uvx genokeeper demo` downloads the published HG002 demo and writes its dashboard on macOS
-or Linux, and the same results are online at
-[genokeeper.github.io/genokeeper](https://genokeeper.github.io/genokeeper/).
+Yes. The [HG002 dashboard](https://genokeeper.github.io/genokeeper/dashboard.html) opens in your
+browser. `uvx genokeeper demo` downloads the same results (about 680 MB) on macOS or Linux, into a
+folder you can ask questions about.
 
 ### What hardware, time and disk space does it need?
 
@@ -652,6 +674,11 @@ one pair of FASTQ files, or one BAM or CRAM that holds every read of the run, wh
 written back as a FASTQ pair and aligned again. Reads from another sequencer, Illumina
 included, are refused with the reason, because the variant caller's model and every calibration
 sample are T7's. VCF input is not supported yet.
+
+Three guides go further:
+[what to do with tellmeGen FASTQ files](https://genokeeper.github.io/genokeeper/tellmegen-fastq.html),
+[analysing a DNBSEQ-T7 genome on a Mac](https://genokeeper.github.io/genokeeper/dnbseq-t7-mac.html) and
+[running DeepVariant on Apple silicon](https://genokeeper.github.io/genokeeper/deepvariant-apple-silicon.html).
 
 ### Can I analyse my 23andMe or other raw DNA file with it?
 
