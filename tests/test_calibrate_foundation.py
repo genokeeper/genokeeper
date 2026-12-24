@@ -196,11 +196,11 @@ def test_vcfeval_tells_rtg_its_heap(
 ) -> None:
     """rtg's launcher takes 90% of the machine's memory when told nothing (BR-121)."""
     args = _vcfeval_args(monkeypatch, tmp_path, 16 * 2**30)
-    assert args[:3] == [str(tmp_path / "rtg"), "RTG_MEM=12288m", "vcfeval"]
+    assert args[:3] == [str(tmp_path / "rtg"), "RTG_MEM=8g", "vcfeval"]
 
 
 def test_vcfeval_refuses_a_heap_too_small(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    with pytest.raises(RuntimeError, match=r"7\.0 GiB .* vcfeval needs 8 GiB"):
-        _vcfeval_args(monkeypatch, tmp_path, 7 * 2**30)
+    with pytest.raises(RuntimeError, match=r"9\.0 GiB .* vcfeval needs 10 GiB"):
+        _vcfeval_args(monkeypatch, tmp_path, 9 * 2**30)

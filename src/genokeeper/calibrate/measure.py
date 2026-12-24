@@ -57,8 +57,14 @@ from genokeeper.tools import ToolFailed, ToolMissing, gated, run_tool
 from genokeeper.variants.key import ucsc_contig
 
 type Cells = dict[tuple[str, CellKey], Counts]
-# Below this much of Docker's memory `_vcfeval` refuses instead of starting.
-VCFEVAL_MIN_MEMORY = 8 * 2**30
+# rtg vcfeval's Java heap, in GiB. Told nothing, rtg's launcher takes 90% of the machine's
+# memory, more than a cgroup, a container or a batch system may allow (BR-121). The need is
+# the input's, not the machine's: grading HG003's whole-genome calls against GIAB v4.2.1
+# finished with a 6 GiB heap (measured 2026-12-24), and this is a third above that.
+VCFEVAL_HEAP_GIB = 8
+# The heap and 2 GiB for the JVM's own memory and this process: with less in Docker's
+# memory, the one budget the pipeline reads, `_vcfeval` refuses instead of starting.
+VCFEVAL_MIN_MEMORY = (VCFEVAL_HEAP_GIB + 2) * 2**30
 # Merged, sorted 0-based half-open interval starts and ends of one contig.
 type _Intervals = tuple[list[int], list[int]]
 
@@ -218,17 +224,14 @@ def _vcfeval(
     squash: bool,
     threads: int,
 ) -> None:
-    # Told nothing, rtg's launcher gives the JVM 90% of the machine's memory, more than a
-    # cgroup, a container or a batch system may allow (BR-121). It is told its heap: three
-    # quarters of what Docker gives the pipeline's containers, the one budget read here.
     memory = docker_memory()
     if memory < VCFEVAL_MIN_MEMORY:
         raise RuntimeError(
-            f"Docker gives its containers {memory / 2**30:.1f} GiB of memory and rtg vcfeval"
-            f" needs {VCFEVAL_MIN_MEMORY // 2**30} GiB: raise it in Docker's settings"
+            f"Docker gives its containers {memory / 2**30:.1f} GiB of memory and grading with"
+            f" rtg vcfeval needs {VCFEVAL_MIN_MEMORY // 2**30} GiB: raise it in Docker's settings"
         )
     args = [
-        str(rtg), f"RTG_MEM={memory * 3 // 4 // 2**20}m",
+        str(rtg), f"RTG_MEM={VCFEVAL_HEAP_GIB}g",
         "vcfeval", "-b", str(truth), "-c", str(calls), "-e", str(bench),
         "-t", str(sdf), "-o", str(out), "--output-mode", "annotate", "-T", str(threads),
     ]  # fmt: skip
