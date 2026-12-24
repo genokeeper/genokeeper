@@ -50,21 +50,19 @@ from genokeeper.calibrate.table import (
     gq_bin,
 )
 from genokeeper.config import load_paths
-from genokeeper.containers import docker_memory
 from genokeeper.genotype.gvcf import BLOCK_GQ_CAP
 from genokeeper.genotype.reliability import StrataIndex
 from genokeeper.tools import ToolFailed, ToolMissing, gated, run_tool
 from genokeeper.variants.key import ucsc_contig
 
 type Cells = dict[tuple[str, CellKey], Counts]
-# rtg vcfeval's Java heap, in GiB. Told nothing, rtg's launcher takes 90% of the machine's
-# memory, more than a cgroup, a container or a batch system may allow (BR-121). The need is
-# the input's, not the machine's: grading HG003's whole-genome calls against GIAB v4.2.1
-# finished with a 6 GiB heap (measured 2026-12-24), and this is a third above that.
+# rtg vcfeval's Java heap, in GiB, and the most threads it is given. Told nothing, rtg's
+# launcher takes 90% of the machine's memory, more than a cgroup, a container or a batch
+# system may allow (BR-121). The need grows with the threads (one chromosome each), so both
+# are fixed to what was measured: HG003's whole-genome calls against GIAB v4.2.1 at 8
+# threads finished with a 6 GiB heap (2026-12-24).
 VCFEVAL_HEAP_GIB = 8
-# The heap and 2 GiB for the JVM's own memory and this process: with less in Docker's
-# memory, the one budget the pipeline reads, `_vcfeval` refuses instead of starting.
-VCFEVAL_MIN_MEMORY = (VCFEVAL_HEAP_GIB + 2) * 2**30
+VCFEVAL_MAX_THREADS = 8
 # Merged, sorted 0-based half-open interval starts and ends of one contig.
 type _Intervals = tuple[list[int], list[int]]
 
@@ -224,16 +222,10 @@ def _vcfeval(
     squash: bool,
     threads: int,
 ) -> None:
-    memory = docker_memory()
-    if memory < VCFEVAL_MIN_MEMORY:
-        raise RuntimeError(
-            f"Docker gives its containers {memory / 2**30:.1f} GiB of memory and grading with"
-            f" rtg vcfeval needs {VCFEVAL_MIN_MEMORY // 2**30} GiB: raise it in Docker's settings"
-        )
     args = [
         str(rtg), f"RTG_MEM={VCFEVAL_HEAP_GIB}g",
         "vcfeval", "-b", str(truth), "-c", str(calls), "-e", str(bench),
-        "-t", str(sdf), "-o", str(out), "--output-mode", "annotate", "-T", str(threads),
+        "-t", str(sdf), "-o", str(out), "--output-mode", "annotate", "-T", str(min(threads, VCFEVAL_MAX_THREADS)),
     ]  # fmt: skip
     roc = ["--squash-ploidy", "--no-roc"] if squash else ["--roc-subset", "snp,non-snp"]
     run_tool(gated("dna:calibrate", args + roc))

@@ -5,11 +5,11 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
-- `genokeeper calibrate` tells rtg vcfeval how much memory to take: an 8 GiB Java heap. Told
+- `genokeeper calibrate` runs rtg vcfeval with an 8 GiB Java heap and at most 8 threads. Told
   nothing, rtg's launcher sized the heap at 90% of the machine's memory, so where the job is
   allowed less than the machine has (a cgroup, a container, a batch system) the grading was killed
-  right after DeepVariant's call; the call itself was kept. With less than 10 GiB in Docker the
-  grading now refuses with a message instead of starting (BR-121).
+  right after DeepVariant's call; the call itself was kept. vcfeval's need grows with its threads,
+  and 8 GiB was measured at 8 (BR-121).
 - The closest-groups statement no longer adds its generic "too few samples to name" note where
   it has its own sentence about such a group (one is as close or closer) or where it lists no
   group at all (no reference group is close); the dashboard's wording is "nearest groups that can

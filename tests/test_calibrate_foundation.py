@@ -179,28 +179,18 @@ def test_foundation_is_registered_after_3c_tables() -> None:
     assert tables.TABLES["foundation"].needs == ()
 
 
-def _vcfeval_args(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, memory: int
-) -> list[str]:
+def test_vcfeval_gets_a_fixed_heap_and_at_most_eight_threads(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """rtg's launcher takes 90% of the machine's memory when told nothing, and vcfeval's
+    need grows with its threads: both are held to what was measured (BR-121)."""
     ran: list[list[str]] = []
-    monkeypatch.setattr(measure, "docker_memory", lambda: memory)
     monkeypatch.setattr(measure, "gated", lambda label, args: args)
     monkeypatch.setattr(measure, "run_tool", ran.append)
     rtg = tmp_path / "rtg"
-    measure._vcfeval(rtg, rtg, rtg, rtg, rtg, tmp_path / "out", squash=False, threads=2)
-    return ran[0]
-
-
-def test_vcfeval_tells_rtg_its_heap(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """rtg's launcher takes 90% of the machine's memory when told nothing (BR-121)."""
-    args = _vcfeval_args(monkeypatch, tmp_path, 16 * 2**30)
-    assert args[:3] == [str(tmp_path / "rtg"), "RTG_MEM=8g", "vcfeval"]
-
-
-def test_vcfeval_refuses_a_heap_too_small(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    with pytest.raises(RuntimeError, match=r"9\.0 GiB .* vcfeval needs 10 GiB"):
-        _vcfeval_args(monkeypatch, tmp_path, 9 * 2**30)
+    for threads in (14, 2):
+        measure._vcfeval(
+            rtg, rtg, rtg, rtg, rtg, tmp_path, squash=False, threads=threads
+        )
+    assert [a[:3] for a in ran] == [[str(rtg), "RTG_MEM=8g", "vcfeval"]] * 2
+    assert [a[a.index("-T") + 1] for a in ran] == ["8", "2"]
