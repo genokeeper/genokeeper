@@ -37,11 +37,18 @@ def test_derived_markers_are_the_derived_state_only() -> None:
     assert "L816" in derived and "FGC24756" not in derived
 
 
-def test_read_yleaf_empty_none(tmp_path: Path) -> None:
+def test_read_yleaf_refuses_a_table_cut_anywhere(tmp_path: Path) -> None:
+    """Yleaf writes a row for each sample it finished, so a header alone is no answer."""
+    path, whole = tmp_path / "hg_prediction.hg", PREDICTION.read_bytes()
+    for n in range(len(whole)):
+        path.write_bytes(whole[:n])
+        with pytest.raises(ValueError, match="hg_prediction.hg"):
+            read_yleaf(path)
+
+
+def test_read_yleaf_na_none(tmp_path: Path) -> None:
     header = PREDICTION.read_text().splitlines()[0]
     path = tmp_path / "hg_prediction.hg"
-    path.write_text(header + "\n")
-    assert read_yleaf(path) is None
     path.write_text(header + "\nsample\tNA\tNA\t0\t0\tNA\tNA\tNA\tNA\n")
     assert read_yleaf(path) is None
 

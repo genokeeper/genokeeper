@@ -727,6 +727,11 @@ def _key(*parts: str) -> str:
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()
 
 
+# A step's reader refusing its result: what it holds, or a file missing beside it. Any other
+# error says nothing about the result: a fault in the reader, a disk that does not answer.
+_REFUSED = (ValueError, KeyError, FileNotFoundError)
+
+
 def _cached(
     work: Path,
     step: str,
@@ -734,11 +739,15 @@ def _cached(
     parts: Sequence[str],
     name: str,
     build: Callable[[Path], None],
+    check: Callable[[Path], object] | None = None,
 ) -> _Step:
     """`<work>/<step>/<key>/<name>`, where `build(directory)` writes `name` and anything
     beside it; built in a fresh directory renamed into place, so a directory that exists
     is complete and is reused as it is, unless `name` no longer resolves there (a symlink
     whose target moved): that directory is removed and built again.
+
+    `check` reads `name` and raises when it is no good. A new one is then not kept. A kept
+    one it refuses (`_REFUSED`) is built again, and replaced only once the new one passed.
 
     The key hashes the step's `version` (its `*_STEP_VERSION`) and the step's inputs, not
     the code nor the genokeeper version: after changing how a step builds its artifact, bump
@@ -746,9 +755,17 @@ def _cached(
     """
     key = _key(step, version, *parts)
     final = work / step / key
-    if final.is_dir():
-        if (final / name).exists():
+    refused = False
+    if (final / name).exists():
+        try:
+            if check is not None:
+                check(final / name)
             return _Step(key=key, path=final / name, reused=True)
+        except _REFUSED as e:
+            refused = True
+            said = f"{_one_line(e)}; building {final} again"
+            print(f"genokeeper run: {step}: {said}", file=sys.stderr)
+    elif final.is_dir():
         shutil.rmtree(final)
     staging = work / step / f".building-{secrets.token_hex(4)}"
     staging.mkdir(parents=True)
@@ -757,6 +774,11 @@ def _cached(
         build(staging)
         if not (staging / name).exists():
             raise RuntimeError(f"step {step} wrote no {name}")
+        if check is not None:
+            check(staging / name)
+        if refused:
+            shutil.rmtree(final)
+            refused = False
         try:
             staging.rename(final)
         except OSError:
@@ -765,8 +787,10 @@ def _cached(
                 raise
             shutil.rmtree(staging, ignore_errors=True)
             return _Step(key=key, path=final / name, reused=True)
-    except BaseException:
+    except BaseException as e:
         shutil.rmtree(staging, ignore_errors=True)
+        if refused:
+            e.add_note(f"the kept result it could not read stays in {final}")
         raise
     timings.record(work, time.monotonic() - began, step=step)
     return _Step(key=key, path=final / name, reused=False)
@@ -1661,11 +1685,12 @@ def _pgx_step(
 
 def _failure(error: BaseException) -> str:
     """A caller's failure in one line: its exit status and the last line of its stderr,
-    or the error's message."""
-    if not isinstance(error, ToolFailed):
-        return _one_line(error)
-    said = [line.strip() for line in (error.stderr or "").splitlines() if line.strip()]
-    return f"exit {error.returncode}" + "".join(f": {line}" for line in said[-1:])
+    or the error's message; then its notes (`_cached`'s)."""
+    text = _one_line(error)
+    if isinstance(error, ToolFailed):
+        said = [x.strip() for x in (error.stderr or "").splitlines() if x.strip()]
+        text = f"exit {error.returncode}" + "".join(f": {x}" for x in said[-1:])
+    return "; ".join([text, *getattr(error, "__notes__", ())])
 
 
 # The MHC reads' step, as a failure's name: OptiType and T1K read them.
@@ -2521,7 +2546,7 @@ def stage3_steps(
 
     def build_smn(out: Path, depth: Path) -> None:
         read_smn_caller(run_smn_caller(cram, fasta, out, threads=threads))
-        found = parascopy_cn(
+        parascopy_cn(
             cram,
             fasta,
             depth,
@@ -2531,10 +2556,13 @@ def stage3_steps(
             models=[Path(SMN_MODEL).stem],
             label=SMN_LABEL,
         )
-        read_parascopy(found)
+
+    def read_smn(path: Path) -> tuple[SmnCaller, ParascopyCall]:
+        bed = path.parent / "cn" / "res.paralog.bed.gz"
+        return read_smn_caller(path), read_parascopy(bed)
 
     def build_yleaf(out: Path) -> None:
-        read_yleaf(run_yleaf(cram, fasta, out, threads=threads))
+        run_yleaf(cram, fasta, out, threads=threads)
 
     caller: SmnCaller | None = None
     parascopy: ParascopyCall | None = None
@@ -2562,11 +2590,11 @@ def stage3_steps(
             "smn.json",
             lambda out: build_smn(out, depth.path),
             tool=SMN_TOOL,
+            check=read_smn,
         )
     )
     if found is not None:
-        caller = read_smn_caller(found.path)
-        parascopy = read_parascopy(found.path.parent / "cn" / "res.paralog.bed.gz")
+        caller, parascopy = read_smn(found.path)
     yleaf: YHaplogroup | None = None
     yleaf_out: Path | None = None
     if sex == "male":
@@ -2577,6 +2605,7 @@ def stage3_steps(
             f"{YLEAF_FOLDER}/{YLEAF_PREDICTION}",
             build_yleaf,
             tool=YLEAF_TOOL,
+            check=read_yleaf,
         )
         if found is not None:
             yleaf = read_yleaf(found.path)
@@ -2983,13 +3012,14 @@ def _cached_step(
     result: str,
     build: Callable[[Path], None],
     tool: str | None = None,
+    check: Callable[[Path], object] | None = None,
 ) -> _Step | None:
     """`_attempt` of the cached step `name` (`_cached`)."""
     return _attempt(
         steps,
         failed,
         name,
-        lambda: _cached(work, name, version, parts, result, build),
+        lambda: _cached(work, name, version, parts, result, build, check),
         tool,
     )
 
@@ -3101,7 +3131,7 @@ def cnv_steps(
     failed: dict[str, str] = {}
 
     def build_delly(out: Path) -> None:
-        vcf = run_delly_cnv(
+        run_delly_cnv(
             cram,
             fasta,
             out,
@@ -3110,11 +3140,9 @@ def cnv_steps(
             masked=masked,
             min_length=t.min_length,
         )
-        read_delly_cnv(vcf, ploidy=ploidy)
 
     def build_cnvpytor(out: Path) -> None:
-        calls = run_cnvpytor(cram, fasta, out, threads=threads, bin_size=t.bin_size)
-        read_cnvpytor(calls, min_length=t.min_length)
+        run_cnvpytor(cram, fasta, out, threads=threads, bin_size=t.bin_size)
 
     common = [cram_key, fasta_sha]
     runs = [
@@ -3128,6 +3156,7 @@ def cnv_steps(
             + [",".join(shards), ",".join(haploid)],
             "dellycnv.vcf.gz",
             build_delly,
+            check=partial(read_delly_cnv, ploidy=ploidy),
         )
     ]
     if cnvpytor:
@@ -3141,6 +3170,7 @@ def cnv_steps(
                 [*common, IMAGES["cnvpytor"], str(t.bin_size)],
                 "calls.tsv",
                 build_cnvpytor,
+                check=partial(read_cnvpytor, min_length=t.min_length),
             )
         )
     _side_by_side(*runs)
@@ -3197,11 +3227,7 @@ def insertion_steps(
         run_insurveyor(cram, fasta, out, threads=threads)
 
     def build_scramble(out: Path) -> None:
-        read_scramble(run_scramble(cram, fasta, out, regions=regions, threads=threads))
-
-    for kept in (work / "scramble").glob("*/meis.txt"):
-        if kept.stat().st_size == 0:  # kept before `build_scramble` refused it
-            kept.unlink()  # `_cached` builds a step without its file again
+        run_scramble(cram, fasta, out, regions=regions, threads=threads)
 
     common = [cram_key, fasta_sha]
     _side_by_side(
@@ -3224,6 +3250,7 @@ def insertion_steps(
             [*common, IMAGES["scramble"], sha256_file(regions)],
             "meis.txt",
             build_scramble,
+            check=read_scramble,
         ),
     )
     if failed:
@@ -3300,16 +3327,21 @@ def paralog_steps(
     steps: dict[str, _Step] = {}
     failed: dict[str, str] = {}
 
-    def unfinished(bed: Path) -> list[str]:
-        """The loci whose model is not on Parascopy's own list of the regions it finished:
-        it logs one that failed, leaves it out and exits 0. A locus without a row in `bed`
-        is no sign of that: it writes none for a copy whose own number it cannot tell."""
+    def read_loci(bed: Path) -> tuple[dict[str, PsCall], float]:
+        """Each locus's call and CATSPER2's ratio; `ValueError` when a locus's model is
+        not on Parascopy's own list of the regions it finished: it logs one that failed,
+        leaves it out and exits 0. A locus without a row in `bed` is no sign of that: it
+        writes none for a copy whose own number it cannot tell."""
         listed = bed.parent / "model" / "list.txt"
         finished = listed.read_text().split() if listed.is_file() else []
-        return [n for n, at in LOCI.items() if f"{at.model}.gz" not in finished]
+        lost = [n for n, at in LOCI.items() if f"{at.model}.gz" not in finished]
+        if lost:
+            raise ValueError(f"Parascopy did not finish {', '.join(lost)}")
+        ratio = json.loads((bed.parent.parent / UNIQUE_JSON).read_text())["ratio"]
+        return {n: read_locus(bed, LOCI[n], loci[n]) for n in LOCI}, ratio
 
     def build_loci(out: Path) -> None:
-        bed = parascopy_cn(
+        parascopy_cn(
             cram,
             fasta,
             depth.path,
@@ -3319,77 +3351,56 @@ def paralog_steps(
             models=[locus.model for locus in LOCI.values()],
             label=PARALOGS_LABEL,
         )
-        if lost := unfinished(bed):
-            raise RuntimeError(f"Parascopy did not finish {', '.join(lost)}")
-        for name, at in LOCI.items():  # a table no one can read is not kept
-            read_locus(bed, at, loci[name])
         _, models = parascopy_data(lab)
         parts = unique_part(spans[unique], models / f"{strc.model}.gz")
         ratio = depth_ratio(cram, fasta, parts, mean_depth)
         (out / UNIQUE_JSON).write_text(json.dumps({"ratio": ratio}))
 
     def build_gauchian(out: Path) -> None:
-        tsv = run_gauchian(cram, fasta, out, threads=threads)
-        read_gauchian(tsv, tsv.with_suffix(".json"))
+        run_gauchian(cram, fasta, out, threads=threads)
+
+    def read_gba1(tsv: Path) -> GauchianCall:
+        return read_gauchian(tsv, tsv.with_suffix(".json"))
 
     def build_kilda(out: Path) -> None:
-        read_kilda(run_kilda(cram, fasta, out, threads=threads, span=spans["LPA"]))
+        run_kilda(cram, fasta, out, threads=threads, span=spans["LPA"])
 
     def build_aldy(out: Path) -> None:
         run_aldy_cyp2a6(cram, fasta, out)
 
     common = [cram_key, fasta_sha]
 
-    def step(name: str, *args: Any) -> _Step | None:
-        return _cached_step(work, steps, failed, name, *args) if name in run else None
+    def step(name: str, *args: Any, check: Any = None) -> _Step | None:
+        if name not in run:
+            return None
+        return _cached_step(work, steps, failed, name, *args, check=check)
 
-    def run_loci() -> _Step | None:
-        return step(
-            "parascopy_loci",
-            PARASCOPY_LOCI_STEP_VERSION,
-            [*common, IMAGES["parascopy"], depth.key, parascopy_md5s(lab)]
-            + [str(mean_depth)]
-            + [
-                json.dumps(
-                    {n: [asdict(LOCI[n]), loci[n]] for n in LOCI}, sort_keys=True
-                )
-            ],
-            "cn/res.paralog.bed.gz",
-            build_loci,
-        )
-
-    found = run_loci()
-    if found is not None and unfinished(found.path):
-        # Kept before `build_loci` refused it. Not a new step version: the `paralogs` table
-        # records it, so every lab's table would be out of use until built again.
-        shutil.rmtree(found.path.parent.parent)
-        del steps["parascopy_loci"]
-        found = run_loci()
-    calls: dict[str, PsCall] = {}
-    ratio: float | None = None
-    if found is not None:
-        calls = {n: read_locus(found.path, LOCI[n], loci[n]) for n in LOCI}
-        ratio = json.loads((found.path.parent.parent / UNIQUE_JSON).read_text())[
-            "ratio"
-        ]
+    found = step(
+        "parascopy_loci",
+        PARASCOPY_LOCI_STEP_VERSION,
+        [*common, IMAGES["parascopy"], depth.key, parascopy_md5s(lab), str(mean_depth)]
+        + [json.dumps({n: [asdict(LOCI[n]), loci[n]] for n in LOCI}, sort_keys=True)],
+        "cn/res.paralog.bed.gz",
+        build_loci,
+        check=read_loci,
+    )
+    calls, ratio = ({}, None) if found is None else read_loci(found.path)
     found = step(
         "gauchian",
         GAUCHIAN_STEP_VERSION,
         [*common, IMAGES["gauchian"]],
         "gauchian.tsv",
         build_gauchian,
+        check=read_gba1,
     )
-    gauchian = (
-        None
-        if found is None
-        else read_gauchian(found.path, found.path.with_suffix(".json"))
-    )
+    gauchian = None if found is None else read_gba1(found.path)
     found = step(
         "kilda",
         KILDA_STEP_VERSION,
         [*common, IMAGES["kilda"], json.dumps(spans["LPA"])],
         "kilda-output/kilda_kiv2.CNs",
         build_kilda,
+        check=read_kilda,
     )
     kiv2 = None if found is None else read_kilda(found.path)
     found = step(
