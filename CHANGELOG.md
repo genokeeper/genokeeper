@@ -32,6 +32,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   table built while Yleaf failed withholds the Y haplogroup from every male sample. If the "Y
   haplogroup" line that `genokeeper calibrate --only stage3 --report` prints says "withheld", build
   the table again: rename `calibration/stage3/` in the lab, run `genokeeper calibrate --only stage3`,
+  then `genokeeper run` (BR-109).
+- `genokeeper refresh` starts a run when a calibration table holds something else, also when it was
+  built again under the same versions; before, it kept the grading of the old table (BR-111).
   then `genokeeper run`, as `genokeeper refresh` does not see such a table (BR-109).
 - A region Parascopy did not finish now fails the paralog step, which names the locus. Parascopy itself
   leaves the region out and ends well, so the locus read "no row" and stayed so in later runs. Until a
