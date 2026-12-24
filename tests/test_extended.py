@@ -3,6 +3,7 @@
 import random
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -299,3 +300,200 @@ def test_the_controls_are_hg001_and_hg005_under_their_published_names(
 def test_the_spread_figures_are_median_min_max_and_empty_for_none() -> None:
     assert extended._spread([3.0, 1.0, 2.0, 10.0]) == [2.5, 1.0, 10.0]  # pyright: ignore[reportPrivateUsage]
     assert extended._spread([]) == []  # pyright: ignore[reportPrivateUsage]
+
+
+# --- the scored people, with the projections replaced by known coordinates -------------------
+
+
+def _scored_reference(tmp_path: Path) -> Path:
+    """A reference folder of six sites and three centres on the first axis: the label at 0
+    (spread 1), X at 1 (spread 2) and Y at 5 (spread 1)."""
+    import json
+
+    out = tmp_path / "ref"
+    out.mkdir()
+    (out / "pruned.bim").write_text(
+        "".join(f"1\tv{k}\t0\t{k + 1}\tG\tA\n" for k in range(6))
+    )
+    center = [0.0] * closest.N_PC
+
+    def at(x: float) -> list[float]:
+        return [x, *center[1:]]
+
+    (out / closest.CENTROIDS).write_text(
+        json.dumps(
+            {
+                extended.GROUP: {"n": 20, "center": at(0.0), "spread": 1.0},
+                "X": {"n": 20, "center": at(1.0), "spread": 2.0},
+                "Y": {"n": 20, "center": at(5.0), "spread": 1.0},
+            }
+        )
+    )
+    return out
+
+
+def _fake_projection(monkeypatch, where: dict[str, float], seen: dict) -> None:
+    """`closest.project` answers from `where` (the first axis of each person), the repeats
+    shifted a little, and records the dosages of the bed it is given."""
+
+    def at(x: float) -> list[float]:
+        return [x, *([0.0] * (closest.N_PC - 1))]
+
+    def project(bed, pca, out, *, keep=None, extract=None):
+        names = [
+            line.split()[1] for line in bed.with_suffix(".fam").read_text().splitlines()
+        ]
+        if extract is None and bed.is_file():
+            seen["dosages"] = dict(
+                zip(names, fa.read_dosages(bed, len(names), range(len(names))).values())
+            )
+            seen["order"] = names
+        shift = (
+            0.0
+            if extract is None
+            else 0.01
+            * int(extract.stem.removeprefix("sites").removeprefix("test-sites") or 0)
+        )
+        return {n: at(where[n] + shift) for n in names}
+
+    monkeypatch.setattr(closest, "project", project)
+    monkeypatch.setattr(
+        closest,
+        "block_subsets",
+        lambda bim, n=10: [["v0", "v1"], ["v2", "v3"], ["v4", "v5"]],
+    )
+
+
+def test_trio_scores_scores_the_given_people_as_the_benchmark_gives_them(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from genokeeper.ancestry import trio
+
+    out = _scored_reference(tmp_path)
+    here = []
+    for name in ("P1", "P2", "P3"):
+        m = trio.TrioMember(name, tmp_path / f"{name}.vcf.gz", tmp_path / f"{name}.bed")
+        if name != "P3":  # P3's files are absent
+            m.vcf.touch()
+            m.bed.touch()
+        here.append(m)
+    genotypes = {
+        "P1": ["0/0", "0/1", "1/1", "./.", "0/0", "1/1"],
+        "P2": ["0/1"] * 6,
+        "P3": ["./."] * 6,
+    }
+    asked: list[Any] = []
+
+    def fake_genotypes(member, sites):
+        asked.append(sites)
+        return genotypes[member.sample]
+
+    monkeypatch.setattr(trio, "genotypes", fake_genotypes)
+    monkeypatch.setattr(
+        trio, "trio_members", lambda lab: pytest.fail("the given people were not used")
+    )
+    seen: dict = {}
+    _fake_projection(monkeypatch, {"P1": 0.2, "P2": 3.4, "P3": 9.0}, seen)
+    table = replace(
+        _table(True), outlier_scaled=99.0, accuracy={"X": [9, 10], "Y": [9, 10]}
+    )
+    got = extended.trio_scores(table, out, tmp_path / "w", tmp_path, here, "t")
+    people = got["people"]
+    assert set(people) == {"P1", "P2"}  # P3 is left out, not scored as all missing
+    assert asked[0][0] == ("chr1", 1, "A", "G")  # REF is the bim's second allele
+    assert seen["dosages"]["P1"] == [0, 1, 2, None, 0, 2]
+    assert seen["dosages"]["P2"] == [1] * 6
+    p1, p2 = people["P1"], people["P2"]
+    assert (p1["sites with a genotype"], p1["fraction of the sites"]) == (5, 0.8333)
+    assert (p2["sites with a genotype"], p2["fraction of the sites"]) == (6, 1.0)
+    assert (p1["nearest group"], p1["second group"]) == (extended.GROUP, "X")
+    assert (p2["nearest group"], p2["second group"]) == ("Y", "X")
+    assert p1["first group's distance in its spreads"] == 0.2
+    assert p1["gap to the second group"] == 0.6
+    # without a list the trio's own members are read
+    monkeypatch.setattr(trio, "trio_members", lambda lab: [here[1]])
+    assert set(
+        extended.trio_scores(table, out, tmp_path / "w2", tmp_path)["people"]
+    ) == {"P2"}
+
+
+def test_read_sites_names_the_bims_second_allele_the_reference(tmp_path: Path) -> None:
+    from genokeeper.ancestry import trio
+
+    bim = tmp_path / "r.bim"
+    bim.write_text("1\tv\t0\t5\tG\tA\n")
+    assert trio.read_sites(bim) == [("chr1", 5, "A", "G")]
+
+
+def test_the_scale_figures_are_over_the_people_not_over_one_persons_repeats(
+    tmp_path: Path, monkeypatch
+) -> None:
+    out = _scored_reference(tmp_path)
+    where = {"a": 0.2, "b": -0.4, "c": 0.1, "d": 0.3}
+    _fake_projection(monkeypatch, where, {})
+    table = replace(_table(True), outlier_scaled=99.0, accuracy={"X": [9, 10]})
+    (tmp_path / "w").mkdir()
+    (tmp_path / "test.fam").write_text("".join(f"0 {n} 0 0 0 -9\n" for n in where))
+    got = extended._verdicts(  # pyright: ignore[reportPrivateUsage]
+        table, out, tmp_path / "test.bed", tmp_path / "w", 4
+    )
+    assert got["first group's distance in its spreads (median, min, max)"] == [
+        0.25,
+        0.1,
+        0.4,
+    ]
+    assert got["gap to the second group (median, min, max)"] == [0.7, 0.4, 1.0]
+    assert got["nearest group is the Ashkenazi group"] == 4
+
+
+def test_false_naming_uses_each_folds_own_centres(tmp_path: Path) -> None:
+    """The label's people of fold 0 sit far out, so the centre built without fold 0 and the
+    centre built without another fold differ: one person is the label's nearest only by the
+    latter."""
+    out, kept = tmp_path / "out", tmp_path / "keep"
+    out.mkdir()
+    people = (
+        [(extended.GROUP, f"a{i}") for i in range(20)]
+        + [("B", f"b{i}") for i in range(20)]
+        + [("D", f"d{i}") for i in range(20)]
+    )
+    (out / "pruned.fam").write_text("".join(f"{g} {i} 0 0 0 -9\n" for g, i in people))
+    fold_of = af.assign_folds(people)
+    special = next(i for g, i in people if g == "B" and fold_of[i] != 0)
+    where: dict[str, float] = {}
+    for g, i in people:
+        where[i] = {extended.GROUP: 0.0, "B": 10.0, "D": -8.0}[g]
+        if g == extended.GROUP and fold_of[i] == 0:
+            where[i] = -20.0
+    where[special] = -6.0
+    header = "#FID IID " + " ".join(f"PC{k}_AVG" for k in range(1, closest.N_PC + 1))
+    rows = [header] + [
+        f"{g} {i} {where[i]} " + " ".join(["0"] * (closest.N_PC - 1)) for g, i in people
+    ]
+    for k in range(af.FOLDS):
+        folder = kept / f"fold{k}" / "all"
+        folder.mkdir(parents=True)
+        (folder / "score.sscore").write_text("\n".join(rows) + "\n")
+    got = extended.false_naming(out, kept, {})
+
+    def brute(train_fold_of_k) -> int:
+        n = 0
+        for k in range(af.FOLDS):
+            train = {i for _, i in people if fold_of[i] != train_fold_of_k(k)}
+            mean = {}
+            for grp in (extended.GROUP, "B", "D"):
+                xs = [where[i] for g, i in people if g == grp and i in train]
+                mean[grp] = sum(xs) / len(xs)
+            for g, i in people:
+                if g != extended.GROUP and fold_of[i] == k:
+                    n += (
+                        min(mean, key=lambda m: abs(where[i] - mean[m]))
+                        == extended.GROUP
+                    )
+        return n
+
+    expected = brute(lambda k: k)
+    assert got["with the Ashkenazi group nearest"] == expected
+    assert expected != brute(
+        lambda k: 0
+    )  # the first fold's centres would give another count
