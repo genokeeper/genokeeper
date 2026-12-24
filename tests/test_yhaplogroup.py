@@ -62,6 +62,12 @@ ERROR 04:53:15.1 (0.1 s) - Call: 'samtools view -b x.cram' failed. Reason given:
 '
 WARNING 04:53:15.2 (0.1 s) - Skipping x.cram: Failed command execution
 """
+WARNED = """\
+ERROR 04:53:37.0 (2.5 s) - Call: 'samtools view -b x.cram' failed. Reason given: '[W::x] an old index
+[E::x] truncated file
+'
+INFO 04:53:37.2 (2.7 s) - Done!
+"""
 CUT_SHORT = """\
 WARNING 04:53:35.0 (0.0 s) - --ref-fasta /ref/g.fa: skipping build validation.
 WARNING 04:53:37.1 (2.6 s) - Skipping x.cram: [Errno 28] No space left on device
@@ -73,6 +79,7 @@ INFO 04:53:37.2 (2.7 s) - Done!
     ("log", "rows", "left", "said"),
     [
         (KILLED, 0, ["x.chr"], "Call: 'samtools view -b x.cram' failed"),
+        (WARNED, 0, ["x.chr"], "an old index ... [E::x] truncated file"),
         # A markers file cut short: Yleaf predicts from it, wrongly and with a QC of 1.
         (CUT_SHORT, 1, ["x.chr", "x.out"], "No space left on device"),
         (None, 0, [], "x.cram"),

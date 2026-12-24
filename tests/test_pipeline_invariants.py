@@ -2225,6 +2225,41 @@ def test_a_kept_result_without_a_region_is_called_again(
         assert not inputs["steps"]["parascopy_loci"]["reused"]
 
 
+def test_a_kept_result_without_parascopys_list_is_called_again(genome: Genome) -> None:
+    """Without the list nothing says its regions were finished."""
+    _run_genome(genome)
+    kept = genome.lab.paths.reports / "work" / "parascopy_loci"
+    (listed,) = kept.glob("*/cn/model/list.txt")
+    listed.unlink()
+    statements, _, _ = _slice3d(genome, _run_genome(genome))
+    assert statements["paralogs:STRC"]["kind"] != "unassessed"
+    assert genome.slice3d.runs["parascopy cn"] == 2
+
+
+def test_an_unreadable_parascopy_table_fails_its_step_and_is_not_kept(
+    genome: Genome,
+) -> None:
+    genome.slice3d.torn = True
+    statements, _, inputs = _slice3d(genome, _run_genome(genome))
+    reason = str(statements["paralogs:STRC"]["reason"])
+    assert reason.startswith("parascopy_loci failed: ")
+    assert "parascopy_loci" not in inputs["steps"]
+    genome.slice3d.torn = False
+    statements, _, _ = _slice3d(genome, _run_genome(genome))
+    assert statements["paralogs:STRC"]["kind"] != "unassessed"
+
+
+def test_a_yleaf_result_kept_before_its_check_is_not_used(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step version 1 kept what Yleaf left of a sample it did not finish (BR-109)."""
+    with monkeypatch.context() as before:
+        before.setattr(pipeline, "YLEAF_STEP_VERSION", "1")
+        _run_genome(genome)
+    _run_genome(genome)
+    assert genome.stage3.runs["yleaf"] == 2
+
+
 def test_parascopy_depth_once(genome: Genome) -> None:
     """SMN1 and the paralog loci read one Parascopy depth of the CRAM: one container."""
     run_id = _run_genome(genome)

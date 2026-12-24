@@ -38,8 +38,8 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - A region Parascopy did not finish now fails the paralog step, which names the locus. Parascopy itself
   leaves the region out and ends well, so the locus read "no row" and stayed so in later runs. Until a
   run in which it finishes, all six loci the step serves are unassessed, not only the lost one. The next
-  `genokeeper run` calls such a result again by itself. BR-110 says how to tell whether a `paralogs`
-  calibration table was built from one.
+  `genokeeper run` calls such a result again by itself. A `paralogs` calibration table built before may
+  rest on one, and its report cannot tell; BR-110 gives a rebuild that rules it out.
 - The daily update check on a Mac sends one notification naming a source it could not check on
   three days in a row, then is silent about it until it has worked and broken again (BR-082).
   Above five such sources it gives their number instead of their names.

@@ -3300,7 +3300,8 @@ def paralog_steps(
         """The loci whose model is not on Parascopy's own list of the regions it finished:
         it logs one that failed, leaves it out and exits 0. A locus without a row in `bed`
         is no sign of that: it writes none for a copy whose own number it cannot tell."""
-        finished = (bed.parent / "model" / "list.txt").read_text().split()
+        listed = bed.parent / "model" / "list.txt"
+        finished = listed.read_text().split() if listed.is_file() else []
         return [n for n, at in LOCI.items() if f"{at.model}.gz" not in finished]
 
     def build_loci(out: Path) -> None:
@@ -3316,6 +3317,8 @@ def paralog_steps(
         )
         if lost := unfinished(bed):
             raise RuntimeError(f"Parascopy did not finish {', '.join(lost)}")
+        for name, at in LOCI.items():  # a table no one can read is not kept
+            read_locus(bed, at, loci[name])
         _, models = parascopy_data(lab)
         parts = unique_part(spans[unique], models / f"{strc.model}.gz")
         ratio = depth_ratio(cram, fasta, parts, mean_depth)

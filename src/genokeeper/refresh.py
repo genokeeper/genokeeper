@@ -7,9 +7,9 @@ In this order, under `<work>/.refresh.lock` and umask 077:
    latest snapshot's (or that snapshot records none).
 2. Each refreshed source fetched by `scripts/bootstrap.sh --refresh STEP`, recorded new,
    unchanged or failed.
-3. A run when a grading input's newest file on disk, the gnomAD FAF manifest or a
-   calibration table's `versions.json` differs (by sha256) from what the latest snapshot
-   recorded, or the analyser still differs.
+3. A run when a grading input's newest file on disk, the gnomAD FAF manifest or a file of
+   a calibration table (`calibrate.tables.table_files`) differs (by sha256) from what the
+   latest snapshot recorded, or the analyser still differs.
 4. The publications of the trusted findings and the watch-list VUS, the explanations (only
    with `--explain`), the dashboard and the retention of dated folders.
 5. One record in `<lab>/refresh/log.jsonl`.
@@ -124,7 +124,7 @@ GRADING_INPUTS: tuple[str, ...] = (
     "gencc",
 )
 # The `run.inputs` keys of what the lab builds itself, compared the same way: the gnomAD FAF
-# table's manifest (`genokeeper build-faf`) and each calibration table's `versions.json`
+# table's manifest (`genokeeper build-faf`) and each calibration table's files
 # (`genokeeper calibrate`), so a refresh after either grades on it.
 LAB_TABLES: tuple[str, ...] = ("faf", "tables")
 LOCK_NAME = ".refresh.lock"  # under reports/work, beside the run's own lock
