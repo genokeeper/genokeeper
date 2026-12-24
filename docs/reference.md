@@ -316,8 +316,8 @@ panel's ancestry positions (an unknown or low call goes in as a no-call), each s
 its percentile against the population you are closest to (one below 0.75 overlap is
 unassessed, what pgsc_calc computed kept under `claim.withheld`), and APOE's diplotype from our
 calls at rs429358 and rs7412. pgsc_calc runs once per batch of scoring files, each batch as many
-variants as Docker's memory holds (1 kB for each), up to 16 GB: three batches, for these scores and
-for the research ones. Every batch must place you at the same ancestry similarity, or their
+variants as Docker's memory holds (1 kB for each), up to 16 GB: from there on three batches, for these scores and
+for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
 results are refused. Which scores share a batch moves Z in the fourth decimal and can move a
 percentile by a fraction of a point (pgsc_calc adds rounded sums), so a score that moved by no more
 than 0.001 in Z and one percentile point is not listed as changed, even when its decile did.

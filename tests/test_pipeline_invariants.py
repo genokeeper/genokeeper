@@ -2218,7 +2218,7 @@ def test_a_kept_result_without_a_region_is_called_again(
     assert genome.slice3d.runs["parascopy cn"] == 2
     strc = statements["paralogs:STRC"]
     if again == "fails":
-        assert strc["reason"] == STRC_LOST
+        assert str(strc["reason"]).startswith(f"{STRC_LOST}; the kept result")
         assert "parascopy_loci" not in inputs["steps"]
     else:
         assert strc["claim"] == whole["paralogs:STRC"]["claim"]
@@ -2270,26 +2270,6 @@ def test_an_empty_scramble_table_fails_its_step(genome: Genome) -> None:
     assert "scramble" not in inputs["steps"]
 
 
-def test_a_kept_empty_scramble_table_is_built_again(genome: Genome) -> None:
-    """One kept before the step refused it."""
-    _run_genome(genome)
-    (kept,) = (genome.lab.paths.reports / "work" / "scramble").glob("*/meis.txt")
-    kept.write_text("")
-    statements, _, _ = _slice3d(genome, _run_genome(genome))
-    assert statements["insertions:screen"]["kind"] == "non_finding"
-    assert genome.slice3d.runs["scramble"] == 2
-
-
-def test_a_kept_damaged_scramble_table_leaves_insertions_unassessed(
-    genome: Genome,
-) -> None:
-    _run_genome(genome)
-    (kept,) = (genome.lab.paths.reports / "work" / "scramble").glob("*/meis.txt")
-    kept.write_bytes(b"\xff\xfe")
-    statements, _, _ = _slice3d(genome, _run_genome(genome))
-    assert statements["insertions:screen"]["kind"] == "unassessed"
-
-
 def test_a_neanderthal_share_kept_before_its_check_is_not_used(
     genome: Genome, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -2300,6 +2280,72 @@ def test_a_neanderthal_share_kept_before_its_check_is_not_used(
         _run_genome(genome)
     _run_genome(genome)
     assert genome.typing.runs["hmmix"] == 2
+
+
+@pytest.mark.parametrize(
+    ("kept", "tool", "statement"),
+    [
+        ("scramble/*/meis.txt", "scramble", "insertions:screen"),
+        ("cnvpytor/*/calls.tsv", "cnvpytor", "cnv:screen"),
+        ("dellycnv/*/dellycnv.vcf.gz", "delly cnv", "cnv:screen"),
+        ("parascopy_loci/*/cn/res.paralog.bed.gz", "parascopy cn", "paralogs:STRC"),
+        ("gauchian/*/gauchian.tsv", "gauchian", "paralogs:GBA1"),
+        ("kilda/*/kilda-output/kilda_kiv2.CNs", "kilda", "lpa:LPA"),
+        ("smn/*/smn.json", "smncaller", "smn:SMN1"),
+        ("yleaf/*/yleaf/hg_prediction.hg", "yleaf", "yleaf:haplogroup"),
+    ],
+)
+def test_a_kept_result_its_reader_refuses_is_called_again(
+    genome: Genome, kept: str, tool: str, statement: str
+) -> None:
+    """Called again once, and the run ends as with a good one."""
+    whole = _statements(genome, _run_genome(genome))[statement]
+    (path,) = (genome.lab.paths.reports / "work").glob(kept)
+    damaged = path.read_bytes()[:60] if path.suffix == ".gz" else b"\xff\xfe"
+    path.write_bytes(damaged)
+    again = _statements(genome, _run_genome(genome))[statement]
+    assert (again["kind"], again["claim"]) == (whole["kind"], whole["claim"])
+    assert {**genome.stage3.runs, **genome.slice3d.runs}[tool] == 2
+    assert path.read_bytes() != damaged
+
+
+@pytest.mark.parametrize("how", ["the tool fails", "the new one is refused"])
+def test_a_refused_kept_result_stays_until_a_good_one_replaces_it(
+    genome: Genome, capsys: pytest.CaptureFixture[str], how: str
+) -> None:
+    """The reader may be at fault: the old folder is not lost, and is named."""
+    _run_genome(genome)
+    (path,) = (genome.lab.paths.reports / "work" / "scramble").glob("*/meis.txt")
+    path.write_bytes(b"\xff\xfe")
+    genome.slice3d.fail = {"scramble"} if how == "the tool fails" else set()
+    genome.slice3d.no_meis_table = how == "the new one is refused"
+    screen = _slice3d(genome, _run_genome(genome))[0]["insertions:screen"]
+    assert screen["kind"] == "unassessed"
+    assert str(path.parent) in str(screen["reason"])
+    assert str(path.parent) in capsys.readouterr().err
+    assert path.read_bytes() == b"\xff\xfe"
+
+
+@pytest.mark.parametrize("error", [IndexError, PermissionError])
+def test_an_error_that_is_no_refusal_replaces_nothing(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch, error: type[Exception]
+) -> None:
+    """A fault in the reader, or a disk that does not answer, is not the result's."""
+    _run_genome(genome)
+    (path,) = (genome.lab.paths.reports / "work" / "scramble").glob("*/meis.txt")
+    kept = path.stat().st_ino
+
+    def broken(_: Path) -> None:
+        raise error("broken")
+
+    monkeypatch.setattr(pipeline, "read_scramble", broken)
+    if error is IndexError:
+        with pytest.raises(IndexError):
+            _run_genome(genome)
+    else:
+        screen = _slice3d(genome, _run_genome(genome))[0]["insertions:screen"]
+        assert screen["kind"] == "unassessed"
+    assert (path.stat().st_ino, genome.slice3d.runs["scramble"]) == (kept, 1)
 
 
 def test_parascopy_depth_once(genome: Genome) -> None:
