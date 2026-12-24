@@ -14,10 +14,11 @@
 Genokeeper analyses your own whole-genome sequencing (WGS) data on your own Mac. It takes the
 raw FASTQ reads of a 30x WGS run, aligns them to GRCh38 and calls the variants with DeepVariant,
 then reports ClinVar findings, carrier status, drug response (pharmacogenomics), polygenic
-scores, haplogroups, repeat expansions and copy-number changes. It grades each genotype call
-with the error rate of its kind of call, measured on public reference samples
-([Genome in a Bottle](https://doi.org/10.1038/sdata.2016.25)'s HG002, HG003 and HG004); a kind
-it could not measure is withheld, not graded. When
+scores, haplogroups, repeat expansions and copy-number changes. It grades a small
+variant's genotype with the error rate of its kind of call, measured on public reference samples
+([Genome in a Bottle](https://doi.org/10.1038/sdata.2016.25)'s HG002, HG003 and HG004). A
+DeepVariant call with no measured rate, such as one outside those samples' truth regions, is
+marked "outside calibrated regions" and graded on DeepVariant's own quality score. When
 you run `genokeeper refresh`, it fetches the newest releases of ClinVar, ClinGen, GenCC, CPIC,
 ClinPGx and the GWAS Catalog and grades your calls on them again. An optional daily check tells you
 when a newer release is out. It never runs the refresh for you.
@@ -29,9 +30,9 @@ AGPL-3.0-or-later, but six components the bootstrap fetches are non-commercial o
 pipeline as a whole is for non-commercial use ([Licence](#licence)).
 
 **As far as we know, a first.** In a search for prior art on 2026-11-14 we found no other
-open-source personal-genome tool that shows, on each genotype call, the chance it is wrong as
-measured on Genome in a Bottle samples in its own calibration runs, next to an evidence level
-that quotes the curator. Nor one that combines this with calling the raw reads on your own
+open-source personal-genome tool that shows, on each measured genotype call, the chance it is
+wrong as measured on Genome in a Bottle samples in its own calibration runs, next to an evidence
+level that quotes the curator. Nor one that combines this with calling the raw reads on your own
 machine, grading the same calls again on new releases with a diff per result, plain-language
 explanations labelled with the model and the sources they were written from, a command an AI
 agent can query, and a public demo built from a reference sample's own reads.
@@ -603,8 +604,12 @@ confirmed in a clinical laboratory.
 
 ### How accurate are the results?
 
-Each genotype carries an error rate measured on GIAB's HG002, HG003 and HG004, by kind of call;
-a kind that could not be measured is withheld, not graded. Polygenic scores, GWAS associations
+A small variant's genotype carries the error rate of its kind of call, measured on GIAB's HG002,
+HG003 and HG004. A DeepVariant call with no measured rate, such as one outside those samples'
+truth regions, is still shown: its chance of error reads "not measured", it is marked "outside
+calibrated regions", and its grade rests on DeepVariant's own quality score. Repeat loci, copy
+numbers and gene types have calibration tables of their own; a locus or gene its table rules out
+is withheld, not graded. Polygenic scores, GWAS associations
 and VEP predictions carry none of their own. The demo's
 [calibration page](https://genokeeper.github.io/genokeeper/calibration.html) shows every table
 and the samples behind it. The demo is HG002, itself a calibration sample: its rows marked "same
