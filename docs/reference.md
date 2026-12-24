@@ -693,9 +693,9 @@ reference samples**: not what a person is, not a heritage, not a nationality. Th
 20 principal components come from plink2 (`--pca 20 allele-wts`); the person and each reference
 individual are projected through the same `--score` call, so their coordinates are comparable.
 A group's centre is the mean of its individuals' coordinates; groups of 20 or more individuals
-can be named, and the nearest three by Euclidean distance are listed with the panel's own label,
-the number of reference individuals, the distance and the group's spread. Every ancestry
-statement ends with: "This describes similarity of your DNA to reference samples. It says
+can be named, and the nearest three of them by Euclidean distance are listed with the panel's
+own label, the number of reference individuals, the distance and the group's spread. Every
+ancestry finding ends with: "This describes similarity of your DNA to reference samples. It says
 nothing about religion, identity or nationality, and it does not change any health result."
 
 How far a repeat of the measurement moves the answer is measured on the person: the genotypes
@@ -734,7 +734,7 @@ append fault no longer reproduces), twice, with an identical `table.json`:
   [claims, wrong] by factor: 2: [218, 11], 3: [270, 20], 4: [232, 13], 6: [172, 11],
   8: [119, 3]; factor 8 is kept and no group is left out. Judging each fold by the factor chosen
   on the other four folds gives 119 claims, 3 wrong (2.5%), under the 5% the claim promises;
-- what each kind of person is told: of the 1,713 individuals of nameable groups, 116 are
+- what each kind of person is told: of the 1,713 individuals of groups that can be named, 116 are
   "clearly closest" (none wrong), 925 get the nearest groups unranked, 640 get "a group with too
   few samples to name is as close or closer" and 32 "no reference group is close"; of the 2,311
   individuals of the other 307 groups, 3 are "clearly closest" (all three wrong), 216 get the
@@ -749,9 +749,11 @@ append fault no longer reproduces), twice, with an identical `table.json`:
   named, with the note "supported by 7 of 7 held-out reference individuals; not confirmed on an
   independent set". The pass mark is at most one miss; applied with the same rule (each
   individual's nearest centre of all, from the folds) to the 221 groups of 5 to 19 individuals it
-  passes 40, so it is weak evidence ([BR-072](bugs/BR-072.md)).
+  passes 40, but 62 of those 221 groups, among them the 22 of exactly five individuals, cannot be
+  tested in full by the folds (159 can), so the 40 shows neither that the mark is weak nor that it
+  is strong ([BR-072](bugs/BR-072.md)).
 
-Sizes of the claim: 0 wrong of 116 claims on the nameable groups' individuals has a 95%
+Sizes of the claim: 0 wrong of 116 claims on the individuals of groups that can be named has a 95%
 (Clopper-Pearson) upper bound of 3.1%; pooled over everyone, 3 wrong of 119 claims is 0.5% to
 7.2%. The held-out people are the reference's own mix of groups, not the mix of people who run
 genokeeper; the rows for factors 2 to 6 count claims after gating on the same individuals, and
