@@ -771,10 +771,14 @@ for benchmark-quality genotypes; whether it does for every sequencing run is not
 same reference, as genetic similarity to reference samples, never as ethnicity or as a health
 grade. It exists only where the reference, its P file and the `ancestry_fine` table exist.
 
-- **Merged groups.** Groups the ranking confuses are merged until each remaining label is the
-  nearest group, among those that can be named, for at least 90% of its held-out individuals
-  (`fine_admixture.merge_groups`). A group with too few individuals never stands alone. The
-  labels are the table's `merged` map.
+- **Merged groups.** In two steps. Groups the ranking confuses are merged until each remaining
+  label is the nearest nameable group for at least 90% of its held-out individuals
+  (`fine_admixture.merge_groups`). Then a P file is built without one fold, that fold's
+  individuals are projected on it once, and labels are merged by their mutual leakage until each
+  recovers at least 0.8 of its own share (`recoverable.merge_path`; the table's `merged` map
+  holds the result and its `recovery` the figures per label). A group with too few individuals
+  never stands alone. The recovery is measured on the fold that chose the labels, so it is
+  optimistic; the simulated mixtures use another fold.
 - **How it is computed.** `fastmixture --supervised` builds the frequency file `.P` once, with
   K = the number of merged labels and a fixed seed and thread count. A person is then projected
   (`--projection`) onto it, and again on 100 copies made from random halves of the genome's 1 Mb
