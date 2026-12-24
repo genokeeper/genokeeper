@@ -4125,9 +4125,11 @@ def test_calibrate_writes_a_table_the_run_accepts(
         assert (
             cli.main(["calibrate", "--only", "small_variants", "--threads", "2"]) == 2
         )
-        err = capsys.readouterr().err
-        assert err.startswith("genokeeper calibrate: ") and re.search(match, err), err
-        assert len(err.strip().splitlines()) == 1 and not table_dir(lab).exists()
+        lines = capsys.readouterr().err.strip().splitlines()
+        said = [x for x in lines if not x.startswith("genokeeper: aligning with ")]
+        assert len(said) == 1 and not table_dir(lab).exists(), lines
+        assert said[0].startswith("genokeeper calibrate: ")
+        assert re.search(match, said[0]), said
 
     monkeypatch.setattr(calibrate_build, "count_cells", count_cells)
     monkeypatch.setattr(calibrate_build, "downsample", failed)
