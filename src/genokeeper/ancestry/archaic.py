@@ -5,7 +5,8 @@ recorded: the user's PASS calls split one VCF per autosome (hmmix pairs each wit
 ancestral FASTA by the varying part of the names), `create_ingroup` against the 1000G+HGDP
 outgroup on the strict callability mask (refused when the observations come back nearly
 empty, as they do silently without vcftools), `train`, and `decode -admixpop` with the four
-high-coverage archaic genomes, which writes `decoded.diploid.txt`.
+high-coverage archaic genomes, which writes `decoded.diploid.txt`. The script refuses when a
+`bcftools` or `vcftools` hmmix started did not end well, which hmmix does not notice (BR-116).
 
 A decoded `Archaic` segment is Neanderthal when the most derived SNPs it shares with any of
 the three Neanderthals (Altai, Vindija, Chagyrskaya) outnumber those it shares with
@@ -36,7 +37,7 @@ DENISOVA = "Denisova"
 # truth gave 133,532).
 MIN_OBS_ROWS = 1000
 
-_SCRIPT = """\
+_SCRIPT = r"""
 set -euo pipefail
 vcf="$1"; work="$2"; min_obs="$3"
 cd "$work"
@@ -53,13 +54,36 @@ join() { local IFS=,; echo "$*"; }
 vcfs=$(join $(for c in $chroms; do echo "vcf/owner.chr$c.vcf.gz"; done))
 ancs=$(join $(for c in $chroms; do echo "anc/hg38_ancestral/homo_sapiens_ancestor_$c.fa"; done))
 arch=$(join $(for c in $chroms; do echo "/h/archaic/individuals_highcov.$c.bcf"; done))
-hmmix create_ingroup -ind="$ind" -vcf="$vcfs" -weights=/h/hg38_strick_callability_mask.bed \
+# hmmix reads bcftools and vcftools through a shell and never looks at how they ended, so
+# while it runs each is behind a stand-in that leaves a mark unless the tool ended well.
+marks=$(mktemp -d); shims=$(mktemp -d)
+for tool in bcftools vcftools; do
+  cat > "$shims/$tool" <<EOF
+#!/bin/sh
+mark=\$(mktemp "$marks/$tool.XXXXXX")
+"$(command -v "$tool")" "\$@"
+code=\$?
+if [ \$code -eq 0 ]; then rm "\$mark"; else echo "exit \$code" > "\$mark"; fi
+exit \$code
+EOF
+  chmod +x "$shims/$tool"
+done
+run_hmmix() {
+  PATH="$shims:$PATH" hmmix "$@"
+  for mark in "$marks"/*; do
+    [ -e "$mark" ] || continue
+    name=${mark##*/}
+    echo "hmmix $1: ${name%.*} ended with $(grep . "$mark" || echo "no exit status")" >&2
+    exit 4
+  done
+}
+run_hmmix create_ingroup -ind="$ind" -vcf="$vcfs" -weights=/h/hg38_strick_callability_mask.bed \
   -outgroup=/h/hg38_Outgroup_1000g_HGDP.txt -ancestral="$ancs" -out=obs
 obs="obs.$ind.txt"
 [ "$(wc -l < "$obs")" -gt "$min_obs" ] || { echo "hmmix: $obs nearly empty" >&2; exit 3; }
-hmmix train -obs="$obs" -weights=/h/hg38_strick_callability_mask.bed -mutrates=/h/hg38_mutationrate.bed \
+run_hmmix train -obs="$obs" -weights=/h/hg38_strick_callability_mask.bed -mutrates=/h/hg38_mutationrate.bed \
   -out=trained.json
-hmmix decode -obs="$obs" -weights=/h/hg38_strick_callability_mask.bed -mutrates=/h/hg38_mutationrate.bed \
+run_hmmix decode -obs="$obs" -weights=/h/hg38_strick_callability_mask.bed -mutrates=/h/hg38_mutationrate.bed \
   -param=trained.json -admixpop="$arch" -out=decoded
 rm -rf anc vcf
 """

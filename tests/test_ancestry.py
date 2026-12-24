@@ -7,6 +7,8 @@ EUR, MID). `hg002.hmmix.decoded.txt` is hmmix 0.9.2's `decode -admixpop` on the 
 (Task 5)."""
 
 import json
+import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -183,6 +185,75 @@ def test_run_hmmix_one_container(
         "/in/owner.vcf.gz",
     ):
         assert step in script, step
+
+
+# What hmmix 0.9.2 does with the two tools: a shell command it reads and never waits for.
+HMMIX = """\
+#!/bin/bash
+case $1 in
+  create_ingroup)
+    sh -c 'bcftools view -v snps x | bcftools norm -m +any | vcftools --vcf -' >/dev/null
+    seq 1 2000 > obs.S.txt;;
+  decode) sh -c 'bcftools view -a -R x y' >/dev/null; echo chrom > decoded.diploid.txt;;
+esac
+exit 0
+"""
+CHILD = """\
+#!/bin/bash
+[ "$1" = query ] && echo S
+if [ -n "$KILL" ] && [[ "$(basename "$0") $*" == *"$KILL"* ]]; then kill -9 $$; fi
+if [ -n "$ORPHAN" ] && [[ "$(basename "$0") $*" == *"$ORPHAN"* ]]; then kill -9 $PPID; fi
+if [ -n "$FAIL" ] && [[ "$(basename "$0") $*" == *"$FAIL"* ]]; then exit 7; fi
+exit 0
+"""
+
+
+@pytest.mark.parametrize(
+    ("how", "which", "said"),
+    [
+        ("KILL", "", None),
+        ("KILL", "bcftools view -v snps", "bcftools ended with exit 137"),
+        ("FAIL", "bcftools norm", "bcftools ended with exit 7"),
+        ("FAIL", "vcftools", "vcftools ended with exit 7"),
+        ("KILL", "bcftools view -a -R", "bcftools ended with exit 137"),
+        ("ORPHAN", "bcftools view -a -R", "bcftools ended with no exit status"),
+    ],
+)
+def test_hmmix_is_refused_when_a_tool_it_started_failed(
+    tmp_path: Path, how: str, which: str, said: str | None
+) -> None:
+    """The script itself, with stand-ins for the tools: hmmix ends well either way."""
+    tools, work = tmp_path / "tools", tmp_path / "w"
+    tools.mkdir()
+    work.mkdir()
+    for name, text in {
+        "hmmix": HMMIX,
+        "bcftools": CHILD,
+        "vcftools": CHILD,
+        "tar": "#!/bin/sh\n",
+    }.items():
+        (tools / name).write_text(text)
+        (tools / name).chmod(0o755)
+    env = {
+        "PATH": f"{tools}:{os.environ['PATH']}",
+        "KILL": "",
+        "FAIL": "",
+        "ORPHAN": "",
+        how: which,
+    }
+    ran = subprocess.run(
+        ["bash", "-c", archaic._SCRIPT, "hmmix", "x.vcf.gz", str(work), "1000"],  # pyright: ignore[reportPrivateUsage]
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if said is None:
+        assert ran.returncode == 0, ran.stderr
+        assert (work / archaic.DECODED).is_file()
+    else:
+        assert ran.returncode != 0
+        assert said in ran.stderr
 
 
 def _statements(tmp_path: Path, source: AncestrySource) -> dict[str, dict[str, object]]:

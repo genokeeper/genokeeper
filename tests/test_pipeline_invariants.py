@@ -2290,6 +2290,18 @@ def test_a_kept_damaged_scramble_table_leaves_insertions_unassessed(
     assert statements["insertions:screen"]["kind"] == "unassessed"
 
 
+def test_a_neanderthal_share_kept_before_its_check_is_not_used(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step version 1 kept a share hmmix took from a `bcftools` cut short (BR-116)."""
+    write_slice3f(genome.lab)
+    with monkeypatch.context() as before:
+        before.setattr(pipeline, "ARCHAIC_STEP_VERSION", "1")
+        _run_genome(genome)
+    _run_genome(genome)
+    assert genome.typing.runs["hmmix"] == 2
+
+
 def test_parascopy_depth_once(genome: Genome) -> None:
     """SMN1 and the paralog loci read one Parascopy depth of the CRAM: one container."""
     run_id = _run_genome(genome)
