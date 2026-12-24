@@ -249,7 +249,10 @@ rather than its branch's.
 
 `uv run genokeeper calibrate [--only NAME] [--report] [--threads N]` is the one calibration
 command: it rebuilds every stale table (one whose recorded versions differ from this
-pipeline's) in dependency order, each swapped in whole, and says "current" for the rest; a
+pipeline's) in dependency order, each swapped in whole, and says "current" for the rest. A table no run can
+read (a damaged or missing file, a format this version does not know) is built again too: one line
+says why, that it can take hours, and where a copy of the old table is kept
+(`calibration/<name>.unreadable-…`, yours to delete); a disk error stops the command instead. A
 table whose inputs are missing is skipped with one line naming them and the command that
 supplies them (exit 2). `--only NAME` builds that table alone (`small_variants`,
 `hg002_cells`, `stage3`, `deletions`, `cnv`, `insertions`, `paralogs`, `foundation`,

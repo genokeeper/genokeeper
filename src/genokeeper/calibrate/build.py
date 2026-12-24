@@ -83,13 +83,15 @@ from genokeeper.calibrate import (
     table_dir,
 )
 from genokeeper.calibrate.ancestry_fine import NAME as FINE_NAME
+from genokeeper.calibrate.ancestry_fine import TABLE as FINE_TABLE
+from genokeeper.calibrate.ancestry_fine import AncestryFineTable, write_ancestry_fine
 from genokeeper.calibrate.ancestry_fine import build_table as build_fine_table
 from genokeeper.calibrate.ancestry_fine import versions as fine_versions
-from genokeeper.calibrate.ancestry_fine import write_ancestry_fine
 from genokeeper.calibrate.classes import (
     OUTSIDE_BENCHMARK,
     ClassTable,
     outside_benchmark,
+    read_class_table,
     write_class_table,
 )
 from genokeeper.calibrate.classes import measure as measure_classes
@@ -122,6 +124,9 @@ from genokeeper.calibrate.hg002 import (
     write_record,
 )
 from genokeeper.calibrate.hg002_cells import (
+    PARTS,
+    REGIONS,
+    SHARED,
     build_cells,
     cells_dir,
     cells_report,
@@ -161,6 +166,7 @@ from genokeeper.calibrate.slice3d import (
     paralog_measure,
     paralog_versions,
     pool_large,
+    read_paralog_table,
     spike_recall,
     trio_judged,
     write_paralog_table,
@@ -193,6 +199,7 @@ from genokeeper.calibrate.slice3f import (
     write_slice3f,
 )
 from genokeeper.calibrate.slice3f import LIBRARIES as SLICE3F_LIBRARIES
+from genokeeper.calibrate.slice3f import TABLE as SLICE3F_TABLE
 from genokeeper.calibrate.slice3f import truths as slice3f_truths
 from genokeeper.calibrate.spikein import pick_spikes, write_spiked
 from genokeeper.calibrate.stage3 import (
@@ -204,6 +211,7 @@ from genokeeper.calibrate.stage3 import (
     stage3_versions,
     truth_repeats,
 )
+from genokeeper.calibrate.stage3 import read_table as read_stage3
 from genokeeper.calibrate.stage3 import report as stage3_report
 from genokeeper.calibrate.stage3 import write_table as write_stage3
 from genokeeper.calibrate.table import (
@@ -2391,6 +2399,27 @@ ROWS: dict[str, tuple[Versions, Builder]] = {
     ),
     "slice3f": (slice3f_versions, _slice3f),
     "ancestry_fine": (fine_versions, _ancestry_fine),
+}
+# What a run reads each table's folder with; it reads the foundation table's versions alone.
+READERS: dict[str, Callable[[Path], object]] = {
+    "small_variants": CalibrationTable.read,
+    "hg002_cells": lambda path: [
+        (
+            CalibrationTable.read(path / p),
+            StrataIndex.from_beds({p: path / p / REGIONS}),
+        )
+        for p in PARTS
+        if p != SHARED
+    ],
+    "stage3": read_stage3,
+    "deletions": lambda path: read_class_table(path, DeletionTable),
+    "cnv": read_class_table,
+    "insertions": read_class_table,
+    "paralogs": read_paralog_table,
+    "slice3f": lambda path: Slice3fTable.from_json((path / SLICE3F_TABLE).read_text()),
+    "ancestry_fine": lambda path: AncestryFineTable.from_json(
+        (path / FINE_TABLE).read_text()
+    ),
 }
 
 
