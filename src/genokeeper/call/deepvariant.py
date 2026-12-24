@@ -24,11 +24,10 @@ killed or failed run promotes nothing.
 
 import os
 import secrets
-import shutil
 from pathlib import Path
 
 from genokeeper.config import Grading
-from genokeeper.containers import PLATFORM, docker_memory, run_container
+from genokeeper.containers import PLATFORM, delete_shared, docker_memory, run_container
 
 RUN_DEEPVARIANT = "/opt/deepvariant/bin/run_deepvariant"
 # Memory allowed per make_examples shard (`--num_shards`), so the shards fit Docker's VM.
@@ -181,6 +180,6 @@ def run_deepvariant(
         for name in sorted(names, key=lambda n: not n.endswith(".tbi")):
             os.replace(work / name, out_dir / name)
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        delete_shared(work, ignore_errors=True)
     vcf, gvcf = _outputs(cram)
     return out_dir / vcf, out_dir / gvcf

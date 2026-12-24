@@ -6,6 +6,7 @@ HG002 (`fixtures.genome_mini`), and 3b's judging loop moved into `judge_library`
 import gzip
 import hashlib
 import json
+import os
 import platform
 import sys
 from collections.abc import Sequence
@@ -172,6 +173,7 @@ class Lab:
             monkeypatch.setattr(module, "run_container", self.recorded)
             monkeypatch.setattr(module, "run_tool", self.slice3d.tool)
         self.spiked: list[tuple[str, int, int, int]] = []
+        self.held: list[int] = []
 
         def write_spiked(
             cram: Path,
@@ -184,7 +186,9 @@ class Lab:
         ) -> Path:
             self.spiked.append((cram.stem, len(losses), len(gains), threads))
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_bytes(b"")
+            out.write_bytes(b"spiked")
+            # Kept open, as Docker's machine keeps a file its containers read.
+            self.held.append(os.open(out, os.O_RDONLY))
             return out
 
         monkeypatch.setattr(build, "write_spiked", write_spiked)
@@ -472,6 +476,9 @@ def test_pcr_library_read_as_cram_only(lab: Lab) -> None:
     assert not (
         calibration_dir(lab.lab) / "hg002" / "pcr" / "spikein" / "spiked.cram"
     ).exists()
+    assert [os.fstat(fd).st_size for fd in lab.held] == [0, 0]
+    for fd in lab.held:
+        os.close(fd)
 
 
 def test_scramble_meis_judged_by_position(lab: Lab) -> None:

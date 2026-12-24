@@ -5,6 +5,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+- On a Mac, the disk space of a run's large temporary files comes back when the run deletes them. Docker's virtual
+  machine kept it until Docker Desktop was restarted. What a tool deletes inside its own container still waits for
+  that (BR-120).
 - `genokeeper run` deletes the temporary files of the two polygenic-score steps once it has read their results. They
   stayed for good: about 48 of the 51.5 GB the two steps held on public HG002. The first run after upgrading gives
   back those of the results it reuses, so about 48 GB may come back then. Nothing is computed again.

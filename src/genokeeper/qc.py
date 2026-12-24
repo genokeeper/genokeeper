@@ -13,12 +13,11 @@ the CRAM and VCF rather than read from a delivery report.
 """
 
 import gzip
-import shutil
 import tempfile
 from pathlib import Path
 
 from genokeeper.config import Grading, QcThresholds, load_paths
-from genokeeper.containers import PLATFORM, run_container
+from genokeeper.containers import PLATFORM, delete_shared, run_container
 from genokeeper.regions import QC_AUTOSOMES, giab38_dir
 from genokeeper.tools import gated, run_tool
 
@@ -216,5 +215,5 @@ def run_qc(
         metrics |= _samtools_stats(cram, fasta, threads)
         metrics["freemix"] = _freemix(cram, fasta, work, threads)
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        delete_shared(work, ignore_errors=True)
     return metrics
