@@ -47,6 +47,33 @@ MEI_REFS = "/opt/scramble/cluster_analysis/resources/MEI_consensus_seqs.fa"
 _PREFIX = "scramble"
 # Scramble's `MEI_Family` values, as the reason names them.
 _FAMILIES = {"alu": "Alu", "l1": "L1", "sva": "SVA"}
+# `python -c` program that runs `sys.argv[1]`, a Python script on PATH, as itself, except that
+# the first command it starts by `os.system` and that fails ends it, named on stderr.
+# INSurVeyor 1.1.3's `insurveyor.py` starts its six stages that way and reads none of their
+# statuses: a stage killed for want of memory left it to exit 0 with a call set made from
+# what that stage had written (BR-108). The image is pinned, so the way it starts them is too.
+_STAGES_CHECKED = """\
+import os, runpy, shutil, sys
+
+system = os.system
+
+
+def checked(command):
+    status = system(command)
+    if status:
+        code = os.waitstatus_to_exitcode(status)
+        signal = -code if code < 0 else code - 128
+        how = f"was killed (signal {signal})" if signal > 0 else f"failed (exit {code})"
+        sys.exit(f"{sys.argv[0]}: {os.path.basename(command.split()[0])} {how}")
+    return status
+
+
+os.system = checked
+del sys.argv[0]
+script = shutil.which(sys.argv[0])
+sys.path[0] = os.path.dirname(script)
+runpy.run_path(script, run_name="__main__")
+"""
 MEI_SCOPE = (
     "mobile elements labelled by Scramble on the target exons only; MELT and xTea are not"
     " open to a private user"
@@ -82,11 +109,13 @@ INSERTION_WORDING = Wording(
 def run_insurveyor(cram: Path, fasta: Path, out_dir: Path, *, threads: int) -> Path:
     """INSurVeyor on `cram` (GRCh38) with `threads`, its work directory `out_dir/work`,
     which the tool does not create; its PASS calls (`out.pass.vcf.gz`, every record
-    `SVTYPE=INS`) sorted, bgzipped and indexed natively as `out_dir/insurveyor.vcf.gz`."""
+    `SVTYPE=INS`) sorted, bgzipped and indexed natively as `out_dir/insurveyor.vcf.gz`.
+    `ToolFailed` naming the stage when one of its stages fails (`_STAGES_CHECKED`)."""
     (out_dir / "work").mkdir(exist_ok=True)
     run_container(
         "insurveyor",
         [
+            "python", "-c", _STAGES_CHECKED,
             "insurveyor.py", "--threads", str(threads), f"/cram/{cram.name}", "/out/work",
             f"/ref/{fasta.name}",
         ],

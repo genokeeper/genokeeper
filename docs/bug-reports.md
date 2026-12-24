@@ -78,7 +78,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (41)
+## Fixed (42)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -123,6 +123,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-093](bugs/BR-093.md) | Two of the tests for cut downloads cannot fail on CI's curl, and one can fail falsely | `fix/download-resumes` |
 | [BR-094](bugs/BR-094.md) | The bootstrap needs curl 7.71.0 and does not say so, and every lasting download failure costs 50 seconds | `fix/download-resumes` |
 | [BR-095](bugs/BR-095.md) | A download cut late starts over: curl's retry empties what the attempt before it fetched | `fix/download-resumes` |
+| [BR-108](bugs/BR-108.md) | INSurVeyor goes on after one of its stages is killed and exits 0, so a partial call set is taken as whole | `fix/insurveyor-killed-stage` |
 
 ## Void identifiers (0)
 

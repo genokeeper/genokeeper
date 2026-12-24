@@ -9,7 +9,9 @@ test."""
 
 import gzip
 import json
+import os
 import shutil
+import sys
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -50,6 +52,7 @@ from genokeeper.insertions import (
 from genokeeper.sources import Collected
 from genokeeper.sources.deletions import CONSEQUENCE_WARNING, DeletionSource
 from genokeeper.store.db import Kind
+from genokeeper.tools import ToolFailed, run_tool
 
 FIXTURES = Path(__file__).parent / "fixtures" / "hg002"
 INSURVEYOR = FIXTURES / "hg002.insurveyor.vcf.txt"
@@ -397,7 +400,7 @@ def test_run_insurveyor_args(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     ((name, args, mounts, label),) = seen
     assert (name, label) == ("insurveyor", INSURVEYOR_LABEL)
     assert INSURVEYOR_LABEL == "dna:insurveyor"
-    assert args == [
+    assert args[-6:] == [
         "insurveyor.py", "--threads", "4", "/cram/x.cram", "/out/work", "/ref/g.fa",
     ]  # fmt: skip
     assert (out, "/out", False) in mounts
@@ -411,6 +414,60 @@ def test_run_insurveyor_args(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert sort[-1] == str(out / "work" / "out.pass.vcf.gz")
     assert sort[sort.index("-o") + 1] == str(result)
     assert index[-1] == str(result)
+
+
+def _insurveyor_on_path(folder: Path, stage: str) -> str:
+    """An `insurveyor.py` in `folder` built as 1.1.3's is, and the PATH that finds it: it
+    imports a module beside it, starts each stage by `os.system`, never reads what that
+    returns, and ends well. `stage` is the shell line its first stage runs."""
+    folder.mkdir()
+    (folder / "beside.py").write_text("NEXT = 'call_insertions'\n")
+    (folder / "insurveyor.py").write_text(
+        f"#!{sys.executable}\n"
+        "import os, sys\n"
+        "from beside import NEXT\n"
+        "here = os.path.dirname(os.path.realpath(__file__))\n"
+        "for stage in ('reads_categorizer', NEXT):\n"
+        "    os.system(f'{here}/{stage} {sys.argv[-2]}')\n"
+    )
+    (folder / "reads_categorizer").write_text(f"#!/bin/sh\n{stage}\n")
+    (folder / "call_insertions").write_text('#!/bin/sh\necho "$1" > "$0.ran"\n')
+    for file in folder.iterdir():
+        file.chmod(0o755)
+    (folder / "python").symlink_to(sys.executable)
+    return f"PATH={folder}{os.pathsep}{os.environ['PATH']}"
+
+
+@pytest.mark.parametrize(
+    ("stage", "said"),
+    [
+        ("kill -9 $$", "reads_categorizer was killed (signal 9)"),
+        ("exit 3", "reads_categorizer failed (exit 3)"),
+        ("exit 0", None),
+    ],
+)
+def test_insurveyor_stage_that_fails_fails_the_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: str, said: str | None
+) -> None:
+    cram, fasta, out = _cram_and_fasta(tmp_path)
+    path = _insurveyor_on_path(tmp_path / "bin", stage)
+
+    def on_this_machine(_: str, args: list[str], **__: object) -> None:
+        # The call set the tool leaves whatever its stages did.
+        (out / "work" / "out.pass.vcf.gz").write_bytes(b"")
+        run_tool(["env", path, *args])
+
+    monkeypatch.setattr(insertions, "run_container", on_this_machine)
+    monkeypatch.setattr(callers, "run_tool", _bcftools([]))
+    later = tmp_path / "bin" / "call_insertions.ran"
+    if said is None:
+        run_insurveyor(cram, fasta, out, threads=4)
+        assert later.read_text() == "/out/work\n"
+        return
+    with pytest.raises(ToolFailed) as failed:
+        run_insurveyor(cram, fasta, out, threads=4)
+    assert said in failed.value.stderr.splitlines()[-1]
+    assert not later.exists()
 
 
 def test_dpyd_insertion_drugs(tmp_path: Path) -> None:
