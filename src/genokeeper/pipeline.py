@@ -3294,6 +3294,11 @@ def paralog_steps(
     steps: dict[str, _Step] = {}
     failed: dict[str, str] = {}
 
+    def unfinished(bed: Path) -> list[str]:
+        """The loci without a row. Parascopy leaves out a region that failed, logs it and
+        exits 0; one it finishes has its rows, with a copy number of 0 where no read is."""
+        return [n for n in LOCI if read_locus(bed, LOCI[n], loci[n]).rows == 0]
+
     def build_loci(out: Path) -> None:
         bed = parascopy_cn(
             cram,
@@ -3305,8 +3310,8 @@ def paralog_steps(
             models=[locus.model for locus in LOCI.values()],
             label=PARALOGS_LABEL,
         )
-        for name, at in LOCI.items():
-            read_locus(bed, at, loci[name])
+        if lost := unfinished(bed):
+            raise RuntimeError(f"Parascopy did not finish {', '.join(lost)}")
         _, models = parascopy_data(lab)
         parts = unique_part(spans[unique], models / f"{strc.model}.gz")
         ratio = depth_ratio(cram, fasta, parts, mean_depth)
@@ -3327,14 +3332,27 @@ def paralog_steps(
     def step(name: str, *args: Any) -> _Step | None:
         return _cached_step(work, steps, failed, name, *args) if name in run else None
 
-    found = step(
-        "parascopy_loci",
-        PARASCOPY_LOCI_STEP_VERSION,
-        [*common, IMAGES["parascopy"], depth.key, parascopy_md5s(lab), str(mean_depth)]
-        + [json.dumps({n: [asdict(LOCI[n]), loci[n]] for n in LOCI}, sort_keys=True)],
-        "cn/res.paralog.bed.gz",
-        build_loci,
-    )
+    def run_loci() -> _Step | None:
+        return step(
+            "parascopy_loci",
+            PARASCOPY_LOCI_STEP_VERSION,
+            [*common, IMAGES["parascopy"], depth.key, parascopy_md5s(lab)]
+            + [str(mean_depth)]
+            + [
+                json.dumps(
+                    {n: [asdict(LOCI[n]), loci[n]] for n in LOCI}, sort_keys=True
+                )
+            ],
+            "cn/res.paralog.bed.gz",
+            build_loci,
+        )
+
+    found = run_loci()
+    if found is not None and unfinished(found.path):
+        # Kept before `build_loci` refused it. Not a new step version: the `paralogs` table
+        # records it, so every lab's table would be out of use until built again.
+        shutil.rmtree(found.path.parent.parent)
+        found = run_loci()
     calls: dict[str, PsCall] = {}
     ratio: float | None = None
     if found is not None:

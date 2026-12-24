@@ -2161,6 +2161,38 @@ def test_joined_depth_support(genome: Genome, monkeypatch: pytest.MonkeyPatch) -
     assert accounting["cnv"].dropped["a 3b deletion"] == 1
 
 
+STRC_LOST = "parascopy_loci failed: Parascopy did not finish STRC"
+
+
+def test_a_region_parascopy_did_not_finish_fails_its_step(genome: Genome) -> None:
+    """Parascopy leaves out a region that failed and exits 0: the step fails, names the
+    locus and is not kept, so the next run calls it again."""
+    genome.slice3d.lost = {"chr15"}
+    statements, _, inputs = _slice3d(genome, _run_genome(genome))
+    strc = statements["paralogs:STRC"]
+    assert (strc["kind"], strc["reason"]) == ("unassessed", STRC_LOST)
+    assert "parascopy_loci" not in inputs["steps"]
+    genome.slice3d.lost = set()
+    statements, _, _ = _slice3d(genome, _run_genome(genome))
+    assert statements["paralogs:STRC"]["kind"] != "unassessed"
+    assert genome.slice3d.runs["parascopy cn"] == 2
+
+
+def test_a_kept_result_without_a_region_is_called_again(genome: Genome) -> None:
+    """A result kept before the step checked its rows is not used again."""
+    whole, _, inputs = _slice3d(genome, _run_genome(genome))
+    kept = genome.lab.paths.reports / "work" / "parascopy_loci"
+    (bed,) = kept.glob("*/cn/res.paralog.bed.gz")
+    rows = gzip.decompress(bed.read_bytes()).decode().splitlines(keepends=True)
+    cut = "".join(row for row in rows if not row.startswith("chr15\t"))
+    assert len(cut) < len("".join(rows))
+    bed.write_bytes(gzip.compress(cut.encode()))
+    again, _, inputs = _slice3d(genome, _run_genome(genome))
+    assert again["paralogs:STRC"]["claim"] == whole["paralogs:STRC"]["claim"]
+    assert genome.slice3d.runs["parascopy cn"] == 2
+    assert not inputs["steps"]["parascopy_loci"]["reused"]
+
+
 def test_parascopy_depth_once(genome: Genome) -> None:
     """SMN1 and the paralog loci read one Parascopy depth of the CRAM: one container."""
     run_id = _run_genome(genome)
