@@ -262,10 +262,10 @@ pharmcat_files="pharmcat_positions_$pharmcat_version.vcf.bgz:01a28fe31675c9e8a8b
 # sha256 in the manifest. A query names a gene or none, never anything of the user's.
 cpic_api=https://api.cpicpgx.org/v1
 cpic_files="cpic_pairs.json:pair_view?select=genesymbol,drugname,cpiclevel MT-RNR1_alleles.json:allele?genesymbol=eq.MT-RNR1&select=name"
-# ClinPGx's (formerly PharmGKB's) annotations, CC BY-NC-SA 4.0 (the live file; the frozen
-# clinicalAnnotations.zip was CC BY-SA 4.0, and genokeeper still reads it). Rebuilt in place
-# under one URL with no published checksum, so each fetch is filed under the CREATED date it
-# names with its sha256 in the manifest.
+# ClinPGx's (formerly PharmGKB's) annotations, CC BY-SA 4.0 and not to be sold (LICENSE.txt in
+# the download of 2026-12-05; genokeeper still reads the frozen clinicalAnnotations.zip too).
+# Rebuilt in place under one URL with no published checksum, so each fetch is filed under the
+# CREATED date it names with its sha256 in the manifest.
 pharmgkb_url=https://api.clinpgx.org/v1/download/file/data/summaryAnnotations.zip
 pharmgkb_file=summaryAnnotations.zip
 # The GWAS Catalog's associations with their ontology annotations (genokeeper.evidence.gwas).

@@ -482,8 +482,8 @@ StellarPGx, the third CYP2D6 caller, is MIT-licensed (github.com/SBIMB/StellarPG
 commit `1952a4494f` in its upstream image `twesigomwedavid/stellarpgx-dev`, pinned by digest);
 it is run here for you, never redistributed.
 ClinPGx's (PharmGKB's) annotations download (`summaryAnnotations.zip`, the one ClinPGx
-serves now) is licensed CC BY-SA 4.0, as the `LICENSE.txt` in the file of 2026-12-05 says; it
-asks for attribution to ClinPGx and forbids selling the data. The frozen
+serves now) is licensed CC BY-SA 4.0, as the `LICENSE.txt` in the download of 2026-12-05 says; it
+asks for attribution to ClinPGx and says the data may not be sold. The frozen
 `clinicalAnnotations.zip` an earlier bootstrap fetched (CC BY-SA 4.0 too) is still read. The
 downloads stay in the lab, and the annotations a run matches in its store
 ([the demo](#third-party-data-in-the-demo) is the exception). One table derived from that
@@ -502,7 +502,8 @@ Build 17 (van Oven, 2016) it classifies on.
 
 **Prediction terms.** SpliceAI's code is GPL-3.0 and its models and scores CC BY-NC 4.0;
 AlphaMissense's predictions are CC BY-NC-SA 4.0 (the copyright line in its file): both are
-non-commercial only, and personal use on your own genome is within that.
+non-commercial only, and personal use on your own genome is within that. AlphaMissense's project
+page now names CC BY 4.0; we follow the file's header, because the file is what a run reads.
 REVEL's scores are free for non-commercial use; VEP is Apache-2.0. The score files stay in
 the lab, never redistributed; the demo shows the single scores behind HG002's predicted
 findings. A predicted finding is not a diagnosis.
@@ -570,9 +571,10 @@ in the lab, and those a run matches in its store; the demo carries HG002's.
 run takes from these sources about your own genome is written to your store, and nothing publishes
 it. The one store that is public is HG002's: the demo's pages and its release carry the matched
 associations, annotations and single scores above, under each source's own terms and not under
-Genokeeper's licence. SpliceAI's, REVEL's and AlphaMissense's are non-commercial only. [NOTICE](../NOTICE) and the demo's
-[sources page](https://genokeeper.github.io/genokeeper/sources.html#terms) list each source, its
-terms and its credit.
+Genokeeper's licence. SpliceAI's, REVEL's and AlphaMissense's are non-commercial only, and Aldy's
+results come from a tool licensed for non-commercial research only.
+[NOTICE](../NOTICE) lists the sources with their terms and credits, and so does the sources page of
+the demo from 0.4.0 on.
 
 **MedlinePlus Genetics terms.** The National Library of Medicine's plain-language gene and
 condition summaries are its own text, in the public domain (`evidence/medlineplus.py`); NLM

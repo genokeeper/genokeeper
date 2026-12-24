@@ -77,6 +77,7 @@ def test_install_writes_folder(site: Path, tmp_path: Path) -> None:
     assert log.read_bytes() == (site / REFRESH_LOG_FILE).read_bytes()
     page = (folder / "dashboard.html").read_text(encoding="utf-8")
     assert html.escape(FRAME_SUMMARY) in page and html.escape(FRAME) in page
+    assert html.escape(TERMS) in page
     project = tomllib.loads((folder / "pyproject.toml").read_text())
     assert project["project"]["dependencies"] == [
         f"genokeeper=={genokeeper.__version__}"

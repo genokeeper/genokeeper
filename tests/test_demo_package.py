@@ -656,7 +656,7 @@ def test_every_page_has_its_own_title_and_description(tmp_path: Path) -> None:
 
 def test_every_page_says_whose_terms_the_data_is_under(tmp_path: Path) -> None:
     """The line is on each page outside the folded part, the list on the sources page, and
-    NOTICE names the same sources with the same links."""
+    NOTICE has the same entries, word for word."""
     out = _package(tmp_path)
     for name in SITE_FILES:
         summary = re.search(
@@ -667,11 +667,15 @@ def test_every_page_says_whose_terms_the_data_is_under(tmp_path: Path) -> None:
     for name in ("index.html", "calibration.html"):
         assert 'href="sources.html#terms"' in _read(out, name), name
     listed = _read(out, "sources.html").split('<h2 id="terms">')[1].split("</ul>")[0]
-    sources = re.findall(r'<li><a href="([^"]+)">([^<]+)</a>', listed)
-    assert {"SpliceAI 1.3.1 scores", "REVEL scores"} <= {name for _, name in sources}
+    link = re.compile(r'<a href="([^"]+)">([^<]+)</a>')
+    shown = [
+        html.unescape(" ".join(link.sub(r"\2 (\1)", item).split()))
+        for item in re.findall(r"<li>(.*?)</li>", listed, re.DOTALL)
+    ]
     notice = (Path(__file__).parents[1] / "NOTICE").read_text(encoding="utf-8")
-    flat = " ".join(notice.split())
-    assert [n for url, n in sources if f"{n} ({url})." not in flat] == []
+    section = notice.split("Third-party data in the public HG002 demo\n")[1]
+    entries = section.split("\n\n\n")[0].split("\n- ")[1:]
+    assert [" ".join(e.split()) for e in entries] == shown
 
 
 def test_landing_has_share_tags(tmp_path: Path) -> None:
