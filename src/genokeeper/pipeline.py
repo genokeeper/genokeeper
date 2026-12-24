@@ -220,7 +220,7 @@ from genokeeper.calibrate.tables import (
     Current,
     Stale,
     open_table,
-    versions_files,
+    table_files,
 )
 from genokeeper.call.deepvariant import (
     CALLING_FLAGS,
@@ -2933,7 +2933,9 @@ DEPTH_CSV = "depth/depth.csv"
 DYSGU_RAW = "dysgu.vcf.gz"
 DYSGU_INS = "dysgu.ins.vcf.gz"
 DYSGU_DUP = "dysgu.dup.vcf.gz"
-DYSGU_RAW_GONE = "Dysgu's raw calls are gone: remove its step folder and rerun"
+DYSGU_RAW_GONE = (
+    "Dysgu's raw calls are gone: delete what is inside its step's folder and rerun"
+)
 UNIQUE_JSON = "unique.json"
 CNVPYTOR_DROPPED = (
     "CNVpytor dropped by the calibration: depth calls are DELLY's alone, so no large event"
@@ -4459,7 +4461,7 @@ def run_genome(
         "panel_pvar": sha256_cached(variants, identities),
     }
     # Read before any table is opened, so a table written during the run differs from it.
-    tables_input = {n: _file(p, sha256_file(p)) for n, p in versions_files(lab).items()}
+    tables_input = {n: _file(p, sha256_file(p)) for n, p in table_files(lab).items()}
     # A run built from a VCF is graded on no table, and without reads no step of the
     # stage 3, deletion and slice 3d tables can start, whatever the lab holds: none of
     # the four is looked for.

@@ -1027,7 +1027,7 @@ def test_run_genome_end_to_end(genome: Genome) -> None:
     }
     # What a refresh compares with the lab: the run recorded each lab table as found.
     lab = genome.lab.paths.lab
-    assert "small_variants" in inputs["tables"]
+    assert "small_variants/manifest.json" in inputs["tables"]
     for name in refresh.LAB_TABLES:
         assert refresh._recorded(inputs, name) == refresh._on_disk(lab, name)  # pyright: ignore[reportPrivateUsage]
 
@@ -2186,7 +2186,7 @@ def test_dysgu_raw_missing_fails_insertions(genome: Genome) -> None:
     reason = statements["cnv:screen"]["reason"]
     assert reason.startswith("dysgu_ins_dup failed: ")
     assert reason.endswith(
-        "Dysgu's raw calls are gone: remove its step folder and rerun"
+        "Dysgu's raw calls are gone: delete what is inside its step's folder and rerun"
     )
     _assert_part_unassessed(statements, "cnv", reason)
     _assert_part_unassessed(statements, "insertions", reason)

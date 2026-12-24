@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING, Any
 import duckdb
 
 from genokeeper import history, refresh_log
-from genokeeper.calibrate.tables import versions_files
+from genokeeper.calibrate.tables import table_files
 from genokeeper.checksum import sha256_file
 from genokeeper.config import Paths, load_paths
 from genokeeper.dashboard import write_dashboard
@@ -285,7 +285,7 @@ _NEWEST: dict[str, Callable[[Path], dict[str, Path] | None]] = {
     "clingen_dosage": lambda lab: _member(lab / "clingen-dosage", DOSAGE_FILE),
     "gencc": lambda lab: _one(newest_gencc(lab)),
     "faf": lambda lab: _one(faf_folder(lab) / FAF_MANIFEST),
-    "tables": versions_files,
+    "tables": table_files,
 }
 
 
