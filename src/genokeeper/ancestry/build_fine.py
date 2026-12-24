@@ -12,6 +12,7 @@ list is a constant, and a changed selection refuses in one line, before any plin
 
 import argparse
 import hashlib
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -108,13 +109,30 @@ def build_fine_panel(
 
 
 def _handler(_args: argparse.Namespace) -> int:
+    from genokeeper.ancestry import extended  # it imports this module
+
+    lab = load_paths().lab
     try:
-        path = build_fine_panel(load_paths().lab)
+        path = build_fine_panel(lab)
     except (ValueError, OSError, DockerUnavailable, ToolFailed, ToolMissing) as e:
         print(f"genokeeper: build-fine-panel: {e}", file=sys.stderr)
         return 1
     print(
         f"fine reference built: {path.parent} (manifest {path.name})", file=sys.stderr
+    )
+    try:
+        second = extended.build(lab)
+    except (ValueError, OSError, DockerUnavailable, ToolFailed, ToolMissing) as e:
+        print(
+            f"genokeeper: build-fine-panel: the second reference was not built: {e}",
+            file=sys.stderr,
+        )
+        return 1
+    data = json.loads(second.read_text())
+    print(
+        f"second reference built: {second.parent} ({data['sites']} sites,"
+        f" {data['reference_part']} people added, {data['test_part']} held out)",
+        file=sys.stderr,
     )
     return 0
 
@@ -123,7 +141,7 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     """Add the `build-fine-panel` sub-command."""
     p = subparsers.add_parser(
         "build-fine-panel",
-        help="download AADR's Human Origins modern samples (653 MB, once) and build the"
-        " fine-scale reference",
+        help="download AADR's Human Origins modern samples (653 MB, once) and the"
+        " GSE23636 cohort (222 MB, once) and build the two fine-scale references",
     )
     p.set_defaults(handler=_handler)

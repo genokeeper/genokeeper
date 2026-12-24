@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from genokeeper.ancestry import build_fine, panel_fine, trio
+from genokeeper.ancestry import build_fine, extended, panel_fine, trio
 from genokeeper.cli import build_parser
 
 P = panel_fine.PACKAGE
@@ -197,6 +197,44 @@ def test_the_command_reports_a_refusal_in_one_line(
     )
     assert build_fine._handler(build_parser().parse_args(["build-fine-panel"])) == 1  # pyright: ignore[reportPrivateUsage]
     assert capsys.readouterr().err == "genokeeper: build-fine-panel: no sets\n"
+
+
+def test_the_main_reference_survives_a_failed_second_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _stub(tmp_path, monkeypatch, {})
+    lab = tmp_path / "lab"
+    monkeypatch.setattr(build_fine, "load_paths", lambda: type("P", (), {"lab": lab})())
+    main = lab / "ancestry-fine" / build_fine.MANIFEST
+
+    def refuse(_lab: Path) -> Path:
+        assert main.is_file()  # it runs after the main reference is complete
+        raise ValueError("no cohort")
+
+    monkeypatch.setattr(extended, "build", refuse)
+    args = build_parser().parse_args(["build-fine-panel"])
+    assert build_fine._handler(args) == 1  # pyright: ignore[reportPrivateUsage]
+    assert main.is_file()
+    failed = [l for l in capsys.readouterr().err.splitlines() if "no cohort" in l]
+    assert failed == [
+        "genokeeper: build-fine-panel: the second reference was not built: no cohort"
+    ]
+
+
+def test_the_command_builds_both_references(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    second = tmp_path / "second" / "manifest.json"
+    second.parent.mkdir()
+    second.write_text('{"sites": 5, "reference_part": 3, "test_part": 2}')
+    monkeypatch.setattr(
+        build_fine, "load_paths", lambda: type("P", (), {"lab": tmp_path})()
+    )
+    monkeypatch.setattr(build_fine, "build_fine_panel", lambda lab: lab / "m.json")
+    monkeypatch.setattr(extended, "build", lambda _lab: second)
+    args = build_parser().parse_args(["build-fine-panel"])
+    assert build_fine._handler(args) == 0  # pyright: ignore[reportPrivateUsage]
+    assert "5 sites, 3 people added, 2 held out" in capsys.readouterr().err
 
 
 def test_the_checked_selection_is_tied_to_the_pins() -> None:
