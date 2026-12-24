@@ -3295,9 +3295,11 @@ def paralog_steps(
     failed: dict[str, str] = {}
 
     def unfinished(bed: Path) -> list[str]:
-        """The loci without a row. Parascopy leaves out a region that failed, logs it and
-        exits 0; one it finishes has its rows, with a copy number of 0 where no read is."""
-        return [n for n in LOCI if read_locus(bed, LOCI[n], loci[n]).rows == 0]
+        """The loci whose model is not on Parascopy's own list of the regions it finished:
+        it logs one that failed, leaves it out and exits 0. A locus without a row in `bed`
+        is no sign of that: it writes none for a copy whose own number it cannot tell."""
+        finished = (bed.parent / "model" / "list.txt").read_text().split()
+        return [n for n, at in LOCI.items() if f"{at.model}.gz" not in finished]
 
     def build_loci(out: Path) -> None:
         bed = parascopy_cn(
@@ -3352,6 +3354,7 @@ def paralog_steps(
         # Kept before `build_loci` refused it. Not a new step version: the `paralogs` table
         # records it, so every lab's table would be out of use until built again.
         shutil.rmtree(found.path.parent.parent)
+        del steps["parascopy_loci"]
         found = run_loci()
     calls: dict[str, PsCall] = {}
     ratio: float | None = None

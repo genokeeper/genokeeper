@@ -2164,33 +2164,65 @@ def test_joined_depth_support(genome: Genome, monkeypatch: pytest.MonkeyPatch) -
 STRC_LOST = "parascopy_loci failed: Parascopy did not finish STRC"
 
 
+def _lose_strc(genome: Genome) -> None:
+    genome.slice3d.lost, genome.slice3d.rowless = {"STRC"}, ("chr15\t",)
+
+
+def _kept_without_strc(genome: Genome) -> None:
+    """Make the kept paralog result one from before the step read Parascopy's list."""
+    kept = genome.lab.paths.reports / "work" / "parascopy_loci"
+    (cn,) = kept.glob("*/cn")
+    listed, bed = cn / "model" / "list.txt", cn / "res.paralog.bed.gz"
+    listed.write_text(listed.read_text().replace("STRC.gz\n", ""))
+    rows = gzip.decompress(bed.read_bytes()).decode().splitlines(keepends=True)
+    cut = "".join(row for row in rows if not row.startswith("chr15\t"))
+    bed.write_bytes(gzip.compress(cut.encode()))
+
+
 def test_a_region_parascopy_did_not_finish_fails_its_step(genome: Genome) -> None:
     """Parascopy leaves out a region that failed and exits 0: the step fails, names the
     locus and is not kept, so the next run calls it again."""
-    genome.slice3d.lost = {"chr15"}
+    _lose_strc(genome)
     statements, _, inputs = _slice3d(genome, _run_genome(genome))
     strc = statements["paralogs:STRC"]
     assert (strc["kind"], strc["reason"]) == ("unassessed", STRC_LOST)
     assert "parascopy_loci" not in inputs["steps"]
-    genome.slice3d.lost = set()
+    genome.slice3d.lost, genome.slice3d.rowless = set(), ()
     statements, _, _ = _slice3d(genome, _run_genome(genome))
     assert statements["paralogs:STRC"]["kind"] != "unassessed"
     assert genome.slice3d.runs["parascopy cn"] == 2
 
 
-def test_a_kept_result_without_a_region_is_called_again(genome: Genome) -> None:
-    """A result kept before the step checked its rows is not used again."""
-    whole, _, inputs = _slice3d(genome, _run_genome(genome))
-    kept = genome.lab.paths.reports / "work" / "parascopy_loci"
-    (bed,) = kept.glob("*/cn/res.paralog.bed.gz")
-    rows = gzip.decompress(bed.read_bytes()).decode().splitlines(keepends=True)
-    cut = "".join(row for row in rows if not row.startswith("chr15\t"))
-    assert len(cut) < len("".join(rows))
-    bed.write_bytes(gzip.compress(cut.encode()))
-    again, _, inputs = _slice3d(genome, _run_genome(genome))
-    assert again["paralogs:STRC"]["claim"] == whole["paralogs:STRC"]["claim"]
+def test_a_finished_region_without_a_row_is_kept(genome: Genome) -> None:
+    """Parascopy writes no row for a copy whose own number it cannot tell, as over HG002's
+    chr5:70900613-70925378 (its samples table: `?,?`), or for AMY1 with 12 copies: that
+    locus alone is unassessed, and the result is kept and used again."""
+    genome.slice3d.rowless = ("chr1\t103745406\t",)
+    for reused in (False, True):
+        statements, _, inputs = _slice3d(genome, _run_genome(genome))
+        assert "(no row over AMY1)" in str(statements["paralogs:AMY1"]["reason"])
+        assert statements["paralogs:STRC"]["kind"] != "unassessed"
+        assert inputs["steps"]["parascopy_loci"]["reused"] is reused
+    assert genome.slice3d.runs["parascopy cn"] == 1
+
+
+@pytest.mark.parametrize("again", ["finishes", "fails"])
+def test_a_kept_result_without_a_region_is_called_again(
+    genome: Genome, again: str
+) -> None:
+    whole, _, _ = _slice3d(genome, _run_genome(genome))
+    _kept_without_strc(genome)
+    if again == "fails":
+        _lose_strc(genome)
+    statements, _, inputs = _slice3d(genome, _run_genome(genome))
     assert genome.slice3d.runs["parascopy cn"] == 2
-    assert not inputs["steps"]["parascopy_loci"]["reused"]
+    strc = statements["paralogs:STRC"]
+    if again == "fails":
+        assert strc["reason"] == STRC_LOST
+        assert "parascopy_loci" not in inputs["steps"]
+    else:
+        assert strc["claim"] == whole["paralogs:STRC"]["claim"]
+        assert not inputs["steps"]["parascopy_loci"]["reused"]
 
 
 def test_parascopy_depth_once(genome: Genome) -> None:

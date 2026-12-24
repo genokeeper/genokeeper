@@ -1117,13 +1117,16 @@ class FakeSlice3d:
     adding records or replacing a result. `runs` counts each container (`delly cnv`,
     `parascopy depth` and `parascopy cn` named apart), `haploid` holds `delly cnv`'s
     `--haploid-chr` value (None without one), `excluded` the bare contig names on its
-    exclude list; a name in `fail` exits 1. `lost` holds chromosomes whose regions Parascopy
-    did not finish: it leaves out their rows and exits 0."""
+    exclude list; a name in `fail` exits 1. `lost` holds the models whose region Parascopy
+    did not finish (it leaves them off its list and exits 0), `rowless` the first characters
+    of the rows its table lacks, for those and for a finished region it gives no
+    paralog-specific copy number."""
 
     def __init__(self) -> None:
         self.runs: dict[str, int] = {}
         self.fail: set[str] = set()
         self.lost: set[str] = set()
+        self.rowless: tuple[str, ...] = ()
         self.haploid: set[str | None] = set()
         self.excluded: set[str] = set()
         self.dellycnv: list[str] = []
@@ -1210,7 +1213,12 @@ class FakeSlice3d:
             loci = "".join(
                 row
                 for row in rows.splitlines(keepends=True)
-                if row.split("\t")[0] not in self.lost
+                if not row.startswith(self.rowless)
+            )
+            (out / "cn" / "model").mkdir()
+            asked = [Path(a).name for a in args if "/models_" in a]
+            (out / "cn" / "model" / "list.txt").write_text(
+                "".join(f"{m}\n" for m in asked if m[:-3] not in self.lost)
             )
             (out / "cn" / "res.paralog.bed.gz").write_bytes(
                 gzip.compress(loci.encode())
