@@ -148,8 +148,11 @@ def closest_claim(
                 f" {v['right']} of {v['tested']} held-out reference individuals; not"
                 " confirmed on an independent set"
             )
-    if not clear and any(
-        v["n"] < MIN_GROUP and g not in named_small for g, v in groups.items()
+    if (
+        not clear
+        and not far
+        and not unnamed
+        and any(v["n"] < MIN_GROUP and g not in named_small for g, v in groups.items())
     ):
         reasons.append(TOO_FEW)
     fields: dict[str, object] = {
