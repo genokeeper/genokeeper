@@ -2081,6 +2081,24 @@ def _prs_sites(
             yield allele, called, None if alone else reliability.level
 
 
+def _free_nextflow_work(step: str, kept: _Step) -> None:
+    """Delete Nextflow's work folder, `work` beside the complete `results` that `kept`
+    names, and nothing else: tens of GB that no later step or run reads. A link in it goes,
+    not what it points to. It stays, with one line on stderr, when it cannot be deleted
+    (the next run tries again) or when a result is a link, which may point into it."""
+    work = kept.path.with_name("work")
+    if not work.is_dir():
+        return
+    try:
+        for path in kept.path.rglob("*"):
+            if path.is_symlink():
+                raise OSError(f"{path} is a link")
+        shutil.rmtree(work)
+    except OSError as e:
+        said = f"the temporary files in {work} were not all deleted: {_one_line(e)}"
+        print(f"genokeeper run: {step}: {said}", file=sys.stderr)
+
+
 def pgsc_step(
     work: Path,
     *,
@@ -2102,7 +2120,8 @@ def pgsc_step(
     point, which `history` reads as no change. Docker not running, pgsc_calc failing, or a
     task the containment check cannot verify refuses the run (`RunRefused`), and nothing of
     the step is kept: a failed Nextflow's stdout and `.nextflow.log` go to
-    `<work>/<step>-failed/`, which the next failure replaces and the refusal names.
+    `<work>/<step>-failed/`, which the next failure replaces and the refusal names. Of a
+    complete one Nextflow's work folder is deleted (`_free_nextflow_work`).
     `one_row_per_alt` is the research run's: the alleles of its 27 files pile up on one
     position, and plink2 refuses more than 254 ALTs on a row and drops any row with two."""
     with tempfile.TemporaryDirectory(dir=work, prefix=".pgsc-input-") as tmp:
@@ -2138,9 +2157,11 @@ def pgsc_step(
             *(IMAGES[name] for name in PGSC_LABELS.values()),
         ]
         try:
-            return _cached(work, step, PGSC_STEP_VERSION, parts, "results", build)
+            kept = _cached(work, step, PGSC_STEP_VERSION, parts, "results", build)
         except (DockerUnavailable, ToolFailed, ContainmentRefused) as e:
             raise RunRefused(_one_line(e)) from e
+    _free_nextflow_work(step, kept)
+    return kept
 
 
 def _research_layer(

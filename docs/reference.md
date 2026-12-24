@@ -326,6 +326,10 @@ for the research ones, and more with less memory. Every batch must place you at 
 results are refused. Which scores share a batch moves Z in the fourth decimal and can move a
 percentile by a fraction of a point (pgsc_calc adds rounded sums), so a score that moved by no more
 than 0.001 in Z and one percentile point is not listed as changed, even when its decile did.
+Once a score step's results are in place, the run deletes Nextflow's work folder beside them
+(`reports/work/pgsc/<key>/work`, and `pgsc_research` for the research scores): 23.5 and 24.7 GB on public HG002, of
+24.5 and 26.4 that the steps held. While a step runs it needs that room. A folder that cannot be deleted is named in one
+line and tried again at the next run.
 27 more scores outside the chosen set (`[[research_score]]`
 in `src/genokeeper/resources/pgs/scores.toml`, each with `why`) run apart, in pgsc_calc runs of
 their own, so the chosen scores' cache stays as it was, and are stored as research: validity
