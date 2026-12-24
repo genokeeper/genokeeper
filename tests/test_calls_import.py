@@ -401,6 +401,31 @@ def test_a_record_its_caller_filtered_is_imported_as_a_no_call(tmp_path: Path) -
         assert all(r.samples[0]["GT"] == (None, None) for r in vcf)
 
 
+@pytest.mark.parametrize("undeclared", [("NoCall",), ("RefCall", "NoCall")])
+@pytest.mark.parametrize("prefix", ["chr", ""])
+def test_a_file_that_does_not_declare_deepvariants_filters_is_imported_the_same(
+    tmp_path: Path, undeclared: tuple[str, ...], prefix: str
+) -> None:
+    """bcftools refuses an expression that names a filter the header does not declare.
+    A record under one is read as the filter it names: a RefCall stays a reference."""
+    declared = HEADER.splitlines(keepends=True)
+    kept = [x for x in declared if not any(f"<ID={u}," in x for u in undeclared)]
+    assert len(declared) - len(kept) == len(undeclared)
+    imported = _imported(
+        tmp_path,
+        [prefix + r.removeprefix("chr") for r in RECORDS],
+        header="".join(kept),
+        contigs={prefix + c.removeprefix("chr"): n for c, n in CONTIGS.items()},
+    )
+
+    assert imported.made_no_call == 0
+    with pysam.VariantFile(str(imported.vcf)) as vcf:
+        assert [(r.pos, list(r.filter.keys())) for r in vcf] == [
+            (100, ["PASS"]),
+            (101, ["RefCall"]),
+        ]
+
+
 def test_records_on_the_references_masked_bases_are_left_out_and_counted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
