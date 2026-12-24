@@ -108,6 +108,10 @@ MIN_OVERLAP = 0.75
 # Nextflow's trace adds up its processes' peaks and says more). The rest of a full batch is a
 # margin.
 BYTES_PER_VARIANT = 1000
+# What pgsc_calc gives the first attempt of its scoring-file and matching processes
+# (`process_medium`, conf/base.config at the pinned commit), whatever Docker has. A batch
+# that needs more is killed there and gets more only on a retry (BR-076).
+FIRST_REQUEST = 16 * 2**30
 # What Docker's VM reports when it is given 16 GB is a little less. Below this a run warns,
 # naming the setting; no adversary, so no refusal: an out-of-memory task fails in Nextflow.
 MIN_DOCKER_MEMORY = 15 * 2**30
@@ -394,16 +398,17 @@ def nextflow_config(digests: Mapping[str, str], memory: int) -> str:
 
 def score_batches(scores: Sequence[Path], memory: int) -> list[list[Path]]:
     """`scores` in consecutive batches, each with no more variants than pgsc_calc matches in
-    `memory` bytes (`BYTES_PER_VARIANT`). A file with more runs alone, named on stderr with
-    the memory it needs."""
-    limit = memory // BYTES_PER_VARIANT
+    `memory` bytes, Docker's, or in `FIRST_REQUEST` when that is less (`BYTES_PER_VARIANT`).
+    A file with more runs alone, named on stderr with the memory it needs when Docker has
+    less than that."""
+    limit = min(memory, FIRST_REQUEST) // BYTES_PER_VARIANT
     batches: list[list[Path]] = []
     held = 0
     for path in scores:
         with gzip.open(path, "rb") as handle:
             # The first line that is no comment is the header.
             variants = max(sum(not line.startswith(b"#") for line in handle) - 1, 0)
-        if variants > limit:
+        if variants > memory // BYTES_PER_VARIANT:
             print(
                 f"genokeeper run: the scoring file {path.name} has {variants} variants, and"
                 f" pgsc_calc needs about {variants * BYTES_PER_VARIANT / 2**30:.1f} GiB of"
