@@ -226,6 +226,7 @@ from genokeeper.sources.mitomap import load_mitomap
 from genokeeper.sources.panelapp import PANEL_VERSION, panelapp_path
 from genokeeper.sources.paralogs import GBA1_CONTRADICTED
 from genokeeper.sources.paralogs import NOT_COVERED as PARALOG_NOT_COVERED
+from genokeeper.sources.promote import COMPOUND_HET_REASON
 from genokeeper.sources.repeats import (
     CFTR_UNREAD,
     NORMAL_TWO_X,
@@ -5253,10 +5254,11 @@ def test_rule_out_stored_flagged(
 
 
 def test_a_whatshap_failure_leaves_the_pairs_unphased(
-    genome: Genome, monkeypatch: pytest.MonkeyPatch
+    genome: Genome, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """WhatsHap failing on the candidate pairs is recorded, as on the drug genes' sites:
-    the run goes on, no pair is promoted, and the next run calls WhatsHap again."""
+    """WhatsHap failing on the candidate pairs is said and recorded, and the run goes on:
+    each pair is a finding with its phase unknown, as without reads, never in trans; the
+    next run calls WhatsHap again."""
 
     def fail(*_a: Any, **_kw: Any) -> None:
         raise tools.ToolFailed(1, ["whatshap"], "", "no such contig")
@@ -5271,7 +5273,10 @@ def test_a_whatshap_failure_leaves_the_pairs_unphased(
     assert "WhatsHap failed" in phased.pop("failed")
     assert phased == {"in_trans": 0, "in_cis": 0, "unphased": 1}
     assert "phases" not in inputs["steps"]
-    assert not any(IN_TRANS_REASON in (row["reason"] or "") for row in pair)
+    assert "candidate pairs left unphased: WhatsHap failed" in capsys.readouterr().err
+    for row in pair:
+        assert row["kind"] == "finding" and IN_TRANS_REASON not in row["reason"]
+        assert COMPOUND_HET_REASON in row["reason"]
     again = _run_genome(genome)
     with connect(genome.store) as con:
         phased = _inputs_json(con, again)["phased_pairs"]

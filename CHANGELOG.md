@@ -5,8 +5,8 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
-- When WhatsHap fails on the pairs of variants that may sit on opposite copies of a gene, the run records the
-  reason and goes on with the pairs unphased. It used to end in a traceback and store nothing (BR-123).
+- When WhatsHap fails on the pairs of variants that may sit on opposite copies of a gene, the run says so,
+  records the reason and goes on with the pairs unphased. It used to end in a traceback and store nothing (BR-123).
 - The Lp(a) row and the GJB6-D13S1830 deletion's row on the dashboard name what they are about ("LPA: lipoprotein(a) level")
   instead of a code name. `genokeeper explain` writes their explanations again (BR-127).
 - A release is refused in CI while the HG002 demo it pins has another store schema, which `genokeeper demo` would refuse
