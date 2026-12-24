@@ -59,8 +59,8 @@ type Cells = dict[tuple[str, CellKey], Counts]
 # rtg vcfeval's Java heap, in GiB, and the most threads it is given. Told nothing, rtg's
 # launcher takes 90% of the machine's memory, more than a cgroup, a container or a batch
 # system may allow (BR-121). The need grows with the threads (one chromosome each), so both
-# are fixed to what was measured: HG003's whole-genome calls against GIAB v4.2.1 at 8
-# threads finished with a 6 GiB heap (2026-12-24).
+# are fixed. Measured on 2026-12-24, HG003's whole-genome calls against GIAB v4.2.1 at 8
+# threads: finished with a 6 GiB heap and with a 12 GiB one; 8, between them, was not run.
 VCFEVAL_HEAP_GIB = 8
 VCFEVAL_MAX_THREADS = 8
 # Merged, sorted 0-based half-open interval starts and ends of one contig.
