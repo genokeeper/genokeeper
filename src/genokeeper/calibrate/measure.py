@@ -56,6 +56,13 @@ from genokeeper.tools import ToolFailed, ToolMissing, gated, run_tool
 from genokeeper.variants.key import ucsc_contig
 
 type Cells = dict[tuple[str, CellKey], Counts]
+# rtg vcfeval's Java heap, in GiB, and the most threads it is given. Told nothing, rtg's
+# launcher takes 90% of the machine's memory, more than a cgroup, a container or a batch
+# system may allow (BR-121). The need grows with the threads (one chromosome each), so both
+# are fixed. Measured on 2026-12-24, HG003's whole-genome calls against GIAB v4.2.1 at 8
+# threads: finished with a 6 GiB heap and with a 12 GiB one; 8, between them, was not run.
+VCFEVAL_HEAP_GIB = 8
+VCFEVAL_MAX_THREADS = 8
 # Merged, sorted 0-based half-open interval starts and ends of one contig.
 type _Intervals = tuple[list[int], list[int]]
 
@@ -216,8 +223,9 @@ def _vcfeval(
     threads: int,
 ) -> None:
     args = [
-        str(rtg), "vcfeval", "-b", str(truth), "-c", str(calls), "-e", str(bench),
-        "-t", str(sdf), "-o", str(out), "--output-mode", "annotate", "-T", str(threads),
+        str(rtg), f"RTG_MEM={VCFEVAL_HEAP_GIB}g",
+        "vcfeval", "-b", str(truth), "-c", str(calls), "-e", str(bench),
+        "-t", str(sdf), "-o", str(out), "--output-mode", "annotate", "-T", str(min(threads, VCFEVAL_MAX_THREADS)),
     ]  # fmt: skip
     roc = ["--squash-ploidy", "--no-roc"] if squash else ["--roc-subset", "snp,non-snp"]
     run_tool(gated("dna:calibrate", args + roc))
