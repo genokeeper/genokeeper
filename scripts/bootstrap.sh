@@ -2066,22 +2066,31 @@ step_vep() {
   fi
   work=$dir/.download
   mkdir -p "$work"
+  # The step's peak on disk is the unpacking's own (BR-122): the cache goes into place and its
+  # archive away before the score files are made, so a step cut after that finds the cache
+  # (it is renamed whole) and asks for no archive.
   while read -r name sub size pin url; do
+    [ "$name" = "$vep_cache_tarball" ] && [ -f "$info" ] && continue
     [ -f "$work/$name" ] && [ "$(sha "$work/$name")" = "$pin" ] && continue
     vep_obtain "$name" "$sub" "$size" "$pin" "$url" "$work/$name"
   done <<< "$vep_downloads"
-  rm -rf "$dir/.cache"
-  mkdir -p "$dir/.cache"
-  tar -xzf "$work/$vep_cache_tarball" -C "$dir/.cache"
-  rel=${info#"$dir/cache/"}
-  [ -f "$dir/.cache/$rel" ] || die "$vep_cache_tarball holds no $rel"
+  if [ ! -f "$info" ]; then
+    rm -rf "$dir/.cache" "$dir/cache"
+    mkdir -p "$dir/.cache"
+    tar -xzf "$work/$vep_cache_tarball" -C "$dir/.cache"
+    rel=${info#"$dir/cache/"}
+    [ -f "$dir/.cache/$rel" ] || die "$vep_cache_tarball holds no $rel"
+    mv "$dir/.cache" "$dir/cache"
+    rm -f "$work/$vep_cache_tarball"
+  fi
   # REVEL as its VEP plugin reads it (REVEL.pm's GRCh38 recipe): tab-separated, the header
   # marked with #, the rows without a GRCh38 position left out and sorted on it.
   tab=$(printf '\t')
   unzip -p "$work/$revel_zip" | tr ',' '\t' |
     awk -v h="$work/revel.header" 'NR == 1 { print "#" $0 > h; next } $3 != "."' |
-    LC_ALL=C sort -T "$work" -t "$tab" -k1,1 -k3,3n > "$work/revel.sorted"
-  cat "$work/revel.header" "$work/revel.sorted" | bgzip -c > "$work/revel.tsv.gz"
+    LC_ALL=C sort -S 1G --compress-program=gzip -T "$work" -t "$tab" -k1,1 -k3,3n |
+    awk -v h="$work/revel.header" 'NR == 1 { getline l < h; print l } { print }' |
+    bgzip -c > "$work/revel.tsv.gz"
   tabix -f -s 1 -b 3 -e 3 "$work/revel.tsv.gz"
   tabix -f -s 1 -b 2 -e 2 -S 1 "$work/$alphamissense_file"
   # pext as BED (chrom, start, end, gene_id, exp_prop_mean; NaN rows left out) and each
@@ -2096,8 +2105,6 @@ step_vep() {
   LC_ALL=C sort -o "$work/pext.max" "$work/pext.max"
   genokeeper_python -m genokeeper.annotate.vep nmd-bed "$work/$nmd_bb" "$work/nmd.bed" >&2 ||
     die "converting $nmd_bb to BED failed"
-  rm -rf "$dir/cache"
-  mv "$dir/.cache" "$dir/cache"
   mv "$work/revel.tsv.gz" "$revel"
   mv "$work/revel.tsv.gz.tbi" "$revel.tbi"
   mv "$work/$alphamissense_file" "$am"

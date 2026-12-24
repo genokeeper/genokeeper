@@ -2565,6 +2565,26 @@ def test_vep_files_moved_from_prefetch_or_fetched_and_pinned(
     assert not (home / "bootstrap-manifest.tsv").exists()
 
 
+def test_vep_step_drops_the_archive_once_the_cache_is_unpacked(
+    vep_downloads: VepDownloads,
+) -> None:
+    """The step's peak on disk is the unpacking's own (BR-122): the cache is in place and its
+    archive gone before the score files are made, REVEL leaves no uncompressed copy, and a
+    step cut after the unpacking goes on without the archive, which nothing serves here."""
+    v = vep_downloads
+    files = vep_files(Path(v.env["GENOKEEPER_HOME"]))
+    work = files.folder / ".download"
+    cut = _run(v.env, f"{v.pins}; with_vep=1; step_vep")  # the stand-in is no bigBed
+    assert cut.returncode == 1
+    assert "converting nmdEscMane.bb to BED failed" in cut.stderr
+    assert (files.folder / "cache/homo_sapiens/116_GRCh38/info.txt").is_file()
+    assert not (work / "homo_sapiens_vep_116_GRCh38.tar.gz").exists()
+    assert (work / "revel.tsv.gz").is_file()
+    assert not (work / "revel.sorted").exists()
+    done = _run(v.env, f"{v.pins}; {NMD_STUB}; with_vep=1; step_vep; check=1; step_vep")
+    assert (done.returncode, done.stdout) == (0, ""), done.stderr
+
+
 # --- slice 3a: Parascopy's data and HG002 ---------------------------------------------------
 
 PARASCOPY_BASE = "https://zenodo.org/records/15019940/files"

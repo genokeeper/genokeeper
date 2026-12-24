@@ -96,7 +96,9 @@ an rtg SDF of the GRCh38 FASTA, under `calibration/` and beside the reference.
 (27.6 GB, unpacked), REVEL v1.3 (sorted on GRCh38 and indexed for VEP's plugin),
 AlphaMissense, SpliceVault's GRCh38 data, gnomAD v4.1's base-level pext (as an indexed BED
 with each gene's largest value) and UCSC's NMD Escape track for MANE (as BED, by
-bigBedToBed in its pinned image); without the flag it says they are missing. ClinGen's
+bigBedToBed in its pinned image); without the flag it says they are missing. While it runs the
+step needs the archive and the unpacked cache side by side, about twice the cache's size; the
+archive is deleted as soon as the cache is unpacked. ClinGen's
 dosage sensitivity list comes with every bootstrap, and SpliceAI's image is built from
 `docker/` with its TensorFlow, models and dependencies pinned.
 `--with-publications` also fetches the two publication sources (about 2.2 GB, no grading
