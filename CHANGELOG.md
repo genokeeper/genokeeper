@@ -92,6 +92,14 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   before. Every ancestry finding now ends with the sentence that it describes similarity to
   reference samples only. The dashboard and the `genome-ask` skill
   show it.
+- A new statement, `ancestry:fine-admixture`, shows shares of a few merged groups of the
+  fine-scale reference, each as a range (fastmixture, supervised; 100 repeats on random halves
+  of the genome's blocks), as genetic similarity to reference samples. It is withheld, with the
+  reason, when too few sites are genotyped, when no reference group is close, when the table's
+  simulated mixtures did not hold the ranges to their coverage, or when the coarse result
+  disagrees. The Ashkenazi reference group is named but has no share of its own. The
+  calibration's simulation takes its worker count from the machine's threads (up to 8;
+  `GENOKEEPER_ANCESTRY_FINE_WORKERS` overrides).
 - The platform gate's refusals say what the reads are: Illumina read names (a UMI field
   included), names in neither DNBSEQ's shape nor Illumina's, or a file that mixes kinds. An
   Illumina read whose instrument ID starts with E no longer reads as "flowcell prefix E".

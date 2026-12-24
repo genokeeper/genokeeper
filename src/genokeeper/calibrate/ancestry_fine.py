@@ -645,12 +645,14 @@ def _small_groups(
 
 KEEP_ENV = "GENOKEEPER_ANCESTRY_FINE_WORK"
 WORKERS_ENV = "GENOKEEPER_ANCESTRY_FINE_WORKERS"
+MAX_WORKERS = 8
 
 
 def workers() -> int:
-    """How many projections of the simulation run at once (default 1; the result does not
-    depend on it)."""
-    return max(1, int(os.environ.get(WORKERS_ENV, "1")))
+    """How many projections of the simulation run at once: `WORKERS_ENV`, else the machine's
+    thread count up to `MAX_WORKERS` (the result does not depend on it)."""
+    default = min(MAX_WORKERS, os.cpu_count() or 1)
+    return max(1, int(os.environ.get(WORKERS_ENV, default)))
 
 
 def build_table(ref: Path) -> AncestryFineTable:

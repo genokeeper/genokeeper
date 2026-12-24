@@ -319,3 +319,18 @@ def test_masked_bootstrap_copies_are_the_lists_they_replace(tmp_path: Path) -> N
     lists = {n: list(v) for n, v in out.items()}
     ref = fa.write_bed(tmp_path / "b" / "s.bed", bim, lists)
     assert mine.read_bytes() == ref.read_bytes()
+
+
+def test_simulation_workers_default_to_the_threads_up_to_eight(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from genokeeper.calibrate import ancestry_fine as af
+
+    monkeypatch.delenv(af.WORKERS_ENV, raising=False)
+    for cpus, expected in ((None, 1), (2, 2), (8, 8), (64, 8)):
+        monkeypatch.setattr(af.os, "cpu_count", lambda c=cpus: c)
+        assert af.workers() == expected
+    monkeypatch.setenv(af.WORKERS_ENV, "3")
+    assert af.workers() == 3
+    monkeypatch.setenv(af.WORKERS_ENV, "0")
+    assert af.workers() == 1

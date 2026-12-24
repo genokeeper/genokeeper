@@ -765,6 +765,44 @@ by group, and the repeat spread comes from ten repeats of one person
 the 11th and the 45th percentile of the held-out array individuals', so the factor transfers
 for benchmark-quality genotypes; whether it does for every sequencing run is not measured.
 
+### Percentages over merged reference groups
+
+`ancestry:fine-admixture` shows how a person's genotypes split over a few merged groups of the
+same reference, as genetic similarity to reference samples, never as ethnicity or as a health
+grade. It exists only where the reference, its P file and the `ancestry_fine` table exist.
+
+- **Merged groups.** Groups the ranking confuses are merged until each remaining label is the
+  nearest group, among those that can be named, for at least 90% of its held-out individuals
+  (`fine_admixture.merge_groups`). A group with too few individuals never stands alone. The
+  labels are the table's `merged` map.
+- **How it is computed.** `fastmixture --supervised` builds the frequency file `.P` once, with
+  K = the number of merged labels and a fixed seed and thread count. A person is then projected
+  (`--projection`) onto it, and again on 100 copies made from random halves of the genome's 1 Mb
+  blocks. The shown range of a label is the 5th to the 95th percentile of the copies, widened to
+  the nearest 10 points.
+- **What is shown.** At most four labels with a share of 5% or more, each as a range; shares under 5%
+  are counted as "not distinguished"; a range wider than 30 points reads "present, amount
+  uncertain"; a top label under 60% reads "mixed".
+- **When nothing is shown** (the statement is unassessed with the reason): fewer than 75% of the
+  reference's sites are genotyped in the person's calls; no reference group is close (the closest
+  statement's rule); the table's simulated mixtures did not hold the true share inside the shown
+  range in at least 85% of cases (`ancestry_fine` draws 4 kinds of mixture of held-out individuals
+  at known weights; the count is in the table); or the coarse superpopulation result lies more
+  than 15 points outside what the fine shares allow.
+- **The Ashkenazi group has no percentage of its own.** Its reference group is named in
+  `ancestry:closest` when its gate passes, but its share stays inside the merged label that
+  holds it. A separate row was tested on held-out people (AADR's panel individuals plus a
+  public cohort's reference part, GSE23636) and failed: neighbouring groups' individuals give
+  it a share of 10% or more, and mixtures with neighbours were not recovered within bounds. So
+  the statement says which merged label the share belongs to and nothing finer.
+- **One measurement, labelled as a pointer.** On the reference that adds the cohort's people
+  (different sites, a different split), simulated mixtures held the true share inside the shown
+  range in about 85% of cases (0.849 and 0.858 on two splits of five). That is not this table's
+  figure and not a guarantee for a person; it says the 85% bar is met narrowly, not widely.
+
+The calibration's simulation runs its projections in parallel: `GENOKEEPER_ANCESTRY_FINE_WORKERS`
+sets how many (default: the machine's threads, at most 8). The table does not depend on it.
+
 ## Asking about the genome
 
 Open Claude Code in this repository and ask in plain words ("am I a carrier of anything?",
