@@ -81,7 +81,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (45)
+## Fixed (47)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -130,6 +130,8 @@ files, not this one. How to file, close and reference an entry:
 | [BR-109](bugs/BR-109.md) | Yleaf exits 0 when a step of its own fails, so a failure reads as no haplogroup or, from a file cut short, as a wrong one | PR 120 (7b27713) |
 | [BR-110](bugs/BR-110.md) | Parascopy leaves out a region that failed and exits 0, so a failure reads as no call and is cached | `fix/parascopy-lost-region` |
 | [BR-111](bugs/BR-111.md) | A calibration table built again under the same versions is not seen by refresh, which keeps the old grading | `fix/table-identity` |
+| [BR-115](bugs/BR-115.md) | An empty table from Scramble reads as no mobile element found, and R leaves one with exit 0 when the disk is full | `fix/scramble-empty-table` |
+| [BR-116](bugs/BR-116.md) | hmmix does not see that its bcftools failed, so the Neanderthal share can come out too low | `fix/hmmix-children` |
 
 ## Void identifiers (0)
 

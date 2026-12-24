@@ -2260,6 +2260,26 @@ def test_a_yleaf_result_kept_before_its_check_is_not_used(
     assert genome.stage3.runs["yleaf"] == 2
 
 
+def test_an_empty_scramble_table_fails_its_step(genome: Genome) -> None:
+    """R ends well when its table did not fit on a full disk: nothing was screened."""
+    genome.slice3d.no_meis_table = True
+    statements, _, inputs = _slice3d(genome, _run_genome(genome))
+    screen = statements["insertions:screen"]
+    assert screen["kind"] == "unassessed"
+    assert "no header" in str(screen["reason"])
+    assert "scramble" not in inputs["steps"]
+
+
+def test_a_kept_empty_scramble_table_is_built_again(genome: Genome) -> None:
+    """One kept before the step refused it."""
+    _run_genome(genome)
+    (kept,) = (genome.lab.paths.reports / "work" / "scramble").glob("*/meis.txt")
+    kept.write_text("")
+    statements, _, _ = _slice3d(genome, _run_genome(genome))
+    assert statements["insertions:screen"]["kind"] == "non_finding"
+    assert genome.slice3d.runs["scramble"] == 2
+
+
 def test_a_neanderthal_share_kept_before_its_check_is_not_used(
     genome: Genome, monkeypatch: pytest.MonkeyPatch
 ) -> None:
