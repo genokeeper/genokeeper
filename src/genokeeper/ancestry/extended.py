@@ -822,8 +822,8 @@ def measure(
 def false_naming(out: Path, kept: Path, near: Mapping[str, int]) -> dict[str, Any]:
     """The people of every other group, each held out in its own fold's kept projection: how
     many have the Ashkenazi group as their nearest group (of every group with a centre, the
-    centres of the other folds' people). Per group [named, tested] for the neighbours and for
-    every group with one or more."""
+    centres of the other folds' people). Per group [named, tested] for the neighbours, for
+    every other Jewish group (`Jew_`, the nearest competitors) and for every group with one or more."""
     fam = panel_fine.read_fam(out / "pruned.fam")
     group_of = {i: g for g, i in fam}
     fold_of = af.assign_folds(fam)
@@ -843,7 +843,9 @@ def false_naming(out: Path, kept: Path, near: Mapping[str, int]) -> dict[str, An
         "people of other groups": sum(tested[g] for g in others),
         "with the Ashkenazi group nearest": sum(named[g] for g in others),
         "per group [named, tested]": {
-            g: [named[g], tested[g]] for g in sorted(others) if named[g] or g in near
+            g: [named[g], tested[g]]
+            for g in sorted(others)
+            if named[g] or g in near or g.startswith("Jew_")
         },
         "positive control, the Ashkenazi group's own held-out people [named, tested]": [
             named[GROUP],

@@ -230,12 +230,13 @@ def test_false_naming_counts_other_groups_people_whose_nearest_group_is_the_labe
         [(extended.GROUP, f"a{i}") for i in range(20)]
         + [("B", f"b{i}") for i in range(20)]
         + [("C", f"c{i}") for i in range(20)]
+        + [("Jew_Q.HO", f"q{i}") for i in range(20)]
     )
     (out / "pruned.fam").write_text("".join(f"{g} {i} 0 0 0 -9\n" for g, i in people))
     header = "#FID IID " + " ".join(f"PC{k}_AVG" for k in range(1, closest.N_PC + 1))
     rows = [header]
     for g, i in people:
-        x = {extended.GROUP: 0.0, "B": 10.0, "C": 20.0}[g]
+        x = {extended.GROUP: 0.0, "B": 10.0, "C": 20.0, "Jew_Q.HO": 30.0}[g]
         if i == "b0":
             x = 0.1  # one B person sits on the Ashkenazi group
         rows.append(f"{g} {i} {x} " + " ".join(["0"] * (closest.N_PC - 1)))
@@ -244,9 +245,13 @@ def test_false_naming_counts_other_groups_people_whose_nearest_group_is_the_labe
         folder.mkdir(parents=True)
         (folder / "score.sscore").write_text("\n".join(rows) + "\n")
     got = extended.false_naming(out, kept, {"C": 20})
-    assert got["people of other groups"] == 40
+    assert got["people of other groups"] == 60
     assert got["with the Ashkenazi group nearest"] == 1
-    assert got["per group [named, tested]"] == {"B": [1, 20], "C": [0, 20]}
+    assert got["per group [named, tested]"] == {
+        "B": [1, 20],
+        "C": [0, 20],
+        "Jew_Q.HO": [0, 20],
+    }
     # the positive control: the same function counts the Ashkenazi group's own people, and
     # agrees with the five-fold figure computed from the same files
     own = got[
