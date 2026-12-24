@@ -14,12 +14,16 @@ line, for the bootstrap; `build-panel LAB` and `build-af LAB` build the panel-de
 - `roh/`: one `bcftools roh --AF-file` file per superpopulation.
 """
 
+import heapq
 import json
 import os
+import shutil
 import sys
 import tempfile
 from collections.abc import Iterable, Iterator, Sequence
+from contextlib import ExitStack
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 
 import pysam
@@ -30,6 +34,8 @@ from genokeeper.prs.pgsc import extract_panel_members, panel_path
 
 # The core gate's label for the panel runs.
 LABEL = "dna:ancestry"
+# Rows of a frequency file sorted in memory at a time (a file has about 70 million).
+SORT_ROWS = 1_000_000
 HMMIX_VERSION = "0.9.2"
 HMMIX_HELPERS = (
     "hg38_Outgroup_1000g_HGDP.txt",
@@ -141,6 +147,11 @@ def build_panel_reference(panel: Path, out: Path, *, threads: int) -> Path:
     1..K by name) and `groups.json`, then fastmixture's `--supervised` run in its image,
     which writes the P file returned. Both containers run offline, gated `LABEL`."""
     out.mkdir(parents=True, exist_ok=True)
+    # What an attempt killed in the middle left: nothing reads it, and it is tens of GB.
+    for stale in (*out.glob(".panel-*"), *out.glob(".sort-*")):
+        shutil.rmtree(stale)
+    for stale in out.glob(".freq.*"):
+        stale.unlink()
     with tempfile.TemporaryDirectory(dir=out, prefix=".panel-") as tmp:
         work = Path(tmp)
         found = extract_panel_members(panel, work)
@@ -198,27 +209,51 @@ def build_panel_reference(panel: Path, out: Path, *, threads: int) -> Path:
 
 def _afreq_rows(afreq: Path) -> Iterator[tuple[int, int, str, str, str]]:
     """(contig number, position, REF, ALT, ALT frequency as plink2 wrote it) per row with a
-    frequency; the contig `1` or `chr1`."""
-    lines = afreq.read_text().splitlines()
-    header = lines[0].lstrip("#").split("\t")
-    chrom, pos, ref, alt, freq = (
-        header.index(c) for c in ("CHROM", "POS", "REF", "ALT", "ALT_FREQS")
-    )
-    for line in lines[1:]:
-        fields = line.split("\t")
-        if fields[freq].lower() in ("nan", "", "."):
-            continue
-        number = fields[chrom].removeprefix("chr")
-        yield int(number), int(fields[pos]), fields[ref], fields[alt], fields[freq]
+    frequency; the contig `1` or `chr1`. Read a line at a time."""
+    with afreq.open() as lines:
+        header = next(lines).rstrip("\n").lstrip("#").split("\t")
+        chrom, pos, ref, alt, freq = (
+            header.index(c) for c in ("CHROM", "POS", "REF", "ALT", "ALT_FREQS")
+        )
+        for line in lines:
+            fields = line.rstrip("\n").split("\t")
+            if fields[freq].lower() in ("nan", "", "."):
+                continue
+            number = fields[chrom].removeprefix("chr")
+            yield int(number), int(fields[pos]), fields[ref], fields[alt], fields[freq]
+
+
+def _row(line: str) -> tuple[int, int, str, str, str]:
+    """A sorted piece's line back as the row it was written from."""
+    c, p, r, a, f = line.rstrip("\n").split("\t")
+    return int(c), int(p), r, a, f
 
 
 def write_af_file(afreq: Path, dest: Path) -> Path:
     """`bcftools roh --AF-file`'s file from plink2's `.afreq`: `chr<N>`, position,
     `REF,ALT` and the ALT frequency, by position; bgzipped and tabix-indexed at `dest`
-    (`.tsv.gz`)."""
-    rows = sorted(_afreq_rows(afreq))
+    (`.tsv.gz`). The rows are sorted `SORT_ROWS` at a time into pieces beside `dest` and the
+    pieces merged, so the memory it takes does not grow with the file (BR-159)."""
     plain = dest.with_suffix("")
-    plain.write_text("".join(f"chr{c}\t{p}\t{r},{a}\t{f}\n" for c, p, r, a, f in rows))
+    rows = _afreq_rows(afreq)
+    with (
+        tempfile.TemporaryDirectory(dir=dest.parent, prefix=".sort-") as tmp,
+        ExitStack() as opened,
+    ):
+        pieces = []
+        while piece := sorted(islice(rows, SORT_ROWS)):
+            path = Path(tmp, str(len(pieces)))
+            with path.open("w") as out:
+                out.writelines(f"{c}\t{p}\t{r}\t{a}\t{f}\n" for c, p, r, a, f in piece)
+            del piece
+            pieces.append(opened.enter_context(path.open()))
+        with plain.open("w") as out:
+            out.writelines(
+                f"chr{c}\t{p}\t{r},{a}\t{f}\n"
+                for c, p, r, a, f in heapq.merge(
+                    *(map(_row, piece) for piece in pieces)
+                )
+            )
     # Compresses `plain` to `dest` and indexes it (.tbi), removing `plain`.
     pysam.tabix_index(str(plain), seq_col=0, start_col=1, end_col=1, force=True)  # type: ignore[no-untyped-call]
     return dest
@@ -229,6 +264,11 @@ def build_roh_af(panel: Path, out: Path) -> list[Path]:
     `--freq --loop-cats SuperPop` over the panel's unrelated samples' autosomal biallelic
     SNPs in pgsc_calc's image (offline, gated `LABEL`), written by `write_af_file`."""
     out.mkdir(parents=True, exist_ok=True)
+    # What an attempt killed in the middle left: nothing reads it, and it is tens of GB.
+    for stale in (*out.glob(".panel-*"), *out.glob(".sort-*")):
+        shutil.rmtree(stale)
+    for stale in out.glob(".freq.*"):
+        stale.unlink()
     with tempfile.TemporaryDirectory(dir=out, prefix=".panel-") as tmp:
         work = Path(tmp)
         found = extract_panel_members(panel, work)
