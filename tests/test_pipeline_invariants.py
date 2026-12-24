@@ -221,7 +221,7 @@ from genokeeper.sources import INFORMATION_NOTE
 from genokeeper.sources import panel as panel_source
 from genokeeper.sources import panelapp as panelapp_module
 from genokeeper.sources import prs as prs_source
-from genokeeper.sources.ancestry import ANCESTRY_NOTE, closest_claim
+from genokeeper.sources.ancestry import ANCESTRY_NOTE, S1, closest_claim
 from genokeeper.sources.bloodgroups import HPA_REASON, MNS_REASON, RH_REASON
 from genokeeper.sources.deletions import CONSEQUENCE_WARNING
 from genokeeper.sources.dosage import STATEMENT_ID as DOSAGE_STATEMENT
@@ -5412,3 +5412,45 @@ def test_its_failure_leaves_the_closest_statement_as_it_was(
     written = Path(steps["closest-extended"]["path"])
     assert json.loads(written.read_text()) == found | {"genotyped": 0.95}
     assert written.name == "closest_extended.json"
+
+
+def test_a_confirmed_person_gets_the_second_references_sentence_through_the_run(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The step's own code places the person (plink2's container is the stand-in), the run
+    hands its result to the statement, and a crashed container leaves main's statement."""
+    table = _fine_references(genome, monkeypatch, second=True)
+    second = extended.reference_dir(genome.lab.paths.lab)
+    n_pc = pipeline.fine_closest.N_PC
+    (second / pipeline.fine_closest.CENTROIDS).write_text(
+        json.dumps(
+            {
+                extended.GROUP: {"n": 278, "center": [0.5] * n_pc, "spread": 1.0},
+                "Other": {"n": 30, "center": [9.0] * n_pc, "spread": 1.0},
+            }
+        )
+    )
+    crashed = [True]
+
+    def plink2(_name: str, _args: list[str], **kwargs: Any) -> None:
+        if crashed[0]:
+            raise tools.ToolFailed(1, ["docker", "plink2"], "", "plink2 crashed\n")
+        (out,) = (path for path, mount, _ in kwargs["mounts"] if mount == "/out")
+        (out / "score.sscore").write_text(
+            "#FID\tIID\tALLELE_CT\tNAMED_ALLELE_DOSAGE_SUM\t"
+            + "\t".join(f"PC{k}_AVG" for k in range(1, n_pc + 1))
+            + "\n0\tperson\t10\t10\t"
+            + "\t".join("0.5" for _ in range(n_pc))
+            + "\n"
+        )
+
+    monkeypatch.setattr(pipeline.fine_closest, "run_container", plink2)
+    assert _closest_row(genome, _run_genome(genome)) == _mains_row(table)
+
+    crashed[0] = False
+    kind, claim, reason = _closest_row(genome, _run_genome(genome))
+    mains_kind, mains_claim, mains_reason = _mains_row(table)
+    check = {"group": extended.GROUP, "status": "confirmed"}
+    assert (kind, claim) == (mains_kind, mains_claim | {"independent_check": check})
+    sentence = S1.format(group=extended.GROUP, **FINE_GATE)
+    assert reason.replace(sentence + "; ", "") == mains_reason
