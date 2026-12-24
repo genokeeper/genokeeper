@@ -57,11 +57,13 @@ from genokeeper.demo import (
     demo_paths,
 )
 from genokeeper.demo.frame import (
+    BANNER,
     CALIBRATION_NOTE,
     FRAME,
-    FRAME_SUMMARY,
     POINTER,
     TABLE_SAMPLES,
+    TERMS,
+    TERMS_PAGE,
 )
 from genokeeper.demo.install import FOLDER, QUESTIONS
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE
@@ -87,6 +89,13 @@ DOI = "10.5281/zenodo.24134245"
 REPOSITORY = "https://github.com/genokeeper/genokeeper"
 SOCIAL_IMAGE = "https://genokeeper.github.io/genokeeper/social.png"
 PRIVATE_IDS = "genome-private-ids"
+# The hosted dashboard's head; a user's own keeps the template's "Genome results".
+DASHBOARD_TITLE = "Genokeeper dashboard: results for HG002, a public reference genome"
+DASHBOARD_DESCRIPTION = (
+    "Genokeeper's output for HG002, a public reference genome: each result with its genotype"
+    " reliability, the strength of its evidence and its sources. Research and educational"
+    " use only."
+)
 # The model and tone the demo's explanations are written in (`genokeeper explain`).
 DEMO_STYLE: tuple[str, Tone] = ("claude-sonnet-5-5", "engaging")
 # The header every page shows; the dashboard's links are views in its URL hash.
@@ -322,17 +331,27 @@ def header() -> str:
     return f'<nav class="site" aria-label="genokeeper">{mark}{links}</nav>'
 
 
+def _dashboard_head() -> str:
+    """The hosted dashboard's title and description, in its template's title's place."""
+    return (
+        f"<title>{html.escape(DASHBOARD_TITLE)}</title>\n"
+        f'<meta name="description" content="{html.escape(DASHBOARD_DESCRIPTION)}">'
+    )
+
+
 def _fill(template: str, parts: Mapping[str, str]) -> str:
     """`resources/demo/<template>` with the site's style, its CSP and `parts` filled in, in
     one pass: a filled-in part is never searched for placeholders."""
     folder_ = files("genokeeper").joinpath("resources", "demo")
     css = folder_.joinpath("site.css").read_text(encoding="utf-8")
-    summary, frame = html.escape(FRAME_SUMMARY), html.escape(FRAME)
+    summary, frame = html.escape(BANNER[0]), html.escape(FRAME)
+    link = '<a href="sources.html#terms">the sources page</a>'
+    terms = html.escape(TERMS).replace(TERMS_PAGE, link)
     every = {
         "css": css,
         "csp": f"default-src 'none'; style-src 'sha256-{csp_sha256(css)}'",
         "frame": f'<div class="frame"><details class="frame-note"><summary>{summary}'
-        f"</summary><p>{frame}</p><p>{_note(template)}</p></details></div>",
+        f"</summary><p>{frame}</p><p>{_note(template)}</p><p>{terms}</p></details></div>",
         "header": header(),
         **parts,
     }
@@ -907,7 +926,7 @@ def package(
             scratch,
             out=work / "dashboard.html",
             lang="en",
-            banner=(FRAME_SUMMARY, FRAME, CALIBRATION_NOTE),
+            banner=BANNER,
             style=DEMO_STYLE,
         )
         # The site's header in the dashboard's banner slot, which escapes what it is given.
@@ -915,6 +934,8 @@ def package(
         slot = '<main class="frame"><details class="frame-note">'
         assert page.count(slot) == 1, "the dashboard's banner slot moved"
         page = page.replace(slot, slot.replace("<details", f"{header()}<details"))
+        page, titles = re.subn(r"<title>[^<]*</title>", _dashboard_head(), page)
+        assert titles == 1, "the dashboard's title moved"
         (work / "dashboard.html").write_text(page, encoding="utf-8")
         reports = [
             changes.report(

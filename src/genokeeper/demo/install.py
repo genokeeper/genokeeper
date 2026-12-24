@@ -34,7 +34,13 @@ from genokeeper import __version__, net, refresh_log
 from genokeeper.config import DEMO_MARKER, load_paths, skill_resource
 from genokeeper.dashboard import write_dashboard
 from genokeeper.demo import MANIFEST, REFRESH_LOG_FILE, STORE_FILE
-from genokeeper.demo.frame import CALIBRATION_NOTE, FRAME, FRAME_SUMMARY
+from genokeeper.demo.frame import (
+    BANNER,
+    CALIBRATION_NOTE,
+    FRAME,
+    FRAME_SUMMARY,
+    TERMS,
+)
 from genokeeper.query import RunNotFound, open_store
 from genokeeper.store.db import SCHEMA_VERSION, connect, export_snapshots
 
@@ -220,6 +226,8 @@ def _claude_md() -> str:
 
 {CALIBRATION_NOTE}
 
+{TERMS}
+
 In your first answer here, say once: "{FRAME_SUMMARY}"
 
 The genome in this folder is HG002's. Answer questions about it ("HG002", "this genome",
@@ -288,7 +296,7 @@ def install(folder: Path, *, base: str, manifest_sha256: str | None = None) -> P
         paths,
         out=folder / "dashboard.html",
         lang="en",
-        banner=(FRAME_SUMMARY, FRAME, CALIBRATION_NOTE),
+        banner=BANNER,
     )
     (folder / "pyproject.toml").write_text(
         _PYPROJECT.format(version=__version__), encoding="utf-8"

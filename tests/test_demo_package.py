@@ -39,6 +39,8 @@ from genokeeper.demo.frame import (
     CALIBRATION_PAGE,
     FRAME,
     TABLE_SAMPLES,
+    TERMS,
+    TERMS_SUMMARY,
 )
 from genokeeper.demo.install import QUESTIONS
 from genokeeper.demo.package import Leak, package, scan_bytes, scan_paths
@@ -635,6 +637,45 @@ def test_sources_page_is_built_on(tmp_path: Path) -> None:
         " checkpoint the run did not record." in built
     )
     assert "ClinVar</a> 20261108." in built and "BWA-MEM</a>. Li" in built
+
+
+def test_every_page_has_its_own_title_and_description(tmp_path: Path) -> None:
+    out = _package(tmp_path)
+    heads = {
+        name: re.findall(
+            r'<title>([^<]+)</title>\n<meta name="description" content="([^"]+)">',
+            _read(out, name),
+        )
+        for name in SITE_FILES
+    }
+    assert {len(found) for found in heads.values()} == {1}
+    assert len({found[0] for found in heads.values()}) == len(SITE_FILES)
+    title, description = heads["dashboard.html"][0]
+    assert "HG002" in title and "Research and educational use only" in description
+
+
+def test_every_page_says_whose_terms_the_data_is_under(tmp_path: Path) -> None:
+    """The line is on each page outside the folded part, the list on the sources page, and
+    NOTICE has the same entries, word for word."""
+    out = _package(tmp_path)
+    for name in SITE_FILES:
+        summary = re.search(
+            r'<details class="frame-note"><summary>(.*?)</summary>', _read(out, name)
+        )
+        assert summary is not None and TERMS_SUMMARY in summary[1], name
+    assert html.escape(TERMS) in _read(out, "dashboard.html")
+    for name in ("index.html", "calibration.html"):
+        assert 'href="sources.html#terms"' in _read(out, name), name
+    listed = _read(out, "sources.html").split('<h2 id="terms">')[1].split("</ul>")[0]
+    link = re.compile(r'<a href="([^"]+)">([^<]+)</a>')
+    shown = [
+        html.unescape(" ".join(link.sub(r"\2 (\1)", item).split()))
+        for item in re.findall(r"<li>(.*?)</li>", listed, re.DOTALL)
+    ]
+    notice = (Path(__file__).parents[1] / "NOTICE").read_text(encoding="utf-8")
+    section = notice.split("Third-party data in the public HG002 demo\n")[1]
+    entries = section.split("\n\n\n")[0].split("\n- ")[1:]
+    assert [" ".join(e.split()) for e in entries] == shown
 
 
 def test_landing_has_share_tags(tmp_path: Path) -> None:

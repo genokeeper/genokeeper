@@ -143,6 +143,14 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   of call whose error rate could not be measured is withheld. For small variants that was wrong:
   such a call is shown, marked "outside calibrated regions" and graded on DeepVariant's own
   quality score. The texts now say so; the grading is unchanged.
+- The HG002 demo says whose terms its data is under: a line on every page and in the dashboard, a
+  list of the sources with their credits and the licences we found, on the sources page and in
+  `NOTICE`, and a paragraph in the folder `genokeeper demo` writes. The reference no longer says of
+  data the public demo carries that it is never redistributed.
+- The README, the reference and the bootstrap name ClinPGx's licence as the licence file in its
+  download of 2026-12-05 does, CC BY-SA 4.0; they said CC BY-NC-SA 4.0. The README and the PyPI
+  page now count five non-commercial components, ClinPGx listed apart.
+- The demo's hosted dashboard has a title and a description of its own.
 
 ## [0.3.1] — 2026-12-17
 
