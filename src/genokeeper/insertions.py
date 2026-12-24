@@ -61,10 +61,12 @@ system = os.system
 def checked(command):
     status = system(command)
     if status:
-        code = os.waitstatus_to_exitcode(status)
+        # -1 is no exit status: no process could be made.
+        code = 0 if status == -1 else os.waitstatus_to_exitcode(status)
         # A shell that outlives the command returns 128 and the signal; none is above 64.
         signal = code - 128 if 128 < code <= 192 else -code
         how = f"was killed (signal {signal})" if signal > 0 else f"failed (exit {code})"
+        how = "could not be started" if status == -1 else how
         sys.exit(f"{sys.argv[0]}: {os.path.basename(command.split()[0])} {how}")
     return status
 

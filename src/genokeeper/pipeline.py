@@ -220,7 +220,7 @@ from genokeeper.calibrate.tables import (
     Current,
     Stale,
     open_table,
-    versions_files,
+    table_files,
 )
 from genokeeper.call.deepvariant import (
     CALLING_FLAGS,
@@ -693,7 +693,7 @@ PREDICTED_GENOTYPES_STEP_VERSION = "1"
 TYPING_GENOTYPES_STEP_VERSION = "1"
 REPEATS_STEP_VERSION = "1"
 SMN_STEP_VERSION = "2"  # 2: Parascopy's depth from the shared `parascopy_depth` step
-YLEAF_STEP_VERSION = "1"
+YLEAF_STEP_VERSION = "2"  # 2: a sample Yleaf did not finish fails the step
 COVERAGE_STEP_VERSION = "1"
 DOSAGE_STEP_VERSION = "1"
 
@@ -2933,7 +2933,9 @@ DEPTH_CSV = "depth/depth.csv"
 DYSGU_RAW = "dysgu.vcf.gz"
 DYSGU_INS = "dysgu.ins.vcf.gz"
 DYSGU_DUP = "dysgu.dup.vcf.gz"
-DYSGU_RAW_GONE = "Dysgu's raw calls are gone: remove its step folder and rerun"
+DYSGU_RAW_GONE = (
+    "Dysgu's raw calls are gone: delete what is inside its step's folder and rerun"
+)
 UNIQUE_JSON = "unique.json"
 CNVPYTOR_DROPPED = (
     "CNVpytor dropped by the calibration: depth calls are DELLY's alone, so no large event"
@@ -3294,6 +3296,13 @@ def paralog_steps(
     steps: dict[str, _Step] = {}
     failed: dict[str, str] = {}
 
+    def unfinished(bed: Path) -> list[str]:
+        """The loci whose model is not on Parascopy's own list of the regions it finished:
+        it logs one that failed, leaves it out and exits 0. A locus without a row in `bed`
+        is no sign of that: it writes none for a copy whose own number it cannot tell."""
+        finished = (bed.parent / "model" / "list.txt").read_text().split()
+        return [n for n, at in LOCI.items() if f"{at.model}.gz" not in finished]
+
     def build_loci(out: Path) -> None:
         bed = parascopy_cn(
             cram,
@@ -3305,8 +3314,8 @@ def paralog_steps(
             models=[locus.model for locus in LOCI.values()],
             label=PARALOGS_LABEL,
         )
-        for name, at in LOCI.items():
-            read_locus(bed, at, loci[name])
+        if lost := unfinished(bed):
+            raise RuntimeError(f"Parascopy did not finish {', '.join(lost)}")
         _, models = parascopy_data(lab)
         parts = unique_part(spans[unique], models / f"{strc.model}.gz")
         ratio = depth_ratio(cram, fasta, parts, mean_depth)
@@ -3327,14 +3336,28 @@ def paralog_steps(
     def step(name: str, *args: Any) -> _Step | None:
         return _cached_step(work, steps, failed, name, *args) if name in run else None
 
-    found = step(
-        "parascopy_loci",
-        PARASCOPY_LOCI_STEP_VERSION,
-        [*common, IMAGES["parascopy"], depth.key, parascopy_md5s(lab), str(mean_depth)]
-        + [json.dumps({n: [asdict(LOCI[n]), loci[n]] for n in LOCI}, sort_keys=True)],
-        "cn/res.paralog.bed.gz",
-        build_loci,
-    )
+    def run_loci() -> _Step | None:
+        return step(
+            "parascopy_loci",
+            PARASCOPY_LOCI_STEP_VERSION,
+            [*common, IMAGES["parascopy"], depth.key, parascopy_md5s(lab)]
+            + [str(mean_depth)]
+            + [
+                json.dumps(
+                    {n: [asdict(LOCI[n]), loci[n]] for n in LOCI}, sort_keys=True
+                )
+            ],
+            "cn/res.paralog.bed.gz",
+            build_loci,
+        )
+
+    found = run_loci()
+    if found is not None and unfinished(found.path):
+        # Kept before `build_loci` refused it. Not a new step version: the `paralogs` table
+        # records it, so every lab's table would be out of use until built again.
+        shutil.rmtree(found.path.parent.parent)
+        del steps["parascopy_loci"]
+        found = run_loci()
     calls: dict[str, PsCall] = {}
     ratio: float | None = None
     if found is not None:
@@ -4459,7 +4482,7 @@ def run_genome(
         "panel_pvar": sha256_cached(variants, identities),
     }
     # Read before any table is opened, so a table written during the run differs from it.
-    tables_input = {n: _file(p, sha256_file(p)) for n, p in versions_files(lab).items()}
+    tables_input = {n: _file(p, sha256_file(p)) for n, p in table_files(lab).items()}
     # A run built from a VCF is graded on no table, and without reads no step of the
     # stage 3, deletion and slice 3d tables can start, whatever the lab holds: none of
     # the four is looked for.

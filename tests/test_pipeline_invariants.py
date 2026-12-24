@@ -1027,7 +1027,7 @@ def test_run_genome_end_to_end(genome: Genome) -> None:
     }
     # What a refresh compares with the lab: the run recorded each lab table as found.
     lab = genome.lab.paths.lab
-    assert "small_variants" in inputs["tables"]
+    assert "small_variants/manifest.json" in inputs["tables"]
     for name in refresh.LAB_TABLES:
         assert refresh._recorded(inputs, name) == refresh._on_disk(lab, name)  # pyright: ignore[reportPrivateUsage]
 
@@ -2161,6 +2161,70 @@ def test_joined_depth_support(genome: Genome, monkeypatch: pytest.MonkeyPatch) -
     assert accounting["cnv"].dropped["a 3b deletion"] == 1
 
 
+STRC_LOST = "parascopy_loci failed: Parascopy did not finish STRC"
+
+
+def _lose_strc(genome: Genome) -> None:
+    genome.slice3d.lost, genome.slice3d.rowless = {"STRC"}, ("chr15\t",)
+
+
+def _kept_without_strc(genome: Genome) -> None:
+    """Make the kept paralog result one from before the step read Parascopy's list."""
+    kept = genome.lab.paths.reports / "work" / "parascopy_loci"
+    (cn,) = kept.glob("*/cn")
+    listed, bed = cn / "model" / "list.txt", cn / "res.paralog.bed.gz"
+    listed.write_text(listed.read_text().replace("STRC.gz\n", ""))
+    rows = gzip.decompress(bed.read_bytes()).decode().splitlines(keepends=True)
+    cut = "".join(row for row in rows if not row.startswith("chr15\t"))
+    bed.write_bytes(gzip.compress(cut.encode()))
+
+
+def test_a_region_parascopy_did_not_finish_fails_its_step(genome: Genome) -> None:
+    """Parascopy leaves out a region that failed and exits 0: the step fails, names the
+    locus and is not kept, so the next run calls it again."""
+    _lose_strc(genome)
+    statements, _, inputs = _slice3d(genome, _run_genome(genome))
+    strc = statements["paralogs:STRC"]
+    assert (strc["kind"], strc["reason"]) == ("unassessed", STRC_LOST)
+    assert "parascopy_loci" not in inputs["steps"]
+    genome.slice3d.lost, genome.slice3d.rowless = set(), ()
+    statements, _, _ = _slice3d(genome, _run_genome(genome))
+    assert statements["paralogs:STRC"]["kind"] != "unassessed"
+    assert genome.slice3d.runs["parascopy cn"] == 2
+
+
+def test_a_finished_region_without_a_row_is_kept(genome: Genome) -> None:
+    """Parascopy writes no row for a copy whose own number it cannot tell, as over HG002's
+    chr5:70900613-70925378 (its samples table: `?,?`), or for AMY1 with 12 copies: that
+    locus alone is unassessed, and the result is kept and used again."""
+    genome.slice3d.rowless = ("chr1\t103745406\t",)
+    for reused in (False, True):
+        statements, _, inputs = _slice3d(genome, _run_genome(genome))
+        assert "(no row over AMY1)" in str(statements["paralogs:AMY1"]["reason"])
+        assert statements["paralogs:STRC"]["kind"] != "unassessed"
+        assert inputs["steps"]["parascopy_loci"]["reused"] is reused
+    assert genome.slice3d.runs["parascopy cn"] == 1
+
+
+@pytest.mark.parametrize("again", ["finishes", "fails"])
+def test_a_kept_result_without_a_region_is_called_again(
+    genome: Genome, again: str
+) -> None:
+    whole, _, _ = _slice3d(genome, _run_genome(genome))
+    _kept_without_strc(genome)
+    if again == "fails":
+        _lose_strc(genome)
+    statements, _, inputs = _slice3d(genome, _run_genome(genome))
+    assert genome.slice3d.runs["parascopy cn"] == 2
+    strc = statements["paralogs:STRC"]
+    if again == "fails":
+        assert strc["reason"] == STRC_LOST
+        assert "parascopy_loci" not in inputs["steps"]
+    else:
+        assert strc["claim"] == whole["paralogs:STRC"]["claim"]
+        assert not inputs["steps"]["parascopy_loci"]["reused"]
+
+
 def test_parascopy_depth_once(genome: Genome) -> None:
     """SMN1 and the paralog loci read one Parascopy depth of the CRAM: one container."""
     run_id = _run_genome(genome)
@@ -2186,7 +2250,7 @@ def test_dysgu_raw_missing_fails_insertions(genome: Genome) -> None:
     reason = statements["cnv:screen"]["reason"]
     assert reason.startswith("dysgu_ins_dup failed: ")
     assert reason.endswith(
-        "Dysgu's raw calls are gone: remove its step folder and rerun"
+        "Dysgu's raw calls are gone: delete what is inside its step's folder and rerun"
     )
     _assert_part_unassessed(statements, "cnv", reason)
     _assert_part_unassessed(statements, "insertions", reason)
