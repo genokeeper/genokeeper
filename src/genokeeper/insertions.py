@@ -62,7 +62,8 @@ def checked(command):
     status = system(command)
     if status:
         code = os.waitstatus_to_exitcode(status)
-        signal = -code if code < 0 else code - 128
+        # A shell that outlives the command returns 128 and the signal; none is above 64.
+        signal = code - 128 if 128 < code <= 192 else -code
         how = f"was killed (signal {signal})" if signal > 0 else f"failed (exit {code})"
         sys.exit(f"{sys.argv[0]}: {os.path.basename(command.split()[0])} {how}")
     return status

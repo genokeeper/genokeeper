@@ -442,7 +442,10 @@ def _insurveyor_on_path(folder: Path, stage: str) -> str:
     ("stage", "said"),
     [
         ("kill -9 $$", "reads_categorizer was killed (signal 9)"),
+        # What a shell that outlives a killed command returns.
+        ("exit 137", "reads_categorizer was killed (signal 9)"),
         ("exit 3", "reads_categorizer failed (exit 3)"),
+        ("exit 255", "reads_categorizer failed (exit 255)"),
         ("exit 0", None),
     ],
 )
