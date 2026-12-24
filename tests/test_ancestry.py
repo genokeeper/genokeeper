@@ -7,6 +7,9 @@ EUR, MID). `hg002.hmmix.decoded.txt` is hmmix 0.9.2's `decode -admixpop` on the 
 (Task 5)."""
 
 import json
+import os
+import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -183,6 +186,106 @@ def test_run_hmmix_one_container(
         "/in/owner.vcf.gz",
     ):
         assert step in script, step
+
+
+# What hmmix 0.9.2 does with the two tools: a shell command it reads and never waits for.
+HMMIX = """\
+#!/bin/bash
+echo "$1" >> ran
+case $1 in
+  create_ingroup)
+    sh -c 'bcftools view -v snps x | bcftools norm -m +any | vcftools --vcf -' >/dev/null
+    seq 1 2000 > obs.S.txt
+    if [ "$DIES" = 137 ]; then kill -9 $$; fi
+    [ -z "$DIES" ] || { echo "OSError: [Errno 28] No space left" >&2; exit 1; };;
+  decode) for c in 1 2; do sh -c "bcftools view -a -R x $c" >/dev/null; done; echo chrom > decoded.diploid.txt;;
+esac
+exit 0
+"""
+CHILD = """\
+#!/bin/bash
+[ "$1" = query ] && echo S
+if [ -n "$KILL" ] && [[ "$(basename "$0") $*" == *"$KILL"* ]]; then kill -9 $$; fi
+if [ -n "$ORPHAN" ] && [[ "$(basename "$0") $*" == *"$ORPHAN"* ]]; then kill -9 $PPID; fi
+if [ -n "$FAIL" ] && [[ "$(basename "$0") $*" == *"$FAIL"* ]]; then exit 7; fi
+exit 0
+"""
+
+
+def _run_script(
+    tmp_path: Path, env: dict[str, str]
+) -> subprocess.CompletedProcess[str]:
+    """The script itself in `tmp_path/w`, with stand-ins for the tools."""
+    tools, work = tmp_path / "tools", tmp_path / "w"
+    tools.mkdir()
+    work.mkdir()
+    for name, text in {
+        "hmmix": HMMIX,
+        "bcftools": CHILD,
+        "vcftools": CHILD,
+        "tar": "#!/bin/sh\n",
+    }.items():
+        (tools / name).write_text(text)
+        (tools / name).chmod(0o755)
+    off = dict.fromkeys(("KILL", "FAIL", "ORPHAN", "DIES"), "")
+    path = {"PATH": f"{tools}:{os.environ['PATH']}"}
+    return subprocess.run(
+        ["bash", "-c", archaic._SCRIPT, "hmmix", "x.vcf.gz", str(work), "1000"],  # pyright: ignore[reportPrivateUsage]
+        env=path | off | env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize(
+    ("how", "which", "said"),
+    [
+        ("KILL", "", None),
+        ("KILL", "bcftools view -v snps", "bcftools ended with exit 137"),
+        ("FAIL", "bcftools norm", "bcftools ended with exit 7"),
+        ("FAIL", "vcftools", "vcftools ended with exit 7"),
+        ("KILL", "bcftools view -a -R", "bcftools ended with exit 137"),
+        ("ORPHAN", "bcftools view -a -R", "bcftools ended with no exit status"),
+    ],
+)
+def test_hmmix_is_refused_when_a_tool_it_started_failed(
+    tmp_path: Path, how: str, which: str, said: str | None
+) -> None:
+    """hmmix ends well either way."""
+    ran, work = _run_script(tmp_path, {how: which}), tmp_path / "w"
+    if said is None:
+        assert ran.returncode == 0, ran.stderr
+        assert (work / archaic.DECODED).is_file()
+    else:
+        assert ran.returncode == 4
+        # Checked after each command: nothing runs on what a failed one left.
+        last = "decode" if "-a -R" in which else "create_ingroup"
+        assert (work / "ran").read_text().split()[-1] == last
+        assert ran.stderr.splitlines()[-1] == f"hmmix {last}: {said}"
+
+
+@pytest.mark.parametrize(
+    ("env", "status", "last"),
+    [
+        (
+            {"KILL": "vcftools", "FAIL": "norm"},
+            4,
+            ".*bcftools ended with exit 7, vcftools ended with exit 137",
+        ),
+        ({"FAIL": "vcftools", "DIES": "1"}, 1, r"OSError: \[Errno 28\] No space left"),
+        ({"FAIL": "vcftools", "DIES": "137"}, 137, ".*Killed.*"),
+    ],
+    ids=["two tools", "disk full", "hmmix killed"],
+)
+def test_hmmix_s_own_failure_stands(
+    tmp_path: Path, env: dict[str, str], status: int, last: str
+) -> None:
+    """When hmmix fails, its status and last line are shown, whatever its tools did after;
+    when it ends well, every tool that failed is named, once."""
+    ran = _run_script(tmp_path, env)
+    assert ran.returncode == status
+    assert re.fullmatch(last, ran.stderr.splitlines()[-1])
 
 
 def _statements(tmp_path: Path, source: AncestrySource) -> dict[str, dict[str, object]]:

@@ -1,0 +1,668 @@
+"""A run built from a gVCF (`run_genome(calls=...)`) on the mini GRCh38 lab: what it states
+without reads, and what it never starts.
+
+The gVCF is the mini lab's invented person as another DeepVariant wrote it; no personal data.
+"""
+
+import json
+import re
+from collections.abc import Callable, Sequence
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import duckdb
+import pytest
+from fixtures.genome_mini import bases as genome_bases
+from fixtures.genome_mini import variant as genome_variant
+from fixtures.genome_mini import write_slice3f
+from fixtures.grch38_mini import CONTIGS as GRCH38_CONTIGS
+from fixtures.gvcf_mini import HEADER
+from test_pipeline_invariants import (
+    BLOCK,
+    BRCA1_HET,
+    CGD_RECESSIVE,
+    CHRM_CLAIM,
+    DRUG,
+    IN_BLOCK,
+    NO_RECORD,
+    REFCALL,
+    SECOND_RECESSIVE,
+    Genome,
+    _assert_part_unassessed,
+    _cli,
+    _grading,
+    _inputs_json,
+    _row,
+    _run_genome,
+    _statements,
+    _tools,
+    genome,  # noqa: F401  (the fixture)
+)
+
+from genokeeper import calls, cli, pipeline
+from genokeeper.calls import NEEDS_READS
+from genokeeper.pipeline import SEX_FROM_CALLS, STORE_NAME, RunRefused
+from genokeeper.store.db import connect
+
+pytestmark = pytest.mark.tools
+
+WARNING = "not calibrated: called by DeepVariant 1.10.0 outside this pipeline"
+COLUMNS = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tNA00000"
+# The sources whose every statement needs reads.
+READS_ONLY = {
+    "haplogrep3",
+    "smn",
+    "yleaf",
+    "deletions",
+    "cnv",
+    "insertions",
+    "lpa",
+    "hla",
+    "hla_association",
+    "hhv6",
+    "dosage",
+}
+
+
+@pytest.fixture(autouse=True)
+def tiny_genome(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The mini person's calls cover a sliver of the mini chr1: the whole-genome floor is
+    lifted, as `MINI_QC` lifts the alignment's."""
+    monkeypatch.setattr(calls, "MIN_AUTOSOME_COVERED", 0.0)
+
+
+def _gvcf(
+    g: Genome,
+    folder: Path,
+    rewrite: Callable[[str], str] = lambda record: record,
+    more: Sequence[str] = (),
+) -> Path:
+    """The lab's person as a gVCF another DeepVariant wrote, each record through
+    `rewrite`, with `more` records."""
+    order = list(GRCH38_CONTIGS)
+    records = sorted(
+        (rewrite(r) for r in [*g.deepvariant.records, *more]),
+        key=lambda r: (order.index(r.split("\t")[0]), int(r.split("\t")[1])),
+    )
+    contigs = "".join(
+        f"##contig=<ID={c},length={n}>\n" for c, n in GRCH38_CONTIGS.items()
+    )
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "person.g.vcf"
+    path.write_text(
+        HEADER + contigs + COLUMNS + "\n" + "".join(f"{r}\n" for r in records)
+    )
+    return path
+
+
+def _run_calls(g: Genome, gvcf: Path, **kw: Any) -> str:
+    accepted = pipeline.checked_calls(g.lab.paths, gvcf)
+    return pipeline.run_genome(
+        g.lab.paths,
+        foreign=accepted,
+        clinvar38=g.clinvar38,
+        sex=kw.pop("sex", "male"),
+        grading=kw.pop("grading", _grading()),
+        gene_validity=g.lab.gene_validity,
+        cgd=g.lab.cgd,
+        threads=2,
+        **kw,
+    )
+
+
+def test_every_call_is_graded_without_a_rate_and_never_high(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    run_id = _run_calls(genome, _gvcf(genome, tmp_path / "in"))
+
+    with connect(genome.store) as con:
+        stored = con.execute(
+            "SELECT dosage, level, p_wrong, p_wrong_lo, p_wrong_hi, warnings FROM call"
+            " WHERE run_id = ?",
+            [run_id],
+        ).fetchall()
+        het, block, missing, chrm = (
+            _row(con, run_id, claim[0])
+            for claim in (BRCA1_HET, IN_BLOCK, NO_RECORD, CHRM_CLAIM)
+        )
+    assert stored
+    assert {row[2:5] for row in stored} == {(None, None, None)}
+    assert "high" not in {row[1] for row in stored}
+    for dosage, _, _, _, _, warnings in stored:
+        assert (WARNING in warnings) == (dosage != "unknown")
+    # A carried variant is a finding on the caller's genotype, at medium on its GQ 50.
+    assert (het["kind"], het["dosage"], het["level"]) == ("finding", "1", "medium")
+    # A position inside a reference block is two reference copies on the block's GQ.
+    assert (block["kind"], block["dosage"], block["row_type"], block["level"]) == (
+        "non_finding",
+        "0",
+        "ref_block",
+        "medium",
+    )
+    # A position the file has no record for is unknown, as in a run from reads.
+    assert (missing["kind"], missing["dosage"]) == ("unassessed", "unknown")
+    # chrM is mutserve's in a run from reads: unknown here, and why.
+    assert (chrm["kind"], chrm["dosage"], chrm["level"]) == (
+        "unassessed",
+        "unknown",
+        "low",
+    )
+    assert chrm["warnings"] == [NEEDS_READS]
+
+
+def test_what_needs_reads_is_unassessed_and_says_so(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    run_id = _run_calls(genome, _gvcf(genome, tmp_path / "in"))
+
+    statements = _statements(genome, run_id)
+    # A locus a source names as not covered keeps that reason in every run.
+    reads_only = [
+        s
+        for s in statements.values()
+        if s["source"] in READS_ONLY and not s["reason"].startswith("not covered:")
+    ]
+    assert {s["source"] for s in reads_only} == READS_ONLY
+    assert {(s["kind"], s["reason"]) for s in reads_only} == {
+        ("unassessed", NEEDS_READS)
+    }
+    for part in ("cnv", "insertions", "paralogs"):
+        _assert_part_unassessed(statements, part, NEEDS_READS)
+    graded_repeats = [
+        s
+        for s in statements.values()
+        if s["source"] == "expansionhunter"
+        and not s["reason"].startswith("not covered:")
+    ]
+    assert graded_repeats
+    assert {(s["kind"], s["reason"]) for s in graded_repeats} == {
+        ("unassessed", NEEDS_READS)
+    }
+    # No MITOMAP variant is stated carried or not: the accounting says why.
+    with connect(genome.store) as con:
+        mitomap = con.execute(
+            "SELECT input_rows, dropped FROM accounting WHERE run_id = ?"
+            " AND tool = 'mitomap'",
+            [run_id],
+        ).fetchone()
+    assert mitomap is not None
+    assert json.loads(mitomap[1]) == {NEEDS_READS: mitomap[0]}
+    # The genes an outside caller types from reads are unresolved for the same reason.
+    for gene in ("CYP2D6", "HLA-A", "HLA-B"):
+        assert statements[f"pharmcat:{gene}"]["kind"] == "unassessed", gene
+        assert statements[f"pharmcat:{gene}"]["reason"].endswith(
+            f"gene call unresolved: {NEEDS_READS}"
+        ), gene
+
+
+def test_no_step_that_reads_a_cram_starts(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    run_id = _run_calls(genome, _gvcf(genome, tmp_path / "in"))
+
+    with connect(genome.store) as con:
+        steps = set(_inputs_json(con, run_id)["steps"])
+    assert not steps & {
+        "align",
+        "qc",
+        "sex",
+        "mito",
+        "haplocheck",
+        "haplogroup",
+        "bcyrius",
+        "aldy",
+        "hla_reads",
+        "optitype",
+        "t1k",
+        "pgx_phases",
+        "coverage",
+        "dosage",
+        "hhv6",
+        "phases",
+    }
+    assert {"call", "call_qc", "genotypes", "pharmcat", "pgsc", "vep"} <= steps
+    assert genome.deepvariant.calls == 0
+    assert genome.verifybamid.calls == 0
+    assert genome.mutserve.runs == 0
+    assert genome.whatshap.sites == []
+    assert genome.stage3.runs == {}
+    assert genome.deletions.runs == {}
+    assert genome.slice3d.runs == {}
+    assert not (genome.lab.paths.reports / "work" / "align").exists()
+
+
+def test_the_run_records_the_file_it_was_built_from(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    gvcf = _gvcf(genome, tmp_path / "in")
+    run_id = _run_calls(genome, gvcf)
+
+    with connect(genome.store) as con:
+        inputs = _inputs_json(con, run_id)
+    tools = _tools(genome, run_id)
+    assert inputs["kind"] == "calls"
+    assert "fastq1" not in inputs and "platform" not in inputs
+    vcf = inputs["vcf"]
+    assert (vcf["path"], vcf["size"]) == (str(gvcf), gvcf.stat().st_size)
+    assert (vcf["caller"], vcf["version"], vcf["contigs"]) == (
+        "DeepVariant",
+        "1.10.0",
+        "chr",
+    )
+    # The sample's name is the file author's text, and nothing reads it: not recorded.
+    assert "NA00000" not in json.dumps(inputs)
+    assert len(vcf["sha256"]) == 64
+    assert 0 < vcf["autosome_covered"] < 0.01
+    assert vcf["made_no_call"] == 0
+    assert inputs["calibration"] == {"present": False, "reason": NEEDS_READS}
+    assert inputs["haplocheck"]["status"] == "not run"
+    assert inputs["sex"] == {"value": "male", "decided_by": "given"}
+    assert inputs["pgx"]["phase"] == NEEDS_READS
+    assert inputs["pgx"]["ugt1a1_28_trusted"] is False
+    assert inputs["stage3"] == {"table": None, "reason": NEEDS_READS}
+    assert inputs["deletions"] == {"table": None, "reason": NEEDS_READS}
+    assert inputs["coverage"] == {"failed": NEEDS_READS}
+    assert inputs["dosage"] == {"failed": NEEDS_READS}
+    assert tools["calls_from"] == "DeepVariant 1.10.0"
+    assert "deepvariant" not in tools
+
+
+def test_a_second_run_on_the_file_builds_no_step_again(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    gvcf = _gvcf(genome, tmp_path / "in")
+    _run_calls(genome, gvcf)
+    run_id = _run_calls(genome, gvcf)
+
+    with connect(genome.store) as con:
+        steps = _inputs_json(con, run_id)["steps"]
+    assert {name for name, step in steps.items() if not step["reused"]} == set()
+
+
+def test_a_store_holds_runs_of_one_kind(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    gvcf = _gvcf(genome, tmp_path / "in")
+    _run_calls(genome, gvcf)
+
+    with pytest.raises(RunRefused) as refused:
+        _run_genome(genome)
+    assert str(refused.value) == (
+        "this working folder holds runs built from a VCF; run the reads from another"
+        " working folder, which may share the lab"
+    )
+    assert genome.deepvariant.calls == 0
+
+
+def test_a_store_of_runs_from_reads_refuses_a_vcf(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    _run_genome(genome)
+
+    with pytest.raises(RunRefused) as refused:
+        _run_calls(genome, _gvcf(genome, tmp_path / "in"))
+    assert str(refused.value) == (
+        "this working folder holds runs built from reads; run a VCF from another"
+        " working folder, which may share the lab"
+    )
+    assert not (genome.lab.paths.reports / "work" / "calls").exists()
+
+
+@pytest.mark.parametrize("gone", [STORE_NAME, "snapshots"])
+@pytest.mark.parametrize("first", ["reads", "calls"])
+def test_the_folders_kind_outlives_its_store_and_its_snapshots(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    first: str,
+    gone: str,
+) -> None:
+    """A run's record is kept in the store and in its snapshot. `StoreTooOld` tells the
+    person to move the store aside, which leaves the snapshots `changes` compares; a
+    snapshots folder removed leaves the store, whose runs the next run exports again."""
+    gvcf = _gvcf(genome, tmp_path / "in")
+    runs: dict[str, Callable[[], str]] = {
+        "reads": lambda: _run_genome(genome),
+        "calls": lambda: _run_calls(genome, gvcf),
+    }
+    runs.pop(first)()
+    reports = genome.lab.paths.reports
+    (reports / gone).rename(tmp_path / "aside")
+    before = sorted(p.name for p in reports.iterdir())
+
+    with pytest.raises(RunRefused, match="this working folder holds runs built from"):
+        next(iter(runs.values()))()
+    assert sorted(p.name for p in reports.iterdir()) == before
+
+
+@pytest.mark.parametrize("kind", ["reads", "calls"])
+def test_a_store_file_without_a_table_is_a_new_store(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    kind: str,
+) -> None:
+    """A run killed between creating the store file and its schema leaves this; the
+    next run gives the file its schema and goes on, from reads as from a VCF."""
+    store = genome.lab.paths.reports / STORE_NAME
+    store.parent.mkdir(parents=True, exist_ok=True)
+    duckdb.connect(str(store)).close()
+
+    if kind == "reads":
+        run_id = _run_genome(genome)
+    else:
+        run_id = _run_calls(genome, _gvcf(genome, tmp_path / "in"))
+
+    with connect(store) as con:
+        assert con.execute("SELECT run_id FROM run").fetchall() == [(run_id,)]
+
+
+def test_phase_written_in_the_file_is_not_this_runs(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    """A caller that phases (PacBio's DeepVariant) writes `0|1`: the dosage is read, the
+    phase is not passed on as read-backed, and the pair it would settle stays unphased."""
+    pair = {str(CGD_RECESSIVE[1]), str(SECOND_RECESSIVE[1])}
+
+    def phased(record: str) -> str:
+        fields = record.split("\t")
+        if fields[1] in pair:
+            fields[9] = fields[9].replace("0/1", "0|1", 1)
+        return "\t".join(fields)
+
+    run_id = _run_calls(genome, _gvcf(genome, tmp_path / "in", phased))
+
+    with connect(genome.store) as con:
+        rows = [_row(con, run_id, c[0]) for c in (CGD_RECESSIVE, SECOND_RECESSIVE)]
+        inputs = _inputs_json(con, run_id)
+    assert [(r["gt"], r["dosage"]) for r in rows] == [("0/1", "1"), ("0/1", "1")]
+    assert inputs["phased_pairs"] == {"in_trans": 0, "in_cis": 0, "unphased": 1}
+    assert genome.whatshap.sites == []
+    written = Path(inputs["steps"]["pharmcat"]["path"]).parent
+    assert "|" not in "".join(p.read_text() for p in written.glob("*.vcf"))
+
+
+def test_a_file_without_allele_depths_needs_the_sex(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    def without_ad(record: str) -> str:
+        fields = record.split("\t")
+        names = fields[8].split(":")
+        if "AD" in names:
+            at = names.index("AD")
+            values = fields[9].split(":")
+            fields[8] = ":".join(n for i, n in enumerate(names) if i != at)
+            fields[9] = ":".join(v for i, v in enumerate(values) if i != at)
+        return "\t".join(fields)
+
+    gvcf = _gvcf(genome, tmp_path / "in", without_ad)
+
+    with pytest.raises(RunRefused, match="give --sex male or --sex female"):
+        _run_calls(genome, gvcf, sex=None)
+    run_id = _run_calls(genome, gvcf)
+    with connect(genome.store) as con:
+        het = _row(con, run_id, BRCA1_HET[0])
+        drug = _row(con, run_id, DRUG[0])
+    assert (het["dosage"], het["ad"], het["level"]) == ("1", None, "medium")
+    assert drug["dosage"] == "2"
+
+
+def test_calls_that_are_not_a_whole_genome_are_refused(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(calls, "MIN_AUTOSOME_COVERED", 0.8)
+    gvcf = _gvcf(genome, tmp_path / "in")
+
+    with pytest.raises(RunRefused, match="not one whole germline genome") as refused:
+        _run_calls(genome, gvcf)
+    assert str(refused.value).startswith(f"{gvcf}: its calls cover 0.")
+    assert not genome.store.exists()
+
+
+def test_the_run_command_builds_a_run_from_a_gvcf(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    gvcf = _gvcf(genome, tmp_path / "in")
+
+    assert cli.main([*_cli(genome, monkeypatch), "--vcf", str(gvcf)]) == 0
+
+    out = capsys.readouterr().out
+    with connect(genome.store) as con:
+        (run_id,) = con.execute("SELECT run_id FROM run").fetchall()[0]
+        inputs = _inputs_json(con, run_id)
+    assert inputs["kind"] == "calls"
+    assert (
+        out.count(
+            "built from a VCF called by DeepVariant 1.10.0: genotypes carry no measured"
+            " error rate, and results that need reads are not assessed. Whether the"
+            " file was merged, normalised or lifted over after its caller wrote it"
+            " cannot be checked\n"
+        )
+        == 1
+    )
+    assert f"coverage: not measured: {NEEDS_READS}\n" in out
+    # Counts only: no genotype or position of the person's. The run's id holds the time and
+    # the report's path a hash: digits of their own.
+    said = "".join(x for x in out.splitlines() if "report: " not in x)
+    said = said.replace(run_id, "")
+    assert "0/1" not in said and str(BRCA1_HET[1]) not in said
+    # No record of this file was under another filter: nothing is said of it.
+    assert "read as no-calls" not in out
+
+
+def test_the_run_says_how_many_records_it_read_as_no_calls(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A variant record under a filter the reader does not know is read as a no-call: the
+    run says how many, and nothing of the filter's name, which is the file author's text."""
+
+    def under_a_filter(record: str) -> str:
+        if not record.startswith(f"chr1\t{BRCA1_HET[1]}\t"):
+            return record
+        assert "\tPASS\t" in record
+        return record.replace("\tPASS\t", "\tLowQual\t", 1)
+
+    gvcf = _gvcf(genome, tmp_path / "in", under_a_filter)
+
+    assert cli.main([*_cli(genome, monkeypatch), "--vcf", str(gvcf)]) == 0
+    assert cli.main([*_cli(genome, monkeypatch), "--vcf", str(gvcf)]) == 0  # all cached
+
+    out = capsys.readouterr().out
+    line = (
+        "records under another filter than PASS, RefCall and NoCall, read as"
+        " no-calls (genotype unknown): 1\n"
+    )
+    assert out.count(line) == 2 and "LowQual" not in out
+    with connect(genome.store) as con:
+        run_id = con.execute(
+            "SELECT run_id FROM run ORDER BY started_at DESC LIMIT 1"
+        ).fetchall()[0][0]
+        het = _row(con, run_id, BRCA1_HET[0])
+        assert _inputs_json(con, run_id)["vcf"]["made_no_call"] == 1
+    assert het["dosage"] == "unknown"
+
+
+@pytest.mark.parametrize("reference", ["unmasked", "masked"])
+def test_a_file_called_without_the_mask_states_no_genotype_where_reads_were_shared(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    reference: str,
+) -> None:
+    """GRCh38 falsely duplicates a few regions. A caller on the reference without the
+    mask shares the reads of each true copy with its false one, so a variant there can
+    be written as reference: no genotype of such a file is stated there, a block's
+    reference among them. A file called on the masked reference is graded there as
+    anywhere. The file is told by what it holds on the masked bases, here a record with
+    a real base at the stand-in for a masked one."""
+    if reference == "unmasked":
+        mask = [("chr1", REFCALL[1] - 1, REFCALL[1])]
+        monkeypatch.setattr(calls, "load_mask", lambda: mask)
+    shared = [("chr1", BRCA1_HET[1] - 100, BRCA1_HET[1] + 100), ("chr1", *BLOCK)]
+    monkeypatch.setattr(pipeline, "load_correct_copies", lambda: shared)
+    gvcf = _gvcf(genome, tmp_path / "in")
+
+    assert cli.main([*_cli(genome, monkeypatch), "--vcf", str(gvcf)]) == 0
+
+    out = capsys.readouterr().out
+    with connect(genome.store) as con:
+        run_id = con.execute("SELECT run_id FROM run").fetchall()[0][0]
+        inputs = _inputs_json(con, run_id)
+        het, block, drug = (
+            _row(con, run_id, claim[0]) for claim in (BRCA1_HET, IN_BLOCK, DRUG)
+        )
+    left_out = "records on bases the reference masks as GRCh38's false duplications,"
+    not_assessed = (
+        "the file was called on a reference without that mask: genotypes in the 2"
+        " regions whose reads it shares with a false copy (CBS, KCNE1, CRYAA, U2AF1"
+        " among their genes) are not assessed from this file; a run from the reads"
+        " assesses them\n"
+    )
+    assert inputs["vcf"]["reference"] == reference
+    assert drug["dosage"] == "2"  # outside the two regions, in either file
+    if reference == "masked":
+        assert inputs["vcf"]["in_mask"] == 0
+        assert left_out not in out and not_assessed not in out
+        assert (het["kind"], het["dosage"]) == ("finding", "1")
+        assert (block["kind"], block["dosage"]) == ("non_finding", "0")
+        return
+    assert inputs["vcf"]["in_mask"] == 1
+    assert f"{left_out} left out: 1\n" in out and not_assessed in out
+    for row in (het, block):
+        assert (row["kind"], row["dosage"]) == ("unassessed", "unknown")
+        assert row["warnings"] == [calls.UNMASKED_REASON]
+
+
+@pytest.mark.parametrize(
+    ("ad", "sex"),
+    [([15, 15], "female"), ([0, 30], "male")],
+)
+def test_the_sex_not_given_is_read_from_the_calls_on_chrx(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    ad: list[int],
+    sex: str,
+) -> None:
+    """Allele-balanced SNVs on chrX show two X; one X leaves none. The mini chrX holds a
+    handful of sites, so the least number of sites is lowered to it."""
+    fasta = genome.lab.fasta
+    sites = [
+        genome_variant(fasta, "chrX", pos, ["A"], gt="0/1", gq=40, ad=ad)
+        for pos in range(1000, 1300, 20)
+        if genome_bases(fasta, "chrX", pos) != "A"
+    ]
+    grading = _grading()
+    few = replace(grading, dosage=replace(grading.dosage, min_x_sites=5))
+
+    run_id = _run_calls(
+        genome, _gvcf(genome, tmp_path / "in", more=sites), sex=None, grading=few
+    )
+
+    with connect(genome.store) as con:
+        inputs = _inputs_json(con, run_id)
+    assert inputs["sex"] == {"value": sex, "decided_by": SEX_FROM_CALLS}
+
+
+@pytest.mark.parametrize(
+    ("share", "decided"),
+    [
+        (calls.X_SHARE_MALE_MAX, "male"),
+        (calls.X_SHARE_MALE_MAX + 0.01, None),
+        (calls.X_SHARE_FEMALE_MIN - 0.01, None),
+        (calls.X_SHARE_FEMALE_MIN, "female"),
+    ],
+)
+def test_the_sex_of_calls_is_decided_by_the_two_measured_bounds(
+    genome: Genome,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    share: float,
+    decided: str | None,
+) -> None:
+    """A share between the bounds is neither sex: the run names `--sex`."""
+    monkeypatch.setattr(pipeline, "x_het_share", lambda *_, **__: (share, 20_000))
+    read = lambda: pipeline.sex_of_calls(
+        genome.lab.paths.lab / "unread.vcf.gz",
+        lab=genome.lab.paths.lab,
+        grading=_grading(),
+    )
+
+    if decided is None:
+        with pytest.raises(RunRefused, match="--sex"):
+            read()
+    else:
+        assert read() == decided
+
+
+def test_with_the_typing_table_what_calls_give_is_typed_and_what_reads_give_is_not(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    """The slice 3f table lets a run type from its calls (blood groups, ancestry) but earns
+    nothing for a file's phase or UGT1A1*28, and HLA and HHV-6 read the CRAM."""
+    write_slice3f(genome.lab, phase_trusted=True, ugt1a1_trusted=True)
+
+    run_id = _run_calls(genome, _gvcf(genome, tmp_path / "in"))
+
+    rows = _statements(genome, run_id)
+    with connect(genome.store) as con:
+        inputs = _inputs_json(con, run_id)
+    assert inputs["slice3f"]["reason"] is None and inputs["slice3f"]["table"]
+    assert (inputs["pgx"]["phase"], inputs["pgx"]["ugt1a1_28_trusted"]) == (
+        NEEDS_READS,
+        False,
+    )
+    assert {line.split("\t")[8] for line in genome.pgx.vcf} == {"GT"}
+    assert not {"hla_reads", "optitype", "t1k", "hhv6"} & set(inputs["steps"])
+    assert not {"optitype", "t1k"} & set(genome.pgx.runs)
+    for sid in ("hla:coeliac", "hhv6:ici"):
+        assert (rows[sid]["kind"], rows[sid]["reason"]) == ("unassessed", NEEDS_READS)
+    assert {"bloodgroups", "admixture"} <= set(inputs["steps"])
+    assert genome.typing.runs["rbceq2"] == 1
+    assert rows["ancestry:admixture"]["kind"] == "finding"
+
+
+def test_a_failed_import_is_refused_without_the_files_text(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The gate reads the first records; a record out of order after them stops the
+    import. bcftools quotes the file in what it says, so the refusal names the import's
+    own command and its status, and blames neither the file nor the disk alone."""
+    monkeypatch.setattr(calls, "SAMPLE", len(genome.deepvariant.records))
+    gvcf = _gvcf(genome, tmp_path / "in")
+    with gvcf.open("a") as f:
+        f.write(
+            "chr1\t5\t.\tA\t<*>\t0\t.\tEND=6\tGT:GQ:MIN_DP:PL\t0/0:50:17:0,51,509\n"
+        )
+
+    with pytest.raises(RunRefused) as refused:
+        _run_calls(genome, gvcf)
+
+    assert re.fullmatch(
+        re.escape(f"{gvcf}: could not be imported: bcftools ")
+        + r"(annotate|query|filter|reheader|index|view) failed \(exit status \d+\)"
+        + re.escape(
+            ". The file may be cut short, damaged or out of order past its first"
+            " records, or the working folder's disk full"
+        ),
+        str(refused.value),
+    )
+    assert not genome.store.exists()

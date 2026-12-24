@@ -20,12 +20,12 @@ import secrets
 import shlex
 import shutil
 import subprocess
-import zlib
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from genokeeper.tools import ToolFailed, gated, require
+from genokeeper.textfile import DAMAGED
+from genokeeper.tools import ToolFailed, as_argument, gated, require
 
 # The original DNBSEQ-T7 names its flowcells E...: the platform the T7 checkpoint wants.
 T7_FLOWCELL = "E"
@@ -54,10 +54,6 @@ class PlatformRefused(RuntimeError):
     """The FASTQ is not from the platform the T7 checkpoint was trained on."""
 
 
-# What a gzip stream cut short or corrupted raises while it is read.
-_DAMAGED = (EOFError, zlib.error, gzip.BadGzipFile)
-
-
 def _damaged(path: Path, error: BaseException) -> PlatformRefused:
     return PlatformRefused(
         f"{path}: a damaged or incomplete gzip file ({' '.join(str(error).split())});"
@@ -77,7 +73,7 @@ def _records(fastq: Path) -> Iterator[tuple[str, str]]:
                 f.readline()
                 f.readline()
                 yield name.rstrip("\n"), f.readline().rstrip("\n")
-    except _DAMAGED as e:
+    except DAMAGED as e:
         raise _damaged(fastq, e) from e
 
 
@@ -91,7 +87,7 @@ def head(path: Path) -> bytes:
     try:
         with gzip.open(path, "rb") as f:
             return f.read(64)
-    except _DAMAGED as e:
+    except DAMAGED as e:
         raise _damaged(path, e) from e
 
 
@@ -228,7 +224,7 @@ def align(
     stages = [
         # -K: a fixed batch size makes the output independent of the thread count.
         ["bwa", "mem", "-t", t, "-K", "100000000", "-Y", "-R", group, str(fasta)]
-        + [str(fastq1), str(fastq2)],
+        + [as_argument(fastq1), as_argument(fastq2)],
         ["samtools", "fixmate", "-m", "-u", "-@", t, "-", "-"],
         ["samtools", "sort", "-u", "-@", t, "-T", str(work / "sort"), "-"],
         ["samtools", "markdup", "-@", t, "-T", str(work / "markdup")]

@@ -467,6 +467,25 @@ def test_a_scoring_file_too_big_for_docker_runs_alone_and_is_named(
     assert "small.txt.gz" not in warned and "last.txt.gz" not in warned
 
 
+def test_a_large_docker_gives_the_batches_of_16_gib(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """pgsc_calc's own first request is 16 GiB, whatever Docker has (BR-076). A variant
+    stands for 1 GiB here."""
+    monkeypatch.setattr(pgsc, "BYTES_PER_VARIANT", 2**30)
+    files = [
+        _scoring_file(tmp_path / f"{i}.txt.gz", n)
+        for i, n in enumerate((9, 6, 2, 7, 3, 20))
+    ]
+    at_16 = [files[:2], files[2:5], files[5:]]
+    for gib in (16, 31.29, 64):
+        assert pgsc.score_batches(files, int(gib * 2**30)) == at_16
+        # Named only when Docker itself is too small for it: a retry gets all it has.
+        assert ("5.txt.gz" in capsys.readouterr().err) is (gib < 20)
+    less = [files[:1], files[1:3], files[3:5], files[5:]]
+    assert pgsc.score_batches(files, 10 * 2**30) == less
+
+
 def _batched_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, image: Sequence[str]
 ) -> tuple[Path, list[set[str]]]:

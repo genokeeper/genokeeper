@@ -814,6 +814,7 @@ class FakeStage3:
             shutil.copyfile(
                 HG002 / "hg002.yleaf.out.txt", folder / sample / f"{sample}.out"
             )
+            (folder / sample / f"{sample}.info").write_text("")
         else:
             raise AssertionError(f"unexpected container {name}")
 
@@ -1116,16 +1117,24 @@ class FakeSlice3d:
     adding records or replacing a result. `runs` counts each container (`delly cnv`,
     `parascopy depth` and `parascopy cn` named apart), `haploid` holds `delly cnv`'s
     `--haploid-chr` value (None without one), `excluded` the bare contig names on its
-    exclude list; a name in `fail` exits 1."""
+    exclude list; a name in `fail` exits 1. `lost` holds the models whose region Parascopy
+    did not finish (it leaves them off its list and exits 0), `rowless` the first characters
+    of the rows its table lacks, for those and for a finished region it gives no
+    paralog-specific copy number; `torn` cuts that table's file short. `no_meis_table` leaves
+    Scramble's empty."""
 
     def __init__(self) -> None:
         self.runs: dict[str, int] = {}
         self.fail: set[str] = set()
+        self.lost: set[str] = set()
+        self.rowless: tuple[str, ...] = ()
+        self.torn = False
         self.haploid: set[str | None] = set()
         self.excluded: set[str] = set()
         self.dellycnv: list[str] = []
         self.cnvpytor: list[str] = []
         self.meis: list[str] = []
+        self.no_meis_table = False
         self.gauchian: tuple[str, str] | None = None
         self._lock = threading.Lock()
 
@@ -1196,15 +1205,29 @@ class FakeSlice3d:
         elif name == "scramble":
             rows = (HG002 / "hg002.scramble.meis.txt").read_text()
             (out / "scramble_MEIs.txt").write_text(
-                rows + "".join(f"{r}\n" for r in self.meis)
+                ""
+                if self.no_meis_table
+                else rows + "".join(f"{r}\n" for r in self.meis)
             )
         elif key == "parascopy depth":
             (out / "depth").mkdir()
             (out / "depth" / "depth.csv").write_text("# depth\n")
         elif key == "parascopy cn":
             (out / "cn").mkdir()
-            loci = (HG002 / "hg002.parascopy.loci.bed.txt").read_bytes()
-            (out / "cn" / "res.paralog.bed.gz").write_bytes(gzip.compress(loci))
+            rows = (HG002 / "hg002.parascopy.loci.bed.txt").read_text()
+            loci = "".join(
+                row
+                for row in rows.splitlines(keepends=True)
+                if not row.startswith(self.rowless)
+            )
+            (out / "cn" / "model").mkdir()
+            asked = [Path(a).name for a in args if "/models_" in a]
+            (out / "cn" / "model" / "list.txt").write_text(
+                "".join(f"{m}\n" for m in asked if m[:-3] not in self.lost)
+            )
+            (out / "cn" / "res.paralog.bed.gz").write_bytes(
+                gzip.compress(loci.encode())[: 60 if self.torn else None]
+            )
         elif name == "gauchian":
             tsv, js = self.gauchian or (
                 (HG002 / "hg002.gauchian.tsv.txt").read_text(),

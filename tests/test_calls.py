@@ -71,6 +71,12 @@ def fasta(tmp_path: Path) -> Path:
     return write_fasta(tmp_path / "ref" / "ref.fa")
 
 
+def _accepted(path: Path, fasta: Path) -> Accepted:
+    accepted = check_calls(path, fasta)
+    assert accepted is not None
+    return accepted
+
+
 def _refusal(path: Path, fasta: Path | None) -> str:
     with pytest.raises(CallsRefused) as refused:
         check_calls(path, fasta)
@@ -89,7 +95,12 @@ def test_a_deepvariant_gvcf_is_accepted(
 ) -> None:
     path = _write(tmp_path / "person.g.vcf", RECORDS, compress=compress)
 
-    assert check_calls(path, fasta) == Accepted(path=path)
+    assert check_calls(path, fasta) == Accepted(
+        path=path,
+        caller="DeepVariant",
+        version="1.10.0",
+        contigs="chr",
+    )
 
 
 def test_plain_contig_names_are_accepted_as_grch38(tmp_path: Path, fasta: Path) -> None:
@@ -97,7 +108,7 @@ def test_plain_contig_names_are_accepted_as_grch38(tmp_path: Path, fasta: Path) 
     renamed = {name.removeprefix("chr"): length for name, length in CONTIGS.items()}
     path = _write(tmp_path / "person.g.vcf", records, contigs=renamed)
 
-    assert check_calls(path, fasta) == Accepted(path=path)
+    assert _accepted(path, fasta).contigs == "plain"
 
 
 def test_a_header_without_contig_lengths_is_judged_on_ref(
@@ -105,7 +116,34 @@ def test_a_header_without_contig_lengths_is_judged_on_ref(
 ) -> None:
     path = _write(tmp_path / "person.g.vcf", RECORDS, contigs=None)
 
-    assert check_calls(path, fasta) == Accepted(path=path)
+    assert _accepted(path, fasta).path == path
+
+
+@pytest.mark.parametrize(
+    ("version", "carried"),
+    [("1.6.1", "1.6.1"), ("1.10.0 with words", calls.UNREADABLE_VERSION)],
+)
+def test_the_version_is_carried_only_when_it_reads_as_one(
+    tmp_path: Path, fasta: Path, version: str, carried: str
+) -> None:
+    header = _without(HEADER, "##DeepVariant_version")
+    header += f"##DeepVariant_version={version}\n"
+    path = _write(tmp_path / "person.g.vcf", RECORDS, header=header)
+
+    assert _accepted(path, fasta).version == carried
+
+
+def test_a_variant_record_whose_filter_was_cleared(tmp_path: Path, fasta: Path) -> None:
+    """DeepVariant writes PASS, RefCall or NoCall on every variant record: a `.` there is
+    a file somebody edited, and none of its variants could be read as called."""
+    cleared = [RECORDS[0], RECORDS[1].replace("\tPASS\t", "\t.\t", 1), *RECORDS[2:]]
+    path = _write(tmp_path / "cleared.g.vcf", cleared)
+
+    assert _refusal(path, fasta) == (
+        f"{path}: its header says DeepVariant 1.10.0, but its records are not written"
+        " as DeepVariant writes a gVCF (a variant record without a FILTER at chr1:100);"
+        " genokeeper reads gVCFs from: DeepVariant"
+    )
 
 
 def test_only_the_first_records_are_read(
@@ -115,7 +153,7 @@ def test_only_the_first_records_are_read(
     monkeypatch.setattr(calls, "SAMPLE", 3)
     path = _write(tmp_path / "person.g.vcf", [*RECORDS[:3], wrong])
 
-    assert check_calls(path, fasta) == Accepted(path=path)
+    assert _accepted(path, fasta).caller == "DeepVariant"
 
 
 @pytest.mark.parametrize(
@@ -238,7 +276,7 @@ def test_a_masked_reference_base_is_not_a_mismatch(tmp_path: Path) -> None:
     masked.write_text(f">chr1\n{sequence}\n>chrX\n{SEQUENCES['chrX']}\n")
     path = _write(tmp_path / "person.g.vcf", RECORDS)
 
-    assert check_calls(path, masked) == Accepted(path=path)
+    assert _accepted(path, masked).caller == "DeepVariant"
 
 
 def test_no_record_on_the_reference_proves_nothing(tmp_path: Path, fasta: Path) -> None:
@@ -406,19 +444,25 @@ def test_the_run_command_judges_a_vcf_before_any_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _lab(tmp_path, monkeypatch, reference=True)
-    monkeypatch.setattr(
-        pipeline, "open_faf_table", lambda *_a, **_k: pytest.fail("a table was opened")
-    )
+    opened: list[str] = []
+
+    def table(*_a: object, **_k: object) -> object:
+        opened.append("faf")
+        raise pipeline.RunRefused("the tables are looked for next")
+
+    monkeypatch.setattr(pipeline, "open_faf_table", table)
     listed = _write(tmp_path / "person.vcf", [RECORDS[1].replace(",<*>", "")])
     whole = _write(tmp_path / "person.g.vcf", RECORDS)
 
     assert _refused_run(capsys, "--vcf", str(listed)).startswith(
         f"genokeeper run: {listed}: lists only variant sites"
     )
+    assert opened == []
+    # An accepted file goes on to the run, whose tables are looked for only now.
     assert _refused_run(capsys, "--vcf", str(whole)) == (
-        f"genokeeper run: {whole}: a GRCh38 DeepVariant gVCF; a run from a VCF is not"
-        " available in this version"
+        "genokeeper run: the tables are looked for next"
     )
+    assert opened == ["faf"]
 
 
 @pytest.mark.parametrize(
@@ -543,15 +587,16 @@ def test_a_contig_length_that_is_not_one_declares_none(
     header = HEADER + f"##contig=<ID=chr1,length={length}>\n"
     path = _write(tmp_path / "odd.g.vcf", RECORDS, header=header, contigs=None)
 
-    assert check_calls(path, fasta) == Accepted(path=path)
+    assert _accepted(path, fasta).path == path
     assert check_calls(path, None) is None
 
 
 def test_only_a_contig_line_declares_a_length(tmp_path: Path, fasta: Path) -> None:
-    header = HEADER + "##assembly=<ID=chr1,length=249250621>\n"
+    # As long before its `<` as `##contig=` is, so only the line's name tells them apart.
+    header = HEADER + "##region=<ID=chr1,length=249250621>\n"
     path = _write(tmp_path / "other.g.vcf", RECORDS, header=header, contigs=None)
 
-    assert check_calls(path, fasta) == Accepted(path=path)
+    assert _accepted(path, fasta).path == path
 
 
 def test_a_contig_length_is_shown_in_at_most_ten_digits(
@@ -574,7 +619,7 @@ def test_no_line_is_read_past_its_bound(tmp_path: Path, fasta: Path) -> None:
     path = _write(tmp_path / "long.g.vcf", RECORDS, header=fits)
     longer = _write(tmp_path / "longer.g.vcf", RECORDS, header=fits[:-1] + "x\n")
 
-    assert check_calls(path, fasta) == Accepted(path=path)
+    assert _accepted(path, fasta).path == path
     line = len(HEADER.splitlines()) + 1
     assert _refusal(longer, fasta) == (
         f"{longer}: line {line} is longer than {calls.LINE} characters, which no line"
@@ -595,7 +640,7 @@ def test_a_record_at_position_zero_is_not_compared(tmp_path: Path, fasta: Path) 
     """The format allows position 0 for a telomere; there is no base to compare."""
     path = _write(tmp_path / "telomere.g.vcf", [*_at("0"), block("chr1", 1, 99)])
 
-    assert check_calls(path, fasta) == Accepted(path=path)
+    assert _accepted(path, fasta).caller == "DeepVariant"
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")

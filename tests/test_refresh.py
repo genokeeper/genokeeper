@@ -10,6 +10,7 @@ import contextlib
 import fcntl
 import gzip
 import hashlib
+import itertools
 import os
 import re
 import shlex
@@ -134,9 +135,7 @@ def inputs_of(lab: Path) -> dict[str, Any]:
             else {}
         ),
         "tables": {
-            name: recorded(tables.folder(lab, name) / tables.VERSIONS)
-            for name in tables.TABLES
-            if (tables.folder(lab, name) / tables.VERSIONS).is_file()
+            name: recorded(path) for name, path in tables.table_files(lab).items()
         },
         "steps": {},
     }
@@ -400,6 +399,28 @@ def test_a_new_calibration_table_decides_a_run(lab: Lab, table: str) -> None:
     latest = snapshots(lab.root)[-1]
     assert not refresh.run_needed(lab.lab, latest, IDENTITY)
     tables.write_table(lab.lab, table, lambda _: None, {"bwa": "0.7.19"})
+    assert refresh.run_needed(lab.lab, latest, IDENTITY)
+
+
+def test_a_table_built_again_under_its_versions_decides_a_run(lab: Lab) -> None:
+    """A table renamed away and built again has the same `versions.json`: the next refresh
+    runs when what it holds changed, and not for the report beside it."""
+
+    def build(cell: str, report: str) -> None:
+        def write(staging: Path) -> None:
+            (staging / "part").mkdir()  # HG002's cells keep a folder for each part
+            (staging / "part" / "cells.tsv").write_text(cell)
+            (staging / tables.REPORT).write_text(report)
+
+        tables.write_table(lab.lab, "stage3", write, {"yleaf": "4.1.6"})
+
+    build("withheld", "built on Monday")
+    lab.snapshot()
+    latest = snapshots(lab.root)[-1]
+    build("withheld", "built on Tuesday")
+    (tables.folder(lab.lab, "stage3") / ".DS_Store").write_text("Finder's")
+    assert not refresh.run_needed(lab.lab, latest, IDENTITY)
+    build("kept", "built on Tuesday")
     assert refresh.run_needed(lab.lab, latest, IDENTITY)
 
 
@@ -724,8 +745,8 @@ def test_retention_runs_after_a_complete_refresh(lab: Lab) -> None:
 
 _VAR = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*|[0-9])")
 _VALUED = {
-    *("-o", "-D", "-C", "--retry", "--retry-delay", "--range"),
-    *("--connect-timeout", "--speed-limit", "--speed-time"),
+    *("-o", "-D", "-C", "-w", "--range"),
+    *("--connect-timeout", "--speed-limit", "--speed-time", "--retry"),
 }
 # Variables a refreshed step's URL may hold besides the script's literal constants, each
 # with what makes it the same for every user.
@@ -767,12 +788,18 @@ def _constants(script: str) -> set[str]:
     return found
 
 
+_FETCHING = ("curl", "download", "fetch", "fetch_md5", "publication_step")
+
+
 def _urls(line: str) -> list[str]:
-    """The URL arguments of a `curl`, `download` (curl's arguments), `fetch` or
-    `publication_step` line."""
-    if line.split(" ", 1)[0] not in ("curl", "download", "fetch", "publication_step"):
+    """The URL arguments of a `curl`, `download` (curl's arguments), `fetch`, `fetch_md5`
+    or `publication_step` line, its output kept in a variable or not, up to `&&` or `||`."""
+    line = re.sub(r"^\w+=\$\((.*)\)( \|\| .*)?$", r"\1", line)
+    if line.split(" ", 1)[0] not in _FETCHING:
         return []
-    words = shlex.split(line)
+    words = list(
+        itertools.takewhile(lambda w: w not in ("&&", "||"), shlex.split(line))
+    )
     if words[0] in ("curl", "download"):
         urls: list[str] = []
         skip = False
@@ -784,7 +811,7 @@ def _urls(line: str) -> list[str]:
             elif not word.startswith("-"):
                 urls.append(word)
         return urls
-    if words[0] == "fetch":
+    if words[0] in ("fetch", "fetch_md5"):
         return [words[1]]
     if words[0] == "publication_step":
         return [words[4]]
@@ -819,7 +846,8 @@ def url_violations(script: str) -> list[str]:
 def _helper_urls(script: str) -> dict[str, list[str]]:
     bodies = _functions(script)
     return {
-        f: [u for line in bodies[f] for u in _urls(line)] for f in ("download", "fetch")
+        f: [u for line in bodies[f] for u in _urls(line)]
+        for f in ("download", "fetch", "fetch_md5")
     }
 
 
@@ -830,17 +858,31 @@ def test_no_request_depends_on_the_genome(lab: Lab) -> None:
     script = BOOTSTRAP.read_text()
     assert url_violations(script) == []
     # `download` (the one curl) requests only the arguments it is given, and `fetch URL
-    # DEST` its first argument only, which each call above passes.
-    assert _helper_urls(script) == {"download": ["$@"], "fetch": ["$1"]}
+    # DEST` and `fetch_md5 URL DEST MD5` their first only, which each call above passes.
+    assert _helper_urls(script) == {
+        "download": ["$@"],
+        "fetch": ["$1"],
+        "fetch_md5": ["$1"],
+    }
     assert set(REFRESHED) <= {
         m.group(1) for m in re.finditer(r"^step_([a-z_]+)\(\)", script, re.MULTILINE)
     }
 
 
-def test_a_url_built_from_another_variable_is_caught() -> None:
+@pytest.mark.parametrize(
+    "command",
+    [
+        'curl -fL -o "$work/x" "URL"',
+        'status=$(curl -fL -o "$work/x" "URL") || code=$?',
+        'download -o "$work/x" "URL" && mv "$work/x" "$work/y"',
+        'fetch "URL" "$work/x"',
+        'fetch_md5 "URL" "$work/x" "$md5"',
+    ],
+)
+def test_a_url_built_from_another_variable_is_caught(command: str) -> None:
     script = BOOTSTRAP.read_text().replace(
         'publication_step litvar litvar "$litvar_file" "$litvar_url"',
-        'curl -fL -o "$work/x" "https://www.ncbi.nlm.nih.gov/litvar/$rsid"\n'
+        command.replace("URL", "https://www.ncbi.nlm.nih.gov/litvar/$rsid") + "\n"
         '  publication_step litvar litvar "$litvar_file" "$litvar_url"',
     )
     assert url_violations(script) == [

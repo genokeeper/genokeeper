@@ -316,8 +316,8 @@ panel's ancestry positions (an unknown or low call goes in as a no-call), each s
 its percentile against the population you are closest to (one below 0.75 overlap is
 unassessed, what pgsc_calc computed kept under `claim.withheld`), and APOE's diplotype from our
 calls at rs429358 and rs7412. pgsc_calc runs once per batch of scoring files, each batch as many
-variants as Docker's memory holds (1 kB for each): three batches at 16 GB, for these scores and
-for the research ones. Every batch must place you at the same ancestry similarity, or their
+variants as Docker's memory holds (1 kB for each), up to 16 GB: from there on three batches, for these scores and
+for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
 results are refused. Which scores share a batch moves Z in the fourth decimal and can move a
 percentile by a fraction of a point (pgsc_calc adds rounded sums), so a score that moved by no more
 than 0.001 in Z and one percentile point is not listed as changed, even when its decile did.
@@ -902,10 +902,10 @@ refreshed source (ClinVar, ClinGen validity and dosage, CPIC, ClinPGx, the GWAS 
 MedlinePlus, LitVar2 and ClinVar's citations) and records each one new, unchanged or failed.
 It runs `genokeeper run` again only when a grading input's newest file has a sha256 other than
 the latest snapshot recorded (ClinVar, ClinGen validity and dosage, CGD, CPIC, ClinPGx, the
-GWAS Catalog), when the lab built a table since (the gnomAD FAF table, or a calibration table
-`genokeeper calibrate` wrote), or the analyser still differs. A run re-grades from the cached calls: it never
-re-aligns, re-calls or re-runs VEP and SpliceAI for a new ClinVar release, and it never takes
-a pinned component.
+GWAS Catalog), when a table the lab built holds something else since (the gnomAD FAF table, or a
+calibration table, its text report aside), or the analyser still differs. A run re-grades from the
+cached calls: it never re-aligns, re-calls or re-runs VEP and SpliceAI for a new ClinVar release, and
+it never takes a pinned component.
 
 It then writes the PMIDs LitVar2 and ClinVar's citations list for every trusted finding and
 watch-list VUS to `reports/refresh/<started>/publications.json` (one list per refresh), with `--explain` asks for the
