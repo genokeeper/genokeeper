@@ -354,8 +354,8 @@ def _gate(
 def test_the_gate_needs_all_three(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def gate(name: str, near: int, **kw: float) -> dict[str, object]:
-        return _gate(tmp_path / name, monkeypatch, _held(near, 200), **kw)
+    def gate(name: str, near: int, people: int = 200, **kw: float) -> dict[str, object]:
+        return _gate(tmp_path / name, monkeypatch, _held(near, people), **kw)
 
     assert gate("all", 200) == {
         "named": True,
@@ -379,6 +379,10 @@ def test_the_gate_needs_all_three(
     under = gate("under", 179)
     assert under["held_out"] == [179, 200] and under["named"] is False
     assert under["batch"] == edge["batch"] and edge["batch"]["passed"] is True  # type: ignore[index]
+    # 18 of 20 is a share of 0.90 too, but its lower end is far under 0.85.
+    few = gate("few", 18, 20)
+    assert few["held_out"] == [18, 20] and few["named"] is False
+    assert few["batch"] == edge["batch"]
 
 
 def test_the_outlier_bound_is_the_test_parts_own(
