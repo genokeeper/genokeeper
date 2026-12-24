@@ -2587,7 +2587,9 @@ def test_vep_step_drops_the_archive_once_the_cache_is_unpacked(
     info.write_text("")
     for made in v.made.iterdir():
         shutil.copy(made, v.serve / made.name)
-    again = _run(v.env, f"{v.pins}; {NMD_STUB}; with_vep=1; step_vep; check=1; step_vep")
+    again = _run(
+        v.env, f"{v.pins}; {NMD_STUB}; with_vep=1; step_vep; check=1; step_vep"
+    )
     assert (again.returncode, again.stdout) == (0, ""), again.stderr
     assert info.read_text() == "species\thomo_sapiens\n"
     assert "homo_sapiens_vep_116_GRCh38.tar.gz" in Path(v.env["CURL_LOG"]).read_text()
