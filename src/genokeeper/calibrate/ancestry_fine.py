@@ -62,7 +62,7 @@ GATE_MIN_CLAIMS = 10
 SMALL_GROUPS = ("Jew_Ashkenazi.HO",)
 # Of the small group's individuals, how many may miss and the group still be named.
 SMALL_MISSES = 1
-DESIGN = "4"
+DESIGN = "5"
 LABEL_THRESHOLD = 0.8  # a label stays when its held-out individuals recover this share (recoverable.py)
 SELECT_FOLD = 0  # the fold whose individuals choose the labels
 DONOR_FOLD = (
@@ -118,7 +118,9 @@ class AncestryFineTable:
     each factor's [claims, wrong] over every held-out individual. `nested`: [claims, wrong]
     when each fold is judged by a rule chosen on the other folds only. `told`: what each kind
     of held-out individual is told under the kept rule. `small`: each small group's
-    leave-one-out count."""
+    leave-one-out count. `label_cases`: per merged label, the simulated mixtures'
+    cases it was a component of, how many of them its shown range held the true share, and
+    the distinct donors behind them (`recovery` has its recovery, held-out people included)."""
 
     folds: int
     seed: int
@@ -143,6 +145,9 @@ class AncestryFineTable:
     range_ok: bool = False
     recovery: dict[str, list[float]] = field(default_factory=dict[str, list[float]])
     recovery_threshold: float = 0.0
+    label_cases: dict[str, dict[str, int]] = field(
+        default_factory=dict[str, dict[str, int]]
+    )
 
     def named_small(self) -> set[str]:
         """The small groups whose leave-one-out check passed."""
@@ -238,6 +243,7 @@ def summarise(
     merged: Mapping[str, str] | None = None,
     mixtures: Mapping[str, Mapping[str, Any]] | None = None,
     recovery: Mapping[str, Sequence[float]] | None = None,
+    label_cases: Mapping[str, Mapping[str, int]] | None = None,
 ) -> AncestryFineTable:
     """The table from the held-out `outcomes` (every individual of every group), the
     `nameable` groups and each small group's (individuals, nearest to their own group,
@@ -322,6 +328,11 @@ def summarise(
         range_ok=cases > 0 and covered >= COVERAGE_MIN * cases,
         recovery={k: list(v) for k, v in sorted((recovery or {}).items())},
         recovery_threshold=LABEL_THRESHOLD if recovery else 0.0,
+        label_cases={
+            label: {"cases": 0, "covered": 0, "donors": 0}
+            | dict((label_cases or {}).get(label, {}))
+            for label in sorted(recovery or {})
+        },
     )
 
 
@@ -416,16 +427,20 @@ def measure(ref: Path, work: Path, keep_files: bool = False) -> AncestryFineTabl
     merged, recovery = select_labels(ref, merged, fam, fold_of, work, keep_files)
     if len(set(merged.values())) < 2:
         merged, recovery = {}, {}
+    mixtures, label_cases = (
+        simulate(ref, merged, fam, fold_of, work, keep_files, workers())
+        if merged
+        else ({}, {})
+    )
     return summarise(
         outcomes,
         small,
         sites=sites,
         nameable=nameable,
         merged=merged,
-        mixtures=simulate(ref, merged, fam, fold_of, work, keep_files, workers())
-        if merged
-        else {},
+        mixtures=mixtures,
         recovery=recovery,
+        label_cases=label_cases,
     )
 
 
@@ -448,22 +463,31 @@ def _mix(
     return out
 
 
+def holds(r: Mapping[str, float], weight: float) -> bool:
+    """Whether a shown range holds the true share: the share is shown (at least `FLOOR`)
+    and the range contains the weight."""
+    return (
+        r["share"] >= fine_admixture.FLOOR
+        and r["low"] - 1e-9 <= weight <= r["high"] + 1e-9
+    )
+
+
 def _judge(
     found: Mapping[str, Mapping[str, float]], truth: Mapping[str, float]
 ) -> dict[str, float]:
     """One mixture's result: donor shares inside their shown range, how many were shown
     wider than `MAX_WIDTH`, the mean absolute error of their point estimates and the
     groups shown that are no donor."""
-    floor = fine_admixture.FLOOR
     covered = wide = 0
     error = 0.0
     for label, weight in truth.items():
         r = found[label]
         error += abs(r["share"] - weight)
-        if r["share"] >= floor and r["low"] - 1e-9 <= weight <= r["high"] + 1e-9:
-            covered += 1
+        covered += holds(r, weight)
         wide += r["high"] - r["low"] > fine_admixture.MAX_WIDTH + 1e-9
-    false = sum(v["share"] >= floor for k, v in found.items() if k not in truth)
+    false = sum(
+        v["share"] >= fine_admixture.FLOOR for k, v in found.items() if k not in truth
+    )
     return {"covered": covered, "wide": wide, "error": error, "false": false}
 
 
@@ -529,7 +553,7 @@ def simulate(
     keep_files: bool = False,
     workers: int = 1,
     candidates: Collection[str] | None = None,
-) -> dict[str, dict[str, Any]]:
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, int]]]:
     """Case 3 of the design (`keep_files`: leave each chunk's inputs and outputs in `work`): mixtures of held-out individuals of different merged groups at known
     weights (`MIXTURES`, drawn by `draw_plan` from `candidates`, default every label with donors), projected with their `BOOTSTRAPS` copies on a
     P file built without those individuals. Per kind: mixtures, donor-label cases, the cases
@@ -559,11 +583,14 @@ def simulate(
     jobs: list[tuple[str, int, list[tuple[str, dict[str, float]]]]] = []
     plan = draw_plan(sorted(set(by_label) & set(candidates or by_label)), rng)
     made: dict[str, list[tuple[str, dict[str, float], fine_admixture.Dosages]]] = {}
+    donors_of: dict[str, set[str]] = {}
     for kind, labels in plan:
         weights = MIXTURES[kind]
         parts = [rng.choice(by_label[label]) for label in labels]
         name = f"{kind}.{len(made.setdefault(kind, []))}"
         truth = dict(zip(labels, weights))
+        for label, (iid, _) in zip(labels, parts):
+            donors_of.setdefault(label, set()).add(iid)
         definitions[name] = {"weights": truth, "donors": [iid for iid, _ in parts]}
         made[kind].append((name, truth, _mix([d for _, d in parts], weights, rng)))
     for kind, mixes in made.items():
@@ -586,6 +613,9 @@ def simulate(
     with ThreadPoolExecutor(max_workers=workers) as pool:
         projected = list(pool.map(run, jobs))
     found: dict[str, dict[str, Any]] = {}
+    per_label: dict[str, dict[str, int]] = {
+        label: {"cases": 0, "covered": 0} for label in donors_of
+    }
     step = 1 + fine_admixture.BOOTSTRAPS
     for kind, mixes in made.items():
         weights = MIXTURES[kind]
@@ -597,6 +627,9 @@ def simulate(
             for n, (_, truth) in enumerate(chunk):
                 got = fine_admixture.ranges(shares[n * step : (n + 1) * step])
                 total.update(_judge(got, truth))
+                for label, weight in truth.items():
+                    per_label[label]["cases"] += 1
+                    per_label[label]["covered"] += holds(got[label], weight)
             if not keep_files:
                 shutil.rmtree(work / f"mix-{k}-{c}")
         cases = len(mixes) * len(weights)
@@ -611,7 +644,9 @@ def simulate(
     (work / "mixtures.json").write_text(
         json.dumps(definitions, indent=1, sort_keys=True)
     )
-    return found
+    for label, donors in donors_of.items():
+        per_label[label]["donors"] = len(donors)
+    return found, dict(sorted(per_label.items()))
 
 
 def _outcome(

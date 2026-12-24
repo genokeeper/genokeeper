@@ -267,8 +267,8 @@ def _simulation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workers: int):
     monkeypatch.setattr(af, "CHUNK", 2)
     work = tmp_path / "work"
     work.mkdir()
-    result = af.simulate(ref, groups, fam, fold_of, work, False, workers)
-    return result, live["most"], work
+    result, per_label = af.simulate(ref, groups, fam, fold_of, work, False, workers)
+    return (result, per_label), live["most"], work
 
 
 def test_simulation_projections_may_run_side_by_side_with_the_same_numbers(
@@ -277,6 +277,16 @@ def test_simulation_projections_may_run_side_by_side_with_the_same_numbers(
     one, most_one, _ = _simulation(tmp_path, monkeypatch, 1)
     four, most_four, _ = _simulation(tmp_path, monkeypatch, 4)
     assert one == four
+    kinds, per_label = one
+    assert sum(v["cases"] for v in per_label.values()) == sum(
+        v["cases"] for v in kinds.values()
+    )
+    assert sum(v["covered"] for v in per_label.values()) == sum(
+        v["covered"] for v in kinds.values()
+    )
+    assert all(
+        0 < v["donors"] <= 8 and v["covered"] <= v["cases"] for v in per_label.values()
+    )
     assert most_one == 1
     assert most_four > 1
 
