@@ -20,6 +20,45 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   scoring file fails, the next run keeps those already checked. A server that announces no length,
   or sends a short file as a complete one, can still pass (BR-091, which also says how to replace a
   file that may be short).
+- An INSurVeyor stage that is killed, for want of memory for example, exits with an error or cannot be
+  started now fails the insertion step, which names the stage. The tool itself went on and ended
+  well, so a call set made from part of the reads could be taken as a whole one. A result cached
+  earlier is used again; to have the insertions called anew, delete what is inside both
+  `work/insurveyor/` and `work/insertions_union/` under the run's reports folder, leaving the two
+  folders, and run `genokeeper run`. BR-108 says how to measure the insertion calibration table again.
+- A failure inside Yleaf now fails the Y haplogroup's step, with the reason. Yleaf itself ends well
+  after one: the haplogroup read "Yleaf gave no haplogroup" or, from a file cut short, could be a
+  wrong one with a QC score of 1. The next `genokeeper run` calls Yleaf again. A stage-3 calibration
+  table built while Yleaf failed withholds the Y haplogroup from every male sample. If the "Y
+  haplogroup" line that `genokeeper calibrate --only stage3 --report` prints says "withheld", build
+  the table again: rename `calibration/stage3/` in the lab, run `genokeeper calibrate --only stage3`,
+  then `genokeeper run` (BR-109).
+- `genokeeper refresh` starts a run when a calibration table holds something else, also when it was
+  built again under the same versions; before, it kept the grading of the old table (BR-111).
+- The polygenic scores' batches are sized for at most 16 GB, whatever Docker has. With more, such as the
+  36 GB the README asks for, a full batch was killed at the 16 GB pgsc_calc gives a first attempt and ran
+  again. In the one run that was timed this took about 29 of the scoring step's 75 minutes, with a matching
+  step that also ran twice (BR-076).
+- A kept result of a copy-number, paralog, SMN, Yleaf or Scramble step that can no longer be read is worked
+  out again, and replaced only when the new one is good. Before, five of these eight steps stopped every run
+  until their folder was deleted by hand (BR-119).
+- A damaged gzip file from Parascopy or a deletion or insertion caller fails its step with a reason
+  instead of stopping the run, and a table of Scramble's that was cut short is refused instead of read
+  with insertions missing (BR-118).
+- Scramble finding no mobile element no longer makes a sample's insertions unassessed. It failed then on
+  its own VCF, which nothing here reads. It no longer writes that VCF, nor loads the whole reference for
+  it. A sample without a single cluster of clipped reads still fails the step (BR-117).
+- The Neanderthal share is unassessed when a `bcftools` or `vcftools` that hmmix started failed. hmmix
+  does not notice, and the share came out too low. The next `genokeeper run` works it out again
+  once (BR-116).
+- An empty table from Scramble no longer reads as "no mobile element found": the step fails and the
+  insertions are unassessed. The next `genokeeper run` calls an empty one kept before again by
+  itself (BR-115).
+- A region Parascopy did not finish now fails the paralog step, which names the locus. Parascopy itself
+  leaves the region out and ends well, so the locus read "no row" and stayed so in later runs. Until a
+  run in which it finishes, all six loci the step serves are unassessed, not only the lost one. The next
+  `genokeeper run` calls such a result again by itself. A `paralogs` calibration table built before may
+  rest on one, and its report cannot tell; BR-110 gives a rebuild that rules it out.
 - The daily update check on a Mac sends one notification naming a source it could not check on
   three days in a row, then is silent about it until it has worked and broken again (BR-082).
   Above five such sources it gives their number instead of their names.

@@ -47,10 +47,48 @@ MEI_REFS = "/opt/scramble/cluster_analysis/resources/MEI_consensus_seqs.fa"
 _PREFIX = "scramble"
 # Scramble's `MEI_Family` values, as the reason names them.
 _FAMILIES = {"alu": "Alu", "l1": "L1", "sva": "SVA"}
+# `python -c` program that runs `sys.argv[1]`, a Python script on PATH, as itself, except that
+# the first command it starts by `os.system` and that fails ends it, named on stderr.
+# INSurVeyor 1.1.3's `insurveyor.py` starts its six stages that way and reads none of their
+# statuses: a stage killed for want of memory left it to exit 0 with a call set made from
+# what that stage had written (BR-108). The image is pinned, so the way it starts them is too.
+_STAGES_CHECKED = """\
+import os, runpy, shutil, sys
+
+system = os.system
+
+
+def checked(command):
+    status = system(command)
+    if status:
+        # -1 is no exit status: no process could be made.
+        code = 0 if status == -1 else os.waitstatus_to_exitcode(status)
+        # A shell that outlives the command returns 128 and the signal; none is above 64.
+        signal = code - 128 if 128 < code <= 192 else -code
+        how = f"was killed (signal {signal})" if signal > 0 else f"failed (exit {code})"
+        how = "could not be started" if status == -1 else how
+        sys.exit(f"{sys.argv[0]}: {os.path.basename(command.split()[0])} {how}")
+    return status
+
+
+os.system = checked
+del sys.argv[0]
+script = shutil.which(sys.argv[0])
+sys.path[0] = os.path.dirname(script)
+runpy.run_path(script, run_name="__main__")
+"""
 MEI_SCOPE = (
     "mobile elements labelled by Scramble on the target exons only; MELT and xTea are not"
     " open to a private user"
 )
+
+
+_MEI_COLUMNS = [
+    "Insertion",
+    "MEI_Family",
+    "Insertion_Direction",
+    "Clipped_Reads_In_Cluster",
+]
 
 
 def mei_family(d: Deletion) -> str | None:
@@ -82,11 +120,13 @@ INSERTION_WORDING = Wording(
 def run_insurveyor(cram: Path, fasta: Path, out_dir: Path, *, threads: int) -> Path:
     """INSurVeyor on `cram` (GRCh38) with `threads`, its work directory `out_dir/work`,
     which the tool does not create; its PASS calls (`out.pass.vcf.gz`, every record
-    `SVTYPE=INS`) sorted, bgzipped and indexed natively as `out_dir/insurveyor.vcf.gz`."""
+    `SVTYPE=INS`) sorted, bgzipped and indexed natively as `out_dir/insurveyor.vcf.gz`.
+    `ToolFailed` naming the stage when one of its stages fails (`_STAGES_CHECKED`)."""
     (out_dir / "work").mkdir(exist_ok=True)
     run_container(
         "insurveyor",
         [
+            "python", "-c", _STAGES_CHECKED,
             "insurveyor.py", "--threads", str(threads), f"/cram/{cram.name}", "/out/work",
             f"/ref/{fasta.name}",
         ],
@@ -130,6 +170,9 @@ def run_scramble(
             f"--mei-refs {MEI_REFS}",
             f"--ref /ref/{fasta.name}",
             "--eval-meis",
+            # Its VCF, which nothing reads, needs the whole reference in memory, and fails
+            # the script when there is no element (BR-117).
+            "--no-vcf",
         ]
     )
     script = " && ".join(
@@ -157,20 +200,24 @@ def read_scramble(path: Path) -> list[Deletion]:
     "<family> <strand> <clipped reads>"}`. A family other than Alu, L1 or SVA is refused:
     its anchor comes from Scramble's MEI consensus file, which names only those three, so a
     table from another tool or version cannot pass unread."""
-    lines = [line for line in path.read_text().splitlines() if line.strip()]
-    if not lines:
-        return []
-    header = lines[0].split("\t")
-    column = {name: i for i, name in enumerate(header)}
+    # What R's `write.table` guarantees of a whole table, and nothing about its values: text,
+    # the columns' names also without a row, one width, a line end after each row.
+    try:
+        header, *rows = [x.split("\t") for x in path.read_text("utf-8").split("\n")]
+        if not set(_MEI_COLUMNS) <= set(header):
+            raise ValueError("no header")
+        end = rows.pop() if rows else None
+        if end != [""] or any(len(row) != len(header) for row in rows):
+            raise ValueError("cut short, or a row of another width")
+    except ValueError as e:
+        raise ValueError(f"{path.name}: not a whole table of Scramble's: {e}") from e
+    columns = [header.index(name) for name in _MEI_COLUMNS]
     found: list[Deletion] = []
-    for line in lines[1:]:
-        fields = line.split("\t")
-        chrom, _, at = fields[column["Insertion"]].rpartition(":")
-        family = fields[column["MEI_Family"]]
-        if family not in _FAMILIES:
-            raise ValueError(f"{path}: unknown MEI family {family!r}")
-        strand = fields[column["Insertion_Direction"]]
-        reads = fields[column["Clipped_Reads_In_Cluster"]]
+    for row in rows:
+        insertion, family, strand, reads = (row[i] for i in columns)
+        chrom, _, at = insertion.rpartition(":")
+        if family not in _FAMILIES or not (at.isascii() and at.isdigit()):
+            raise ValueError(f"{path.name}: no MEI of Scramble's: {insertion} {family}")
         pos = int(at)
         found.append(
             Deletion(

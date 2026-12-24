@@ -113,11 +113,19 @@ def folder(lab: Path, name: str) -> Path:
     return calibration_dir(lab) / name
 
 
-def versions_files(lab: Path) -> dict[str, Path]:
-    """Each table's `versions.json` that exists, by name. A run records their sha256s
-    (`run.inputs["tables"]`) and a refresh runs again when one differs on disk: `calibrate`
-    writes a table only when it is stale, so a new one always has other versions."""
-    return {n: p for n in TABLES if (p := folder(lab, n) / VERSIONS).is_file()}
+def table_files(lab: Path) -> dict[str, Path]:
+    """Every file of each table that exists but its text report and hidden files (Finder's
+    `.DS_Store`), by its path under `calibration/`. A run records their sha256s
+    (`run.inputs["tables"]`) and a refresh runs again when one differs on disk: a table built
+    again under the same versions can hold something else."""
+    root = calibration_dir(lab)
+    return {
+        path.relative_to(root).as_posix(): path
+        for name in TABLES
+        if (folder(lab, name) / VERSIONS).is_file()
+        for path in sorted(folder(lab, name).rglob("*"))
+        if path.is_file() and path.name != REPORT and path.name[0] != "."
+    }
 
 
 def write_table(

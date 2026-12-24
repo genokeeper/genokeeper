@@ -39,7 +39,6 @@ import os
 import re
 import subprocess
 import tempfile
-import zlib
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -52,6 +51,7 @@ from genokeeper.config import QcThresholds
 from genokeeper.masking import load_mask
 from genokeeper.qc import judge
 from genokeeper.regions import Interval
+from genokeeper.textfile import DAMAGED
 from genokeeper.tools import ToolFailed, as_argument, require, run_tool
 from genokeeper.variants.key import ucsc_contig
 
@@ -111,7 +111,6 @@ _FROM_READS = (
 )
 _FROM_DEEPVARIANT = f"genokeeper reads gVCFs from: {CALLER}"
 _FORMAT = re.compile(r"##FORMAT=<ID=([^,>]+)")
-_DAMAGED = (EOFError, zlib.error, gzip.BadGzipFile)
 
 
 def built_from(calls_from: str) -> str:
@@ -371,7 +370,7 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
         if not start.startswith(VCF_START):
             raise CallsRefused(f"{path}: not a VCF file")
         header, records = _read(path)
-    except (PlatformRefused, *_DAMAGED) as e:
+    except (PlatformRefused, *DAMAGED) as e:
         # The decoder's own words can quote bytes of the file: not shown.
         raise CallsRefused(
             f"{path}: a damaged or incomplete gzip file; copy or download it again"

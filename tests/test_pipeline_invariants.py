@@ -14,7 +14,7 @@ import shutil
 import socket
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -1027,7 +1027,7 @@ def test_run_genome_end_to_end(genome: Genome) -> None:
     }
     # What a refresh compares with the lab: the run recorded each lab table as found.
     lab = genome.lab.paths.lab
-    assert "small_variants" in inputs["tables"]
+    assert "small_variants/manifest.json" in inputs["tables"]
     for name in refresh.LAB_TABLES:
         assert refresh._recorded(inputs, name) == refresh._on_disk(lab, name)  # pyright: ignore[reportPrivateUsage]
 
@@ -2161,6 +2161,239 @@ def test_joined_depth_support(genome: Genome, monkeypatch: pytest.MonkeyPatch) -
     assert accounting["cnv"].dropped["a 3b deletion"] == 1
 
 
+STRC_LOST = "parascopy_loci failed: Parascopy did not finish STRC"
+
+
+def _lose_strc(genome: Genome) -> None:
+    genome.slice3d.lost, genome.slice3d.rowless = {"STRC"}, ("chr15\t",)
+
+
+def _kept_without_strc(genome: Genome) -> None:
+    """Make the kept paralog result one from before the step read Parascopy's list."""
+    kept = genome.lab.paths.reports / "work" / "parascopy_loci"
+    (cn,) = kept.glob("*/cn")
+    listed, bed = cn / "model" / "list.txt", cn / "res.paralog.bed.gz"
+    listed.write_text(listed.read_text().replace("STRC.gz\n", ""))
+    rows = gzip.decompress(bed.read_bytes()).decode().splitlines(keepends=True)
+    cut = "".join(row for row in rows if not row.startswith("chr15\t"))
+    bed.write_bytes(gzip.compress(cut.encode()))
+
+
+def test_a_region_parascopy_did_not_finish_fails_its_step(genome: Genome) -> None:
+    """Parascopy leaves out a region that failed and exits 0: the step fails, names the
+    locus and is not kept, so the next run calls it again."""
+    _lose_strc(genome)
+    statements, _, inputs = _slice3d(genome, _run_genome(genome))
+    strc = statements["paralogs:STRC"]
+    assert (strc["kind"], strc["reason"]) == ("unassessed", STRC_LOST)
+    assert "parascopy_loci" not in inputs["steps"]
+    genome.slice3d.lost, genome.slice3d.rowless = set(), ()
+    statements, _, _ = _slice3d(genome, _run_genome(genome))
+    assert statements["paralogs:STRC"]["kind"] != "unassessed"
+    assert genome.slice3d.runs["parascopy cn"] == 2
+
+
+def test_a_finished_region_without_a_row_is_kept(genome: Genome) -> None:
+    """Parascopy writes no row for a copy whose own number it cannot tell, as over HG002's
+    chr5:70900613-70925378 (its samples table: `?,?`), or for AMY1 with 12 copies: that
+    locus alone is unassessed, and the result is kept and used again."""
+    genome.slice3d.rowless = ("chr1\t103745406\t",)
+    for reused in (False, True):
+        statements, _, inputs = _slice3d(genome, _run_genome(genome))
+        assert "(no row over AMY1)" in str(statements["paralogs:AMY1"]["reason"])
+        assert statements["paralogs:STRC"]["kind"] != "unassessed"
+        assert inputs["steps"]["parascopy_loci"]["reused"] is reused
+    assert genome.slice3d.runs["parascopy cn"] == 1
+
+
+@pytest.mark.parametrize("again", ["finishes", "fails"])
+def test_a_kept_result_without_a_region_is_called_again(
+    genome: Genome, again: str
+) -> None:
+    whole, _, _ = _slice3d(genome, _run_genome(genome))
+    _kept_without_strc(genome)
+    if again == "fails":
+        _lose_strc(genome)
+    statements, _, inputs = _slice3d(genome, _run_genome(genome))
+    assert genome.slice3d.runs["parascopy cn"] == 2
+    strc = statements["paralogs:STRC"]
+    if again == "fails":
+        assert str(strc["reason"]).startswith(f"{STRC_LOST}; the kept result")
+        assert "parascopy_loci" not in inputs["steps"]
+    else:
+        assert strc["claim"] == whole["paralogs:STRC"]["claim"]
+        assert not inputs["steps"]["parascopy_loci"]["reused"]
+
+
+def test_a_kept_result_without_parascopys_list_is_called_again(genome: Genome) -> None:
+    """Without the list nothing says its regions were finished."""
+    _run_genome(genome)
+    kept = genome.lab.paths.reports / "work" / "parascopy_loci"
+    (listed,) = kept.glob("*/cn/model/list.txt")
+    listed.unlink()
+    statements, _, _ = _slice3d(genome, _run_genome(genome))
+    assert statements["paralogs:STRC"]["kind"] != "unassessed"
+    assert genome.slice3d.runs["parascopy cn"] == 2
+
+
+def test_an_unreadable_parascopy_table_fails_its_step_and_is_not_kept(
+    genome: Genome,
+) -> None:
+    genome.slice3d.torn = True
+    statements, _, inputs = _slice3d(genome, _run_genome(genome))
+    reason = str(statements["paralogs:STRC"]["reason"])
+    assert reason.startswith("parascopy_loci failed: ")
+    assert "parascopy_loci" not in inputs["steps"]
+    genome.slice3d.torn = False
+    statements, _, _ = _slice3d(genome, _run_genome(genome))
+    assert statements["paralogs:STRC"]["kind"] != "unassessed"
+
+
+def test_a_yleaf_result_kept_before_its_check_is_not_used(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step version 1 kept what Yleaf left of a sample it did not finish (BR-109)."""
+    with monkeypatch.context() as before:
+        before.setattr(pipeline, "YLEAF_STEP_VERSION", "1")
+        _run_genome(genome)
+    _run_genome(genome)
+    assert genome.stage3.runs["yleaf"] == 2
+
+
+def test_an_empty_scramble_table_fails_its_step(genome: Genome) -> None:
+    """Scramble writes a header when it found nothing: an empty table is no result."""
+    genome.slice3d.no_meis_table = True
+    statements, _, inputs = _slice3d(genome, _run_genome(genome))
+    screen = statements["insertions:screen"]
+    assert screen["kind"] == "unassessed"
+    assert "no header" in str(screen["reason"])
+    assert "scramble" not in inputs["steps"]
+
+
+def test_a_neanderthal_share_kept_before_its_check_is_not_used(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step version 1 kept a share hmmix took from a `bcftools` cut short (BR-116)."""
+    write_slice3f(genome.lab)
+    with monkeypatch.context() as before:
+        before.setattr(pipeline, "ARCHAIC_STEP_VERSION", "1")
+        _run_genome(genome)
+    _run_genome(genome)
+    assert genome.typing.runs["hmmix"] == 2
+
+
+@pytest.mark.parametrize(
+    ("kept", "tool", "statement"),
+    [
+        ("scramble/*/meis.txt", "scramble", "insertions:screen"),
+        ("cnvpytor/*/calls.tsv", "cnvpytor", "cnv:screen"),
+        ("dellycnv/*/dellycnv.vcf.gz", "delly cnv", "cnv:screen"),
+        ("parascopy_loci/*/cn/res.paralog.bed.gz", "parascopy cn", "paralogs:STRC"),
+        ("gauchian/*/gauchian.tsv", "gauchian", "paralogs:GBA1"),
+        ("kilda/*/kilda-output/kilda_kiv2.CNs", "kilda", "lpa:LPA"),
+        ("smn/*/smn.json", "smncaller", "smn:SMN1"),
+        ("yleaf/*/yleaf/hg_prediction.hg", "yleaf", "yleaf:haplogroup"),
+    ],
+)
+def test_a_kept_result_its_reader_refuses_is_called_again(
+    genome: Genome, kept: str, tool: str, statement: str
+) -> None:
+    """Called again once, and the run ends as with a good one."""
+    whole = _statements(genome, _run_genome(genome))[statement]
+    (path,) = (genome.lab.paths.reports / "work").glob(kept)
+    damaged = path.read_bytes()[:60] if path.suffix == ".gz" else b"\xff\xfe"
+    path.write_bytes(damaged)
+    again = _statements(genome, _run_genome(genome))[statement]
+    assert (again["kind"], again["claim"]) == (whole["kind"], whole["claim"])
+    assert {**genome.stage3.runs, **genome.slice3d.runs}[tool] == 2
+    assert path.read_bytes() != damaged
+
+
+@pytest.mark.parametrize(
+    ("kept", "harm", "tool"),
+    [
+        (
+            "yleaf/*/yleaf/hg_prediction.hg",
+            lambda path: path.write_bytes(path.read_bytes()[:95]),
+            "yleaf",
+        ),
+        ("gauchian/*/gauchian.json", Path.unlink, "gauchian"),
+        (
+            "cnvpytor/*/calls.tsv",
+            lambda path: path.write_text("other\tchr1:1-9\t9\t1\t0\n"),
+            "cnvpytor",
+        ),
+    ],
+    ids=["cut inside a row", "FileNotFoundError", "KeyError"],
+)
+def test_each_kind_of_refusal_is_called_again(
+    genome: Genome, kept: str, harm: Callable[[Path], object], tool: str
+) -> None:
+    _run_genome(genome)
+    (path,) = (genome.lab.paths.reports / "work").glob(kept)
+    harm(path)
+    _run_genome(genome)
+    assert {**genome.stage3.runs, **genome.slice3d.runs}[tool] == 2
+
+
+@pytest.mark.parametrize("how", ["the tool fails", "the new one is refused"])
+def test_a_refused_kept_result_stays_until_a_good_one_replaces_it(
+    genome: Genome, capsys: pytest.CaptureFixture[str], how: str
+) -> None:
+    """The reader may be at fault: the old folder is not lost, and is named."""
+    _run_genome(genome)
+    (path,) = (genome.lab.paths.reports / "work" / "scramble").glob("*/meis.txt")
+    path.write_bytes(b"\xff\xfe")
+    genome.slice3d.fail = {"scramble"} if how == "the tool fails" else set()
+    genome.slice3d.no_meis_table = how == "the new one is refused"
+    screen = _slice3d(genome, _run_genome(genome))[0]["insertions:screen"]
+    assert screen["kind"] == "unassessed"
+    assert str(path.parent) in str(screen["reason"])
+    assert str(path.parent) in capsys.readouterr().err
+    assert path.read_bytes() == b"\xff\xfe"
+
+
+def test_a_kept_result_that_cannot_be_removed_is_not_said_to_stay(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Part of it may be gone."""
+    _run_genome(genome)
+    (path,) = (genome.lab.paths.reports / "work" / "scramble").glob("*/meis.txt")
+    path.write_bytes(b"\xff\xfe")
+    remove = shutil.rmtree
+
+    def rmtree(folder: Path, *args: Any, **options: Any) -> None:
+        if Path(folder) == path.parent:
+            raise OSError("cannot remove it")
+        remove(folder, *args, **options)
+
+    monkeypatch.setattr(pipeline.shutil, "rmtree", rmtree)
+    screen = _slice3d(genome, _run_genome(genome))[0]["insertions:screen"]
+    assert str(screen["reason"]).endswith("cannot remove it")
+
+
+@pytest.mark.parametrize("error", [IndexError, PermissionError])
+def test_an_error_that_is_no_refusal_replaces_nothing(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch, error: type[Exception]
+) -> None:
+    """A fault in the reader, or a disk that does not answer, is not the result's."""
+    _run_genome(genome)
+    (path,) = (genome.lab.paths.reports / "work" / "scramble").glob("*/meis.txt")
+    kept = path.stat().st_ino
+
+    def broken(_: Path) -> None:
+        raise error("broken")
+
+    monkeypatch.setattr(pipeline, "read_scramble", broken)
+    if error is IndexError:
+        with pytest.raises(IndexError):
+            _run_genome(genome)
+    else:
+        screen = _slice3d(genome, _run_genome(genome))[0]["insertions:screen"]
+        assert screen["kind"] == "unassessed"
+    assert (path.stat().st_ino, genome.slice3d.runs["scramble"]) == (kept, 1)
+
+
 def test_parascopy_depth_once(genome: Genome) -> None:
     """SMN1 and the paralog loci read one Parascopy depth of the CRAM: one container."""
     run_id = _run_genome(genome)
@@ -2186,7 +2419,7 @@ def test_dysgu_raw_missing_fails_insertions(genome: Genome) -> None:
     reason = statements["cnv:screen"]["reason"]
     assert reason.startswith("dysgu_ins_dup failed: ")
     assert reason.endswith(
-        "Dysgu's raw calls are gone: remove its step folder and rerun"
+        "Dysgu's raw calls are gone: delete what is inside its step's folder and rerun"
     )
     _assert_part_unassessed(statements, "cnv", reason)
     _assert_part_unassessed(statements, "insertions", reason)

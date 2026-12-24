@@ -3,12 +3,15 @@
 # Linux steps install them here (bcftools, samtools, htslib, seqtk, bwa, mosdepth, Java and
 # rtg-tools), and the WhatsHap and plink2 pinned images are pulled. The genome-data guard runs apart, on every change, in guard.yml.
 #
-# A change to text files alone runs nothing here (`paths-ignore`); a comment edited inside a
-# `.py` file still runs everything, which path filters cannot tell apart. Require only checks
-# that run on every change in branch protection, so a skipped run blocks no merge.
+# A change to text files alone needs no checks; a comment edited inside a `.py` file still runs
+# everything, which paths cannot tell apart. A push of text alone starts no run
+# (`paths-ignore`). A pull request always starts one, so that `checks` can be a required check:
+# a run that never starts leaves a required check pending and blocks the merge, while a job
+# skipped by its `if` counts as passed. There the `changes` job applies the same list, and only
+# its plain "no" skips `checks`: if `changes` fails, `checks` runs.
 #
-# The repository variable `DNA_CI` set to `0` skips the job on pushes and pull requests; a
-# dispatch still runs. It is a switch, not a control. The job was seen skipped on a fork's pull
+# The repository variable `DNA_CI` set to `0` skips `checks` on pushes and pull requests, and a
+# required `checks` then lets the merge through; a dispatch still runs it. It is a switch, not a control. The job was seen skipped on a fork's pull
 # request while the variable was `1`: read as absent there, it is converted to the number 0
 # when compared with `'0'` directly, and equals it. The condition turns the variable into a
 # string first, so the job runs whether an absent variable arrives as null or as an empty string.
@@ -28,15 +31,6 @@ on:
       - .github/FUNDING.yml
   pull_request:
     branches: [main]
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - LICENSE
-      - NOTICE
-      - CITATION.cff
-      - ".github/ISSUE_TEMPLATE/**"
-      - .github/pull_request_template.md
-      - .github/FUNDING.yml
   workflow_dispatch:
 
 permissions:
@@ -51,8 +45,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.decide.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request merged into its base, and that merge's parents: the first is the base.
+          fetch-depth: 2
+          persist-credentials: false
+      # The excluded paths are those of `paths-ignore` above. A file moved into docs/ still counts
+      # by the path it left: its new path is excluded, so git sees a deletion.
+      - name: Does anything but text change?
+        id: decide
+        run: |
+          files=$(git diff --name-only HEAD^1 HEAD -- . \
+            ':(exclude,glob)**/*.md' \
+            ':(exclude,glob)docs/**' \
+            ':(exclude,glob)LICENSE' \
+            ':(exclude,glob)NOTICE' \
+            ':(exclude,glob)CITATION.cff' \
+            ':(exclude,glob).github/ISSUE_TEMPLATE/**' \
+            ':(exclude,glob).github/pull_request_template.md' \
+            ':(exclude,glob).github/FUNDING.yml')
+          if [ -n "$files" ]; then code=true; else code=false; fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+          echo "$files"
+
   checks:
-    if: format('{0}', vars.DNA_CI) != '0' || github.event_name == 'workflow_dispatch'
+    needs: changes
+    # `!cancelled()` lets the job run when `changes` was skipped (a push, a dispatch) or failed.
+    if: >-
+      ${{ !cancelled() && needs.changes.outputs.code != 'false' &&
+      (format('{0}', vars.DNA_CI) != '0' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

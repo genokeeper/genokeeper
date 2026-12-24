@@ -25,13 +25,13 @@ an INSurVeyor record carries no `SVLEN`, and its assembled part (`INFO/SVINSSEQ`
 bound.
 """
 
-import gzip
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from pathlib import Path
 
 from genokeeper.containers import run_container
 from genokeeper.deletions.screen import Deletion
 from genokeeper.parallel import map_until_failure
+from genokeeper.textfile import open_text
 from genokeeper.tools import run_tool
 
 DELLY_LABEL = "dna:delly"
@@ -338,8 +338,7 @@ def vcf_records(
 ) -> Iterator[tuple[list[str], dict[str, str], dict[str, str]]]:
     """Each record of `vcf` (gzip when it ends in `.gz`): its first eight columns (ALT cut
     to its first allele), its INFO and its first sample's FORMAT values."""
-    opener = gzip.open if vcf.suffix == ".gz" else open
-    with opener(vcf, "rt") as handle:
+    with open_text(vcf) as handle:
         for line in handle:
             if line.startswith("#"):
                 continue
