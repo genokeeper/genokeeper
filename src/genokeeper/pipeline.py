@@ -3880,7 +3880,7 @@ ROH_STEP_VERSION = "1"
 BLOODGROUPS_STEP_VERSION = "1"
 NO_FINE_REFERENCE = "not run: no fine reference; run genokeeper build-fine-panel"
 ADMIXTURE_STEP_VERSION = "2"  # 2: one row per pruned.bim row
-ARCHAIC_STEP_VERSION = "1"
+ARCHAIC_STEP_VERSION = "2"  # 2: a tool hmmix started that failed fails the step
 CLOSEST_STEP_VERSION = "1"
 # The fine reference's files a person's projection reads (their sha256 is in the step key).
 FINE_REFERENCE_FILES = (
