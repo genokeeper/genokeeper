@@ -70,6 +70,24 @@ def trio_members(lab: Path) -> list[TrioMember]:
     ]
 
 
+def control_members(lab: Path) -> list[TrioMember]:
+    """GIAB's HG001 (Utah, north-west European) and HG005 (Chinese) v4.2.1 GRCh38 benchmark
+    sets, as published under `release/NA12878_HG001/NISTv4.2.1/GRCh38/` and
+    `release/ChineseTrio/HG005_NA24631_son/NISTv4.2.1/GRCh38/` (the confident-region BED is
+    `_benchmark.bed` there, there is no `_noinconsistent` one)."""
+    giab = lab / "giab"
+    return [
+        TrioMember(
+            name,
+            giab
+            / f"{name}-v4.2.1-GRCh38"
+            / f"{name}_GRCh38_1_22_v4.2.1_benchmark.vcf.gz",
+            giab / f"{name}-v4.2.1-GRCh38" / f"{name}_GRCh38_1_22_v4.2.1_benchmark.bed",
+        )
+        for name in ("HG001", "HG005")
+    ]
+
+
 Site = tuple[str, int, str, str]  # (chr<N>, position, REF, ALT)
 
 

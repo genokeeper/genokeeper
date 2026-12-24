@@ -264,3 +264,20 @@ def test_the_label_alone_reports_where_its_people_s_shares_went() -> None:
 def test_the_trio_is_not_scored_without_its_benchmark_sets(tmp_path: Path) -> None:
     got = extended.trio_scores(_table(True), tmp_path / "out", tmp_path / "w", tmp_path)
     assert got["computed"] is False
+
+
+def test_the_controls_are_hg001_and_hg005_under_their_published_names(
+    tmp_path: Path,
+) -> None:
+    from genokeeper.ancestry import trio
+
+    members = {m.sample: m for m in trio.control_members(tmp_path)}
+    assert set(members) == {"HG001", "HG005"}
+    assert members["HG001"].vcf == (
+        tmp_path / "giab/HG001-v4.2.1-GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz"
+    )
+    assert members["HG005"].bed.name == "HG005_GRCh38_1_22_v4.2.1_benchmark.bed"
+    got = extended.trio_scores(
+        _table(True), tmp_path / "out", tmp_path / "w", tmp_path, list(members.values())
+    )
+    assert got["computed"] is False  # a lab without the files says so

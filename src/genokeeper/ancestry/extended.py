@@ -851,7 +851,12 @@ def label_alone(held: Sequence[recoverable.Person], top: int = 6) -> dict[str, A
 
 
 def trio_scores(
-    table: af.AncestryFineTable, out: Path, work: Path, lab: Path
+    table: af.AncestryFineTable,
+    out: Path,
+    work: Path,
+    lab: Path,
+    members: Sequence[trio.TrioMember] | None = None,
+    name: str = "trio",
 ) -> dict[str, Any]:
     """GIAB's HG002, HG003 and HG004 (public, whole genome, not from the cohort's chip),
     their benchmark genotypes at the reference's sites, projected on the extended PCA and
@@ -868,7 +873,7 @@ def trio_scores(
     samples = {
         m.sample: [code.get(g) for g in trio.genotypes(m, sites)] for m in members
     }
-    folder = work / "trio"
+    folder = work / name
     bed = fine_admixture.write_bed(folder / "s.bed", out / "pruned.bim", samples)
     rule = af.Rule(
         table.clear_factor, table.outlier_scaled, tuple(table.gated), table.clear
@@ -899,6 +904,9 @@ def trio_scores(
             "nearest group": o.first,
             "nearest named group": o.first_named,
             "told": af.judge(o, rule),
+            "first group's distance in its spreads": round(o.first_scaled, 3),
+            "gap to the second group": round(o.gap, 3),
+            "repeat spread": round(o.repeat_spread, 3),
         }
     return {"computed": True, "sites": len(sites), "people": found}
 
@@ -914,6 +922,17 @@ def added_after(
 ) -> dict[str, Any]:
     """The three figures asked for after the first report was read."""
     result: dict[str, Any] = {"trio (out-of-batch)": trio_scores(table, out, work, lab)}
+    controls = trio_scores(table, out, work, lab, trio.control_members(lab), "controls")
+    if controls.get("computed"):
+        for line in controls["people"].values():
+            line["failed"] = line["nearest group"] == GROUP or line["told"] == "far"
+    result["controls, not Ashkenazi (HG001, HG005)"] = {
+        "failure, fixed before any number existed": (
+            "either sample has the Ashkenazi group as nearest group, or is told far; "
+            "listed among north-west European groups for HG001 is the expected shape"
+        ),
+        **controls,
+    }
     kept = os.environ.get(af.KEEP_ENV)
     if kept:
         janno = lab / build_fine.FOLDER / "source" / f"{panel_fine.PACKAGE}.janno"
