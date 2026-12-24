@@ -711,8 +711,10 @@ samples to name is as close or closer"). A person whose nearest centre is farthe
 held-out reference individuals are from their own gets "no reference group is close". With fewer
 than 75% of the reference's sites genotyped in the calls the statement is unassessed (that
 threshold is a design value, not measured). A group with fewer than 20 reference individuals is
-never named unless the table names it; unless the statement is "clearly closest", it says
-that a group with too few samples may also be close and the panel cannot tell. Every ancestry
+never named unless the table names it; a statement that is not "clearly closest" and has no
+sentence of its own about such a group (it does not say that one is as close or closer, or that
+no group is close) adds that a group with too few samples may also be close and the panel cannot
+tell. Every ancestry
 finding's stored reason ends with the sentence above; an unassessed statement carries only its
 reason.
 
@@ -775,47 +777,61 @@ statement, shares of a few merged groups as ranges, was built and measured on th
 reference and not shipped. What was built, and why it stopped, is kept here so nobody rebuilds
 it blind.
 
-- **Built.** Reference groups merged in two steps (the ranking's confusions, then each label's
+- **Built.** Reference groups merged in two steps (the ranking's confusions, with ties broken
+  by sorted name and any group under 20 people merged whatever its recovery, then each label's
   recovery of its own share on one held-out fold), a supervised fastmixture projection of the
   person on the merged groups' allele frequencies, a range per label from 100 repeats on random
   halves of the 1 Mb blocks, and a table of simulated mixtures of held-out people (four
   mixture kinds, donors from a fold that chose no label) that said whether the ranges held the
-  true share. The code is on the closed pull request genokeeper/genokeeper#107, branch
-  `feature/fine-ancestry-percentages`, commits 9a4c706 to 44a0dc8; the rule below is 0509359 to
-  44a0dc8.
-- **The rule, fixed before the table was read.** A label may carry a share when it has at
+  true share. The code is on pull request genokeeper/genokeeper#107, which was not merged: the
+  branch `feature/fine-ancestry-percentages` is kept as a pointer, commits 9a4c706 to 44a0dc8.
+- **The rule, written before the first table under it was read.** The rule is commits 0509359
+  to 44a0dc8 (an earlier design, measured on another reference, had shown ranges holding the true
+  share in about 85% of cases, 0.849 and 0.858 on two splits of five; the rule was written after
+  that and before this reference's table under it was read). A label may carry a share when it has at
   least 20 reference people and 3 held-out ones on the selection fold, recovers at least 0.8 of
   its own share there, and its own simulated cases (at least 30, donors drawn balanced) hold
   the true share in at least 0.85. One amendment came after the first table's figures and moved
-  no threshold: a person whose marked labels sum to under 5% gets no statement. A second
-  variant added a floor of 20 distinct donors per label.
+  no threshold: a person whose marked labels sum to under 5% gets no statement.
+- **A stricter variant, proposed after the first table.** That table showed two labels resting
+  on 5 and 6 distinct donors, and a floor of 20 distinct donors per label was then considered.
+  It was never part of the rule; its column below says what it would have marked.
 - **Four fold splits, same code, same rule** (the seed moves the folds and the mixture draw
   together; the evidence is the committed code plus a one-line edit that reads
   `SEED = int(os.environ.get("GENOKEEPER_ANCESTRY_FINE_SEED", 20261223))` in
-  `calibrate/ancestry_fine.py`, not committed):
+  `calibrate/ancestry_fine.py`, not committed). Two labels are the same when they share at
+  least 80% of their groups in both directions, a rule stated before the four tables were
+  compared:
 
-  | seed | labels | pooled cases held by the range | labels marked by the rule | with the donor floor |
+  | seed | labels | pooled cases held by the range | labels marked by the rule | would be marked with the donor floor |
   |---|---|---|---|---|
   | 20261223 | 7 | 178 of 211 | 6 | 3 |
   | 20261224 | 7 | 167 of 211 | 3 | 1 |
   | 20261225 | 6 | 144 of 180 | 3 | 1 |
   | 20261226 | 6 | 132 of 180 | 2 | 1 |
 
-  The pooled bar was 0.85 and no split met it. Labels are the same when they share at least 80%
-  of their groups in both directions. Africa (Biaka, YRI, Yoruba) and Faza_Bajun recur in all
-  four splits, on 15 or 16 and on 4 or 5 distinct donors, so the floor removes both; the
+  The pooled bar was 0.85 and no split met it. Africa (Biaka, YRI, Yoruba) recurs in all four
+  splits and is marked in all four, on 15 or 16 distinct donors, so the floor removes it;
+  Faza_Bajun (one East African group) recurs in all four, on 4 or 5 donors, and is marked in 3
+  (in the fourth it had 1 held-out person on the selection fold, under the 3 needed). The
   Near-East/Caucasus/South-Asia label (16 or 17 groups) recurs in 3 of 4 and is marked in 2 of
   those 3, East Asia (6 groups) in 3 of 4 and marked in 2 of 3, the European label in 3 of 4 and
-  marked in 1 of 3, the Siberian label in 3 of 4 and marked in none (its ranges held the true
-  share in 8, 8 and 17 of 30 cases). The fourth split merged most of Eurasia, the Ashkenazi
-  group included, into one label of 32 groups.
-- **The Ashkenazi group** (7 reference people) was named in 7 of 7 leave-one-out trials in every
-  split and was never a label of its own: it sat inside the European label of 12 or 13 groups
-  three times and inside the 32-group label once. The first table drew no donor from it, so no
-  label's range was ever tested on such people.
+  marked in 1 of 3, the Siberian label (9 or 10 groups) in 3 of 4 and marked in none (its ranges
+  held the true share in 8, 8 and 17 of 30 cases), and Nganasan (one Siberian group) alone in 3
+  of 4 and marked in 1. The fourth split merged most of Eurasia, the Ashkenazi group included,
+  into one label of 32 groups, left East Asia as a label of 10 groups (21 of 30 held, not
+  marked) and made Chukchi and Ulchi a label of their own (0 of 30 held, not marked).
+- **The Ashkenazi group** (7 reference people) was named in 7 of 7 leave-one-out trials in
+  every split and was never a label of its own: it sat inside the European label of 12 or 13
+  groups three times and inside the 32-group label once. Counted from the kept files, the
+  simulated mixtures drew no donor from it in the first table, the rule's build and the
+  splits of 20261224 and 20261226, and 2 donors (one draw each) in the split of 20261225. So its
+  people were seldom, and in three of the four splits never, among the donors a label's range
+  was tested on.
 - **Why it stopped.** The label set and which labels may carry a share change with the fold
-  split, and the ranges did not hold the true share where it mattered: a percentage that appears
-  or vanishes with the split is not a property of the person.
+  split, and the ranges did not hold the true share: the pooled bar of 0.85 was not met in any
+  split and the Siberian label held it in 8 of 30 cases twice. A percentage that appears or
+  vanishes with the split is not a property of the person.
 - **What a retry needs.** This is a reading, not a measurement. The range is the spread of
   repeats of one person's own blocks against a fixed reference, so it measures sampling noise;
   the misses look like bias from overlapping labels (a label was kept when it recovered 0.8 of

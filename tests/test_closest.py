@@ -386,7 +386,9 @@ def test_a_named_small_group_shows_its_leave_one_out_count_only() -> None:
     assert any("7 of 7 held-out" in r for r in reasons)
 
 
-def test_the_too_few_samples_note_is_not_added_after_a_sentence_that_says_it() -> None:
+def test_the_too_few_samples_note_is_not_added_where_a_sentence_says_it_or_no_group_is_close() -> (
+    None
+):
     groups = {
         "S": {"n": 7, "spread": 0.2},
         "A": {"n": 30, "spread": 0.2},
@@ -399,6 +401,20 @@ def test_the_too_few_samples_note_is_not_added_after_a_sentence_that_says_it() -
     _, reasons, _ = closest_claim(far, _table())
     assert any("no reference group is close" in r for r in reasons)
     assert TOO_FEW not in reasons
+
+
+def test_the_too_few_samples_note_is_added_to_an_unranked_statement_with_a_small_group() -> (
+    None
+):
+    groups = {
+        "S": {"n": 7, "spread": 0.2},
+        "A": {"n": 30, "spread": 0.2},
+        "B": {"n": 40, "spread": 0.2},
+    }
+    close = _result(distances={"A": 0.1, "B": 0.12, "S": 0.9}, groups=groups)
+    fields, reasons, _ = closest_claim(close, _table())
+    assert fields is not None and fields["clearly_closest"] is False
+    assert TOO_FEW in reasons
 
 
 def test_the_too_few_samples_note_is_not_added_to_a_clear_claim() -> None:

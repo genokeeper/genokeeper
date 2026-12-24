@@ -5,9 +5,10 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
-- The closest-groups statement no longer adds its "too few samples to name" note after a sentence
-  that already says it (when a group too small to name is as close or closer, or no group is
-  close); the dashboard's wording is "nearest groups that can be named".
+- The closest-groups statement no longer adds its generic "too few samples to name" note where
+  it has its own sentence about such a group (one is as close or closer) or where it lists no
+  group at all (no reference group is close); the dashboard's wording is "nearest groups that can
+  be named".
 - Downloads from Python verify certificates against the operating system's trust store
   (`truststore`, MIT). Python's own root file on a Mac lacks two newer roots, so
   `build-fine-panel` could not fetch UCSC's chain file and `check-updates` recorded both ClinGen
