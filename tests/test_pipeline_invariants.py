@@ -3345,6 +3345,7 @@ def test_a_scored_step_keeps_its_results_and_not_nextflows_work_folder(
 def test_nextflows_work_folder_stays_while_a_result_is_a_link(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """A result that points into the folder about to go would be lost with it."""
     results, table = tmp_path / "key" / "results", tmp_path / "key" / "work" / "t.gz"
     for folder in (results, table.parent):
         folder.mkdir(parents=True)
