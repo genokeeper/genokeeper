@@ -18,6 +18,7 @@ YLEAF_VERSION = "4.1.6"
 LABEL = "dna:yleaf"
 PREDICTION = "hg_prediction.hg"
 FOLDER = "yleaf"
+_COLUMNS = {"Hg", "Hg_marker", "QC-score", "Valid_markers"}
 
 
 @dataclass(frozen=True)
@@ -82,7 +83,8 @@ def read_yleaf(path: Path) -> YHaplogroup | None:
     `ValueError` unless the table is whole: Yleaf ends every line, and writes one row for
     each sample it finished, also when it predicts nothing."""
     table = [line.split("\t") for line in path.read_text("utf-8").split("\n")]
-    if len(table) != 3 or table[2] != [""] or len(table[0]) != len(table[1]):
+    whole = len(table) == 3 and table[2] == [""] and len(table[0]) == len(table[1])
+    if not whole or not _COLUMNS <= set(table[0]):
         raise ValueError(f"{path.name}: not one sample's whole table from Yleaf")
     row = dict(zip(table[0], table[1], strict=True))
     if row["Hg"] in ("", "NA"):

@@ -37,7 +37,8 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   built again under the same versions; before, it kept the grading of the old table (BR-111).
 - The polygenic scores' batches are sized for at most 16 GB, whatever Docker has. With more, such as the
   36 GB the README asks for, a full batch was killed at the 16 GB pgsc_calc gives a first attempt and ran
-  again: about nine minutes lost in the one attempt that was timed (BR-076).
+  again. In the one run that was timed this took about 29 of 75 minutes, with a matching step that also ran
+  twice (BR-076).
 - A kept result of a copy-number, paralog, SMN, Yleaf or Scramble step that can no longer be read is worked
   out again, and replaced only when the new one is good. Before, five of these eight steps stopped every run
   until their folder was deleted by hand (BR-119).

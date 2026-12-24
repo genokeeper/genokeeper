@@ -2353,6 +2353,25 @@ def test_a_refused_kept_result_stays_until_a_good_one_replaces_it(
     assert path.read_bytes() == b"\xff\xfe"
 
 
+def test_a_kept_result_that_cannot_be_removed_is_not_said_to_stay(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Part of it may be gone."""
+    _run_genome(genome)
+    (path,) = (genome.lab.paths.reports / "work" / "scramble").glob("*/meis.txt")
+    path.write_bytes(b"\xff\xfe")
+    remove = shutil.rmtree
+
+    def rmtree(folder: Path, *args: Any, **options: Any) -> None:
+        if Path(folder) == path.parent:
+            raise OSError("cannot remove it")
+        remove(folder, *args, **options)
+
+    monkeypatch.setattr(pipeline.shutil, "rmtree", rmtree)
+    screen = _slice3d(genome, _run_genome(genome))[0]["insertions:screen"]
+    assert str(screen["reason"]).endswith("cannot remove it")
+
+
 @pytest.mark.parametrize("error", [IndexError, PermissionError])
 def test_an_error_that_is_no_refusal_replaces_nothing(
     genome: Genome, monkeypatch: pytest.MonkeyPatch, error: type[Exception]

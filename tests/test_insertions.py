@@ -284,6 +284,20 @@ def test_a_damaged_scramble_table_is_refused(tmp_path: Path) -> None:
     assert {rows(whole[:n] + whole[n + 1 :]) for n in at} == {None, 3}
 
 
+@pytest.mark.parametrize(
+    "at", ["+5", "\N{SUPERSCRIPT TWO}", "\N{ARABIC-INDIC DIGIT FIVE}"]
+)
+def test_a_scramble_position_that_is_no_number_is_named(
+    tmp_path: Path, at: str
+) -> None:
+    path = tmp_path / "meis.txt"
+    header, row, *_ = SCRAMBLE.read_text().splitlines()
+    rest = row.partition("\t")[2]
+    path.write_text(f"{header}\nchr1:{at}\t{rest}\n")
+    with pytest.raises(ValueError, match="meis.txt"):
+        read_scramble(path)
+
+
 def test_add_scramble(tmp_path: Path) -> None:
     s = _screen()
     call = _insertion(32316450)

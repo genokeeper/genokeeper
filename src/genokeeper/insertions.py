@@ -216,7 +216,7 @@ def read_scramble(path: Path) -> list[Deletion]:
     for row in rows:
         insertion, family, strand, reads = (row[i] for i in columns)
         chrom, _, at = insertion.rpartition(":")
-        if family not in _FAMILIES or not at.isdigit():
+        if family not in _FAMILIES or not (at.isascii() and at.isdigit()):
             raise ValueError(f"{path.name}: no MEI of Scramble's: {insertion} {family}")
         pos = int(at)
         found.append(
