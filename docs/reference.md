@@ -786,12 +786,9 @@ it blind.
   true share. The code is on pull request genokeeper/genokeeper#107, which was not merged: the
   branch `feature/fine-ancestry-percentages` is kept as a pointer, commits 9a4c706 to 44a0dc8.
 - **The rule, written before the first table under it was read.** The rule is commits 0509359
-  to 44a0dc8 (an earlier design, measured on another reference, had shown ranges holding the true
-  share in about 85% of cases, 0.849 and 0.858 on two splits of five; the rule was written after
-  that and before this reference's table under it was read). A label may carry a share when it has at
-  least 20 reference people and 3 held-out ones on the selection fold, recovers at least 0.8 of
-  its own share there, and its own simulated cases (at least 30, donors drawn balanced) hold
-  the true share in at least 0.85. One amendment came after the first table's figures and moved
+  to 44a0dc8. A label may carry a share when it has at least 20 reference people and 3
+  held-out ones on the selection fold, recovers at least 0.8 of its own share there, and its
+  own simulated cases (at least 30, donors drawn balanced) hold the true share in at least 0.85. One amendment came after the first table's figures and moved
   no threshold: a person whose marked labels sum to under 5% gets no statement.
 - **A stricter variant, proposed after the first table.** That table showed two labels resting
   on 5 and 6 distinct donors, and a floor of 20 distinct donors per label was then considered.
