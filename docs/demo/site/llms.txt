@@ -1,9 +1,11 @@
 # Genokeeper
 
 > Genokeeper analyses your own whole-genome sequencing (WGS) data on your own Mac: it aligns the
-> raw FASTQ reads of a 30x run to GRCh38, calls the variants with DeepVariant and grades each
-> genotype call with the error rate of its kind of call, measured on Genome in a Bottle's HG002,
-> HG003 and HG004; a kind it could not measure is withheld, not graded.
+> raw FASTQ reads of a 30x run to GRCh38, calls the variants with DeepVariant and grades a
+> small variant's genotype with the error rate of its kind of call, measured on Genome in a
+> Bottle's HG002, HG003 and HG004. A DeepVariant call with no measured rate, such as one outside
+> those samples' truth regions, is marked "outside calibrated regions" and graded on DeepVariant's
+> own quality score.
 > Research and educational use only; not a medical device.
 
 This site is Genokeeper's output for HG002, a public reference genome. The documentation is in
@@ -16,6 +18,12 @@ the repository, as Markdown.
 - [Reference](https://raw.githubusercontent.com/genokeeper/genokeeper/main/docs/reference.md): each tool, each calibration measurement, how a run and a refresh behave
 - [Built on](https://raw.githubusercontent.com/genokeeper/genokeeper/main/docs/built-on.md): the tools, truth sets and knowledge sources, with their papers
 - [CHANGELOG](https://raw.githubusercontent.com/genokeeper/genokeeper/main/CHANGELOG.md): each release
+
+## Guides
+
+- [What can I do with my tellmeGen FASTQ files?](https://genokeeper.github.io/genokeeper/tellmegen-fastq.html): what a typical delivery holds, how to tell its reference build, and how to analyse the reads
+- [How do I analyse a DNBSEQ-T7 genome on a Mac?](https://genokeeper.github.io/genokeeper/dnbseq-t7-mac.html): the read-name check, the bwa and DeepVariant commands with Google's T7 model, measured accuracy
+- [Can I run DeepVariant on a Mac with Apple silicon?](https://genokeeper.github.io/genokeeper/deepvariant-apple-silicon.html): Docker and Rosetta settings, the command, how many shards, native builds
 
 ## The HG002 demo
 

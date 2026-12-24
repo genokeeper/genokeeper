@@ -14,14 +14,26 @@
 Genokeeper analyses your own whole-genome sequencing (WGS) data on your own Mac. It takes the
 raw FASTQ reads of a 30x WGS run, aligns them to GRCh38 and calls the variants with DeepVariant,
 then reports ClinVar findings, carrier status, drug response (pharmacogenomics), polygenic
-scores, haplogroups, repeat expansions and copy-number changes. It grades each genotype call
-with the error rate of its kind of call, measured on public reference samples
-([Genome in a Bottle](https://doi.org/10.1038/sdata.2016.25)'s HG002, HG003 and HG004); a kind
-it could not measure is withheld, not graded. When
+scores, haplogroups, repeat expansions and copy-number changes. It grades a small
+variant's genotype with the error rate of its kind of call, measured on public reference samples
+([Genome in a Bottle](https://doi.org/10.1038/sdata.2016.25)'s HG002, HG003 and HG004). A
+DeepVariant call with no measured rate, such as one outside those samples' truth regions, is
+marked "outside calibrated regions" and graded on DeepVariant's own quality score. When
 you run `genokeeper refresh`, it fetches the newest releases of ClinVar, ClinGen, GenCC, CPIC,
 ClinPGx and the GWAS Catalog and grades your calls on them again. An optional daily check tells you
 when a newer release is out. It never runs the refresh for you.
 <!-- release-notes:end -->
+
+**Will it work for you today?**
+- **Your files:** the reads of an original DNBSEQ-T7 run of about 30x, as a FASTQ pair. One BAM or
+  CRAM of the whole run is taken too (a CRAM with its reference FASTA), but no whole genome has been
+  run that way yet. Not Illumina reads, not a VCF, not a 23andMe-style file.
+- **Your machine:** a Mac with Apple silicon and 48 GB of memory, 1 TB of free disk, about 1.5 TB of
+  downloads and several days.
+- **No match?** [How Genokeeper compares](#how-genokeeper-compares) names tools that take other
+  files or ask for less memory.
+- **No genome?** [Open the HG002 dashboard](https://genokeeper.github.io/genokeeper/dashboard.html):
+  the results of a public reference genome, in your browser, with nothing to install.
 
 **Status:** alpha (0.3.x), one maintainer, tested only on Apple-silicon Macs; until 1.0 a minor
 version may change commands and outputs ([CHANGELOG](CHANGELOG.md)). **Use:** the code is
@@ -29,9 +41,9 @@ AGPL-3.0-or-later, but six components the bootstrap fetches are non-commercial o
 pipeline as a whole is for non-commercial use ([Licence](#licence)).
 
 **As far as we know, a first.** In a search for prior art on 2026-11-14 we found no other
-open-source personal-genome tool that shows, on each genotype call, the chance it is wrong as
-measured on Genome in a Bottle samples in its own calibration runs, next to an evidence level
-that quotes the curator. Nor one that combines this with calling the raw reads on your own
+open-source personal-genome tool that shows, on each measured genotype call, the chance it is
+wrong as measured on Genome in a Bottle samples in its own calibration runs, next to an evidence
+level that quotes the curator. Nor one that combines this with calling the raw reads on your own
 machine, grading the same calls again on new releases with a diff per result, plain-language
 explanations labelled with the model and the sources they were written from, a command an AI
 agent can query, and a public demo built from a reference sample's own reads.
@@ -595,11 +607,22 @@ accuracy, and no group listed there endorses its output.
 - **Report sites you upload a raw-data file to.** They read a file you send to their servers.
   Genokeeper starts from the FASTQ, and its pipeline uploads none of your data
   ([Privacy and network](#privacy-and-network)).
+- **Personal tools that start from reads**, such as [OwnGenome](https://github.com/GeiserX/OwnGenome).
+  What follows about it is from its own documentation, read on 2026-12-24. It takes FASTQ, BAM or
+  VCF from any vendor, long reads too, and runs on Linux, Windows (WSL2) and Macs, where it says
+  emulation makes it 2 to 5 times slower on Apple silicon. It asks for 16 GB of memory at least and
+  recommends 32 GB; a 16 GB machine needs swap for the polygenic scores. It asks for about 700 GB of
+  free disk from FASTQ. It publishes its accuracy on HG002 for SNVs and indels, inside and outside
+  difficult regions too, and for structural variants as a whole. Genokeeper takes only a DNBSEQ-T7's reads and needs a larger
+  Mac. What it adds is an error rate on the single result: each genotype that a Genome in a Bottle
+  truth set reaches shows the chance it is wrong, measured on calls of the same kind. We found no
+  such rate per result in the OwnGenome pages we read. If your reads are Illumina's, or your machine
+  has less than 48 GB but meets those needs, OwnGenome fits and Genokeeper does not.
 - **Open-source tools that start from a VCF**, such as OpenCRAVAT or PharmCAT on its own. They
   annotate calls that some other pipeline made. Genokeeper makes the calls itself and measures
-  their error rate; PharmCAT is one of the tools it runs. If your reads are not from a DNBSEQ-T7,
-  or you only have a plain VCF or one from another caller or build, those tools fit better:
-  Genokeeper refuses other sequencers' reads, and of calls it reads only a GRCh38 gVCF from
+  the error rate of each kind; PharmCAT is one of the tools it runs. If your reads are not from a
+  DNBSEQ-T7, or you only have a plain VCF or one from another caller or build, those tools fit
+  better: Genokeeper refuses other sequencers' reads, and of calls it reads only a GRCh38 gVCF from
   DeepVariant, without an error rate.
 - **General pipelines**, such as nf-core/sarek. They take many sequencers and run on clusters
   and clouds. Genokeeper is one fixed pipeline for one person's genome on one Mac, with the
@@ -614,8 +637,12 @@ confirmed in a clinical laboratory.
 
 ### How accurate are the results?
 
-Each genotype carries an error rate measured on GIAB's HG002, HG003 and HG004, by kind of call;
-a kind that could not be measured is withheld, not graded. Polygenic scores, GWAS associations
+A small variant's genotype carries the error rate of its kind of call, measured on GIAB's HG002,
+HG003 and HG004. A DeepVariant call with no measured rate, such as one outside those samples'
+truth regions, is still shown: its chance of error reads "not measured", it is marked "outside
+calibrated regions", and its grade rests on DeepVariant's own quality score. Repeat loci, copy
+numbers and gene types have calibration tables of their own; a locus or gene its table rules out
+is withheld, not graded. Polygenic scores, GWAS associations
 and VEP predictions carry none of their own. The demo's
 [calibration page](https://genokeeper.github.io/genokeeper/calibration.html) shows every table
 and the samples behind it. The demo is HG002, itself a calibration sample: its rows marked "same
@@ -631,9 +658,9 @@ connection.
 
 ### Can I try it without sequencing my genome?
 
-Yes. `uvx genokeeper demo` downloads the published HG002 demo and writes its dashboard on macOS
-or Linux, and the same results are online at
-[genokeeper.github.io/genokeeper](https://genokeeper.github.io/genokeeper/).
+Yes. The [HG002 dashboard](https://genokeeper.github.io/genokeeper/dashboard.html) opens in your
+browser. `uvx genokeeper demo` downloads the same results (about 680 MB) on macOS or Linux, into a
+folder you can ask questions about.
 
 ### What hardware, time and disk space does it need?
 
@@ -658,6 +685,11 @@ included, are refused with the reason, because the variant caller's model and ev
 sample are T7's. With calls and no reads, one person's GRCh38 gVCF from DeepVariant
 (`run --vcf`) gives a run whose genotypes carry no measured error rate and in which whatever
 needs reads is not assessed.
+
+Three guides go further:
+[what to do with tellmeGen FASTQ files](https://genokeeper.github.io/genokeeper/tellmegen-fastq.html),
+[analysing a DNBSEQ-T7 genome on a Mac](https://genokeeper.github.io/genokeeper/dnbseq-t7-mac.html) and
+[running DeepVariant on Apple silicon](https://genokeeper.github.io/genokeeper/deepvariant-apple-silicon.html).
 
 ### Can I analyse my 23andMe or other raw DNA file with it?
 

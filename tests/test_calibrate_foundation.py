@@ -177,3 +177,20 @@ def test_foundation_is_registered_after_3c_tables() -> None:
     ]
     assert tables.TABLES["hg002_cells"].needs == ("small_variants",)
     assert tables.TABLES["foundation"].needs == ()
+
+
+def test_vcfeval_gets_a_fixed_heap_and_at_most_eight_threads(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """rtg's launcher takes 90% of the machine's memory when told nothing, and vcfeval's
+    need grows with its threads: both are held to what was measured (BR-121)."""
+    ran: list[list[str]] = []
+    monkeypatch.setattr(measure, "gated", lambda label, args: args)
+    monkeypatch.setattr(measure, "run_tool", ran.append)
+    rtg = tmp_path / "rtg"
+    for threads in (14, 2):
+        measure._vcfeval(
+            rtg, rtg, rtg, rtg, rtg, tmp_path, squash=False, threads=threads
+        )
+    assert [a[:3] for a in ran] == [[str(rtg), "RTG_MEM=8g", "vcfeval"]] * 2
+    assert [a[a.index("-T") + 1] for a in ran] == ["8", "2"]

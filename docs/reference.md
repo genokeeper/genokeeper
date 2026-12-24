@@ -96,7 +96,9 @@ an rtg SDF of the GRCh38 FASTA, under `calibration/` and beside the reference.
 (27.6 GB, unpacked), REVEL v1.3 (sorted on GRCh38 and indexed for VEP's plugin),
 AlphaMissense, SpliceVault's GRCh38 data, gnomAD v4.1's base-level pext (as an indexed BED
 with each gene's largest value) and UCSC's NMD Escape track for MANE (as BED, by
-bigBedToBed in its pinned image); without the flag it says they are missing. ClinGen's
+bigBedToBed in its pinned image); without the flag it says they are missing. While it runs the
+step needs the archive and the unpacked cache side by side, about twice the cache's size; the
+archive is deleted as soon as the cache is unpacked. ClinGen's
 dosage sensitivity list comes with every bootstrap, and SpliceAI's image is built from
 `docker/` with its TensorFlow, models and dependencies pinned.
 `--with-publications` also fetches the two publication sources (about 2.2 GB, no grading
@@ -257,7 +259,7 @@ command, of "tables current" counts and of the refresh plan, and only `--only an
 asks for it (and refuses, naming that command). The `small_variants` table downsamples HG003's FASTQ by bases to your run's (the total
 a `genokeeper run` recorded in its QC; it refuses before one has) into
 `calibration/hg003/downsampled/`, runs it through the run's
-own align, QC gate, sex (refusing unless male) and call steps, scores its gVCF against GIAB's truth with rtg, and writes the
+own align, QC gate, sex (refusing unless male) and call steps, scores its gVCF against GIAB's truth with rtg (given an 8 GiB Java heap and at most 8 threads: rtg alone would take 90% of the machine's memory, and be killed where the job is allowed less), and writes the
 calibration table (`calibration/small_variants/`): genotype error per GQ bin, row type, SNV or indel
 and easy or difficult region, with the versions of the pipeline it measured (bwa, samtools,
 the DeepVariant image, the checkpoint's and reference's md5, the DeepVariant flags).
