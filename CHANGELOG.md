@@ -123,6 +123,11 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   run: the scores themselves on Linux.
 - The bootstrap installs seqtk on a Mac too, and `--check` lists it when it is missing: a run from a
   BAM or CRAM needs it, and so do the calibration steps that cut a reference sample down.
+- The HG002 demo says whose terms its data is under: a line on every page and in the dashboard, a
+  list of each source with its licence and credit on the sources page and in `NOTICE`, and a
+  paragraph in the folder `genokeeper demo` writes. The reference no longer says of data the public
+  demo carries that it is never redistributed, and names ClinPGx's licence as its download states
+  it (CC BY-SA 4.0).
 
 ## [0.3.1] — 2026-12-17
 

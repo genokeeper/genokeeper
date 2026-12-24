@@ -482,18 +482,20 @@ StellarPGx, the third CYP2D6 caller, is MIT-licensed (github.com/SBIMB/StellarPG
 commit `1952a4494f` in its upstream image `twesigomwedavid/stellarpgx-dev`, pinned by digest);
 it is run here for you, never redistributed.
 ClinPGx's (PharmGKB's) annotations download (`summaryAnnotations.zip`, the one ClinPGx
-serves now) is licensed CC BY-NC-SA 4.0: personal use, as here, is within it, and it asks for
-attribution to ClinPGx. The frozen `clinicalAnnotations.zip` an earlier bootstrap fetched
-(CC BY-SA 4.0) is still read. The downloads stay in the lab and the store, never
-redistributed. One table derived from that frozen release is in the repository,
-`src/genokeeper/resources/hla/alleles.tsv`, under CC BY-SA 4.0 (NOTICE).
+serves now) is licensed CC BY-SA 4.0, as the `LICENSE.txt` in the file of 2026-12-05 says; it
+asks for attribution to ClinPGx and forbids selling the data. The frozen
+`clinicalAnnotations.zip` an earlier bootstrap fetched (CC BY-SA 4.0 too) is still read. The
+downloads stay in the lab, and the annotations a run matches in its store
+([the demo](#third-party-data-in-the-demo) is the exception). One table derived from that
+frozen release is in the repository, `src/genokeeper/resources/hla/alleles.tsv`, under CC BY-SA
+4.0 (NOTICE).
 
 **Polygenic score terms.** pgsc_calc is Apache-2.0. Each scoring file comes under the PGS
 Catalog's terms its score records (`src/genokeeper/resources/pgs/scores.toml`, `licence`: cite
 the score's publication and follow its authors' restrictions under EBI's terms of use; the
 chosen ones add none). The HGDP+1kGP panel is the PGS Catalog's build of gnomAD v3.1's HGDP
-and 1000 Genomes callset, whose primary data gnomAD releases under CC0 1.0. All stay in the
-lab, never redistributed.
+and 1000 Genomes callset, whose primary data gnomAD releases under CC0 1.0. The scoring files
+and the panel stay in the lab, never redistributed; the demo carries HG002's results.
 
 **Haplogroup terms.** Haplogrep3 is MIT-licensed, and so is genepi's packaging of PhyloTree
 Build 17 (van Oven, 2016) it classifies on.
@@ -502,7 +504,8 @@ Build 17 (van Oven, 2016) it classifies on.
 AlphaMissense's predictions are CC BY-NC-SA 4.0 (the copyright line in its file): both are
 non-commercial only, and personal use on your own genome is within that.
 REVEL's scores are free for non-commercial use; VEP is Apache-2.0. The score files stay in
-the lab, never redistributed, and a predicted finding is not a diagnosis.
+the lab, never redistributed; the demo shows the single scores behind HG002's predicted
+findings. A predicted finding is not a diagnosis.
 
 **Stage 3a terms.** ExpansionHunter 5.0.0 (Apache-2.0 at tag v5.0.0), SMNCopyNumberCaller
 1.1.2 (Apache-2.0) and Parascopy 1.19.0 (MIT) are permissive. REViewer 0.2.7 is GPL-3 at its
@@ -555,14 +558,21 @@ MIT: both are run here for you, never redistributed. hmmix's helper files and th
 archaic genomes are CC BY 4.0 (Zenodo records 11212339 and 13368126). MITOMAP's Confirmed
 list (`src/genokeeper/resources/mito/`, read 2026-10-30) is CC BY 3.0: cite MITOMAP as its
 CitingMitomap page asks. GenCC's submissions are CC0. ClinPGx's level 3 annotations come
-from the same download as the levels above, CC BY-NC-SA 4.0: personal use only, never
-redistributed. An HLA allele, the coeliac screen, a MITOMAP variant and HHV-6 are screening
-results that need confirmation; the ancestry, blood group, HHV-6 band and trait statements
-are information, never a diagnosis.
+from the same download as the levels above, under the same terms. An HLA allele, the coeliac
+screen, a MITOMAP variant and HHV-6 are screening results that need confirmation; the ancestry,
+blood group, HHV-6 band and trait statements are information, never a diagnosis.
 
 **GWAS Catalog terms.** The NHGRI-EBI GWAS Catalog's associations are available under the
-general Terms of Use for EMBL-EBI Services (its licensing page, read 2026-10-21); they stay
-in the lab and the store, never redistributed.
+general Terms of Use for EMBL-EBI Services (its licensing page, read 2026-10-21). They stay
+in the lab, and those a run matches in its store; the demo carries HG002's.
+
+<a id="third-party-data-in-the-demo"></a>**Third-party data in the demo.** What a
+run takes from these sources about your own genome is written to your store, and nothing publishes
+it. The one store that is public is HG002's: the demo's pages and its release carry the matched
+associations, annotations and single scores above, under each source's own terms and not under
+Genokeeper's licence. SpliceAI's, REVEL's and AlphaMissense's are non-commercial only. [NOTICE](../NOTICE) and the demo's
+[sources page](https://genokeeper.github.io/genokeeper/sources.html#terms) list each source, its
+terms and its credit.
 
 **MedlinePlus Genetics terms.** The National Library of Medicine's plain-language gene and
 condition summaries are its own text, in the public domain (`evidence/medlineplus.py`); NLM

@@ -1,6 +1,8 @@
 """The demo's frame, in one place: every page, and the demo folder's `CLAUDE.md`, render it
-from here. `FRAME_SUMMARY` is the line always shown, `FRAME` and `CALIBRATION_NOTE` the two
-paragraphs under it.
+from here. `FRAME_SUMMARY` and `TERMS_SUMMARY` are the line always shown; `FRAME`,
+`CALIBRATION_NOTE` and `TERMS` the paragraphs under it. `BANNER` is all of it, for the
+dashboard. `TERMS` points at the sources page's list of the data the demo carries under its
+sources' own terms; NOTICE holds the same list.
 
 `TABLE_SAMPLES` says, for each calibration table (`calibrate.tables.TABLES`), what it
 measures and on which libraries, so the calibration page can say which rates are in-sample
@@ -35,6 +37,16 @@ CALIBRATION_NOTE = (
     " can be checked against a truth set; a call outside them is marked as outside the"
     f" calibrated regions{POINTER} which table was measured on which samples."
 )
+
+TERMS_SUMMARY = "Some of the data shown is licensed for non-commercial use only."
+TERMS_PAGE = "https://genokeeper.github.io/genokeeper/sources.html#terms"
+TERMS = (
+    "The data shown keeps its sources' own terms; Genokeeper's licence covers its code, not"
+    " that data. The SpliceAI and REVEL scores and the AlphaMissense predictions are for"
+    " non-commercial use only. ClinPGx's annotations are under CC BY-SA 4.0. Every source,"
+    f" its terms and its credit: {TERMS_PAGE}."
+)
+BANNER = (f"{FRAME_SUMMARY} {TERMS_SUMMARY}", FRAME, CALIBRATION_NOTE, TERMS)
 
 
 @dataclass(frozen=True)

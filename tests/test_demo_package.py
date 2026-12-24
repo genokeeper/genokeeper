@@ -39,6 +39,8 @@ from genokeeper.demo.frame import (
     CALIBRATION_PAGE,
     FRAME,
     TABLE_SAMPLES,
+    TERMS,
+    TERMS_SUMMARY,
 )
 from genokeeper.demo.install import QUESTIONS
 from genokeeper.demo.package import Leak, package, scan_bytes, scan_paths
@@ -635,6 +637,26 @@ def test_sources_page_is_built_on(tmp_path: Path) -> None:
         " checkpoint the run did not record." in built
     )
     assert "ClinVar</a> 20261108." in built and "BWA-MEM</a>. Li" in built
+
+
+def test_every_page_says_whose_terms_the_data_is_under(tmp_path: Path) -> None:
+    """The line is on each page outside the folded part, the list on the sources page, and
+    NOTICE names the same sources with the same links."""
+    out = _package(tmp_path)
+    for name in SITE_FILES:
+        summary = re.search(
+            r'<details class="frame-note"><summary>(.*?)</summary>', _read(out, name)
+        )
+        assert summary is not None and TERMS_SUMMARY in summary[1], name
+    assert html.escape(TERMS) in _read(out, "dashboard.html")
+    for name in ("index.html", "calibration.html"):
+        assert 'href="sources.html#terms"' in _read(out, name), name
+    listed = _read(out, "sources.html").split('<h2 id="terms">')[1].split("</ul>")[0]
+    sources = re.findall(r'<li><a href="([^"]+)">([^<]+)</a>', listed)
+    assert {"SpliceAI 1.3.1 scores", "REVEL scores"} <= {name for _, name in sources}
+    notice = (Path(__file__).parents[1] / "NOTICE").read_text(encoding="utf-8")
+    flat = " ".join(notice.split())
+    assert [n for url, n in sources if f"{n} ({url})." not in flat] == []
 
 
 def test_landing_has_share_tags(tmp_path: Path) -> None:

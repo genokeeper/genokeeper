@@ -57,11 +57,13 @@ from genokeeper.demo import (
     demo_paths,
 )
 from genokeeper.demo.frame import (
+    BANNER,
     CALIBRATION_NOTE,
     FRAME,
-    FRAME_SUMMARY,
     POINTER,
     TABLE_SAMPLES,
+    TERMS,
+    TERMS_PAGE,
 )
 from genokeeper.demo.install import FOLDER, QUESTIONS
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE
@@ -327,12 +329,14 @@ def _fill(template: str, parts: Mapping[str, str]) -> str:
     one pass: a filled-in part is never searched for placeholders."""
     folder_ = files("genokeeper").joinpath("resources", "demo")
     css = folder_.joinpath("site.css").read_text(encoding="utf-8")
-    summary, frame = html.escape(FRAME_SUMMARY), html.escape(FRAME)
+    summary, frame = html.escape(BANNER[0]), html.escape(FRAME)
+    link = '<a href="sources.html#terms">the sources page</a>'
+    terms = html.escape(TERMS).replace(TERMS_PAGE, link)
     every = {
         "css": css,
         "csp": f"default-src 'none'; style-src 'sha256-{csp_sha256(css)}'",
         "frame": f'<div class="frame"><details class="frame-note"><summary>{summary}'
-        f"</summary><p>{frame}</p><p>{_note(template)}</p></details></div>",
+        f"</summary><p>{frame}</p><p>{_note(template)}</p><p>{terms}</p></details></div>",
         "header": header(),
         **parts,
     }
@@ -907,7 +911,7 @@ def package(
             scratch,
             out=work / "dashboard.html",
             lang="en",
-            banner=(FRAME_SUMMARY, FRAME, CALIBRATION_NOTE),
+            banner=BANNER,
             style=DEMO_STYLE,
         )
         # The site's header in the dashboard's banner slot, which escapes what it is given.

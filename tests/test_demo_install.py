@@ -19,7 +19,7 @@ from genokeeper import cli, refresh_log
 from genokeeper.config import DEMO_MARKER, skill_resource
 from genokeeper.demo import MANIFEST, REFRESH_LOG_FILE, STORE_FILE
 from genokeeper.demo import install as inst
-from genokeeper.demo.frame import FRAME, FRAME_SUMMARY
+from genokeeper.demo.frame import FRAME, FRAME_SUMMARY, TERMS
 from genokeeper.demo.install import QUESTIONS, DemoRefused, install
 from genokeeper.store.db import SCHEMA_VERSION
 
@@ -240,7 +240,8 @@ def test_install_prints_next_steps(
     cd = lines.index(f"  cd {shlex.quote(str(folder))} && claude")
     assert any(str(folder / "dashboard.html") in line for line in lines[:cd])
     claude = (folder / "CLAUDE.md").read_text(encoding="utf-8")
-    assert FRAME_SUMMARY in claude and all(q in claude for q in QUESTIONS)
+    assert FRAME_SUMMARY in claude and TERMS in claude
+    assert all(q in claude for q in QUESTIONS)
     size = (site / STORE_FILE).stat().st_size
     said = [line for line in err.splitlines() if line.startswith("genokeeper demo: ")]
     assert f"{size / 1e6:.1f} MB" in said[0]
