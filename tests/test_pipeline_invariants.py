@@ -5252,6 +5252,32 @@ def test_rule_out_stored_flagged(
     )
 
 
+def test_a_whatshap_failure_leaves_the_pairs_unphased(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WhatsHap failing on the candidate pairs is recorded, as on the drug genes' sites:
+    the run goes on, no pair is promoted, and the next run calls WhatsHap again."""
+
+    def fail(*_a: Any, **_kw: Any) -> None:
+        raise tools.ToolFailed(1, ["whatshap"], "", "no such contig")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(phasing, "run_container", fail)
+        run_id = _run_genome(genome)
+    with connect(genome.store) as con:
+        inputs = _inputs_json(con, run_id)
+        pair = [_row(con, run_id, c[0]) for c in (CGD_RECESSIVE, SECOND_RECESSIVE)]
+    phased = inputs["phased_pairs"]
+    assert "WhatsHap failed" in phased.pop("failed")
+    assert phased == {"in_trans": 0, "in_cis": 0, "unphased": 1}
+    assert "phases" not in inputs["steps"]
+    assert not any(IN_TRANS_REASON in (row["reason"] or "") for row in pair)
+    again = _run_genome(genome)
+    with connect(genome.store) as con:
+        phased = _inputs_json(con, again)["phased_pairs"]
+    assert phased == {"in_trans": 1, "in_cis": 0, "unphased": 0}
+
+
 def test_a_run_from_a_bam_stores_the_rows_of_its_fastq_run(
     genome: Genome, tmp_path: Path
 ) -> None:
