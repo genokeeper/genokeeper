@@ -11,12 +11,22 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   instead of a code name. `genokeeper explain` writes their explanations again (BR-145).
 - A release is refused in CI while the HG002 demo it pins has another store schema, which `genokeeper demo` would refuse
   after the release (BR-140).
+- A DeepVariant gVCF whose header does not declare the `NoCall` or `RefCall` filter is imported.
+  It was refused as a file that may be cut short or damaged, which it was not (BR-132).
+  A file with `chr1`-style contigs whose header also has no contig lines is still refused (BR-150).
 - `bootstrap.sh --with-vep` deletes the 27.6 GB cache archive as soon as the cache is unpacked from
-  it, not at the step's end. From its start the step needed about 69 GB at its peak (the archive,
-  the unpacked cache and about 13 GB for sorting REVEL) and now needs about 56 GB (the archive and
-  the cache; REVEL's 13 GB come after the archive has gone); the cache's size is an estimate. A step
+  it, not at the step's end. From its start the step needed about 71 GB at its peak (the archive,
+  its six other downloads, the unpacked cache and about 13 GB for sorting REVEL) and now needs about
+  58 GB (the same without REVEL's share; REVEL's 13 GB come after the archive has gone); the cache's size is an estimate. A step
   cut after the unpacking goes on from the cache and does not download the archive again; a cache
   whose `info.txt` no longer matches its record is unpacked anew, from a fresh download (BR-122).
+- `genokeeper calibrate` runs rtg vcfeval with an 8 GiB Java heap and at most 8 threads. Told
+  nothing, rtg's launcher sized the heap at 90% of the machine's memory, so where the job is
+  allowed less than the machine has (a cgroup, a container, a batch system) the grading was killed
+  right after DeepVariant's call; the call itself was kept. vcfeval's need grows with its threads:
+  at 8 threads the grading finished with a 6 GiB heap and with a 12 GiB one, and 8 GiB, chosen above
+  the smaller, has not itself been run. On a machine with more than 8 cores the grading may take
+  longer than before (BR-121).
 - The closest-groups statement no longer adds its generic "too few samples to name" note where
   it has its own sentence about such a group (one is as close or closer) or where it lists no
   group at all (no reference group is close); the dashboard's wording is "nearest groups that can

@@ -259,7 +259,7 @@ command, of "tables current" counts and of the refresh plan, and only `--only an
 asks for it (and refuses, naming that command). The `small_variants` table downsamples HG003's FASTQ by bases to your run's (the total
 a `genokeeper run` recorded in its QC; it refuses before one has) into
 `calibration/hg003/downsampled/`, runs it through the run's
-own align, QC gate, sex (refusing unless male) and call steps, scores its gVCF against GIAB's truth with rtg, and writes the
+own align, QC gate, sex (refusing unless male) and call steps, scores its gVCF against GIAB's truth with rtg (given an 8 GiB Java heap and at most 8 threads: rtg alone would take 90% of the machine's memory, and be killed where the job is allowed less), and writes the
 calibration table (`calibration/small_variants/`): genotype error per GQ bin, row type, SNV or indel
 and easy or difficult region, with the versions of the pipeline it measured (bwa, samtools,
 the DeepVariant image, the checkpoint's and reference's md5, the DeepVariant flags).
