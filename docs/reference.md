@@ -767,6 +767,63 @@ by group, and the repeat spread comes from ten repeats of one person
 the 11th and the 45th percentile of the held-out array individuals', so the factor transfers
 for benchmark-quality genotypes; whether it does for every sequencing run is not measured.
 
+### Percentages over merged reference groups: measured, not shown
+
+No statement shows a percentage over the fine reference's groups: `ancestry:closest` lists the
+nearest groups and nothing more, and the coarse `ancestry:admixture` is unchanged. A second
+statement, shares of a few merged groups as ranges, was built and measured on the same
+reference and not shipped. What was built, and why it stopped, is kept here so nobody rebuilds
+it blind.
+
+- **Built.** Reference groups merged in two steps (the ranking's confusions, then each label's
+  recovery of its own share on one held-out fold), a supervised fastmixture projection of the
+  person on the merged groups' allele frequencies, a range per label from 100 repeats on random
+  halves of the 1 Mb blocks, and a table of simulated mixtures of held-out people (four
+  mixture kinds, donors from a fold that chose no label) that said whether the ranges held the
+  true share. The code is on the closed pull request genokeeper/genokeeper#107, branch
+  `feature/fine-ancestry-percentages`, commits 9a4c706 to 44a0dc8; the rule below is 0509359 to
+  44a0dc8.
+- **The rule, fixed before the table was read.** A label may carry a share when it has at
+  least 20 reference people and 3 held-out ones on the selection fold, recovers at least 0.8 of
+  its own share there, and its own simulated cases (at least 30, donors drawn balanced) hold
+  the true share in at least 0.85. One amendment came after the first table's figures and moved
+  no threshold: a person whose marked labels sum to under 5% gets no statement. A second
+  variant added a floor of 20 distinct donors per label.
+- **Four fold splits, same code, same rule** (the seed moves the folds and the mixture draw
+  together; the evidence is the committed code plus a one-line edit that reads
+  `SEED = int(os.environ.get("GENOKEEPER_ANCESTRY_FINE_SEED", 20261223))` in
+  `calibrate/ancestry_fine.py`, not committed):
+
+  | seed | labels | pooled cases held by the range | labels marked by the rule | with the donor floor |
+  |---|---|---|---|---|
+  | 20261223 | 7 | 178 of 211 | 6 | 3 |
+  | 20261224 | 7 | 167 of 211 | 3 | 1 |
+  | 20261225 | 6 | 144 of 180 | 3 | 1 |
+  | 20261226 | 6 | 132 of 180 | 2 | 1 |
+
+  The pooled bar was 0.85 and no split met it. Labels are the same when they share at least 80%
+  of their groups in both directions. Africa (Biaka, YRI, Yoruba) and Faza_Bajun recur in all
+  four splits, on 15 or 16 and on 4 or 5 distinct donors, so the floor removes both; the
+  Near-East/Caucasus/South-Asia label (16 or 17 groups) recurs in 3 of 4 and is marked in 2 of
+  those 3, East Asia (6 groups) in 3 of 4 and marked in 2 of 3, the European label in 3 of 4 and
+  marked in 1 of 3, the Siberian label in 3 of 4 and marked in none (its ranges held the true
+  share in 8, 8 and 17 of 30 cases). The fourth split merged most of Eurasia, the Ashkenazi
+  group included, into one label of 32 groups.
+- **The Ashkenazi group** (7 reference people) was named in 7 of 7 leave-one-out trials in every
+  split and was never a label of its own: it sat inside the European label of 12 or 13 groups
+  three times and inside the 32-group label once. The first table drew no donor from it, so no
+  label's range was ever tested on such people.
+- **Why it stopped.** The label set and which labels may carry a share change with the fold
+  split, and the ranges did not hold the true share where it mattered: a percentage that appears
+  or vanishes with the split is not a property of the person.
+- **What a retry needs.** This is a reading, not a measurement. The range is the spread of
+  repeats of one person's own blocks against a fixed reference, so it measures sampling noise;
+  the misses look like bias from overlapping labels (a label was kept when it recovered 0.8 of
+  its own share, so up to a fifth may be lost to a neighbour), which more donors and more
+  repeats do not shrink. A retry would calibrate each label's width on the errors of simulated
+  mixtures held out from choosing the labels; most ranges would then be wider than 30 points
+  and read "present, amount uncertain". That is a research round, not a patch.
+
 ## Asking about the genome
 
 Open Claude Code in this repository and ask in plain words ("am I a carrier of anything?",
