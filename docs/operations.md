@@ -41,7 +41,7 @@ May be deleted once `genokeeper calibrate` says every table is current:
 - Docker's build cache: `docker builder prune`. Keep the images: a run never pulls one.
 
 On a Mac, space that a run's temporary files took may come back only when Docker Desktop is restarted
-([BR-120](bugs/BR-120.md)).
+([BR-120](bugs/BR-120.md)). A restart stops every container, so do it when none is at work.
 
 Keep:
 - `reports/work/`, above all your alignment. `refresh` and every later `run` reuse it; without
@@ -80,10 +80,12 @@ Docker Desktop, Settings, Resources. DeepVariant sizes its work to Docker's memo
 only makes it slower.
 
 On a Mac, Docker's virtual machine can keep all the memory you give it, also when nothing runs in it.
-On one Mac with 48 GB, Docker set to 32 GB held 32 GB after a run had ended, and the Mac had 13 GB in
-swap files; set to 16 GB it held 15.5 GB. The virtual machine can also hold the disk space of files a
-run has deleted ([BR-120](bugs/BR-120.md)). Restarting Docker Desktop gives both back. It stops every
-container, so do it when none is at work.
+On one Mac with 48 GB, after a run had ended, Docker held 32 GB when set to 32 GB, and the Mac had
+13 GB in swap files; set to 16 GB, it held 15 GB. That does not compare the two settings: the Mac had
+more free memory when the second run began, and another container had run beside it. The virtual
+machine can also hold the disk space of files a run has deleted ([BR-120](bugs/BR-120.md)). Restarting
+Docker Desktop gives both back; there the 15 GB went down to 2.7. It stops every container, so do it
+when none is at work.
 
 **"Docker damages files its containers append to"** (Mac only). Before its first container that
 writes, a run appends to test files in a shared folder and reads them back; the bytes differed.
