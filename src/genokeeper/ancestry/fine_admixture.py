@@ -96,13 +96,13 @@ def merge_groups(
     accuracy joins the merged group whose centre (the size-weighted mean of its groups'
     centres) is nearest. A label is its members' names, sorted, joined with ` + `; a group
     that never merges keeps its own name."""
-    members: dict[str, list[str]] = {g: [g] for g in {p[0] for p in pairs}}
+    members: dict[str, list[str]] = {g: [g] for g in sorted({p[0] for p in pairs})}
     while len(members) > 1:
         label_of = {g: k for k, ms in members.items() for g in ms}
         acc = accuracy_by_label(pairs, label_of)
         worst = min(
             (k for k in members if acc[k][1]),
-            key=lambda k: acc[k][0] / acc[k][1],
+            key=lambda k: (acc[k][0] / acc[k][1], k),
         )
         if acc[worst][0] / acc[worst][1] >= ACCURACY_MIN:
             break
@@ -118,7 +118,7 @@ def merge_groups(
         here = center(worst)
         nearest = min(
             (k for k in members if k != worst),
-            key=lambda k: math.dist(here, center(k)),
+            key=lambda k: (math.dist(here, center(k)), k),
         )
         members[nearest] += members.pop(worst)
     return {g: " + ".join(sorted(ms)) for ms in members.values() for g in ms}

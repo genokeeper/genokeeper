@@ -2,6 +2,7 @@
 statement's reasons for withholding."""
 
 import json
+import os
 import random
 from pathlib import Path
 from typing import Any
@@ -369,3 +370,27 @@ def test_draw_plan_cap_leaves_a_label_short_when_there_are_too_many() -> None:
     assert max(per_kind.values()) <= af.MAX_PER_KIND
     cases = collections.Counter(lab for _, parts in plan for lab in parts)
     assert min(cases.get(lab, 0) for lab in labels) < af.MIN_CASES
+
+
+def test_merge_does_not_depend_on_the_hash_seed() -> None:
+    import subprocess
+    import sys
+
+    code = (
+        "from genokeeper.ancestry import fine_admixture as fa\n"
+        "pairs = [('P','P')]*17 + [('P','Q')]*3 + [('Q','Q')]*17 + [('Q','P')]*3 + [('R','R')]*20\n"
+        "print(sorted(set(fa.merge_groups(pairs, {'P':[0.0],'Q':[1.0],'R':[1.5]},"
+        " {'P':20,'Q':20,'R':20}).values())))\n"
+    )
+
+    def run(seed: str) -> str:
+        return subprocess.run(
+            [sys.executable, "-c", code],
+            env={**os.environ, "PYTHONHASHSEED": seed},
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+
+    outputs = {run(seed) for seed in ("0", "1", "2", "3", "4", "5")}
+    assert len(outputs) == 1
