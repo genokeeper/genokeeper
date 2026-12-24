@@ -239,7 +239,7 @@ def memory_limit(own: Path = Path("/proc/self/cgroup"), root: Path = _CGROUP) ->
                 unit = root / line.removeprefix("0::").strip("/")
                 for folder in (unit, *unit.parents):
                     limit = folder / "memory.max"
-                    if folder.is_relative_to(root) and limit.is_file():
+                    if limit.is_file():
                         value = limit.read_text().strip()
                         limits += [int(value)] if value.isdigit() else []
     return min(limits)
@@ -258,6 +258,21 @@ def sort_memory(memory: int, threads: int) -> int:
     return min(SORT_THREAD, (memory - beside) // threads) // 2**20
 
 
+def _way_out(memory: int, threads: int) -> str:
+    """What to do after a kill. Fewer threads are named only from the count that asks for
+    2 GiB less: below samtools' own 768 MiB the sort takes over what a thread gives up."""
+
+    def asked(n: int) -> int:
+        return n * (sort_memory(memory, n) * 2**20 + BWA_THREAD)
+
+    out = "Free memory or raise its limit, then run it again"
+    for n in range(threads - 1, 0, -1):
+        if (less := asked(threads) - asked(n)) >= 2 * 2**30:
+            less_gib = f"{less / 2**30:.1f} GiB"
+            return f"{out}; --threads {n} needs about {less_gib} less and takes longer"
+    return out
+
+
 def align(
     fastq1: Path, fastq2: Path, fasta: Path, out: Path, *, sample: str, threads: int
 ) -> Path:
@@ -273,7 +288,7 @@ def align(
     written under temp names and renamed only when every stage succeeded, so a failed or
     killed run leaves no `out`."""
     require("bwa", "samtools")
-    memory = memory_limit()
+    memory, threads = memory_limit(), max(threads, 1)
     share = sort_memory(memory, threads)
     print(
         f"genokeeper: aligning with {threads} thread{'s' if threads > 1 else ''}; samtools"
@@ -325,8 +340,8 @@ def align(
             stage = stages[codes.index(128 + signal.SIGKILL)]
             raise AlignmentStopped(
                 f"the alignment was stopped: {' '.join(stage[:2])} was killed, most often"
-                f" because the memory ran out ({memory / 2**30:.1f} GiB to use, {threads}"
-                " threads); run it again with fewer --threads"
+                f" because the memory ran out ({memory / 2**30:.1f} GiB to use, threads:"
+                f" {threads}). {_way_out(memory, threads)}"
             )
         for i, code in enumerate(codes):
             if code:
