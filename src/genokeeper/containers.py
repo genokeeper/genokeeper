@@ -340,7 +340,7 @@ AMD64_IMAGES: dict[str, str] = {
     "insurveyor": "genomelab/insurveyor:1.1.3-"
     "4f41a8927011db984a5ba154491896128dbca4589b64375fe4324d9c576c1f8a",
     "scramble": "genomelab/scramble:1.0.2-"
-    "e03745f116d5860bf6fa1b1c025358d532a1b977393b8e3185709d9e7ae43864",
+    "bf106272d4e9e8b2659524cce2ed422f80c3df9b43e2e3d775bf66a3e1bc906b",
     "gauchian": "genomelab/gauchian:1.0.2-"
     "af95e47b0114400563f8091ed6b97eb3004cdc6e71cc461015d7474d0b29fe72",
     "kilda": "genomelab/kilda:1.2.3-"

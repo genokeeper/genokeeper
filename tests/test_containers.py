@@ -828,6 +828,32 @@ def test_docker_amd64_holds_build_inputs_alone() -> None:
             assert "aarch64-conda" not in (AMD64_DIR / file).read_text()
 
 
+def test_the_amd64_scramble_install_step_fails_without_its_data_package() -> None:
+    """`bioconductor-genomeinfodbdata` downloads its data while it is installed, and
+    `micromamba create` ends 0 when that download did not arrive (BR-087). So the step
+    that installs tests for the R package itself, after one more call of the package's own
+    installer, and names the download when it fails: a failed step is not cached. This
+    holds that the line is there; what it does, only a build shows."""
+    text = (AMD64_DIR / "scramble.Dockerfile").read_text().replace("\\\n", " ")
+    steps = [x for x in text.splitlines() if x.startswith("RUN ")]
+    (install,) = [x for x in steps if "micromamba create" in x]
+    library = "/opt/conda/envs/scramble/lib/R/library/GenomeInfoDbData"
+    after = install.partition("micromamba create")[2]
+    assert after.count(f"test -d {library}") == 2
+    assert after.count("installBiocDataPackage.sh genomeinfodbdata-1.2.13") == 1
+    retry, _, message = after.rpartition(f"test -d {library}")
+    assert "installBiocDataPackage.sh" in retry and "exit 1" in message
+    for words in (
+        "GenomeInfoDbData_1.2.13.tar.gz",
+        "https://bioconductor.org/packages/3.20/data/annotation/src/contrib/",
+        "did not arrive",
+        "nothing is cached",
+    ):
+        assert words in message
+    lock = (AMD64_DIR / "scramble.lock").read_text()
+    assert "/bioconductor-genomeinfodbdata-1.2.13-" in lock
+
+
 def test_the_amd64_build_reads_its_own_lists() -> None:
     """A shared Dockerfile is built with docker/amd64/ as its context, where `COPY
     delly.lock` finds the x86_64 lock."""
