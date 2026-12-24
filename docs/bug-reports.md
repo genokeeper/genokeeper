@@ -59,7 +59,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-104](bugs/BR-104.md) | low | ci | A pull request retargeted to main starts no ci, so a required check stays pending | 2026-12-23 |
 | [BR-110](bugs/BR-110.md) | medium | cnv | Parascopy leaves out a region that failed and exits 0, so a failure reads as no call and is cached | 2026-12-24 |
 | [BR-111](bugs/BR-111.md) | medium | refresh | A calibration table built again under the same versions is not seen by refresh, which keeps the old grading | 2026-12-24 |
-| [BR-112](bugs/BR-112.md) | low | containers | On Docker Desktop a step's folder deleted and made again cannot be mounted, and the message says to run the bootstrap | 2026-12-24 |
+| [BR-112](bugs/BR-112.md) | low | containers | On Docker Desktop nothing can be mounted from under a folder deleted and made again, and the message says to run the bootstrap | 2026-12-24 |
 
 ## Partially fixed (4)
 
