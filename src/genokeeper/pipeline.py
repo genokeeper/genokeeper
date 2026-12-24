@@ -3200,7 +3200,7 @@ def insertion_steps(
         read_scramble(run_scramble(cram, fasta, out, regions=regions, threads=threads))
 
     for kept in (work / "scramble").glob("*/meis.txt"):
-        if not kept.read_text().strip():  # kept before `build_scramble` refused it
+        if kept.stat().st_size == 0:  # kept before `build_scramble` refused it
             kept.unlink()  # `_cached` builds a step without its file again
 
     common = [cram_key, fasta_sha]

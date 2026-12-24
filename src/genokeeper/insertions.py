@@ -190,9 +190,11 @@ def read_scramble(path: Path) -> list[Deletion]:
     its anchor comes from Scramble's MEI consensus file, which names only those three, so a
     table from another tool or version cannot pass unread."""
     lines = [line for line in path.read_text().splitlines() if line.strip()]
-    if not lines:  # R exits 0 when the table did not fit on a full disk
-        raise ValueError(f"{path.name}: Scramble's table is empty, with no header")
-    header = lines[0].split("\t")
+    header = lines[0].split("\t") if lines else []
+    if (
+        "Insertion" not in header
+    ):  # Scramble names its columns also when it found nothing
+        raise ValueError(f"{path.name}: no header of Scramble's table")
     column = {name: i for i, name in enumerate(header)}
     found: list[Deletion] = []
     for line in lines[1:]:

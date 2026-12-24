@@ -131,7 +131,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-109](bugs/BR-109.md) | Yleaf exits 0 when a step of its own fails, so a failure reads as no haplogroup or, from a file cut short, as a wrong one | PR 120 (7b27713) |
 | [BR-110](bugs/BR-110.md) | Parascopy leaves out a region that failed and exits 0, so a failure reads as no call and is cached | `fix/parascopy-lost-region` |
 | [BR-111](bugs/BR-111.md) | A calibration table built again under the same versions is not seen by refresh, which keeps the old grading | `fix/table-identity` |
-| [BR-115](bugs/BR-115.md) | An empty table from Scramble reads as no mobile element found, and R leaves one with exit 0 when the disk is full | `fix/scramble-empty-table` |
+| [BR-115](bugs/BR-115.md) | An empty table from Scramble reads as no mobile element found | `fix/scramble-empty-table` |
 
 ## Void identifiers (0)
 
