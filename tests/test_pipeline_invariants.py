@@ -3306,6 +3306,75 @@ def test_a_failed_research_run_leaves_the_chosen_run_intact(genome: Genome) -> N
     assert [p for p in (work / "pgsc").iterdir() if not p.name.startswith(".")]
 
 
+def test_a_scored_step_keeps_its_results_and_not_nextflows_work_folder(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Both score steps give back Nextflow's work folder once their results are in place,
+    what a link in it points to stays, and the next run reuses the results. One that cannot
+    be deleted is said in one line, fails nothing, and goes at the next run."""
+    real, panel = shutil.rmtree, genome.lab.paths.lab / "unpacked-panel"
+    panel.write_text("the lab's")
+
+    def refuse(path: Path, *args: Any, **kwargs: Any) -> None:
+        if Path(path).name == "work":
+            (Path(path) / "panel").symlink_to(panel)
+            raise PermissionError(13, "Permission denied", str(path))
+        real(path, *args, **kwargs)
+
+    monkeypatch.setattr(shutil, "rmtree", refuse)
+    first = _steps(genome, _run_genome(genome))
+    said = [x for x in capsys.readouterr().err.splitlines() if "Permission denied" in x]
+    kept = [Path(first[step]["path"]) for step in ("pgsc", "pgsc_research")]
+    assert len(said) == 2
+    for line, results in zip(said, kept, strict=True):
+        assert str(results.with_name("work")) in line
+        assert results.with_name("work").is_dir()
+    before = [sorted(p.parent.rglob("*")) for p in kept]
+    monkeypatch.setattr(shutil, "rmtree", real)
+    second = _steps(genome, _run_genome(genome))
+    assert genome.nextflow.runs == 2  # the first run's two: nothing was computed again
+    for step, results, had in zip(("pgsc", "pgsc_research"), kept, before, strict=True):
+        assert second[step] == {**first[step], "reused": True}
+        work = results.with_name("work")
+        left = [p for p in had if p != work and not p.is_relative_to(work)]
+        assert sorted(results.parent.rglob("*")) == left
+    assert panel.read_text() == "the lab's"
+    assert "work" not in capsys.readouterr().err
+
+
+def test_nextflows_work_folder_stays_while_the_results_cannot_be_used(
+    genome: Genome,
+) -> None:
+    """Its tasks' logs are what explains a table that cannot be read or lacks a score."""
+    work = genome.lab.paths.reports / "work"
+    genome.nextflow.damage_research = True
+    _run_genome(genome)
+    assert [p.name for p in work.glob("pgsc_research/*/work")] == ["work"]
+    assert not list(work.glob("pgsc/*/work"))
+    (kept,) = [p for p in (work / "pgsc").iterdir() if not p.name.startswith(".")]
+    shutil.rmtree(kept)
+    genome.nextflow.omit = {"PGS000018"}
+    with pytest.raises(pipeline.RunRefused, match="reported nothing of PGS000018"):
+        _run_genome(genome)
+    assert [p.name for p in work.glob("pgsc/*/work")] == ["work"]
+
+
+def test_nextflows_work_folder_stays_while_a_result_is_a_link(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A result that points into the folder about to go would be lost with it."""
+    results, table = tmp_path / "key" / "results", tmp_path / "key" / "work" / "t.gz"
+    for folder in (results, table.parent):
+        folder.mkdir(parents=True)
+    table.write_text("scores")
+    (results / "t.gz").symlink_to(table)
+    kept = pipeline._Step(key="key", path=results, reused=False)
+    pipeline._free_nextflow_work("pgsc", kept)
+    assert (results / "t.gz").read_text() == "scores"
+    (line,) = capsys.readouterr().err.splitlines()
+    assert "is a link" in line and str(table.parent) in line
+
+
 def test_docker_not_running_still_refuses_at_the_research_run(
     genome: Genome, monkeypatch: pytest.MonkeyPatch
 ) -> None:

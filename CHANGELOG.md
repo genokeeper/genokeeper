@@ -9,6 +9,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   2.8 GB frequency file whole and took more than 16 GiB, so the kernel ended it there; it now sorts the file in
   pieces (0.24 GB at its largest on a real file, the output the same bytes). A new attempt also removes what a
   killed one left in `roh/`, about 31 GB (BR-159).
+- `genokeeper run` deletes the temporary files of the two polygenic-score steps once it has read their results. They
+  stayed for good: about 48 of the 51.5 GB the two steps held on public HG002. The first run after upgrading gives
+  back those of the results it reuses, so about 48 GB may come back then. Nothing is computed again.
 - `genokeeper calibrate` builds again a calibration table no run can read, such as a damaged one. It called the table
   current and did nothing, though the run's message sent the user there. It says why first and keeps a copy of the old
   table beside the new one, as `<name>.unreadable-…` (BR-142).
