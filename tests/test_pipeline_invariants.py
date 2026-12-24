@@ -4032,6 +4032,16 @@ def test_calibrate_refuses_hg002_cells_without_pcrfree_calls(
     assert not cells_dir(lab).exists()
 
 
+def test_the_readers_accept_the_tables_a_run_grades_with(genome: Genome) -> None:
+    """`calibrate` builds again what these refuse, hours of work. (`ancestry_fine`'s own
+    reader is tested in tests/test_closest.py.)"""
+    lab = genome.lab.paths.lab
+    write_slice3f(genome.lab)
+    _write_hg002_cells(genome, genome.table, "chr1\t0\t100000\n")
+    for name in calibrate_build.READERS.keys() - {"ancestry_fine"}:
+        assert calibrate_build.READERS[name](tables.folder(lab, name))
+
+
 def test_calibration_versions_come_from_the_pipeline(genome: Genome) -> None:
     """Each of the seven versions is read from what the run runs: the tools on PATH, the
     image digest and DeepVariant flags in the code, and the checkpoint's and reference's
