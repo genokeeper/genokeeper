@@ -22,11 +22,11 @@ import shutil
 import signal
 import subprocess
 import sys
-import zlib
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from genokeeper.textfile import DAMAGED
 from genokeeper.tools import ToolFailed, as_argument, gated, require
 
 # The original DNBSEQ-T7 names its flowcells E...: the platform the T7 checkpoint wants.
@@ -68,10 +68,6 @@ class PlatformRefused(RuntimeError):
     """The FASTQ is not from the platform the T7 checkpoint was trained on."""
 
 
-# What a gzip stream cut short or corrupted raises while it is read.
-_DAMAGED = (EOFError, zlib.error, gzip.BadGzipFile)
-
-
 def _damaged(path: Path, error: BaseException) -> PlatformRefused:
     return PlatformRefused(
         f"{path}: a damaged or incomplete gzip file ({' '.join(str(error).split())});"
@@ -91,7 +87,7 @@ def _records(fastq: Path) -> Iterator[tuple[str, str]]:
                 f.readline()
                 f.readline()
                 yield name.rstrip("\n"), f.readline().rstrip("\n")
-    except _DAMAGED as e:
+    except DAMAGED as e:
         raise _damaged(fastq, e) from e
 
 
@@ -105,7 +101,7 @@ def head(path: Path) -> bytes:
     try:
         with gzip.open(path, "rb") as f:
             return f.read(64)
-    except _DAMAGED as e:
+    except DAMAGED as e:
         raise _damaged(path, e) from e
 
 

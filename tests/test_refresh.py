@@ -135,9 +135,7 @@ def inputs_of(lab: Path) -> dict[str, Any]:
             else {}
         ),
         "tables": {
-            name: recorded(tables.folder(lab, name) / tables.VERSIONS)
-            for name in tables.TABLES
-            if (tables.folder(lab, name) / tables.VERSIONS).is_file()
+            name: recorded(path) for name, path in tables.table_files(lab).items()
         },
         "steps": {},
     }
@@ -401,6 +399,28 @@ def test_a_new_calibration_table_decides_a_run(lab: Lab, table: str) -> None:
     latest = snapshots(lab.root)[-1]
     assert not refresh.run_needed(lab.lab, latest, IDENTITY)
     tables.write_table(lab.lab, table, lambda _: None, {"bwa": "0.7.19"})
+    assert refresh.run_needed(lab.lab, latest, IDENTITY)
+
+
+def test_a_table_built_again_under_its_versions_decides_a_run(lab: Lab) -> None:
+    """A table renamed away and built again has the same `versions.json`: the next refresh
+    runs when what it holds changed, and not for the report beside it."""
+
+    def build(cell: str, report: str) -> None:
+        def write(staging: Path) -> None:
+            (staging / "part").mkdir()  # HG002's cells keep a folder for each part
+            (staging / "part" / "cells.tsv").write_text(cell)
+            (staging / tables.REPORT).write_text(report)
+
+        tables.write_table(lab.lab, "stage3", write, {"yleaf": "4.1.6"})
+
+    build("withheld", "built on Monday")
+    lab.snapshot()
+    latest = snapshots(lab.root)[-1]
+    build("withheld", "built on Tuesday")
+    (tables.folder(lab.lab, "stage3") / ".DS_Store").write_text("Finder's")
+    assert not refresh.run_needed(lab.lab, latest, IDENTITY)
+    build("kept", "built on Tuesday")
     assert refresh.run_needed(lab.lab, latest, IDENTITY)
 
 

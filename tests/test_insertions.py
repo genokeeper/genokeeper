@@ -252,9 +252,49 @@ def test_read_scramble_header_only(tmp_path: Path) -> None:
     path = tmp_path / "meis.txt"
     path.write_text(SCRAMBLE.read_text().splitlines()[0] + "\n")
     assert read_scramble(path) == []
+    for text in ("", "\n", "a\tb\n"):  # Scramble names its columns in every table
+        path.write_text(text)
+        with pytest.raises(ValueError, match="not a whole table"):
+            read_scramble(path)
     other = SCRAMBLE.read_text().replace("\talu\t", "\tHERV\t", 1)
     path.write_text(other)
     with pytest.raises(ValueError, match="HERV"):
+        read_scramble(path)
+
+
+def test_a_damaged_scramble_table_is_refused(tmp_path: Path) -> None:
+    """HG002's table damaged at every byte: refused by name, or read with every row. The
+    bounds (BR-118): a cut right after a line end is a shorter whole table, and a byte lost
+    inside a field leaves the row's shape."""
+    path, whole = tmp_path / "meis.txt", SCRAMBLE.read_bytes()
+
+    def rows(damaged: bytes) -> int | None:
+        path.write_bytes(damaged)
+        try:
+            return len(read_scramble(path))
+        except ValueError as e:
+            assert "meis.txt" in str(e)
+            return None
+
+    at = range(len(whole))
+    cuts = {n: r for n in at if (r := rows(whole[:n])) is not None}
+    ends = [n + 1 for n in at if whole[n : n + 1] == b"\n"][:-1]
+    assert cuts == {n: rows for rows, n in enumerate(ends)}
+    assert {rows(whole[:n] + b"\xff" + whole[n + 1 :]) for n in at} == {None}
+    assert {rows(whole[:n] + whole[n + 1 :]) for n in at} == {None, 3}
+
+
+@pytest.mark.parametrize(
+    "at", ["+5", "\N{SUPERSCRIPT TWO}", "\N{ARABIC-INDIC DIGIT FIVE}"]
+)
+def test_a_scramble_position_that_is_no_number_is_named(
+    tmp_path: Path, at: str
+) -> None:
+    path = tmp_path / "meis.txt"
+    header, row, *_ = SCRAMBLE.read_text().splitlines()
+    rest = row.partition("\t")[2]
+    path.write_text(f"{header}\nchr1:{at}\t{rest}\n")
+    with pytest.raises(ValueError, match="meis.txt"):
         read_scramble(path)
 
 
@@ -366,6 +406,7 @@ def test_run_scramble_args(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     assert "cd /opt/scramble/cluster_analysis/bin" in steps
     (rscript,) = [s for s in steps if s.startswith("Rscript")]
     assert "--eval-meis" in rscript and "--eval-dels" not in rscript
+    assert "--no-vcf" in rscript  # its VCF step fails when there is no element (BR-117)
     assert "--ref /ref/g.fa" in rscript
     assert "--cluster-file /out/clusters.txt" in rscript
     assert "--out-name /out/scramble" in rscript
@@ -445,6 +486,8 @@ def _insurveyor_on_path(folder: Path, stage: str) -> str:
         # What a shell that outlives a killed command returns.
         ("exit 137", "reads_categorizer was killed (signal 9)"),
         ("exit 3", "reads_categorizer failed (exit 3)"),
+        ("exit 192", "reads_categorizer was killed (signal 64)"),
+        ("exit 193", "reads_categorizer failed (exit 193)"),
         ("exit 255", "reads_categorizer failed (exit 255)"),
         ("exit 0", None),
     ],
@@ -471,6 +514,27 @@ def test_insurveyor_stage_that_fails_fails_the_step(
         run_insurveyor(cram, fasta, out, threads=4)
     assert said in failed.value.stderr.splitlines()[-1]
     assert not later.exists()
+
+
+def test_insurveyor_stage_that_cannot_start_fails_the_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`os.system` returns -1 when no process can be made, as when memory runs out."""
+    cram, fasta, out = _cram_and_fasta(tmp_path)
+    path = _insurveyor_on_path(tmp_path / "bin", "exit 0")
+    # Python imports this module at its start, before the program it is given.
+    (tmp_path / "sitecustomize.py").write_text("import os\nos.system = lambda _: -1\n")
+
+    def no_more_processes(_: str, args: list[str], **__: object) -> None:
+        (out / "work" / "out.pass.vcf.gz").write_bytes(b"")
+        run_tool(["env", path, f"PYTHONPATH={tmp_path}", *args])
+
+    monkeypatch.setattr(insertions, "run_container", no_more_processes)
+    monkeypatch.setattr(callers, "run_tool", _bcftools([]))
+    with pytest.raises(ToolFailed) as failed:
+        run_insurveyor(cram, fasta, out, threads=4)
+    last = failed.value.stderr.splitlines()[-1]
+    assert "reads_categorizer could not be started" in last
 
 
 def test_dpyd_insertion_drugs(tmp_path: Path) -> None:

@@ -111,6 +111,14 @@ jobs:
           for tool in bcftools samtools tabix; do "$tool" --version | sed -n 1p; done
       - name: Install the locked environment
         run: uv sync --locked
+      # A release whose store schema is not the pinned demo's ships a `genokeeper demo` that
+      # refuses its own demo. Only a dated top section is a release: a change of schema may
+      # land before the demo is rebuilt. `_manifest` checks the pin's sha256 and the schema.
+      - name: The pinned demo fits a version about to be tagged
+        run: |
+          top=$(grep -m1 '^## \[' CHANGELOG.md)
+          case "$top" in *unreleased*) echo "not a release: $top"; exit 0 ;; esac
+          uv run python -c 'from genokeeper.demo.install import _manifest, pinned; _manifest(*pinned())'
       # The phasing tests run WhatsHap in its container, which is never pulled at run time
       # (`--pull never`); the digest and platform are the ones `genokeeper.containers` pins.
       - name: Pull WhatsHap's image

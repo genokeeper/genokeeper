@@ -5,6 +5,35 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+- `genokeeper calibrate` builds again a calibration table no run can read, such as a damaged one. It called the table
+  current and did nothing, though the run's message sent the user there. It says why first and keeps a copy of the old
+  table beside the new one, as `<name>.unreadable-…` (BR-142).
+- When WhatsHap fails on the pairs of variants that may sit on opposite copies of a gene, the run says so,
+  records the reason and goes on with the pairs unphased. It used to end in a traceback and store nothing (BR-141).
+- The Lp(a) row and the GJB6-D13S1830 deletion's row on the dashboard name what they are about ("LPA: lipoprotein(a) level")
+  instead of a code name. `genokeeper explain` writes their explanations again (BR-145).
+- A release is refused in CI while the HG002 demo it pins has another store schema, which `genokeeper demo` would refuse
+  after the release (BR-140).
+- A DeepVariant gVCF whose header does not declare the `NoCall` or `RefCall` filter is imported.
+  It was refused as a file that may be cut short or damaged, which it was not (BR-132).
+  A file with `chr1`-style contigs whose header also has no contig lines is still refused (BR-150).
+- `bootstrap.sh --with-vep` deletes the 27.6 GB cache archive as soon as the cache is unpacked from
+  it, not at the step's end. From its start the step needed about 71 GB at its peak (the archive,
+  its six other downloads, the unpacked cache and about 13 GB for sorting REVEL) and now needs about
+  58 GB (the same without REVEL's share; REVEL's 13 GB come after the archive has gone); the cache's size is an estimate. A step
+  cut after the unpacking goes on from the cache and does not download the archive again; a cache
+  whose `info.txt` no longer matches its record is unpacked anew, from a fresh download (BR-122).
+- `genokeeper calibrate` runs rtg vcfeval with an 8 GiB Java heap and at most 8 threads. Told
+  nothing, rtg's launcher sized the heap at 90% of the machine's memory, so where the job is
+  allowed less than the machine has (a cgroup, a container, a batch system) the grading was killed
+  right after DeepVariant's call; the call itself was kept. vcfeval's need grows with its threads:
+  at 8 threads the grading finished with a 6 GiB heap and with a 12 GiB one, and 8 GiB, chosen above
+  the smaller, has not itself been run. On a machine with more than 8 cores the grading may take
+  longer than before (BR-121).
+- The closest-groups statement no longer adds its generic "too few samples to name" note where
+  it has its own sentence about such a group (one is as close or closer) or where it lists no
+  group at all (no reference group is close); the dashboard's wording is "nearest groups that can
+  be named".
 - Downloads from Python verify certificates against the operating system's trust store
   (`truststore`, MIT). Python's own root file on a Mac lacks two newer roots, so
   `build-fine-panel` could not fetch UCSC's chain file and `check-updates` recorded both ClinGen
@@ -23,12 +52,45 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   scoring file fails, the next run keeps those already checked. A server that announces no length,
   or sends a short file as a complete one, can still pass (BR-091, which also says how to replace a
   file that may be short).
-- An INSurVeyor stage that is killed, for want of memory for example, or exits with an error now
-  fails the insertion step, which names the stage. The tool itself went on and ended well, so a call set made
-  from part of the reads could be taken as a whole one. A result cached earlier is used again; to have
-  the insertions called anew, delete both `work/insurveyor/` and `work/insertions_union/` under
-  the run's reports folder. The insertion calibration keeps the same two steps in each library's
-  folder under the lab's `calibration/` (BR-108).
+- An INSurVeyor stage that is killed, for want of memory for example, exits with an error or cannot be
+  started now fails the insertion step, which names the stage. The tool itself went on and ended
+  well, so a call set made from part of the reads could be taken as a whole one. A result cached
+  earlier is used again; to have the insertions called anew, delete what is inside both
+  `work/insurveyor/` and `work/insertions_union/` under the run's reports folder, leaving the two
+  folders, and run `genokeeper run`. BR-108 says how to measure the insertion calibration table again.
+- A failure inside Yleaf now fails the Y haplogroup's step, with the reason. Yleaf itself ends well
+  after one: the haplogroup read "Yleaf gave no haplogroup" or, from a file cut short, could be a
+  wrong one with a QC score of 1. The next `genokeeper run` calls Yleaf again. A stage-3 calibration
+  table built while Yleaf failed withholds the Y haplogroup from every male sample. If the "Y
+  haplogroup" line that `genokeeper calibrate --only stage3 --report` prints says "withheld", build
+  the table again: rename `calibration/stage3/` in the lab, run `genokeeper calibrate --only stage3`,
+  then `genokeeper run` (BR-109).
+- `genokeeper refresh` starts a run when a calibration table holds something else, also when it was
+  built again under the same versions; before, it kept the grading of the old table (BR-111).
+- The polygenic scores' batches are sized for at most 16 GB, whatever Docker has. With more, such as the
+  36 GB the README asks for, a full batch was killed at the 16 GB pgsc_calc gives a first attempt and ran
+  again. In the one run that was timed this took about 29 of the scoring step's 75 minutes, with a matching
+  step that also ran twice (BR-076).
+- A kept result of a copy-number, paralog, SMN, Yleaf or Scramble step that can no longer be read is worked
+  out again, and replaced only when the new one is good. Before, five of these eight steps stopped every run
+  until their folder was deleted by hand (BR-119).
+- A damaged gzip file from Parascopy or a deletion or insertion caller fails its step with a reason
+  instead of stopping the run, and a table of Scramble's that was cut short is refused instead of read
+  with insertions missing (BR-118).
+- Scramble finding no mobile element no longer makes a sample's insertions unassessed. It failed then on
+  its own VCF, which nothing here reads. It no longer writes that VCF, nor loads the whole reference for
+  it. A sample without a single cluster of clipped reads still fails the step (BR-117).
+- The Neanderthal share is unassessed when a `bcftools` or `vcftools` that hmmix started failed. hmmix
+  does not notice, and the share came out too low. The next `genokeeper run` works it out again
+  once (BR-116).
+- An empty table from Scramble no longer reads as "no mobile element found": the step fails and the
+  insertions are unassessed. The next `genokeeper run` calls an empty one kept before again by
+  itself (BR-115).
+- A region Parascopy did not finish now fails the paralog step, which names the locus. Parascopy itself
+  leaves the region out and ends well, so the locus read "no row" and stayed so in later runs. Until a
+  run in which it finishes, all six loci the step serves are unassessed, not only the lost one. The next
+  `genokeeper run` calls such a result again by itself. A `paralogs` calibration table built before may
+  rest on one, and its report cannot tell; BR-110 gives a rebuild that rules it out.
 - The daily update check on a Mac sends one notification naming a source it could not check on
   three days in a row, then is silent about it until it has worked and broken again (BR-082).
   Above five such sources it gives their number instead of their names.
@@ -89,6 +151,18 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   run: the scores themselves on Linux.
 - The bootstrap installs seqtk on a Mac too, and `--check` lists it when it is missing: a run from a
   BAM or CRAM needs it, and so do the calibration steps that cut a reference sample down.
+- The README, the PyPI page, the Zenodo description and the demo site's `llms.txt` said that a kind
+  of call whose error rate could not be measured is withheld. For small variants that was wrong:
+  such a call is shown, marked "outside calibrated regions" and graded on DeepVariant's own
+  quality score. The texts now say so; the grading is unchanged.
+- The HG002 demo says whose terms its data is under: a line on every page and in the dashboard, a
+  list of the sources with their credits and the licences we found, on the sources page and in
+  `NOTICE`, and a paragraph in the folder `genokeeper demo` writes. The reference no longer says of
+  data the public demo carries that it is never redistributed.
+- The README, the reference and the bootstrap name ClinPGx's licence as the licence file in its
+  download of 2026-12-05 does, CC BY-SA 4.0; they said CC BY-NC-SA 4.0. The README and the PyPI
+  page now count five non-commercial components, ClinPGx listed apart.
+- The demo's hosted dashboard has a title and a description of its own.
 
 ## [0.3.1] — 2026-12-17
 

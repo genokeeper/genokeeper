@@ -286,7 +286,7 @@ def test_a_small_group_is_never_named_unless_the_table_names_it() -> None:
     fields, reasons, _ = closest_claim(result, _table())
     assert fields is not None
     assert next(g["group"] for g in fields["closest"]) == "A"  # type: ignore[index]
-    assert TOO_FEW in reasons
+    assert any("too few samples to name is as close or closer" in r for r in reasons)
     small = {"S": {"n": 7, "right": 6, "tested": 7, "named": True}}
     fields, reasons, _ = closest_claim(result, _table(small=small))
     assert fields is not None
@@ -384,6 +384,37 @@ def test_a_named_small_group_shows_its_leave_one_out_count_only() -> None:
     )
     assert not any("held out, " in r for r in reasons)
     assert any("7 of 7 held-out" in r for r in reasons)
+
+
+def test_the_too_few_samples_note_is_not_added_where_a_sentence_says_it_or_no_group_is_close() -> (
+    None
+):
+    groups = {
+        "S": {"n": 7, "spread": 0.2},
+        "A": {"n": 30, "spread": 0.2},
+        "B": {"n": 40, "spread": 0.2},
+    }
+    near_unnamed = _result(distances={"S": 0.05, "A": 0.5, "B": 0.9}, groups=groups)
+    _, reasons, _ = closest_claim(near_unnamed, _table())
+    assert TOO_FEW not in reasons
+    far = _result(distances={"A": 2.0, "B": 2.5, "S": 3.0}, groups=groups)
+    _, reasons, _ = closest_claim(far, _table())
+    assert any("no reference group is close" in r for r in reasons)
+    assert TOO_FEW not in reasons
+
+
+def test_the_too_few_samples_note_is_added_to_an_unranked_statement_with_a_small_group() -> (
+    None
+):
+    groups = {
+        "S": {"n": 7, "spread": 0.2},
+        "A": {"n": 30, "spread": 0.2},
+        "B": {"n": 40, "spread": 0.2},
+    }
+    close = _result(distances={"A": 0.1, "B": 0.12, "S": 0.9}, groups=groups)
+    fields, reasons, _ = closest_claim(close, _table())
+    assert fields is not None and fields["clearly_closest"] is False
+    assert TOO_FEW in reasons
 
 
 def test_the_too_few_samples_note_is_not_added_to_a_clear_claim() -> None:

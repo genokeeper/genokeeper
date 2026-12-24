@@ -1,6 +1,8 @@
 """The demo's frame, in one place: every page, and the demo folder's `CLAUDE.md`, render it
-from here. `FRAME_SUMMARY` is the line always shown, `FRAME` and `CALIBRATION_NOTE` the two
-paragraphs under it.
+from here. `FRAME_SUMMARY` and `TERMS_SUMMARY` are the line always shown; `FRAME`,
+`CALIBRATION_NOTE` and `TERMS` the paragraphs under it. `BANNER` is all of it, for the
+dashboard. `TERMS` points at the sources page's list of the data the demo carries under its
+sources' own terms; NOTICE holds the same list.
 
 `TABLE_SAMPLES` says, for each calibration table (`calibrate.tables.TABLES`), what it
 measures and on which libraries, so the calibration page can say which rates are in-sample
@@ -35,6 +37,18 @@ CALIBRATION_NOTE = (
     " can be checked against a truth set; a call outside them is marked as outside the"
     f" calibrated regions{POINTER} which table was measured on which samples."
 )
+
+TERMS_SUMMARY = "Some of the data shown is licensed for non-commercial use only."
+TERMS_PAGE = "https://genokeeper.github.io/genokeeper/sources.html#terms"
+TERMS = (
+    "The data shown keeps its sources' own terms; Genokeeper's licence covers its code, not"
+    " that data. The SpliceAI and REVEL scores and the AlphaMissense predictions are for"
+    " non-commercial use only. Aldy, which called CYP2B6, gave one of the three calls behind"
+    " CYP2D6 and checked CYP2A6's copy number, is licensed for non-commercial research only."
+    " ClinPGx's annotations are under CC BY-SA 4.0."
+    f" The sources, with their terms and credits: {TERMS_PAGE}."
+)
+BANNER = (f"{FRAME_SUMMARY} {TERMS_SUMMARY}", FRAME, CALIBRATION_NOTE, TERMS)
 
 
 @dataclass(frozen=True)
@@ -125,10 +139,11 @@ TABLE_SAMPLES: dict[str, Measured] = {
     ),
     "ancestry_fine": Measured(
         "Closest reference populations (fine-scale ancestry)",
-        "reference individuals, each held out in turn",
+        "reference individuals of every group, each held out in a fold",
         "not HG002",
         "the panel's own group labels",
-        "Sets how far apart two groups must be before one is called clearly closest;"
-        " withholds the claim when no distance is reliable.",
+        "Sets how far apart two groups must be before one is called clearly closest,"
+        " judged on folds that did not choose it; a group whose claims are too often"
+        " wrong is never called clearly closest.",
     ),
 }

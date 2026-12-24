@@ -3,9 +3,11 @@
 Genokeeper analyses your own whole-genome sequencing (WGS) data on your own Mac. It takes the
 raw FASTQ reads of a 30x WGS run, aligns them to GRCh38 and calls the variants with DeepVariant,
 then reports ClinVar findings, carrier status, drug response (pharmacogenomics), polygenic
-scores, haplogroups, repeat expansions and copy-number changes. It grades each genotype call
-with the error rate of its kind of call, measured on public reference samples (Genome in a
-Bottle's HG002, HG003 and HG004); a kind it could not measure is withheld, not graded.
+scores, haplogroups, repeat expansions and copy-number changes. It grades a small
+variant's genotype with the error rate of its kind of call, measured on public reference samples
+(Genome in a Bottle's HG002, HG003 and HG004). A DeepVariant call with no measured rate, such as
+one outside those samples' truth regions, is marked "outside calibrated regions" and graded on
+DeepVariant's own quality score.
 `genokeeper refresh` grades your calls again on the newest releases of ClinVar, ClinGen, GenCC,
 CPIC, ClinPGx and the GWAS Catalog and shows what changed. Nothing leaves your machine unless
 you ask ([Privacy and network](https://github.com/genokeeper/genokeeper#privacy-and-network)).
@@ -15,7 +17,7 @@ you ask ([Privacy and network](https://github.com/genokeeper/genokeeper#privacy-
 > laboratory.
 
 **Status:** alpha (0.3.x), one maintainer, tested only on Apple-silicon Macs; until 1.0 a minor
-version may change commands and outputs. **Use:** the code is AGPL-3.0-or-later, but six
+version may change commands and outputs. **Use:** the code is AGPL-3.0-or-later, but five
 components the bootstrap fetches are non-commercial only, so the pipeline as a whole is for
 non-commercial use ([Licence](https://github.com/genokeeper/genokeeper#licence)).
 
