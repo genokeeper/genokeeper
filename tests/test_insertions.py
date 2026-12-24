@@ -254,12 +254,34 @@ def test_read_scramble_header_only(tmp_path: Path) -> None:
     assert read_scramble(path) == []
     for text in ("", "\n", "a\tb\n"):  # Scramble names its columns in every table
         path.write_text(text)
-        with pytest.raises(ValueError, match="no header"):
+        with pytest.raises(ValueError, match="not a whole table"):
             read_scramble(path)
     other = SCRAMBLE.read_text().replace("\talu\t", "\tHERV\t", 1)
     path.write_text(other)
     with pytest.raises(ValueError, match="HERV"):
         read_scramble(path)
+
+
+def test_a_damaged_scramble_table_is_refused(tmp_path: Path) -> None:
+    """HG002's table damaged at every byte: refused by name, or read with every row. The
+    bounds (BR-118): a cut right after a line end is a shorter whole table, and a byte lost
+    inside a field leaves the row's shape."""
+    path, whole = tmp_path / "meis.txt", SCRAMBLE.read_bytes()
+
+    def rows(damaged: bytes) -> int | None:
+        path.write_bytes(damaged)
+        try:
+            return len(read_scramble(path))
+        except ValueError as e:
+            assert "meis.txt" in str(e)
+            return None
+
+    at = range(len(whole))
+    cuts = {n: r for n in at if (r := rows(whole[:n])) is not None}
+    ends = [n + 1 for n in at if whole[n : n + 1] == b"\n"][:-1]
+    assert cuts == {n: rows for rows, n in enumerate(ends)}
+    assert {rows(whole[:n] + b"\xff" + whole[n + 1 :]) for n in at} == {None}
+    assert {rows(whole[:n] + whole[n + 1 :]) for n in at} == {None, 3}
 
 
 def test_add_scramble(tmp_path: Path) -> None:

@@ -38,6 +38,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - The polygenic scores' batches are sized for at most 16 GB, whatever Docker has. With more, such as the
   36 GB the README asks for, a full batch was killed at the 16 GB pgsc_calc gives a first attempt and ran
   again: about nine minutes lost each time (BR-076).
+- A damaged gzip file from Parascopy or a deletion or insertion caller fails its step with a reason
+  instead of stopping the run, and a table of Scramble's that was cut short is refused instead of read
+  with insertions missing (BR-118).
 - Scramble finding no mobile element no longer makes a sample's insertions unassessed. It failed then on
   its own VCF, which nothing here reads. It no longer writes that VCF, nor loads the whole reference for
   it (BR-117).

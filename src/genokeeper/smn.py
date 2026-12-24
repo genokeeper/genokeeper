@@ -10,7 +10,6 @@ per CRAM and read by every copy-number step (`parascopy_cn`), 3a's SMN1 model an
 models alike.
 """
 
-import gzip
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -18,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from genokeeper.containers import run_container
+from genokeeper.textfile import open_text
 
 SMNCALLER_VERSION = "1.1.2"
 PARASCOPY_VERSION = "1.19.0"
@@ -208,8 +208,7 @@ def paralog_rows(path: Path) -> list[list[str]]:
     """The rows of Parascopy's paralog table at `path` (gzip when it ends in `.gz`), its
     `#` header lines skipped. Columns: chrom start end sample cn_filter cn cn_qual
     agcn_filter agcn agcn_qual main_region (`?` for an unknown value)."""
-    opener = gzip.open if path.suffix == ".gz" else open
-    with opener(path, "rt") as f:
+    with open_text(path) as f:
         return [line.rstrip("\n").split("\t") for line in f if not line.startswith("#")]
 
 

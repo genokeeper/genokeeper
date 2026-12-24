@@ -1120,7 +1120,7 @@ class FakeSlice3d:
     exclude list; a name in `fail` exits 1. `lost` holds the models whose region Parascopy
     did not finish (it leaves them off its list and exits 0), `rowless` the first characters
     of the rows its table lacks, for those and for a finished region it gives no
-    paralog-specific copy number; `torn` makes that table unreadable. `no_meis_table` leaves
+    paralog-specific copy number; `torn` cuts that table's file short. `no_meis_table` leaves
     Scramble's empty."""
 
     def __init__(self) -> None:
@@ -1226,7 +1226,7 @@ class FakeSlice3d:
                 "".join(f"{m}\n" for m in asked if m[:-3] not in self.lost)
             )
             (out / "cn" / "res.paralog.bed.gz").write_bytes(
-                b"no gzip" if self.torn else gzip.compress(loci.encode())
+                gzip.compress(loci.encode())[: 60 if self.torn else None]
             )
         elif name == "gauchian":
             tsv, js = self.gauchian or (
