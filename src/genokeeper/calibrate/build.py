@@ -2359,7 +2359,7 @@ def _ancestry_fine(lab: Path, threads: int) -> None:
     folder = write_table(
         lab,
         FINE_NAME,
-        lambda staging: write_ancestry_fine(staging, build_fine_table(ref)),
+        lambda staging: write_ancestry_fine(staging, build_fine_table(ref, lab)),
         fine_versions(lab),
     )
     print(f"fine ancestry calibration table: {folder}")

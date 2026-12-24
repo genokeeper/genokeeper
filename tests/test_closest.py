@@ -11,8 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from genokeeper.ancestry import closest
+from genokeeper.ancestry import build_fine, closest, extended
 from genokeeper.ancestry.closest import MIN_GROUP, MIN_OVERLAP, Centroid
+from genokeeper.calibrate import ancestry_fine, tables
 from genokeeper.calibrate.ancestry_fine import (
     SMALL_GROUPS,
     AncestryFineTable,
@@ -20,6 +21,7 @@ from genokeeper.calibrate.ancestry_fine import (
     Rule,
     judge,
     p99,
+    report,
     summarise,
 )
 from genokeeper.sources.ancestry import (
@@ -213,6 +215,96 @@ def test_table_round_trips_through_json() -> None:
     bad = json.loads(table.to_json()) | {"format": 99}
     with pytest.raises(ValueError, match="format"):
         AncestryFineTable.from_json(json.dumps(bad))
+
+
+# --- the second reference's gate in the table -----------------------------------------------
+
+GATE: dict[str, object] = {"named": True, "held_out": [200, 200]}
+
+
+def _lab(tmp_path: Path, *, second: str | None) -> Path:
+    """A lab with main's reference's manifest and, with `second`, the second one's."""
+    for folder, text in (
+        (build_fine.reference_dir(tmp_path), "{}"),
+        (extended.reference_dir(tmp_path), second),
+    ):
+        if text is not None:
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "manifest.json").write_text(text)
+    return tmp_path
+
+
+def test_a_table_without_the_field_still_opens() -> None:
+    table = _summary(_people(97, 3, 3.0))
+    before = json.loads(table.to_json())
+    del before["extended"]
+    assert AncestryFineTable.from_json(json.dumps(before)) == table
+    assert table.extended is None
+    gated = replace(table, extended=GATE)
+    assert AncestryFineTable.from_json(gated.to_json()) == gated
+
+
+def test_the_table_is_stale_when_the_second_reference_changes(tmp_path: Path) -> None:
+    lab = _lab(tmp_path, second=None)
+    assert ancestry_fine.versions(lab)["extended"] == "absent"
+    measured = ancestry_fine.versions(_lab(tmp_path, second='{"sites": 1}'))
+    assert len(measured["extended"]) == 64
+    # The gate's four numbers are part of what the table was measured under.
+    assert json.loads(measured["constants"])[-4:] == [0.9, 0.85, 1.2, 1.3]
+    tables.write_table(lab, ancestry_fine.NAME, lambda _staging: None, measured)
+    assert isinstance(tables.open_table(lab, ancestry_fine.NAME), tables.Current)
+    _lab(tmp_path, second='{"sites": 2}')
+    stale = tables.open_table(lab, ancestry_fine.NAME)
+    assert isinstance(stale, tables.Stale) and "extended changed" in stale.reason
+
+
+def test_the_gate_is_measured_only_where_the_second_reference_is_built(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lab = _lab(tmp_path, second=None)
+    ref, second = build_fine.reference_dir(lab), extended.reference_dir(lab)
+    asked: list[Path] = []
+
+    def gate(folder: Path, work: Path) -> dict[str, object]:
+        assert work.parent == folder
+        asked.append(folder)
+        return GATE
+
+    monkeypatch.setattr(ancestry_fine, "measure", lambda _ref, _work: _table())
+    monkeypatch.setattr(extended, "measure_gate", gate)
+    assert ancestry_fine.build_table(ref, lab).extended is None
+    second.mkdir()  # an unfinished build: no manifest
+    assert ancestry_fine.build_table(ref, lab).extended is None
+    _lab(tmp_path, second="{}")
+    assert ancestry_fine.build_table(ref).extended is None
+    assert asked == []
+    assert ancestry_fine.build_table(ref, lab).extended == GATE
+    assert asked == [second]
+
+
+def test_the_calibration_row_measures_the_gate_of_its_lab(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from genokeeper.calibrate import build
+
+    lab = _lab(tmp_path, second="{}")
+    asked: list[tuple[Path, ...]] = []
+    monkeypatch.setattr(build, "has_fine_reference", lambda _lab: True)
+    monkeypatch.setattr(
+        build, "build_fine_table", lambda *a: asked.append(a) or _table(extended=GATE)
+    )
+    build._ancestry_fine(lab, 1)  # pyright: ignore[reportPrivateUsage]
+    assert asked == [(build_fine.reference_dir(lab), lab)]
+    table, why = ancestry_fine.open_ancestry_fine(lab)
+    assert table is not None and table.extended == GATE and why is None
+
+
+def test_the_report_names_the_gate_or_its_absence() -> None:
+    assert report(_table()).splitlines()[-1] == "second reference: not built"
+    assert report(_table(extended=GATE)).splitlines()[-2:] == [
+        "second reference, named: True",
+        "second reference, held_out: [200, 200]",
+    ]
 
 
 # --- the statement --------------------------------------------------------------------------
