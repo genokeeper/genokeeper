@@ -69,13 +69,15 @@ EOF
   chmod +x "$shims/$tool"
 done
 run_hmmix() {
-  PATH="$shims:$PATH" hmmix "$@"
+  local said="" one
+  PATH="$shims:$PATH" hmmix "$@"  # when it fails, the script ends here with its error
   for mark in "$marks"/*; do
     [ -e "$mark" ] || continue
-    name=${mark##*/}
-    echo "hmmix $1: ${name%.*} ended with $(grep . "$mark" || echo "no exit status")" >&2
-    exit 4
+    one=${mark##*/}
+    one="${one%.*} ended with $(grep . "$mark" || echo "no exit status")"
+    [[ ", $said, " == *", $one, "* ]] || said="$said${said:+, }$one"
   done
+  [ -z "$said" ] || { echo "hmmix $1: $said" >&2; exit 4; }
 }
 run_hmmix create_ingroup -ind="$ind" -vcf="$vcfs" -weights=/h/hg38_strick_callability_mask.bed \
   -outgroup=/h/hg38_Outgroup_1000g_HGDP.txt -ancestral="$ancs" -out=obs

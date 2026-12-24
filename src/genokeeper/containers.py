@@ -512,7 +512,8 @@ def check_appends(folder: Path) -> None:
                 raise
             said = (e.stderr or "").strip().splitlines() or ["no error given"]
             for path in (folder, *folder.parents):
-                if path.name.startswith(".building-"):  # deleted when its step fails
+                # Staging folders, deleted when the step, QC or the phasing fails.
+                if path.name.startswith((".building-", ".qc-", ".phase-")):
                     folder = path.parent
             raise DockerUnavailable(
                 f"a container could not append to a file in a shared folder: {said[-1]}."
