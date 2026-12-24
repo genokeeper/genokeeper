@@ -5,7 +5,7 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
-- `genokeeper run` deletes the temporary files of the two polygenic-score steps once their results are in place. They
+- `genokeeper run` deletes the temporary files of the two polygenic-score steps once it has read their results. They
   stayed for good: about 48 of the 51.5 GB the two steps held on public HG002. The first run after upgrading gives
   back those of the results it reuses, so about 48 GB may come back then. Nothing is computed again.
 - `genokeeper calibrate` builds again a calibration table no run can read, such as a damaged one. It called the table

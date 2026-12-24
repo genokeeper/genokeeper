@@ -38,8 +38,9 @@ May be deleted once `genokeeper calibrate` says every table is current:
   back from its alignment.
 - After a re-alignment, `clean <library>` deletes the old alignment and the reads the new one
   was made from.
-- The polygenic scores' temporary files need nothing from you: each run deletes them when the scores are done,
-  also those an earlier version left beside results the run still uses.
+- The polygenic scores' temporary files that an earlier version left, about 24 GB for each result: the folders
+  `reports/work/pgsc/*/work` and `reports/work/pgsc_research/*/work`, while no run is at work. A run deletes its own,
+  and those beside the results it uses, but not those beside older results.
 - Docker's build cache: `docker builder prune`. Keep the images: a run never pulls one.
 
 On a Mac, space that a run's temporary files took may come back only when Docker Desktop is restarted
