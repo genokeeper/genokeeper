@@ -652,8 +652,8 @@ Each finding has these keys:
   - `reference_sites`: the reference's sites;
   - the reason says what the numbers measure (genetic similarity to reference samples,
     never what a person is), the held-out count for the first group, a small group's
-    leave-one-out count, and that a group with too few samples may also be close; say it
-    with those words and end with the reason's last sentence;
+    leave-one-out count, and, when the reason carries it, that a group with too few samples may
+    also be close; say it with those words and end with the reason's last sentence;
 
   for the Neanderthal share (`ancestry_neanderthal`, id `ancestry:neanderthal`), with its
   `type` as above:

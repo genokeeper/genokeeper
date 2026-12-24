@@ -125,10 +125,11 @@ TABLE_SAMPLES: dict[str, Measured] = {
     ),
     "ancestry_fine": Measured(
         "Closest reference populations (fine-scale ancestry)",
-        "reference individuals, each held out in turn",
+        "reference individuals of every group, each held out in a fold",
         "not HG002",
         "the panel's own group labels",
-        "Sets how far apart two groups must be before one is called clearly closest;"
-        " withholds the claim when no distance is reliable.",
+        "Sets how far apart two groups must be before one is called clearly closest,"
+        " judged on folds that did not choose it; a group whose claims are too often"
+        " wrong is never called clearly closest.",
     ),
 }
