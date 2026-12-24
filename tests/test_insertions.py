@@ -252,6 +252,10 @@ def test_read_scramble_header_only(tmp_path: Path) -> None:
     path = tmp_path / "meis.txt"
     path.write_text(SCRAMBLE.read_text().splitlines()[0] + "\n")
     assert read_scramble(path) == []
+    for text in ("", "\n", "a\tb\n"):  # Scramble names its columns in every table
+        path.write_text(text)
+        with pytest.raises(ValueError, match="no header"):
+            read_scramble(path)
     other = SCRAMBLE.read_text().replace("\talu\t", "\tHERV\t", 1)
     path.write_text(other)
     with pytest.raises(ValueError, match="HERV"):
