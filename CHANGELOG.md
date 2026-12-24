@@ -35,6 +35,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   then `genokeeper run` (BR-109).
 - `genokeeper refresh` starts a run when a calibration table holds something else, also when it was
   built again under the same versions; before, it kept the grading of the old table (BR-111).
+- Scramble finding no mobile element no longer makes a sample's insertions unassessed. It failed then on
+  its own VCF, which nothing here reads. It no longer writes that VCF, nor loads the whole reference for
+  it (BR-117).
 - The Neanderthal share is unassessed when a `bcftools` or `vcftools` that hmmix started failed. hmmix
   does not notice, and the share came out too low. The next `genokeeper run` works it out again
   once (BR-116).
