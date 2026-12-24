@@ -107,6 +107,30 @@ def test_project_runs_one_score_call_with_the_pcas_files(
     assert args[args.index("--score-col-nums") + 1] == f"7-{6 + closest.N_PC}"
 
 
+def test_nearest_person_reads_one_projection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / closest.CENTROIDS).write_text(
+        json.dumps(
+            {
+                "near": {"n": 30, "center": [1.0, 0.0], "spread": 0.5},
+                "far": {"n": 30, "center": [9.0, 0.0], "spread": 0.1},
+            }
+        )
+    )
+    calls: list[tuple[tuple[object, ...], dict[str, object]]] = []
+
+    def one(*args: object, **kwargs: object) -> dict[str, list[float]]:
+        calls.append((args, kwargs))
+        return {"me": [1.0, 2.0]}
+
+    monkeypatch.setattr(closest, "project", one)
+    bed, out = tmp_path / "target.bed", tmp_path / "out"
+    found = closest.nearest_person(bed, tmp_path, out)
+    assert found == {"first": "near", "first_scaled": 4.0}  # 2.0 away, spread 0.5
+    assert calls == [((bed, tmp_path / closest.PCA_DIR, out), {})]  # no site subset
+
+
 # --- the table ------------------------------------------------------------------------------
 
 

@@ -180,6 +180,7 @@ class AncestrySource:
     tool: str = ANCESTRY_TOOL
     closest: Mapping[str, Any] | None = None
     fine_table: AncestryFineTable | None = None
+    closest_extended: Mapping[str, Any] | None = None
 
     def _closest(self) -> tuple[dict[str, object] | None, list[str], str | None]:
         """The closest statement's fields, reasons and why it is unassessed."""
