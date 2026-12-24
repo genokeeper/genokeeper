@@ -8,6 +8,7 @@ EUR, MID). `hg002.hmmix.decoded.txt` is hmmix 0.9.2's `decode -admixpop` on the 
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -195,8 +196,9 @@ case $1 in
   create_ingroup)
     sh -c 'bcftools view -v snps x | bcftools norm -m +any | vcftools --vcf -' >/dev/null
     seq 1 2000 > obs.S.txt
-    [ -z "$DIES" ] || exit 1;;
-  decode) sh -c 'bcftools view -a -R x y' >/dev/null; echo chrom > decoded.diploid.txt;;
+    if [ "$DIES" = 137 ]; then kill -9 $$; fi
+    [ -z "$DIES" ] || { echo "OSError: [Errno 28] No space left" >&2; exit 1; };;
+  decode) for c in 1 2; do sh -c "bcftools view -a -R x $c" >/dev/null; done; echo chrom > decoded.diploid.txt;;
 esac
 exit 0
 """
@@ -256,32 +258,34 @@ def test_hmmix_is_refused_when_a_tool_it_started_failed(
         assert ran.returncode == 0, ran.stderr
         assert (work / archaic.DECODED).is_file()
     else:
-        assert ran.returncode != 0
-        assert said in ran.stderr
+        assert ran.returncode == 4
         # Checked after each command: nothing runs on what a failed one left.
         last = "decode" if "-a -R" in which else "create_ingroup"
         assert (work / "ran").read_text().split()[-1] == last
+        assert ran.stderr.splitlines()[-1] == f"hmmix {last}: {said}"
 
 
 @pytest.mark.parametrize(
-    ("env", "said"),
+    ("env", "status", "last"),
     [
         (
             {"KILL": "vcftools", "FAIL": "norm"},
-            "bcftools ended with exit 7, vcftools ended with exit 137",
+            4,
+            ".*bcftools ended with exit 7, vcftools ended with exit 137",
         ),
-        ({"KILL": "vcftools", "DIES": "1"}, "vcftools ended with exit 137"),
-        ({"DIES": "1"}, None),
+        ({"FAIL": "vcftools", "DIES": "1"}, 1, r"OSError: \[Errno 28\] No space left"),
+        ({"FAIL": "vcftools", "DIES": "137"}, 137, ".*Killed.*"),
     ],
-    ids=["two tools", "hmmix dies of it", "hmmix alone"],
+    ids=["two tools", "disk full", "hmmix killed"],
 )
-def test_hmmix_names_every_tool_that_failed(
-    tmp_path: Path, env: dict[str, str], said: str | None
+def test_hmmix_s_own_failure_stands(
+    tmp_path: Path, env: dict[str, str], status: int, last: str
 ) -> None:
+    """When hmmix fails, its status and last line are shown, whatever its tools did after;
+    when it ends well, every tool that failed is named, once."""
     ran = _run_script(tmp_path, env)
-    assert ran.returncode != 0
-    assert ("ended with" in ran.stderr) is (said is not None)
-    assert said is None or said in ran.stderr
+    assert ran.returncode == status
+    assert re.fullmatch(last, ran.stderr.splitlines()[-1])
 
 
 def _statements(tmp_path: Path, source: AncestrySource) -> dict[str, dict[str, object]]:
