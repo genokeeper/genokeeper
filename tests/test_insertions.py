@@ -481,10 +481,12 @@ def test_insurveyor_stage_that_cannot_start_fails_the_step(
     """`os.system` returns -1 when no process can be made, as when memory runs out."""
     cram, fasta, out = _cram_and_fasta(tmp_path)
     path = _insurveyor_on_path(tmp_path / "bin", "exit 0")
+    # Python imports this module at its start, before the program it is given.
+    (tmp_path / "sitecustomize.py").write_text("import os\nos.system = lambda _: -1\n")
 
     def no_more_processes(_: str, args: list[str], **__: object) -> None:
         (out / "work" / "out.pass.vcf.gz").write_bytes(b"")
-        run_tool(["env", path, "sh", "-c", 'ulimit -u 1; exec "$@"', "sh", *args])
+        run_tool(["env", path, f"PYTHONPATH={tmp_path}", *args])
 
     monkeypatch.setattr(insertions, "run_container", no_more_processes)
     monkeypatch.setattr(callers, "run_tool", _bcftools([]))
