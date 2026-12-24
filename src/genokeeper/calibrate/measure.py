@@ -50,12 +50,15 @@ from genokeeper.calibrate.table import (
     gq_bin,
 )
 from genokeeper.config import load_paths
+from genokeeper.containers import docker_memory
 from genokeeper.genotype.gvcf import BLOCK_GQ_CAP
 from genokeeper.genotype.reliability import StrataIndex
 from genokeeper.tools import ToolFailed, ToolMissing, gated, run_tool
 from genokeeper.variants.key import ucsc_contig
 
 type Cells = dict[tuple[str, CellKey], Counts]
+# Below this much of Docker's memory `_vcfeval` refuses instead of starting.
+VCFEVAL_MIN_MEMORY = 8 * 2**30
 # Merged, sorted 0-based half-open interval starts and ends of one contig.
 type _Intervals = tuple[list[int], list[int]]
 
@@ -215,8 +218,18 @@ def _vcfeval(
     squash: bool,
     threads: int,
 ) -> None:
+    # Told nothing, rtg's launcher gives the JVM 90% of the machine's memory, more than a
+    # cgroup, a container or a batch system may allow (BR-121). It is told its heap: three
+    # quarters of what Docker gives the pipeline's containers, the one budget read here.
+    memory = docker_memory()
+    if memory < VCFEVAL_MIN_MEMORY:
+        raise RuntimeError(
+            f"Docker gives its containers {memory / 2**30:.1f} GiB of memory and rtg vcfeval"
+            f" needs {VCFEVAL_MIN_MEMORY // 2**30} GiB: raise it in Docker's settings"
+        )
     args = [
-        str(rtg), "vcfeval", "-b", str(truth), "-c", str(calls), "-e", str(bench),
+        str(rtg), f"RTG_MEM={memory * 3 // 4 // 2**20}m",
+        "vcfeval", "-b", str(truth), "-c", str(calls), "-e", str(bench),
         "-t", str(sdf), "-o", str(out), "--output-mode", "annotate", "-T", str(threads),
     ]  # fmt: skip
     roc = ["--squash-ploidy", "--no-roc"] if squash else ["--roc-subset", "snp,non-snp"]

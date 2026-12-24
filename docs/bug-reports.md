@@ -82,7 +82,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (50)
+## Fixed (51)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -136,6 +136,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-117](bugs/BR-117.md) | Scramble fails when it finds no mobile element, so a sample with none never gets a clean insertion screen | `fix/scramble-no-vcf` |
 | [BR-118](bugs/BR-118.md) | A tool's file that is cut short or damaged stops the whole run, or is read as whole with rows missing | `fix/damaged-results` |
 | [BR-119](bugs/BR-119.md) | A kept result that its own reader refuses stops every run, or leaves its part unassessed, until a person deletes it | `fix/kept-results` |
+| [BR-121](bugs/BR-121.md) | rtg vcfeval takes 90% of the machine's memory as its heap and is killed where the job has less | branch fix/vcfeval-memory |
 
 ## Void identifiers (0)
 
