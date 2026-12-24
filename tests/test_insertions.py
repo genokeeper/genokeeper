@@ -256,6 +256,14 @@ def test_read_scramble_header_only(tmp_path: Path) -> None:
         path.write_text(text)
         with pytest.raises(ValueError, match="no header"):
             read_scramble(path)
+    whole = SCRAMBLE.read_bytes()
+    for cut in range(len(whole)):  # each row ends with a line end
+        path.write_bytes(whole[:cut])
+        if whole[:cut].endswith(b"\n"):
+            assert len(read_scramble(path)) == whole[:cut].count(b"\n") - 1
+        else:
+            with pytest.raises(ValueError, match="meis.txt"):
+                read_scramble(path)
     other = SCRAMBLE.read_text().replace("\talu\t", "\tHERV\t", 1)
     path.write_text(other)
     with pytest.raises(ValueError, match="HERV"):

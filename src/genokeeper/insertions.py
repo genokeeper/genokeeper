@@ -192,12 +192,12 @@ def read_scramble(path: Path) -> list[Deletion]:
     "<family> <strand> <clipped reads>"}`. A family other than Alu, L1 or SVA is refused:
     its anchor comes from Scramble's MEI consensus file, which names only those three, so a
     table from another tool or version cannot pass unread."""
-    lines = [line for line in path.read_text().splitlines() if line.strip()]
+    text = path.read_text(errors="replace")
+    lines = [line for line in text.splitlines() if line.strip()]
     header = lines[0].split("\t") if lines else []
-    if (
-        "Insertion" not in header
-    ):  # Scramble names its columns also when it found nothing
-        raise ValueError(f"{path.name}: no header of Scramble's table")
+    # Scramble names its columns also when it found nothing, and ends each row.
+    if "Insertion" not in header or not text.endswith("\n"):
+        raise ValueError(f"{path.name}: Scramble's table is cut short or has no header")
     column = {name: i for i, name in enumerate(header)}
     found: list[Deletion] = []
     for line in lines[1:]:
