@@ -313,9 +313,7 @@ def assign_folds(fam: Sequence[tuple[str, str]]) -> dict[str, int]:
     return {iid: k % FOLDS for k, iid in enumerate(order)}
 
 
-def measure(
-    ref: Path, work: Path, small_groups: Sequence[str] = SMALL_GROUPS
-) -> AncestryFineTable:
+def measure(ref: Path, work: Path) -> AncestryFineTable:
     """The table for the reference in `ref`, its scratch files under `work`. Containers:
     plink2 in pgsc_calc's image."""
     bed = ref / "pruned.bed"
@@ -323,7 +321,7 @@ def measure(
     group_of = {iid: g for g, iid in fam}
     sizes = Counter(g for g, _ in fam)
     big = {g for g, n in sizes.items() if n >= MIN_GROUP}
-    small = _small_groups(bed, fam, group_of, work, small_groups)
+    small = _small_groups(bed, fam, group_of, work)
     nameable = big | {
         g
         for g, (n, right, tested) in small.items()
@@ -397,12 +395,11 @@ def _small_groups(
     fam: Sequence[tuple[str, str]],
     group_of: Mapping[str, str],
     work: Path,
-    small_groups: Sequence[str],
 ) -> dict[str, tuple[int, int, int]]:
-    """Each of `small_groups` present in the reference: leave one of its individuals out,
+    """Each of `SMALL_GROUPS` present in the reference: leave one of its individuals out,
     rebuild the PCA, and see whether it is nearest to its own group."""
     found = {}
-    for group in small_groups:
+    for group in SMALL_GROUPS:
         members = [i for g, i in fam if g == group]
         if not members:
             continue
