@@ -34,7 +34,10 @@ def run_yleaf(cram: Path, fasta: Path, out_dir: Path, *, threads: int) -> Path:
     """Yleaf on `cram` (GRCh38) into `out_dir/yleaf`, which must not exist yet: Yleaf asks
     on stdin before reusing an output folder, and the container has none. Returns its
     prediction `out_dir/yleaf/hg_prediction.hg`; the sample's markers are in
-    `out_dir/yleaf/<sample>/<sample>.out`."""
+    `out_dir/yleaf/<sample>/<sample>.out`. `RuntimeError` when Yleaf did not finish the
+    sample: it logs whatever stopped it, predicts from what is there and exits 0. From a
+    markers file cut short it predicts a wrong haplogroup with a QC score of 1, so the one
+    sign that it finished is `<sample>.info`, which it writes last."""
     folder = out_dir / FOLDER
     if folder.exists():
         raise FileExistsError(f"{folder}: Yleaf needs a new output folder")
@@ -52,7 +55,19 @@ def run_yleaf(cram: Path, fasta: Path, out_dir: Path, *, threads: int) -> Path:
         ],
         label=LABEL,
     )  # fmt: skip
+    if not (folder / cram.stem / f"{cram.stem}.info").is_file():
+        raise RuntimeError(f"Yleaf did not finish {cram.name}{_stopped(folder)}")
     return folder / PREDICTION
+
+
+def _stopped(folder: Path) -> str:
+    """What stopped Yleaf, by its log in `folder`: the command that failed, else why it
+    skipped the sample; empty when the log says neither."""
+    log = folder / "run.log"
+    lines = log.read_text(errors="replace").splitlines() if log.is_file() else []
+    said = [x for x in lines if x.startswith("ERROR ")]
+    said = said or [x for x in lines if " - Skipping " in x]
+    return f": {said[0].partition(' - ')[2]}" if said else ""
 
 
 def read_yleaf(path: Path) -> YHaplogroup | None:

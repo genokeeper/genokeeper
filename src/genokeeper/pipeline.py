@@ -693,7 +693,7 @@ PREDICTED_GENOTYPES_STEP_VERSION = "1"
 TYPING_GENOTYPES_STEP_VERSION = "1"
 REPEATS_STEP_VERSION = "1"
 SMN_STEP_VERSION = "2"  # 2: Parascopy's depth from the shared `parascopy_depth` step
-YLEAF_STEP_VERSION = "1"
+YLEAF_STEP_VERSION = "2"  # 2: a sample Yleaf did not finish fails the step
 COVERAGE_STEP_VERSION = "1"
 DOSAGE_STEP_VERSION = "1"
 

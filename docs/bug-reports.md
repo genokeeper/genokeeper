@@ -57,7 +57,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-100](bugs/BR-100.md) | low | tests | Some rules of the bootstrap's download have no test, and the address check misses forms no refreshed step uses | 2026-12-23 |
 | [BR-101](bugs/BR-101.md) | low | ci | Tests read files that ci.yml counts as text, so a change to them alone can break the suite unseen | 2026-12-23 |
 | [BR-104](bugs/BR-104.md) | low | ci | A pull request retargeted to main starts no ci, so a required check stays pending | 2026-12-23 |
-| [BR-109](bugs/BR-109.md) | medium | ancestry | Yleaf exits 0 when its samtools fails, so a failed step reads as no haplogroup and is cached | 2026-12-24 |
+| [BR-110](bugs/BR-110.md) | medium | cnv | Parascopy leaves out a region that failed and exits 0, so a failure reads as no call and is cached | 2026-12-24 |
 
 ## Partially fixed (4)
 
@@ -79,7 +79,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (42)
+## Fixed (43)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -125,6 +125,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-094](bugs/BR-094.md) | The bootstrap needs curl 7.71.0 and does not say so, and every lasting download failure costs 50 seconds | `fix/download-resumes` |
 | [BR-095](bugs/BR-095.md) | A download cut late starts over: curl's retry empties what the attempt before it fetched | `fix/download-resumes` |
 | [BR-108](bugs/BR-108.md) | INSurVeyor goes on after one of its stages is killed and exits 0, so a partial call set is taken as whole | PR 118 (71bd9a0) |
+| [BR-109](bugs/BR-109.md) | Yleaf exits 0 when a step of its own fails, so a failure reads as no haplogroup or, from a file cut short, as a wrong one | `fix/yleaf-failed-step` |
 
 ## Void identifiers (0)
 
