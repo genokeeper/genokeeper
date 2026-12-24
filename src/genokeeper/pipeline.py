@@ -2085,6 +2085,25 @@ def _prs_sites(
             yield allele, called, None if alone else reliability.level
 
 
+def _free_nextflow_work(step: str, kept: _Step) -> None:
+    """Delete Nextflow's work folder, `work` beside the complete `results` that `kept`
+    names, and nothing else: tens of GB that no later step or run reads. Called once the
+    results were read, for its tasks' logs explain bad ones. A link in it goes, not what it
+    points to. It stays, with one line on stderr, when it cannot be deleted
+    (the next run tries again) or when a result is a link, which may point into it."""
+    work = kept.path.with_name("work")
+    if not work.is_dir():
+        return
+    try:
+        for path in kept.path.rglob("*"):
+            if path.is_symlink():
+                raise OSError(f"{path} is a link")
+        shutil.rmtree(work)
+    except OSError as e:
+        said = f"the temporary files in {work} were not all deleted: {_one_line(e)}"
+        print(f"genokeeper run: {step}: {said}", file=sys.stderr)
+
+
 def pgsc_step(
     work: Path,
     *,
@@ -2106,7 +2125,8 @@ def pgsc_step(
     point, which `history` reads as no change. Docker not running, pgsc_calc failing, or a
     task the containment check cannot verify refuses the run (`RunRefused`), and nothing of
     the step is kept: a failed Nextflow's stdout and `.nextflow.log` go to
-    `<work>/<step>-failed/`, which the next failure replaces and the refusal names.
+    `<work>/<step>-failed/`, which the next failure replaces and the refusal names. The
+    caller deletes a complete one's Nextflow work folder (`_free_nextflow_work`).
     `one_row_per_alt` is the research run's: the alleles of its 27 files pile up on one
     position, and plink2 refuses more than 254 ALTs on a row and drops any row with two."""
     with tempfile.TemporaryDirectory(dir=work, prefix=".pgsc-input-") as tmp:
@@ -2196,6 +2216,7 @@ def _research_layer(
                 one_row_per_alt=True,
             )
             results = _pgsc_results(steps["pgsc_research"], research.files)
+            _free_nextflow_work("pgsc_research", steps["pgsc_research"])
         return results, None, research.record(panel_sha)
     except Exception as e:
         if isinstance(e.__cause__ or e, DockerUnavailable):
@@ -5216,6 +5237,7 @@ def run_genome(
         lab=lab,
     )
     prs_results = _pgsc_results(steps["pgsc"], prs.files)
+    _free_nextflow_work("pgsc", steps["pgsc"])
     research_results, research_failed, research_record = _research_layer(
         work,
         steps,
