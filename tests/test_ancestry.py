@@ -190,10 +190,12 @@ def test_run_hmmix_one_container(
 # What hmmix 0.9.2 does with the two tools: a shell command it reads and never waits for.
 HMMIX = """\
 #!/bin/bash
+echo "$1" >> ran
 case $1 in
   create_ingroup)
     sh -c 'bcftools view -v snps x | bcftools norm -m +any | vcftools --vcf -' >/dev/null
-    seq 1 2000 > obs.S.txt;;
+    seq 1 2000 > obs.S.txt
+    [ -z "$DIES" ] || exit 1;;
   decode) sh -c 'bcftools view -a -R x y' >/dev/null; echo chrom > decoded.diploid.txt;;
 esac
 exit 0
@@ -206,6 +208,32 @@ if [ -n "$ORPHAN" ] && [[ "$(basename "$0") $*" == *"$ORPHAN"* ]]; then kill -9 
 if [ -n "$FAIL" ] && [[ "$(basename "$0") $*" == *"$FAIL"* ]]; then exit 7; fi
 exit 0
 """
+
+
+def _run_script(
+    tmp_path: Path, env: dict[str, str]
+) -> subprocess.CompletedProcess[str]:
+    """The script itself in `tmp_path/w`, with stand-ins for the tools."""
+    tools, work = tmp_path / "tools", tmp_path / "w"
+    tools.mkdir()
+    work.mkdir()
+    for name, text in {
+        "hmmix": HMMIX,
+        "bcftools": CHILD,
+        "vcftools": CHILD,
+        "tar": "#!/bin/sh\n",
+    }.items():
+        (tools / name).write_text(text)
+        (tools / name).chmod(0o755)
+    off = dict.fromkeys(("KILL", "FAIL", "ORPHAN", "DIES"), "")
+    path = {"PATH": f"{tools}:{os.environ['PATH']}"}
+    return subprocess.run(
+        ["bash", "-c", archaic._SCRIPT, "hmmix", "x.vcf.gz", str(work), "1000"],  # pyright: ignore[reportPrivateUsage]
+        env=path | off | env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
 
 
 @pytest.mark.parametrize(
@@ -222,38 +250,38 @@ exit 0
 def test_hmmix_is_refused_when_a_tool_it_started_failed(
     tmp_path: Path, how: str, which: str, said: str | None
 ) -> None:
-    """The script itself, with stand-ins for the tools: hmmix ends well either way."""
-    tools, work = tmp_path / "tools", tmp_path / "w"
-    tools.mkdir()
-    work.mkdir()
-    for name, text in {
-        "hmmix": HMMIX,
-        "bcftools": CHILD,
-        "vcftools": CHILD,
-        "tar": "#!/bin/sh\n",
-    }.items():
-        (tools / name).write_text(text)
-        (tools / name).chmod(0o755)
-    env = {
-        "PATH": f"{tools}:{os.environ['PATH']}",
-        "KILL": "",
-        "FAIL": "",
-        "ORPHAN": "",
-        how: which,
-    }
-    ran = subprocess.run(
-        ["bash", "-c", archaic._SCRIPT, "hmmix", "x.vcf.gz", str(work), "1000"],  # pyright: ignore[reportPrivateUsage]
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    """hmmix ends well either way."""
+    ran, work = _run_script(tmp_path, {how: which}), tmp_path / "w"
     if said is None:
         assert ran.returncode == 0, ran.stderr
         assert (work / archaic.DECODED).is_file()
     else:
         assert ran.returncode != 0
         assert said in ran.stderr
+        # Checked after each command: nothing runs on what a failed one left.
+        last = "decode" if "-a -R" in which else "create_ingroup"
+        assert (work / "ran").read_text().split()[-1] == last
+
+
+@pytest.mark.parametrize(
+    ("env", "said"),
+    [
+        (
+            {"KILL": "vcftools", "FAIL": "norm"},
+            "bcftools ended with exit 7, vcftools ended with exit 137",
+        ),
+        ({"KILL": "vcftools", "DIES": "1"}, "vcftools ended with exit 137"),
+        ({"DIES": "1"}, None),
+    ],
+    ids=["two tools", "hmmix dies of it", "hmmix alone"],
+)
+def test_hmmix_names_every_tool_that_failed(
+    tmp_path: Path, env: dict[str, str], said: str | None
+) -> None:
+    ran = _run_script(tmp_path, env)
+    assert ran.returncode != 0
+    assert ("ended with" in ran.stderr) is (said is not None)
+    assert said is None or said in ran.stderr
 
 
 def _statements(tmp_path: Path, source: AncestrySource) -> dict[str, dict[str, object]]:
