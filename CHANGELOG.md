@@ -123,6 +123,10 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   run: the scores themselves on Linux.
 - The bootstrap installs seqtk on a Mac too, and `--check` lists it when it is missing: a run from a
   BAM or CRAM needs it, and so do the calibration steps that cut a reference sample down.
+- The README, the PyPI page, the Zenodo description and the demo site's `llms.txt` said that a kind
+  of call whose error rate could not be measured is withheld. For small variants that was wrong:
+  such a call is shown, marked "outside calibrated regions" and graded on DeepVariant's own
+  quality score. The texts now say so; the grading is unchanged.
 
 ## [0.3.1] — 2026-12-17
 
