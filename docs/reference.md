@@ -828,21 +828,24 @@ close nothing.
 5. **Small groups are merged, never removed.** A group with fewer than `MIN_GROUP` reference
    individuals (the Ashkenazi group is one) cannot be a label of its own: in the second step it
    counts as failing whatever its recovery, and it joins the label it leaks to most. Its people
-   are then donors of that label's mixtures and the label's coverage is measured with them. The
+   are then part of that label's reference people. The
    other variant, removing the group from the labels and leaving its individuals unlabelled in the
    supervised build, was rejected: a person whose nearest named group is a small group would be
    shown shares over other labels that were never tested on people like them; the rule would
    then need a second one, withholding the percentages whenever the nearest named group is not a
    member of a shown label, and that cannot be measured by this table. Under the merge such a person
    is shown the share of the label that holds their group, with the group named among its members,
-   and the label's coverage is a measurement that includes their group's few individuals.
-   What it does not give: a measurement for the small group alone, which rests on one or two
-   held-out individuals.
+   and the label's coverage was measured on the donors of the label's other groups, whom the
+   fold split may or may not have given the small group's people (the 2026-12-24 table drew none
+   of the Ashkenazi group's seven). What it does not give: a measurement for the small group alone.
 6. **What is shown for the rest.** The shares of labels without the mark are summed into one line,
    "not resolved among these groups", with a range from the copies' summed shares; labels under 5%
    and a fifth label of 5% or more are counted in the same line; a missing coarse result is
    stated in the reasons. No share of an unmarked label is shown or folded into another label.
-   When no label is marked the statement is withheld with that reason.
+   When no label is marked the statement is withheld with that reason. Added on 2026-12-24 after
+   the first design-4 table's figures were seen, and moving no threshold: when a person's shares
+   in marked labels sum to under 5%, the statement is withheld with the reason that the shares lie
+   in groups the calibration could not judge.
 
 The calibration's simulation runs its projections in parallel: `GENOKEEPER_ANCESTRY_FINE_WORKERS`
 sets how many (default: the machine's threads, at most 8). The table does not depend on it.
