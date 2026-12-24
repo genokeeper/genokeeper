@@ -17,7 +17,6 @@ line, for the bootstrap; `build-panel LAB` and `build-af LAB` build the panel-de
 import heapq
 import json
 import os
-import shutil
 import sys
 import tempfile
 from collections.abc import Iterable, Iterator, Sequence
@@ -147,11 +146,6 @@ def build_panel_reference(panel: Path, out: Path, *, threads: int) -> Path:
     1..K by name) and `groups.json`, then fastmixture's `--supervised` run in its image,
     which writes the P file returned. Both containers run offline, gated `LABEL`."""
     out.mkdir(parents=True, exist_ok=True)
-    # What an attempt killed in the middle left: nothing reads it, and it is tens of GB.
-    for stale in (*out.glob(".panel-*"), *out.glob(".sort-*")):
-        shutil.rmtree(stale)
-    for stale in out.glob(".freq.*"):
-        stale.unlink()
     with tempfile.TemporaryDirectory(dir=out, prefix=".panel-") as tmp:
         work = Path(tmp)
         found = extract_panel_members(panel, work)
@@ -264,11 +258,6 @@ def build_roh_af(panel: Path, out: Path) -> list[Path]:
     `--freq --loop-cats SuperPop` over the panel's unrelated samples' autosomal biallelic
     SNPs in pgsc_calc's image (offline, gated `LABEL`), written by `write_af_file`."""
     out.mkdir(parents=True, exist_ok=True)
-    # What an attempt killed in the middle left: nothing reads it, and it is tens of GB.
-    for stale in (*out.glob(".panel-*"), *out.glob(".sort-*")):
-        shutil.rmtree(stale)
-    for stale in out.glob(".freq.*"):
-        stale.unlink()
     with tempfile.TemporaryDirectory(dir=out, prefix=".panel-") as tmp:
         work = Path(tmp)
         found = extract_panel_members(panel, work)

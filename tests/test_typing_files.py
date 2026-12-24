@@ -185,6 +185,37 @@ def test_roh_af_sorted_in_pieces_is_the_same_file(
     ]
 
 
+def test_roh_af_ties_inside_one_piece(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rows of one position that land in one piece come out by REF, ALT and frequency, as
+    the whole sort put them, and positions are compared as numbers (BR-159)."""
+    monkeypatch.setattr(typing_files, "SORT_ROWS", 8)
+    text = "#CHROM\tPOS\tID\tREF\tALT\tALT_FREQS\tOBS_CT\n" + "".join(
+        f"1\t{pos}\t.\t{ref}\t{alt}\t{freq}\t12\n"
+        for pos, ref, alt, freq in [
+            (100, "T", "A", "0.5"),
+            (9, "G", "T", "0.25"),
+            (100, "G", "C", "0.5"),
+            (100, "G", "A", "0.75"),
+            (100, "G", "A", "0.5"),
+            (10, "A", "C", "0.125"),
+        ]
+    )
+    afreq = tmp_path / "freq.AFR.afreq"
+    afreq.write_text(text)
+    out = typing_files.write_af_file(afreq, tmp_path / "af.AFR.tsv.gz")
+    with pysam.BGZFile(str(out)) as f:  # type: ignore[no-untyped-call]
+        lines = f.read().decode().splitlines()
+    assert lines == _af_lines_by_sorting_whole(text)
+    assert lines[2:] == [
+        "chr1\t100\tG,A\t0.5",
+        "chr1\t100\tG,A\t0.75",
+        "chr1\t100\tG,C\t0.5",
+        "chr1\t100\tT,A\t0.5",
+    ]
+
+
 def test_roh_af_memory_does_not_grow_with_the_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -229,11 +260,6 @@ def test_roh_af_one_file_per_category(
 
     monkeypatch.setattr(typing_files, "run_container", fake)
     out_dir = tmp_path / "roh"
-    # What an attempt killed in the middle leaves behind (BR-159): gone after the next one.
-    (out_dir / ".panel-killed").mkdir(parents=True)
-    (out_dir / ".panel-killed" / "panel.pgen").write_text("x")
-    (out_dir / ".sort-killed").mkdir()
-    (out_dir / ".freq.OLD.afreq").write_text("x")
     written = build_roh_af(panel, out_dir)
     assert written == [out_dir / f"af.{pop}.tsv.gz" for pop in POPS]
     assert all(Path(f"{p}.tbi").exists() for p in written)
