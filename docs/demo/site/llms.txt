@@ -21,9 +21,9 @@ the repository, as Markdown.
 
 ## Guides
 
-- [What can I do with my tellmeGen FASTQ files?](https://genokeeper.github.io/genokeeper/tellmegen-fastq.html): what each file of the delivery is, and how to analyse the reads
-- [How do I analyse a DNBSEQ-T7 genome on a Mac?](https://genokeeper.github.io/genokeeper/dnbseq-t7-mac.html): telling the T7 from the T7+ and the G400, Google's T7 model, measured accuracy
-- [Can I run DeepVariant on a Mac with Apple silicon?](https://genokeeper.github.io/genokeeper/deepvariant-apple-silicon.html): Docker and Rosetta settings, the command, memory per shard, native builds
+- [What can I do with my tellmeGen FASTQ files?](https://genokeeper.github.io/genokeeper/tellmegen-fastq.html): what one delivery held, and how to analyse the reads
+- [How do I analyse a DNBSEQ-T7 genome on a Mac?](https://genokeeper.github.io/genokeeper/dnbseq-t7-mac.html): the read-name check, the bwa and DeepVariant commands with Google's T7 model, measured accuracy
+- [Can I run DeepVariant on a Mac with Apple silicon?](https://genokeeper.github.io/genokeeper/deepvariant-apple-silicon.html): Docker and Rosetta settings, the command, how many shards, native builds
 
 ## The HG002 demo
 

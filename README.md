@@ -25,12 +25,13 @@ when a newer release is out. It never runs the refresh for you.
 <!-- release-notes:end -->
 
 **Will it work for you today?**
-- **Your files:** the reads of an original DNBSEQ-T7 run of about 30x, as a FASTQ pair or one BAM or
-  CRAM of the whole run. Not Illumina reads, not a VCF, not a 23andMe-style file.
+- **Your files:** the reads of an original DNBSEQ-T7 run of about 30x, as a FASTQ pair. One BAM or
+  CRAM of the whole run is taken too (a CRAM with its reference FASTA), but no whole genome has been
+  run that way yet. Not Illumina reads, not a VCF, not a 23andMe-style file.
 - **Your machine:** a Mac with Apple silicon and 48 GB of memory, 1 TB of free disk, about 1.5 TB of
   downloads and several days.
 - **No match?** [How Genokeeper compares](#how-genokeeper-compares) names tools that take other
-  files or run on 16 GB.
+  files or ask for less memory.
 - **No genome?** [Open the HG002 dashboard](https://genokeeper.github.io/genokeeper/dashboard.html):
   the results of a public reference genome, in your browser, with nothing to install.
 
@@ -598,13 +599,16 @@ accuracy, and no group listed there endorses its output.
   Genokeeper starts from the FASTQ, and its pipeline uploads none of your data
   ([Privacy and network](#privacy-and-network)).
 - **Personal tools that start from reads**, such as [OwnGenome](https://github.com/GeiserX/OwnGenome).
-  By its documentation (read on 2026-12-24) it takes FASTQ, BAM or VCF from any vendor, long reads
-  too, asks for 16 GB of memory at least and also runs on Linux and Windows (WSL2). Genokeeper takes
-  none of those files but a DNBSEQ-T7's reads, and needs a larger Mac. What it adds is an error rate
-  on the single result: each genotype that a Genome in a Bottle truth set reaches shows the chance
-  it is wrong, measured on calls of the same kind. OwnGenome publishes the accuracy of its whole call
-  set on HG002; we found no such rate per result in its documentation. For Illumina reads or a
-  smaller machine, OwnGenome is the better fit today.
+  What follows about it is from its own documentation, read on 2026-12-24. It takes FASTQ, BAM or
+  VCF from any vendor, long reads too, and runs on Linux, Windows (WSL2) and Macs, where it says
+  emulation makes it 2 to 5 times slower on Apple silicon. It asks for 16 GB of memory at least and
+  recommends 32 GB; a 16 GB machine needs swap for the polygenic scores. It asks for about 700 GB of
+  free disk from FASTQ. It publishes its accuracy on HG002 for SNVs, indels and structural variants,
+  inside and outside difficult regions. Genokeeper takes only a DNBSEQ-T7's reads and needs a larger
+  Mac. What it adds is an error rate on the single result: each genotype that a Genome in a Bottle
+  truth set reaches shows the chance it is wrong, measured on calls of the same kind. We found no
+  such rate per result in the OwnGenome pages we read. If your reads are Illumina's, or your machine
+  has less than 48 GB but meets those needs, OwnGenome fits and Genokeeper does not.
 - **Open-source tools that start from a VCF**, such as OpenCRAVAT or PharmCAT on its own. They
   annotate calls that some other pipeline made. Genokeeper makes the calls itself and measures
   the error rate of each kind; PharmCAT is one of the tools it runs. If you only have a VCF, those

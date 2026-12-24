@@ -19,47 +19,95 @@
 <main>
 <h1>How do I analyse a DNBSEQ-T7 genome on a Mac?</h1>
 <p>Align the reads to GRCh38 with bwa, then call variants with DeepVariant and the model Google trained for
-this sequencer. Both run on an Apple-silicon Mac: bwa natively, DeepVariant in Docker under Rosetta. We
-measured this route on a public reference sample, HG003, and the numbers are below.</p>
+this sequencer. Both run on an Apple-silicon Mac: bwa natively, DeepVariant in Docker under Rosetta. genokeeper
+runs this route on GRCh38 with its known false duplications masked. We measured it that way on a public
+reference sample, HG003, and the numbers are below.</p>
 
-<h2>First, make sure the reads are from the original T7</h2>
-<p>MGI's sequencers share a read-name format, and the letters at the start name the flowcell:</p>
+<h2>First, check that the reads look like the original T7's</h2>
+<p>Print the first read's name:</p>
 <pre><code>gzip -dc genome_1.fq.gz | head -n 1</code></pre>
+<p>These are the rules genokeeper's own check applies to the first 100,000 reads. They are what
+<a href="https://github.com/genokeeper/genokeeper/blob/main/src/genokeeper/align.py">our code</a> relies on,
+not a manufacturer's specification. The whole shape counts, not the first letter.</p>
 <div class="wrap"><table>
-<tr><th>Name starts with</th><th>Sequencer</th></tr>
-<tr><td><code>@E</code> and digits</td><td>DNBSEQ-T7, the original</td></tr>
-<tr><td><code>@ML</code> and digits</td><td>DNBSEQ-T7+, which writes base qualities in four levels only</td></tr>
-<tr><td><code>@V</code> and digits</td><td>DNBSEQ-G400</td></tr>
-<tr><td>an instrument name, then fields split by colons</td><td>Illumina</td></tr>
+<tr><th>Shape of the name</th><th>What genokeeper does</th></tr>
+<tr><td><code>@E…L…C…R…</code>, a number after each letter, as in
+<code>@E200012345L1C001R0010000001/1</code></td><td>takes it as an original DNBSEQ-T7, if the base
+qualities have five levels or more</td></tr>
+<tr><td>the same shape, but <code>ML</code> or <code>V</code> in place of <code>E</code></td><td>refuses it, as
+DNBSEQ-T7+ or DNBSEQ-G400</td></tr>
+<tr><td>seven or eight fields split by colons, as in
+<code>@E00123:8:HABCDCCXY:1:1101:1000:1000</code></td><td>refuses it as Illumina. An Illumina HiSeq X name can
+start with <code>E</code> and digits too</td></tr>
 </table></div>
-<p>Do not trust the platform label in a BAM or CRAM header. DNBSEQ data is often labelled ILLUMINA.</p>
+<p>genokeeper does not read the platform label in a BAM or CRAM header, which can name another platform.</p>
 
-<h2>Use the T7 model</h2>
-<p>DeepVariant's standard WGS model is not the one Google publishes for this machine. Its
+<h2>Align the reads</h2>
+<p>These are the tools and options genokeeper uses, with shorter file names. Install them with
+<code>brew install bwa samtools</code>. The FASTA is GRCh38 without alternate contigs; the case study linked below
+says where to download it.</p>
+<pre><code>mkdir -p reads out
+bwa index ref/GRCh38.fa
+samtools faidx ref/GRCh38.fa
+bwa mem -t 8 -K 100000000 -Y -R '@RG\tID:me\tSM:me\tPL:DNBSEQ' \
+    ref/GRCh38.fa genome_1.fq.gz genome_2.fq.gz \
+  | samtools fixmate -m -u - - \
+  | samtools sort -u -T reads/sort - \
+  | samtools markdup -T reads/markdup -O cram --reference ref/GRCh38.fa - reads/genome.cram
+samtools index reads/genome.cram</code></pre>
+
+<h2>Call the variants with the T7 model</h2>
+<p>Google's
 <a href="https://github.com/google/deepvariant/blob/r1.10/docs/deepvariant-complete-t7-case-study.md">T7
-case study</a> gives a separate checkpoint, <code>weights-51-0.995354.ckpt</code>, passed with
-<code>--customized_model</code>. Keep the <code>example_info.json</code> that comes with it in the same folder:
-DeepVariant reads the model's input layout from it. The commands are in
-<a href="deepvariant-apple-silicon.html">the DeepVariant guide</a>.</p>
+case study</a> for DeepVariant 1.10 uses a separate checkpoint in place of the standard WGS model. It has four
+files, and DeepVariant reads all of them, so keep them in one folder:</p>
+<pre><code>mkdir -p model
+base=https://storage.googleapis.com/deepvariant/complete-case-study-testdata/complete-t7
+for f in weights-51-0.995354.ckpt.data-00000-of-00001 weights-51-0.995354.ckpt.index \
+         example_info.json model.example_info.json; do
+  curl -f -o "model/$f" "$base/$f"
+done</code></pre>
+<p>Then call the variants. <a href="deepvariant-apple-silicon.html">The DeepVariant guide</a> has the Docker
+settings to make first, and explains the first three lines, which set the number of shards.</p>
+<pre><code>CPUS=$(sysctl -n hw.ncpu)
+SHARDS=$(( $(docker info --format '{{.MemTotal}}') / 2147483648 ))
+if [ "$SHARDS" -gt "$CPUS" ]; then SHARDS=$CPUS; fi
+docker run --rm --platform linux/amd64 --network none \
+  -v "$PWD/ref":/ref:ro -v "$PWD/reads":/reads:ro \
+  -v "$PWD/model":/model:ro -v "$PWD/out":/out \
+  google/deepvariant:1.10.0 /opt/deepvariant/bin/run_deepvariant \
+  --model_type=WGS \
+  --customized_model=/model/weights-51-0.995354.ckpt \
+  --ref=/ref/GRCh38.fa \
+  --reads=/reads/genome.cram \
+  --output_vcf=/out/genome.vcf.gz \
+  --output_gvcf=/out/genome.g.vcf.gz \
+  --intermediate_results_dir=/out/intermediate \
+  --num_shards="$SHARDS"</code></pre>
 
 <h2>What accuracy to expect</h2>
 <div class="wrap"><table>
 <tr><th>Measured by</th><th>Sample and region</th><th>SNP F1</th><th>Indel F1</th></tr>
-<tr><td>genokeeper</td><td>HG003, chromosomes 1 to 22, about 30x</td><td>0.99614</td><td>0.99612</td></tr>
+<tr><td>genokeeper</td><td>HG003, chromosomes 1 to 22</td><td>0.99614</td><td>0.99612</td></tr>
 <tr><td>Google</td><td>HG001, chromosome 20</td><td>0.997509</td><td>0.998207</td></tr>
 </table></div>
-<p>Both use DeepVariant 1.10.0, this checkpoint and Genome in a Bottle's v4.2.1 truth. The samples and
+<p>Our row is on <a href="calibration.html">the calibration page</a>, in the row "Small-variant genotypes,
+chr1-22". Google's is in the case study. Both use DeepVariant 1.10.0, this checkpoint and Genome in a Bottle's v4.2.1 truth. The samples and
 regions differ, so the rows do not compare two pipelines.</p>
-<p>One F1 hides a wide spread. On HG003, a heterozygous or homozygous SNP call in an easy region with a
-genotype quality of 40 to 49 was wrong once in 1,965,359 calls. An indel call in a difficult region with
-a quality below 10 was wrong in 27% of cases. <a href="calibration.html">The calibration page</a> has every
-cell.</p>
+<p>One F1 hides a wide spread. The same page's table "genotype error per cell" of <code>small_variants</code> has
+these two rows for HG003:</p>
+<ul>
+<li><code>variant snv easy 40</code>: 1 wrong genotype in 1,965,359 calls. These are SNP calls in easy regions
+with a genotype quality of 40 to 49.</li>
+<li><code>variant indel difficult 0</code>: 547 wrong in 2,014, a rate the table gives as 0.272. These are indel
+calls in difficult regions with a genotype quality below 10.</li>
+</ul>
 
 <h2>Or run the whole route with one tool</h2>
 <p>genokeeper does the steps above and keeps going: quality checks, the calls, then ClinVar, drug response,
 polygenic scores, haplogroups, repeats and copy number. Each small-variant genotype carries the error
-rate of its own cell in that table, or says that none was measured there. It takes reads of the original
-T7 only and refuses the T7+, the G400 and Illumina.</p>
+rate of its own cell in its calibration tables, or says that none was measured there. It refuses the reads that
+the table above says it refuses.</p>
 <ul>
 <li>A Mac with Apple silicon and 48 GB of memory</li>
 <li>1 TB of free disk and about 1.5 TB of downloads, most of them reference samples and gnomAD</li>
@@ -67,7 +115,7 @@ T7 only and refuses the T7+, the G400 and Illumina.</p>
 </ul>
 <p>Start with the <a href="https://github.com/genokeeper/genokeeper#quick-start">quick start</a>, or look at
 <a href="dashboard.html">the results for HG002</a> first. If your files are from tellmeGen,
-<a href="tellmegen-fastq.html">this guide</a> says what each one is.</p>
+<a href="tellmegen-fastq.html">this guide</a> says what one delivery held.</p>
 </main>
 <footer>
 <p>Written on 24 December 2026 by the maintainer of
