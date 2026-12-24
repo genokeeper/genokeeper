@@ -6,7 +6,7 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 ## [0.3.2] — unreleased
 
 - A DeepVariant gVCF whose header does not declare the `NoCall` or `RefCall` filter is imported.
-  It stopped with bcftools' message that the filter is not in the header (BR-132).
+  It was refused as a file that may be cut short or damaged, which it was not (BR-132).
 - The closest-groups statement no longer adds its generic "too few samples to name" note where
   it has its own sentence about such a group (one is as close or closer) or where it lists no
   group at all (no reference group is close); the dashboard's wording is "nearest groups that can
