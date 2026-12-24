@@ -98,13 +98,46 @@ def test_split_half_deals_the_largest_label_into_two_fake_labels(
     seen: dict[str, object] = {}
 
     def fake(ref2, labels2, train, held, work):
+        # the container mounts this folder alone: nothing in it may point outside it
+        for name in ("pruned.bed", "pruned.bim", "pruned.fam"):
+            assert (ref2 / name).resolve().parent == ref2.resolve(), name
         seen["fam"] = (ref2 / "pruned.fam").read_text().splitlines()
         seen["groups"] = json.loads((labels2 / "groups.json").read_text())["groups"]
         return [], {}
 
     monkeypatch.setattr(r, "rebuild", fake)
     r.split_half(ref, labels, tmp_path / "t", tmp_path / "h", tmp_path / "w")
+    assert (ref / "pruned.bed").read_bytes() == b"x"  # the original is untouched
     assert sorted(seen["groups"]) == ["B", "HALF_A", "HALF_B"]  # type: ignore[arg-type]
     firsts = [line.split()[0] for line in seen["fam"]]  # type: ignore[union-attr]
     assert firsts.count("HALF_A") == 3 and firsts.count("HALF_B") == 3
     assert firsts[6:] == ["B", "B"]
+
+
+def test_split_half_copies_when_a_hard_link_is_refused(tmp_path, monkeypatch) -> None:
+    import json
+    import os
+
+    ref = tmp_path / "ref"
+    ref.mkdir()
+    (ref / "pruned.bed").write_bytes(b"x")
+    (ref / "pruned.bim").write_text("v\n")
+    (ref / "pruned.fam").write_text("A a0 0 0 0 -9\nA a1 0 0 0 -9\n")
+    labels = tmp_path / "labels"
+    labels.mkdir()
+    (labels / "groups.json").write_text(json.dumps({"K": 1, "groups": {"A": 1}}))
+
+    def refuse(src, dst):
+        raise OSError("cross-device link")
+
+    monkeypatch.setattr(os, "link", refuse)
+    got: dict[str, bytes] = {}
+
+    def fake(ref2, labels2, train, held, work):
+        got["bed"] = (ref2 / "pruned.bed").read_bytes()
+        assert not (ref2 / "pruned.bed").is_symlink()
+        return [], {}
+
+    monkeypatch.setattr(r, "rebuild", fake)
+    r.split_half(ref, labels, tmp_path / "t", tmp_path / "h", tmp_path / "w")
+    assert got["bed"] == b"x"

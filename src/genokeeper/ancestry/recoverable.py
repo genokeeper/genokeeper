@@ -19,7 +19,9 @@ The rule, fixed before any held-out projection was run:
 """
 
 import json
+import os
 import random
+import shutil
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -188,7 +190,10 @@ def split_half(
     ref2.mkdir(parents=True, exist_ok=True)
     for name in ("pruned.bed", "pruned.bim"):
         (ref2 / name).unlink(missing_ok=True)
-        (ref2 / name).symlink_to((ref / name).resolve())
+        try:  # a file inside the folder that is mounted: a link to one outside points at nothing
+            os.link(ref / name, ref2 / name)
+        except OSError:  # another file system
+            shutil.copyfile(ref / name, ref2 / name)
     fam = (ref / "pruned.fam").read_text().splitlines()
     (ref2 / "pruned.fam").write_text(
         "".join(
