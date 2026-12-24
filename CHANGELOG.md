@@ -5,11 +5,12 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
-- `bootstrap.sh --with-vep` needs less room while it runs: the 27.6 GB cache archive is deleted as
-  soon as the cache is unpacked from it, not at the step's end, and REVEL is sorted through a pipe
-  with compressed temporary files, with no uncompressed copy on disk. The step needed about 41 GB
-  above its start at its peak; it now needs about 28 GB, the unpacking's own. A step cut after the
-  unpacking goes on from the cache and does not download the archive again (BR-122).
+- `bootstrap.sh --with-vep` deletes the 27.6 GB cache archive as soon as the cache is unpacked from
+  it, not at the step's end. From its start the step needed about 69 GB at its peak (the archive,
+  the unpacked cache and about 13 GB for sorting REVEL) and now needs about 56 GB (the archive and
+  the cache; REVEL's 13 GB come after the archive has gone); the cache's size is an estimate. A step
+  cut after the unpacking goes on from the cache and does not download the archive again; a cache
+  whose `info.txt` no longer matches its record is unpacked anew, from a fresh download (BR-122).
 - The closest-groups statement no longer adds its generic "too few samples to name" note where
   it has its own sentence about such a group (one is as close or closer) or where it lists no
   group at all (no reference group is close); the dashboard's wording is "nearest groups that can

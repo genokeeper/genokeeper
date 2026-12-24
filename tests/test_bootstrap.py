@@ -2569,8 +2569,8 @@ def test_vep_step_drops_the_archive_once_the_cache_is_unpacked(
     vep_downloads: VepDownloads,
 ) -> None:
     """The step's peak on disk is the unpacking's own (BR-122): the cache is in place and its
-    archive gone before the score files are made, REVEL leaves no uncompressed copy, and a
-    step cut after the unpacking goes on without the archive, which nothing serves here."""
+    archive gone before the score files are made, and a step cut after the unpacking goes
+    on without the archive, which nothing serves then."""
     v = vep_downloads
     files = vep_files(Path(v.env["GENOKEEPER_HOME"]))
     work = files.folder / ".download"
@@ -2579,10 +2579,18 @@ def test_vep_step_drops_the_archive_once_the_cache_is_unpacked(
     assert "converting nmdEscMane.bb to BED failed" in cut.stderr
     assert (files.folder / "cache/homo_sapiens/116_GRCh38/info.txt").is_file()
     assert not (work / "homo_sapiens_vep_116_GRCh38.tar.gz").exists()
-    assert (work / "revel.tsv.gz").is_file()
-    assert not (work / "revel.sorted").exists()
     done = _run(v.env, f"{v.pins}; {NMD_STUB}; with_vep=1; step_vep; check=1; step_vep")
     assert (done.returncode, done.stdout) == (0, ""), done.stderr
+    # A cache that no longer matches its record is not taken for a complete one: the
+    # archive is fetched again and the cache unpacked anew.
+    info = files.folder / "cache/homo_sapiens/116_GRCh38/info.txt"
+    info.write_text("")
+    for made in v.made.iterdir():
+        shutil.copy(made, v.serve / made.name)
+    again = _run(v.env, f"{v.pins}; {NMD_STUB}; with_vep=1; step_vep; check=1; step_vep")
+    assert (again.returncode, again.stdout) == (0, ""), again.stderr
+    assert info.read_text() == "species\thomo_sapiens\n"
+    assert "homo_sapiens_vep_116_GRCh38.tar.gz" in Path(v.env["CURL_LOG"]).read_text()
 
 
 # --- slice 3a: Parascopy's data and HG002 ---------------------------------------------------
