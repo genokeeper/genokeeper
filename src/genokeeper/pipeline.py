@@ -3199,6 +3199,10 @@ def insertion_steps(
     def build_scramble(out: Path) -> None:
         read_scramble(run_scramble(cram, fasta, out, regions=regions, threads=threads))
 
+    for kept in (work / "scramble").glob("*/meis.txt"):
+        if kept.stat().st_size == 0:  # kept before `build_scramble` refused it
+            kept.unlink()  # `_cached` builds a step without its file again
+
     common = [cram_key, fasta_sha]
     _side_by_side(
         lambda: _cached_step(
@@ -3300,7 +3304,8 @@ def paralog_steps(
         """The loci whose model is not on Parascopy's own list of the regions it finished:
         it logs one that failed, leaves it out and exits 0. A locus without a row in `bed`
         is no sign of that: it writes none for a copy whose own number it cannot tell."""
-        finished = (bed.parent / "model" / "list.txt").read_text().split()
+        listed = bed.parent / "model" / "list.txt"
+        finished = listed.read_text().split() if listed.is_file() else []
         return [n for n, at in LOCI.items() if f"{at.model}.gz" not in finished]
 
     def build_loci(out: Path) -> None:
@@ -3316,6 +3321,8 @@ def paralog_steps(
         )
         if lost := unfinished(bed):
             raise RuntimeError(f"Parascopy did not finish {', '.join(lost)}")
+        for name, at in LOCI.items():  # a table no one can read is not kept
+            read_locus(bed, at, loci[name])
         _, models = parascopy_data(lab)
         parts = unique_part(spans[unique], models / f"{strc.model}.gz")
         ratio = depth_ratio(cram, fasta, parts, mean_depth)
@@ -3877,7 +3884,7 @@ ROH_STEP_VERSION = "1"
 BLOODGROUPS_STEP_VERSION = "1"
 NO_FINE_REFERENCE = "not run: no fine reference; run genokeeper build-fine-panel"
 ADMIXTURE_STEP_VERSION = "2"  # 2: one row per pruned.bim row
-ARCHAIC_STEP_VERSION = "1"
+ARCHAIC_STEP_VERSION = "2"  # 2: a tool hmmix started that failed fails the step
 CLOSEST_STEP_VERSION = "1"
 # The fine reference's files a person's projection reads (their sha256 is in the step key).
 FINE_REFERENCE_FILES = (

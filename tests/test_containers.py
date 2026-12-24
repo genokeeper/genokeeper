@@ -218,6 +218,20 @@ def test_an_append_that_fails_is_refused_with_its_own_error(
         assert len(message.splitlines()) == 1
 
 
+@pytest.mark.parametrize("staging", [".building-1a2b", ".qc-1a2b", ".phase-1a2b"])
+def test_a_failed_append_names_a_folder_that_stays(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, staging: str
+) -> None:
+    """A step's staging folder is deleted when the step fails, so the message names the
+    folder above it."""
+    folder = tmp_path / "work" / "delly" / staging / "out"
+    folder.mkdir(parents=True)
+    _failing_check(monkeypatch, 3, "No space left on device")
+    with pytest.raises(DockerUnavailable) as refused:
+        containers.check_appends(folder)
+    assert f"free space in {tmp_path / 'work' / 'delly'} first" in str(refused.value)
+
+
 def test_a_check_that_did_not_run_is_no_failed_append(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -418,6 +418,7 @@ def test_a_table_built_again_under_its_versions_decides_a_run(lab: Lab) -> None:
     lab.snapshot()
     latest = snapshots(lab.root)[-1]
     build("withheld", "built on Tuesday")
+    (tables.folder(lab.lab, "stage3") / ".DS_Store").write_text("Finder's")
     assert not refresh.run_needed(lab.lab, latest, IDENTITY)
     build("kept", "built on Tuesday")
     assert refresh.run_needed(lab.lab, latest, IDENTITY)
