@@ -321,10 +321,14 @@ def _verdicts(
     told: Counter[str] = Counter()
     first: Counter[str] = Counter()
     nearest: Counter[str] = Counter()
+    scaled: list[float] = []
+    gaps: list[float] = []
     for iid, x in coords.items():
         o = af._outcome(  # pyright: ignore[reportPrivateUsage]
             GROUP, -1, x, [r[iid] for r in reps], cents, nameable, sites
         )
+        scaled.append(o.first_scaled)
+        gaps.append(o.gap)
         told[af.judge(o, rule)] += 1
         first[o.first] += 1
         nearest[o.first_named] += 1
@@ -336,7 +340,20 @@ def _verdicts(
             g: c for g, c in sorted(first.items(), key=lambda t: -t[1]) if g != GROUP
         },
         "nearest named group is the Ashkenazi group": nearest[GROUP],
+        "first group's distance in its spreads (median, min, max)": _spread(scaled),
+        "gap to the second group (median, min, max)": _spread(gaps),
     }
+
+
+def _spread(values: Sequence[float]) -> list[float]:
+    """[median, min, max] of `values`, rounded; empty for none."""
+    if not values:
+        return []
+    return [
+        round(statistics.median(values), 3),
+        round(min(values), 3),
+        round(max(values), 3),
+    ]
 
 
 def _shares(
@@ -818,15 +835,20 @@ def false_naming(out: Path, kept: Path, near: Mapping[str, int]) -> dict[str, An
             coords, group_of, {i for _, i in fam if fold_of[i] != k}
         )
         for g, iid in fam:
-            if g != GROUP and fold_of[iid] == k and iid in coords:
+            if fold_of[iid] == k and iid in coords:
                 tested[g] += 1
                 named[g] += closest.ranked(coords[iid], cents)[0][0] == GROUP
+    others = [g for g in tested if g != GROUP]
     return {
-        "people of other groups": sum(tested.values()),
-        "with the Ashkenazi group nearest": sum(named.values()),
+        "people of other groups": sum(tested[g] for g in others),
+        "with the Ashkenazi group nearest": sum(named[g] for g in others),
         "per group [named, tested]": {
-            g: [named[g], tested[g]] for g in sorted(tested) if named[g] or g in near
+            g: [named[g], tested[g]] for g in sorted(others) if named[g] or g in near
         },
+        "positive control, the Ashkenazi group's own held-out people [named, tested]": [
+            named[GROUP],
+            tested[GROUP],
+        ],
     }
 
 
@@ -898,6 +920,10 @@ def trio_scores(
             nameable,
             len(sites),
         )
+        dist = closest.measure(
+            coords[m.sample], [r[m.sample] for r in reps], cents, len(sites)
+        ).distances
+        second = sorted(dist, key=dist.__getitem__)[1]
         called = sum(d is not None for d in samples[m.sample])
         found[m.sample] = {
             "sites with a genotype": called,
@@ -907,6 +933,7 @@ def trio_scores(
             "told": af.judge(o, rule),
             "first group's distance in its spreads": round(o.first_scaled, 3),
             "gap to the second group": round(o.gap, 3),
+            "second group": second,
             "repeat spread": round(o.repeat_spread, 3),
         }
     return {"computed": True, "sites": len(sites), "people": found}

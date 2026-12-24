@@ -246,6 +246,13 @@ def test_false_naming_counts_other_groups_people_whose_nearest_group_is_the_labe
     assert got["people of other groups"] == 40
     assert got["with the Ashkenazi group nearest"] == 1
     assert got["per group [named, tested]"] == {"B": [1, 20], "C": [0, 20]}
+    # the positive control: the same function counts the Ashkenazi group's own people, and
+    # agrees with the five-fold figure computed from the same files
+    own = got[
+        "positive control, the Ashkenazi group's own held-out people [named, tested]"
+    ]
+    assert own == [20, 20] == extended.five_fold(out, kept)
+    assert got["with the Ashkenazi group nearest"] > 0  # the count can leave zero
 
 
 def test_the_label_alone_reports_where_its_people_s_shares_went() -> None:
@@ -287,3 +294,8 @@ def test_the_controls_are_hg001_and_hg005_under_their_published_names(
         _table(True), tmp_path / "out", tmp_path / "w", tmp_path, list(members.values())
     )
     assert got["computed"] is False  # the given samples are scored, not the trio
+
+
+def test_the_spread_figures_are_median_min_max_and_empty_for_none() -> None:
+    assert extended._spread([3.0, 1.0, 2.0, 10.0]) == [2.5, 1.0, 10.0]  # pyright: ignore[reportPrivateUsage]
+    assert extended._spread([]) == []  # pyright: ignore[reportPrivateUsage]
