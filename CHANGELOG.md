@@ -20,12 +20,19 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   scoring file fails, the next run keeps those already checked. A server that announces no length,
   or sends a short file as a complete one, can still pass (BR-091, which also says how to replace a
   file that may be short).
-- An INSurVeyor stage that is killed, for want of memory for example, or exits with an error now
-  fails the insertion step, which names the stage. The tool itself went on and ended well, so a call set made
-  from part of the reads could be taken as a whole one. A result cached earlier is used again; to have
-  the insertions called anew, delete both `work/insurveyor/` and `work/insertions_union/` under
-  the run's reports folder. The insertion calibration keeps the same two steps in each library's
-  folder under the lab's `calibration/` (BR-108).
+- An INSurVeyor stage that is killed, for want of memory for example, exits with an error or cannot be
+  started now fails the insertion step, which names the stage. The tool itself went on and ended
+  well, so a call set made from part of the reads could be taken as a whole one. A result cached
+  earlier is used again; to have the insertions called anew, delete both `work/insurveyor/` and
+  `work/insertions_union/` under the run's reports folder. BR-108 says how to measure the insertion
+  calibration table again.
+- A failure inside Yleaf now fails the Y haplogroup's step, with the reason. Yleaf itself ends well
+  after one: the haplogroup read "Yleaf gave no haplogroup" or, from a file cut short, could be a
+  wrong one with a QC score of 1. The next run calls Yleaf again. A stage-3 calibration table built
+  while Yleaf failed withholds the Y haplogroup from every male sample: in what `genokeeper calibrate
+  --only stage3 --report` prints, `None` on the "Y haplogroup" line shows it. To build that table
+  again, rename `calibration/stage3/` in the lab and run `genokeeper calibrate --only stage3`
+  (BR-109).
 - The daily update check on a Mac sends one notification naming a source it could not check on
   three days in a row, then is silent about it until it has worked and broken again (BR-082).
   Above five such sources it gives their number instead of their names.

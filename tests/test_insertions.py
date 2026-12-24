@@ -445,6 +445,8 @@ def _insurveyor_on_path(folder: Path, stage: str) -> str:
         # What a shell that outlives a killed command returns.
         ("exit 137", "reads_categorizer was killed (signal 9)"),
         ("exit 3", "reads_categorizer failed (exit 3)"),
+        ("exit 192", "reads_categorizer was killed (signal 64)"),
+        ("exit 193", "reads_categorizer failed (exit 193)"),
         ("exit 255", "reads_categorizer failed (exit 255)"),
         ("exit 0", None),
     ],
@@ -471,6 +473,25 @@ def test_insurveyor_stage_that_fails_fails_the_step(
         run_insurveyor(cram, fasta, out, threads=4)
     assert said in failed.value.stderr.splitlines()[-1]
     assert not later.exists()
+
+
+def test_insurveyor_stage_that_cannot_start_fails_the_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`os.system` returns -1 when no process can be made, as when memory runs out."""
+    cram, fasta, out = _cram_and_fasta(tmp_path)
+    path = _insurveyor_on_path(tmp_path / "bin", "exit 0")
+
+    def no_more_processes(_: str, args: list[str], **__: object) -> None:
+        (out / "work" / "out.pass.vcf.gz").write_bytes(b"")
+        run_tool(["env", path, "sh", "-c", 'ulimit -u 1; exec "$@"', "sh", *args])
+
+    monkeypatch.setattr(insertions, "run_container", no_more_processes)
+    monkeypatch.setattr(callers, "run_tool", _bcftools([]))
+    with pytest.raises(ToolFailed) as failed:
+        run_insurveyor(cram, fasta, out, threads=4)
+    last = failed.value.stderr.splitlines()[-1]
+    assert "reads_categorizer could not be started" in last
 
 
 def test_dpyd_insertion_drugs(tmp_path: Path) -> None:

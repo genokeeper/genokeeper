@@ -814,6 +814,7 @@ class FakeStage3:
             shutil.copyfile(
                 HG002 / "hg002.yleaf.out.txt", folder / sample / f"{sample}.out"
             )
+            (folder / sample / f"{sample}.info").write_text("")
         else:
             raise AssertionError(f"unexpected container {name}")
 
