@@ -277,7 +277,13 @@ def test_the_controls_are_hg001_and_hg005_under_their_published_names(
         tmp_path / "giab/HG001-v4.2.1-GRCh38/HG001_GRCh38_1_22_v4.2.1_benchmark.vcf.gz"
     )
     assert members["HG005"].bed.name == "HG005_GRCh38_1_22_v4.2.1_benchmark.bed"
+    for m in trio.trio_members(
+        tmp_path
+    ):  # the trio's files exist, the controls' do not
+        m.vcf.parent.mkdir(parents=True, exist_ok=True)
+        m.vcf.touch()
+        m.bed.touch()
     got = extended.trio_scores(
         _table(True), tmp_path / "out", tmp_path / "w", tmp_path, list(members.values())
     )
-    assert got["computed"] is False  # a lab without the files says so
+    assert got["computed"] is False  # the given samples are scored, not the trio

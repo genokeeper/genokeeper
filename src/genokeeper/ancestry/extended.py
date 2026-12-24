@@ -862,12 +862,13 @@ def trio_scores(
     their benchmark genotypes at the reference's sites, projected on the extended PCA and
     judged by the production rule: sites with a genotype, nearest group, nearest named group
     and what the person would be told."""
-    members = trio.trio_members(lab)
-    if not all(m.vcf.is_file() and m.bed.is_file() for m in members):
-        return {
-            "computed": False,
-            "why": "the trio's benchmark sets are not in the lab",
-        }
+    members = [
+        m
+        for m in (trio.trio_members(lab) if members is None else members)
+        if m.vcf.is_file() and m.bed.is_file()
+    ]
+    if not members:
+        return {"computed": False, "why": "the benchmark sets are not in the lab"}
     sites = trio.read_sites(out / "pruned.bim")
     code = {"0/0": 0, "0/1": 1, "1/1": 2}
     samples = {
