@@ -7,6 +7,7 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 - A DeepVariant gVCF whose header does not declare the `NoCall` or `RefCall` filter is imported.
   It was refused as a file that may be cut short or damaged, which it was not (BR-132).
+  A file with `chr1`-style contigs whose header also has no contig lines is still refused (BR-150).
 - `bootstrap.sh --with-vep` deletes the 27.6 GB cache archive as soon as the cache is unpacked from
   it, not at the step's end. From its start the step needed about 71 GB at its peak (the archive,
   its six other downloads, the unpacked cache and about 13 GB for sorting REVEL) and now needs about
