@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+<title>Can I run DeepVariant on a Mac with Apple silicon?</title>
+<meta name="description" content="Yes, in Docker under Rosetta. The settings, a full command, the memory each shard takes, and where native builds stand.">
+<link rel="canonical" href="https://genokeeper.github.io/genokeeper/deepvariant-apple-silicon.html">
+<meta property="og:title" content="Can I run DeepVariant on a Mac with Apple silicon?">
+<meta property="og:description" content="Yes, in Docker under Rosetta. The settings, a full command, the memory each shard takes, and where native builds stand.">
+<meta property="og:image" content="https://genokeeper.github.io/genokeeper/social.png">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<nav><a class="mark" href="index.html">genokeeper</a> <a href="dashboard.html">HG002 results</a>
+<a href="calibration.html">How often it is wrong</a>
+<a href="https://github.com/genokeeper/genokeeper">GitHub</a></nav>
+<main>
+<h1>Can I run DeepVariant on a Mac with Apple silicon?</h1>
+<p>Yes. Google publishes DeepVariant 1.10.0 as an Intel (linux/amd64) Docker image only, and Docker Desktop
+runs it on Apple silicon through Rosetta. genokeeper calls whole 30x genomes this way. Google does not
+publish a Mac build.</p>
+
+<h2>Set up Docker Desktop</h2>
+<ol>
+<li>Install Rosetta: <code>softwareupdate --install-rosetta</code>.</li>
+<li>In Docker Desktop, Settings, General, turn on "Use Rosetta for x86_64/amd64 emulation on Apple
+Silicon".</li>
+<li>There too, under Virtual Machine Options, choose Apple Virtualization framework. With Docker VMM,
+Docker Desktop 4.102.0 damaged files that containers appended to in a shared folder
+(<a href="https://github.com/docker/desktop-feedback/issues/839">the report to Docker</a>).</li>
+<li>In Settings, Resources, give Docker memory. The next section says how much.</li>
+</ol>
+
+<h2>How much memory it takes</h2>
+<p>The first stage, <code>make_examples</code>, runs one process per shard. On a 30x genome under Rosetta we
+measured a peak of 1.62 GiB per shard, and 15 GiB for 11 shards. Allow 2 GiB each: with 16 GB for Docker, use
+<code>--num_shards=8</code>. Fewer shards only make it slower.</p>
+
+<h2>The command</h2>
+<p>Put the reference FASTA with its <code>.fai</code> in <code>ref</code>, and the aligned, indexed BAM or CRAM in
+<code>reads</code>:</p>
+<pre><code>docker run --rm --platform linux/amd64 --network none \
+  -v "$PWD/ref":/ref:ro -v "$PWD/reads":/reads:ro -v "$PWD/out":/out \
+  google/deepvariant:1.10.0 /opt/deepvariant/bin/run_deepvariant \
+  --model_type=WGS \
+  --ref=/ref/GRCh38.fa \
+  --reads=/reads/genome.cram \
+  --output_vcf=/out/genome.vcf.gz \
+  --output_gvcf=/out/genome.g.vcf.gz \
+  --intermediate_results_dir=/out/intermediate \
+  --num_shards=8</code></pre>
+<ul>
+<li>Try it with <code>--regions=chr20</code> before a whole genome.</li>
+<li><code>--network none</code> keeps the container offline. DeepVariant needs no network once the image is
+pulled.</li>
+<li>For a male sample on GRCh38, <code>--haploid_contigs=chrX,chrY</code> with
+<code>--par_regions_bed</code> calls the sex chromosomes as single copies.</li>
+<li>For reads from a DNBSEQ-T7, add <code>--customized_model</code> with
+<a href="dnbseq-t7-mac.html">the separate checkpoint</a> Google publishes for that sequencer.</li>
+</ul>
+
+<h2>Does emulation change the calls?</h2>
+<p>We have not compared a Rosetta run with an Intel one on the same reads. What we have is the result under
+Rosetta against a truth set: SNP F1 0.99614 and indel F1 0.99612 on HG003, chromosomes 1 to 22, with the T7
+model. <a href="calibration.html">The calibration page</a> has the full table.</p>
+
+<h2>Can it run natively, without Docker?</h2>
+<p>Not from an official download. In November 2026 a DeepVariant maintainer
+<a href="https://github.com/google/deepvariant/pull/1085">wrote</a> that the next release, planned for early
+2027, will include an experimental way to build it from source on Apple silicon, for the CPU. No prebuilt Mac
+binaries or Metal support are planned. The same thread holds a community port that uses the Apple GPU,
+with its author's and a user's measurements. We have not tested it.</p>
+
+<h2>If you want results, not a VCF</h2>
+<p><a href="https://github.com/genokeeper/genokeeper">genokeeper</a> runs this step for DNBSEQ-T7 reads, then
+grades the calls with measured error rates and reports what ClinVar and other sources say about them.
+<a href="dashboard.html">See its results for HG002</a>. It needs a Mac with 48 GB of memory.</p>
+</main>
+<footer>
+<p>Written on 24 December 2026 by the maintainer of
+<a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, one of the tools named here.
+Research and educational use only; not a medical device. Confirm any result in a clinical
+laboratory.</p>
+</footer>
+</body>
+</html>

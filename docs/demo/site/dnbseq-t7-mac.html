@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+<title>How do I analyse a DNBSEQ-T7 genome on a Mac?</title>
+<meta name="description" content="Align DNBSEQ-T7 reads with bwa, call them with DeepVariant's own T7 model, and what accuracy we measured on a reference sample.">
+<link rel="canonical" href="https://genokeeper.github.io/genokeeper/dnbseq-t7-mac.html">
+<meta property="og:title" content="How do I analyse a DNBSEQ-T7 genome on a Mac?">
+<meta property="og:description" content="Align DNBSEQ-T7 reads with bwa, call them with DeepVariant's own T7 model, and what accuracy we measured on a reference sample.">
+<meta property="og:image" content="https://genokeeper.github.io/genokeeper/social.png">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<nav><a class="mark" href="index.html">genokeeper</a> <a href="dashboard.html">HG002 results</a>
+<a href="calibration.html">How often it is wrong</a>
+<a href="https://github.com/genokeeper/genokeeper">GitHub</a></nav>
+<main>
+<h1>How do I analyse a DNBSEQ-T7 genome on a Mac?</h1>
+<p>Align the reads to GRCh38 with bwa, then call variants with DeepVariant and the model Google trained for
+this sequencer. Both run on an Apple-silicon Mac: bwa natively, DeepVariant in Docker under Rosetta. We
+measured this route on a public reference sample, HG003, and the numbers are below.</p>
+
+<h2>First, make sure the reads are from the original T7</h2>
+<p>MGI's sequencers share a read-name format, and the letters at the start name the flowcell:</p>
+<pre><code>gzip -dc genome_1.fq.gz | head -n 1</code></pre>
+<div class="wrap"><table>
+<tr><th>Name starts with</th><th>Sequencer</th></tr>
+<tr><td><code>@E</code> and digits</td><td>DNBSEQ-T7, the original</td></tr>
+<tr><td><code>@ML</code> and digits</td><td>DNBSEQ-T7+, which writes base qualities in four levels only</td></tr>
+<tr><td><code>@V</code> and digits</td><td>DNBSEQ-G400</td></tr>
+<tr><td>an instrument name, then fields split by colons</td><td>Illumina</td></tr>
+</table></div>
+<p>Do not trust the platform label in a BAM or CRAM header. DNBSEQ data is often labelled ILLUMINA.</p>
+
+<h2>Use the T7 model</h2>
+<p>DeepVariant's standard WGS model is not the one Google publishes for this machine. Its
+<a href="https://github.com/google/deepvariant/blob/r1.10/docs/deepvariant-complete-t7-case-study.md">T7
+case study</a> gives a separate checkpoint, <code>weights-51-0.995354.ckpt</code>, passed with
+<code>--customized_model</code>. Keep the <code>example_info.json</code> that comes with it in the same folder:
+DeepVariant reads the model's input layout from it. The commands are in
+<a href="deepvariant-apple-silicon.html">the DeepVariant guide</a>.</p>
+
+<h2>What accuracy to expect</h2>
+<div class="wrap"><table>
+<tr><th>Measured by</th><th>Sample and region</th><th>SNP F1</th><th>Indel F1</th></tr>
+<tr><td>genokeeper</td><td>HG003, chromosomes 1 to 22, about 30x</td><td>0.99614</td><td>0.99612</td></tr>
+<tr><td>Google</td><td>HG001, chromosome 20</td><td>0.997509</td><td>0.998207</td></tr>
+</table></div>
+<p>Both use DeepVariant 1.10.0, this checkpoint and Genome in a Bottle's v4.2.1 truth. The samples and
+regions differ, so the rows do not compare two pipelines.</p>
+<p>One F1 hides a wide spread. On HG003, a heterozygous or homozygous SNP call in an easy region with a
+genotype quality of 40 to 49 was wrong once in 1,965,359 calls. An indel call in a difficult region with
+a quality below 10 was wrong in 27% of cases. <a href="calibration.html">The calibration page</a> has every
+cell.</p>
+
+<h2>Or run the whole route with one tool</h2>
+<p>genokeeper does the steps above and keeps going: quality checks, the calls, then ClinVar, drug response,
+polygenic scores, haplogroups, repeats and copy number. Each small-variant genotype carries the error
+rate of its own cell in that table, or says that none was measured there. It takes reads of the original
+T7 only and refuses the T7+, the G400 and Illumina.</p>
+<ul>
+<li>A Mac with Apple silicon and 48 GB of memory</li>
+<li>1 TB of free disk and about 1.5 TB of downloads, most of them reference samples and gnomAD</li>
+<li>Several days, mostly unattended; aligning one genome takes about 5 to 6 hours (an estimate)</li>
+</ul>
+<p>Start with the <a href="https://github.com/genokeeper/genokeeper#quick-start">quick start</a>, or look at
+<a href="dashboard.html">the results for HG002</a> first. If your files are from tellmeGen,
+<a href="tellmegen-fastq.html">this guide</a> says what each one is.</p>
+</main>
+<footer>
+<p>Written on 24 December 2026 by the maintainer of
+<a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, one of the tools named here.
+Research and educational use only; not a medical device. Confirm any result in a clinical
+laboratory.</p>
+</footer>
+</body>
+</html>

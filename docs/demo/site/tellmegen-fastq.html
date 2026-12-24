@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+<title>What can I do with my tellmeGen FASTQ files?</title>
+<meta name="description" content="What the files of a tellmeGen 30x genome are, which ones to keep, and how to analyse the FASTQ pair on your own computer.">
+<link rel="canonical" href="https://genokeeper.github.io/genokeeper/tellmegen-fastq.html">
+<meta property="og:title" content="What can I do with my tellmeGen FASTQ files?">
+<meta property="og:description" content="What the files of a tellmeGen 30x genome are, which ones to keep, and how to analyse the FASTQ pair on your own computer.">
+<meta property="og:image" content="https://genokeeper.github.io/genokeeper/social.png">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<nav><a class="mark" href="index.html">genokeeper</a> <a href="dashboard.html">HG002 results</a>
+<a href="calibration.html">How often it is wrong</a>
+<a href="https://github.com/genokeeper/genokeeper">GitHub</a></nav>
+<main>
+<h1>What can I do with my tellmeGen FASTQ files?</h1>
+<p>You can align them again and call the variants yourself, on your own computer. The FASTQ pair is the
+raw output of the sequencer, and every other file in the delivery was made from it. Keep it, so that
+you can analyse the genome again when methods improve.</p>
+
+<h2>What the files are</h2>
+<p>A tellmeGen whole-genome delivery typically holds these. Yours may differ, so check the names.</p>
+<div class="wrap"><table>
+<tr><th>File</th><th>What it is</th></tr>
+<tr><td><code>*_1.fq.gz</code>, <code>*_2.fq.gz</code></td><td>the raw reads, in pairs; the two files belong together</td></tr>
+<tr><td><code>*.md.cram</code>, <code>.crai</code></td><td>the same reads aligned to GRCh37 (hg19), the older reference genome</td></tr>
+<tr><td><code>*.vcf.gz</code></td><td>the variants the provider's pipeline called, on GRCh37</td></tr>
+<tr><td><code>*.txt</code></td><td>genotypes in the 23andMe format, for sites that take that format</td></tr>
+</table></div>
+
+<h2>Which file for which job</h2>
+<ul>
+<li><strong>Look up variants quickly:</strong> use the VCF with an annotation tool such as OpenCRAVAT.
+Tell the tool the file is on GRCh37. A position on GRCh38 is a different number.</li>
+<li><strong>Know how the calls were made, or use GRCh38:</strong> start from the FASTQ pair.</li>
+<li><strong>Upload to a genealogy site:</strong> the 23andMe-format file is the kind many of them read. Uploading it
+sends your genotypes to that site.</li>
+</ul>
+
+<h2>Check which sequencer made the reads</h2>
+<p>Analysis tools care about this, because a variant caller is trained on one kind of read. Print the
+first read's name:</p>
+<pre><code>gzip -dc genome_1.fq.gz | head -n 1</code></pre>
+<p>A name like <code>@E200012345L1C001R0010000001/1</code> is from an original DNBSEQ-T7: a flowcell that
+starts with <code>E</code>, then lane, column and row. <a href="dnbseq-t7-mac.html">The DNBSEQ-T7
+guide</a> lists the other prefixes.</p>
+
+<h2>Analyse them with genokeeper</h2>
+<p>genokeeper is open source, free for non-commercial use and made for this input. It aligns a DNBSEQ-T7 FASTQ pair to GRCh38 on
+your Mac, calls the variants with DeepVariant and reports ClinVar findings, carrier status, drug
+response, polygenic scores and haplogroups. Where a public truth set reaches a genotype, it shows
+the measured chance that the genotype is wrong. The pipeline uploads nothing. Two optional features,
+<code>genokeeper explain</code> and the question-answering skill, send findings to a language model's
+provider when you use them.</p>
+<p>It needs a Mac with Apple silicon and 48 GB of memory, 1 TB of free disk, about 1.5 TB of downloads and
+several days. You can test your files first, in seconds, before any large download. With
+<a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> installed:</p>
+<pre><code>git clone https://github.com/genokeeper/genokeeper.git
+cd genokeeper
+uv sync
+mkdir -p data/raw    # put the two .fq.gz files here
+uv run genokeeper run</code></pre>
+<p>Reads from another sequencer are refused, with what they are. On DNBSEQ-T7 reads the command goes on to
+say that a gnomAD table is missing. That is expected, and the
+<a href="https://github.com/genokeeper/genokeeper#quick-start">quick start</a> continues from there. If your
+reads came split by lane, it also shows how to join them.</p>
+<p>To see what comes out, open <a href="dashboard.html">the results of HG002</a>, a public reference
+genome.</p>
+
+<h2>If your computer is smaller</h2>
+<p><a href="https://github.com/GeiserX/OwnGenome">OwnGenome</a> also starts from FASTQ and asks for 16 GB of
+memory at least, by its documentation. It takes reads from any vendor. It does not show an error rate on each
+result, as far as we found.</p>
+<p>genokeeper has no connection with tellmeGen.</p>
+</main>
+<footer>
+<p>Written on 24 December 2026 by the maintainer of
+<a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, one of the tools named here.
+Research and educational use only; not a medical device. Confirm any result in a clinical
+laboratory.</p>
+</footer>
+</body>
+</html>
