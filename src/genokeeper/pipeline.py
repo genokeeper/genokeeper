@@ -128,6 +128,7 @@ import pysam
 from genokeeper import __version__, calls, history, reads, timings
 from genokeeper import coverage as gene_coverage
 from genokeeper.align import (
+    AlignmentStopped,
     Platform,
     PlatformRefused,
     align,
@@ -1231,14 +1232,17 @@ def align_step(
     and the calibration sample (`genokeeper.calibrate.sample`) both align through here."""
 
     def build(out: Path) -> None:
-        align(
-            fastq1,
-            fastq2,
-            fasta,
-            out / f"{GENOME_SAMPLE}.cram",
-            sample=GENOME_SAMPLE,
-            threads=threads,
-        )
+        try:
+            align(
+                fastq1,
+                fastq2,
+                fasta,
+                out / f"{GENOME_SAMPLE}.cram",
+                sample=GENOME_SAMPLE,
+                threads=threads,
+            )
+        except AlignmentStopped as e:
+            raise RunRefused(str(e)) from e
 
     return _cached(
         work,

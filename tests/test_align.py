@@ -6,11 +6,20 @@ import pysam
 import pytest
 from fixtures.grch38_mini import bwa_index, write_fastq_pair, write_reference
 
+from genokeeper import align as align_module
 from genokeeper import tools
-from genokeeper.align import Platform, PlatformRefused, align, check_platform
+from genokeeper.align import (
+    AlignmentStopped,
+    Platform,
+    PlatformRefused,
+    align,
+    check_platform,
+    memory_limit,
+    sort_memory,
+)
 from genokeeper.cli import main
 from genokeeper.config import Paths
-from genokeeper.pipeline import RunRefused, _platform, run_genome
+from genokeeper.pipeline import RunRefused, _platform, align_step, run_genome
 from genokeeper.tools import ToolFailed
 
 
@@ -345,6 +354,182 @@ def test_one_gate_wraps_the_whole_pipeline(
     # One slot for bwa | fixmate | sort | markdup and the index: gating each stage of a
     # pipe makes the later ones wait for the slot the first holds while it blocks on them.
     assert gate_log.read_text().splitlines() == ["dna:align -- bash"]
+
+
+@pytest.mark.parametrize(
+    ("gib", "threads", "mib"),
+    [(16, 8, 696), (16, 11, 486), (16, 14, 366), (48, 14, 768), (12, 8, 184)],
+)
+def test_the_sort_gets_what_the_rest_of_the_alignment_leaves(
+    gib: int, threads: int, mib: int
+) -> None:
+    """At 16 GiB, 11 threads at samtools' own 768 MiB each were killed; 8 were not."""
+    assert sort_memory(gib * 2**30, threads) == mib
+
+
+@pytest.mark.parametrize(
+    ("gib", "threads", "fewer"), [(16, 11, 4), (16, 14, 4), (48, 14, 11), (12, 8, None)]
+)
+def test_the_fewer_threads_named_after_a_kill_need_less_memory(
+    gib: int, threads: int, fewer: int | None
+) -> None:
+    """With 16 GiB, 8 threads ask for as much as 11: the sort takes what the others leave."""
+
+    def asked(n: int) -> int:
+        return n * (sort_memory(gib * 2**30, n) * 2**20 + align_module.BWA_THREAD)
+
+    said = align_module._way_out(gib * 2**30, threads)
+    assert said.startswith("Free memory or raise its limit, then run it again")
+    if fewer is None:
+        assert "--threads" not in said
+    else:
+        assert f"--threads {fewer} needs" in said
+        assert asked(threads) - asked(fewer) >= 2 * 2**30
+
+
+@pytest.mark.tools
+@pytest.mark.parametrize("threads", [0, -1])
+def test_a_thread_count_below_one_is_one(
+    threads: int,
+    indexed_reference: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(align_module, "memory_limit", lambda: 48 * 2**30)
+    fq1, fq2 = write_fastq_pair(tmp_path, indexed_reference)
+    out = tmp_path / "x.cram"
+    align(fq1, fq2, indexed_reference, out, sample="mini", threads=threads)
+    assert out.is_file()
+    assert (
+        "aligning with 1 thread; samtools sort gets 768 MiB" in capsys.readouterr().err
+    )
+
+
+def test_an_alignment_that_cannot_fit_is_refused_before_it_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(align_module, "memory_limit", lambda: 8 * 2**30)
+    monkeypatch.setattr(align_module, "require", lambda *_: None)
+    fq = tmp_path / "x.fq.gz"
+    with pytest.raises(AlignmentStopped, match=r"needs about 11\.6 GiB.*8\.0 GiB"):
+        align(fq, fq, tmp_path / "x.fa", tmp_path / "x.cram", sample="x", threads=8)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_lowest_limit_above_the_process_counts(tmp_path: Path) -> None:
+    """systemd bounds a unit by its slice, a folder above the unit's own."""
+    unit = tmp_path / "user.slice" / "jobs.slice" / "run.service"
+    unit.mkdir(parents=True)
+    own = tmp_path / "cgroup"
+    own.write_text("0::/user.slice/jobs.slice/run.service\n")
+    host = memory_limit(tmp_path / "absent", tmp_path)
+    assert host > 2**30
+    (unit / "memory.max").write_text("max\n")
+    assert memory_limit(own, tmp_path) == host
+    (unit.parent / "memory.max").write_text(f"{2**29}\n")
+    assert memory_limit(own, tmp_path) == 2**29
+    (unit / "memory.max").write_text(f"{2**40}\n")
+    assert memory_limit(own, tmp_path) == 2**29
+
+
+@pytest.mark.tools
+def test_a_smaller_sort_memory_writes_the_same_alignment(
+    indexed_reference: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fq1, fq2 = write_fastq_pair(tmp_path, indexed_reference)
+    written: list[list[str]] = []
+    for name, gib, threads in (("a", 48, 1), ("b", 16, 14)):
+        monkeypatch.setattr(align_module, "memory_limit", lambda gib=gib: gib * 2**30)
+        out = align(
+            fq1,
+            fq2,
+            indexed_reference,
+            tmp_path / f"{name}.cram",
+            sample="mini",
+            threads=threads,
+        )
+        with pysam.AlignmentFile(
+            str(out), "rc", reference_filename=str(indexed_reference)
+        ) as cram:
+            sort = [p["CL"] for p in cram.header.to_dict()["PG"] if " sort " in p["CL"]]
+            written.append([r.to_string() for r in cram.fetch(until_eof=True)])
+        assert f"-m {768 if gib == 48 else 366}M" in sort[0]
+    assert written[0] == written[1]
+    said = (
+        "genokeeper: aligning with {}; samtools sort gets {} MiB for each, with {} GiB"
+    )
+    assert capsys.readouterr().err == (
+        f"{said.format('1 thread', 768, '48.0')} of memory to use\n"
+        f"{said.format('14 threads', 366, '16.0')} of memory to use\n"
+    )
+
+
+def _killed_sort(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """bwa and samtools that pass text on, and a sort the kernel kills."""
+    folder.mkdir()
+    for name, body in (
+        ("bwa", "while echo read; do :; done"),
+        (
+            "samtools",
+            "case $1 in sort) head -c 1000 > /dev/null; kill -9 $$ ;; *) cat ;; esac",
+        ),
+    ):
+        (folder / name).write_text(f"#!/bin/bash\n{body}\n")
+        (folder / name).chmod(0o755)
+    monkeypatch.setenv("PATH", str(folder), prepend=":")
+    monkeypatch.setattr(align_module, "memory_limit", lambda: 16 * 2**30)
+
+
+def test_a_killed_stage_is_named_with_the_way_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not the stages before it, which end because nothing reads them any more."""
+    _killed_sort(tmp_path / "bin", monkeypatch)
+    fq, work = tmp_path / "x.fq.gz", tmp_path / "work"
+    fq.touch()
+    with pytest.raises(RunRefused) as stopped:
+        align_step(
+            work,
+            fastq1=fq,
+            fastq2=fq,
+            fasta=fq,
+            shas=dict.fromkeys(("fastq1", "fastq2", "fasta"), "0" * 64),
+            versions={"bwa": "1", "samtools": "1"},
+            threads=11,
+        )
+    assert str(stopped.value) == (
+        "the alignment was stopped: samtools sort was killed, most often because the memory"
+        " ran out (16.0 GiB to use, threads: 11). Free memory or raise its limit, then run it"
+        " again; --threads 4 needs about 2.7 GiB less and takes longer"
+    )
+    assert not list(work.rglob("*.cram"))
+
+
+@pytest.mark.tools
+def test_an_alignment_is_reused_whatever_the_threads_and_the_memory(
+    indexed_reference: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fq1, fq2 = write_fastq_pair(tmp_path, indexed_reference)
+    steps = []
+    for gib, threads in ((48, 1), (16, 14)):
+        monkeypatch.setattr(align_module, "memory_limit", lambda gib=gib: gib * 2**30)
+        steps.append(
+            align_step(
+                tmp_path / "work",
+                fastq1=fq1,
+                fastq2=fq2,
+                fasta=indexed_reference,
+                shas=dict.fromkeys(("fastq1", "fastq2", "fasta"), "0" * 64),
+                versions={"bwa": "1", "samtools": "1"},
+                threads=threads,
+            )
+        )
+    assert steps[0].key == steps[1].key
+    assert (steps[0].reused, steps[1].reused) == (False, True)
 
 
 def test_run_refuses_other_reads_before_any_table(tmp_path: Path) -> None:
