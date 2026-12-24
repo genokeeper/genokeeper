@@ -5,6 +5,12 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+- `bootstrap.sh --with-vep` deletes the 27.6 GB cache archive as soon as the cache is unpacked from
+  it, not at the step's end. From its start the step needed about 69 GB at its peak (the archive,
+  the unpacked cache and about 13 GB for sorting REVEL) and now needs about 56 GB (the archive and
+  the cache; REVEL's 13 GB come after the archive has gone); the cache's size is an estimate. A step
+  cut after the unpacking goes on from the cache and does not download the archive again; a cache
+  whose `info.txt` no longer matches its record is unpacked anew, from a fresh download (BR-122).
 - `genokeeper calibrate` runs rtg vcfeval with an 8 GiB Java heap and at most 8 threads. Told
   nothing, rtg's launcher sized the heap at 90% of the machine's memory, so where the job is
   allowed less than the machine has (a cgroup, a container, a batch system) the grading was killed
@@ -130,6 +136,10 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   run: the scores themselves on Linux.
 - The bootstrap installs seqtk on a Mac too, and `--check` lists it when it is missing: a run from a
   BAM or CRAM needs it, and so do the calibration steps that cut a reference sample down.
+- The README, the PyPI page, the Zenodo description and the demo site's `llms.txt` said that a kind
+  of call whose error rate could not be measured is withheld. For small variants that was wrong:
+  such a call is shown, marked "outside calibrated regions" and graded on DeepVariant's own
+  quality score. The texts now say so; the grading is unchanged.
 
 ## [0.3.1] — 2026-12-17
 

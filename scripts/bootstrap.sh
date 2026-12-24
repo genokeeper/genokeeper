@@ -2038,8 +2038,8 @@ downloads_size() {
 }
 
 # Slice 1e's VEP cache and score files (see the header); only with --with-vep. The
-# downloads stay in vep/116/.download/ until every output is built, so a rerun after a
-# failure fetches nothing again.
+# downloads stay in vep/116/.download/ until every output is built, but for the cache's
+# archive, which goes once the cache is unpacked: a rerun after a failure fetches nothing again.
 step_vep() {
   local layout dir info revel am sv pext pext_max nmd work entry tab rel
   local name sub size pin url bytes=0 outputs=()
@@ -2066,15 +2066,26 @@ step_vep() {
   fi
   work=$dir/.download
   mkdir -p "$work"
+  # The cache goes into place and its archive away before the score files are made (BR-122).
+  # A cache counts as in place only with its info.txt recorded here and unchanged since: then
+  # no archive is asked for. Anything else is unpacked anew, from a fresh download if need be.
+  recorded vep "$info" || [ ! -e "$dir/cache" ] ||
+    say "the VEP cache does not match its record: unpacking it anew from its archive"
   while read -r name sub size pin url; do
+    [ "$name" = "$vep_cache_tarball" ] && recorded vep "$info" && continue
     [ -f "$work/$name" ] && [ "$(sha "$work/$name")" = "$pin" ] && continue
     vep_obtain "$name" "$sub" "$size" "$pin" "$url" "$work/$name"
   done <<< "$vep_downloads"
-  rm -rf "$dir/.cache"
-  mkdir -p "$dir/.cache"
-  tar -xzf "$work/$vep_cache_tarball" -C "$dir/.cache"
-  rel=${info#"$dir/cache/"}
-  [ -f "$dir/.cache/$rel" ] || die "$vep_cache_tarball holds no $rel"
+  if ! recorded vep "$info"; then
+    rm -rf "$dir/.cache" "$dir/cache"
+    mkdir -p "$dir/.cache"
+    tar -xzf "$work/$vep_cache_tarball" -C "$dir/.cache"
+    rel=${info#"$dir/cache/"}
+    [ -f "$dir/.cache/$rel" ] || die "$vep_cache_tarball holds no $rel"
+    mv "$dir/.cache" "$dir/cache"
+    record vep "$info"
+  fi
+  rm -f "$work/$vep_cache_tarball"
   # REVEL as its VEP plugin reads it (REVEL.pm's GRCh38 recipe): tab-separated, the header
   # marked with #, the rows without a GRCh38 position left out and sorted on it.
   tab=$(printf '\t')
@@ -2096,8 +2107,6 @@ step_vep() {
   LC_ALL=C sort -o "$work/pext.max" "$work/pext.max"
   genokeeper_python -m genokeeper.annotate.vep nmd-bed "$work/$nmd_bb" "$work/nmd.bed" >&2 ||
     die "converting $nmd_bb to BED failed"
-  rm -rf "$dir/cache"
-  mv "$dir/.cache" "$dir/cache"
   mv "$work/revel.tsv.gz" "$revel"
   mv "$work/revel.tsv.gz.tbi" "$revel.tbi"
   mv "$work/$alphamissense_file" "$am"
