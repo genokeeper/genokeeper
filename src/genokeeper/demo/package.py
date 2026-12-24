@@ -89,6 +89,13 @@ DOI = "10.5281/zenodo.24134245"
 REPOSITORY = "https://github.com/genokeeper/genokeeper"
 SOCIAL_IMAGE = "https://genokeeper.github.io/genokeeper/social.png"
 PRIVATE_IDS = "genome-private-ids"
+# The hosted dashboard's head; a user's own keeps the template's "Genome results".
+DASHBOARD_TITLE = "Genokeeper dashboard: results for HG002, a public reference genome"
+DASHBOARD_DESCRIPTION = (
+    "Genokeeper's output for HG002, a public reference genome: each result with its genotype"
+    " reliability, the strength of its evidence and its sources. Research and educational"
+    " use only."
+)
 # The model and tone the demo's explanations are written in (`genokeeper explain`).
 DEMO_STYLE: tuple[str, Tone] = ("claude-sonnet-5-5", "engaging")
 # The header every page shows; the dashboard's links are views in its URL hash.
@@ -322,6 +329,14 @@ def header() -> str:
     )
     mark = '<a class="mark" href="index.html">genokeeper</a>'
     return f'<nav class="site" aria-label="genokeeper">{mark}{links}</nav>'
+
+
+def _dashboard_head() -> str:
+    """The hosted dashboard's title and description, in its template's title's place."""
+    return (
+        f"<title>{html.escape(DASHBOARD_TITLE)}</title>\n"
+        f'<meta name="description" content="{html.escape(DASHBOARD_DESCRIPTION)}">'
+    )
 
 
 def _fill(template: str, parts: Mapping[str, str]) -> str:
@@ -919,6 +934,8 @@ def package(
         slot = '<main class="frame"><details class="frame-note">'
         assert page.count(slot) == 1, "the dashboard's banner slot moved"
         page = page.replace(slot, slot.replace("<details", f"{header()}<details"))
+        page, titles = re.subn(r"<title>[^<]*</title>", _dashboard_head(), page)
+        assert titles == 1, "the dashboard's title moved"
         (work / "dashboard.html").write_text(page, encoding="utf-8")
         reports = [
             changes.report(

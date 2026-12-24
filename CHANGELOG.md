@@ -131,7 +131,7 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   list of each source with its licence and credit on the sources page and in `NOTICE`, and a
   paragraph in the folder `genokeeper demo` writes. The reference no longer says of data the public
   demo carries that it is never redistributed, and names ClinPGx's licence as its download states
-  it (CC BY-SA 4.0).
+  it (CC BY-SA 4.0). The hosted dashboard has a title and a description of its own.
 
 ## [0.3.1] — 2026-12-17
 

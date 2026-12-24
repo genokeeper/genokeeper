@@ -639,6 +639,21 @@ def test_sources_page_is_built_on(tmp_path: Path) -> None:
     assert "ClinVar</a> 20261108." in built and "BWA-MEM</a>. Li" in built
 
 
+def test_every_page_has_its_own_title_and_description(tmp_path: Path) -> None:
+    out = _package(tmp_path)
+    heads = {
+        name: re.findall(
+            r'<title>([^<]+)</title>\n<meta name="description" content="([^"]+)">',
+            _read(out, name),
+        )
+        for name in SITE_FILES
+    }
+    assert {len(found) for found in heads.values()} == {1}
+    assert len({found[0] for found in heads.values()}) == len(SITE_FILES)
+    title, description = heads["dashboard.html"][0]
+    assert "HG002" in title and "Research and educational use only" in description
+
+
 def test_every_page_says_whose_terms_the_data_is_under(tmp_path: Path) -> None:
     """The line is on each page outside the folded part, the list on the sources page, and
     NOTICE names the same sources with the same links."""
