@@ -777,8 +777,8 @@ def _cached(
         if check is not None:
             check(staging / name)
         if refused:
+            refused = False  # even when this fails: part of it may be gone
             shutil.rmtree(final)
-            refused = False
         try:
             staging.rename(final)
         except OSError:

@@ -82,6 +82,7 @@ from genokeeper.variants.key import ucsc_contig
 
 PGSC_CALC_VERSION = "2.3.0"
 # The commit the tag v2.3.0 points to (github.com/PGScatalog/pgsc_calc, read 2026-10-21).
+# `FIRST_REQUEST` is read from it too: read it again with another commit.
 PGSC_CALC_COMMIT = "72ee54f2119d2fe65ac671327342dfc412bd0a3b"
 # The Nextflow release pgsc_calc v2.3.0's CI tests (.github/workflows/standard-test.yml),
 # and the nf-schema plugin its nextflow.config names.

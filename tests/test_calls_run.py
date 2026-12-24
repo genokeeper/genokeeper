@@ -454,8 +454,11 @@ def test_the_run_command_builds_a_run_from_a_gvcf(
         == 1
     )
     assert f"coverage: not measured: {NEEDS_READS}\n" in out
-    # Counts only: no genotype or position of the person's.
-    assert "0/1" not in out and str(BRCA1_HET[1]) not in out
+    # Counts only: no genotype or position of the person's. The run's id holds the time and
+    # the report's path a hash: digits of their own.
+    said = "".join(x for x in out.splitlines() if "report: " not in x)
+    said = said.replace(run_id, "")
+    assert "0/1" not in said and str(BRCA1_HET[1]) not in said
     # No record of this file was under another filter: nothing is said of it.
     assert "read as no-calls" not in out
 

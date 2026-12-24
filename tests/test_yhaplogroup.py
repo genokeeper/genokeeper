@@ -46,6 +46,13 @@ def test_read_yleaf_refuses_a_table_cut_anywhere(tmp_path: Path) -> None:
             read_yleaf(path)
 
 
+def test_read_yleaf_refuses_a_damaged_column_name(tmp_path: Path) -> None:
+    path = tmp_path / "hg_prediction.hg"
+    path.write_text(PREDICTION.read_text().replace("\tHg\t", "\tHx\t"))
+    with pytest.raises(ValueError, match="hg_prediction.hg"):
+        read_yleaf(path)
+
+
 def test_read_yleaf_na_none(tmp_path: Path) -> None:
     header = PREDICTION.read_text().splitlines()[0]
     path = tmp_path / "hg_prediction.hg"
