@@ -931,6 +931,10 @@ def added_after(
             "either sample has the Ashkenazi group as nearest group, or is told far; "
             "listed among north-west European groups for HG001 is the expected shape"
         ),
+        "regions": (
+            "the plain benchmark regions (`_benchmark.bed`); the `_noinconsistent` files "
+            "exist for the trios' members only"
+        ),
         **controls,
     }
     kept = os.environ.get(af.KEEP_ENV)
