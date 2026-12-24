@@ -306,8 +306,8 @@ def test_the_spread_figures_are_median_min_max_and_empty_for_none() -> None:
 
 
 def _scored_reference(tmp_path: Path) -> Path:
-    """A reference folder of six sites and three centres on the first axis: the label at 0
-    (spread 1), X at 1 (spread 2) and Y at 5 (spread 1)."""
+    """A reference folder of six sites and four centres on the first axis: the label at 0
+    (spread 1), X at 1 (spread 2), Y at 5 and Z at 3 (a group that cannot be named)."""
     import json
 
     out = tmp_path / "ref"
@@ -326,6 +326,7 @@ def _scored_reference(tmp_path: Path) -> Path:
                 extended.GROUP: {"n": 20, "center": at(0.0), "spread": 1.0},
                 "X": {"n": 20, "center": at(1.0), "spread": 2.0},
                 "Y": {"n": 20, "center": at(5.0), "spread": 1.0},
+                "Z": {"n": 20, "center": at(3.0), "spread": 1.0},  # cannot be named
             }
         )
     )
@@ -407,7 +408,12 @@ def test_trio_scores_scores_the_given_people_as_the_benchmark_gives_them(
     assert (p1["sites with a genotype"], p1["fraction of the sites"]) == (5, 0.8333)
     assert (p2["sites with a genotype"], p2["fraction of the sites"]) == (6, 1.0)
     assert (p1["nearest group"], p1["second group"]) == (extended.GROUP, "X")
-    assert (p2["nearest group"], p2["second group"]) == ("Y", "X")
+    assert (p2["nearest group"], p2["second group"]) == ("Z", "Y")
+    assert (p1["nearest named group"], p2["nearest named group"]) == (
+        extended.GROUP,
+        "Y",
+    )
+    assert p2["told"] == "unnamed"
     assert p1["first group's distance in its spreads"] == 0.2
     assert p1["gap to the second group"] == 0.6
     # without a list the trio's own members are read
