@@ -5,6 +5,7 @@ per-superpopulation allele frequencies for ROH)."""
 import io
 import json
 import tarfile
+import tracemalloc
 from collections.abc import Sequence
 from compression import zstd  # noqa: F401  (tarfile's "w:zst" needs it)
 from pathlib import Path
@@ -139,6 +140,99 @@ def test_roh_af_format(tmp_path: Path, contig: str) -> None:
     with pysam.TabixFile(str(out)) as tbx:
         assert list(tbx.contigs) == ["chr1"]
         assert [r for r in tbx.fetch("chr1", 25, 35)] == ["chr1\t30\tT,C\t0.125"]
+
+
+def _af_lines_by_sorting_whole(afreq_text: str) -> list[str]:
+    """The AF file's lines as the conversion wrote them when it sorted a whole file in
+    memory: the order every later version has to reproduce."""
+    rows = []
+    for line in afreq_text.splitlines()[1:]:
+        chrom, pos, _, ref, alt, freq, _ = line.split("\t")
+        if freq.lower() not in ("nan", "", "."):
+            rows.append((int(chrom.removeprefix("chr")), int(pos), ref, alt, freq))
+    return [f"chr{c}\t{p}\t{r},{a}\t{f}" for c, p, r, a, f in sorted(rows)]
+
+
+def _afreq_text(rows: int) -> str:
+    """A frequency file out of position order, with sites that share a position and sites
+    with no frequency, over two contigs."""
+    lines = ["#CHROM\tPOS\tID\tREF\tALT\tALT_FREQS\tOBS_CT"]
+    for i in range(rows):
+        j = (i * 7919) % rows  # a fixed shuffle
+        freq = "nan" if j % 11 == 0 else f"0.{j % 97:02d}"
+        lines.append(
+            f"{1 + j % 2}\t{1000 + j // 3}\trs{j}\t{'ACGT'[j % 4]}\tT\t{freq}\t12"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def test_roh_af_sorted_in_pieces_is_the_same_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sorting a frequency file a few rows at a time writes the lines that sorting it whole
+    wrote, ties at one position and rows across the pieces included (BR-159)."""
+    monkeypatch.setattr(typing_files, "SORT_ROWS", 7)
+    text = _afreq_text(200)
+    afreq = tmp_path / "freq.AFR.afreq"
+    afreq.write_text(text)
+    out = typing_files.write_af_file(afreq, tmp_path / "af.AFR.tsv.gz")
+    with pysam.BGZFile(str(out)) as f:  # type: ignore[no-untyped-call]
+        assert f.read().decode().splitlines() == _af_lines_by_sorting_whole(text)
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "af.AFR.tsv.gz",
+        "af.AFR.tsv.gz.tbi",
+        "freq.AFR.afreq",
+    ]
+
+
+def test_roh_af_ties_inside_one_piece(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rows of one position that land in one piece come out by REF, ALT and frequency, as
+    the whole sort put them, and positions are compared as numbers (BR-159)."""
+    monkeypatch.setattr(typing_files, "SORT_ROWS", 8)
+    text = "#CHROM\tPOS\tID\tREF\tALT\tALT_FREQS\tOBS_CT\n" + "".join(
+        f"1\t{pos}\t.\t{ref}\t{alt}\t{freq}\t12\n"
+        for pos, ref, alt, freq in [
+            (100, "T", "A", "0.5"),
+            (9, "G", "T", "0.25"),
+            (100, "G", "C", "0.5"),
+            (100, "G", "A", "0.75"),
+            (100, "G", "A", "0.5"),
+            (10, "A", "C", "0.125"),
+        ]
+    )
+    afreq = tmp_path / "freq.AFR.afreq"
+    afreq.write_text(text)
+    out = typing_files.write_af_file(afreq, tmp_path / "af.AFR.tsv.gz")
+    with pysam.BGZFile(str(out)) as f:  # type: ignore[no-untyped-call]
+        lines = f.read().decode().splitlines()
+    assert lines == _af_lines_by_sorting_whole(text)
+    assert lines[2:] == [
+        "chr1\t100\tG,A\t0.5",
+        "chr1\t100\tG,A\t0.75",
+        "chr1\t100\tG,C\t0.5",
+        "chr1\t100\tT,A\t0.5",
+    ]
+
+
+def test_roh_af_memory_does_not_grow_with_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The conversion holds `SORT_ROWS` rows at a time, not the file: a real frequency file
+    is 2.8 GB, and read whole it took more than 16 GiB (BR-159). Read whole, this file takes
+    over eight times its size; in pieces, the rows of one piece and a read buffer for each."""
+    monkeypatch.setattr(typing_files, "SORT_ROWS", 5000)
+    afreq = tmp_path / "freq.AFR.afreq"
+    afreq.write_text(_afreq_text(100_000))
+    size = afreq.stat().st_size
+    tracemalloc.start()
+    try:
+        typing_files.write_af_file(afreq, tmp_path / "af.AFR.tsv.gz")
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 2 * size, f"{peak} bytes for a {size} byte file"
 
 
 def test_roh_af_one_file_per_category(
