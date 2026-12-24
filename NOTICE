@@ -181,16 +181,18 @@ other sections.
   demo read (2026-12-05), which also says the data may not be sold. Changed: fields selected,
   and joined to HG002's genotypes. These rows stay under CC BY-SA 4.0. Whirl-Carrillo et al.,
   Clin Pharmacol Ther 2021.
-- Aldy 4.8.3 results (https://github.com/0xTCG/aldy). CYP2D6, CYP2B6 and CYP2A6 calls. Aldy's
-  licence permits non-commercial research only and asks that published results acknowledge it:
-  they were made with Aldy. Hari et al., Genome Res 2023.
+- Aldy 4.8.3 results (https://github.com/0xTCG/aldy). The CYP2B6 call, one of the three calls
+  behind CYP2D6, and the check on CYP2A6's copy number: made with Aldy, whose licence permits
+  non-commercial research only and asks that published results acknowledge it. Hari et al.,
+  Genome Res 2023.
 - PharmCAT 3.4.0 results (https://pharmcat.clinpgx.org). Diplotypes, phenotypes and the
   strength of CPIC's (CC0 1.0), DPWG's and the FDA's recommendations as PharmCAT reports them.
   PharmCAT is MPL-2.0.
 - GWAS Catalog associations (https://www.ebi.ac.uk/gwas/). Trait, risk allele, p-value and
   study of each association HG002 matches, under EMBL-EBI's terms of use
-  (https://www.ebi.ac.uk/about/terms-of-use/). Trait IDs are EFO's (Apache-2.0) and MONDO's
-  (CC BY 4.0). Cerezo et al., Nucleic Acids Res 2025.
+  (https://www.ebi.ac.uk/about/terms-of-use/). The trait IDs, here and on the polygenic
+  scores, come from EFO (Apache-2.0), MONDO (CC BY 4.0) and other ontologies, each under its
+  own terms. Cerezo et al., Nucleic Acids Res 2025.
 - PGS Catalog scores (https://www.pgscatalog.org). HG002's result on each score, with the
   score's publication and licence on its row; no scoring file. EMBL-EBI's terms of use and any
   restriction of a score's authors apply; PGS000705 is under CC BY 4.0. Lambert et al., Nat

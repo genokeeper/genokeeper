@@ -43,9 +43,10 @@ TERMS_PAGE = "https://genokeeper.github.io/genokeeper/sources.html#terms"
 TERMS = (
     "The data shown keeps its sources' own terms; Genokeeper's licence covers its code, not"
     " that data. The SpliceAI and REVEL scores and the AlphaMissense predictions are for"
-    " non-commercial use only, and Aldy, which made the CYP2D6, CYP2B6 and CYP2A6 calls, is"
-    " licensed for non-commercial research only. ClinPGx's annotations are under CC BY-SA"
-    f" 4.0. The sources, with their terms and credits: {TERMS_PAGE}."
+    " non-commercial use only. Aldy, which called CYP2B6, gave one of the three calls behind"
+    " CYP2D6 and checked CYP2A6's copy number, is licensed for non-commercial research only."
+    " ClinPGx's annotations are under CC BY-SA 4.0."
+    f" The sources, with their terms and credits: {TERMS_PAGE}."
 )
 BANNER = (f"{FRAME_SUMMARY} {TERMS_SUMMARY}", FRAME, CALIBRATION_NOTE, TERMS)
 
