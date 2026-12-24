@@ -804,6 +804,46 @@ grade. It exists only where the reference, its P file and the `ancestry_fine` ta
   range in about 85% of cases (0.849 and 0.858 on two splits of five). That is not this table's
   figure and not a guarantee for a person; it says the 85% bar is met narrowly, not widely.
 
+#### Which labels may carry a share: the rule, fixed on 2026-12-24 before the design-4 table was read
+
+A label carries a share in the statement only when the table marks it `shown`. The mark is
+decided once, per label, by tests that apply to that label alone. Pooled figures are reported and
+close nothing.
+
+1. **Size.** The label's members have at least `closest.MIN_GROUP` = 20 reference individuals
+   together, and at least 3 of them are held-out individuals of the selection fold (`LABEL_MIN_HELD` = 3).
+2. **Recovery.** On the selection fold (`SELECT_FOLD` = 0) the mean share the projection gives
+   a label's own individuals is at least `LABEL_THRESHOLD` = 0.8.
+3. **Own coverage.** Over the simulated mixtures in which the label is a component, the shown
+   range holds the true share in at least 0.85 of the cases (`covered >= 0.85 * cases`, as the
+   pooled gate always computed it), over at least `MIN_CASES` = 30 cases of that label's own. A
+   label with fewer cases is not shown: too few cases never counts as passing. The donors are
+   drawn so that every label that passes 1 and 2 reaches `MIN_CASES`: each mixture takes its
+   labels from those with the fewest cases so far, up to `MAX_PER_KIND` = 100 mixtures of each kind;
+   a label still short at the cap is not shown.
+4. **Step one without the donor fold.** The first merge (`merge_groups`) reads the held-out
+   outcomes of the folds other than `DONOR_FOLD` = 1 only, so the donors of the mixtures have
+   no part in choosing the labels they are donors of. Ties in either merge step go to the
+   sorted names, so two runs on one input give one set of labels.
+5. **Small groups are merged, never removed.** A group with fewer than `MIN_GROUP` reference
+   individuals (the Ashkenazi group is one) cannot be a label of its own: in the second step it
+   counts as failing whatever its recovery, and it joins the label it leaks to most. Its people
+   are then donors of that label's mixtures and the label's coverage is measured with them. The
+   other variant, removing the group from the labels and leaving its individuals unlabelled in the
+   supervised build, was rejected: a person whose nearest named group is a small group would be
+   shown shares over other labels that were never tested on people like them; the rule would
+   then need a second one, withholding the percentages whenever the nearest named group is not a
+   member of a shown label, and that cannot be measured by this table. Under the merge such a person
+   is shown the share of the label that holds their group, with the group named among its members,
+   and the label's coverage is a measurement that includes their group's few individuals.
+   What it does not give: a measurement for the small group alone, which rests on one or two
+   held-out individuals.
+6. **What is shown for the rest.** The shares of labels without the mark are summed into one line,
+   "not resolved among these groups", with a range from the copies' summed shares; labels under 5%
+   and a fifth label of 5% or more are counted in the same line; a missing coarse result is
+   stated in the reasons. No share of an unmarked label is shown or folded into another label.
+   When no label is marked the statement is withheld with that reason.
+
 The calibration's simulation runs its projections in parallel: `GENOKEEPER_ANCESTRY_FINE_WORKERS`
 sets how many (default: the machine's threads, at most 8). The table does not depend on it.
 
