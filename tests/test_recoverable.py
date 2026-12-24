@@ -77,3 +77,17 @@ def test_rebuild_trains_on_the_old_people_and_projects_the_old_held_out(
     people, sizes = r.rebuild(ref, labels, train, held, tmp_path / "w")
     assert built["kept"] == [["a1", "b1"], ["a2", "b2"]]  # "new" is in neither list
     assert [p[0] for p in people] == ["A", "B"] and sizes == {"A": 1, "B": 1}
+
+
+def test_a_part_under_the_size_floor_is_merged_whatever_its_recovery() -> None:
+    people: list[r.Person] = [
+        *[("A", {"A": 1.0})] * 4,
+        *[("B", {"B": 1.0})] * 4,
+        *[("S", {"S": 1.0})] * 4,
+    ]
+    sizes = {"A": 30, "B": 30, "S": 7}
+    assert [p.members for p in r.merge_path(people, 0.8)] == [("A",), ("B",), ("S",)]
+    parts = r.merge_path(people, 0.8, sizes, 20)
+    assert len(parts) == 2
+    assert any("S" in p.members and len(p.members) == 2 for p in parts)
+    assert all(p.recovery == 1.0 for p in parts)

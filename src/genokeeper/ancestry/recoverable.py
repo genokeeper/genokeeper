@@ -67,15 +67,33 @@ def _leak(a: frozenset[str], b: frozenset[str], people: Sequence[Person]) -> flo
     return total
 
 
-def merge_path(people: Sequence[Person], threshold: float) -> list[Part]:
-    """The parts after merging until each passes `threshold` (see the module docstring)."""
+def merge_path(
+    people: Sequence[Person],
+    threshold: float,
+    sizes: Mapping[str, int] | None = None,
+    floor: int = 0,
+) -> list[Part]:
+    """The parts after merging until each passes `threshold` (see the module docstring).
+    `sizes`: reference individuals per group (a label is its groups' names joined by
+    `SEPARATOR`); a part with fewer than `floor` of them fails whatever its recovery, so a
+    small group is never a label of its own."""
+
+    def small(p: frozenset[str]) -> bool:
+        if not sizes:
+            return False
+        return sum(sizes.get(g, 0) for m in p for g in m.split(SEPARATOR)) < floor
+
     parts = {frozenset([label]) for label, _ in people} | {
         frozenset([m]) for _, s in people for m in s
     }
     while len(parts) > 1:
         scored = {p: _score(p, people) for p in parts}
         failing = sorted(
-            (p for p, sc in scored.items() if sc.n == 0 or sc.recovery < threshold),
+            (
+                p
+                for p, sc in scored.items()
+                if sc.n == 0 or sc.recovery < threshold or small(p)
+            ),
             key=sorted,
         )
         if not failing:

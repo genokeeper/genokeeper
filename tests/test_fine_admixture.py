@@ -289,18 +289,19 @@ def test_labels_are_chosen_by_recovery_on_one_fold_and_named_by_their_groups(
 
     ref = tmp_path / "ref"
     ref.mkdir()
-    fam = [(g, f"{g}{i}") for g in "ABC" for i in range(3)]
+    fam = [(g, f"{g}{i}") for g in "xyz" for i in range(3)]
     fold_of = {i: (0 if i.endswith("0") else 1) for _, i in fam}
     people: list[rec.Person] = [
         *[("x", {"x": 0.5, "y": 0.4, "z": 0.1})] * 4,
         *[("y", {"x": 0.4, "y": 0.5, "z": 0.1})] * 4,
         *[("z", {"z": 1.0})] * 4,
     ]
+    monkeypatch.setattr(af, "MIN_GROUP", 3)
     monkeypatch.setattr(fa, "build_p", lambda *a, **k: tmp_path)
     monkeypatch.setattr(af.closest, "subset_bed", lambda *a, **k: None)
     monkeypatch.setattr(af.recoverable, "held_out", lambda *a, **k: people)
     labels, recovery = af.select_labels(
-        ref, {"A": "x", "B": "y", "C": "z"}, fam, fold_of, tmp_path
+        ref, {"x": "x", "y": "y", "z": "z"}, fam, fold_of, tmp_path
     )
     assert labels == {"x": "x + y", "y": "x + y", "z": "z"}
     assert recovery["x + y"][2] == 8 and recovery["z"][0] == 1.0

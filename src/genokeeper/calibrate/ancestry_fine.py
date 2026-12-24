@@ -478,7 +478,8 @@ def select_labels(
     people = recoverable.held_out(ref, p_dir, keep, work / "sim-held", reuse=keep_files)
     labels: dict[str, str] = {}
     recovery: dict[str, list[float]] = {}
-    for part in recoverable.merge_path(people, LABEL_THRESHOLD):
+    sizes = Counter(g for g, _ in fam)
+    for part in recoverable.merge_path(people, LABEL_THRESHOLD, sizes, MIN_GROUP):
         groups = sorted(g for m in part.members for g in m.split(recoverable.SEPARATOR))
         label = recoverable.SEPARATOR.join(groups)
         labels |= dict.fromkeys(groups, label)
