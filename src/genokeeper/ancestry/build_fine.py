@@ -48,15 +48,21 @@ def has_reference(lab: Path) -> bool:
 
 
 def build_fine_panel(
-    lab: Path, *, opener: panel_fine.Opener = panel_fine.open_url
+    lab: Path,
+    *,
+    opener: panel_fine.Opener = panel_fine.open_url,
+    only_sites: Path | None = None,
+    out: Path | None = None,
 ) -> Path:  # pyright: ignore[reportPrivateUsage]
     """Build the reference; the path of its manifest. `ValueError` for a checksum that does
-    not match, a reference that still holds the trio or a relative of it."""
-    out = reference_dir(lab)
+    not match, a reference that still holds the trio or a relative of it. `only_sites`: a
+    file of site ids (`Site.id`, one per line), the only ones kept before pruning; `out`: a
+    folder to build in instead of the lab's own (`ancestry.extended` passes both)."""
+    out = out or reference_dir(lab)
     (out / MANIFEST).unlink(
         missing_ok=True
     )  # a failed build leaves no usable reference
-    source = panel_fine.fetch(out / "source", opener=opener)
+    source = panel_fine.fetch(reference_dir(lab) / "source", opener=opener)
     package = panel_fine.PACKAGE
     people = panel_fine.read_individuals(
         source[f"{package}.fam"], source[f"{package}.janno"]
@@ -73,6 +79,9 @@ def build_fine_panel(
     sites, sites_dropped = panel_fine.lift_sites(
         source[f"{package}.bim"], source[panel_fine.CHAIN_NAME], grch38_fasta(lab)
     )
+    if only_sites is not None:
+        wanted = set(only_sites.read_text().split())
+        sites = [s for s in sites if s.id in wanted]
     panel_fine.build_reference(source, kept, sites, out)
     relatives: dict[str, float] = {}
     check: dict[str, object] = {

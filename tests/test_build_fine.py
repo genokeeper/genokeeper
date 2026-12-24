@@ -89,6 +89,40 @@ def test_a_relative_is_dropped_and_counted(
     assert data["trio_own_kinship"] == {"HG002-HG003": 0.25}
 
 
+def test_only_sites_restricts_the_sites_before_pruning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _stub(tmp_path, monkeypatch, {})
+    sites = [panel_fine.Site(k, "chr1", k, "G", "A", "A", "G") for k in (1, 2, 3)]
+    monkeypatch.setattr(panel_fine, "lift_sites", lambda *_a: (sites, Counter()))
+    fetched: list[Path] = []
+    fetch = panel_fine.fetch
+    monkeypatch.setattr(
+        panel_fine,
+        "fetch",
+        lambda folder, **_k: fetched.append(folder) or fetch(folder),
+    )
+    built: list[list[int]] = []
+    build = panel_fine.build_reference
+
+    def record(source, people, sites, out: Path) -> Path:  # type: ignore[no-untyped-def]
+        built.append([s.pos for s in sites])
+        return build(source, people, sites, out)
+
+    monkeypatch.setattr(panel_fine, "build_reference", record)
+    wanted = tmp_path / "shared.txt"
+    wanted.write_text("chr1:3:G:A\nchr1:1:G:A\nchr1:9:G:A\n")
+    lab, out = tmp_path / "lab", tmp_path / "scratch"
+    main = build_fine.build_fine_panel(lab)
+    before = main.read_text()
+    path = build_fine.build_fine_panel(lab, only_sites=wanted, out=out)
+    assert built == [[1, 2, 3], [1, 3]]
+    assert path == out / build_fine.MANIFEST and path.is_file()
+    assert main.read_text() == before
+    # The panel's 653 MB are read from the main reference's folder, not fetched again.
+    assert fetched == [lab / "ancestry-fine" / "source"] * 2
+
+
 def test_the_build_fails_when_the_final_fam_holds_a_relative(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
