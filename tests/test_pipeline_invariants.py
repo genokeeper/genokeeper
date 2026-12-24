@@ -3342,6 +3342,23 @@ def test_a_scored_step_keeps_its_results_and_not_nextflows_work_folder(
     assert "work" not in capsys.readouterr().err
 
 
+def test_nextflows_work_folder_stays_while_the_results_cannot_be_used(
+    genome: Genome,
+) -> None:
+    """Its tasks' logs are what explains a table that cannot be read or lacks a score."""
+    work = genome.lab.paths.reports / "work"
+    genome.nextflow.damage_research = True
+    _run_genome(genome)
+    assert [p.name for p in work.glob("pgsc_research/*/work")] == ["work"]
+    assert not list(work.glob("pgsc/*/work"))
+    (kept,) = [p for p in (work / "pgsc").iterdir() if not p.name.startswith(".")]
+    shutil.rmtree(kept)
+    genome.nextflow.omit = {"PGS000018"}
+    with pytest.raises(pipeline.RunRefused, match="reported nothing of PGS000018"):
+        _run_genome(genome)
+    assert [p.name for p in work.glob("pgsc/*/work")] == ["work"]
+
+
 def test_nextflows_work_folder_stays_while_a_result_is_a_link(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
