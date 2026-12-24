@@ -305,6 +305,10 @@ def test_labels_are_chosen_by_recovery_on_one_fold_and_named_by_their_groups(
     )
     assert labels == {"x": "x + y", "y": "x + y", "z": "z"}
     assert recovery["x + y"][2] == 8 and recovery["z"][0] == 1.0
+    trained = {
+        line.split()[1] for line in (tmp_path / "sim-keep.txt").read_text().splitlines()
+    }
+    assert trained == {i for _, i in fam if fold_of[i] != af.SELECT_FOLD}
 
 
 def test_masked_bootstrap_copies_are_the_lists_they_replace(tmp_path: Path) -> None:
@@ -395,3 +399,15 @@ def test_merge_does_not_depend_on_the_hash_seed() -> None:
 
     outputs = {run(seed) for seed in ("0", "1", "2", "3", "4", "5")}
     assert len(outputs) == 1
+
+
+def test_the_first_merge_does_not_read_the_donor_fold() -> None:
+    from genokeeper.calibrate import ancestry_fine as af
+
+    def outcome(fold: int, group: str = "A") -> af.Outcome:
+        return af.Outcome(group, fold, "B", True, 0.0, 0.0, 0.0, None, "B")
+
+    outs = [outcome(f) for f in range(af.FOLDS)] + [outcome(af.DONOR_FOLD, "Z")]
+    pairs = af.step_one_pairs(outs, {"A"})
+    assert len(pairs) == af.FOLDS - 1
+    assert set(pairs) == {("A", "B")}

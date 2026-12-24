@@ -66,7 +66,7 @@ DESIGN = "4"
 LABEL_THRESHOLD = 0.8  # a label stays when its held-out individuals recover this share (recoverable.py)
 SELECT_FOLD = 0  # the fold whose individuals choose the labels
 DONOR_FOLD = (
-    1  # the fold the mixtures' donors come from: never used to choose the labels
+    1  # the fold the mixtures' donors come from: no step that chooses labels reads it
 )
 # Simulated mixtures (case 3 of the design): the weights per kind, how many of each.
 MIXTURES = {"90:10": (0.9, 0.1), "70:30": (0.7, 0.3), "50:50": (0.5, 0.5), "50:30:20": (0.5, 0.3, 0.2)}  # fmt: skip
@@ -343,6 +343,19 @@ def _cents(
     return closest.centroids(own, group_of, minimum=MIN_CENTROID)
 
 
+def step_one_pairs(
+    outcomes: Sequence[Outcome], nameable: set[str]
+) -> list[tuple[str, str]]:
+    """What the first merge reads: (own group, group ranked first) of every held-out
+    individual of a nameable group, except those of `DONOR_FOLD`, so the donors of the
+    simulated mixtures had no part in choosing the labels they are donors of."""
+    return [
+        (o.group, o.first_named)
+        for o in outcomes
+        if o.group in nameable and o.fold != DONOR_FOLD
+    ]
+
+
 def measure(ref: Path, work: Path, keep_files: bool = False) -> AncestryFineTable:
     """The table for the reference in `ref`, its scratch files under `work`. Containers:
     plink2 in pgsc_calc's image."""
@@ -396,7 +409,7 @@ def measure(ref: Path, work: Path, keep_files: bool = False) -> AncestryFineTabl
             )
     sizes = closest.read_centroids(ref)
     merged = fine_admixture.merge_groups(
-        [(o.group, o.first_named) for o in outcomes if o.group in nameable],
+        step_one_pairs(outcomes, nameable),
         {g: c.center for g, c in sizes.items()},
         {g: c.n for g, c in sizes.items()},
     )
