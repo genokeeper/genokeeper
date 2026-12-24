@@ -83,6 +83,14 @@ MEI_SCOPE = (
 )
 
 
+_MEI_COLUMNS = [
+    "Insertion",
+    "MEI_Family",
+    "Insertion_Direction",
+    "Clipped_Reads_In_Cluster",
+]
+
+
 def mei_family(d: Deletion) -> str | None:
     """The mobile-element family Scramble named for the call (`Alu`, `L1`, `SVA`), if any."""
     label = d.callers.get("scramble")
@@ -192,22 +200,24 @@ def read_scramble(path: Path) -> list[Deletion]:
     "<family> <strand> <clipped reads>"}`. A family other than Alu, L1 or SVA is refused:
     its anchor comes from Scramble's MEI consensus file, which names only those three, so a
     table from another tool or version cannot pass unread."""
-    text = path.read_text(errors="replace")
-    lines = [line for line in text.splitlines() if line.strip()]
-    header = lines[0].split("\t") if lines else []
-    # Scramble names its columns also when it found nothing, and ends each row.
-    if "Insertion" not in header or not text.endswith("\n"):
-        raise ValueError(f"{path.name}: Scramble's table is cut short or has no header")
-    column = {name: i for i, name in enumerate(header)}
+    # What R's `write.table` guarantees of a whole table, and nothing about its values: text,
+    # the columns' names also without a row, one width, a line end after each row.
+    try:
+        header, *rows = [x.split("\t") for x in path.read_text("utf-8").split("\n")]
+        if not set(_MEI_COLUMNS) <= set(header):
+            raise ValueError("no header")
+        end = rows.pop() if rows else None
+        if end != [""] or any(len(row) != len(header) for row in rows):
+            raise ValueError("cut short, or a row of another width")
+    except ValueError as e:
+        raise ValueError(f"{path.name}: not a whole table of Scramble's: {e}") from e
+    columns = [header.index(name) for name in _MEI_COLUMNS]
     found: list[Deletion] = []
-    for line in lines[1:]:
-        fields = line.split("\t")
-        chrom, _, at = fields[column["Insertion"]].rpartition(":")
-        family = fields[column["MEI_Family"]]
-        if family not in _FAMILIES:
-            raise ValueError(f"{path}: unknown MEI family {family!r}")
-        strand = fields[column["Insertion_Direction"]]
-        reads = fields[column["Clipped_Reads_In_Cluster"]]
+    for row in rows:
+        insertion, family, strand, reads = (row[i] for i in columns)
+        chrom, _, at = insertion.rpartition(":")
+        if family not in _FAMILIES or not at.isdigit():
+            raise ValueError(f"{path.name}: no MEI of Scramble's: {insertion} {family}")
         pos = int(at)
         found.append(
             Deletion(
