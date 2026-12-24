@@ -2261,7 +2261,7 @@ def test_a_yleaf_result_kept_before_its_check_is_not_used(
 
 
 def test_an_empty_scramble_table_fails_its_step(genome: Genome) -> None:
-    """R ends well when its table did not fit on a full disk: nothing was screened."""
+    """Scramble writes a header when it found nothing: an empty table is no result."""
     genome.slice3d.no_meis_table = True
     statements, _, inputs = _slice3d(genome, _run_genome(genome))
     screen = statements["insertions:screen"]
@@ -2278,6 +2278,16 @@ def test_a_kept_empty_scramble_table_is_built_again(genome: Genome) -> None:
     statements, _, _ = _slice3d(genome, _run_genome(genome))
     assert statements["insertions:screen"]["kind"] == "non_finding"
     assert genome.slice3d.runs["scramble"] == 2
+
+
+def test_a_kept_damaged_scramble_table_leaves_insertions_unassessed(
+    genome: Genome,
+) -> None:
+    _run_genome(genome)
+    (kept,) = (genome.lab.paths.reports / "work" / "scramble").glob("*/meis.txt")
+    kept.write_bytes(b"\xff\xfe")
+    statements, _, _ = _slice3d(genome, _run_genome(genome))
+    assert statements["insertions:screen"]["kind"] == "unassessed"
 
 
 def test_a_neanderthal_share_kept_before_its_check_is_not_used(
