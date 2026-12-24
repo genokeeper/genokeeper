@@ -6,9 +6,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 ## [0.3.2] — unreleased
 
 - `bootstrap.sh --with-vep` deletes the 27.6 GB cache archive as soon as the cache is unpacked from
-  it, not at the step's end. From its start the step needed about 69 GB at its peak (the archive,
-  the unpacked cache and about 13 GB for sorting REVEL) and now needs about 56 GB (the archive and
-  the cache; REVEL's 13 GB come after the archive has gone); the cache's size is an estimate. A step
+  it, not at the step's end. From its start the step needed about 71 GB at its peak (the archive,
+  its six other downloads, the unpacked cache and about 13 GB for sorting REVEL) and now needs about
+  58 GB (the same without REVEL's share; REVEL's 13 GB come after the archive has gone); the cache's size is an estimate. A step
   cut after the unpacking goes on from the cache and does not download the archive again; a cache
   whose `info.txt` no longer matches its record is unpacked anew, from a fresh download (BR-122).
 - `genokeeper calibrate` runs rtg vcfeval with an 8 GiB Java heap and at most 8 threads. Told
