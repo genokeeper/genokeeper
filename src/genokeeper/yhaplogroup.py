@@ -8,6 +8,7 @@ from checking for new data.
 """
 
 import csv
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -61,13 +62,19 @@ def run_yleaf(cram: Path, fasta: Path, out_dir: Path, *, threads: int) -> Path:
 
 
 def _stopped(folder: Path) -> str:
-    """What stopped Yleaf, by its log in `folder`: the command that failed, else why it
-    skipped the sample; empty when the log says neither."""
+    """What stopped Yleaf, by its log in `folder`: the command that failed, with the first
+    and last lines of what it said (the first is often a warning), else why it skipped the
+    sample; empty when the log says neither."""
     log = folder / "run.log"
-    lines = log.read_text(errors="replace").splitlines() if log.is_file() else []
-    said = [x for x in lines if x.startswith("ERROR ")]
-    said = said or [x for x in lines if " - Skipping " in x]
-    return f": {said[0].partition(' - ')[2]}" if said else ""
+    text = log.read_text(errors="replace") if log.is_file() else ""
+    records = re.split(r"^(?=(?:DEBUG|INFO|WARNING|ERROR) )", text, flags=re.MULTILINE)
+    said = [x for x in records if x.startswith("ERROR ")]
+    said = said or [x for x in records if " - Skipping " in x]
+    if not said:
+        return ""
+    lines = [x for x in said[0].splitlines() if x.strip(" '")]
+    last = f" ... {lines[-1]}" if len(lines) > 1 else ""
+    return f": {lines[0].partition(' - ')[2]}{last}"
 
 
 def read_yleaf(path: Path) -> YHaplogroup | None:

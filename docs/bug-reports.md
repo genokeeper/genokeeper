@@ -59,7 +59,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-104](bugs/BR-104.md) | low | ci | A pull request retargeted to main starts no ci, so a required check stays pending | 2026-12-23 |
 | [BR-112](bugs/BR-112.md) | low | containers | On Docker Desktop nothing can be mounted from under a folder deleted and made again, and the message says to run the bootstrap | 2026-12-24 |
 | [BR-113](bugs/BR-113.md) | high | deletions | DELLY and Dysgu take a read error as the end of the chromosome, so a damaged CRAM hides every later deletion on it | 2026-12-24 |
-| [BR-114](bugs/BR-114.md) | medium | containers | A tool whose own worker process dies waits for it for ever, and nothing limits how long a container runs | 2026-12-24 |
+| [BR-114](bugs/BR-114.md) | medium | containers | A tool whose own worker process dies goes on waiting for it, and nothing limits how long a container runs | 2026-12-24 |
 
 ## Partially fixed (4)
 

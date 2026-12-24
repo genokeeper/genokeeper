@@ -1120,13 +1120,14 @@ class FakeSlice3d:
     exclude list; a name in `fail` exits 1. `lost` holds the models whose region Parascopy
     did not finish (it leaves them off its list and exits 0), `rowless` the first characters
     of the rows its table lacks, for those and for a finished region it gives no
-    paralog-specific copy number."""
+    paralog-specific copy number; `torn` makes that table unreadable."""
 
     def __init__(self) -> None:
         self.runs: dict[str, int] = {}
         self.fail: set[str] = set()
         self.lost: set[str] = set()
         self.rowless: tuple[str, ...] = ()
+        self.torn = False
         self.haploid: set[str | None] = set()
         self.excluded: set[str] = set()
         self.dellycnv: list[str] = []
@@ -1221,7 +1222,7 @@ class FakeSlice3d:
                 "".join(f"{m}\n" for m in asked if m[:-3] not in self.lost)
             )
             (out / "cn" / "res.paralog.bed.gz").write_bytes(
-                gzip.compress(loci.encode())
+                b"no gzip" if self.torn else gzip.compress(loci.encode())
             )
         elif name == "gauchian":
             tsv, js = self.gauchian or (
