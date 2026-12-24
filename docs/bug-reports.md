@@ -77,8 +77,8 @@ files, not this one. How to file, close and reference an entry:
 | [BR-156](bugs/BR-156.md) | low | align | An alignment refused for lack of memory is told no way out, is told late, and may have fitted with one or two threads | 2026-12-24 |
 | [BR-157](bugs/BR-157.md) | low | align | The memory limit is misread when a cgroup file cannot be read, when only memory.high is set, or when the limit lies above what the process sees | 2026-12-24 |
 | [BR-158](bugs/BR-158.md) | low | tests | Tests that align a tiny reference fail on a machine with 8 GB, and parts of the memory rule have no test | 2026-12-24 |
-| [BR-160](bugs/BR-160.md) | low | typing_files | The typing step unpacks the 15 GB score panel twice, once for each of its two builds | 2026-12-25 |
-| [BR-161](bugs/BR-161.md) | medium | typing_files | The typing step's need of about 31 GB of free disk while it runs is stated nowhere | 2026-12-25 |
+| [BR-162](bugs/BR-162.md) | medium | typing_files | The typing step's need of about 31 GB of free disk while it runs is stated nowhere | 2026-12-25 |
+| [BR-163](bugs/BR-163.md) | low | typing_files | The typing step unpacks the 15 GB score panel twice, once for each of its two builds | 2026-12-25 |
 
 ## Partially fixed (7)
 
