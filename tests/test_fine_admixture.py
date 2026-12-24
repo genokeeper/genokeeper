@@ -261,7 +261,8 @@ def _simulation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workers: int):
     monkeypatch.setattr(fa, "build_p", build_p)
     monkeypatch.setattr(fa, "project", project)
     monkeypatch.setattr(af.closest, "subset_bed", lambda *a, **k: None)
-    monkeypatch.setattr(af, "PER_KIND", 3)
+    monkeypatch.setattr(af, "MIN_CASES", 3)
+    monkeypatch.setattr(af, "MAX_PER_KIND", 3)
     monkeypatch.setattr(af, "CHUNK", 2)
     work = tmp_path / "work"
     work.mkdir()
@@ -334,3 +335,37 @@ def test_simulation_workers_default_to_the_threads_up_to_eight(
     assert af.workers() == 3
     monkeypatch.setenv(af.WORKERS_ENV, "0")
     assert af.workers() == 1
+
+
+def test_draw_plan_is_balanced_capped_and_deterministic() -> None:
+    import collections
+    import random
+
+    from genokeeper.calibrate import ancestry_fine as af
+
+    labels = [f"L{i:02d}" for i in range(12)]
+    plan = af.draw_plan(labels, random.Random(5))
+    assert plan == af.draw_plan(labels[::-1], random.Random(5))
+    assert plan != af.draw_plan(labels, random.Random(6))
+    cases = collections.Counter(lab for _, parts in plan for lab in parts)
+    assert set(cases) == set(labels)
+    assert min(cases.values()) >= af.MIN_CASES
+    assert max(cases.values()) - min(cases.values()) <= 2
+    for kind, parts in plan:
+        assert len(set(parts)) == len(parts) == len(af.MIXTURES[kind])
+    # stops as soon as every label has enough cases
+    assert len(plan) < 4 * af.MAX_PER_KIND
+
+
+def test_draw_plan_cap_leaves_a_label_short_when_there_are_too_many() -> None:
+    import collections
+    import random
+
+    from genokeeper.calibrate import ancestry_fine as af
+
+    labels = [f"L{i:03d}" for i in range(400)]
+    plan = af.draw_plan(labels, random.Random(5))
+    per_kind = collections.Counter(k for k, _ in plan)
+    assert max(per_kind.values()) <= af.MAX_PER_KIND
+    cases = collections.Counter(lab for _, parts in plan for lab in parts)
+    assert min(cases.get(lab, 0) for lab in labels) < af.MIN_CASES

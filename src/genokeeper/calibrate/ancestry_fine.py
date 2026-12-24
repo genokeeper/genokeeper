@@ -35,7 +35,7 @@ import random
 import shutil
 import tempfile
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -70,7 +70,8 @@ DONOR_FOLD = (
 )
 # Simulated mixtures (case 3 of the design): the weights per kind, how many of each.
 MIXTURES = {"90:10": (0.9, 0.1), "70:30": (0.7, 0.3), "50:50": (0.5, 0.5), "50:30:20": (0.5, 0.3, 0.2)}  # fmt: skip
-PER_KIND = 25
+MIN_CASES = 30  # cases of its own a label needs before its coverage is judged
+MAX_PER_KIND = 100  # the cap on mixtures of one kind
 CHUNK = 20  # mixtures per fastmixture projection
 COVERAGE_MIN = 0.85
 
@@ -485,6 +486,26 @@ def select_labels(
     return labels, recovery
 
 
+def draw_plan(labels: Sequence[str], rng: random.Random) -> list[tuple[str, list[str]]]:
+    """The mixtures to simulate, as (kind, component labels): kinds take turns, and each mixture
+    takes the labels with the fewest cases so far (ties by the seeded `rng`), until every label
+    has `MIN_CASES` cases or each kind has `MAX_PER_KIND` mixtures. A kind with more components
+    than there are labels is left out."""
+    cases = dict.fromkeys(sorted(labels), 0)
+    kinds = {k: w for k, w in MIXTURES.items() if len(cases) >= len(w)}
+    plan: list[tuple[str, list[str]]] = []
+    for _ in range(MAX_PER_KIND):
+        for kind, weights in kinds.items():
+            if cases and min(cases.values()) >= MIN_CASES:
+                return plan
+            order = sorted(cases, key=lambda lab: (cases[lab], rng.random()))
+            chosen = order[: len(weights)]
+            for lab in chosen:
+                cases[lab] += 1
+            plan.append((kind, chosen))
+    return plan
+
+
 def simulate(
     ref: Path,
     merged: Mapping[str, str],
@@ -493,9 +514,10 @@ def simulate(
     work: Path,
     keep_files: bool = False,
     workers: int = 1,
+    candidates: Collection[str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Case 3 of the design (`keep_files`: leave each chunk's inputs and outputs in `work`): mixtures of held-out individuals of different merged groups at known
-    weights (`MIXTURES`, `PER_KIND` of each), projected with their `BOOTSTRAPS` copies on a
+    weights (`MIXTURES`, drawn by `draw_plan` from `candidates`, default every label with donors), projected with their `BOOTSTRAPS` copies on a
     P file built without those individuals. Per kind: mixtures, donor-label cases, the cases
     whose true share lies inside the shown range, those shown wider than the width limit,
     the mean absolute error of the point estimates and the groups shown that are no donor."""
@@ -521,21 +543,16 @@ def simulate(
     # Every mixture is drawn first, in this order, so the rng does not depend on how the
     # projections below are scheduled.
     jobs: list[tuple[str, int, list[tuple[str, dict[str, float]]]]] = []
-    for kind, weights in MIXTURES.items():
-        if len(by_label) < len(weights):
-            continue
-        mixes = []
-        for m in range(PER_KIND):
-            labels = rng.sample(sorted(by_label), len(weights))
-            parts = [rng.choice(by_label[label]) for label in labels]
-            truth = dict(zip(labels, weights))
-            definitions[f"{kind}.{m}"] = {
-                "weights": truth,
-                "donors": [iid for iid, _ in parts],
-            }
-            mixes.append(
-                (f"{kind}.{m}", truth, _mix([d for _, d in parts], weights, rng))
-            )
+    plan = draw_plan(sorted(set(by_label) & set(candidates or by_label)), rng)
+    made: dict[str, list[tuple[str, dict[str, float], fine_admixture.Dosages]]] = {}
+    for kind, labels in plan:
+        weights = MIXTURES[kind]
+        parts = [rng.choice(by_label[label]) for label in labels]
+        name = f"{kind}.{len(made.setdefault(kind, []))}"
+        truth = dict(zip(labels, weights))
+        definitions[name] = {"weights": truth, "donors": [iid for iid, _ in parts]}
+        made[kind].append((name, truth, _mix([d for _, d in parts], weights, rng)))
+    for kind, mixes in made.items():
         for c in range(0, len(mixes), CHUNK):
             chunk = mixes[c : c + CHUNK]
             samples: dict[str, Sequence[int | None]] = {}
@@ -556,9 +573,8 @@ def simulate(
         projected = list(pool.map(run, jobs))
     found: dict[str, dict[str, Any]] = {}
     step = 1 + fine_admixture.BOOTSTRAPS
-    for kind, weights in MIXTURES.items():
-        if len(by_label) < len(weights):
-            continue
+    for kind, mixes in made.items():
+        weights = MIXTURES[kind]
         total: Counter[str] = Counter()
         for (k, c, chunk), shares in zip(jobs, projected):
             if k != kind:
@@ -569,9 +585,9 @@ def simulate(
                 total.update(_judge(got, truth))
             if not keep_files:
                 shutil.rmtree(work / f"mix-{k}-{c}")
-        cases = PER_KIND * len(weights)
+        cases = len(mixes) * len(weights)
         found[kind] = {
-            "mixtures": PER_KIND,
+            "mixtures": len(mixes),
             "cases": cases,
             "covered": int(total["covered"]),
             "wide": int(total["wide"]),
@@ -767,7 +783,7 @@ def versions(lab: Path) -> dict[str, str]:
         "plink2": IMAGES["pgsc_plink2"],
         "design": DESIGN,
         "constants": json.dumps(
-            [fine_admixture.BOOTSTRAPS, fine_admixture.THREADS, fine_admixture.ACCURACY_MIN, PER_KIND,
+            [fine_admixture.BOOTSTRAPS, fine_admixture.THREADS, fine_admixture.ACCURACY_MIN, MIN_CASES, MAX_PER_KIND,
              list(MIXTURES.values()), COVERAGE_MIN, closest.N_PC, MIN_GROUP, MIN_CENTROID, REPLICATES, closest.KEEP_FRACTION,
              closest.BLOCK, closest.SEED, FOLDS, SEED, list(CLEAR_FACTORS),
              WRONG_CLAIM_MAX, SELECT_MARK, MIN_CLAIMS, GATE_MIN_CLAIMS,
