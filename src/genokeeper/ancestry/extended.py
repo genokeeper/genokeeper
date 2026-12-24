@@ -36,6 +36,7 @@ from genokeeper.ancestry import (
     fine_admixture,
     panel_fine,
     recoverable,
+    trio,
 )
 from genokeeper.ancestry.gse23636 import COHORT, read_missing
 from genokeeper.calibrate import ancestry_fine as af
@@ -797,6 +798,136 @@ def measure(
     return assess(work, out, table, lab, full_table, seeds)
 
 
+# --- figures added after the first outcome was read (labelled so in the report; no verdict
+# --- reads them) ---------------------------------------------------------------------------
+
+
+def false_naming(out: Path, kept: Path, near: Mapping[str, int]) -> dict[str, Any]:
+    """The people of every other group, each held out in its own fold's kept projection: how
+    many have the Ashkenazi group as their nearest group (of every group with a centre, the
+    centres of the other folds' people). Per group [named, tested] for the neighbours and for
+    every group with one or more."""
+    fam = panel_fine.read_fam(out / "pruned.fam")
+    group_of = {i: g for g, i in fam}
+    fold_of = af.assign_folds(fam)
+    tested: Counter[str] = Counter()
+    named: Counter[str] = Counter()
+    for k in range(af.FOLDS):
+        coords = closest.read_scores(kept / f"fold{k}" / "all" / "score.sscore")
+        cents = af._cents(  # pyright: ignore[reportPrivateUsage]
+            coords, group_of, {i for _, i in fam if fold_of[i] != k}
+        )
+        for g, iid in fam:
+            if g != GROUP and fold_of[iid] == k and iid in coords:
+                tested[g] += 1
+                named[g] += closest.ranked(coords[iid], cents)[0][0] == GROUP
+    return {
+        "people of other groups": sum(tested.values()),
+        "with the Ashkenazi group nearest": sum(named.values()),
+        "per group [named, tested]": {
+            g: [named[g], tested[g]] for g in sorted(tested) if named[g] or g in near
+        },
+    }
+
+
+def label_alone(held: Sequence[recoverable.Person], top: int = 6) -> dict[str, Any]:
+    """The Ashkenazi label before any merging: its held-out people's mean share on each label
+    (the largest few) and how many have each label as their largest share."""
+    shares = [s for label, s in held if label == GROUP]
+    if not shares:
+        return {"people": 0}
+    mean = Counter[str]()
+    largest = Counter[str]()
+    for s in shares:
+        mean.update(s)
+        largest[max(s, key=s.__getitem__)] += 1
+    return {
+        "people": len(shares),
+        "mean share per label": {
+            g: round(v / len(shares), 4) for g, v in mean.most_common(top)
+        },
+        "largest share per label (people)": dict(largest.most_common(top)),
+    }
+
+
+def trio_scores(
+    table: af.AncestryFineTable, out: Path, work: Path, lab: Path
+) -> dict[str, Any]:
+    """GIAB's HG002, HG003 and HG004 (public, whole genome, not from the cohort's chip),
+    their benchmark genotypes at the reference's sites, projected on the extended PCA and
+    judged by the production rule: sites with a genotype, nearest group, nearest named group
+    and what the person would be told."""
+    members = trio.trio_members(lab)
+    if not all(m.vcf.is_file() and m.bed.is_file() for m in members):
+        return {
+            "computed": False,
+            "why": "the trio's benchmark sets are not in the lab",
+        }
+    sites = trio.read_sites(out / "pruned.bim")
+    code = {"0/0": 0, "0/1": 1, "1/1": 2}
+    samples = {
+        m.sample: [code.get(g) for g in trio.genotypes(m, sites)] for m in members
+    }
+    folder = work / "trio"
+    bed = fine_admixture.write_bed(folder / "s.bed", out / "pruned.bim", samples)
+    rule = af.Rule(
+        table.clear_factor, table.outlier_scaled, tuple(table.gated), table.clear
+    )
+    cents = closest.read_centroids(out)
+    pca = out / closest.PCA_DIR
+    coords = closest.project(bed, pca, folder / "pca")
+    reps = [
+        closest.project(bed, pca, folder / f"rep{r}", extract=_listing(folder, r, ids))
+        for r, ids in enumerate(closest.block_subsets(out / "pruned.bim"))
+    ]
+    nameable = _nameable(table)
+    found: dict[str, Any] = {}
+    for m in members:
+        o = af._outcome(  # pyright: ignore[reportPrivateUsage]
+            GROUP,
+            -1,
+            coords[m.sample],
+            [r[m.sample] for r in reps],
+            cents,
+            nameable,
+            len(sites),
+        )
+        called = sum(d is not None for d in samples[m.sample])
+        found[m.sample] = {
+            "sites with a genotype": called,
+            "fraction of the sites": round(called / len(sites), 4),
+            "nearest group": o.first,
+            "nearest named group": o.first_named,
+            "told": af.judge(o, rule),
+        }
+    return {"computed": True, "sites": len(sites), "people": found}
+
+
+def _listing(folder: Path, r: int, ids: Sequence[str]) -> Path:
+    path = folder / f"sites{r}.txt"
+    path.write_text("".join(f"{v}\n" for v in ids))
+    return path
+
+
+def added_after(
+    work: Path, out: Path, table: af.AncestryFineTable, lab: Path
+) -> dict[str, Any]:
+    """The three figures asked for after the first report was read."""
+    result: dict[str, Any] = {"trio (out-of-batch)": trio_scores(table, out, work, lab)}
+    kept = os.environ.get(af.KEEP_ENV)
+    if kept:
+        janno = lab / build_fine.FOLDER / "source" / f"{panel_fine.PACKAGE}.janno"
+        result["false naming"] = false_naming(out, Path(kept), neighbours(out, janno))
+        held = recoverable.held_out(
+            out,
+            Path(kept) / "sim-p",
+            Path(kept) / "sim-keep.txt",
+            Path(kept) / "sim-held",
+        )
+        result["the label alone, before merging"] = label_alone(held)
+    return result
+
+
 def report(
     work: Path,
     out: Path,
@@ -807,7 +938,11 @@ def report(
     """`assess` on a finished run's `table.json`: the cheap stages again, none of the
     table's (leave-one-out, folds, mixtures), whose files stay where `KEEP_ENV` kept them."""
     table = af.AncestryFineTable.from_json((out / "table.json").read_text())
-    return assess(work, out, table, lab, full_table, seeds)
+    result = assess(work, out, table, lab, full_table, seeds)
+    result["added after the outcome (reported only, no verdict reads it)"] = (
+        added_after(work, out, table, lab)
+    )
+    return result
 
 
 def main(argv: Sequence[str] | None = None) -> int:

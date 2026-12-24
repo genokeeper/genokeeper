@@ -218,3 +218,49 @@ def test_accuracy_gap_pools_the_groups_both_tables_hold() -> None:
     assert got["within 3 points"] is True
     far = replace(ext, accuracy={"A": [80, 100], "B": [11, 20]})
     assert extended.accuracy_gap(full, far)["within 3 points"] is False
+
+
+def test_false_naming_counts_other_groups_people_whose_nearest_group_is_the_label(
+    tmp_path: Path,
+) -> None:
+    out, kept = tmp_path / "out", tmp_path / "keep"
+    out.mkdir()
+    people = (
+        [(extended.GROUP, f"a{i}") for i in range(20)]
+        + [("B", f"b{i}") for i in range(20)]
+        + [("C", f"c{i}") for i in range(20)]
+    )
+    (out / "pruned.fam").write_text("".join(f"{g} {i} 0 0 0 -9\n" for g, i in people))
+    header = "#FID IID " + " ".join(f"PC{k}_AVG" for k in range(1, closest.N_PC + 1))
+    rows = [header]
+    for g, i in people:
+        x = {extended.GROUP: 0.0, "B": 10.0, "C": 20.0}[g]
+        if i == "b0":
+            x = 0.1  # one B person sits on the Ashkenazi group
+        rows.append(f"{g} {i} {x} " + " ".join(["0"] * (closest.N_PC - 1)))
+    for k in range(af.FOLDS):
+        folder = kept / f"fold{k}" / "all"
+        folder.mkdir(parents=True)
+        (folder / "score.sscore").write_text("\n".join(rows) + "\n")
+    got = extended.false_naming(out, kept, {"C": 20})
+    assert got["people of other groups"] == 40
+    assert got["with the Ashkenazi group nearest"] == 1
+    assert got["per group [named, tested]"] == {"B": [1, 20], "C": [0, 20]}
+
+
+def test_the_label_alone_reports_where_its_people_s_shares_went() -> None:
+    held = [
+        (extended.GROUP, {extended.GROUP: 0.6, "X": 0.4}),
+        (extended.GROUP, {extended.GROUP: 0.2, "X": 0.8}),
+        ("Y", {"Y": 1.0}),
+    ]
+    got = extended.label_alone(held)
+    assert got["people"] == 2
+    assert got["mean share per label"] == {extended.GROUP: 0.4, "X": 0.6}
+    assert got["largest share per label (people)"] == {extended.GROUP: 1, "X": 1}
+    assert extended.label_alone([("Y", {"Y": 1.0})]) == {"people": 0}
+
+
+def test_the_trio_is_not_scored_without_its_benchmark_sets(tmp_path: Path) -> None:
+    got = extended.trio_scores(_table(True), tmp_path / "out", tmp_path / "w", tmp_path)
+    assert got["computed"] is False
