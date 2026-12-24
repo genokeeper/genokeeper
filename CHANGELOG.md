@@ -41,7 +41,7 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   naming the host. On macOS `SSL_CERT_FILE` no longer changes which roots Python's downloads trust.
 - The alignment fits its sorting to the memory there is, prints what it chose, and refuses in one line
   when it cannot fit. With 16 GB and 11 threads or more the kernel used to kill it, and the error
-  named another program (BR-096).
+  named another program. After a kill it now says what helps (BR-096).
 - The bootstrap and `genokeeper refresh` no longer file a download whose transfer curl saw cut
   short. With curl 8.14.1, which macOS 27.3 ships, such a transfer counted as complete, and the
   plain-text files of ClinGen, GenCC and ClinVar's citations have no checksum that would show it.
