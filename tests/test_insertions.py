@@ -370,6 +370,7 @@ def test_run_scramble_args(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     assert "cd /opt/scramble/cluster_analysis/bin" in steps
     (rscript,) = [s for s in steps if s.startswith("Rscript")]
     assert "--eval-meis" in rscript and "--eval-dels" not in rscript
+    assert "--no-vcf" in rscript  # its VCF step fails when there is no element (BR-117)
     assert "--ref /ref/g.fa" in rscript
     assert "--cluster-file /out/clusters.txt" in rscript
     assert "--out-name /out/scramble" in rscript

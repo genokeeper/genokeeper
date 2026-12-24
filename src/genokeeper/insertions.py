@@ -162,6 +162,9 @@ def run_scramble(
             f"--mei-refs {MEI_REFS}",
             f"--ref /ref/{fasta.name}",
             "--eval-meis",
+            # Its VCF, which nothing reads, needs the whole reference in memory, and fails
+            # the script when there is no element (BR-117).
+            "--no-vcf",
         ]
     )
     script = " && ".join(

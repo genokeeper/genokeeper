@@ -35,6 +35,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   then `genokeeper run` (BR-109).
 - `genokeeper refresh` starts a run when a calibration table holds something else, also when it was
   built again under the same versions; before, it kept the grading of the old table (BR-111).
+- A sample in which Scramble finds no mobile element gets a clean insertion screen. Scramble failed on
+  its own VCF then, which nothing here reads, so all insertions were unassessed. It no longer writes that
+  VCF, nor loads the whole reference for it (BR-117).
 - An empty table from Scramble no longer reads as "no mobile element found": the step fails and the
   insertions are unassessed. The next `genokeeper run` calls an empty one kept before again by
   itself (BR-115).
