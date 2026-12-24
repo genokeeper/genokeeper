@@ -603,8 +603,8 @@ accuracy, and no group listed there endorses its output.
   VCF from any vendor, long reads too, and runs on Linux, Windows (WSL2) and Macs, where it says
   emulation makes it 2 to 5 times slower on Apple silicon. It asks for 16 GB of memory at least and
   recommends 32 GB; a 16 GB machine needs swap for the polygenic scores. It asks for about 700 GB of
-  free disk from FASTQ. It publishes its accuracy on HG002 for SNVs, indels and structural variants,
-  inside and outside difficult regions. Genokeeper takes only a DNBSEQ-T7's reads and needs a larger
+  free disk from FASTQ. It publishes its accuracy on HG002 for SNVs and indels, inside and outside
+  difficult regions too, and for structural variants as a whole. Genokeeper takes only a DNBSEQ-T7's reads and needs a larger
   Mac. What it adds is an error rate on the single result: each genotype that a Genome in a Bottle
   truth set reaches shows the chance it is wrong, measured on calls of the same kind. We found no
   such rate per result in the OwnGenome pages we read. If your reads are Illumina's, or your machine

@@ -43,7 +43,7 @@ start with <code>E</code> and digits too</td></tr>
 <p>genokeeper does not read the platform label in a BAM or CRAM header, which can name another platform.</p>
 
 <h2>Align the reads</h2>
-<p>These are the tools and options genokeeper uses, with shorter file names. Install them with
+<p>These are the tools and options genokeeper uses, with shorter file names and 8 threads. Install them with
 <code>brew install bwa samtools</code>. The FASTA is GRCh38 without alternate contigs; the case study linked below
 says where to download it.</p>
 <pre><code>mkdir -p reads out
@@ -51,10 +51,10 @@ bwa index ref/GRCh38.fa
 samtools faidx ref/GRCh38.fa
 bwa mem -t 8 -K 100000000 -Y -R '@RG\tID:me\tSM:me\tPL:DNBSEQ' \
     ref/GRCh38.fa genome_1.fq.gz genome_2.fq.gz \
-  | samtools fixmate -m -u - - \
-  | samtools sort -u -T reads/sort - \
-  | samtools markdup -T reads/markdup -O cram --reference ref/GRCh38.fa - reads/genome.cram
-samtools index reads/genome.cram</code></pre>
+  | samtools fixmate -m -u -@ 8 - - \
+  | samtools sort -u -@ 8 -T reads/sort - \
+  | samtools markdup -@ 8 -T reads/markdup -O cram --reference ref/GRCh38.fa - reads/genome.cram
+samtools index -@ 8 reads/genome.cram</code></pre>
 
 <h2>Call the variants with the T7 model</h2>
 <p>Google's
@@ -115,7 +115,7 @@ the table above says it refuses.</p>
 </ul>
 <p>Start with the <a href="https://github.com/genokeeper/genokeeper#quick-start">quick start</a>, or look at
 <a href="dashboard.html">the results for HG002</a> first. If your files are from tellmeGen,
-<a href="tellmegen-fastq.html">this guide</a> says what one delivery held.</p>
+<a href="tellmegen-fastq.html">this guide</a> says what a typical delivery holds.</p>
 </main>
 <footer>
 <p>Written on 24 December 2026 by the maintainer of
