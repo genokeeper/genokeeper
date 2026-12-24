@@ -490,7 +490,11 @@ def report(table: AncestryFineTable) -> str:
     if table.extended is None:
         lines.append("second reference: not built")
     else:
-        lines += [f"second reference, {k}: {v}" for k, v in table.extended.items()]
+        lines += [
+            f"second reference, {k}: {v}"
+            + (" (the verdict is from the unrounded values)" if k == "batch" else "")
+            for k, v in table.extended.items()
+        ]
     return "\n".join(lines)
 
 

@@ -632,6 +632,15 @@ Each finding has these keys:
   - `genotyped`: the share of the reference's sites our calls genotype (below 0.75 the
     statement is unassessed);
   - `reference_sites`: the reference's sites;
+  - `independent_check`: present only where a second reference, which holds many more
+    people of one group, was read for this genome and has something to say:
+    - `group`: that group's label;
+    - `status`: `confirmed` when the group is the genome's nearest group in the second
+      reference (it may then be absent from `closest`, or `no_close_group` may be true:
+      the two references answer different questions, say both), `not_confirmed` when
+      `closest` lists the group and the second reference does not have it as the nearest;
+    say the reason's sentence about that group with its counts; never call this group
+    clearly closest; never a percentage;
   - the reason says what the numbers measure (genetic similarity to reference samples,
     never what a person is), the held-out count for the first group, a small group's
     leave-one-out count, and, when the reason carries it, that a group with too few samples may

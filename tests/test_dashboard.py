@@ -1752,6 +1752,46 @@ def test_headline_for_every_3f_claim_type(
         assert f": {row.claim['type']}\n" not in feed, row.id
 
 
+def test_the_closest_groups_line_names_the_second_references_group(
+    tmp_path: Path,
+) -> None:
+    """A group the second reference confirms follows the usual line, also where main's
+    reference lists no group; "not confirmed" adds nothing to the line."""
+    near = [{"group": "G.HO", "n": 7}, {"group": "A", "n": 30}]
+
+    def feed(lang: Language, **claim: object) -> str:
+        row = Row(
+            "ancestry:closest",
+            gene=None,
+            level=None,
+            topic="ancestry",
+            claim={"type": "ancestry_closest", **claim},
+        )
+        store = tmp_path / f"{len(list(tmp_path.glob('*.duckdb')))}.duckdb"
+        with connect(store) as fresh:
+            seed(fresh, [row])
+            data = payload(fresh, None, NO_CACHE, lang=lang)
+        shown = _rendered({**data, "default": "low|conflicting|"}, tmp_path)
+        return shown["feed"]["text"]
+
+    confirmed = {"group": "G.HO", "status": "confirmed"}
+    listed = "nearest reference groups, not ranked: G.HO (7), A (30)"
+    second = "; a second reference has G.HO as the nearest group"
+    assert f"{listed}{second}\n" in feed(
+        "en", closest=near, independent_check=confirmed
+    )
+    assert f"no reference group is close{second}\n" in feed(
+        "en", closest=[], no_close_group=True, independent_check=confirmed
+    )
+    unconfirmed = {"group": "G.HO", "status": "not_confirmed"}
+    text = feed("en", closest=near, independent_check=unconfirmed)
+    assert f"{listed}\n" in text and "second reference" not in text
+    assert (
+        "ближайшие референсные группы, без ранжирования: G.HO (7), A (30);"
+        " во втором референсе ближайшая группа — G.HO\n"
+    ) in feed("ru", closest=near, independent_check=confirmed)
+
+
 def test_clinvar_strings_read_as_words(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:

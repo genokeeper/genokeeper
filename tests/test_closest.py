@@ -331,6 +331,10 @@ def test_the_report_names_the_gate_or_its_absence() -> None:
         "second reference, named: True",
         "second reference, held_out: [200, 200]",
     ]
+    batch = {"largest": 1.2, "inflation": 1.3, "passed": False}
+    assert report(_table(extended={"batch": batch})).splitlines()[-1] == (
+        f"second reference, batch: {batch} (the verdict is from the unrounded values)"
+    )
 
 
 # --- the statement --------------------------------------------------------------------------

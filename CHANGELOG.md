@@ -5,6 +5,19 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+- The closest-groups statement can name the Ashkenazi reference group on an independent held-out
+  set. `genokeeper build-fine-panel` builds a second reference beside the first, with part of a
+  public array cohort (GSE23636) added to that one group and the rest held out; a run places the
+  genome on it once. Where the group is the genome's nearest there, the statement says so with the
+  held-out counts, in place of the "not confirmed on an independent set" sentence, also when the
+  first reference does not list the group; where the first reference lists the group and the
+  second does not confirm it, the group stays listed and is marked "not confirmed". This group is
+  then never called "clearly closest", and no percentage is given. Everything else in the
+  statement is unchanged, and without the second reference so is the whole statement
+  ([how it works and its limits](docs/reference.md#the-second-reference-for-the-ashkenazi-group)).
+  `build-fine-panel` downloads 222 MB more (214.1 MB genotypes, 7.4 MB map, 0.3 MB chain). An
+  existing `ancestry_fine` table is stale once: `genokeeper calibrate --only ancestry_fine`
+  rebuilds it.
 - The closest-groups statement no longer adds its generic "too few samples to name" note where
   it has its own sentence about such a group (one is as close or closer) or where it lists no
   group at all (no reference group is close); the dashboard's wording is "nearest groups that can
