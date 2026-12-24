@@ -26,6 +26,8 @@ from genokeeper.calibrate.ancestry_fine import (
 )
 from genokeeper.sources.ancestry import (
     ANCESTRY_NOTE,
+    S1,
+    S2,
     TOO_FEW,
     AncestrySource,
     closest_claim,
@@ -545,6 +547,156 @@ def test_the_too_few_samples_note_is_not_added_to_a_clear_claim() -> None:
     fields, reasons, _ = closest_claim(result, _table())
     assert fields is not None and fields["clearly_closest"] is True
     assert TOO_FEW not in reasons
+
+
+# --- the second reference's rule -------------------------------------------------------------
+
+G = extended.GROUP
+NAMING = {
+    "named": True,
+    "held_out": [200, 200],
+    "outlier_scaled": 3.0,
+    "reference_people": 278,
+    "others": [0, 4016],
+    "sites": 34727,
+}
+SAID_1 = S1.format(group=G, **NAMING)
+SAID_2 = S2.format(group=G, n=7, reference_people=278)
+ON_IT = {"first": G, "first_scaled": 1.0, "genotyped": 0.95}
+ELSEWHERE = {"first": "B", "first_scaled": 1.0, "genotyped": 0.95}
+
+
+def _gated(**kw: object) -> AncestryFineTable:
+    """A table whose leave-one-out check names the group and whose gate names it."""
+    small = {G: {"n": 7, "right": 7, "tested": 7, "named": True}}
+    return _table(**{"small": small, "extended": NAMING, **kw})
+
+
+def _with_group(first: float = 0.05, **kw: object) -> dict[str, object]:
+    """Main's result with the group at distance `first`, A and B behind it."""
+    return _result(
+        distances={G: first, "A": 0.5, "B": 0.9},
+        groups={
+            G: {"n": 7, "spread": 0.2},
+            "A": {"n": 30, "spread": 0.2},
+            "B": {"n": 40, "spread": 0.2},
+        },
+        **kw,
+    )
+
+
+def _loo(reasons: list[str]) -> list[str]:
+    return [r for r in reasons if "supported by" in r]
+
+
+def test_the_rule_returns_mains_claim_without_a_gate() -> None:
+    table = _gated(extended=None)
+    mains = closest_claim(_with_group(), table)
+    assert mains[0] is not None and mains[0]["clearly_closest"] is True
+    assert closest_claim(_with_group(), table, ON_IT) == mains
+
+
+def test_the_rule_returns_mains_claim_with_a_failed_gate() -> None:
+    table = _gated(extended=NAMING | {"named": False})
+    assert closest_claim(_with_group(), table, ON_IT) == closest_claim(
+        _with_group(), table
+    )
+
+
+def test_the_rule_returns_mains_claim_without_a_step_result() -> None:
+    fields, reasons, why = closest_claim(_with_group(), _gated())
+    assert closest_claim(_with_group(), _gated(), None) == (fields, reasons, why)
+    assert fields is not None and "independent_check" not in fields
+    assert fields["clearly_closest"] is True and len(_loo(reasons)) == 1
+
+
+def test_the_rule_returns_mains_claim_under_the_overlap() -> None:
+    low = ON_IT | {"genotyped": MIN_OVERLAP - 0.01}
+    assert closest_claim(_with_group(), _gated(), low) == closest_claim(
+        _with_group(), _gated()
+    )
+    at = closest_claim(_with_group(), _gated(), ON_IT | {"genotyped": MIN_OVERLAP})
+    assert at[0] is not None and "independent_check" in at[0]
+
+
+def test_the_rule_confirmed_replaces_the_leave_one_out_sentence() -> None:
+    mains_fields, mains_reasons, _ = closest_claim(_with_group(0.45), _gated())
+    fields, reasons, why = closest_claim(_with_group(0.45), _gated(), ON_IT)
+    assert why is None and fields is not None and mains_fields is not None
+    assert fields == mains_fields | {
+        "independent_check": {"group": G, "status": "confirmed"}
+    }
+    (loo,) = _loo(mains_reasons)
+    assert reasons == [SAID_1 if r == loo else r for r in mains_reasons]
+    assert SAID_1 == (
+        f"{G} is your nearest group in a second reference with 278 people of that group,"
+        " most of them genotyped on an array (34727 sites); of 200 further such people"
+        " held out, 200 had it as their nearest group, and 0 of 4016 held-out people of"
+        " other groups did. The added people were genotyped on an array, not sequenced."
+    )
+
+
+def test_the_rule_confirmed_when_main_does_not_list_the_group() -> None:
+    mains_fields, mains_reasons, _ = closest_claim(_result(), _gated())
+    fields, reasons, _ = closest_claim(_result(), _gated(), ON_IT)
+    assert fields is not None and mains_fields is not None
+    assert fields == mains_fields | {
+        "independent_check": {"group": G, "status": "confirmed"}
+    }
+    assert fields["clearly_closest"] is True  # A's, by main's reference
+    assert reasons == [*mains_reasons, SAID_1]
+    # Main's reference finds no group close: the second one's answer is still given.
+    far = _result(distances={"A": 2.0, "B": 2.5, "C": 3.0})
+    fields, reasons, _ = closest_claim(far, _gated(), ON_IT)
+    assert fields is not None and fields["no_close_group"] is True
+    assert fields["closest"] == [] and reasons[-1] == SAID_1
+    assert fields["independent_check"] == {"group": G, "status": "confirmed"}
+
+
+def test_the_rule_confirmed_is_never_clearly_closest() -> None:
+    fields, reasons, _ = closest_claim(_with_group(), _gated(), ON_IT)
+    assert fields is not None and fields["clearly_closest"] is False
+    assert [g["group"] for g in fields["closest"]] == [G, "A", "B"]  # type: ignore[index]
+    assert not any(r.startswith("clearly closest") for r in reasons)
+    assert "not clearly closest: the nearest groups are listed, not ranked" in reasons
+    assert SAID_1 in reasons and _loo(reasons) == []
+
+
+def test_the_rule_beyond_the_groups_outlier_is_not_confirmed() -> None:
+    at = closest_claim(_result(), _gated(), ON_IT | {"first_scaled": 3.0})
+    assert at[0] is not None and "independent_check" in at[0]
+    beyond = ON_IT | {"first_scaled": 3.01}
+    assert closest_claim(_result(), _gated(), beyond) == closest_claim(
+        _result(), _gated()
+    )
+
+
+def test_the_rule_not_confirmed_keeps_the_group_listed_with_its_sentence() -> None:
+    mains_fields, mains_reasons, _ = closest_claim(_with_group(0.45), _gated())
+    fields, reasons, _ = closest_claim(_with_group(0.45), _gated(), ELSEWHERE)
+    assert fields is not None and mains_fields is not None
+    assert fields == mains_fields | {
+        "independent_check": {"group": G, "status": "not_confirmed"}
+    }
+    (loo,) = _loo(mains_reasons)
+    assert reasons == [SAID_2 if r == loo else r for r in mains_reasons]
+    assert SAID_2 == (
+        f"{G} is among the nearest groups by the panel's own 7 individuals, but in a"
+        " second reference with 278 people of that group it is not your nearest group:"
+        " not confirmed."
+    )
+    # Nearest in main's reference and not confirmed: listed, never clearly closest.
+    fields, reasons, _ = closest_claim(_with_group(), _gated(), ELSEWHERE)
+    assert fields is not None and fields["clearly_closest"] is False
+    assert SAID_2 in reasons and not any(
+        r.startswith("clearly closest") for r in reasons
+    )
+
+
+def test_the_rule_not_confirmed_and_not_listed_changes_nothing() -> None:
+    assert closest_claim(_result(), _gated(), ELSEWHERE) == closest_claim(
+        _result(), _gated()
+    )
 
 
 def test_the_calibration_row_refuses_without_the_reference(tmp_path: Path) -> None:
