@@ -70,6 +70,8 @@ SAMPLE = 100_000
 CALLER = "DeepVariant"
 
 _BLOCK = "<*>"
+# The filters `_FILTERED` names beside PASS, which every header has.
+_NAMED = ("RefCall", "NoCall")
 # A record under another filter than the three the reader knows, as a bcftools
 # expression. A reference block (the record whose one ALT is `<*>`) is written with no
 # filter, which is not one: a block under any other is such a record too.
@@ -532,7 +534,8 @@ def import_calls(
     records as `<name>.vcf.gz`, both indexed, and measure the gVCF written
     (`Imported`). The sample is renamed `name`; `1`-style contigs become `chr1`-style;
     records on a contig `fasta` does not have are left out; a header without contig
-    lengths takes them from `fasta`'s index. Genotypes, qualities and depths are copied
+    lengths takes them from `fasta`'s index, and one that does not declare RefCall or
+    NoCall is given the declaration. Genotypes, qualities and depths are copied
     as written, but for one rule: a record under another filter than PASS, RefCall and
     NoCall holds no genotype a run may read, and is written as a no-call (GT `./.`,
     FILTER `NoCall`). For a variant record that is any other filter (DeepVariant's
@@ -567,15 +570,29 @@ def import_calls(
         work = Path(scratch)
         source = as_argument(accepted.path)
         to_file = ["--no-version", "--threads", str(threads), "-Oz", "-o"]
+        # bcftools refuses an expression (`_FILTERED`) that names a filter the header does
+        # not declare. Only a file that needs one of the two edits pays for this pass.
+        edits: list[str] = []
+        said = run_tool(["bcftools", "view", "--no-version", "-h", source])
+        if any(f"##FILTER=<ID={name}," not in said for name in _NAMED):
+            declared = work / "filters.txt"  # one the header has keeps its own line
+            declared.write_text(
+                "".join(
+                    f'##FILTER=<ID={name},Description="{CALLER}: {name}">\n'
+                    for name in _NAMED
+                )
+            )
+            edits += ["-h", str(declared)]
         if accepted.contigs == "plain":
             names = work / "contigs.txt"
             plain = {str(n): f"chr{n}" for n in range(1, 23)}
             plain |= {"X": "chrX", "Y": "chrY", "MT": "chrM", "M": "chrM"}
             names.write_text("".join(f"{old}\t{new}\n" for old, new in plain.items()))
-            renamed = work / "renamed.g.vcf.gz"
-            rename = ["bcftools", "annotate", "--rename-chrs", str(names)]
-            run_tool([*rename, *to_file, str(renamed), source])
-            source = str(renamed)
+            edits += ["--rename-chrs", str(names)]
+        if edits:
+            edited = work / "edited.g.vcf.gz"
+            run_tool(["bcftools", "annotate", *edits, *to_file, str(edited), source])
+            source = str(edited)
         # Only the reference's contigs: a file aligned to a reference with decoys or
         # alternate contigs holds records no step can place.
         copied = work / "copied.g.vcf.gz"
