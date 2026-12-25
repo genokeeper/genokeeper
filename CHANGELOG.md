@@ -326,13 +326,14 @@ What the next run costs after 0.3.1 (an older version repeats more):
 
 - Linux x86_64: the bootstrap installs pinned host tools into the lab without root, every image has
   a native linux/amd64 build, containers write files as the calling user, and `genokeeper
-  schedule` sets up a systemd user timer. Not ready for a genome there yet: the
-  polygenic scores' pipeline now follows the host's platform but has not been run there, and a
-  failure of it stops `genokeeper run` before it writes results. The whole bootstrap has not been
-  run there.
+  schedule` sets up a systemd user timer. One public genome (HG003) was run there, under WSL2 with 16 GB of
+  memory for everything, and ended with results. It reused an alignment and calls made earlier on the same PC, so
+  no genome has gone from FASTQ to results there in one run. Whatever needs a calibration table other than the small
+  variants' was not assessed, and the 27 research scores failed for lack of memory. The bootstrap has not been
+  run there from start to end
+  ([the record](docs/reference.md#what-has-been-run-on-linux-x86_64)).
 - On Linux x86_64 the bootstrap installs the polygenic-score tools: the Nextflow plugin's release zip,
-  which the pinned unzip refuses as a zip bomb, is unpacked by the pinned JDK's `jar` (BR-086). Not yet
-  run: the scores themselves on Linux.
+  which the pinned unzip refuses as a zip bomb, is unpacked by the pinned JDK's `jar` (BR-086).
 
 ### Failures that are now reported, not passed over
 
