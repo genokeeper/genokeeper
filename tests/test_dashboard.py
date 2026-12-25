@@ -1755,8 +1755,8 @@ def test_headline_for_every_3f_claim_type(
 def test_the_closest_groups_line_names_the_second_references_group(
     tmp_path: Path,
 ) -> None:
-    """A group the second reference confirms follows the usual line, also where main's
-    reference lists no group; "not confirmed" adds nothing to the line."""
+    """A group the second reference confirms follows the usual line; "not confirmed" adds
+    nothing to the line."""
     near = [{"group": "G.HO", "n": 7}, {"group": "A", "n": 30}]
 
     def feed(lang: Language, **claim: object) -> str:
@@ -1779,9 +1779,6 @@ def test_the_closest_groups_line_names_the_second_references_group(
     second = "; a second reference has G.HO as the nearest group"
     assert f"{listed}{second}\n" in feed(
         "en", closest=near, independent_check=confirmed
-    )
-    assert f"no reference group is close{second}\n" in feed(
-        "en", closest=[], no_close_group=True, independent_check=confirmed
     )
     unconfirmed = {"group": "G.HO", "status": "not_confirmed"}
     text = feed("en", closest=near, independent_check=unconfirmed)

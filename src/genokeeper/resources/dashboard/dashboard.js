@@ -142,7 +142,7 @@ function typingHeadline(claim) {
       // The second reference's answer for its one group follows the line; "not confirmed" is in the reason.
       const check = claim.independent_check || {};
       const second = check.status === "confirmed" ? t("closest_confirmed", { group: check.group }) : "";
-      if (claim.no_close_group || !near.length) return t("closest_none") + second;
+      if (claim.no_close_group || !near.length) return t("closest_none");
       if (claim.clearly_closest) return t("closest_clear", { group: near[0].group, n: near[0].n }) + second;
       const listed = near.map((g) => `${g.group} (${g.n})`).join(", ");
       return t(claim.nearer_unnamed_group ? "closest_unnamed" : "closest_near", { groups: listed }) + second;
