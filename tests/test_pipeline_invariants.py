@@ -476,6 +476,69 @@ def test_a_run_removes_a_killed_runs_staging_and_keeps_what_it_finished(
     assert (work / "align" / "k" / "aligned.cram").read_text() == "done"
 
 
+def test_what_a_run_deletes_gives_its_space_back_while_still_open(
+    tmp_path: Path,
+) -> None:
+    """As Docker's virtual machine keeps files on a Mac: a failed step's folder, a killed
+    run's, and Nextflow's work folder."""
+    work, fds = tmp_path / "w", list[int]()
+
+    def hold(path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("reads")
+        fds.append(os.open(path, os.O_RDONLY))
+
+    def build(out: Path) -> None:
+        hold(out / "part")
+        raise ValueError("no good")
+
+    with pytest.raises(ValueError, match="no good"):
+        pipeline._cached(work, "step", "1", ["a"], "out.txt", build)
+    hold(work / "call" / ".building-dead" / "part")
+    with pipeline.run_lock(work):
+        pass
+    hold(work / "pgsc" / "key" / "work" / "ab" / "part")
+    results = work / "pgsc" / "key" / "results"
+    results.mkdir()
+    kept = pipeline._Step(key="key", path=results, reused=False)
+    pipeline._free_nextflow_work("pgsc", kept)
+    assert [os.fstat(fd).st_size for fd in fds] == [0, 0, 0]
+    assert [p.name for p in results.parent.iterdir()] == ["results"]
+    for fd in fds:
+        os.close(fd)
+
+
+def test_a_finished_steps_result_is_deleted_without_being_emptied(
+    tmp_path: Path,
+) -> None:
+    """A run killed between the two would leave an empty file that counts as the result."""
+    work, fds = tmp_path / "w", list[int]()
+
+    def step(name: str, check: Any = None) -> pipeline._Step:
+        def build(out: Path) -> None:
+            for file in ("out.txt", "beside"):
+                (out / file).write_text("reads")
+
+        kept = pipeline._cached(work, "step", "1", [name], "out.txt", build, check)
+        fds.append(os.open(kept.path.with_name("beside"), os.O_RDONLY))
+        return kept
+
+    step("gone").path.unlink()
+    assert step("gone").reused is False
+    step("refused")
+    refusals = [ValueError("no good")]
+
+    def check(path: Path) -> None:
+        if refusals:
+            raise refusals.pop()
+
+    assert step("refused", check).reused is False
+    assert [os.fstat(fd).st_size for fd in fds] == [5, 5, 5, 5]
+    assert [os.fstat(fd).st_nlink for fd in fds] == [0, 1, 0, 1]
+    for fd in fds:
+        os.close(fd)
+
+
 def test_a_live_runs_staging_survives_another_runs_start(tmp_path: Path) -> None:
     work = tmp_path / "w"
     with pipeline.run_lock(work):

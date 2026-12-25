@@ -29,13 +29,12 @@ Without these keywords a call is graded exactly as before 3f.
 """
 
 import csv
-import shutil
 import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from genokeeper.containers import PLATFORM, run_container
+from genokeeper.containers import PLATFORM, delete_shared, run_container
 from genokeeper.genotype.gvcf import NO_COVERAGE_REASON, OTHER_ALLELE_WARNING, Called
 from genokeeper.genotype.reliability import OUTSIDE_CALIBRATED, Reliability, StrataIndex
 from genokeeper.store.db import Level, RowType
@@ -150,7 +149,7 @@ def call_chrm(
                 raise RuntimeError(f"mutserve exited 0 without {name}")
             (work / name).replace(out_dir / name)
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        delete_shared(work, ignore_errors=True)
     return read_calls(out_dir)
 
 

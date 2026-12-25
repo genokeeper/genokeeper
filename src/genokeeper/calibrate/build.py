@@ -245,7 +245,7 @@ from genokeeper.config import (
     load_grading,
     load_paths,
 )
-from genokeeper.containers import IMAGES, DockerUnavailable
+from genokeeper.containers import IMAGES, DockerUnavailable, delete_shared, empty
 from genokeeper.deletions.callers import read_deletions, vcf_records
 from genokeeper.deletions.exons import PRIMARY, Target, load_exons, load_spans, targets
 from genokeeper.deletions.files import sv_files, truth_files
@@ -791,7 +791,7 @@ def judge_library(
     the truth confirms it, and each truth event's length and whether a call found it (the
     caller bands them). The same test against the same records on both sides, so a call is
     never counted a miss of a common truth event it was never meant to report."""
-    shutil.rmtree(work, ignore_errors=True)
+    delete_shared(work, ignore_errors=True)
     work.mkdir(parents=True)
     ours = [(d, class_key(classify(d))) for d in rare(calls, s)]
     theirs = [(d, "truth") for d in rare(truth, s)]
@@ -1163,6 +1163,7 @@ def build_cnv(lab: Path, threads: int) -> None:
                         **common,
                     )
                 finally:
+                    empty(out)
                     out.unlink(missing_ok=True)
                     Path(f"{out}.crai").unlink(missing_ok=True)
         data[key] = _Depth(
