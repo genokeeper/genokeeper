@@ -488,8 +488,9 @@ def test_cnv_and_insertion_answers(con: duckdb.DuckDBPyConnection) -> None:
     gene = result["gene"]
     assert (gene["copy_number"], gene["insertions"], gene["deletions"]) == (2, 1, None)
     assert (gene["carried"], gene["possible_carriers"]) == (0, None)
-    assert "a structural variant or a screening result that needs confirmation; see its reason" in (
-        _site_block(loss)
+    assert (
+        "a structural variant or a screening result that needs confirmation; see its reason"
+        in (_site_block(loss))
     )
     gated = f"possible; {NOT_HAPLOINSUFFICIENT}; predicted, not classified"
     other = _sv_sites(

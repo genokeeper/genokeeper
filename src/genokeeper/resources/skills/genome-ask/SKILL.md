@@ -434,6 +434,8 @@ Each finding has these keys:
   - `licence`: the scoring file's licence as the PGS Catalog gives it;
   - `weak`: true when the score's predictive power is weak (its `validity.reason` then
     says so); absent in a run before slice 3g;
+  - `unfavourable`: `low` for a score whose low end is the unfavourable one (HDL
+    cholesterol, vitamin D), else null; absent in a run before this key;
 
   for APOE (`apoe_diplotype`, id `apoe:APOE`, topic `risks`), its `gene` and `diplotype`
   (e.g. `ε3/ε4`, null when unassessed) as for a gene result;
@@ -1014,10 +1016,14 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   3f) and the population it is against: "in the Nth tenth of people of that genetic
   ancestry in the reference panel". It is a relative standing, never
   an absolute risk, a probability of the disease or a diagnosis; most people with a high
-  score never get the disease and many with a low one do. A measurement's score reads as its
-  trait is named: HDL cholesterol's is the one where a LOW percentile is the unfavourable
-  side. The osteoporosis score (PGS002768) is built from bone density the other way round,
-  so its HIGH percentile means lower bone density, the higher osteoporosis risk.
+  score never get the disease and many with a low one do. A score counts upwards
+  in its trait: a high percentile is more of the condition, and for a disease that is the
+  unfavourable end. Where `claim.unfavourable` is `low` (HDL cholesterol, vitamin D, grip
+  strength, fat-free mass, physical activity) the LOW percentile is the unfavourable end:
+  say so. A trait that is neither good nor bad (height, chronotype) has no such end; its
+  condition says which way it counts where the name does not. The osteoporosis score
+  (PGS002768) is built from bone density the other way round, so its HIGH percentile means
+  lower bone density, the higher osteoporosis risk, as its condition says.
 - `validity.level` `moderate` means the score was evaluated in the PGS Catalog in the
   user's closest population; `limited` means it was not (or the population was assigned
   with low confidence, `validity.reason`): say the percentile is less certain there.

@@ -3675,7 +3675,7 @@ def test_a_refresh_carries_the_research_scores(
     paths = genome.lab.paths
     first = _run_genome(genome)
     pgs_id = next(
-        s.pgs_id for s in load_research_scores() if s.condition == "chronotype"
+        s.pgs_id for s in load_research_scores() if s.condition.startswith("chronotype")
     )
     genome.nextflow.rates[pgs_id] = 0.6
     shutil.rmtree(paths.reports / "work" / "pgsc_research")

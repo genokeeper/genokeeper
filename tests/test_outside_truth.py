@@ -9,7 +9,7 @@ from importlib import resources
 from genokeeper.config import load_grading
 from genokeeper.genelists import DPYD_NOTE
 from genokeeper.pgx.hla_typing import load_hla_alleles
-from genokeeper.prs.scores import load_scores
+from genokeeper.prs.scores import load_research_scores, load_scores
 from genokeeper.sex import Dosage, karyotype
 from genokeeper.sources.traits import load_traits
 from genokeeper.store.db import Topic
@@ -50,16 +50,30 @@ def test_the_osteoporosis_score_reads_high_as_the_risk() -> None:
     assert re.search(r"PGS002768[^.]*HIGH percentile[^.]*lower bone", skill)
 
 
-def test_the_skill_names_hdl_as_the_score_where_low_is_unfavourable() -> None:
+def test_a_score_whose_low_end_is_the_unfavourable_one_says_so_in_its_claim() -> None:
     # https://medlineplus.gov/hdlthegoodcholesterol.html : "With HDL cholesterol, higher
-    # numbers are better"; https://www.pgscatalog.org/rest/score/PGS004156 : trait
-    # "HDL cholesterol".
-    assert any(s.pgs_id == "PGS004156" for s in load_scores())
+    # numbers are better"; https://medlineplus.gov/vitaminddeficiency.html : "Vitamin D
+    # deficiency can lead to a loss of bone density". The PGS Catalog's scores for them
+    # (PGS004156 "HDL cholesterol", PGS000882 "25-hydroxyvitamin D") count upwards, as do
+    # hand grip strength (PGS002143), fat-free mass and the two physical-activity scores.
+    low = {
+        s.pgs_id
+        for s in (*load_scores(), *load_research_scores())
+        if s.low_unfavourable
+    }
+    assert {"PGS004156", "PGS000882", "PGS002143"} <= low and len(low) == 6
+    # The osteoporosis score is built high = risk, so it is not one of them.
+    assert "PGS002768" not in low
     skill = re.sub(r"\s+", " ", SKILL.read_text(encoding="utf-8"))
-    assert (
-        "HDL cholesterol's is the one where a LOW percentile is the unfavourable"
-        in skill
-    )
+    assert "`claim.unfavourable` is `low`" in skill
+    assert "is the one where a LOW percentile" not in skill
+
+
+def test_the_chronotype_score_says_which_way_it_counts() -> None:
+    # https://www.pgscatalog.org/rest/score/PGS002209 : name
+    # "portability-ldpred2_more_evening", trait "Morning/evening person (chronotype)".
+    (score,) = [s for s in load_research_scores() if s.pgs_id == "PGS002209"]
+    assert "a high percentile means more of an evening person" in score.condition
 
 
 def test_every_drug_allele_is_one_its_annotation_gives_a_higher_risk() -> None:

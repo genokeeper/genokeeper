@@ -50,6 +50,7 @@ PRS_CONTRACT = {
     *("claim.pgs_id", "claim.trait_efo", "claim.publication"),
     *("claim.development_ancestry", "claim.evaluations", "claim.licence"),
     "claim.weak",  # slice 3g
+    "claim.unfavourable",
     *("effect.score", "effect.score.percentile", "effect.score.z"),
     *("effect.score.population", "effect.score.match_rate"),
     # Slice 3f: pgsc_calc's Z_norm2 and the decile shown.
