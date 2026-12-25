@@ -62,6 +62,15 @@ BETWEEN = (
     " minimum used here; other sources place the start of disease lower at some loci;"
     " needs repeat-primed PCR"
 )
+# What a size between the normal range and the minimum says where another source puts
+# disease inside it, by locus. Here, not in `[repeat_loci]`'s `note`: the run keys its typing
+# steps by every grading value, so a wording there makes each person's next run repeat them.
+SOURCES_DIFFER = {
+    "ATXN3": (
+        "sources differ on where disease begins: MedlinePlus puts spinocerebellar ataxia"
+        " type 3 above 50 repeats"
+    ),
+}
 # A finding under the standard rule says how many copies are expanded where that changes
 # what it means: on the X of a two-X sample, and at a recessive locus (topic carrier).
 ONE_OF_TWO_X = (
@@ -413,9 +422,8 @@ def _standard(
         return Graded(Kind.NON_FINDING, None, "normal")
     phenotype, words = _watch(locus, _worst(locus, alleles), min_allele_reads)
     reason = f"{CONFIRM}: {words}"
-    return Graded(
-        Kind.WATCH, f"{reason}; {locus.note}" if locus.note else reason, phenotype
-    )
+    notes = [locus.note, SOURCES_DIFFER.get(locus.variant_id, "")]
+    return Graded(Kind.WATCH, "; ".join([reason, *filter(None, notes)]), phenotype)
 
 
 def grade(
