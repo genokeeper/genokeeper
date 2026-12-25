@@ -24,7 +24,7 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - On a Mac, a run empties most of its large temporary files before it deletes them, so that their disk space comes back
   at once. Docker's virtual machine kept it until Docker Desktop was restarted. Measured on DeepVariant's step with a
   small public sample: 20.7 MiB stayed held before this change, none after; not measured on a whole genome.
-  `bootstrap.sh` does the same with the panel and the frequencies it unpacks for its references, about 62 GB in all
+  `bootstrap.sh` does the same with the panel and the frequencies it unpacks for its references, about 60 GB in all
   with `--with-typing` (computed, no bootstrap was run to measure it). The space is still kept for what a tool deletes
   inside its own container (BR-120).
 - Docker now needs 16 GB of memory, not 36. Each heavy step has run within that on a public genome, on a Mac or a
