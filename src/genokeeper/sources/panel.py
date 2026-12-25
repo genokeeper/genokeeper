@@ -172,6 +172,7 @@ def grade_claim(
         parse_clndisdb(claim.disease_ids),
         ctx.curations,
         ctx.gene_level.get(claim.gene),
+        ctx.diseases.get(claim.gene, []),
     )
     return grade_clinvar(
         clnsig=claim.clnsig,

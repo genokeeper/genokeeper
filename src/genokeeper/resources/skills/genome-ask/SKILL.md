@@ -388,7 +388,8 @@ Each finding has these keys:
     - `decile`: the decile 1–10 the percentile falls in, or null; what the user is shown,
       since one genome's score is less precise than its percentile.
 - `actionable` — true when a guideline-level action exists (e.g. a finding ACMG SF v3.3
-  would report: in a recessive SF gene only two copies, TTN truncating variants only, HFE
+  would report: in a recessive SF gene only two copies, TTN truncating variants only, RYR1 and APOB
+  truncating variants never, HFE
   p.C282Y homozygotes only). It is a reason to talk to a doctor, not an instruction.
 - `claim` — the claim itself, as JSON; for ClinVar (`clinvar_germline`):
   - `schema`: the claim schema id, `genomelab.claim/1`;
@@ -1686,8 +1687,8 @@ findings), nor are inversions and translocations, and each screen can miss one.
 there, a pathogenic-class claim whose gnomAD v4.1 filtering allele frequency (grpmax FAF95)
 is above ACMG BA1, or above its gene's BS1 with under two review stars, is `conflicting`, and
 `validity.reason` names the frequency. With two stars or more and no conflict a claim above
-BS1 keeps its level, and the reason says it is more common than expected for the gene: say
-that the chance of illness may be lower than for the gene's other variants. An allele on
+BS1 keeps its level, and the reason says it is more common than expected for the gene: never
+read that as a lower chance of illness. An allele on
 ClinGen's BA1 exception list is exempt, and so are two we add: G6PD V68M (the African A-
 allele) and CFTR's 5T. A site absent from the frequency table is rare in gnomAD or absent from it, and gets no frequency reason. For any
 other run, say population frequency was not checked.

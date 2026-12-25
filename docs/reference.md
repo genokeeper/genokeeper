@@ -1106,8 +1106,8 @@ cystic-fibrosis carrier status. Population frequency is assessed
 for a run whose versions list `gnomad_faf`: there a pathogenic claim above BA1 (5%, outside
 ClinGen's exception list and two alleles we add to it, G6PD V68M and CFTR's 5T), or above its gene's BS1 with under two review stars, is graded
 `conflicting`; with two stars or more and no conflict its stars outrank BS1, and the reason
-says that it is more common than expected for the gene, so the chance of illness may be lower
-than for the gene's other variants. A claim is filed under the gene whose curated disease its
+says that it is more common than expected for the gene, which does not say how often it causes
+the disease. A claim is filed under the gene whose curated disease its
 record names, when several genes overlap the variant. `actionable` in an ACMG SF gene leaves
 out truncating RYR1 and APOB variants, whose diseases (recessive muscle disease, low
 cholesterol) are not the ones the list names; for APOB this is our reading of ClinGen's
