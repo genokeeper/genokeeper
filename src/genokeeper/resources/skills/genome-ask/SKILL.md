@@ -308,7 +308,8 @@ Each finding has these keys:
     never as a number of copies;
   - `allele`: the allele `dosage` counts — the ALT of `marker.grch38`. Always state the
     genotype as copies of `allele`; for a research association, as copies of its
-    `claim.risk_allele` (`claim.risk_allele_copies`), which may be the reference.
+    `claim.risk_allele` (`claim.risk_allele_copies`), the study's reported allele, which
+    may be the reference.
 - `reliability` — how likely the user really has this genotype; all its keys are null for a
   gene-level finding and for an unassessed claim with no call row:
   - `level`: `high`, `medium` or `low`, judged on `p_wrong` (on DeepVariant's own GQ
@@ -368,8 +369,9 @@ Each finding has these keys:
 - `effect` — null when the source gives none (ClinVar findings); any part may
   be null. Never derive an absolute risk from a relative one, or from a score:
   - `relative`: the effect as the source gives it:
-    - `measure`: `OR`, `RR` or `beta` (a research association's beta is per copy of its
-      risk allele, negative for a decrease, in the study's own unit, which is not stored);
+    - `measure`: `OR`, `RR` or `beta` (a research association's is per copy of its
+      reported allele: an odds ratio under 1 means lower odds with it, and a beta is
+      negative for a decrease, in the study's own unit, which is not stored);
     - `value`: the point estimate;
     - `ci`: the confidence interval as `[lo, hi]`;
   - `absolute`: an absolute risk, only where honestly computable:
@@ -432,6 +434,8 @@ Each finding has these keys:
   - `licence`: the scoring file's licence as the PGS Catalog gives it;
   - `weak`: true when the score's predictive power is weak (its `validity.reason` then
     says so); absent in a run before slice 3g;
+  - `unfavourable`: `low` for a score whose low end is the unfavourable one (HDL
+    cholesterol, vitamin D), else null; absent in a run before this key;
 
   for APOE (`apoe_diplotype`, id `apoe:APOE`, topic `risks`), its `gene` and `diplotype`
   (e.g. `ε3/ε4`, null when unassessed) as for a gene result;
@@ -448,10 +452,17 @@ Each finding has these keys:
   for a research association (`gwas_association`, id `gwas:<rsid>-<risk allele>:<EFO
   IDs>`, at a marker), with its `condition` (the GWAS Catalog's mapped trait) and
   `trait_efo` (its EFO ids, joined by `, `) as above:
-  - `risk_allele`: the allele the study associates with the trait — the ALT of
-    `marker.grch38` or its reference;
+  - `risk_allele`: the allele the study reports its effect for (an effect allele; the
+    key keeps the catalog's column name) — the ALT of `marker.grch38` or its reference;
   - `risk_allele_copies`: how many copies of `risk_allele` the user carries, `0`–`2`;
     null when unassessed;
+  - `effect_direction`: which way that allele goes with the trait: `higher` (an odds
+    ratio above 1, or a beta that is an increase), `lower` (an odds ratio under 1, which
+    the catalog has kept as reported since 2021, or a decrease), or null where the catalog
+    gives no effect or an odds ratio of exactly 1. Absent in a run before this key: read
+    the direction from `effect.relative` then (an odds ratio above or under 1, a beta's
+    increase or decrease). An allele with `lower` is not a risk allele: it goes with lower odds
+    of the condition, or a lower value of the measurement;
   - `p_value`: the association's p-value as the GWAS Catalog writes it, e.g. `2E-12`;
   - `pubmed_id`: the study's PubMed id (`https://pubmed.ncbi.nlm.nih.gov/<id>`);
   - `study_accession`: the GWAS Catalog study (`https://www.ebi.ac.uk/gwas/studies/<id>`);
@@ -517,7 +528,8 @@ Each finding has these keys:
     the HHV-6 claim;
   - `rfc1`: RFC1's motif call, `call` and `description`; null for every other locus;
 
-  for SMN1 copy number (`smn_copy_number`, id `smn:SMN1`, topic `carrier`), with its `gene`
+  for SMN1 copy number (`smn_copy_number`, id `smn:SMN1`, topic `carrier`, or `risks`
+  for no copy at all), with its `gene`
   and `condition` as above:
   - `smn1`: SMN1's copy number, null when unassessed;
   - `smn2`: SMN2's copy number from SMNCopyNumberCaller, or null;
@@ -758,11 +770,14 @@ Each finding has these keys:
   (`dosage` `0` at `low`) or `unknown` (the genotype could not be determined); for a
   research association, from `claim.risk_allele_copies` in place of `dosage`; for a carrier
   finding at validity `limited` from a screen (`deletions`, `cnv`, `insertions`,
-  `paralogs`, `expansionhunter`), and for a stage-3 gene-level finding at any validity
-  (SMN1's one copy, an expanded repeat), `possible_carrier` (possibly a carrier: a screening
+  `paralogs`, `expansionhunter`), and for a stage-3 gene-level finding under `carrier`
+  at any validity (SMN1's one copy, one expanded FXN allele), `possible_carrier` (possibly a carrier: a screening
   result that needs confirmation; see its reason); for any other deletion, depth event or insertion,
   `needs_confirmation`; for a PanelApp panel statement (source `panelapp`) `needs_confirmation`
-  too, whatever its dosage; for a gene-level finding under traits, drugs or wellness (a 3d copy
+  too, whatever its dosage, and so for every stage-3 finding under `risks`, which is
+  about the user's own condition (an expanded HTT or a man's AR, no SMN1 copy, both FXN
+  alleles expanded, a "possible" expansion or RFC1 call), and for a repeat whose second
+  allele is not settled; for a gene-level finding under traits, drugs or wellness (a 3d copy
   number, Lp(a)), `information`; none is ever `carrier`. It is about this allele only, never the
   gene.
 - `classification` — in `sites` only: the claim's classification, e.g. ClinVar's CLNSIG.
@@ -1005,8 +1020,14 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   3f) and the population it is against: "in the Nth tenth of people of that genetic
   ancestry in the reference panel". It is a relative standing, never
   an absolute risk, a probability of the disease or a diagnosis; most people with a high
-  score never get the disease and many with a low one do. A measurement's score reads as its
-  condition says: bone mineral density's is the one where a LOW percentile is the risk.
+  score never get the disease and many with a low one do. A score counts upwards
+  in its trait: a high percentile is more of the condition, and for a disease that is the
+  unfavourable end. Where `claim.unfavourable` is `low` (HDL cholesterol, vitamin D, grip
+  strength, fat-free mass, physical activity) the LOW percentile is the unfavourable end:
+  say so. A trait that is neither good nor bad (height, chronotype) has no such end; its
+  condition says which way it counts where the name does not. The osteoporosis score
+  (PGS002768) is built from bone density the other way round, so its HIGH percentile means
+  lower bone density, the higher osteoporosis risk, as its condition says.
 - `validity.level` `moderate` means the score was evaluated in the PGS Catalog in the
   user's closest population; `limited` means it was not (or the population was assigned
   with low confidence, `validity.reason`): say the percentile is less certain there.
@@ -1067,10 +1088,19 @@ panel (HGDP+1kGP), on the user's call there. Every one is `limited`, so add `--m
 under `research_association` in `hidden`. They are not on the dashboard's feed for the same
 reason; say so when the user asks why a trait's associations are not there.
 
-- Answer directly with the copies of the risk allele: "you carry 2 copies of risk allele
-  C" (`claim.risk_allele_copies`, `claim.risk_allele`), whether that allele is the ALT or
-  the reference. `genotype --marker` answers such a site by the risk allele's copies too
-  (`carrier`, `not_a_carrier`, …).
+- Answer directly with the copies of the study's allele and which way it goes
+  (`claim.risk_allele_copies`, `claim.risk_allele`, `claim.effect_direction`), whether
+  that allele is the ALT or the reference: for `higher`, "you carry 2 copies of allele C,
+  which the study associates with higher odds of …"; for `lower`, "… with LOWER odds of
+  …" (or a lower value of a measurement), never "risk allele"; for null, name the allele
+  and say what `effect.relative` holds: no effect size, or an odds ratio of 1, no
+  difference either way. Whether a higher value of a measurement is
+  good or bad is not in the store: do not call it a risk. A user with no copy of a `lower`
+  allele carries only the other allele (on both copies, or on a man's one X), the one
+  with relatively higher odds:
+  say that, never "you do not carry the risk variant". `genotype --marker` answers such a
+  site by that allele's copies too (`carrier`, `not_a_carrier`, …): read those words as
+  "carries the study's allele", in the direction above.
 - Give the effect as the study gives it (`effect.relative`: an odds ratio per copy, or a
   beta) with its p-value and PubMed id; never an absolute risk, and never call it
   replicated: the catalog records no replication, and one SNP explains little of a common
@@ -1208,13 +1238,22 @@ sample only). Ask for them with `--gene SMN1`, `--gene <gene>` or `--topic ances
   or qPCR for SMN1, a repeat-primed PCR for a repeat): never "you carry" and never a
   diagnosis. None is actionable.
 - An expanded repeat is a finding; an intermediate, reduced-penetrance or uncertain size
-  is a watch item (its `reason` says what it is), not a finding; a normal one is a
-  non-finding. When the library looks PCR-amplified (a warning), a miss is possible.
+  is a watch item (its `reason` says what it is, and where sources differ on the size at
+  which disease begins), not a finding; a normal one is a non-finding. The finding's
+  `reason` and `topic` say how many copies are expanded where that changes the meaning: on
+  the X (AR), a woman's one expanded copy of two is under `carrier` (typically unaffected);
+  at a recessive locus (FXN), one expanded allele is `carrier` and both are under `risks`,
+  the condition's own genotype, which `genotype` answers `needs_confirmation`. "One" is
+  said only when the other allele is settled (enough reads, its whole interval under the
+  disease minimum); otherwise the `reason` says the second allele is not settled: say that
+  it may be one expanded copy or the condition's own genotype, never "a carrier" or
+  "typically unaffected"; `genotype` answers `needs_confirmation` there too. When the library looks PCR-amplified (a warning), a miss is possible.
 - To answer "how many SMN1 copies do I have" or "is my HTT normal", run `genotype --gene
   SMN1` (or `HTT`, …): the gene's stage-3 statement leads `sites`, whatever its kind. Read
-  its `kind` and `answer` (`possible_carrier` for a finding, SMN1's one copy or an expanded
-  repeat, even at validity `strong`, which is the gene's link to the disease and not the
-  call; `not_a_carrier` for a repeat in its normal range;
+  its `kind` and `answer` (`possible_carrier` for a finding under `carrier`, SMN1's one
+  copy or one expanded FXN allele, even at validity `strong`, which is the gene's link to
+  the disease and not the call; `needs_confirmation` for a finding under `risks`, an
+  expanded HTT among them: never say "carrier" of it; `not_a_carrier` for a repeat in its normal range;
   `probably_not_a_carrier` for SMN1 at two or more copies, where a 2+0 carrier is not
   excluded, and for a non-finding at low reliability; `unknown` for a watch item or an
   unassessed one), the copies
@@ -1222,6 +1261,12 @@ sample only). Ask for them with `--gene SMN1`, `--gene <gene>` or `--topic ances
   against `claim.thresholds`, and `not_a_finding_because` (its reason, e.g. a 2+0 carrier
   not excluded, "borderline, indeterminate"). A watch item is neither normal nor a finding:
   say what its reason says. `show smn:SMN1` gives the same statement.
+- No SMN1 copy from both callers (`claim.smn1` `0`, topic `risks`) is a finding and never
+  a calling error: it is the genotype of spinal muscular atrophy itself, which can begin in
+  adulthood and is treatable. Say what its `reason` says, in full: possible zero copies, to
+  be confirmed by MLPA, a false zero is possible and its rate is not measured, not a
+  diagnosis. `genotype` answers it `needs_confirmation`, never a word about carrying: the
+  user would possibly have the condition, not carry it.
 - A locus the calibration withholds, a disagreement between the two SMN callers or a Y
   haplogroup Yleaf did not state is unassessed with its `reason`: never read it as normal.
   What the calibration withheld keeps its value (see Withheld values).
@@ -1421,8 +1466,8 @@ actionable and none of the new ones is a watch item (TCF4's intermediate and PAB
   normals, FMR1's and AFF2's normals and RFC1's "not biallelic" are non-findings flagged
   `exclusion` (the statement's `confirm` names the test that would confirm it): read them
   through `genotype --gene`, as `query` lists no non-finding. Its `answer` is `unknown` for
-  these normals and for every "possible" finding: a screening result, never "not a carrier"
-  or "carrier". The
+  these normals and `needs_confirmation` for a "possible" finding (each is under `risks`):
+  a screening result, never "not a carrier" or "carrier". The
   dashboard's "Excluded by screening" block comes with 3f.
 - **Abnormal ones** are "possible" findings at validity limited (reliability low), hidden by
   the default view: for a question about a gene or "everything", lower the filters yourself
@@ -1430,7 +1475,9 @@ actionable and none of the new ones is a watch item (TCF4's intermediate and PAB
   fact. That covers an abnormal at an exclusion-only autosomal locus, an RFC1 carrier,
   potential carrier or biallelic call, and PABPN1 11/11 (recessive OPMD). FMR1, AFF2 and
   FGF14 are never a finding: an abnormal there is unassessed. A size above the normal range
-  but below the disease range is unassessed with that reason, not a finding.
+  and under the disease minimum used here is unassessed with that reason, not a finding
+  and not reassurance: other sources place the start of disease lower at some loci (JPH3's
+  29 to 39, for one), so never say it is below the disease range.
 - **FMR1 and AFF2** (X-linked) follow the run's X dosage, not the sex flag alone: a normal
   needs one allele at one X copy, or two distinct spanned alleles at two X copies with no Y.
   Any other pairing (XXY, a ratio between copies) is unassessed, "needs a targeted PCR

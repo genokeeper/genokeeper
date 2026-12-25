@@ -5,6 +5,76 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+### Errors of released versions, corrected
+
+Each of these told a person something its own source does not say. By the release tags every
+one of them is in each release from 0.1.0 to 0.3.1. A store built by one of those keeps the
+old text and grades: run `genokeeper run` again to rebuild your results. No calibration is
+needed for it: a slice 3f table measured under the released files stays current, since the two
+reworded files (the HLA statements and the traits) are read by no measure, and
+`genokeeper calibrate` and the refresh plan count it as current too. The run repeats a few
+short steps (runs of homozygosity, blood groups, ancestry) from the calls it already has;
+the alignment is not read. The explanations of polygenic scores and research associations are
+written again by the next `genokeeper explain`, because their claims gained a key.
+
+- **The osteoporosis score was read backwards.** PGS002768 was shown as "bone mineral density (a
+  low percentile means a higher osteoporosis risk)". The PGS Catalog describes it as a score "with
+  high PRS indicating low BMD" and evaluates it for osteoporosis: a HIGH percentile is the
+  higher risk. A person in a high tenth was told the reverse, and so was one in a low tenth. The
+  condition now reads "osteoporosis (… a high percentile means lower bone mineral density, a
+  higher osteoporosis risk)".
+- **HLA-B\*40:01 was shown as a risk allele for severe skin reactions to carbamazepine.** The
+  annotation it cited says its carriers have "a decreased, but not absent, risk". The row is
+  removed; the other ten drug alleles were read again and each is an increased risk in its
+  annotation.
+- **No SMN1 copy was called "a calling error in a healthy adult".** No copy is the genotype of
+  spinal muscular atrophy, which can begin in adulthood. When both callers find none it is now a
+  finding under risks, worded as possible zero copies to confirm by MLPA, a false zero possible
+  and its rate not measured, not a diagnosis; the default view shows it. A zero at STRC, which
+  stays unassessed, is no longer called a calling error either.
+- **A research association called its allele a "risk allele" also when the study gives it lower
+  odds.** Since 2021 the GWAS Catalog keeps an odds ratio under 1 as reported. A finding's claim
+  now carries `effect_direction` (`higher`, `lower`, or none), and the skill says "associated
+  with lower odds" for such an allele. Still open: a person with no copy of a lower-odds allele
+  reads a non-finding (BR-189).
+- **A research association's beta was read as an odds ratio where the catalog's text goes on
+  after "increase" or "decrease"** ("unit decrease (EA)"), so 0.03 was shown as "OR 0.03". The
+  word now counts wherever it stands. Of the 478,896 associations kept from the catalog of
+  2026-12-08, 370 change (BR-207).
+- **A repeat finding did not say whose it was.** A woman with one expanded AR copy of two was
+  graded as a man is; she is now filed under carrier status (women with one expanded copy are
+  typically unaffected). Both FXN alleles expanded, the genotype of Friedreich ataxia, was filed
+  as carrier status; it is now under risks and says so. "A carrier" and "typically unaffected"
+  are said only when the other allele has enough reads and lies wholly under the disease
+  minimum; otherwise the finding says the second allele is not settled. `genotype` answered that genotype
+  `possible_carrier`; it and no SMN1 copy now answer `needs_confirmation`.
+- **`genotype` answered an expanded dominant repeat `possible_carrier`** (HTT, a man's AR, and
+  every other repeat finding under risks). A finding under risks is about the person's own
+  condition and now answers `needs_confirmation`; a "possible" expansion or RFC1 call there,
+  `unknown` before, answers the same.
+- **A repeat size was called "below the disease range" where another source puts it inside.**
+  The thresholds are STRchive's; MedlinePlus says people with 29 to about 39 JPH3 repeats may
+  develop symptoms and puts ATXN3's disease above 50 repeats. Such a size now says that sources
+  differ, and is still not a finding.
+- **Nothing said that a low HDL cholesterol or vitamin D score is the unfavourable end, and the
+  chronotype score did not say which way it counts.** A score's claim now carries
+  `unfavourable` (`low` for HDL cholesterol, vitamin D, and the research scores for grip
+  strength, fat-free mass and physical activity); the dashboard and the skill say it. The
+  chronotype score reads "a high percentile means more of an evening person". The direction of
+  all 72 scores was compared with their sources; only the osteoporosis score was reversed.
+- **A DPYD deletion or insertion said "CPIC advises testing before fluoropyrimidines".** CPIC's
+  guideline is for a genotype already known; the note now names the bodies that do advise a
+  test (the EMA, DPWG).
+- Smaller wordings: two strong MC1R variants read "red hair likely" (in the cited study most
+  people with two variants are blond or light brown); a CYP1A2 A/C genotype read "intermediate"
+  (in the cited study it is close to C/C); one X and no Y did not say
+  that depth cannot tell it from a man whose blood cells have nearly all lost the Y.
+- A research association tied at the smallest p-value was kept by its place in the download, so
+  a refresh could change its study and effect size with no new evidence; between two studies
+  the accession now decides. Two such rows of one study are still kept by their place (BR-208).
+
+### Changes
+
 - The closest-groups statement can name the Ashkenazi reference group on people held out of the
   reference (of the same array cohort as most of the people added to it). `genokeeper
   build-fine-panel` builds a second reference beside the first, with part of a public array

@@ -247,6 +247,28 @@ the store. PCR-free and PCR are HG002's two libraries.
 While FMR1 and AFF2 are withheld as genes, a two-X sample's statement carries the gene's reason
 rather than its branch's.
 
+The size thresholds are STRchive's, and other sources draw some lines elsewhere: MedlinePlus
+puts spinocerebellar ataxia type 3 (ATXN3) above 50 repeats where the table's minimum is 60,
+says people with 29 to about 39 JPH3 repeats "may or may not" develop symptoms, and gives 66
+or more for Friedreich ataxia (FXN) where the table has 56. So a size between the normal
+range and the table's minimum is never worded as below the disease range: it is a watch or
+unassessed. ATXN3's watch names MedlinePlus's line, and an unassessed size at a locus graded
+by exclusion says that other sources place the start of disease lower at some loci. A finding also says how many copies
+are expanded where that changes its meaning: on the X (AR), one expanded copy of a two-X
+sample's two is filed under carrier status, since women with one are typically unaffected;
+at a recessive locus (FXN), one expanded allele is carrier status and both are the
+condition's own genotype, filed under risks. "One" is said only when the other allele has
+enough reads and its whole interval lies under the disease minimum. Otherwise the reason
+says that the second allele is not settled, the finding is under risks when that allele's
+own estimate is in the disease range, and `genotype` answers `needs_confirmation`.
+
+SMN1: one copy from both callers is a carrier finding. No copy from both is a finding
+under risks, worded as possible zero copies to confirm by MLPA and never as a diagnosis: it
+is the genotype of spinal muscular atrophy, which can begin in adulthood. The default view
+shows it, and its reason says that a false zero is possible and its rate is not measured.
+`genotype` answers it, and both FXN alleles expanded, `needs_confirmation`, never a word
+about carrying. The callers disagreeing, or one giving nothing, is unassessed.
+
 `uv run genokeeper calibrate [--only NAME] [--report] [--threads N]` is the one calibration
 command: it rebuilds every stale table (one whose recorded versions differ from this
 pipeline's) in dependency order, each swapped in whole, and says "current" for the rest. A table no run can
@@ -320,7 +342,10 @@ which refuses results it cannot verify) on a VCF of our calls at every chosen sc
 panel's ancestry positions (an unknown or low call goes in as a no-call), each score a finding with
 its percentile against the population you are closest to (one below 0.75 overlap is
 unassessed, what pgsc_calc computed kept under `claim.withheld`), and APOE's diplotype from our
-calls at rs429358 and rs7412. pgsc_calc runs once per batch of scoring files, each batch as many
+calls at rs429358 and rs7412. A score counts upwards in its trait; where the low end is the
+unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity)
+its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
+percentile. pgsc_calc runs once per batch of scoring files, each batch as many
 variants as Docker's memory holds (1 kB for each), up to 16 GB: from there on three batches, for these scores and
 for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
 results are refused. Which scores share a batch moves Z in the fourth decimal and can move a
@@ -348,9 +373,13 @@ the research associations: the GWAS Catalog's single-SNP associations at p ≤ 5
 SNP, risk allele and trait set, the strongest study's), each located on the HGDP+1kGP
 panel's variants (their alleles give the SNP's REF and ALTs; a risk allele that is none of
 them or could be read on either strand is skipped, and so is a trait that speaks of a
-dose) and graded on our call there: carrying the risk allele, also
+dose) and graded on our call there: carrying the allele the study reports, also
 when it is the reference, is a finding, at validity limited, with the study's odds ratio
-or beta and never an absolute risk. Then the variants ClinVar has not classified: VEP 116
+or beta and never an absolute risk. The catalog calls that allele the "risk allele", but
+since 2021 it keeps an odds ratio under 1 as reported, so the allele can be the one with
+lower odds; the claim says which way (`effect_direction`: `higher`, `lower`, or none where
+no effect is given or the odds ratio is exactly 1), and a tie at the smallest p-value goes to the study accession that
+sorts first. Then the variants ClinVar has not classified: VEP 116
 (offline, in Ensembl's image) on every PASS allele of ours that no ClinVar record
 classifies germline, whatever its shape, SpliceAI on those in the listed genes; a predicted
 loss of function in a gene ClinGen rates haploinsufficient, or in a carrier Tier 3 gene,
@@ -1104,8 +1133,10 @@ do not change; where the tool measured a value, the claim keeps it for the skill
 true and the test that would confirm it. Carrier and "do I have" questions go through `genokeeper
 genotype`: an answer per site from its dosage and reliability (`carrier`, `not_a_carrier`,
 `probably_not_a_carrier`, `unknown`; `possible_carrier` for a screening result that needs
-confirmation, every stage-3 finding among them; `needs_confirmation` for another deletion,
-depth event or insertion; `information` for a copy number or Lp(a); "not assessed" when the
+confirmation, a stage-3 carrier finding among them; `needs_confirmation` for another
+deletion, depth event or insertion, for every stage-3 finding under risks, which is about
+the person's own condition (an expanded HTT, a man's AR, no SMN1 copy, both FXN alleles
+expanded), and for a repeat whose second allele is not settled; `information` for a copy number or Lp(a); "not assessed" when the
 store holds no site), and for a
 gene counts, what was not looked at, and the gene's main mechanism when SNV calls cannot
 see it (SMN1, HBA1/HBA2, CYP21A2, GBA1, F8, DMD, FMR1), and what the deletion screens

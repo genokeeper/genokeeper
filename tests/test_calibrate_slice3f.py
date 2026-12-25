@@ -51,7 +51,13 @@ from genokeeper.calibrate.slice3f import (
     write_slice3f,
 )
 from genokeeper.calibrate.stage3 import hg002_truth
-from genokeeper.calibrate.tables import Current, open_table, write_table
+from genokeeper.calibrate.tables import (
+    SAME_MEASURE,
+    Current,
+    open_table,
+    stale_tables,
+    write_table,
+)
 from genokeeper.checksum import sha256_file
 from genokeeper.config import (
     Hhv6Thresholds,
@@ -71,6 +77,7 @@ from genokeeper.pgx.hla_typing import TAG_RSIDS, load_hg002_truth
 from genokeeper.pgx.pharmcat import UGT1A1_28, positions_path
 from genokeeper.pipeline import RunRefused, TypingResults, _Step
 from genokeeper.roh import Run
+from genokeeper.sources.traits import load_traits
 from genokeeper.store.db import Kind, Level, RowType
 from genokeeper.tools import ToolFailed
 from genokeeper.typing_files import typing_files
@@ -446,6 +453,124 @@ def test_run_reads_no_calibration_file(tmp_path: Path) -> None:
     slice3f.truths(lab)["hg004"][0].unlink()
     assert open_slice3f(lab, grading) == (versions, table, None)
     assert not isinstance(open_table(lab, "slice3f"), Current)
+
+
+OLD_SHAS = {
+    "resources/hla/alleles.tsv": (
+        "83bb5ef8d63a0c84e5aa398b4fb5cce8be732ebbe5493b47464001997e735f59"
+    ),
+    "resources/traits/traits.tsv": (
+        "888ef5ee8cdc1de7e8cfe6da7ef8c767bd97d2c32653f3705cab29301c6696d0"
+    ),
+}
+# The edits between the files of releases 0.3.0 and 0.3.1 and today's, undone.
+UNDO = {
+    "resources/hla/alleles.tsv": (
+        (
+            (
+                "Toxicity, and only an allele\n#   whose annotation gives its carriers an"
+                " increased risk: the category does not say the\n#   direction, and"
+                " HLA-B*40:01 with carbamazepine (1183693378) is a decreased one, so it\n#  "
+                " is not listed;"
+            ),
+            "Toxicity;",
+        ),
+        (
+            "HLA-B\t*59:01\t",
+            (
+                "HLA-B\t*40:01\tdrugs\tlimited\tsevere cutaneous adverse reactions (DRESS,"
+                " SJS/TEN)\tcarbamazepine\tPharmGKB 2A\tPharmGKB 20250705: 1183693378\n"
+                "HLA-B\t*59:01\t"
+            ),
+        ),
+    ),
+    "resources/traits/traits.tsv": (
+        (
+            (
+                "hair far more common than without them, not certain; fair skin, freckling"
+                " and easy sunburn likely"
+            ),
+            "hair likely, with fair skin, freckling and easy sunburn",
+        ),
+        (
+            (
+                "A/C: lower CYP1A2 inducibility, close to C/C (slower caffeine metabolism,"
+                " mostly seen in smokers)"
+            ),
+            "A/C: intermediate CYP1A2 inducibility",
+        ),
+    ),
+}
+
+
+def _old_resources(folder: Path) -> Path:
+    """Today's two files with `UNDO` applied, under `folder`."""
+    for key, edits in UNDO.items():
+        text = (slice3f.RESOURCES.parent / key).read_text(encoding="utf-8")
+        for new, old in edits:
+            assert new in text, new
+            text = text.replace(new, old)
+        path = folder / key
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return folder / "resources"
+
+
+def test_the_two_reworded_files_measure_what_the_released_ones_did(
+    tmp_path: Path,
+) -> None:
+    """Undoing the wording edits gives back, byte for byte, the files releases 0.3.0 and
+    0.3.1 hashed; the traits' sites are the same in both, and no measure reads either
+    file: the statements' wording and the list of HLA statements are the run's."""
+    old = _old_resources(tmp_path)
+    for key, sha in OLD_SHAS.items():
+        assert sha256_file(tmp_path / key) == sha, key
+        today = sha256_file(slice3f.RESOURCES.parent / key)
+        assert SAME_MEASURE[key][today] == sha, key
+    sites = [t.alleles for t in load_traits()]
+    assert [t.alleles for t in load_traits(old / "traits" / "traits.tsv")] == sites
+    calibrate = Path(slice3f.__file__).parent
+    code = "".join(p.read_text() for p in sorted(calibrate.glob("*.py")))
+    for reader in ("load_hla_alleles", "load_traits", "TRAIT_ALLELES", "HlaSource"):
+        assert reader not in code, reader
+
+
+def test_a_table_measured_under_the_released_wording_stays_current(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lab's table recorded under the two files of releases 0.3.0 and 0.3.1 is read by
+    the run after the update; under any other recorded hash, or once either file changes
+    again, it is stale."""
+    lab = make_lab(tmp_path / "lab")
+    grading = load_grading()
+    table = Slice3fTable({}, True, True, 0.05, 0.03)
+    recorded = {**slice3f_versions(lab, grading), **OLD_SHAS}
+    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), recorded)
+    assert open_slice3f(lab, grading) == (recorded, table, None)
+    # `genokeeper calibrate` and the refresh plan read the same rule.
+    assert isinstance(open_table(lab, "slice3f"), Current)
+    assert "slice3f" not in stale_tables(lab)
+
+    other = {**recorded, "resources/hla/alleles.tsv": "0" * 64}
+    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), other)
+    reason = open_slice3f(lab, grading)[2]
+    assert reason is not None and reason.startswith("stale: resources/hla/alleles.tsv")
+
+    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), recorded)
+    changed = tmp_path / "changed" / "resources"
+    shutil.copytree(slice3f.RESOURCES, changed)
+    with (changed / "traits" / "traits.tsv").open("a", encoding="utf-8") as f:
+        f.write("# one more line\n")
+    monkeypatch.setattr(slice3f, "RESOURCES", changed)
+    reason = open_slice3f(lab, grading)[2]
+    assert reason is not None
+    assert reason.startswith("stale: resources/traits/traits.tsv")
+    # A table that never recorded the file is stale too, with a reason and no error.
+    without = {k: v for k, v in recorded.items() if k != "resources/traits/traits.tsv"}
+    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), without)
+    reason = open_slice3f(lab, grading)[2]
+    assert reason is not None
+    assert reason.startswith("stale: resources/traits/traits.tsv")
 
 
 def test_table_round_trip(tmp_path: Path) -> None:

@@ -39,13 +39,16 @@ _FIELDS = (
     "evaluations",
     "licence",
 )
+_FLAGS = ("weak", "low_unfavourable")  # optional, false when absent
 
 
 @dataclass(frozen=True)
 class Score:
     """One chosen PGS Catalog score: the condition it stands for, its trait's EFO and topic,
     its publication, development ancestry and licence, the evaluations (PPM ID,
-    population code) the choice rests on, and whether its predictive power is weak."""
+    population code) the choice rests on, whether its predictive power is weak, and
+    whether its low end is the unfavourable one (HDL cholesterol, vitamin D: a score reads
+    "high = more of the trait", which is the unfavourable end unless this says otherwise)."""
 
     pgs_id: str
     evaluations: tuple[tuple[str, str], ...]
@@ -56,6 +59,7 @@ class Score:
     development_ancestry: str
     licence: str
     weak: bool = False
+    low_unfavourable: bool = False
 
     @property
     def evaluation_ancestry(self) -> set[str]:
@@ -81,11 +85,12 @@ def topic_for(efo_id: str) -> Topic:
 
 
 def _score(entry: dict[str, Any]) -> Score:
-    if set(entry) - {"weak"} != set(_FIELDS):
+    if set(entry) - set(_FLAGS) != set(_FIELDS):
         raise ValueError(f"score fields {sorted(entry)}: expected {sorted(_FIELDS)}")
-    weak = entry.get("weak", False)
-    if weak is not True and weak is not False:
-        raise ValueError(f"{entry['pgs_id']}: weak {weak!r} is not a boolean")
+    flags = {flag: entry.get(flag, False) for flag in _FLAGS}
+    for flag, value in flags.items():
+        if value is not True and value is not False:
+            raise ValueError(f"{entry['pgs_id']}: {flag} {value!r} is not a boolean")
     evaluations = tuple((str(p), str(a)) for p, a in entry["evaluations"])
     wrong = [a for _, a in evaluations if a not in (*POPULATIONS, MIXED)]
     if not evaluations or wrong:
@@ -99,7 +104,7 @@ def _score(entry: dict[str, Any]) -> Score:
         publication=entry["publication"],
         development_ancestry=entry["development_ancestry"],
         licence=entry["licence"],
-        weak=weak,
+        **flags,
     )
 
 
