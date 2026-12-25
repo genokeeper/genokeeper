@@ -6,12 +6,13 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 ## [0.3.2] — unreleased
 
 Some statements of earlier versions were wrong, and some established findings were hidden.
-This concerns disease variants from ClinVar, drug annotations, the osteoporosis score, repeat
+This concerns disease variants from ClinVar, drug annotations, polygenic scores, repeat
 expansions, SMN1 and research associations; each error is listed below with what was said and
 what is said now. To get the corrected results, update and run `genokeeper run` again, or
 `genokeeper refresh`. No calibration table has to be built again, and the alignment, the variant
-calling and the annotation of new variants are not repeated; the steps that are repeated took
-about a quarter of an hour on a public genome on one Mac (the list is below). No result of
+calling and the annotation of new variants are not repeated. After 0.3.1 the polygenic scores are
+computed again, which took just under three hours on a public genome on one Mac, and the
+other repeated steps took about a quarter of an hour there (the list is below). No result of
 Genokeeper is a diagnosis, before this version or after it.
 
 ### Errors of released versions, corrected
@@ -20,7 +21,7 @@ Each of these hid something established, or told a person something its own sour
 By the release tags every one of them is in each release from 0.1.0 to 0.3.1. A store built by
 one of those keeps the old text and grades until the next run. The most harmful come first.
 
-What the next run costs, after any of 0.1.0 to 0.3.1:
+What the next run costs after 0.3.1 (an older version repeats more):
 
 - No calibration table has to be built again. No table's inputs changed but two reworded files
   (the HLA statements and the traits), which no measure reads: a slice 3f table measured under
@@ -29,13 +30,16 @@ What the next run costs, after any of 0.1.0 to 0.3.1:
 - Not repeated: the alignment, the variant calling, the annotation of new variants (VEP and
   SpliceAI), and the callers of deletions, copy number, insertions, repeats, SMN1 and the
   paralog loci.
-<!-- The two polygenic-score steps' line goes here. -->
+- Repeated, and the longest part: both polygenic-score steps, the chosen scores' and the research
+  scores', with the genotypes they read. They took 2 hours 51 minutes on public HG002 on one
+  Mac with 16.7 GB of memory given to Docker, a short wait behind another job included.
 - Repeated from the calls the run already has, with the time each took in earlier runs of
   public HG002 on one Mac: the Neanderthal share (about 7 minutes), and the research
   associations and ClinVar's variants (a few minutes together). The ancestry panel's allele
   frequencies are read once, not timed.
 - Not repeated either, since the grading values are those of 0.3.1: the runs of homozygosity,
-  the ancestry shares, the blood groups and the closest groups.
+  the ancestry shares, the blood groups and the closest groups. One exception: where the new
+  scores name another closest population, the runs of homozygosity are computed again with it.
 - For a man the Y haplogroup is called again (2 to 3 minutes). This one step reads the run's
   kept alignment.
 - The explanations of polygenic scores, research associations and drug annotations are written
@@ -111,7 +115,20 @@ What the next run costs, after any of 0.1.0 to 0.3.1:
   strength, fat-free mass and physical activity); the dashboard and the skill say it. The
   chronotype score reads "a high percentile means more of an evening person". The direction of
   all 72 scores was compared with their sources; only the osteoporosis score was reversed.
-<!-- The entry on scores hidden for overlap goes here. -->
+- **Most polygenic scores could be left unassessed through our own input.** On two public genomes, HG002 and
+  HG003, 31 of the 45 scores were "unassessed: score overlap …, below 0.75", though the genome had the variants.
+  Three scoring files give a list of possible other alleles in place of one; we wrote every guessed allele beside
+  the real one, and the scoring pipeline drops such a position, for every score that uses it. Now each allele has a
+  row of its own, and a guessed one is written only where no score and no ancestry position names one. On public
+  HG002 none of the 45 scores is below 0.75 now; the lowest overlap is 0.886 (BR-196).
+  - The percentile and Z of every score can move, also of those shown before: they were computed without up to a
+    quarter of their variants. On HG002, 6 of the 14 scores shown before moved by more than 5 percentile points, the
+    most by 29.8 points (0.74 in Z). The ancestry comparison now reads positions that were dropped too: the closest
+    population stayed the same on HG002, and on another genome it could change.
+  - Where a person has two other alleles than the reference at a position, the scores could read a copy of the
+    reference that the person does not have. It is now a no-call. This moves no score by itself: the
+    scoring pipeline counts every no-call as one copy of the score's allele, as it did before too (BR-220, open).
+    The false copy (BR-040) is still open for the pharmacogenomics, homozygosity, blood group and ancestry steps.
 
 #### SMN1 and repeat expansions
 

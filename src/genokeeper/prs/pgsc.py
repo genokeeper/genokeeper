@@ -292,37 +292,55 @@ def target_positions(
     has at the position as REF; a score's SNV whose complement the FASTA has, at a position
     no pair matches as written, is on the reverse strand: written complemented, pgsc_calc's
     flip matching sees it. A pair the FASTA has neither of, or an allele of other letters
-    than ACGT, is no position: pgsc_calc counts it unmatched."""
-    wanted: dict[str, set[tuple[int, str, str, bool]]] = defaultdict(set)
+    than ACGT, is no position: pgsc_calc counts it unmatched.
+
+    An inferred list of several other alleles names none of them: an ALT from such a list
+    is a position only where no score row and no ancestry position names an ALT. A row
+    names its effect allele, and its other allele when it has one.
+    pgsc_calc matches such a row to the first ALT it reads there, which the panel may lack,
+    and leaves the score without the variant (BR-196)."""
+    wanted: dict[str, set[tuple[int, str, str, bool, bool]]] = defaultdict(set)
     for path in scoring_files:
         for chrom, pos, effect, others in _scoring_rows(path):
+            several = len(others) > 1
             for other in others:
-                wanted[chrom.removeprefix("chr")].add((pos, effect, other, True))
+                wanted[chrom.removeprefix("chr")].add(
+                    (pos, effect, other, True, several)
+                )
     for chrom, pos, ref, alt in read_pvar(ref_pvar):
-        wanted[chrom.removeprefix("chr")].add((pos, ref, alt, False))
-    found: list[Allele] = []
+        wanted[chrom.removeprefix("chr")].add((pos, ref, alt, False, False))
+    targets: set[Allele] = set()
     with pysam.FastaFile(str(fasta)) as reference:
         for chrom in sorted(_AUTOSOMES & set(wanted), key=int):
             contig = ucsc_contig(chrom)
             if contig not in reference.references:
                 continue
             sequence = reference.fetch(contig).upper()
-            flips: list[Allele] = []
-            for pos, a, b, score in wanted[chrom]:
+            found: list[tuple[Allele, bool]] = []
+            flips: list[tuple[Allele, bool]] = []
+            for pos, a, b, score, guessed in wanted[chrom]:
                 if not set(a + b) <= _BASES or not a or not b:
                     continue
                 pairs = [(a, b), (b, a)]
-                if score and len(a) == len(b) == 1:  # a palindrome flips onto itself
+                # A palindrome flips onto itself.
+                if score and len(a) == len(b) == 1:
                     x, y = a.translate(_COMPLEMENT), b.translate(_COMPLEMENT)
                     pairs += [(x, y), (y, x)]
                 for i, (ref, alt) in enumerate(pairs):
                     if sequence[pos - 1 : pos - 1 + len(ref)] == ref:
-                        (found if i < 2 else flips).append((contig, pos, ref, alt))
+                        # At an odd index the ALT is the effect allele: no guess.
+                        guess = guessed and i % 2 == 0
+                        located = (contig, pos, ref, alt), guess
+                        (found if i < 2 else flips).append(located)
                         break
             # An inferred other allele that matches only flipped is no strand flip.
-            direct = {p for c, p, _, _ in found if c == contig}
-            found += [f for f in flips if f[1] not in direct]
-    return sorted(set(found), key=lambda a: (int(a[0][3:]), a[1], a[2], a[3]))
+            direct = {allele[1] for allele, _ in found}
+            found += [f for f in flips if f[0][1] not in direct]
+            named = {allele for allele, guess in found if not guess}
+            settled = {allele[:3] for allele in named}
+            targets |= named
+            targets |= {allele for allele, _ in found if allele[:3] not in settled}
+    return sorted(targets, key=lambda a: (int(a[0][3:]), a[1], a[2], a[3]))
 
 
 def write_target_vcf(
@@ -440,8 +458,7 @@ def run_pgsc_calc(
     Multi-allelic matches keep pgsc_calc's default (dropped), the path its authors run
     with the HGDP+1kGP panel: with `--keep_multiallelic true` the panel's scoring lost
     matched variants at its multi-allelic sites and SCORE_AGGREGATE failed
-    (`Missing variants`); a position our target writes with two ALTs goes unmatched and
-    shows in the match rate."""
+    (`Missing variants`). The target therefore has one row per ALT (`pgsc_step`)."""
     memory = docker_memory()
     if memory < MIN_DOCKER_MEMORY:
         print(
