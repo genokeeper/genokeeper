@@ -282,6 +282,7 @@ def test_named_gjb6_deletion(tmp_path: Path) -> None:
     statements = _statements(collected)
     assert sorted(statements) == ["cnv:named:GJB6-D13S1830", "cnv:screen"]
     row = statements["cnv:named:GJB6-D13S1830"]
+    assert json.loads(str(row["claim"]))["condition"] == "DFNB1 hearing loss"
     assert (row["gene"], row["topic"], row["validity"], row["kind"]) == (
         "GJB2",
         "carrier",

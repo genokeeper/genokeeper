@@ -18,6 +18,39 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   `build-fine-panel` downloads 222 MB more (214.1 MB genotypes, 7.4 MB map, 0.3 MB chain). An
   existing `ancestry_fine` table is stale once: `genokeeper calibrate --only ancestry_fine`
   rebuilds it.
+- `bootstrap.sh --with-typing` finishes on a machine with 16 GB of memory. Its allele-frequency build read each
+  2.8 GB frequency file whole and took more than 16 GiB, so the kernel ended it there; it now sorts the file in
+  pieces (0.24 GB at its largest on a real file, the output the same bytes). The pieces take an estimated 1.5 to
+  2 GB more disk while one group is converted (BR-159). What a killed build leaves in `roh/`, up to 31 GB, is
+  still there afterwards; with no build running, the folders `.panel-*` and `.sort-*` can be deleted (BR-164).
+- `genokeeper run` deletes the temporary files of the two polygenic-score steps once it has read their results. They
+  stayed for good: about 48 of the 51.5 GB the two steps held on public HG002. The first run after upgrading gives
+  back those of the results it reuses, so about 48 GB may come back then. Nothing is computed again.
+- `genokeeper calibrate` builds again a calibration table no run can read, such as a damaged one. It called the table
+  current and did nothing, though the run's message sent the user there. It says why first and keeps a copy of the old
+  table beside the new one, as `<name>.unreadable-…` (BR-142).
+- When WhatsHap fails on the pairs of variants that may sit on opposite copies of a gene, the run says so,
+  records the reason and goes on with the pairs unphased. It used to end in a traceback and store nothing (BR-141).
+- The Lp(a) row and the GJB6-D13S1830 deletion's row on the dashboard name what they are about ("LPA: lipoprotein(a) level")
+  instead of a code name. `genokeeper explain` writes their explanations again (BR-145).
+- A release is refused in CI while the HG002 demo it pins has another store schema, which `genokeeper demo` would refuse
+  after the release (BR-140).
+- A DeepVariant gVCF whose header does not declare the `NoCall` or `RefCall` filter is imported.
+  It was refused as a file that may be cut short or damaged, which it was not (BR-132).
+  A file with `chr1`-style contigs whose header also has no contig lines is still refused (BR-150).
+- `bootstrap.sh --with-vep` deletes the 27.6 GB cache archive as soon as the cache is unpacked from
+  it, not at the step's end. From its start the step needed about 71 GB at its peak (the archive,
+  its six other downloads, the unpacked cache and about 13 GB for sorting REVEL) and now needs about
+  58 GB (the same without REVEL's share; REVEL's 13 GB come after the archive has gone); the cache's size is an estimate. A step
+  cut after the unpacking goes on from the cache and does not download the archive again; a cache
+  whose `info.txt` no longer matches its record is unpacked anew, from a fresh download (BR-122).
+- `genokeeper calibrate` runs rtg vcfeval with an 8 GiB Java heap and at most 8 threads. Told
+  nothing, rtg's launcher sized the heap at 90% of the machine's memory, so where the job is
+  allowed less than the machine has (a cgroup, a container, a batch system) the grading was killed
+  right after DeepVariant's call; the call itself was kept. vcfeval's need grows with its threads:
+  at 8 threads the grading finished with a 6 GiB heap and with a 12 GiB one, and 8 GiB, chosen above
+  the smaller, has not itself been run. On a machine with more than 8 cores the grading may take
+  longer than before (BR-121).
 - The closest-groups statement no longer adds its generic "too few samples to name" note where
   it has its own sentence about such a group (one is as close or closer) or where it lists no
   group at all (no reference group is close); the dashboard's wording is "nearest groups that can
@@ -27,6 +60,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   `build-fine-panel` could not fetch UCSC's chain file and `check-updates` recorded both ClinGen
   sources as failed for about two months; a certificate that is still refused is one line
   naming the host. On macOS `SSL_CERT_FILE` no longer changes which roots Python's downloads trust.
+- The alignment fits its sorting to the memory there is, prints what it chose, and refuses in one line
+  when it cannot fit. With 16 GB and 11 threads or more the kernel used to kill it, and the error
+  named another program. After a kill it now says what helps (BR-096).
 - The bootstrap and `genokeeper refresh` no longer file a download whose transfer curl saw cut
   short. With curl 8.14.1, which macOS 27.3 ships, such a transfer counted as complete, and the
   plain-text files of ClinGen, GenCC and ClinVar's citations have no checksum that would show it.
@@ -140,6 +176,14 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   of call whose error rate could not be measured is withheld. For small variants that was wrong:
   such a call is shown, marked "outside calibrated regions" and graded on DeepVariant's own
   quality score. The texts now say so; the grading is unchanged.
+- The HG002 demo says whose terms its data is under: a line on every page and in the dashboard, a
+  list of the sources with their credits and the licences we found, on the sources page and in
+  `NOTICE`, and a paragraph in the folder `genokeeper demo` writes. The reference no longer says of
+  data the public demo carries that it is never redistributed.
+- The README, the reference and the bootstrap name ClinPGx's licence as the licence file in its
+  download of 2026-12-05 does, CC BY-SA 4.0; they said CC BY-NC-SA 4.0. The README and the PyPI
+  page now count five non-commercial components, ClinPGx listed apart.
+- The demo's hosted dashboard has a title and a description of its own.
 
 ## [0.3.1] — 2026-12-17
 

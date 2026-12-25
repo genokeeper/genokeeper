@@ -38,6 +38,9 @@ May be deleted once `genokeeper calibrate` says every table is current:
   back from its alignment.
 - After a re-alignment, `clean <library>` deletes the old alignment and the reads the new one
   was made from.
+- The polygenic scores' temporary files that an earlier version left, about 24 GB for each result: the folders
+  `reports/work/pgsc/*/work` and `reports/work/pgsc_research/*/work`, while no run is at work. A run deletes its own,
+  and those beside the results it uses, but not those beside older results.
 - Docker's build cache: `docker builder prune`. Keep the images: a run never pulls one.
 
 On a Mac, space that a run's temporary files took may come back only when Docker Desktop is restarted
@@ -86,6 +89,17 @@ more free memory when the second run began, and another container had run beside
 machine can also hold the disk space of files a run has deleted ([BR-120](bugs/BR-120.md)). Restarting
 Docker Desktop gives both back; there the 15 GB went down to 2.7. It stops every container, so do it
 when none is at work.
+
+**Alignment memory.** bwa and `samtools sort` run on the machine itself, not in Docker. The run reads
+how much memory it may use (the machine's, or on Linux a lower limit set by systemd or a container),
+gives the sort what the rest leaves, and prints the choice. With 16 GiB and 11 threads that is 486 MiB
+for each thread; from about 19 GiB on it is the usual 768. On a Mac, Docker's memory is not taken off:
+macOS may swap if both are busy. "the alignment needs about … GiB of memory" is a refusal before
+bwa starts, and "samtools sort was killed" means that the memory ran out all the same, for example
+beside other programs. Close them or raise the limit and run it again; no finished step is repeated.
+The message also names a lower `--threads` when one needs clearly less memory. One or two threads
+fewer may not: the sort takes over what they leave
+([BR-096](bugs/BR-096.md)).
 
 **"Docker damages files its containers append to"** (Mac only). Before its first container that
 writes, a run appends to test files in a shared folder and reads them back; the bytes differed.

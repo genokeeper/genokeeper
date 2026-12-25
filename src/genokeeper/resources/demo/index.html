@@ -19,7 +19,7 @@
   <section class="hero">
     <div>
       <h1>One genome, {{loosest}} results. <span>{{default}} at the default thresholds.</span></h1>
-      <p class="lede">Genokeeper takes the raw reads of a 30x genome and calls them on your own machine. It grades every result twice: how likely the genotype is wrong, measured against a truth set wherever one reaches, and how strong the evidence behind the claim is. This page is its output for HG002, a public reference genome. As far as we found (November 2026), it is the first open-source personal-genome tool to show, on each genotype call, the chance it is wrong as measured on Genome in a Bottle samples in its own calibration runs.</p>
+      <p class="lede">Genokeeper takes the raw reads of a 30x genome and calls them on your own machine. It grades every result twice: how likely the genotype is wrong, measured against a truth set wherever one reaches, and how strong the evidence behind the claim is. This page is its output for HG002, a public reference genome. As far as we found (November 2026), it is the first open-source personal-genome tool to show, on each measured genotype call, the chance it is wrong as measured on Genome in a Bottle samples in its own calibration runs.</p>
       <p class="actions"><a class="go" href="dashboard.html">Browse the results</a> <a class="go alt" href="#ask">Ask it yourself</a></p>
     </div>
 {{card}}
@@ -59,13 +59,20 @@
     <li>It is not a medical device. A finding is a reason to repeat the test in a clinical lab. No finding is not an all-clear. Results belong with a genetic counsellor or a clinician.</li>
   </ul>
 
+  <h2>Guides</h2>
+  <ul class="plain">
+    <li><a href="deepvariant-apple-silicon.html">Can I run DeepVariant on a Mac with Apple silicon?</a></li>
+    <li><a href="dnbseq-t7-mac.html">How do I analyse a DNBSEQ-T7 genome on a Mac?</a></li>
+    <li><a href="tellmegen-fastq.html">What can I do with my tellmeGen FASTQ files?</a></li>
+  </ul>
+
   <h2>Built on</h2>
   <p>{{built}} <a href="sources.html">All of them, with their papers and this run's versions</a>.</p>
 
   <h2>Cite</h2>
   <div class="cite">{{cite}}</div>
 
-  <footer class="sub">This page is one file. It loads nothing else: no fonts, no scripts, no analytics. Licence AGPL-3.0-or-later.</footer>
+  <footer class="sub">This page is one file. It loads nothing else: no fonts, no scripts, no analytics. Genokeeper's code is AGPL-3.0-or-later; the data shown keeps <a href="sources.html#terms">its sources' own terms</a>.</footer>
 </main>
 </body>
 </html>

@@ -128,6 +128,7 @@ import pysam
 from genokeeper import __version__, calls, history, reads, timings
 from genokeeper import coverage as gene_coverage
 from genokeeper.align import (
+    AlignmentStopped,
     Platform,
     PlatformRefused,
     align,
@@ -1232,14 +1233,17 @@ def align_step(
     and the calibration sample (`genokeeper.calibrate.sample`) both align through here."""
 
     def build(out: Path) -> None:
-        align(
-            fastq1,
-            fastq2,
-            fasta,
-            out / f"{GENOME_SAMPLE}.cram",
-            sample=GENOME_SAMPLE,
-            threads=threads,
-        )
+        try:
+            align(
+                fastq1,
+                fastq2,
+                fasta,
+                out / f"{GENOME_SAMPLE}.cram",
+                sample=GENOME_SAMPLE,
+                threads=threads,
+            )
+        except AlignmentStopped as e:
+            raise RunRefused(str(e)) from e
 
     return _cached(
         work,
@@ -2082,6 +2086,25 @@ def _prs_sites(
             yield allele, called, None if alone else reliability.level
 
 
+def _free_nextflow_work(step: str, kept: _Step) -> None:
+    """Delete Nextflow's work folder, `work` beside the complete `results` that `kept`
+    names, and nothing else: tens of GB that no later step or run reads. Called once the
+    results were read, for its tasks' logs explain bad ones. A link in it goes, not what it
+    points to. It stays, with one line on stderr, when it cannot be deleted
+    (the next run tries again) or when a result is a link, which may point into it."""
+    work = kept.path.with_name("work")
+    if not work.is_dir():
+        return
+    try:
+        for path in kept.path.rglob("*"):
+            if path.is_symlink():
+                raise OSError(f"{path} is a link")
+        shutil.rmtree(work)
+    except OSError as e:
+        said = f"the temporary files in {work} were not all deleted: {_one_line(e)}"
+        print(f"genokeeper run: {step}: {said}", file=sys.stderr)
+
+
 def pgsc_step(
     work: Path,
     *,
@@ -2103,7 +2126,8 @@ def pgsc_step(
     point, which `history` reads as no change. Docker not running, pgsc_calc failing, or a
     task the containment check cannot verify refuses the run (`RunRefused`), and nothing of
     the step is kept: a failed Nextflow's stdout and `.nextflow.log` go to
-    `<work>/<step>-failed/`, which the next failure replaces and the refusal names.
+    `<work>/<step>-failed/`, which the next failure replaces and the refusal names. The
+    caller deletes a complete one's Nextflow work folder (`_free_nextflow_work`).
     `one_row_per_alt` is the research run's: the alleles of its 27 files pile up on one
     position, and plink2 refuses more than 254 ALTs on a row and drops any row with two."""
     with tempfile.TemporaryDirectory(dir=work, prefix=".pgsc-input-") as tmp:
@@ -2193,6 +2217,7 @@ def _research_layer(
                 one_row_per_alt=True,
             )
             results = _pgsc_results(steps["pgsc_research"], research.files)
+            _free_nextflow_work("pgsc_research", steps["pgsc_research"])
         return results, None, research.record(panel_sha)
     except Exception as e:
         if isinstance(e.__cause__ or e, DockerUnavailable):
@@ -5239,6 +5264,7 @@ def run_genome(
         lab=lab,
     )
     prs_results = _pgsc_results(steps["pgsc"], prs.files)
+    _free_nextflow_work("pgsc", steps["pgsc"])
     research_results, research_failed, research_record = _research_layer(
         work,
         steps,
@@ -5702,6 +5728,7 @@ def run_genome(
         pairs = sorted({*pairs, (APOE_E4, APOE_E2)})
 
     phases: dict[Pair, Phase] = {}
+    phases_failed: str | None = None
     if cram is None:
         # No reads to phase with: each candidate pair stays unphased.
         phases = dict.fromkeys(pairs, Phase.UNPHASED)
@@ -5730,8 +5757,14 @@ def run_genome(
             )
         except DockerUnavailable as e:
             raise RunRefused(_one_line(e)) from e
-        for a, b, phase in json.loads(steps["phases"].path.read_text()):
-            phases[(_as_allele(a), _as_allele(b))] = Phase(phase)
+        except (ToolFailed, RuntimeError, ValueError, OSError) as e:
+            phases = dict.fromkeys(pairs, Phase.UNPHASED)
+            phases_failed = f"WhatsHap failed: {_failure(e)}"
+            said = f"candidate pairs left unphased: {phases_failed}"
+            print(f"genokeeper run: {said}", file=sys.stderr)
+        else:
+            for a, b, phase in json.loads(steps["phases"].path.read_text()):
+                phases[(_as_allele(a), _as_allele(b))] = Phase(phase)
 
     prs_source = PrsSource(
         scores=prs.scores,
@@ -5837,7 +5870,8 @@ def run_genome(
             "clingen_regions": slice3d.regions,
         },
         "phased_pairs": {
-            str(phase): sum(1 for p in phases.values() if p == phase) for phase in Phase
+            **{str(p): sum(1 for q in phases.values() if q == p) for p in Phase},
+            **({} if phases_failed is None else {"failed": phases_failed}),
         },
         "steps": {name: step.record() for name, step in steps.items()},
     }

@@ -264,8 +264,10 @@ def test_realign_count_mismatch_refuses(
         monkeypatch.setattr(hg002, name, _never)
     assert hg002.main(["realign", "pcr", "--threads", "2"]) == 2
     err = capsys.readouterr().err
-    assert "800 reads and 80000 bases, the CRAM 801 and 80000" in err, err
-    assert len(err.strip().splitlines()) == 1
+    aligning, *refusal = err.strip().splitlines()
+    assert aligning.startswith("genokeeper: aligning with ")
+    assert "800 reads and 80000 bases, the CRAM 801 and 80000" in refusal[0], err
+    assert len(refusal) == 1
     pair = downsampled_pair(lab, "pcr")
     assert list(pair[0].parent.iterdir()) == []
     assert record.read_bytes() == before
