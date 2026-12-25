@@ -88,6 +88,10 @@ ONE_COPY_UNSETTLED = (
     "ClinGen finds the evidence that losing one copy of this gene causes disease"
     " insufficient"
 )
+BOTH_COPIES_UNSETTLED = (
+    "both copies, in a gene where ClinGen judged the loss of one copy alone, and found the"
+    " evidence that it causes disease insufficient"
+)
 ONE_RECESSIVE_COPY = "one copy in a recessive gene outside carrier Tier 3"
 BOTH_COPIES = "both copies, in a recessive gene neither haploinsufficient nor Tier 3"
 NOT_CARRIED = "no copy carried"
@@ -120,7 +124,6 @@ SPLICE_CONSEQUENCES = frozenset({"splice_donor_variant", "splice_acceptor_varian
 # no NMD data, which fails the gate: the gate never passes on missing data.
 TRACK = "in the last exon or within 50 nt of its junction (UCSC's NMD Escape track)"
 LAST_EXON = "in the last exon (VEP)"
-LAST_INTRON = "a splice change at the last intron"
 START_PROXIMAL = "within the first 100 coding bases"
 NO_NMD_DATA = "no NMD Escape data for the transcript"
 GATE_NO_NMD = f"3 NMD: {NO_NMD_DATA}"
@@ -186,7 +189,7 @@ def _genomic(regions: Sequence[EscapeRegion], offset: int) -> tuple[str, int] | 
 @dataclass(frozen=True)
 class Escape:
     """Where a new stop escapes nonsense-mediated decay (`TRACK`, `LAST_EXON`,
-    `LAST_INTRON`, `START_PROXIMAL` or `NO_NMD_DATA`) and the stop's genomic position (None where neither
+    `START_PROXIMAL` or `NO_NMD_DATA`) and the stop's genomic position (None where neither
     the track nor VEP places it)."""
 
     rule: str
@@ -199,21 +202,9 @@ def escape(record: VepRecord, regions: Sequence[EscapeRegion]) -> Escape | None:
     stop's CDS position (VEP's, of a CDS that `cds_length` gives with its stop codon, as
     the track counts it) says whether it lies among them, and the regions place it in the
     genome; a stop-gain's own position falling in a region is an escape too (the
-    cross-check of the two). A canonical splice change that touches the two intron bases
-    beside a region is at the last intron, where whatever stop follows lies past the last
-    junction: an escape at its own position. Any other record has none."""
-    if not record.terms & (STOP_CONSEQUENCES | SPLICE_CONSEQUENCES):
-        return None
+    cross-check of the two)."""
     if not regions:
         return Escape(NO_NMD_DATA, None)
-    chrom, pos, ref, _ = locus(record.vid)
-    if record.terms & SPLICE_CONSEQUENCES:
-        last = pos + len(ref) - 1
-        beside = any(
-            r.chrom == chrom and pos <= r.end + 2 and last >= r.start - 1
-            for r in regions
-        )
-        return Escape(LAST_INTRON, (chrom, pos)) if beside else None
     stop, length = new_stop(record), record.cds_length
     if stop is not None and stop <= START_BASES:
         # First, whatever else matches: a stop near the start is never rescued.
@@ -221,6 +212,7 @@ def escape(record: VepRecord, regions: Sequence[EscapeRegion]) -> Escape | None:
     tail = sum(r.end - r.start for r in regions)
     if stop is not None and length is not None and stop > length - tail:
         return Escape(TRACK, _genomic(regions, stop - (length - tail) - 1))
+    chrom, pos, _, _ = locus(record.vid)
     at = (chrom, pos) if "stop_gained" in record.terms else None
     if at and any(r.chrom == chrom and r.start < pos <= r.end for r in regions):
         return Escape(TRACK, at)
@@ -319,8 +311,8 @@ def failed_gate(site: Site, t: PredictedThresholds) -> str | None:
     if not r.mane:
         # A start-loss is never a finding, here as on a MANE transcript (gate 4).
         return GATE_START_LOSS if START_LOST in r.terms else GATE_NO_MANE
-    if r.terms & (STOP_CONSEQUENCES | SPLICE_CONSEQUENCES):
-        if r.terms & STOP_CONSEQUENCES and new_stop(r) is None:
+    if r.terms & STOP_CONSEQUENCES:
+        if new_stop(r) is None:
             return GATE_NO_STOP
         found = site.escape
         if found is not None and found.rule == NO_NMD_DATA:
@@ -439,7 +431,9 @@ def grade_predicted(
             | ({r.gene} if truncating_only else set()),
         )
         if blocked == NOT_HAPLOINSUFFICIENT and r.gene in UNSETTLED_GENES:
-            reasons = [rule, ONE_COPY_UNSETTLED, *failed]
+            both = site.dosage == "2"
+            unsettled = BOTH_COPIES_UNSETTLED if both else ONE_COPY_UNSETTLED
+            reasons = [rule, unsettled, *failed]
             return _research(site.dosage, source_level, reasons)
         if blocked == BOTH_COPIES:
             # Unassessed where the genotype is unknown: it could be both copies.
