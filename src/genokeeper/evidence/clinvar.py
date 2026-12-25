@@ -515,6 +515,7 @@ def grade_clinvar(
     clinpgx: Mapping[str, tuple[str, str]] | None = None,
     gene_calls: Collection[str] = frozenset(),
     dominance: Dominance = _NO_DOMINANCE,
+    validity_note: str | None = None,
 ) -> ValidityGrade:
     """Grade one ClinVar claim at a site where the user has `dosage` copies of the allele.
 
@@ -526,7 +527,8 @@ def grade_clinvar(
     allele; a `vid` in `ba1_exceptions` (`load_ba1_exceptions`) is exempt from BA1 and BS1.
     `gene_validity` is the ClinGen classification `match_curation` gives the claim, and
     `validity_matched` whether a curation of the claim's own disease gave it;
-    `validity_source` who gave it, named in the reasons when given (GenCC's, slice 3f).
+    `validity_source` who gave it, named in the reasons when given (GenCC's, slice 3f),
+    `validity_note` the bad rating it outweighs (`CurationMatch.note`).
     `dominance` is what the claim's own diseases say of one copy (`disease.dominance`).
     A drug_response claim's reason is `drug_response_reason` of its `vid`, `clinpgx` and
     `gene_calls`.
@@ -574,6 +576,8 @@ def grade_clinvar(
             validity_matched=validity_matched,
             validity_source=validity_source,
         )
+    if validity_note and cls in ("pathogenic", "conflicting"):
+        level_reasons = [*level_reasons, validity_note]
     kind, topic, kind_reasons = placement(
         cls=cls,
         gene=gene,

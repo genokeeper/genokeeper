@@ -31,7 +31,7 @@ GENCC_FILE = "gencc-submissions.tsv"
 GENCC_SOURCE = "GenCC"
 _GENE, _DISEASE, _TITLE = "gene_symbol", "disease_curie", "classification_title"
 _RUN_DATE = "submitted_run_date"
-_MODE = "moi_title"
+_MODE, _NAME = "moi_title", "disease_title"
 # GenCC's mode of inheritance -> ClinGen's code for it; any other is kept as written.
 MODES = {
     "Autosomal dominant": "AD",
@@ -84,7 +84,8 @@ def load_gencc(path: Path) -> dict[str, list[Curation]]:
         mondo = (row[_DISEASE] or "").strip()
         mode = (row.get(_MODE) or "").strip()
         modes = frozenset({MODES.get(mode, mode)} - {""})
-        curations.setdefault(gene, []).append(Curation(mondo, word, modes))
+        name = (row.get(_NAME) or "").strip()
+        curations.setdefault(gene, []).append(Curation(mondo, word, modes, name))
     return curations
 
 
@@ -111,14 +112,14 @@ def aggregate(curations: Sequence[Curation]) -> list[Curation]:
     found: list[Curation] = []
     for mondo, group in by_disease.items():
         if any(c.classification.lower() in NEGATIVE_VALIDITY for c in group):
-            found.append(Curation(mondo, "Disputed"))
+            found.append(Curation(mondo, "Disputed", name=group[0].name))
         else:
             best = max(group, key=lambda c: validity_rank(c.classification))
             positive = [
                 c.modes for c in group if c.classification.lower() in POSITIVE_VALIDITY
             ]
             modes = frozenset[str]().union(*positive)
-            found.append(Curation(mondo, best.classification, modes))
+            found.append(Curation(mondo, best.classification, modes, best.name))
     return found
 
 
@@ -140,9 +141,10 @@ def gene_diseases(
     clingen: Mapping[str, list[Curation]], gencc: Mapping[str, list[Curation]]
 ) -> dict[str, list[Curation]]:
     """Each gene's diseases by either source, ClinGen's alone where it is positive: for
-    the gene a ClinVar record is about (`disease.own_gene`) and its diseases' inheritance
-    (`disease.dominance`). The validity that grades a claim is `merge`'s, which reads no
-    GenCC in a gene ClinGen curates."""
+    the gene a ClinVar record is about (`disease.own_gene`), its diseases' inheritance
+    (`disease.dominance`) and a disease that outweighs a bad rating
+    (`disease.match_curation`). Any other validity that grades a claim is `merge`'s, which
+    reads no GenCC in a gene ClinGen curates."""
     found = {gene: list(curated) for gene, curated in clingen.items()}
     for gene, submissions in gencc.items():
         own = found.setdefault(gene, [])

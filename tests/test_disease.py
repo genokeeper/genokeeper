@@ -1,6 +1,9 @@
 """ClinVar's diseases (CLNDISDB) matched to ClinGen's curations by MONDO ID."""
 
+import pytest
+
 from genokeeper.evidence.clingen import Curation
+from genokeeper.evidence.clingen import gene_level as clingen_level
 from genokeeper.evidence.disease import CurationMatch, match_curation, parse_clndisdb
 
 
@@ -86,38 +89,116 @@ def test_limited_is_not_positive() -> None:
     assert found == CurationMatch("Limited", matched=True)
 
 
-# TRIM32 as ClinGen and GenCC curate it (exports of 2026-12-13). ClinVar 7350, D487N, names
-# Bardet-Biedl syndrome 11 and Hutterite muscular dystrophy
-# (https://www.ncbi.nlm.nih.gov/clinvar/variation/7350/).
-BBS11, DYSTROPHY, HUTTERITE = "MONDO:0014439", "MONDO:0015152", "MONDO:0009683"
-TRIM32 = [Curation(BBS11, "Limited"), Curation(DYSTROPHY, "Definitive")]
-BY_GENCC = [*TRIM32, Curation(HUTTERITE, "Definitive")]
+# Genes as ClinGen (`BY_CLINGEN`) and GenCC curate them (exports of 2026-12-13); each record's
+# diseases are ClinVar's (https://www.ncbi.nlm.nih.gov/clinvar/variation/<id>/).
+def _cur(mondo: str, word: str, name: str, mode: str = "AR") -> Curation:
+    return Curation(mondo, word, frozenset({mode}), name)
 
 
-def _trim32(
-    named: list[str], curated: list[Curation], known: list[Curation], level: str
+AMD2, RETINOPATHY, CORD3 = "MONDO:0007932", "MONDO:0800406", "MONDO:0011395"
+BBS11, DYSTROPHY, LGMD2H = "MONDO:0014439", "MONDO:0015152", "MONDO:0009683"
+PCD, PCD52, HETEROTAXY = "MONDO:0016575", "MONDO:0957922", "MONDO:0018677"
+BREAST, NBSLD = "MONDO:0016419", "MONDO:0013118"
+BY_CLINGEN = {
+    "ABCA4": [
+        _cur(RETINOPATHY, "Definitive", "ABCA4-related retinopathy"),
+        _cur(AMD2, "Disputed", "age related macular degeneration 2", "AD"),
+    ],
+    "TRIM32": [
+        _cur(BBS11, "Limited", "Bardet-Biedl syndrome 11"),
+        _cur(DYSTROPHY, "Definitive", "limb-girdle muscular dystrophy"),
+    ],
+    "DAW1": [
+        _cur(HETEROTAXY, "Moderate", "visceral heterotaxy"),
+        _cur(PCD, "Limited", "primary ciliary dyskinesia"),
+    ],
+    "RAD50": [_cur(BREAST, "Refuted", "hereditary breast carcinoma", "AD")],
+}
+BY_GENCC = {
+    "ABCA4": [_cur(CORD3, "Definitive", "cone-rod dystrophy 3")],
+    "TRIM32": [
+        _cur(BBS11, "Strong", "Bardet-Biedl syndrome 11"),
+        _cur(LGMD2H, "Definitive", "limb-girdle muscular dystrophy type 2H"),
+    ],
+    "DAW1": [_cur(PCD52, "Strong", "ciliary dyskinesia, primary, 52")],
+    "RAD50": [_cur(NBSLD, "Strong", "Nijmegen breakage syndrome-like disorder")],
+}
+
+
+def _rated(
+    gene: str, *named: str, gencc: list[Curation] | None = None
 ) -> CurationMatch:
-    ids = [frozenset({m}) for m in named]
-    return match_curation("TRIM32", ids, {"TRIM32": curated}, level, known)
+    known = [*BY_CLINGEN[gene], *(BY_GENCC[gene] if gencc is None else gencc)]
+    level = clingen_level(BY_CLINGEN[gene])
+    return match_curation(gene, _diseases(*named), BY_CLINGEN, level, known)
 
 
-def test_a_limited_match_does_not_speak_for_the_records_other_disease() -> None:
-    both = _trim32([BBS11, HUTTERITE], TRIM32, BY_GENCC, "Definitive")
-    assert both == CurationMatch("Definitive", matched=False)
+@pytest.mark.parametrize(
+    ("gene", "named", "word"),
+    [
+        ("ABCA4", [CORD3, AMD2], "Definitive"),  # 99468: Disputed for AMD2
+        ("TRIM32", [BBS11, LGMD2H], "Definitive"),  # 7350, D487N: Limited for BBS11
+        ("RAD50", [NBSLD, BREAST], "Strong"),  # 567271: no positive rating by ClinGen
+    ],
+)
+def test_the_best_supported_disease_a_record_names_grades_it(
+    gene: str, named: list[str], word: str
+) -> None:
+    found = _rated(gene, *named)
+    assert (found.classification, found.matched) == (word, True)
 
 
-def test_a_limited_match_stands_without_another_curated_disease() -> None:
-    limited = CurationMatch("Limited", matched=True)
-    # The record names that disease alone, or beside one nobody curates for the gene.
-    assert _trim32([BBS11], TRIM32, BY_GENCC, "Definitive") == limited
-    assert _trim32([BBS11, "MONDO:0015356"], TRIM32, BY_GENCC, "Definitive") == limited
-    # The other disease is no better than Limited; or the gene is not.
-    weak = [*TRIM32, Curation(HUTTERITE, "Limited")]
-    assert _trim32([BBS11, HUTTERITE], TRIM32, weak, "Definitive") == limited
-    assert _trim32([BBS11, HUTTERITE], TRIM32[:1], BY_GENCC, "Limited") == limited
+def test_the_reason_names_both_ratings() -> None:
+    assert _rated("ABCA4", CORD3, AMD2).note == (
+        "ClinGen rates the gene Disputed for age related macular degeneration 2; graded by"
+        " another disease the record names, cone-rod dystrophy 3 (Definitive, GenCC)"
+    )
+    assert _rated("ABCA4", RETINOPATHY, AMD2).note is None
 
 
-def test_a_disputed_match_is_never_outweighed() -> None:
-    disputed = [Curation(BBS11, "Disputed"), TRIM32[1]]
-    found = _trim32([BBS11, HUTTERITE], disputed, BY_GENCC, "Definitive")
-    assert found == CurationMatch("Disputed", matched=True)
+def test_a_bad_rating_stands_without_another_supported_disease() -> None:
+    disputed = CurationMatch("Disputed", matched=True)
+    assert _rated("ABCA4", AMD2) == disputed  # 851220
+    assert _rated("ABCA4", AMD2, "MONDO:0019118") == disputed  # one nobody rates
+    weak = [_cur(CORD3, "Limited", "cone-rod dystrophy 3")]
+    assert _rated("ABCA4", AMD2, CORD3, gencc=weak) == disputed
+
+
+def test_clingens_word_on_a_disease_outranks_gencc() -> None:
+    """GenCC holds Strong submissions for the very disease ClinGen rates Limited."""
+    assert _rated("TRIM32", BBS11) == CurationMatch("Limited", matched=True)
+
+
+def test_a_subtype_of_the_badly_rated_disease_is_no_other_disease() -> None:
+    """1325692, DAW1 S364T."""
+    assert _rated("DAW1", PCD52, PCD) == CurationMatch("Limited", matched=True)
+
+
+def test_gencc_hides_nothing_clingen_supports() -> None:
+    """The record names no disease ClinGen rates: the gene's own value, as ever."""
+    bad = [_cur(CORD3, "Disputed", "cone-rod dystrophy 3")]
+    found = _rated("ABCA4", CORD3, gencc=bad)
+    assert found == CurationMatch("Definitive", matched=False)
+
+
+def test_one_copy_follows_the_lifting_diseases_inheritance() -> None:
+    """RAD50's Nijmegen-like disorder is recessive; the breast cancer ClinGen refutes is
+    not what one copy would mean."""
+    assert _rated("RAD50", NBSLD, BREAST).recessive
+    assert not _rated("RAD50", BREAST).recessive
+    dominant = [_cur(NBSLD, "Strong", "Nijmegen breakage syndrome-like disorder", "AD")]
+    assert not _rated("RAD50", NBSLD, BREAST, gencc=dominant).recessive
+
+
+def test_a_gene_clingen_supports_as_dominant_is_not_placed_as_recessive() -> None:
+    """4081277, COL6A3: it names dystonia 27 (Limited), recessive Ullrich dystrophy, which
+    lifts it, and dominant Bethlem myopathy 1C, which nobody rates by that ID."""
+    rated = [
+        _cur("MONDO:0014627", "Limited", "dystonia 27"),
+        _cur("MONDO:0100225", "Definitive", "collagen 6-related myopathy", "AD"),
+    ]
+    ullrich = _cur("MONDO:0958236", "Definitive", "Ullrich dystrophy 1C")
+    named = _diseases("MONDO:0014627", "MONDO:0958236")
+    known = [*rated, ullrich]
+    found = match_curation("COL6A3", named, {"COL6A3": rated}, "Definitive", known)
+    assert (found.classification, found.recessive) == ("Definitive", False)

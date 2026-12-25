@@ -1113,7 +1113,15 @@ gene's inheritance: a risk when each of them is curated dominant, though the gen
 recessive; carrier status, with a note naming the dominant disease, when it names both kinds
 (GJB2's 35delG and R75W do, so the record cannot tell them apart). A woman's one X-linked copy
 is carrier status with a note that it can affect her too, and a risk in GLA and OTC, where
-ACMG SF reports every heterozygous woman. `actionable` in an ACMG SF gene leaves
+ACMG SF reports every heterozygous woman. A record is graded on ClinGen's curation of a disease
+it names. Where that is Disputed, Refuted or Limited and the record names another disease that
+GenCC rates Definitive, Strong or Moderate for the gene, the better one decides, the reason
+names both ratings, and one copy is placed as recessive when that disease is, unless ClinGen
+supports a dominant disease of the gene.
+ClinGen's word outranks GenCC's on the same disease, a subtype of the badly rated disease (by
+its name) is no other disease, and GenCC's bad ratings hide nothing. Two such genes, PIK3CA and
+AKT1, cause overgrowth conditions that are usually mosaic, arising after conception, so an
+inherited copy may mean something else. `actionable` in an ACMG SF gene leaves
 out truncating RYR1 and APOB variants, whose diseases (recessive muscle disease, low
 cholesterol) are not the ones the list names; for APOB this is our reading of ClinGen's
 dosage curation, as the list itself prints "All P and LP". Drug questions read `--topic drugs`

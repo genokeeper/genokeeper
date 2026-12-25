@@ -14,7 +14,7 @@ from fixtures.promotion_mini import INHERITANCE, haploid, promotion_rows
 
 from genokeeper import pipeline
 from genokeeper.config import load_grading
-from genokeeper.evidence.clingen import gene_level, load_curations
+from genokeeper.evidence.clingen import Curation, gene_level, load_curations
 from genokeeper.evidence.clinvar import BA1_REASON, NOT_MATCHED_REASON
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.genelists import load_gene_lists
@@ -22,7 +22,7 @@ from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim, ClaimSet
 from genokeeper.sources import Collected, Row, RunContext, write_collected
-from genokeeper.sources.panel import ClaimsSource, clinvar_claim
+from genokeeper.sources.panel import ClaimsSource, clinvar_claim, grade_claim
 from genokeeper.sources.promote import promote_compound_hets
 from genokeeper.store.db import Level, RowType, connect, start_run, transaction
 from genokeeper.store.writer import StoreWriter
@@ -245,6 +245,8 @@ def test_third_source_needs_no_run_change(tmp_path: Path) -> None:
 
 # OTC: Definitive for one disease (so Definitive gene-level), Disputed for the claim's own.
 OWN_MONDO = "MONDO:0005001"
+LIFTING = "MONDO:0005002"
+LIFTED = "ClinGen rates the gene Disputed for "
 
 
 @pytest.mark.parametrize(
@@ -256,6 +258,8 @@ OWN_MONDO = "MONDO:0005001"
         ("MedGen:C2", None, "strong", NOT_MATCHED_REASON),
         # Common in gnomAD: BA1 makes it conflicting.
         ("MedGen:C3", 0.2, "conflicting", BA1_REASON),
+        # Another disease it names, by GenCC, outweighs the Disputed one: the reason says so.
+        (f"MONDO:{OWN_MONDO}|MONDO:{LIFTING}", None, "strong", LIFTED),
     ],
 )
 def test_claims_are_graded_on_their_curation_and_frequency(
@@ -300,6 +304,9 @@ def test_claims_are_graded_on_their_curation_and_frequency(
         _ctx(tmp_path, "20261020T000000Z-abcdef"),
         curations=curations,
         gene_level={gene: gene_level(found) for gene, found in curations.items()},
+        diseases={
+            "OTC": [Curation(LIFTING, "Strong", frozenset({"AR"}), "another disease")]
+        },
         faf=FafTable.open(
             write_faf_table(tmp_path / "faf", {} if faf is None else {vid: faf})
         ),
@@ -312,3 +319,38 @@ def test_claims_are_graded_on_their_curation_and_frequency(
     (row,) = source.collect(ctx).rows
     assert row.statement["validity"] == validity
     assert str(row.statement["reason"]).startswith(reason)
+
+
+def test_one_copy_of_a_lifted_claim_follows_the_disease_that_lifted_it(
+    tmp_path: Path,
+) -> None:
+    """ClinVar 567271: ClinGen refutes RAD50's breast cancer, which is dominant; the record
+    also names a Nijmegen-like disorder, recessive. One copy of it is no finding."""
+    breast, nijmegen = "MONDO:0016419", "MONDO:0013118"
+    claim = Claim(
+        variation_id=567271,
+        gene="RAD50",
+        clnsig="Pathogenic",
+        clnrevstat="criteria_provided,_multiple_submitters,_no_conflicts",
+        disease_ids=f"MONDO:{nijmegen}|MONDO:{breast}",
+        condition="Nijmegen_breakage_syndrome-like_disorder|Familial_cancer_of_breast",
+        chrom="chr5",
+        pos=132_600_000,
+        ref="A",
+        alt="G",
+        vid="GRCh38:chr5:132600000:A:G",
+        rsid=None,
+    )
+    refuted = Curation(breast, "Refuted", frozenset({"AD"}), "breast carcinoma")
+    strong = Curation(nijmegen, "Strong", frozenset({"AR"}), "Nijmegen-like disorder")
+    ctx = replace(
+        _ctx(tmp_path, "20261020T000000Z-abcdef"),
+        curations={"RAD50": [refuted]},
+        gene_level={"RAD50": "Refuted"},
+        diseases={"RAD50": [refuted, strong]},
+        inheritance={"RAD50": "AD"},
+    )
+    called = [Called("0/1", "1", RowType.PASS, 50, 30, (15, 15, 0), 0.5, ())]
+    called.append(replace(called[0], gt="1/1", dosage="2"))
+    one, two = (grade_claim(claim, c, ctx, None) for c in called)
+    assert (one.kind, two.kind, two.level) == ("non_finding", "finding", "strong")

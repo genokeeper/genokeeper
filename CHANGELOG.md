@@ -14,8 +14,11 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   - A variant in two overlapping genes could be shown under the wrong one: NTHL1 Q82Ter as TSC2, LPAR6's as RB1, some
     of FBXO11's as MSH6. It is now filed under the gene whose disease its record names; 14 of FBXO11's still are not
     (BR-200, BR-204).
-  - A variant whose record also names a disease ClinGen rates Limited was hidden, though the record names a
-    well-established disease of the same gene too: RAD51C's ovarian cancer, TRIM32's muscular dystrophy.
+  - A variant whose record also names a disease ClinGen rates Limited, Disputed or Refuted for the gene was hidden,
+    though the record names a well-supported disease of the same gene too: RAD51C's ovarian cancer, TRIM32's muscular
+    dystrophy, ABCA4's retinal dystrophies, MSH2's Lynch syndrome. The better supported disease now decides, and the
+    statement names both ratings (BR-214). Known limit: a record that names the badly rated disease beside a general
+    name nobody rates stays hidden, 53 of BRIP1's among them, a gene well supported for ovarian cancer (BR-215).
   - Prothrombin G20210A was "limited" and hidden (BR-201). G6PD V68M, the common African A- variant, and CFTR's 5T were
     "conflicting"; 5T says that one copy alone usually causes no disease, and `genokeeper genotype` no longer calls it
     carrier status.

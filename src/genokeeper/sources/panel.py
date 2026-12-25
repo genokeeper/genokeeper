@@ -167,7 +167,8 @@ def grade_claim(
     gave is named so in the reasons (`ctx.validity_source`); a drug_response claim names
     the ClinPGx annotation at its own allele (`ctx.clinpgx`) or its gene's call
     (`ctx.gene_calls`). One copy is placed by the inheritance of the claim's own diseases
-    (`disease.dominance`, on `ctx.diseases`) before its gene's."""
+    (`disease.dominance`, on `ctx.diseases`; a recessive one that outweighs a bad rating)
+    before its gene's."""
     named = parse_clndisdb(claim.disease_ids)
     curation = match_curation(
         claim.gene,
@@ -183,13 +184,14 @@ def grade_claim(
         gene_validity=curation.classification,
         validity_matched=curation.matched,
         validity_source=ctx.validity_source.get(claim.gene),
+        validity_note=curation.note,
         lists=dict(ctx.lists),
         faf_grpmax=faf_grpmax,
         vid=claim.vid,
         ba1_exceptions=ctx.ba1_exceptions,
         dosage=called.dosage,
         grading=ctx.grading,
-        inheritance=ctx.inheritance.get(claim.gene),
+        inheritance="AR" if curation.recessive else ctx.inheritance.get(claim.gene),
         male=ctx.male,
         haploid=ctx.haploid(claim.chrom, claim.pos),
         clinpgx=ctx.clinpgx,

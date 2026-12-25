@@ -5,16 +5,14 @@ writes a MONDO ID `MONDO:MONDO:0011450`; ClinGen writes it `MONDO:0011450`. Only
 match (track design, A3: 0.3% of the disease entries on P/LP records carry only an OMIM ID).
 """
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from genokeeper.evidence import clingen
-from genokeeper.evidence.clingen import (
-    NEGATIVE_VALIDITY,
-    POSITIVE_VALIDITY,
-    Curation,
-)
+from genokeeper.evidence.clingen import POSITIVE_VALIDITY, Curation
 
+_WORD = re.compile(r"[a-z0-9]+")
 _CLINVAR_MONDO = "MONDO:MONDO:"
 
 
@@ -39,13 +37,26 @@ def _positive(curations: Sequence[Curation], diseases: frozenset[str]) -> bool:
     )
 
 
+def _subtype(name: str, of: str) -> bool:
+    """Whether `name` holds every word of the disease `of` ("Ciliary dyskinesia, primary,
+    52" of "primary ciliary dyskinesia"). By name alone: a subtype under a name of its own
+    is not seen."""
+    words = set(_WORD.findall(of.lower()))
+    return bool(words) and words <= set(_WORD.findall(name.lower()))
+
+
 @dataclass(frozen=True)
 class CurationMatch:
     """The classification that grades a claim, and whether a curation of one of its own
-    diseases gave it (else it is the gene-level value, or None for an uncurated gene)."""
+    diseases gave it (else it is the gene-level value, or None for an uncurated gene).
+    Where that disease outweighs a bad rating of another: the `note` that names both, and
+    whether it is `recessive`, and so every disease ClinGen supports for the gene, so that
+    one copy is not placed by the badly rated one's inheritance."""
 
     classification: str | None
     matched: bool
+    note: str | None = None
+    recessive: bool = False
 
 
 def match_curation(
@@ -55,30 +66,41 @@ def match_curation(
     gene_level: str | None,
     known: Sequence[Curation] = (),
 ) -> CurationMatch:
-    """The curation of `gene` that grades a claim about `diseases` (`parse_clndisdb`).
+    """The curation of `gene` that grades a claim about `diseases` (`parse_clndisdb`): the
+    best supported disease the claim names itself.
 
     Of the gene's curations whose MONDO ID is one of the claim's, the one `clingen.gene_level`
-    picks: positive, then negative, then the rest. Diseases with no curation are ignored
-    while one matches. With no match the gene-level value `gene_level` applies, unmatched;
-    so does a positive one over a match that is neither positive nor negative (Limited),
-    when the claim names another disease with a positive curation among `known`, the gene's
-    diseases by every source (`gencc.gene_diseases`). ClinGen rates TRIM32 Limited for
-    Bardet-Biedl syndrome 11 and Definitive for muscular dystrophy; ClinVar's records name
-    the first and, under a narrower MONDO ID that GenCC alone curates, the second.
+    picks: positive, then negative, then the rest. With no match the gene-level value
+    `gene_level` applies, unmatched. A match that is not positive decides only when the
+    claim names no other disease with a positive curation among `known`, the gene's diseases
+    by every source (`gencc.gene_diseases`): not one ClinGen rates itself, whose word
+    outranks GenCC's, nor a subtype of the badly rated one. So GenCC lifts a claim and never
+    hides one: its bad ratings, read here too, would hide 1,224 of BRCA2's.
     """
     wanted = frozenset().union(*diseases)
-    matched = [c for c in curations.get(gene, []) if c.mondo and c.mondo in wanted]
+    rated = curations.get(gene, [])
+    matched = [c for c in rated if c.mondo and c.mondo in wanted]
     if not matched:
         return CurationMatch(gene_level, matched=False)
     found = clingen.gene_level(matched)
-    others = wanted - {c.mondo for c in matched}
-    if (
-        found.lower() not in POSITIVE_VALIDITY | NEGATIVE_VALIDITY
-        and (gene_level or "").lower() in POSITIVE_VALIDITY
-        and _positive(known, others)
-    ):
-        return CurationMatch(gene_level, matched=False)
-    return CurationMatch(found, matched=True)
+    others = wanted - {c.mondo for c in rated}
+    lifting = [
+        c
+        for c in known
+        if _positive([c], others) and not any(_subtype(c.name, m.name) for m in matched)
+    ]
+    if found.lower() in POSITIVE_VALIDITY or not lifting:
+        return CurationMatch(found, matched=True)
+    bad = next(c for c in matched if c.classification == found)
+    best = max(lifting, key=lambda c: clingen.validity_rank(c.classification))
+    note = (
+        f"ClinGen rates the gene {found} for {bad.name}; graded by another disease the"
+        f" record names, {best.name} ({best.classification}, GenCC)"
+    )
+    # COL6A3's records also name dominant Bethlem myopathy, by an ID nobody rates.
+    supported = [c for c in rated if _positive([c], frozenset({c.mondo}))]
+    recessive = all(c.modes == {"AR"} for c in [*lifting, *supported])
+    return CurationMatch(best.classification, True, note, recessive)
 
 
 def own_gene(

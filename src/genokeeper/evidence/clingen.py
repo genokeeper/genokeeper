@@ -27,6 +27,7 @@ GENE_COLUMN = "GENE SYMBOL"
 CLASSIFICATION_COLUMN = "CLASSIFICATION"
 DISEASE_COLUMN = "DISEASE ID (MONDO)"
 MODE_COLUMN = "MOI"
+NAME_COLUMN = "DISEASE LABEL"
 FILE_NAME = "gene-validity.csv"
 # The one definition of a positive gene-disease validity, lower-cased; Limited is not one.
 POSITIVE_VALIDITY = frozenset({"definitive", "strong", "moderate"})
@@ -70,12 +71,14 @@ class Curation:
     """One gene-disease curation: the disease's MONDO ID (`MONDO:0011450`; empty when the
     export has no MONDO column, which matches no disease) and the classification in
     ClinGen's own words (`Definitive`, `Disputed`, ...), and the inheritance it is curated
-    under (AD, AR, SD, XL; none when the source gives none). Who curated a gene is
+    under (AD, AR, SD, XL; none when the source gives none), and the disease's `name`, which
+    is no part of what makes two curations equal. Who curated a gene is
     `evidence.gencc.merge`'s second result."""
 
     mondo: str
     classification: str
     modes: frozenset[str] = frozenset()
+    name: str = field(default="", compare=False)
 
 
 def validity_rank(classification: str) -> int:
@@ -126,6 +129,7 @@ def load_curations(path: Path) -> dict[str, list[Curation]]:
     gene_at, value_at = header.index(GENE_COLUMN), header.index(CLASSIFICATION_COLUMN)
     mondo_at = header.index(DISEASE_COLUMN) if DISEASE_COLUMN in header else None
     mode_at = header.index(MODE_COLUMN) if MODE_COLUMN in header else None
+    name_at = header.index(NAME_COLUMN) if NAME_COLUMN in header else None
     width = max(gene_at, value_at, *(i for i in (mondo_at, mode_at) if i is not None))
     curations: dict[str, list[Curation]] = {}
     for row in rows:
@@ -138,7 +142,8 @@ def load_curations(path: Path) -> dict[str, list[Curation]]:
         mondo = "" if mondo_at is None else row[mondo_at].strip()
         mode = "" if mode_at is None else row[mode_at].strip()
         modes = frozenset({mode} - {""})
-        curations.setdefault(gene, []).append(Curation(mondo, word, modes))
+        name = "" if name_at is None else row[name_at].strip()
+        curations.setdefault(gene, []).append(Curation(mondo, word, modes, name))
     if not curations:
         raise ValueError(f"{path}: no curation rows under the header")
     return curations
