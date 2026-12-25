@@ -3,7 +3,9 @@ import re
 import shutil
 import stat
 import subprocess
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
 import pytest
@@ -21,6 +23,7 @@ from genokeeper.containers import (
     DockerUnavailable,
     build_command,
     build_inputs_digest,
+    delete_shared,
     docker_memory,
     run_container,
 )
@@ -919,3 +922,108 @@ def test_dependabot_leaves_every_image_list_alone() -> None:
     assert listed == held
     assert 'dependency-name: "*"' in entry
     assert "open-pull-requests-limit: 0" in entry
+
+
+# --- deleting what a container used -----------------------------------------------------------
+
+
+@pytest.fixture
+def held() -> Iterator[Callable[[Path], int]]:
+    """Opens a file as Docker's virtual machine keeps it: its size on the disk, after any
+    deletion, is what `os.fstat` of the returned descriptor says."""
+    opened: list[int] = []
+
+    def hold(path: Path) -> int:
+        opened.append(os.open(path, os.O_RDONLY))
+        return opened[-1]
+
+    yield hold
+    for fd in opened:
+        os.close(fd)
+
+
+def _size(fd: int) -> int:
+    return os.fstat(fd).st_size
+
+
+def _file(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("reads")
+    return path
+
+
+def test_a_deleted_folder_holds_no_space_while_its_files_are_open(
+    tmp_path: Path, held: Callable[[Path], int]
+) -> None:
+    files = [_file(tmp_path / "work" / n) for n in ("a", "sub/b", "sub/deep/c")]
+    fds = [held(f) for f in files]
+    delete_shared(tmp_path / "work")
+    assert [_size(fd) for fd in fds] == [0, 0, 0]
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_what_a_link_in_the_folder_points_to_is_untouched(tmp_path: Path) -> None:
+    """Nextflow links the lab's panel and the user's calls into its tasks' folders."""
+    panel, calls = _file(tmp_path / "lab" / "panel"), _file(tmp_path / "calls")
+    work = tmp_path / "work"
+    (work / "task").mkdir(parents=True)
+    (work / "task" / "calls").symlink_to(calls)
+    (work / "task" / "lab").symlink_to(panel.parent)
+    (work / "gone").symlink_to(tmp_path / "absent")
+    delete_shared(work)
+    assert not work.exists()
+    assert panel.read_text() == calls.read_text() == "reads"
+
+
+def test_a_file_with_a_second_name_keeps_its_content(tmp_path: Path) -> None:
+    other, work = _file(tmp_path / "other"), tmp_path / "work"
+    work.mkdir()
+    (work / "same").hardlink_to(other)
+    delete_shared(work)
+    assert not work.exists() and other.read_text() == "reads"
+
+
+def test_a_file_that_cannot_be_opened_is_deleted_all_the_same(
+    tmp_path: Path, held: Callable[[Path], int], capfd: pytest.CaptureFixture[str]
+) -> None:
+    shut, plain = _file(tmp_path / "work" / "a"), _file(tmp_path / "work" / "b")
+    os.mkfifo(tmp_path / "work" / "pipe")  # opening one to write waits for a reader
+    fds = [held(shut), held(plain)]
+    shut.chmod(0)
+    delete_shared(tmp_path / "work")
+    assert [_size(fd) for fd in fds] == [5, 0]
+    assert list(tmp_path.iterdir()) == []
+    assert capfd.readouterr() == ("", "")
+
+
+def test_a_folder_that_is_a_link_or_gone_is_refused_as_rmtree_does(
+    tmp_path: Path,
+) -> None:
+    inside = _file(tmp_path / "real" / "a")
+    link = tmp_path / "work"
+    link.symlink_to(inside.parent)
+    with pytest.raises(OSError):
+        delete_shared(link)
+    delete_shared(link, ignore_errors=True)
+    assert inside.read_text() == "reads"
+    with pytest.raises(FileNotFoundError):
+        delete_shared(tmp_path / "gone")
+    delete_shared(tmp_path / "gone", ignore_errors=True)
+
+
+def test_a_file_gone_meanwhile_does_not_stop_the_deletion(
+    tmp_path: Path, held: Callable[[Path], int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fds = [held(_file(tmp_path / "work" / n)) for n in ("a", "b")]
+    real, gone = os.open, list[str]()
+
+    def opening(path: Any, flags: int, *args: Any, **kwargs: Any) -> int:
+        if path in ("a", "b") and not gone:
+            gone.append(path)
+            (tmp_path / "work" / path).unlink()
+        return real(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", opening)
+    delete_shared(tmp_path / "work")
+    assert gone and sorted(_size(fd) for fd in fds) == [0, 5]
+    assert list(tmp_path.iterdir()) == []

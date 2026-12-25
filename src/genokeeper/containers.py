@@ -27,10 +27,12 @@ Four controls, each with its anchor:
   arguments follow the image, where Docker reads no option of its own.
 """
 
+import contextlib
 import hashlib
 import os
 import platform as host_platform
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -531,6 +533,31 @@ def check_appends(folder: Path) -> None:
             f" would be wrong without an error: {_ENGINE}, and rerun"
         )
     _appends_checked = True
+
+
+def empty(path: Path | str, folder: int | None = None) -> None:
+    """Empty the file `path` (in the open folder `folder`) that is about to be deleted. On a
+    Mac Docker's virtual machine keeps a shared file open, so a deleted one keeps its space
+    until Docker restarts; an empty one has none (BR-120). Left as it is: a link, whose
+    target is another file, one with a second name, and one that cannot be opened."""
+    with contextlib.suppress(OSError):
+        fd = os.open(path, os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+        try:
+            opened = os.fstat(fd)
+            if stat.S_ISREG(opened.st_mode) and opened.st_nlink == 1:
+                os.ftruncate(fd, 0)
+        finally:
+            os.close(fd)
+
+
+def delete_shared(folder: Path, *, ignore_errors: bool = False) -> None:
+    """`shutil.rmtree` for a folder whose files a container used: each is emptied first
+    (`empty`). No link is followed, so nothing outside `folder` is reached."""
+    with contextlib.suppress(OSError):
+        for _, _, names, opened in os.fwalk(folder):
+            for name in names:
+                empty(name, opened)
+    shutil.rmtree(folder, ignore_errors=ignore_errors)
 
 
 def _mount(host: Path, target: str, *, read_only: bool) -> str:

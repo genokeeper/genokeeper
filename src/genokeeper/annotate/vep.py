@@ -23,7 +23,6 @@ with UCSC's bigBedToBed in its pinned image, offline.
 
 import gzip
 import re
-import shutil
 import sys
 from collections.abc import Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
@@ -32,7 +31,7 @@ from pathlib import Path
 import pysam
 
 from genokeeper.config import load_paths
-from genokeeper.containers import PLATFORMS, run_container
+from genokeeper.containers import PLATFORMS, delete_shared, run_container
 from genokeeper.parallel import map_until_failure
 from genokeeper.tools import run_tool
 from genokeeper.variants.key import make_vid
@@ -564,7 +563,7 @@ def run_spliceai(out_dir: Path, fasta: Path, *, threads: int) -> None:
         line for output in outputs for line in output if not line.startswith("#")
     ]
     (out_dir / SPLICEAI_OUTPUT).write_text("".join(joined))
-    shutil.rmtree(folder)
+    delete_shared(folder)
 
 
 def annotate(
