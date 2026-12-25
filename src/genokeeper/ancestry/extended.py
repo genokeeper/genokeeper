@@ -268,7 +268,6 @@ def measure_gate(ref: Path, work: Path) -> dict[str, Any]:
         closest.project(read_test(ref), ref / closest.PCA_DIR, work / "test").values()
     )
     near = sum(closest.ranked(x, cents)[0][0] == GROUP for x in held)
-    own = cents[GROUP]
     batch = _batch(ref, work, held)
     folds = fold_counts(ref, work)
     own_folds = folds.pop(GROUP)
@@ -277,10 +276,7 @@ def measure_gate(ref: Path, work: Path) -> dict[str, Any]:
         and near / len(held) >= NAMING_SHARE
         and wilson_low(near, len(held)) >= NAMING_WILSON,
         "held_out": [near, len(held)],
-        "outlier_scaled": ancestry_fine.p99(
-            [math.dist(x, own.center) / own.spread for x in held]
-        ),
-        "reference_people": own.n,
+        "reference_people": cents[GROUP].n,
         "others": [
             sum(v[0] for v in folds.values()),
             sum(v[1] for v in folds.values()),

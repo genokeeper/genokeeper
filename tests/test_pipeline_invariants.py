@@ -5312,7 +5312,6 @@ PLACED = {
 FINE_GATE = {
     "named": True,
     "held_out": [200, 200],
-    "outlier_scaled": 3.0,
     "reference_people": 278,
     "others": [0, 4016],
     "sites": 34727,
@@ -5403,7 +5402,7 @@ def test_its_failure_leaves_the_closest_statement_as_it_was(
     assert "closest" in steps and "closest-extended" not in steps
     assert _closest_row(genome, run_id) == _mains_row(table)
 
-    found = {"first": "B", "first_scaled": 1.0}
+    found = {"first": "B"}
     monkeypatch.setattr(pipeline.fine_closest, "nearest_person", lambda *_: dict(found))
     again = _run_genome(genome)
     with connect(genome.store) as con:
@@ -5412,6 +5411,13 @@ def test_its_failure_leaves_the_closest_statement_as_it_was(
     written = Path(steps["closest-extended"]["path"])
     assert json.loads(written.read_text()) == found | {"genotyped": 0.95}
     assert written.name == "closest_extended.json"
+
+    # The step is keyed on the second reference's own files, not on the main one's.
+    (second / pipeline.FINE_REFERENCE_FILES[0]).write_text("rebuilt\n")
+    third = _run_genome(genome)
+    with connect(genome.store) as con:
+        steps = _inputs_json(con, third)["steps"]
+    assert steps["closest"]["reused"] and not steps["closest-extended"]["reused"]
 
 
 def test_a_confirmed_person_gets_the_second_references_sentence_through_the_run(

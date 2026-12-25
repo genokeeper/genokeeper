@@ -129,7 +129,7 @@ def test_nearest_person_reads_one_projection(
     monkeypatch.setattr(closest, "project", one)
     bed, out = tmp_path / "target.bed", tmp_path / "out"
     found = closest.nearest_person(bed, tmp_path, out)
-    assert found == {"first": "near", "first_scaled": 4.0}  # 2.0 away, spread 0.5
+    assert found == {"first": "near"}
     assert calls == [((bed, tmp_path / closest.PCA_DIR, out), {})]  # no site subset
 
 
@@ -559,15 +559,14 @@ G = extended.GROUP
 NAMING = {
     "named": True,
     "held_out": [200, 200],
-    "outlier_scaled": 3.0,
     "reference_people": 278,
     "others": [0, 4016],
     "sites": 34727,
 }
 SAID_1 = S1.format(group=G, **NAMING)
 SAID_2 = S2.format(group=G, n=7, reference_people=278)
-ON_IT = {"first": G, "first_scaled": 1.0, "genotyped": 0.95}
-ELSEWHERE = {"first": "B", "first_scaled": 1.0, "genotyped": 0.95}
+ON_IT = {"first": G, "genotyped": 0.95}
+ELSEWHERE = {"first": "B", "genotyped": 0.95}
 
 
 def _gated(**kw: object) -> AncestryFineTable:
@@ -649,12 +648,14 @@ def test_the_rule_confirmed_when_main_does_not_list_the_group() -> None:
     }
     assert fields["clearly_closest"] is True  # A's, by main's reference
     assert reasons == [*mains_reasons, SAID_1]
-    # Main's reference finds no group close: the second one's answer is still given.
+
+
+def test_the_rule_adds_nothing_where_main_finds_no_group_close() -> None:
     far = _result(distances={"A": 2.0, "B": 2.5, "C": 3.0})
-    fields, reasons, _ = closest_claim(far, _gated(), ON_IT)
-    assert fields is not None and fields["no_close_group"] is True
-    assert fields["closest"] == [] and reasons[-1] == SAID_1
-    assert fields["independent_check"] == {"group": G, "status": "confirmed"}
+    mains = closest_claim(far, _gated())
+    assert mains[0] is not None and mains[0]["no_close_group"] is True
+    assert closest_claim(far, _gated(), ON_IT) == mains
+    assert closest_claim(far, _gated(), ELSEWHERE) == mains
 
 
 def test_the_rule_confirmed_is_never_clearly_closest() -> None:
@@ -666,13 +667,16 @@ def test_the_rule_confirmed_is_never_clearly_closest() -> None:
     assert SAID_1 in reasons and _loo(reasons) == []
 
 
-def test_the_rule_beyond_the_groups_outlier_is_not_confirmed() -> None:
-    at = closest_claim(_result(), _gated(), ON_IT | {"first_scaled": 3.0})
-    assert at[0] is not None and "independent_check" in at[0]
-    beyond = ON_IT | {"first_scaled": 3.01}
-    assert closest_claim(_result(), _gated(), beyond) == closest_claim(
-        _result(), _gated()
-    )
+def test_the_rule_reads_the_nearest_group_and_no_distance() -> None:
+    """Confirmed is the nearest group alone: a distance bound measured on array genotypes
+    did not carry to sequenced ones. A table or a step result written with the old keys is
+    read, and the keys are ignored."""
+    plain = closest_claim(_result(), _gated(), ON_IT)
+    assert plain[0] is not None
+    assert plain[0]["independent_check"] == {"group": G, "status": "confirmed"}
+    old_table = _gated(extended=NAMING | {"outlier_scaled": 0.5})
+    old_step = ON_IT | {"first_scaled": 99.0}
+    assert closest_claim(_result(), old_table, old_step) == plain
 
 
 def test_the_rule_not_confirmed_keeps_the_group_listed_with_its_sentence() -> None:

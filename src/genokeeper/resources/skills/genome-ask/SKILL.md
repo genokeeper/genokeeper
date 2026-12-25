@@ -636,8 +636,8 @@ Each finding has these keys:
     people of one group, was read for this genome and has something to say:
     - `group`: that group's label;
     - `status`: `confirmed` when the group is the genome's nearest group in the second
-      reference (it may then be absent from `closest`, or `no_close_group` may be true:
-      the two references answer different questions, say both), `not_confirmed` when
+      reference (it may then be absent from `closest`: the two references answer
+      different questions, say both), `not_confirmed` when
       `closest` lists the group and the second reference does not have it as the nearest;
     say the reason's sentence about that group with its counts; never call this group
     clearly closest; never a percentage;

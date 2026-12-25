@@ -785,8 +785,8 @@ it was.
 
 **What runs for whom.** `genokeeper calibrate --only ancestry_fine` measures a gate on the second
 reference and keeps it in the same table. A run on a lab that has the second reference projects
-the person on it once (step `closest-extended`) and keeps the nearest group of all and the
-distance to its centre in that group's spreads. The second reference decides only what is said of
+the person on it once (step `closest-extended`) and keeps the nearest group of all. The second
+reference decides only what is said of
 this one group. Every other part of the statement, the listed groups and their distances
 included, comes from the first reference; no distance of the second is shown or compared with one
 of the first.
@@ -806,12 +806,12 @@ The table also counts, over five folds of the second reference, how many held-ou
 every other group have this group as their nearest; the statement cites that count.
 
 **What the statement says.** A person is *confirmed* when the group is their nearest in the
-second reference and their distance to its centre is within what 99% of the held-out people
-show. Then the claim carries `independent_check` with status `confirmed`, and the reason gives
+second reference. Then the claim carries `independent_check` with status `confirmed`, and the reason gives
 the second reference's numbers in place of the leave-one-out sentence: the people of the group in
 it, its sites, how many of the held-out people had the group as their nearest, and how many
 held-out people of other groups did. This is said also where the first reference does not list
-the group, or finds no group close: the two references answer different questions. Where the
+the group: the two references answer different questions. Where the first reference finds no
+group close, the second adds nothing and the statement is the first's alone. Where the
 first reference lists the group and the person is not confirmed, the group stays listed, the
 status is `not_confirmed` and the reason says so in place of the leave-one-out sentence. Not
 confirmed and not listed: nothing changes.
@@ -841,7 +841,27 @@ The build does not repeat a check that can drop nobody from pinned bytes; it ref
 sha256 differs. The check must be run again before a pin changes; its code is on branch
 `feature/fine-ancestry-ashkenazi`, commit 14bd3ad, `ancestry/gse23636.py`, function `prepare`.
 
-**Measured counts: to be filled from the build.**
+**No distance bound.** How far a person may sit from the group's centre and still be confirmed
+is not limited. A bound taken from the held-out array people (the 99th percentile of their
+distance to the centre, 1.73 of the group's spreads) did not hold for sequenced genotypes: of
+three sequenced people of the group (the GIAB trio's benchmark genotypes), two were beyond it
+while all three had the group as their nearest. So the rule reads the nearest group, the
+quantity the counts below measure, and leaves "no group is close" to the first reference.
+
+**Measured** (the build and the table of 2026-12-24, on macOS arm64 and again on Linux x86_64
+with every figure equal). The second reference has 34,727 sites (137,353 shared before pruning)
+and 278 people of the group: the panel's 7 and 271 of the cohort; 200 are held out. Of the 200,
+200 have the group as their nearest of all (lower end of the Wilson interval 0.981). Over five
+folds, 0 of 4,016 held-out people of other groups and 278 of 278 of the group's own have it as
+their nearest. Batch check: the largest difference on a component is 0.815 held-out standard
+deviations and the inflation 1.053; passed.
+
+Sequenced genotypes, by nearest group only: five public GIAB samples placed from their benchmark
+genotypes. HG002, HG003 and HG004 (the Ashkenazi trio, one family) have the group as their
+nearest; HG001 and HG005, of other ancestries, do not. A full run of HG002's own reads (a
+calibration library, through the pipeline) gives the same nearest group as its benchmark
+genotypes, and the statement reads confirmed. Not measured: sequenced people of the group
+outside that one family, and sequenced people of the populations genetically nearest to it.
 
 ### Percentages over merged reference groups: measured, not shown
 

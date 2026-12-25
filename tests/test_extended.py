@@ -3,7 +3,6 @@ the genotypes are made up here; plink2's calls are stand-ins that write the file
 
 import gzip
 import json
-import math
 import statistics
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -360,7 +359,6 @@ def test_the_gate_needs_all_three(
     assert gate("all", 200) == {
         "named": True,
         "held_out": [200, 200],
-        "outlier_scaled": pytest.approx(math.sqrt(closest.N_PC) / 2),
         "reference_people": 11,
         "others": [1, 35],
         "own_folds": [9, 11],
@@ -383,16 +381,9 @@ def test_the_gate_needs_all_three(
     few = gate("few", 18, 20)
     assert few["held_out"] == [18, 20] and few["named"] is False
     assert few["batch"] == edge["batch"]
-
-
-def test_the_outlier_bound_is_the_test_parts_own(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # The group's spread is 2, so these are 1 to 100 spreads from its centre.
-    step = 2.0 / math.sqrt(closest.N_PC)
-    held = [[step * k] * closest.N_PC for k in range(1, 101)]
-    gate = _gate(tmp_path, monkeypatch, held)
-    assert gate["outlier_scaled"] == pytest.approx(99)
+    # 890 of 1000 has a lower end of 0.869 and a share under 0.90: the share is its own bar.
+    many = gate("many", 890, 1000)
+    assert many["held_out"] == [890, 1000] and many["named"] is False
 
 
 def test_fold_counts_use_only_the_other_folds_centres(

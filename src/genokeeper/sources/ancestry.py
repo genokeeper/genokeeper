@@ -87,11 +87,12 @@ def closest_claim(
 
     `extended` is the person on the second reference (`closest.nearest_person` with the
     share of its sites genotyped). It is read only where the table's gate names `GROUP`
-    and `MIN_OVERLAP` of those sites are genotyped; otherwise the claim is the one without
-    it. Read, it decides what is said of `GROUP` and of no other group: the group is
-    confirmed when it is the person's nearest there within the gate's outlier distance,
-    its leave-one-out sentence gives way to `S1` or `S2`, and it is never the subject of
-    "clearly closest", a tier not measured stable for it."""
+    and `MIN_OVERLAP` of those sites are genotyped, and not where no reference group is
+    close; otherwise the claim is the one without it. Read, it decides what is said of
+    `GROUP` and of no other group: the group is confirmed when it is the person's nearest
+    there (no distance bound: one measured on array genotypes did not hold for sequenced
+    ones), its leave-one-out sentence gives way to `S1` or `S2`, and it is never the
+    subject of "clearly closest", a tier not measured stable for it."""
     genotyped = float(result["genotyped"])
     if genotyped < MIN_OVERLAP:
         return (
@@ -104,15 +105,6 @@ def closest_claim(
         )
     groups: Mapping[str, Mapping[str, float]] = result["groups"]
     named_small = table.named_small()
-    gate, second = table.extended or {}, extended or {}
-    usable = (
-        bool(gate.get("named")) and float(second.get("genotyped", 0.0)) >= MIN_OVERLAP
-    )
-    confirmed = (
-        usable
-        and second["first"] == GROUP
-        and float(second["first_scaled"]) <= gate["outlier_scaled"]
-    )
 
     def nameable(g: str) -> bool:
         return groups[g]["n"] >= MIN_GROUP or g in named_small
@@ -123,6 +115,13 @@ def closest_claim(
     first_d, first = ranked[0]
     reasons = [CLOSEST]
     far = first_d / groups[first]["spread"] > table.outlier_scaled
+    gate, second = table.extended or {}, extended or {}
+    usable = (
+        bool(gate.get("named"))
+        and float(second.get("genotyped", 0.0)) >= MIN_OVERLAP
+        and not far
+    )
+    confirmed = usable and second["first"] == GROUP
     unnamed = not nameable(first)
     clear = (
         not far
