@@ -53,6 +53,19 @@ written again by the next `genokeeper explain`, because their claims gained a ke
     conclusion and points to ClinPGx's annotations with their drugs. Where ClinPGx has none, the record stays a limited
     finding, and its reason now says that it gives no genotype and no direction.
   - Two annotations of a tumour's variant, EGFR T790M, are no longer shown.
+- **Most polygenic scores could be left unassessed through our own input.** On two public genomes, HG002 and
+  HG003, 31 of the 45 scores were "unassessed: score overlap …, below 0.75", though the genome had the variants.
+  Three scoring files give a list of possible other alleles in place of one; we wrote every guessed allele beside
+  the real one, and the scoring pipeline drops such a position, for every score that uses it. Now each allele has a
+  row of its own, and a guessed one is written only where no score and no ancestry position names one. On public
+  HG002, [MEASURED: n] of the 45 scores are now below 0.75, not 31 (BR-196).
+  - The percentile and Z of every score can move, also of those shown before, because the ancestry comparison now
+    reads positions that were dropped too; the closest population could change with them. On HG002 the 14 scores
+    shown before moved by at most [MEASURED: percentile points] and [MEASURED: Z].
+  - Where a person has two other alleles than the reference at a position, the scores read a copy of the reference
+    that the person does not have. It is now a no-call, which counts as the reference panel's average (BR-040; still
+    open for the pharmacogenomics, homozygosity, blood group and ancestry steps).
+  - Both score steps are computed again once, on the first run after upgrading: [MEASURED: hours] on HG002 on one Mac.
 - **The osteoporosis score was read backwards.** PGS002768 was shown as "bone mineral density (a
   low percentile means a higher osteoporosis risk)". The PGS Catalog describes it as a score "with
   high PRS indicating low BMD" and evaluates it for osteoporosis: a HIGH percentile is the
