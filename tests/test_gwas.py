@@ -574,6 +574,14 @@ def test_an_odds_ratio_under_one_is_a_lower_odds_allele(tmp_path: Path) -> None:
     assert (claim["risk_allele_copies"], claim["effect_direction"]) == (2, "lower")
 
 
+def test_an_odds_ratio_of_exactly_one_goes_neither_way() -> None:
+    # https://www.ebi.ac.uk/gwas/docs/fileheaders : the column is "OR or BETA"; an odds
+    # ratio of 1 is equal odds with and without the allele.
+    assert direction("OR", 1.0) is None
+    assert (direction("OR", 1.01), direction("OR", 0.99)) == ("higher", "lower")
+    assert (direction("beta", 0.0), direction(None, None)) == (None, None)
+
+
 def test_a_tie_at_the_smallest_p_value_is_not_settled_by_row_order(
     tmp_path: Path,
 ) -> None:

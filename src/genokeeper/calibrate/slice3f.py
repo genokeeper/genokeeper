@@ -85,6 +85,23 @@ FORMAT = 1
 RESOURCES = Path(__file__).resolve().parents[1] / "resources"
 RESOURCE_DIRS = ("hla", "mito", "bloodgroups", "traits")
 IDENTITIES = "slice3f.identities.json"
+# A recorded hash that measures what today's file does: file -> today's sha256 -> the
+# recorded one. No measure reads either file (the list of HLA statements and the traits'
+# wording are the run's), and the edit between the two is wording and one removed HLA
+# statement, so a table of releases 0.3.0 and 0.3.1 stays current for the run. Any other
+# edit gives the file another hash, which is in no entry here, and the table is stale.
+SAME_MEASURE = {
+    "resources/hla/alleles.tsv": {
+        "25c16fa6b4dfe066bff199da416b8b3403c93506c5cd9a122329bc3d6ed49ae6": (
+            "83bb5ef8d63a0c84e5aa398b4fb5cce8be732ebbe5493b47464001997e735f59"
+        )
+    },
+    "resources/traits/traits.tsv": {
+        "07686b1602898c960c77cb5a21165448c81632e9d06f34c7be9c6c37bc5efae9": (
+            "888ef5ee8cdc1de7e8cfe6da7ef8c767bd97d2c32653f3705cab29301c6696d0"
+        )
+    },
+}
 
 DQ_KEY = "DQ"
 CHRM_KEY = "chrM heteroplasmy"
@@ -464,14 +481,18 @@ def open_slice3f(
     truths' digests as recorded: a run reads no calibration CRAM, gVCF or truth, ruling
     R22), or None for both and why: no table (`NOT_CALIBRATED`), an input those versions
     hash missing (`slice 3f not run: ...`, a typing file naming the bootstrap), or the
-    table stale (`tables.open_table`'s reason) or unreadable."""
+    table stale, a hash in `SAME_MEASURE` counting as today's (`tables.open_table`'s reason) or unreadable."""
     path = tables.folder(lab, NAME) / tables.VERSIONS
     if not path.is_file():
         return None, None, tables.NOT_CALIBRATED
     try:
-        versions = slice3f_versions(lab, grading, recorded=json.loads(path.read_text()))
+        recorded = json.loads(path.read_text())
+        versions = slice3f_versions(lab, grading, recorded=recorded)
     except (OSError, RuntimeError, ValueError) as e:  # RuntimeError: RunRefused
         return None, None, f"slice 3f not run: {' '.join(str(e).split())}"
+    for key, same in SAME_MEASURE.items():
+        if recorded.get(key) == same.get(versions.get(key, "")):
+            versions[key] = recorded[key]
     found = open_table(lab, NAME, versions=versions)
     if not isinstance(found, Current):
         return None, None, found.reason

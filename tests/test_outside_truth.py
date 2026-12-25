@@ -115,7 +115,14 @@ def test_one_x_and_no_y_says_depth_cannot_tell_it_from_loss_of_y() -> None:
     above = karyotype(Dosage(0.5, t.y_absent_max + 0.005, 0.0, 2000), t)
     under = karyotype(Dosage(0.5, t.y_absent_max, 0.0, 2000), t)
     assert (above.label, under.label) == ("possible mosaic loss of Y", "45,X")
-    assert "cannot tell this from loss of Y in nearly all" in under.reason
+    # https://pubmed.ncbi.nlm.nih.gov/31748747/ : "we estimate that 20% of the male
+    # population represented in the UK Biobank study (n = 205,011) has detectable LOY":
+    # detectable at any level, so nothing is said of how common a near-complete loss is.
+    assert (
+        "cannot tell this from a man whose blood cells have nearly all" in under.reason
+    )
+    assert "detectable in 20% of UK Biobank men, PMID 31748747" in under.reason
+    assert "common with age" not in under.reason
     assert "karyotype" in under.reason
 
 

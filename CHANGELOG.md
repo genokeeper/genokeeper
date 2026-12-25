@@ -9,7 +9,11 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 Each of these told a person something its own source does not say. By the release tags every
 one of them is in each release from 0.1.0 to 0.3.1. A store built by one of those keeps the
-old text and grades: run `genokeeper run` again to rebuild your results.
+old text and grades: run `genokeeper run` again to rebuild your results. No calibration is
+needed for it: a slice 3f table measured by 0.3.0 or 0.3.1 stays current, since the two
+reworded files (the HLA statements and the traits) are read by no measure. The explanations
+of polygenic scores and research associations are written again by the next
+`genokeeper explain`, because their claims gained a key.
 
 - **The osteoporosis score was read backwards.** PGS002768 was shown as "bone mineral density (a
   low percentile means a higher osteoporosis risk)". The PGS Catalog describes it as a score "with
@@ -30,11 +34,14 @@ old text and grades: run `genokeeper run` again to rebuild your results.
   odds.** Since 2021 the GWAS Catalog keeps an odds ratio under 1 as reported. A finding's claim
   now carries `effect_direction` (`higher`, `lower`, or none), and the skill says "associated
   with lower odds" for such an allele. Still open: a person with no copy of a lower-odds allele
-  reads a non-finding (BR-189).
+  reads a non-finding (BR-189), and a value the catalog gives without "increase" or "decrease"
+  is read as an odds ratio (BR-207).
 - **A repeat finding did not say whose it was.** A woman with one expanded AR copy of two was
   graded as a man is; she is now filed under carrier status (women with one expanded copy are
   typically unaffected). Both FXN alleles expanded, the genotype of Friedreich ataxia, was filed
-  as carrier status; it is now under risks and says so. `genotype` answered that genotype
+  as carrier status; it is now under risks and says so. "A carrier" and "typically unaffected"
+  are said only when the other allele has enough reads and lies wholly under the disease
+  minimum; otherwise the finding says the second allele is not settled. `genotype` answered that genotype
   `possible_carrier`; it and no SMN1 copy now answer `needs_confirmation`.
 - **A repeat size was called "below the disease range" where another source puts it inside.**
   The thresholds are STRchive's; MedlinePlus says people with 29 to about 39 JPH3 repeats may
@@ -52,10 +59,10 @@ old text and grades: run `genokeeper run` again to rebuild your results.
 - Smaller wordings: two strong MC1R variants read "red hair likely" (in the cited study most
   people with two variants are blond or light brown); a CYP1A2 A/C genotype read "intermediate"
   (in the cited study it is close to C/C); one X and no Y did not say
-  that depth cannot tell it from loss of Y in nearly all blood cells of a man.
+  that depth cannot tell it from a man whose blood cells have nearly all lost the Y.
 - A research association tied at the smallest p-value was kept by its place in the download, so
-  a refresh could change its study and effect size with no new evidence; the study accession
-  now decides.
+  a refresh could change its study and effect size with no new evidence; between two studies
+  the accession now decides. Two such rows of one study are still kept by their place (BR-208).
 
 ### Changes
 

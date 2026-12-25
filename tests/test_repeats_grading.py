@@ -1096,6 +1096,47 @@ def test_two_expanded_fxn_alleles_are_the_condition_not_carrier_status(
     assert "one allele is expanded: a carrier" in carrier["reason"]
 
 
+def test_an_unsettled_second_allele_is_never_reassured_away(tmp_path: Path) -> None:
+    """Both copies expanded is the recessive condition itself, and a woman with both AR
+    copies expanded can have features (the two MedlinePlus pages above). So "a carrier"
+    and "typically unaffected" are said only when the other allele has enough reads and
+    its whole interval lies under the disease minimum; otherwise the reason says the
+    second allele is not settled, under risks when its own estimate is in the disease
+    range (FXN's minimum here is 56, AR's 38)."""
+    big = _allele(250, (230, 270))
+    fxn = {
+        "few reads": (_allele(220, (200, 240), spanning=3), "risks"),
+        "interval crossing the minimum": (_allele(60, (50, 70)), "risks"),
+        "estimate under, interval over": (_allele(50, (40, 60)), "carrier"),
+        "not reported": (None, "carrier"),
+    }
+    for case, (second, topic) in fxn.items():
+        call = _call(FXN, *([second] if second else []), big)
+        found = _statement(_collect(tmp_path, _source(call)), "FXN")
+        assert (found["kind"], found["topic"]) == (str(Kind.FINDING), topic), case
+        assert "the second allele is not settled" in found["reason"], case
+        assert "a carrier of a recessive condition" not in found["reason"], case
+    ar = {
+        "few reads": (_allele(44, (43, 46), spanning=3), "risks"),
+        "interval crossing the minimum": (_allele(38, (36, 40)), "risks"),
+        "estimate under, interval over": (_allele(36, (34, 39)), "carrier"),
+    }
+    for case, (second, topic) in ar.items():
+        call = _call(AR, second, _allele(45, (44, 47)))
+        found = _statement(
+            _collect(tmp_path, _source(call, male=False, x_dosage=TWO_X)), "AR"
+        )
+        assert (found["kind"], found["topic"]) == (str(Kind.FINDING), topic), case
+        assert "the second allele is not settled" in found["reason"], case
+        assert "unaffected" not in found["reason"], case
+    # A male call that reports two X alleles is never a carrier's.
+    two = _call(AR, _allele(22), _allele(45, (44, 47)))
+    man = _statement(_collect(tmp_path, _source(two, x_dosage=None)), "AR")
+    assert man["topic"] == "risks" and "unaffected" not in man["reason"]
+    graded = _graded(AR, two, male=True, x_dosage=None)
+    assert graded.topic is None and "unaffected" not in (graded.reason or "")
+
+
 def test_a_size_two_sources_disagree_on_is_not_worded_as_below_the_disease_range(
     tmp_path: Path,
 ) -> None:
@@ -1107,7 +1148,7 @@ def test_a_size_two_sources_disagree_on_is_not_worded_as_below_the_disease_range
     jph3 = _one(tmp_path, _call(JPH3, _allele(14), _allele(33)))
     assert jph3["kind"] == str(Kind.UNASSESSED)
     assert "below the disease range" not in jph3["reason"]
-    assert "sources differ on whether such a size causes disease" in jph3["reason"]
+    assert "other sources place the start of disease lower" in jph3["reason"]
     atxn3 = _statement(
         _collect(tmp_path, _source(_call(ATXN3, _allele(23), _allele(55)))), "ATXN3"
     )

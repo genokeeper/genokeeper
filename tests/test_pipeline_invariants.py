@@ -5137,7 +5137,7 @@ def test_uncalibrated_slice3f_unassessed(genome: Genome) -> None:
         inputs = _inputs_json(con, run_id)
 
     gated = {sid: r for sid, r in rows.items() if sid.startswith(GATED)}
-    assert len(gated) == 15 + 3 + 1 + 1 + 45 + 3 + 2
+    assert len(gated) == 14 + 3 + 1 + 1 + 45 + 3 + 2
     assert rows["ancestry:similarity"]["reason"] != NOT_CALIBRATED
     for sid, row in gated.items():
         assert (sid, row["kind"]) == (sid, "unassessed")

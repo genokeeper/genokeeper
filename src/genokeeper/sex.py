@@ -38,8 +38,9 @@ type Sex = Literal["male", "female"]
 SCREENING = "screening result, needs a karyotype"
 # `y_absent_max` is a cut-off on a continuum: just above it the same depth reads "loss of Y".
 NO_Y_NOTE = (
-    "depth cannot tell this from loss of Y in nearly all blood cells of a man, which is"
-    " common with age"
+    "depth cannot tell this from a man whose blood cells have nearly all lost the Y;"
+    " loss of Y in part of the blood cells is common (detectable in 20% of UK Biobank"
+    " men, PMID 31748747)"
 )
 
 

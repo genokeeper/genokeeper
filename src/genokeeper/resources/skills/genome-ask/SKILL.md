@@ -459,7 +459,9 @@ Each finding has these keys:
   - `effect_direction`: which way that allele goes with the trait: `higher` (an odds
     ratio above 1, or a beta that is an increase), `lower` (an odds ratio under 1, which
     the catalog has kept as reported since 2021, or a decrease), or null where the catalog
-    gives no effect. An allele with `lower` is not a risk allele: it goes with lower odds
+    gives no effect or an odds ratio of exactly 1. Absent in a run before this key: read
+    the direction from `effect.relative` then (an odds ratio above or under 1, a beta's
+    increase or decrease). An allele with `lower` is not a risk allele: it goes with lower odds
     of the condition, or a lower value of the measurement;
   - `p_value`: the association's p-value as the GWAS Catalog writes it, e.g. `2E-12`;
   - `pubmed_id`: the study's PubMed id (`https://pubmed.ncbi.nlm.nih.gov/<id>`);
@@ -773,7 +775,8 @@ Each finding has these keys:
   result that needs confirmation; see its reason); for any other deletion, depth event or insertion,
   `needs_confirmation`; for a PanelApp panel statement (source `panelapp`) `needs_confirmation`
   too, whatever its dosage, and so for a carrier gene's stage-3 finding under `risks`, the
-  condition's own genotype (no SMN1 copy, both FXN alleles expanded); for a gene-level finding under traits, drugs or wellness (a 3d copy
+  condition's own genotype (no SMN1 copy, both FXN alleles expanded) or a repeat whose
+  second allele is not settled; for a gene-level finding under traits, drugs or wellness (a 3d copy
   number, Lp(a)), `information`; none is ever `carrier`. It is about this allele only, never the
   gene.
 - `classification` — in `sites` only: the claim's classification, e.g. ClinVar's CLNSIG.
@@ -1089,9 +1092,11 @@ reason; say so when the user asks why a trait's associations are not there.
   that allele is the ALT or the reference: for `higher`, "you carry 2 copies of allele C,
   which the study associates with higher odds of …"; for `lower`, "… with LOWER odds of
   …" (or a lower value of a measurement), never "risk allele"; for null, name the allele
-  and say the catalog gives no effect size. Whether a higher value of a measurement is
+  and say what `effect.relative` holds: no effect size, or an odds ratio of 1, no
+  difference either way. Whether a higher value of a measurement is
   good or bad is not in the store: do not call it a risk. A user with no copy of a `lower`
-  allele carries the other allele on both copies, the one with relatively higher odds:
+  allele carries only the other allele (on both copies, or on a man's one X), the one
+  with relatively higher odds:
   say that, never "you do not carry the risk variant". `genotype --marker` answers such a
   site by that allele's copies too (`carrier`, `not_a_carrier`, …): read those words as
   "carries the study's allele", in the direction above.
@@ -1237,7 +1242,11 @@ sample only). Ask for them with `--gene SMN1`, `--gene <gene>` or `--topic ances
   `reason` and `topic` say how many copies are expanded where that changes the meaning: on
   the X (AR), a woman's one expanded copy of two is under `carrier` (typically unaffected);
   at a recessive locus (FXN), one expanded allele is `carrier` and both are under `risks`,
-  the condition's own genotype, which `genotype` answers `needs_confirmation`. When the library looks PCR-amplified (a warning), a miss is possible.
+  the condition's own genotype, which `genotype` answers `needs_confirmation`. "One" is
+  said only when the other allele is settled (enough reads, its whole interval under the
+  disease minimum); otherwise the `reason` says the second allele is not settled: say that
+  it may be one expanded copy or the condition's own genotype, never "a carrier" or
+  "typically unaffected"; `genotype` answers `needs_confirmation` there too. When the library looks PCR-amplified (a warning), a miss is possible.
 - To answer "how many SMN1 copies do I have" or "is my HTT normal", run `genotype --gene
   SMN1` (or `HTT`, …): the gene's stage-3 statement leads `sites`, whatever its kind. Read
   its `kind` and `answer` (`possible_carrier` for a finding, SMN1's one copy or an expanded
@@ -1465,8 +1474,8 @@ actionable and none of the new ones is a watch item (TCF4's intermediate and PAB
   potential carrier or biallelic call, and PABPN1 11/11 (recessive OPMD). FMR1, AFF2 and
   FGF14 are never a finding: an abnormal there is unassessed. A size above the normal range
   and under the disease minimum used here is unassessed with that reason, not a finding
-  and not reassurance: sources differ on whether such a size causes disease (JPH3's 29 to
-  39, for one), so never say it is below the disease range.
+  and not reassurance: other sources place the start of disease lower at some loci (JPH3's
+  29 to 39, for one), so never say it is below the disease range.
 - **FMR1 and AFF2** (X-linked) follow the run's X dosage, not the sex flag alone: a normal
   needs one allele at one X copy, or two distinct spanned alleles at two X copies with no Y.
   Any other pairing (XXY, a ratio between copies) is unassessed, "needs a targeted PCR

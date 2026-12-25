@@ -767,6 +767,46 @@ def test_gene_summary_says_not_reliably_assessed(
     assert "not reliably assessed: 82% callable; PMS2:" in capsys.readouterr().out
 
 
+def _fxn_store(tmp_path: Path, *alleles: Allele) -> duckdb.DuckDBPyConnection:
+    """A store holding the FXN statement a real `RepeatSource` writes for `alleles`."""
+    loci = load_grading().repeats.loci
+    fxn = RepeatCall(loci["FXN"].variant_id, alleles, 30.0, False, 150, 0)
+    repeats = RepeatSource(
+        calls={fxn.variant_id: fxn},
+        not_run=None,
+        loci={"FXN": loci["FXN"]},
+        withheld={},
+        caps={},
+        images={},
+        pcr_like=False,
+        insert=400.0,
+        male=True,
+        min_allele_reads=5,
+    )
+    con = connect(tmp_path / "genomelab.duckdb")
+    run_id = start_run(con, {}, {})
+    ctx = replace(run_context(tmp_path), run_id=run_id)
+    with transaction(con):
+        write_collected(
+            StoreWriter(con, tmp_path / "work"), con, run_id, [repeats.collect(ctx)]
+        )
+    return con
+
+
+def test_an_unsettled_second_fxn_allele_is_no_carrier_answer(tmp_path: Path) -> None:
+    """One FXN allele expanded and the other in the disease range on three reads may be
+    Friedreich ataxia's own genotype (both copies:
+    https://medlineplus.gov/genetics/condition/friedreich-ataxia/), so `genotype` answers
+    `needs_confirmation`; with the other allele settled as normal it is a possible carrier."""
+    big = Allele(250, (230, 270), 0, 20, 20)
+    unsettled = _fxn_store(tmp_path / "a", Allele(220, (200, 240), 0, 3, 0), big)
+    site = genotype(unsettled, None, gene="FXN").to_json()["sites"][0]
+    assert site["answer"] == Answer.NEEDS_CONFIRMATION
+    settled = _fxn_store(tmp_path / "b", Allele(9, (9, 9), 20, 0, 0), big)
+    site = genotype(settled, None, gene="FXN").to_json()["sites"][0]
+    assert site["answer"] == Answer.POSSIBLE_CARRIER
+
+
 def test_a_conditions_own_genotype_is_shown_by_default_and_is_no_carrier_answer(
     tmp_path: Path,
 ) -> None:

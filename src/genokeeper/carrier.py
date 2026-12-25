@@ -74,7 +74,12 @@ from genokeeper.sources.deletions import DELETIONS_TOOL
 from genokeeper.sources.panelapp import PANELAPP_TOOL
 from genokeeper.sources.paralogs import LPA_TOOL, PARALOGS_TOOL
 from genokeeper.sources.predicted import PREDICTED_TOOL
-from genokeeper.sources.repeats import BOTH_RECESSIVE, CFTR_CALL, REPEATS_TOOL
+from genokeeper.sources.repeats import (
+    BOTH_RECESSIVE,
+    CFTR_CALL,
+    REPEATS_TOOL,
+    SECOND_UNSETTLED,
+)
 from genokeeper.sources.smn import SMN_TOOL
 from genokeeper.store.db import Kind, Level, Topic, Validity
 
@@ -354,21 +359,22 @@ def _gene_level_answer(finding: dict[str, Any], kind: Kind) -> Answer:
     excluded), is only probably not. Any other slice-3e "possible" finding and an
     exclusion-flagged normal (its claim names the test that would confirm it) are screening
     results: unknown, as CFTR's poly-T/TG is."""
+    reason = finding["validity"]["reason"] or ""
+    # A carrier gene's finding filed under risks is the condition's own genotype (no SMN1
+    # copy, both alleles of a recessive repeat expanded), and a repeat whose second allele
+    # is not settled may be: never a word about carrying.
+    own = finding["topic"] == Topic.RISKS and (
+        _source(finding) == SMN_TOOL or BOTH_RECESSIVE in reason
+    )
+    if kind is Kind.FINDING and (own or SECOND_UNSETTLED in reason):
+        return Answer.NEEDS_CONFIRMATION
     if possible_carrier(finding):
         return Answer.POSSIBLE_CARRIER
-    # A carrier gene's finding filed under risks is the condition's own genotype (no SMN1
-    # copy, both alleles of a recessive repeat expanded): never a word about carrying.
-    own = _source(finding) == SMN_TOOL or BOTH_RECESSIVE in (
-        finding["validity"]["reason"] or ""
-    )
-    if kind is Kind.FINDING and finding["topic"] == Topic.RISKS and own:
-        return Answer.NEEDS_CONFIRMATION
     if kind is Kind.FINDING and finding["topic"] in INFORMATION_TOPICS:
         return Answer.INFORMATION
-    screening = (
-        kind is Kind.FINDING
-        and (finding["validity"]["reason"] or "").startswith("possible")
-    ) or (kind is Kind.NON_FINDING and (finding["claim"] or {}).get("confirm"))
+    screening = (kind is Kind.FINDING and reason.startswith("possible")) or (
+        kind is Kind.NON_FINDING and (finding["claim"] or {}).get("confirm")
+    )
     if screening:
         return Answer.UNKNOWN
     if kind is Kind.NON_FINDING:
