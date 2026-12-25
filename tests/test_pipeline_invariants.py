@@ -3794,11 +3794,11 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     # on too few spanning reads; PPP2R2B, JPH3, ZFHX3 and THAP11 with two alleles of one
     # length); the 22 not-covered loci: 6 + 1 + 1 + 7 + 22; each condition no polygenic
     # score covers; slice 3d's genes not covered (`sources.paralogs.NOT_COVERED`); and
-    # slice 3f's 79 without a slice 3f table: 15 HLA (its three disease associations are
+    # slice 3f's 78 without a slice 3f table: 14 HLA (its three disease associations are
     # a research layer), HHV-6, ROH, 48 blood groups, the three gated ancestry statements
     # and the eleven traits (no site of theirs on the mini contigs).
     uncovered = len(load_not_covered()) + len(PARALOG_NOT_COVERED)
-    assert result["unassessed"]["total"] == 37 + 79 + uncovered
+    assert result["unassessed"]["total"] == 37 + 78 + uncovered
     # No source gives an absolute effect.
     effect_keys = {p for p in CONTRACT if p.startswith("effect.absolute.")}
     finding_only = {"finding"}  # `show`'s wrapper key, not part of `query`
