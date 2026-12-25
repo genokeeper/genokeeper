@@ -97,6 +97,10 @@
     "en": "no reference group is close",
     "ru": "ни одна референсная группа не близка"
   },
+  "closest_confirmed": {
+    "en": "; a second reference has {group} as the nearest group",
+    "ru": "; во втором референсе ближайшая группа — {group}"
+  },
   "neanderthal": {"en": "Neanderthal DNA share {share}%", "ru": "доля неандертальской ДНК {share}%"},
   "no_neanderthal": {
     "en": "Neanderthal DNA share not determined",

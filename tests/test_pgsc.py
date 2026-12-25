@@ -4,6 +4,7 @@ target VCF, the config, the run and its containment check, and its results."""
 import gzip
 import io
 import json
+import os
 import shutil
 import tarfile
 from collections.abc import Sequence
@@ -93,6 +94,7 @@ def test_ancestry_positions_filtered_from_the_panels_grch38_members(
         },
     )
     seen: dict[str, Any] = {}
+    fds: list[int] = []
 
     def fake(
         name: str,
@@ -103,6 +105,7 @@ def test_ancestry_positions_filtered_from_the_panels_grch38_members(
         label: str | None = None,
     ) -> None:
         (work, _, read_only), (out, _, _) = mounts
+        fds.extend(os.open(p, os.O_RDONLY) for p in sorted(work.iterdir()))
         seen.update(
             name=name,
             args=list(args),
@@ -143,6 +146,11 @@ def test_ancestry_positions_filtered_from_the_panels_grch38_members(
     assert sorted(p.name for p in out.parent.iterdir()) == sorted(
         [out.name, pgsc.PANEL_PVAR_NAME]
     )
+    # Held open, as Docker's virtual machine does: the panel's space is given back, and the
+    # variant file that is kept is whole. In name order: king, pgen, psam, pvar.
+    assert [os.fstat(fd).st_size for fd in fds] == [0, 0, 0, len(b"pvar")]
+    for fd in fds:
+        os.close(fd)
 
 
 # --- the target VCF --------------------------------------------------------------------------

@@ -6,13 +6,17 @@ table is built by `genokeeper calibrate --only ancestry_fine`."""
 import gzip
 import json
 import math
+import shutil
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from genokeeper.ancestry import closest
+from genokeeper.ancestry import build_fine, closest, extended
 from genokeeper.ancestry.closest import MIN_GROUP, MIN_OVERLAP, Centroid
+from genokeeper.calibrate import ancestry_fine, tables
 from genokeeper.calibrate.ancestry_fine import (
     SMALL_GROUPS,
     AncestryFineTable,
@@ -24,6 +28,8 @@ from genokeeper.calibrate.ancestry_fine import (
 )
 from genokeeper.sources.ancestry import (
     ANCESTRY_NOTE,
+    S1,
+    S2,
     TOO_FEW,
     AncestrySource,
     closest_claim,
@@ -103,6 +109,30 @@ def test_project_runs_one_score_call_with_the_pcas_files(
     assert "--read-freq" in args and "/pca/pca.acount" in args
     assert "/pca/pca.eigenvec.allele" in args
     assert args[args.index("--score-col-nums") + 1] == f"7-{6 + closest.N_PC}"
+
+
+def test_nearest_person_reads_one_projection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / closest.CENTROIDS).write_text(
+        json.dumps(
+            {
+                "near": {"n": 30, "center": [1.0, 0.0], "spread": 0.5},
+                "far": {"n": 30, "center": [9.0, 0.0], "spread": 0.1},
+            }
+        )
+    )
+    calls: list[tuple[tuple[object, ...], dict[str, object]]] = []
+
+    def one(*args: object, **kwargs: object) -> dict[str, list[float]]:
+        calls.append((args, kwargs))
+        return {"me": [1.0, 2.0]}
+
+    monkeypatch.setattr(closest, "project", one)
+    bed, out = tmp_path / "target.bed", tmp_path / "out"
+    found = closest.nearest_person(bed, tmp_path, out)
+    assert found == {"first": "near"}
+    assert calls == [((bed, tmp_path / closest.PCA_DIR, out), {})]  # no site subset
 
 
 # --- the table ------------------------------------------------------------------------------
@@ -213,6 +243,61 @@ def test_table_round_trips_through_json() -> None:
     bad = json.loads(table.to_json()) | {"format": 99}
     with pytest.raises(ValueError, match="format"):
         AncestryFineTable.from_json(json.dumps(bad))
+
+
+# --- the table and the second reference ------------------------------------------------------
+
+MAINS_CONSTANTS = (
+    "[20, 20, 5, 10, 0.5, 1000000, 1, 5, 20261223, [2.0, 3.0, 4.0, 6.0, 8.0], 0.05,"
+    ' 0.04, 30, 10, ["Jew_Ashkenazi.HO"], 1]'
+)
+
+
+def _lab(tmp_path: Path, *, second: str | None) -> Path:
+    """A lab with main's reference's manifest and, with `second`, the second one's."""
+    main, other = build_fine.reference_dir(tmp_path), extended.reference_dir(tmp_path)
+    main.mkdir(parents=True, exist_ok=True)
+    (main / "manifest.json").write_text("{}")
+    shutil.rmtree(other, ignore_errors=True)
+    if second is not None:
+        other.mkdir()
+        (other / "manifest.json").write_text(second)
+    return tmp_path
+
+
+def test_the_second_reference_never_makes_the_table_stale(tmp_path: Path) -> None:
+    """The table is measured under what the release before the second reference measured it
+    under, so a table of that release opens as current, and building, rebuilding or losing
+    the second reference leaves it current."""
+    lab = _lab(tmp_path, second=None)
+    measured = ancestry_fine.versions(lab)
+    assert set(measured) == {"panel", "plink2", "design", "constants"}
+    assert measured["design"] == "2" and measured["constants"] == MAINS_CONSTANTS
+    tables.write_table(lab, ancestry_fine.NAME, lambda _staging: None, measured)
+    for second in ('{"sites": 1}', '{"sites": 2}', "not json", None):
+        _lab(tmp_path, second=second)
+        assert ancestry_fine.versions(lab) == measured
+        assert isinstance(tables.open_table(lab, ancestry_fine.NAME), tables.Current)
+
+
+def test_the_gate_is_read_only_as_measured_under_this_codes_numbers(
+    tmp_path: Path,
+) -> None:
+    gate = {"named": True, "held_out": [200, 200]}
+    under = extended.gate_versions()
+    assert under[:6] == [0.9, 0.85, 1.96, 10, 1.2, 1.3]  # every number of the gate
+    assert extended.read_gate(_lab(tmp_path, second=None)) is None
+
+    def read(**manifest: object) -> object:
+        return extended.read_gate(_lab(tmp_path, second=json.dumps(manifest)))
+
+    assert read(gate=gate, gate_under=under) == gate
+    assert read(gate=gate) is None  # a reference built before the gate was kept in it
+    for k in range(len(under)):
+        other = [*under[:k], "other", *under[k + 1 :]]
+        assert read(gate=gate, gate_under=other) is None
+    assert extended.read_gate(_lab(tmp_path, second="not json")) is None
+    assert extended.read_gate(_lab(tmp_path, second="[]")) is None
 
 
 # --- the statement --------------------------------------------------------------------------
@@ -429,6 +514,176 @@ def test_the_too_few_samples_note_is_not_added_to_a_clear_claim() -> None:
     fields, reasons, _ = closest_claim(result, _table())
     assert fields is not None and fields["clearly_closest"] is True
     assert TOO_FEW not in reasons
+
+
+# --- the second reference's rule -------------------------------------------------------------
+
+G = extended.GROUP
+NAMING = {
+    "named": True,
+    "held_out": [200, 200],
+    "reference_people": 278,
+    "others": [0, 4016],
+    "sites": 34727,
+}
+SAID_1 = S1.format(group=G, **NAMING)
+SAID_2 = S2.format(group=G, n=7, reference_people=278)
+ON_IT = {"first": G, "genotyped": 0.95}
+ELSEWHERE = {"first": "B", "genotyped": 0.95}
+
+
+def _gated(**kw: object) -> AncestryFineTable:
+    """A table whose leave-one-out check names the group."""
+    small = {G: {"n": 7, "right": 7, "tested": 7, "named": True}}
+    return _table(**{"small": small, **kw})
+
+
+def _claim(
+    result: Mapping[str, Any],
+    second: Mapping[str, Any] | None = None,
+    gate: Mapping[str, Any] | None = NAMING,
+) -> tuple[dict[str, object] | None, list[str], str | None]:
+    return closest_claim(result, _gated(), second, gate)
+
+
+def _with_group(first: float = 0.05, **kw: object) -> dict[str, object]:
+    """Main's result with the group at distance `first`, A and B behind it."""
+    return _result(
+        distances={G: first, "A": 0.5, "B": 0.9},
+        groups={
+            G: {"n": 7, "spread": 0.2},
+            "A": {"n": 30, "spread": 0.2},
+            "B": {"n": 40, "spread": 0.2},
+        },
+        **kw,
+    )
+
+
+def _loo(reasons: list[str]) -> list[str]:
+    return [r for r in reasons if "supported by" in r]
+
+
+def test_the_rule_returns_mains_claim_without_a_gate() -> None:
+    mains = _claim(_with_group())
+    assert mains[0] is not None and mains[0]["clearly_closest"] is True
+    assert _claim(_with_group(), ON_IT, None) == mains
+
+
+def test_the_rule_returns_mains_claim_with_a_failed_gate() -> None:
+    failed = NAMING | {"named": False}
+    assert _claim(_with_group(), ON_IT, failed) == _claim(_with_group())
+
+
+def test_the_rule_returns_mains_claim_without_a_step_result() -> None:
+    fields, reasons, why = _claim(_with_group())
+    assert _claim(_with_group(), None) == (fields, reasons, why)
+    assert fields is not None and "independent_check" not in fields
+    assert fields["clearly_closest"] is True and len(_loo(reasons)) == 1
+
+
+def test_the_rule_returns_mains_claim_under_the_overlap() -> None:
+    low = ON_IT | {"genotyped": MIN_OVERLAP - 0.01}
+    assert _claim(_with_group(), low) == _claim(_with_group())
+    at = _claim(_with_group(), ON_IT | {"genotyped": MIN_OVERLAP})
+    assert at[0] is not None and "independent_check" in at[0]
+
+
+def test_the_rule_confirmed_replaces_the_leave_one_out_sentence() -> None:
+    mains_fields, mains_reasons, _ = _claim(_with_group(0.45))
+    fields, reasons, why = _claim(_with_group(0.45), ON_IT)
+    assert why is None and fields is not None and mains_fields is not None
+    assert fields == mains_fields | {
+        "independent_check": {"group": G, "status": "confirmed"}
+    }
+    (loo,) = _loo(mains_reasons)
+    assert reasons == [SAID_1 if r == loo else r for r in mains_reasons]
+    assert SAID_1 == (
+        f"{G} is your nearest group in a second reference with 278 people of that group,"
+        " most of them genotyped on an array (34727 sites); of 200 further such people"
+        " held out, 200 had it as their nearest group, and 0 of 4016 held-out people of"
+        " other groups did. The added people were genotyped on an array, not sequenced."
+    )
+
+
+def test_the_rule_confirmed_when_main_does_not_list_the_group() -> None:
+    mains_fields, mains_reasons, _ = _claim(_result())
+    fields, reasons, _ = _claim(_result(), ON_IT)
+    assert fields is not None and mains_fields is not None
+    assert fields == mains_fields | {
+        "independent_check": {"group": G, "status": "confirmed"}
+    }
+    assert fields["clearly_closest"] is True  # A's, by main's reference
+    assert reasons == [*mains_reasons, SAID_1]
+
+
+def test_the_rule_adds_nothing_where_main_finds_no_group_close() -> None:
+    far = _result(distances={"A": 2.0, "B": 2.5, "C": 3.0})
+    mains = _claim(far)
+    assert mains[0] is not None and mains[0]["no_close_group"] is True
+    assert _claim(far, ON_IT) == mains
+    assert _claim(far, ELSEWHERE) == mains
+
+
+def test_the_rule_confirmed_is_never_clearly_closest() -> None:
+    fields, reasons, _ = _claim(_with_group(), ON_IT)
+    assert fields is not None and fields["clearly_closest"] is False
+    assert [g["group"] for g in fields["closest"]] == [G, "A", "B"]  # type: ignore[index]
+    assert not any(r.startswith("clearly closest") for r in reasons)
+    assert "not clearly closest: the nearest groups are listed, not ranked" in reasons
+    assert SAID_1 in reasons and _loo(reasons) == []
+
+
+def test_the_rule_reads_the_nearest_group_and_no_distance() -> None:
+    """Confirmed is the nearest group alone: a distance bound measured on array genotypes
+    did not carry to sequenced ones. A step result written with the old key is read, and
+    the key is ignored."""
+    plain = _claim(_result(), ON_IT)
+    assert plain[0] is not None
+    assert plain[0]["independent_check"] == {"group": G, "status": "confirmed"}
+    old_step = ON_IT | {"first_scaled": 99.0}
+    assert _claim(_result(), old_step) == plain
+
+
+def test_the_rule_never_says_not_nearest_of_a_person_nearest_to_the_group() -> None:
+    """Whatever main's reference gives, a step result whose nearest group is the group never
+    prints the not-nearest sentence or the not-confirmed status."""
+    mains = [
+        _result(),
+        _with_group(),
+        _with_group(0.45),
+        _result(distances={"A": 2.0, "B": 2.5, "C": 3.0}),
+    ]
+    for main in mains:
+        fields, reasons, _ = _claim(main, ON_IT)
+        assert fields is not None and SAID_2 not in reasons
+        check = fields.get("independent_check", {"status": "confirmed"})
+        assert check["status"] == "confirmed"  # type: ignore[index]
+
+
+def test_the_rule_not_confirmed_keeps_the_group_listed_with_its_sentence() -> None:
+    mains_fields, mains_reasons, _ = _claim(_with_group(0.45))
+    fields, reasons, _ = _claim(_with_group(0.45), ELSEWHERE)
+    assert fields is not None and mains_fields is not None
+    assert fields == mains_fields | {
+        "independent_check": {"group": G, "status": "not_confirmed"}
+    }
+    (loo,) = _loo(mains_reasons)
+    assert reasons == [SAID_2 if r == loo else r for r in mains_reasons]
+    assert SAID_2 == (
+        f"{G} is among the nearest groups by the panel's own 7 individuals, but in a"
+        " second reference with 278 people of that group it is not your nearest group:"
+        " not confirmed."
+    )
+    # Nearest in main's reference and not confirmed: listed, never clearly closest.
+    fields, reasons, _ = _claim(_with_group(), ELSEWHERE)
+    assert fields is not None and fields["clearly_closest"] is False
+    assert SAID_2 in reasons and not any(
+        r.startswith("clearly closest") for r in reasons
+    )
+
+
+def test_the_rule_not_confirmed_and_not_listed_changes_nothing() -> None:
+    assert _claim(_result(), ELSEWHERE) == _claim(_result())
 
 
 def test_the_calibration_row_refuses_without_the_reference(tmp_path: Path) -> None:

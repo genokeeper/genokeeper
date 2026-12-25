@@ -28,7 +28,7 @@ from pathlib import Path
 import pysam
 
 from genokeeper.config import load_paths
-from genokeeper.containers import PLATFORMS, run_container
+from genokeeper.containers import PLATFORMS, empty, run_container, shared_folder
 from genokeeper.prs.pgsc import extract_panel_members, panel_path
 
 # The core gate's label for the panel runs.
@@ -146,8 +146,7 @@ def build_panel_reference(panel: Path, out: Path, *, threads: int) -> Path:
     1..K by name) and `groups.json`, then fastmixture's `--supervised` run in its image,
     which writes the P file returned. Both containers run offline, gated `LABEL`."""
     out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=out, prefix=".panel-") as tmp:
-        work = Path(tmp)
+    with shared_folder(out, ".panel-") as work:
         found = extract_panel_members(panel, work)
         pops = read_superpops(work / found[".psam"])
         groups = {pop: i for i, pop in enumerate(_labelled(pops.values()), start=1)}
@@ -258,10 +257,11 @@ def build_roh_af(panel: Path, out: Path) -> list[Path]:
     `--freq --loop-cats SuperPop` over the panel's unrelated samples' autosomal biallelic
     SNPs in pgsc_calc's image (offline, gated `LABEL`), written by `write_af_file`."""
     out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=out, prefix=".panel-") as tmp:
-        work = Path(tmp)
+    with shared_folder(out, ".panel-") as work:
         found = extract_panel_members(panel, work)
         prefix = found[".pgen"].removesuffix(".pgen")
+        # In this build's own folder: another build at work reads none of them.
+        (freq := work / "freq").mkdir()
         run_container(
             "pgsc_plink2",
             [
@@ -269,20 +269,21 @@ def build_roh_af(panel: Path, out: Path) -> list[Path]:
                 "--remove", f"/panel/{found['.king.cutoff.out.id']}",
                 "--autosome", "--max-alleles", "2", "--snps-only", "just-acgt",
                 "--freq", "cols=chrom,pos,ref,alt,altfreq,nobs",
-                "--loop-cats", SUPERPOP_COLUMN, "--out", "/out/.freq",
+                "--loop-cats", SUPERPOP_COLUMN, "--out", "/out/freq",
             ],
-            mounts=[(work, "/panel", True), (out, "/out", False)],
+            mounts=[(work, "/panel", True), (freq, "/out", False)],
             platform=PLATFORMS["pgsc_plink2"],
             label=LABEL,
         )  # fmt: skip
         written = []
         for pop in SUPERPOPS:
-            afreq = out / f".freq.{pop}.afreq"
+            afreq = freq / f"freq.{pop}.afreq"
             if not afreq.is_file():
                 raise ValueError(f"plink2 wrote no frequencies for {pop}")
             written.append(write_af_file(afreq, out / f"af.{pop}.tsv.gz"))
+            empty(afreq)
             afreq.unlink()
-    for scratch in out.glob(".freq.*"):
+    for scratch in out.glob(".freq.*"):  # left by a killed build of 0.3.1 or earlier
         scratch.unlink()
     return written
 

@@ -898,6 +898,110 @@ by group, and the repeat spread comes from ten repeats of one person
 the 11th and the 45th percentile of the held-out array individuals', so the factor transfers
 for benchmark-quality genotypes; whether it does for every sequencing run is not measured.
 
+#### The second reference for the Ashkenazi group
+
+The reference has 7 individuals of the Ashkenazi group (`Jew_Ashkenazi.HO`), so what the
+statement says of that group rests on a leave-one-out check of seven people. `genokeeper
+build-fine-panel` therefore builds a second reference beside the first, under
+`<lab>/ancestry-fine-extended/`: the same panel at the sites it shares with GSE23636 (471
+Ashkenazi controls genotyped on an Affymetrix 6.0 array; GEO series GSE23636, public since
+2010-08-16; Bray et al., PNAS 2010, [doi:10.1073/pnas.1004381107](https://doi.org/10.1073/pnas.1004381107);
+the series' summary record states no terms of use, and none was established beyond that,
+BR-173), LD-pruned among those sites, with part of that cohort added to the one group. The rest
+of the cohort is held out: its people are in no file of the reference, but they do take part in
+two filters that choose the cohort's sites before the split (a site not variable in the whole
+cohort, or missing in more than 5% of it, is dropped). The held-out part is min(200, 45% of the cohort) people drawn
+with a fixed seed (20261223), and each part must hold at least 100. The cohort's two files and
+UCSC's hg18 to hg38 chain are downloaded once (222 MB), each pinned by sha256; nothing derived
+from them ships. A second build that fails removes its folder and leaves the first reference as
+it was.
+
+**What runs for whom.** `genokeeper build-fine-panel` measures a gate on the second reference
+as the last step of building it and keeps it in that reference's manifest, with the numbers
+and the plink2 image it was measured under; a gate measured under other ones is not read.
+No calibration table holds anything of the second reference: building, rebuilding or
+removing it leaves `ancestry_fine` current. A run on a lab that has the second reference projects
+the person on it once (step `closest-extended`) and keeps the nearest group of all. The second
+reference decides only what is said of
+this one group. Every other part of the statement, the listed groups and their distances
+included, comes from the first reference; no distance of the second is shown or compared with one
+of the first.
+
+**The gate.** The group is named on the second reference only if all of these hold:
+
+- of the held-out people, at least 0.90 have the group as their nearest of all, and the lower
+  end of the Wilson 95% interval of that share is at least 0.85;
+- a batch check passes, so that an artefact of the array is not read as a population match: on
+  each of the first 10 components the mean of the panel's own people of the group and the mean
+  of the held-out people differ by at most 1.2 held-out standard deviations, and the
+  genomic-control inflation of the allele-frequency difference between the panel's own people
+  and the cohort's added part is under 1.3. The verdict is computed on the unrounded values; the
+  manifest stores them rounded to three places.
+
+The build also counts, over five folds of the second reference, how many held-out people of
+every other group have this group as their nearest. The statement cites that count; it is not
+one of the gate's conditions.
+
+**What the statement says.** A person is *confirmed* when the group is their nearest in the
+second reference. Then the claim carries `independent_check` with status `confirmed`, and the reason gives
+the second reference's numbers in place of the leave-one-out sentence: the people of the group in
+it, its sites, how many of the held-out people had the group as their nearest, and how many
+held-out people of other groups did. This is said also where the first reference does not list
+the group: the two references answer different questions. Where the first reference finds no
+group close, the second adds nothing and the statement is the first's alone. Where the
+first reference lists the group and the person is not confirmed, the group stays listed, the
+status is `not_confirmed` and the reason says so in place of the leave-one-out sentence. Not
+confirmed and not listed: nothing changes.
+
+**The fallback.** With no second reference, no gate in its manifest or one measured under other
+numbers, a gate that does not name the
+group, a `closest-extended` step that failed, or under 75% of the second reference's sites
+genotyped in the calls, the statement is exactly the one the first reference gives alone. The
+step's failure is never a reason to withhold `ancestry:closest`.
+
+**Limits.**
+
+- The added and the held-out people were genotyped on an array; a genome run through genokeeper
+  is sequenced. The batch check compares array people with the panel's own, not with sequenced
+  ones.
+- One cohort: the people added and the people who test the gate come from the same study.
+- The "clearly closest" tier is withheld for this group wherever the second reference is read:
+  the margin that tier promises was not stable for it when the same people were divided in
+  different ways, so the statement gives the measured counts and no ranking claim.
+- No percentage is given: the second reference names a nearest group, not a share of ancestry.
+
+**The cohort's check.** The cohort was checked once, on the pinned files, on 2026-12-23: 471
+people in; 0 dropped for call rate, 0 for kinship above 0.0442 inside the cohort, 0 for kinship
+above 0.0442 to the panel's seven people of the group, 0 for kinship to the GIAB trio; 471 out.
+The build does not repeat a check that can drop nobody from pinned bytes; it refuses a file whose
+sha256 differs. The check must be run again before a pin changes; its code is on branch
+`feature/fine-ancestry-ashkenazi`, commit 14bd3ad, `ancestry/gse23636.py`, function `prepare`.
+
+**No distance bound.** How far a person may sit from the group's centre and still be confirmed
+is not limited. A bound taken from the held-out array people (the 99th percentile of their
+distance to the centre, 1.73 of the group's spreads) did not hold for sequenced genotypes: of
+three sequenced people of the group (the GIAB trio's benchmark genotypes), two were beyond it
+while all three had the group as their nearest. So the rule reads the nearest group, the
+quantity the counts below measure, and leaves "no group is close" to the first reference.
+
+**Measured** (builds of 2026-12-24, on macOS arm64 and again on Linux x86_64 with every figure
+equal; both labs hold the GIAB trio's benchmark sets. With those sets the second build repeats
+the kinship check against the trio at its own sites and drops one panel person the first
+reference keeps (BR-085); a lab without them keeps that person, so its own counts of other
+groups' people are one higher than these). The second reference has 34,727 sites (137,353 shared before pruning)
+and 278 people of the group: the panel's 7 and 271 of the cohort; 200 are held out. Of the 200,
+200 have the group as their nearest of all (lower end of the Wilson interval 0.981). Over five
+folds, 0 of 4,016 held-out people of other groups and 278 of 278 of the group's own have it as
+their nearest. Batch check: the largest difference on a component is 0.815 held-out standard
+deviations and the inflation 1.053; passed.
+
+Sequenced genotypes, by nearest group only: five public GIAB samples placed from their benchmark
+genotypes. HG002, HG003 and HG004 (the Ashkenazi trio, one family) have the group as their
+nearest; HG001 and HG005, of other ancestries, do not. A full run of HG002's own reads (a
+calibration library, through the pipeline) gives the same nearest group as its benchmark
+genotypes, and the statement reads confirmed. Not measured: sequenced people of the group
+outside that one family, and sequenced people of the populations genetically nearest to it.
+
 ### Percentages over merged reference groups: measured, not shown
 
 No statement shows a percentage over the fine reference's groups: `ancestry:closest` lists the

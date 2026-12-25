@@ -4,9 +4,10 @@ per-superpopulation allele frequencies for ROH)."""
 
 import io
 import json
+import os
 import tarfile
 import tracemalloc
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from compression import zstd  # noqa: F401  (tarfile's "w:zst" needs it)
 from pathlib import Path
 from typing import Any
@@ -61,6 +62,20 @@ def _panel(path: Path) -> Path:
             info.size = len(data)
             tar.addfile(info, io.BytesIO(data))
     return path
+
+
+@pytest.fixture
+def held() -> Iterator[list[int]]:
+    """Descriptors a test opens: a file deleted while open, as Docker's virtual machine
+    leaves it on a Mac, holds the size `os.fstat` gives."""
+    fds: list[int] = []
+    yield fds
+    for fd in fds:
+        os.close(fd)
+
+
+def _hold(fds: list[int], folder: Path) -> None:
+    fds += [os.open(p, os.O_RDONLY) for p in sorted(folder.rglob("*")) if p.is_file()]
 
 
 # --- the layout -----------------------------------------------------------------------------
@@ -236,7 +251,7 @@ def test_roh_af_memory_does_not_grow_with_the_file(
 
 
 def test_roh_af_one_file_per_category(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, held: list[int]
 ) -> None:
     panel = _panel(tmp_path / PANEL_NAME)
     seen: list[dict[str, Any]] = []
@@ -257,6 +272,7 @@ def test_roh_af_one_file_per_category(
         prefix = args[args.index("--out") + 1].rsplit("/", 1)[1]
         for pop in POPS:
             (out / f"{prefix}.{pop}.afreq").write_text(AFREQ.format(c="1"))
+        _hold(held, mounts[0][0])
 
     monkeypatch.setattr(typing_files, "run_container", fake)
     out_dir = tmp_path / "roh"
@@ -277,13 +293,65 @@ def test_roh_af_one_file_per_category(
     assert sorted(p.name for p in out_dir.iterdir()) == sorted(
         [f"af.{pop}.tsv.gz{ext}" for pop in POPS for ext in ("", ".tbi")]
     )
+    # Their space is given back: the panel's four files and the six frequency files.
+    assert [os.fstat(fd).st_size for fd in held] == [0] * 10
+
+
+def test_roh_af_frees_each_group_before_the_next(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, held: list[int]
+) -> None:
+    """Six files of 2.7 GB: each goes when its table is written, not all at the end."""
+    sizes: list[list[int]] = []
+
+    def fake(
+        *_: object, mounts: Sequence[tuple[Path, str, bool]], **__: object
+    ) -> None:
+        for pop in POPS:
+            (mounts[1][0] / f"freq.{pop}.afreq").write_text(AFREQ.format(c="1"))
+        _hold(held, mounts[1][0])
+
+    def table(afreq: Path, dest: Path) -> Path:
+        sizes.append([os.fstat(fd).st_size for fd in held])
+        return dest
+
+    monkeypatch.setattr(typing_files, "run_container", fake)
+    monkeypatch.setattr(typing_files, "write_af_file", table)
+    build_roh_af(_panel(tmp_path / PANEL_NAME), tmp_path / "roh")
+    assert [s.count(0) for s in sizes] == [0, 1, 2, 3, 4, 5]
+
+
+def test_roh_af_two_builds_at_once_do_not_share_frequencies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing locks the build: one that ends must not empty or delete what another reads."""
+    panel, out_dir = _panel(tmp_path / PANEL_NAME), tmp_path / "roh"
+    started: list[Path] = []
+
+    def fake(
+        _: str,
+        args: Sequence[str],
+        *,
+        mounts: Sequence[tuple[Path, str, bool]],
+        **__: object,
+    ) -> None:
+        out = mounts[1][0]
+        prefix = args[args.index("--out") + 1].rsplit("/", 1)[1]
+        for pop in POPS:
+            (out / f"{prefix}.{pop}.afreq").write_text(AFREQ.format(c="1"))
+        started.append(out)
+        if len(started) == 1:
+            build_roh_af(panel, out_dir)
+
+    monkeypatch.setattr(typing_files, "run_container", fake)
+    written = build_roh_af(panel, out_dir)
+    assert len(started) == 2 and all(p.stat().st_size for p in written)
 
 
 # --- the supervised-admixture reference -----------------------------------------------------
 
 
 def test_panel_reference_commands(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, held: list[int]
 ) -> None:
     """plink2 prunes and writes a bed in pgsc_calc's image, then fastmixture runs
     `--supervised` in its own: both offline, gated `dna:ancestry`; AMR is label 0 and K is
@@ -311,6 +379,7 @@ def test_panel_reference_commands(
         )
         out = next(host for host, target, ro in mounts if target == "/out" and not ro)
         if name == "pgsc_plink2" and "--indep-pairwise" in args:
+            _hold(held, mounts[0][0])
             (out / "prune.prune.in").write_text("rs1\n")
         elif name == "pgsc_plink2":
             assert "--extract" in args and "--make-bed" in args
@@ -375,6 +444,7 @@ def test_panel_reference_commands(
             "reference.K5.s1.Q",
         ]
     )
+    assert [os.fstat(fd).st_size for fd in held] == [0] * 4  # the panel's files
 
 
 def test_panel_reference_refuses_other_groups(
