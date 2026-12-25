@@ -5,18 +5,43 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+Some statements of earlier versions were wrong, and some established findings were hidden.
+This concerns disease variants from ClinVar, drug annotations, the osteoporosis score, repeat
+expansions, SMN1 and research associations; each error is listed below with what was said and
+what is said now. To get the corrected results, update and run `genokeeper run` again, or
+`genokeeper refresh`. No calibration table has to be built again, and the alignment, the variant
+calling and the annotation of new variants are not repeated; the steps that are repeated took
+about a quarter of an hour on a public genome on one Mac (the list is below). No result of
+Genokeeper is a diagnosis, before this version or after it.
+
 ### Errors of released versions, corrected
 
 Each of these hid something established, or told a person something its own source does not say.
 By the release tags every one of them is in each release from 0.1.0 to 0.3.1. A store built by
-one of those keeps the old text and grades: run `genokeeper run` again, or `genokeeper refresh`,
-to rebuild your results. No calibration is needed for it: a slice 3f table measured under the
-released files stays current, since the two reworded files (the HLA statements and the traits)
-are read by no measure, and `genokeeper calibrate` and the refresh plan count it as current too.
-The run repeats a few short steps (runs of homozygosity, blood groups, ancestry) from the calls
-it already has, and reads the ancestry panel's allele frequencies once; the alignment is not
-read. The explanations of polygenic scores, research associations and drug annotations are
-written again by the next `genokeeper explain`, because their claims gained a key.
+one of those keeps the old text and grades until the next run. The most harmful come first.
+
+What the next run costs, after any of 0.1.0 to 0.3.1:
+
+- No calibration table has to be built again. No table's inputs changed but two reworded files
+  (the HLA statements and the traits), which no measure reads: a slice 3f table measured under
+  the released files stays current, and `genokeeper calibrate` and the refresh plan count it
+  as current too. The `ancestry_fine` table is new and optional, for a new statement only.
+- Not repeated: the alignment, the variant calling, the annotation of new variants (VEP and
+  SpliceAI), and the callers of deletions, copy number, insertions, repeats, SMN1 and the
+  paralog loci.
+<!-- The two polygenic-score steps' line goes here. -->
+- Repeated from the calls the run already has, with the time each took in earlier runs of
+  public HG002 on one Mac: the Neanderthal share (about 7 minutes), and the research
+  associations and ClinVar's variants (a few minutes together). The ancestry panel's allele
+  frequencies are read once, not timed.
+- Not repeated either, since the grading values are those of 0.3.1: the runs of homozygosity,
+  the ancestry shares, the blood groups and the closest groups.
+- For a man the Y haplogroup is called again (2 to 3 minutes). This one step reads the run's
+  kept alignment.
+- The explanations of polygenic scores, research associations and drug annotations are written
+  again by the next `genokeeper explain`, because their claims gained a key.
+
+#### Disease variants
 
 - **Established disease variants were hidden.**
   - A pathogenic ClinVar variant more common than its gene's BS1 threshold was called "conflicting", which is hidden
@@ -42,6 +67,17 @@ written again by the next `genokeeper explain`, because their claims gained a ke
     12 of them classified by an expert panel) and 112 are still carrier status (ALX4 and HBB among others).
   - A woman's one copy in GLA (Fabry disease) or OTC is now a risk, not carrier status; in the other X-linked genes the
     carrier statement says that it can affect her too. A mitochondrial variant says "maternal inheritance" (BR-194).
+- **Predictions for variants ClinVar has not classified did not follow their sources.**
+  - A new truncating variant in TTN is a finding and a new missense there is research, as ACMG's list reports only TTN's
+    truncations; before, it was the other way round.
+  - A new loss of function in DSC2 or DSG2 is research with its reason, not left out.
+  - A predicted variant with an allele frequency above 1% in some population is no longer stated in a recessive gene, be
+    it a carrier finding, two copies or research; before, up to 5% was.
+- Truncating RYR1 and APOB variants are no longer marked actionable: they cause other diseases than malignant
+  hyperthermia and high cholesterol, for which ACMG lists the two genes. They are still shown (BR-195).
+
+#### Drugs
+
 - **Drug annotations from ClinPGx could point the wrong way.**
   - Whoever carried the variant had the finding, also where the source gives the higher risk to people without it:
     ITPA rs1127354 CC, at "an increased risk of anemia" on ribavirin, read as nothing found. Now ClinPGx's text for your
@@ -53,21 +89,57 @@ written again by the next `genokeeper explain`, because their claims gained a ke
     conclusion and points to ClinPGx's annotations with their drugs. Where ClinPGx has none, the record stays a limited
     finding, and its reason now says that it gives no genotype and no direction.
   - Two annotations of a tumour's variant, EGFR T790M, are no longer shown.
+- **HLA-B\*40:01 was listed as a risk allele for severe skin reactions to carbamazepine.** The
+  annotation it cited says its carriers have "a decreased, but not absent, risk". The row is
+  removed; the other ten drug alleles were read again and each is an increased risk in its
+  annotation.
+- **A DPYD deletion or insertion said "CPIC advises testing before fluoropyrimidines".** CPIC's
+  guideline is for a genotype already known; the note now names the bodies that do advise a
+  test (the EMA, DPWG).
+
+#### Polygenic scores
+
 - **The osteoporosis score was read backwards.** PGS002768 was shown as "bone mineral density (a
   low percentile means a higher osteoporosis risk)". The PGS Catalog describes it as a score "with
   high PRS indicating low BMD" and evaluates it for osteoporosis: a HIGH percentile is the
   higher risk. A person in a high tenth was told the reverse, and so was one in a low tenth. The
   condition now reads "osteoporosis (… a high percentile means lower bone mineral density, a
   higher osteoporosis risk)".
-- **HLA-B\*40:01 was shown as a risk allele for severe skin reactions to carbamazepine.** The
-  annotation it cited says its carriers have "a decreased, but not absent, risk". The row is
-  removed; the other ten drug alleles were read again and each is an increased risk in its
-  annotation.
+- **Nothing said that a low HDL cholesterol or vitamin D score is the unfavourable end, and the
+  chronotype score did not say which way it counts.** A score's claim now carries
+  `unfavourable` (`low` for HDL cholesterol, vitamin D, and the research scores for grip
+  strength, fat-free mass and physical activity); the dashboard and the skill say it. The
+  chronotype score reads "a high percentile means more of an evening person". The direction of
+  all 72 scores was compared with their sources; only the osteoporosis score was reversed.
+<!-- The entry on scores hidden for overlap goes here. -->
+
+#### SMN1 and repeat expansions
+
 - **No SMN1 copy was called "a calling error in a healthy adult".** No copy is the genotype of
   spinal muscular atrophy, which can begin in adulthood. When both callers find none it is now a
   finding under risks, worded as possible zero copies to confirm by MLPA, a false zero possible
   and its rate not measured, not a diagnosis; the default view shows it. A zero at STRC, which
   stays unassessed, is no longer called a calling error either.
+- **A repeat finding did not say whose it was.** A woman with one expanded AR copy of two was
+  graded as a man is; she is now filed under carrier status (women with one expanded copy are
+  typically unaffected). Both FXN alleles expanded, the genotype of Friedreich ataxia, was filed
+  as carrier status; it is now under risks and says so. "A carrier" and "typically unaffected"
+  are said only when the other allele has enough reads and lies wholly under the disease
+  minimum; otherwise the finding says the second allele is not settled. `genotype` answered
+  both FXN alleles expanded `possible_carrier`; that and no SMN1 copy now answer
+  `needs_confirmation`.
+- **`genotype` answered an expanded dominant repeat `possible_carrier`** (HTT, a man's AR, and
+  every other repeat finding under risks). A finding under risks is about the person's own
+  condition and now answers `needs_confirmation`; a "possible" expansion or RFC1 call there,
+  `unknown` before, answers the same.
+- **A repeat size was called "below the disease range" where another source puts it inside.**
+  The thresholds are STRchive's; MedlinePlus says people with 29 to about 39 JPH3 repeats may
+  develop symptoms and puts ATXN3's disease above 50 repeats. Such a size no longer
+  reads as below the disease range: ATXN3's says that sources differ, JPH3's that other sources
+  place the start of disease lower at some loci. Neither is a finding.
+
+#### Research associations
+
 - **A research association called its allele a "risk allele" also when the study gives it lower
   odds.** Since 2021 the GWAS Catalog keeps an odds ratio under 1 as reported. A finding's claim
   now carries `effect_direction` (`higher`, `lower`, or none), and the skill says "associated
@@ -77,50 +149,91 @@ written again by the next `genokeeper explain`, because their claims gained a ke
   after "increase" or "decrease"** ("unit decrease (EA)"), so 0.03 was shown as "OR 0.03". The
   word now counts wherever it stands. Of the 478,896 associations kept from the catalog of
   2026-12-08, 370 change (BR-207).
-- **A repeat finding did not say whose it was.** A woman with one expanded AR copy of two was
-  graded as a man is; she is now filed under carrier status (women with one expanded copy are
-  typically unaffected). Both FXN alleles expanded, the genotype of Friedreich ataxia, was filed
-  as carrier status; it is now under risks and says so. "A carrier" and "typically unaffected"
-  are said only when the other allele has enough reads and lies wholly under the disease
-  minimum; otherwise the finding says the second allele is not settled. `genotype` answered that genotype
-  `possible_carrier`; it and no SMN1 copy now answer `needs_confirmation`.
-- **`genotype` answered an expanded dominant repeat `possible_carrier`** (HTT, a man's AR, and
-  every other repeat finding under risks). A finding under risks is about the person's own
-  condition and now answers `needs_confirmation`; a "possible" expansion or RFC1 call there,
-  `unknown` before, answers the same.
-- **A repeat size was called "below the disease range" where another source puts it inside.**
-  The thresholds are STRchive's; MedlinePlus says people with 29 to about 39 JPH3 repeats may
-  develop symptoms and puts ATXN3's disease above 50 repeats. Such a size now says that sources
-  differ, and is still not a finding.
-- **Nothing said that a low HDL cholesterol or vitamin D score is the unfavourable end, and the
-  chronotype score did not say which way it counts.** A score's claim now carries
-  `unfavourable` (`low` for HDL cholesterol, vitamin D, and the research scores for grip
-  strength, fat-free mass and physical activity); the dashboard and the skill say it. The
-  chronotype score reads "a high percentile means more of an evening person". The direction of
-  all 72 scores was compared with their sources; only the osteoporosis score was reversed.
-- **A DPYD deletion or insertion said "CPIC advises testing before fluoropyrimidines".** CPIC's
-  guideline is for a genotype already known; the note now names the bodies that do advise a
-  test (the EMA, DPWG).
-- **Predictions for variants ClinVar has not classified did not follow their sources.**
-  - A new truncating variant in TTN is a finding and a new missense there is research, as ACMG's list reports only TTN's
-    truncations; before, it was the other way round.
-  - A new loss of function in DSC2 or DSG2 is research with its reason, not left out.
-  - A predicted variant with an allele frequency above 1% in some population is no longer stated in a recessive gene, be
-    it a carrier finding, two copies or research; before, up to 5% was.
-- Truncating RYR1 and APOB variants are no longer marked actionable: they cause other diseases than malignant
-  hyperthermia and high cholesterol, for which ACMG lists the two genes. They are still shown (BR-195).
+- A research association tied at the smallest p-value was kept by its place in the download, so
+  a refresh could change its study and effect size with no new evidence; between two studies
+  the accession now decides. Two such rows of one study are still kept by their place (BR-208).
+
+#### Smaller errors
+
 - A copy-number event seen by both depth callers depended on the order in which the first caller lists its events. It
   matters only where two events compete for one.
 - Smaller wordings: two strong MC1R variants read "red hair likely" (in the cited study most
   people with two variants are blond or light brown); a CYP1A2 A/C genotype read "intermediate"
   (in the cited study it is close to C/C); one X and no Y did not say
   that depth cannot tell it from a man whose blood cells have nearly all lost the Y.
-- A research association tied at the smallest p-value was kept by its place in the download, so
-  a refresh could change its study and effect size with no new evidence; between two studies
-  the accession now decides. Two such rows of one study are still kept by their place (BR-208).
 
-### Changes
+### New: a run from a gVCF, a BAM or a CRAM
 
+- `genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant,
+  for someone with calls and no reads. Its genotypes carry no measured error rate (the level
+  comes from the caller's GQ, never above medium), and whatever is read from the alignment is
+  not assessed, with the reason: chrM, the haplogroups, CYP2D6 and HLA, repeats, SMN1,
+  deletions, copy number, insertions, paralog loci, coverage and phase. A plain VCF, another
+  caller's file, another build, several samples, an exome or a panel are refused in one line.
+  Records on the bases the lab's reference masks are left out, and a file called on a
+  reference without that mask states no genotype in the twelve regions whose reads it shared
+  with a false copy. A working folder holds runs of one kind. One
+  public sample's whole genome (HG002) was run from two gVCFs, this pipeline's own and one
+  made elsewhere on a reference without that mask, and each was compared with the run from this
+  pipeline's reads: the rules above held, and no statement changed its kind unless its genotype
+  differed or it needs the reads. Both runs were done on a Mac; none has been done on Linux or
+  Windows
+  ([#74](https://github.com/genokeeper/genokeeper/issues/74)).
+- `genokeeper run --reads FILE` takes a BAM or CRAM that holds every read of a DNBSEQ-T7 run:
+  the reads are written back as a FASTQ pair, once, and aligned, called and graded as a pair
+  is, so the calibration tables apply. A CRAM needs `--reference`, the FASTA it was compressed
+  against, checked by the MD5s in its header and the only source its reads are decoded from.
+  Another platform's file, more than one sample, hard-clipped or unpaired reads and a file
+  with reads missing are refused with the reason. Run on invented reads so far, not on a
+  whole genome
+  ([#73](https://github.com/genokeeper/genokeeper/issues/73)).
+- `genokeeper run` given a BAM, a CRAM or a VCF as FASTQ, as either file of the pair, says in
+  one line which format it is instead of ending in a traceback, and a gzip file cut short or
+  corrupted is refused as damaged.
+- A DeepVariant gVCF whose header does not declare the `NoCall` or `RefCall` filter is imported.
+  It was refused as a file that may be cut short or damaged, which it was not (BR-132).
+  A file with `chr1`-style contigs whose header also has no contig lines is still refused (BR-150).
+- What a gene's answer says was looked at follows the run's own record, also in a run from reads.
+  `genokeeper genotype --gene` and the dashboard's carrier topic say when deletions, depth
+  changes, insertions, repeats or paralog loci were not screened; they said the screens had run
+  whatever happened. A gene whose repeat locus or SMN1 result was withheld or missing no longer
+  reads "assessed by" that tool: its own coverage is given, with "not reliably assessed" where it is low.
+- JSON contract change, for anything that reads it: in `genokeeper genotype --gene … --json`,
+  `gene.deletions`, `gene.copy_number` and `gene.insertions` are null where that screen did not
+  run (they were 0; 0 now means it ran and shows none), and so is `gene.deletion_screen_limit`
+  where neither the deletion nor the depth screen ran. `gene.possible_carriers` keeps any number
+  found, and is null in place of 0 where one of those three screens did not run or the gene's own
+  statement is unassessed. There and in `genokeeper query --gene …
+  --json`, `coverage.owner` is null and `coverage.note` speaks of the gene's own coverage where the
+  tool that would state the gene assessed nothing in that run. No key is added or removed
+  ([the fields](docs/reference.md#asking-about-the-genome)).
+- The platform gate's refusals say what the reads are: Illumina read names (a UMI field
+  included), names in neither DNBSEQ's shape nor Illumina's, or a file that mixes kinds. An
+  Illumina read whose instrument ID starts with E no longer reads as "flowcell prefix E".
+- The bootstrap installs seqtk on a Mac too, and `--check` lists it when it is missing: a run from a
+  BAM or CRAM needs it, and so do the calibration steps that cut a reference sample down.
+
+### New: the reference groups closest to a genome
+
+- `genokeeper build-fine-panel` builds the reference for fine-scale genetic similarity: it
+  downloads AADR's Human Origins modern samples (v62, CC0,
+  653 MB, each file pinned by sha256) and the UCSC hg19 to hg38 chain, lifts the sites to
+  GRCh38 with pyliftover, drops palindromic sites and sites the FASTA does not support, and
+  writes a pruned PLINK reference under `ancestry-fine/` in the lab with a manifest of what
+  was dropped and why. The GIAB trio and every individual KING finds related to it are kept
+  out, and the build fails if one remains.
+- A new statement, `ancestry:closest`, names the reference groups nearest to your genome in the
+  fine-scale reference (AADR Human Origins), as genetic similarity to reference samples. A
+  group is called clearly closest only by a margin measured on every held-out reference
+  individual, whatever its group, and judged on folds that did not choose it
+  (`genokeeper calibrate --only ancestry_fine`); when the nearest centre belongs to a group with
+  too few samples to name, the statement says so instead of ranking; a group with too few samples
+  is not named unless a leave-one-out check passed; without the reference, the table, or enough
+  genotyped sites the statement is unassessed with the reason. `ancestry_fine` is optional: a lab
+  without the reference keeps the same default `genokeeper calibrate` and refresh plan as
+  before. Every ancestry finding now ends with the sentence that it describes similarity to
+  reference samples only. The dashboard and the `genome-ask` skill
+  show it.
 - The closest-groups statement can name the Ashkenazi reference group on people held out of the
   reference (of the same array cohort as most of the people added to it). `genokeeper
   build-fine-panel` builds a second reference beside the first, with part of a public array
@@ -137,15 +250,27 @@ written again by the next `genokeeper explain`, because their claims gained a ke
   second one's gate, took under five minutes (4 min 51 s) on one Mac with nothing else in
   Docker; the gate's own share of that was not separated. No calibration table changes: a lab that does not build the second reference sees
   nothing new.
-- On a Mac, a run empties most of its large temporary files before it deletes them, so that their disk space comes back
-  at once. Docker's virtual machine kept it until Docker Desktop was restarted. Measured on DeepVariant's step with a
-  small public sample: 20.7 MiB stayed held before this change, none after; not measured on a whole genome.
-  `bootstrap.sh` does the same with the panel and the frequencies it unpacks for its references, about 60 GB in all
-  with `--with-typing` (computed, no bootstrap was run to measure it). The space is still kept for what a tool deletes
-  inside its own container (BR-120).
+- The closest-groups statement no longer adds its generic "too few samples to name" note where
+  it has its own sentence about such a group (one is as close or closer) or where it lists no
+  group at all (no reference group is close); the dashboard's wording is "nearest groups that can
+  be named".
+
+### Memory and disk
+
 - Docker now needs 16 GB of memory, not 36. Each heavy step has run within that on a public genome, on a Mac or a
   Linux PC, but not all in one run. INSurVeyor, which finds insertions, comes closest, with about 2.6 GB to spare; when it
   runs out of memory the run goes on and the insertions are not assessed, with the reason. The Mac still needs 48 GB.
+- The polygenic scores run in batches of scoring files that fit Docker's memory. On public HG002
+  genotypes all 45 chosen scores ran with Docker at 16 GB; one run of them all had peaked at
+  34.6 GB on another genome. Which scores share a batch moves results by rounding alone: against a
+  single run, 25 scores of HG002 and of the panel's 3,330 people differed by at most 0.00014 in Z
+  and 0.24 points in the percentile, and HG002's own percentiles not at all. `genokeeper changes`
+  and the Changes tab no longer list a score that moved by 0.001 in Z and one percentile point or
+  less.
+- The polygenic scores' batches are sized for at most 16 GB, whatever Docker has. With more, such as the
+  36 GB the README used to ask for, a full batch was killed at the 16 GB pgsc_calc gives a first attempt and ran
+  again. In the one run that was timed this took about 29 of the scoring step's 75 minutes, with a matching
+  step that also ran twice (BR-076).
 - `bootstrap.sh --with-typing` finishes on a machine with 16 GB of memory. Its allele-frequency build read each
   2.8 GB frequency file whole and took more than 16 GiB, so the kernel ended it there; it now sorts the file in
   pieces (0.24 GB at its largest on a real file, the output the same bytes). The pieces take an estimated 1.5 to
@@ -154,18 +279,12 @@ written again by the next `genokeeper explain`, because their claims gained a ke
 - `genokeeper run` deletes the temporary files of the two polygenic-score steps once it has read their results. They
   stayed for good: about 48 of the 51.5 GB the two steps held on public HG002. The first run after upgrading gives
   back those of the results it reuses, so about 48 GB may come back then. Nothing is computed again.
-- `genokeeper calibrate` builds again a calibration table no run can read, such as a damaged one. It called the table
-  current and did nothing, though the run's message sent the user there. It says why first and keeps a copy of the old
-  table beside the new one, as `<name>.unreadable-…` (BR-142).
-- When WhatsHap fails on the pairs of variants that may sit on opposite copies of a gene, the run says so,
-  records the reason and goes on with the pairs unphased. It used to end in a traceback and store nothing (BR-141).
-- The Lp(a) row and the GJB6-D13S1830 deletion's row on the dashboard name what they are about ("LPA: lipoprotein(a) level")
-  instead of a code name. `genokeeper explain` writes their explanations again (BR-145).
-- A release is refused in CI while the HG002 demo it pins has another store schema, which `genokeeper demo` would refuse
-  after the release (BR-140).
-- A DeepVariant gVCF whose header does not declare the `NoCall` or `RefCall` filter is imported.
-  It was refused as a file that may be cut short or damaged, which it was not (BR-132).
-  A file with `chr1`-style contigs whose header also has no contig lines is still refused (BR-150).
+- On a Mac, a run empties most of its large temporary files before it deletes them, so that their disk space comes back
+  at once. Docker's virtual machine kept it until Docker Desktop was restarted. Measured on DeepVariant's step with a
+  small public sample: 20.7 MiB stayed held before this change, none after; not measured on a whole genome.
+  `bootstrap.sh` does the same with the panel and the frequencies it unpacks for its references, about 60 GB in all
+  with `--with-typing` (computed, no bootstrap was run to measure it). The space is still kept for what a tool deletes
+  inside its own container (BR-120).
 - `bootstrap.sh --with-vep` deletes the 27.6 GB cache archive as soon as the cache is unpacked from
   it, not at the step's end. From its start the step needed about 71 GB at its peak (the archive,
   its six other downloads, the unpacked cache and about 13 GB for sorting REVEL) and now needs about
@@ -179,28 +298,24 @@ written again by the next `genokeeper explain`, because their claims gained a ke
   at 8 threads the grading finished with a 6 GiB heap and with a 12 GiB one, and 8 GiB, chosen above
   the smaller, has not itself been run. On a machine with more than 8 cores the grading may take
   longer than before (BR-121).
-- The closest-groups statement no longer adds its generic "too few samples to name" note where
-  it has its own sentence about such a group (one is as close or closer) or where it lists no
-  group at all (no reference group is close); the dashboard's wording is "nearest groups that can
-  be named".
-- Downloads from Python verify certificates against the operating system's trust store
-  (`truststore`, MIT). Python's own root file on a Mac lacks two newer roots, so
-  `build-fine-panel` could not fetch UCSC's chain file and `check-updates` recorded both ClinGen
-  sources as failed for about two months; a certificate that is still refused is one line
-  naming the host. On macOS `SSL_CERT_FILE` no longer changes which roots Python's downloads trust.
 - The alignment fits its sorting to the memory there is, prints what it chose, and refuses in one line
   when it cannot fit. With 16 GB and 11 threads or more the kernel used to kill it, and the error
   named another program. After a kill it now says what helps (BR-096).
-- The bootstrap and `genokeeper refresh` no longer file a download whose transfer curl saw cut
-  short. With curl 8.14.1, which macOS 27.3 ships, such a transfer counted as complete, and the
-  plain-text files of ClinGen, GenCC and ClinVar's citations have no checksum that would show it.
-  Cut transfers and refused connections are now tried again, whatever a curl config says about
-  retries. The large files whose checksum the download step itself compares, such as the score
-  panel and the FASTQs, go on where they stopped; every other file, the scoring files among them,
-  starts whole. An error that will not pass, such as a missing file, fails at once. After one
-  scoring file fails, the next run keeps those already checked. A server that announces no length,
-  or sends a short file as a complete one, can still pass (BR-091, which also says how to replace a
-  file that may be short).
+
+### Linux x86_64
+
+- Linux x86_64: the bootstrap installs pinned host tools into the lab without root, every image has
+  a native linux/amd64 build, containers write files as the calling user, and `genokeeper
+  schedule` sets up a systemd user timer. Not ready for a genome there yet: the
+  polygenic scores' pipeline now follows the host's platform but has not been run there, and a
+  failure of it stops `genokeeper run` before it writes results. The whole bootstrap has not been
+  run there.
+- On Linux x86_64 the bootstrap installs the polygenic-score tools: the Nextflow plugin's release zip,
+  which the pinned unzip refuses as a zip bomb, is unpacked by the pinned JDK's `jar` (BR-086). Not yet
+  run: the scores themselves on Linux.
+
+### Failures that are now reported, not passed over
+
 - An INSurVeyor stage that is killed, for want of memory for example, exits with an error or cannot be
   started now fails the insertion step, which names the stage. The tool itself went on and ended
   well, so a call set made from part of the reads could be taken as a whole one. A result cached
@@ -214,12 +329,6 @@ written again by the next `genokeeper explain`, because their claims gained a ke
   haplogroup" line that `genokeeper calibrate --only stage3 --report` prints says "withheld", build
   the table again: rename `calibration/stage3/` in the lab, run `genokeeper calibrate --only stage3`,
   then `genokeeper run` (BR-109).
-- `genokeeper refresh` starts a run when a calibration table holds something else, also when it was
-  built again under the same versions; before, it kept the grading of the old table (BR-111).
-- The polygenic scores' batches are sized for at most 16 GB, whatever Docker has. With more, such as the
-  36 GB the README used to ask for, a full batch was killed at the 16 GB pgsc_calc gives a first attempt and ran
-  again. In the one run that was timed this took about 29 of the scoring step's 75 minutes, with a matching
-  step that also ran twice (BR-076).
 - A kept result of a copy-number, paralog, SMN, Yleaf or Scramble step that can no longer be read is worked
   out again, and replaced only when the new one is good. Before, five of these eight steps stopped every run
   until their folder was deleted by hand (BR-119).
@@ -240,94 +349,41 @@ written again by the next `genokeeper explain`, because their claims gained a ke
   run in which it finishes, all six loci the step serves are unassessed, not only the lost one. The next
   `genokeeper run` calls such a result again by itself. A `paralogs` calibration table built before may
   rest on one, and its report cannot tell; BR-110 gives a rebuild that rules it out.
-- The daily update check on a Mac sends one notification naming a source it could not check on
-  three days in a row, then is silent about it until it has worked and broken again (BR-082).
-  Above five such sources it gives their number instead of their names.
-- `genokeeper run --reads FILE` takes a BAM or CRAM that holds every read of a DNBSEQ-T7 run:
-  the reads are written back as a FASTQ pair, once, and aligned, called and graded as a pair
-  is, so the calibration tables apply. A CRAM needs `--reference`, the FASTA it was compressed
-  against, checked by the MD5s in its header and the only source its reads are decoded from.
-  Another platform's file, more than one sample, hard-clipped or unpaired reads and a file
-  with reads missing are refused with the reason. Run on invented reads so far, not on a
-  whole genome
-  ([#73](https://github.com/genokeeper/genokeeper/issues/73)).
-- What a gene's answer says was looked at follows the run's own record, also in a run from reads.
-  `genokeeper genotype --gene` and the dashboard's carrier topic say when deletions, depth
-  changes, insertions, repeats or paralog loci were not screened; they said the screens had run
-  whatever happened. A gene whose repeat locus or SMN1 result was withheld or missing no longer
-  reads "assessed by" that tool: its own coverage is given, with "not reliably assessed" where it is low.
-- JSON contract change, for anything that reads it: in `genokeeper genotype --gene … --json`,
-  `gene.deletions`, `gene.copy_number` and `gene.insertions` are null where that screen did not
-  run (they were 0; 0 now means it ran and shows none), and so is `gene.deletion_screen_limit`
-  where neither the deletion nor the depth screen ran. `gene.possible_carriers` keeps any number
-  found, and is null in place of 0 where one of those three screens did not run or the gene's own
-  statement is unassessed. There and in `genokeeper query --gene …
-  --json`, `coverage.owner` is null and `coverage.note` speaks of the gene's own coverage where the
-  tool that would state the gene assessed nothing in that run. No key is added or removed
-  ([the fields](docs/reference.md#asking-about-the-genome)).
-- `genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant,
-  for someone with calls and no reads. Its genotypes carry no measured error rate (the level
-  comes from the caller's GQ, never above medium), and whatever is read from the alignment is
-  not assessed, with the reason: chrM, the haplogroups, CYP2D6 and HLA, repeats, SMN1,
-  deletions, copy number, insertions, paralog loci, coverage and phase. A plain VCF, another
-  caller's file, another build, several samples, an exome or a panel are refused in one line.
-  Records on the bases the lab's reference masks are left out, and a file called on a
-  reference without that mask states no genotype in the twelve regions whose reads it shared
-  with a false copy. A working folder holds runs of one kind. One
-  public sample's whole genome (HG002) was run from two gVCFs, this pipeline's own and one
-  made elsewhere on a reference without that mask, and each was compared with the run from this
-  pipeline's reads: the rules above held, and no statement changed its kind unless its genotype
-  differed or it needs the reads. Both runs were done on a Mac; none has been done on Linux or
-  Windows
-  ([#74](https://github.com/genokeeper/genokeeper/issues/74)).
-- `genokeeper run` given a BAM, a CRAM or a VCF as FASTQ, as either file of the pair, says in
-  one line which format it is instead of ending in a traceback, and a gzip file cut short or
-  corrupted is refused as damaged.
-- `genokeeper build-fine-panel` builds the reference for fine-scale genetic similarity: it
-  downloads AADR's Human Origins modern samples (v62, CC0,
-  653 MB, each file pinned by sha256) and the UCSC hg19 to hg38 chain, lifts the sites to
-  GRCh38 with pyliftover, drops palindromic sites and sites the FASTA does not support, and
-  writes a pruned PLINK reference under `ancestry-fine/` in the lab with a manifest of what
-  was dropped and why. The GIAB trio and every individual KING finds related to it are kept
-  out, and the build fails if one remains.
-- A new statement, `ancestry:closest`, names the reference groups nearest to your genome in the
-  fine-scale reference (AADR Human Origins), as genetic similarity to reference samples. A
-  group is called clearly closest only by a margin measured on every held-out reference
-  individual, whatever its group, and judged on folds that did not choose it
-  (`genokeeper calibrate --only ancestry_fine`); when the nearest centre belongs to a group with
-  too few samples to name, the statement says so instead of ranking; a group with too few samples
-  is not named unless a leave-one-out check passed; without the reference, the table, or enough
-  genotyped sites the statement is unassessed with the reason. `ancestry_fine` is optional: a lab
-  without the reference keeps the same default `genokeeper calibrate` and refresh plan as
-  before. Every ancestry finding now ends with the sentence that it describes similarity to
-  reference samples only. The dashboard and the `genome-ask` skill
-  show it.
-- The platform gate's refusals say what the reads are: Illumina read names (a UMI field
-  included), names in neither DNBSEQ's shape nor Illumina's, or a file that mixes kinds. An
-  Illumina read whose instrument ID starts with E no longer reads as "flowcell prefix E".
-- Linux x86_64: the bootstrap installs pinned host tools into the lab without root, every image has
-  a native linux/amd64 build, containers write files as the calling user, and `genokeeper
-  schedule` sets up a systemd user timer. Not ready for a genome there yet: the
-  polygenic scores' pipeline now follows the host's platform but has not been run there, and a
-  failure of it stops `genokeeper run` before it writes results. The whole bootstrap has not been
-  run there.
-- The polygenic scores run in batches of scoring files that fit Docker's memory. On public HG002
-  genotypes all 45 chosen scores ran with Docker at 16 GB; one run of them all had peaked at
-  34.6 GB on another genome. Which scores share a batch moves results by rounding alone: against a
-  single run, 25 scores of HG002 and of the panel's 3,330 people differed by at most 0.00014 in Z
-  and 0.24 points in the percentile, and HG002's own percentiles not at all. `genokeeper changes`
-  and the Changes tab no longer list a score that moved by 0.001 in Z and one percentile point or
-  less.
+- When WhatsHap fails on the pairs of variants that may sit on opposite copies of a gene, the run says so,
+  records the reason and goes on with the pairs unphased. It used to end in a traceback and store nothing (BR-141).
+- `genokeeper calibrate` builds again a calibration table no run can read, such as a damaged one. It called the table
+  current and did nothing, though the run's message sent the user there. It says why first and keeps a copy of the old
+  table beside the new one, as `<name>.unreadable-…` (BR-142).
+- `genokeeper refresh` starts a run when a calibration table holds something else, also when it was
+  built again under the same versions; before, it kept the grading of the old table (BR-111).
+- The bootstrap and `genokeeper refresh` no longer file a download whose transfer curl saw cut
+  short. With curl 8.14.1, which macOS 27.3 ships, such a transfer counted as complete, and the
+  plain-text files of ClinGen, GenCC and ClinVar's citations have no checksum that would show it.
+  Cut transfers and refused connections are now tried again, whatever a curl config says about
+  retries. The large files whose checksum the download step itself compares, such as the score
+  panel and the FASTQs, go on where they stopped; every other file, the scoring files among them,
+  starts whole. An error that will not pass, such as a missing file, fails at once. After one
+  scoring file fails, the next run keeps those already checked. A server that announces no length,
+  or sends a short file as a complete one, can still pass (BR-091, which also says how to replace a
+  file that may be short).
+- Downloads from Python verify certificates against the operating system's trust store
+  (`truststore`, MIT). Python's own root file on a Mac lacks two newer roots, so
+  `build-fine-panel` could not fetch UCSC's chain file and `check-updates` recorded both ClinGen
+  sources as failed for about two months; a certificate that is still refused is one line
+  naming the host. On macOS `SSL_CERT_FILE` no longer changes which roots Python's downloads trust.
 - The calibration downloader follows redirects, over HTTPS only: CNGB began to answer
   every request with one, which stopped HG004's download.
 - On a Mac, `genokeeper` refuses to start its containers when Docker damages files they append
   to in a shared folder. Docker Desktop 4.102.0 with the docker-vmm engine did, with no error, so
   a result could be wrong without a sign (BR-055).
-- On Linux x86_64 the bootstrap installs the polygenic-score tools: the Nextflow plugin's release zip,
-  which the pinned unzip refuses as a zip bomb, is unpacked by the pinned JDK's `jar` (BR-086). Not yet
-  run: the scores themselves on Linux.
-- The bootstrap installs seqtk on a Mac too, and `--check` lists it when it is missing: a run from a
-  BAM or CRAM needs it, and so do the calibration steps that cut a reference sample down.
+- The daily update check on a Mac sends one notification naming a source it could not check on
+  three days in a row, then is silent about it until it has worked and broken again (BR-082).
+  Above five such sources it gives their number instead of their names.
+
+### Texts, the demo and the release check
+
+- The Lp(a) row and the GJB6-D13S1830 deletion's row on the dashboard name what they are about ("LPA: lipoprotein(a) level")
+  instead of a code name. `genokeeper explain` writes their explanations again (BR-145).
 - The README, the PyPI page, the Zenodo description and the demo site's `llms.txt` said that a kind
   of call whose error rate could not be measured is withheld. For small variants that was wrong:
   such a call is shown, marked "outside calibrated regions" and graded on DeepVariant's own
@@ -340,6 +396,8 @@ written again by the next `genokeeper explain`, because their claims gained a ke
   download of 2026-12-05 does, CC BY-SA 4.0; they said CC BY-NC-SA 4.0. The README and the PyPI
   page now count five non-commercial components, ClinPGx listed apart.
 - The demo's hosted dashboard has a title and a description of its own.
+- A release is refused in CI while the HG002 demo it pins has another store schema, which `genokeeper demo` would refuse
+  after the release (BR-140).
 
 ## [0.3.1] — 2026-12-17
 
