@@ -5806,6 +5806,7 @@ def run_genome(
         source_version=release,
         validity_source=validity_source,
         diseases=diseases,
+        haploinsufficient=dosage.haploinsufficient,
     )
     pairs = promote.candidate_pairs(
         [source.collect(pending), predicted_source.collect(pending)],
@@ -6111,6 +6112,7 @@ def run_genome(
                 ),
                 validity_source=validity_source,
                 diseases=diseases,
+                haploinsufficient=dosage.haploinsufficient,
             )
             store_sources(
                 writer,

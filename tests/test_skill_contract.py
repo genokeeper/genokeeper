@@ -28,6 +28,7 @@ from genokeeper.calibrate.tables import NOT_CALIBRATED as DOSAGE_NOT_CALIBRATED
 from genokeeper.carrier import genotype
 from genokeeper.changes import report
 from genokeeper.config import load_grading
+from genokeeper.evidence.clinvar import DOMINANT_NOTE
 from genokeeper.evidence.predicted import GATE_NO_MANE
 from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import AF_CLONAL, AF_LOW, Reliability
@@ -1275,6 +1276,14 @@ def test_stored_reasons_the_skill_quotes_exist_in_the_code() -> None:
                 if piece and piece not in code:
                     missing.append(piece)
     assert missing == []
+
+
+def test_skill_explains_the_dominant_note_wherever_it_stands() -> None:
+    """The note is on carrier findings and on single copies that are no finding."""
+    text = " ".join(SKILL.read_text().split())
+    start = text.index("`" + DOMINANT_NOTE.split("(")[0])
+    passage = text[start : start + 400]
+    assert "carrier finding" in passage and "`non_finding`" in passage
 
 
 def test_commands_block_names_real_subcommands_and_flags() -> None:

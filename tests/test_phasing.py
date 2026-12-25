@@ -577,3 +577,17 @@ def test_phase_candidates_are_het_snvs() -> None:
     graded = {snv: call("1"), indel: call("1"), hom: call("2")}
     graded |= {x: call("1"), m: call("1")}
     assert phase_candidates(graded, lambda chrom, _pos: chrom == "chrX") == [snv]
+
+
+def test_a_dominant_diseases_copy_still_pairs_in_a_recessive_gene() -> None:
+    """A copy graded a risk by its record's own dominant disease is still one of the two
+    variants of a pair, so its carrier partner is not left alone."""
+    a, b = ("chr11", 100, "C", "T"), ("chr11", 200, "G", "A")
+    risk = {"kind": Kind.FINDING, "topic": Topic.RISKS}
+    rows = [_row(1, a, gene="HBB", **risk), _row(2, b, gene="HBB", **CARRIER)]
+    found = _promote(rows, {(a, b): Phase.IN_TRANS})
+    assert [found[f"clinvar:{n}"]["reason"] for n in (1, 2)] == [IN_TRANS_REASON] * 2
+    assert found["clinvar:2"]["topic"] == Topic.RISKS
+    # In a dominant gene a risk is no half of a pair.
+    alone = [_row(1, a, gene="GENEAD", **risk), _row(2, b, gene="GENEAD", **risk)]
+    assert {s["reason"] for s in _promote(alone, {}).values()} == {None}

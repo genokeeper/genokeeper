@@ -26,11 +26,22 @@ written again by the next `genokeeper explain`, because their claims gained a ke
   - A variant in two overlapping genes could be shown under the wrong one: NTHL1 Q82Ter as TSC2, LPAR6's as RB1, some
     of FBXO11's as MSH6. It is now filed under the gene whose disease its record names; 14 of FBXO11's still are not
     (BR-200, BR-204).
-  - A variant whose record also names a disease ClinGen rates Limited was hidden, though the record names a
-    well-established disease of the same gene too: RAD51C's ovarian cancer, TRIM32's muscular dystrophy.
+  - A variant whose record also names a disease ClinGen rates Limited, Disputed or Refuted for the gene was hidden,
+    though the record names a well-supported disease of the same gene too: RAD51C's ovarian cancer, TRIM32's muscular
+    dystrophy, ABCA4's retinal dystrophies, MSH2's Lynch syndrome. The better supported disease now decides, and the
+    statement names both ratings (BR-214). Known limit: a record that names the badly rated disease beside a general
+    name nobody rates stays hidden, 53 of BRIP1's among them, a gene well supported for ovarian cancer (BR-215).
   - Prothrombin G20210A was "limited" and hidden (BR-201). G6PD V68M, the common African A- variant, and CFTR's 5T were
     "conflicting"; 5T says that one copy alone usually causes no disease, and `genokeeper genotype` no longer calls it
     carrier status.
+  - One copy of a variant for a dominant disease was "carrier status", or no finding at all, when its gene is listed as
+    recessive: HBB's familial erythrocytosis, HNRNPU's epilepsy. It is now a risk. Where the record names dominant and
+    recessive diseases both, the carrier statement names the dominant ones, two at most (BR-194). Known limit:
+    the rule is cautious, above all with truncating variants, and leaves out 310 records at one copy, many of them
+    true risks: 198 are still no finding (in PIK3R1, KIDINS220, IFT140, DSG1, ALG9, ALG8, ROR2 and COCH among others,
+    12 of them classified by an expert panel) and 112 are still carrier status (ALX4 and HBB among others).
+  - A woman's one copy in GLA (Fabry disease) or OTC is now a risk, not carrier status; in the other X-linked genes the
+    carrier statement says that it can affect her too. A mitochondrial variant says "maternal inheritance" (BR-194).
 - **Drug annotations from ClinPGx could point the wrong way.**
   - Whoever carried the variant had the finding, also where the source gives the higher risk to people without it:
     ITPA rs1127354 CC, at "an increased risk of anemia" on ribavirin, read as nothing found. Now ClinPGx's text for your

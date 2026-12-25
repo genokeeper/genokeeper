@@ -100,7 +100,7 @@ def test_clingen_wins_over_gencc() -> None:
     assert curations["SKI"] == clingen["SKI"]
     assert curations["KIF1B"] == clingen["KIF1B"]
     assert curations["SLC45A1"] == [
-        Curation("MONDO:0044322", "Strong"),
+        Curation("MONDO:0044322", "Strong", frozenset({"AR"})),
         Curation("MONDO:0019502", "Limited"),
     ]
     assert sources["SLC45A1"] == sources["TREH"] == "GenCC"
@@ -169,19 +169,68 @@ def test_newest_gencc(tmp_path: Path) -> None:
     assert newest_gencc(tmp_path) == tmp_path / "gencc" / "20261025" / GENCC_FILE
 
 
+def test_a_limited_word_of_clingens_leaves_gencc_its_say() -> None:
+    """SLC26A1's kidney stones: Limited by ClinGen, Moderate by a GenCC submitter. Without
+    the second its ClinVar records go to IDUA, which the gene overlaps."""
+    clingen = {"SLC26A1": [Curation("MONDO:0020722", "Limited")]}
+    gencc = {"SLC26A1": [Curation("MONDO:0020722", "Moderate")]}
+    found = gene_diseases(clingen, gencc)
+    assert [c.classification for c in found["SLC26A1"]] == ["Limited", "Moderate"]
+
+
 def test_both_sources_name_a_genes_diseases() -> None:
     """The gene a ClinVar record is filed under is read from both sources: ClinGen curates
     FAS for other diseases than the one GenCC's submitters give it."""
-    clingen = {"FAS": [Curation("MONDO:1", "Definitive")]}
+    clingen = {"FAS": [Curation("MONDO:1", "Definitive", frozenset({"AR"}))]}
     gencc = {
-        "FAS": [Curation("MONDO:2", "Strong"), Curation("MONDO:3", "Strong")]
-        + [Curation("MONDO:3", "Refuted")],
+        "FAS": [
+            Curation("MONDO:1", "Strong", frozenset({"AD"})),
+            Curation("MONDO:2", "Strong", frozenset({"AD"})),
+            Curation("MONDO:2", "Moderate", frozenset({"AR"})),
+            Curation("MONDO:2", "Limited", frozenset({"SD"})),
+            Curation("MONDO:3", "Strong"),
+            Curation("MONDO:3", "Refuted"),
+        ],
         "LPAR6": [Curation("MONDO:4", "Strong")],
     }
     found = gene_diseases(clingen, gencc)
     assert found["FAS"] == [
-        Curation("MONDO:1", "Definitive"),
-        Curation("MONDO:2", "Strong"),
+        Curation("MONDO:1", "Definitive", frozenset({"AR"})),
+        Curation("MONDO:2", "Strong", frozenset({"AD", "AR"})),
         Curation("MONDO:3", "Disputed"),
     ]
     assert found["LPAR6"] == [Curation("MONDO:4", "Strong")]
+
+
+def test_a_recessive_submission_joins_clingens_dominant_disease() -> None:
+    """LRSAM1's neuropathy (MONDO:0013753): dominant by ClinGen; two of GenCC's submitters
+    list it as recessive too, so a copy of it is no dominant disease's alone. A dominant
+    submission adds nothing to a disease ClinGen curates as recessive."""
+    ad, ar = frozenset({"AD"}), frozenset({"AR"})
+    cmt = "MONDO:0013753"
+    found = gene_diseases(
+        {
+            "LRSAM1": [Curation(cmt, "Definitive", ad)],
+            "GENE": [Curation("MONDO:1", "Definitive", ar)],
+        },
+        {
+            "LRSAM1": [Curation(cmt, "Strong", ad), Curation(cmt, "Strong", ar)],
+            "GENE": [Curation("MONDO:1", "Strong", ad)],
+        },
+    )
+    assert found["LRSAM1"] == [Curation(cmt, "Definitive", ad | ar)]
+    assert found["GENE"] == [Curation("MONDO:1", "Definitive", ar)]
+
+
+def test_a_lone_submitter_makes_no_disease_dominant() -> None:
+    """ADGRV1's febrile seizures (MONDO:0011443): one Moderate against one Limited."""
+    ad = frozenset({"AD"})
+    against = [Curation("MONDO:1", "Moderate", ad), Curation("MONDO:1", "Limited", ad)]
+    assert aggregate(against) == [Curation("MONDO:1", "Moderate")]
+    assert aggregate(against[:1]) == against[:1]
+    two = [*against, Curation("MONDO:1", "Strong", ad)]
+    assert aggregate(two) == [Curation("MONDO:1", "Strong", ad)]
+
+
+def test_names_are_read_from_the_export() -> None:
+    assert load_gencc(HEAD)["RIMS1"][0].name == "cone-rod dystrophy 7"

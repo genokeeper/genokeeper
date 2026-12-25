@@ -19,6 +19,7 @@ from genokeeper.evidence.clinvar import (
     CFTR_5T_NOTE,
     INHERITANCE_REASON,
     SF_LOSS_NOTES,
+    X_LINKED_NOTE,
     clnsig_class,
     grade_clinvar,
 )
@@ -320,7 +321,7 @@ def _above_ba1(
     ("dosage", "sex", "topic", "reason"),
     [
         ("1", {"male": True, "haploid": True}, "risks", "hemizygous (haploid locus)"),
-        ("1", {"male": False}, "carrier", None),
+        ("1", {"male": False}, "carrier", X_LINKED_NOTE),
         ("2", {"male": False}, "risks", None),
     ],
     ids=["a man's one copy", "a woman's one copy", "a woman's two copies"],

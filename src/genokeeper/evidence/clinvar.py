@@ -30,6 +30,7 @@ from dataclasses import dataclass
 
 from genokeeper.config import Grading
 from genokeeper.evidence.clingen import NEGATIVE_VALIDITY, POSITIVE_VALIDITY
+from genokeeper.evidence.disease import Dominance
 from genokeeper.genelists import (
     INHERITANCE,
     REPORT_ALL,
@@ -109,6 +110,7 @@ ASSERTION_TERMS = frozenset(
 ) | {LEGACY_RISK_TERM}
 
 _DOSAGES = frozenset({"0", "1", "2", "unknown"})
+_NO_DOMINANCE = Dominance()
 # ClinVar's molecular consequences (MC) that truncate for ACMG SF's TTN rule: nonsense,
 # frameshift, splice acceptor and splice donor.
 SF_TRUNCATING = frozenset({"SO:0001587", "SO:0001589", "SO:0001574", "SO:0001575"})
@@ -124,6 +126,12 @@ NO_CURATION_REASON = "no ClinGen gene validity"
 NOT_MATCHED_REASON = "ClinGen curation not matched to this disease; gene-level"
 RISK_PART_REASON = "risk_factor has no review status"
 INHERITANCE_REASON = "inheritance unknown"
+MATERNAL_REASON = "maternal inheritance (mitochondrial DNA)"
+X_LINKED_NOTE = "X-linked: one copy can affect a woman too; how often and how badly depends on the disease"
+DOMINANT_NOTE = (
+    "ClinVar's record also names a dominant condition ({}), for which one copy is enough; it"
+    " does not say which condition this variant causes"
+)
 # CFTR's 5T allele by its ClinVar variation ID, and what its statement says beside its class
 # (https://www.ncbi.nlm.nih.gov/clinvar/variation/242535/: "not associated with cystic
 # fibrosis when detected in isolation"; a longer TG tract raises the risk, PMID 14685937).
@@ -327,8 +335,10 @@ def placement(
     inheritance: str | None,
     male: bool,
     haploid: bool,
+    dominance: Dominance = _NO_DOMINANCE,
 ) -> tuple[Kind, Topic | None, list[str]]:
-    """Kind, topic and reasons from the class, the gene's inheritance and the dosage.
+    """Kind, topic and reasons from the class, the gene's inheritance and the dosage, and
+    the `dominance` of the claim's own diseases, where it has any.
 
     A claim that would be a finding at an `unknown` dosage is unassessed instead, keeping
     the topic and reasons it would have had: what is unknown is the user's genotype, so it
@@ -342,6 +352,7 @@ def placement(
         inheritance=inheritance,
         male=male,
         haploid=haploid,
+        dominance=dominance,
     )
     if kind is Kind.FINDING and dosage == "unknown":
         return Kind.UNASSESSED, topic, reasons
@@ -357,6 +368,7 @@ def _claim_placement(
     inheritance: str | None,
     male: bool,
     haploid: bool,
+    dominance: Dominance,
 ) -> tuple[Kind, Topic | None, list[str]]:
     """Kind, topic and reasons as if an `unknown` dosage could be any (`placement` makes
     such a finding unassessed).
@@ -364,6 +376,14 @@ def _claim_placement(
     On a haploid locus (`haploid`: a male's chrX or chrY outside the PARs) one copy is the
     whole genotype, so a pathogenic or conflicting claim with a copy is a finding under
     risks whatever the gene's inheritance, and never carrier status.
+
+    A claim whose every disease is dominant is placed as a dominant gene's, though its gene
+    is listed recessive: HBB's erythrocytosis, HNRNPU's epilepsy (a truncating variant only
+    where ClinGen says that one lost copy is enough: `sources.panel.grade_claim`). Not in an ACMG SF gene,
+    whose list reports two variants there. A record that names dominant and recessive
+    diseases stays carrier status, with DOMINANT_NOTE: GJB2's 35delG and R75W name both.
+    A woman's one X-linked copy is carrier status with X_LINKED_NOTE, but a risk in the genes
+    whose every heterozygote ACMG SF reports (Table 1, footnote a: GLA and OTC).
     """
     sf = lists["acmg_sf"].genes
     tier3 = lists["carrier_tier3"].genes
@@ -389,21 +409,30 @@ def _claim_placement(
         return Kind.FINDING, Topic.RISKS, unknown or [HEMIZYGOUS_REASON]
     mode = gene_mode(gene, lists, inheritance)
     if mode not in INHERITANCE:
-        return Kind.FINDING, Topic.RISKS, [INHERITANCE_REASON, *unknown]
+        why = MATERNAL_REASON if gene.startswith("MT-") else INHERITANCE_REASON
+        return Kind.FINDING, Topic.RISKS, [why, *unknown]
+    if mode == "AR" and dominance.only and gene not in sf:
+        mode = "AD"
+    reported = lists["acmg_sf"].report.get(gene) == REPORT_ALL
     carrier = gene in carrier_genes(lists) and (
-        mode == "AR" or (mode == "XL" and not male)
+        mode == "AR" or (mode == "XL" and not male and not reported)
     )
     if dosage == "unknown":
         return Kind.FINDING, (Topic.CARRIER if carrier else Topic.RISKS), unknown
     if mode == "AD" or dosage == "2" or (mode == "XL" and male):
         return Kind.FINDING, Topic.RISKS, []
-    if carrier:
-        return Kind.FINDING, Topic.CARRIER, []
+    if carrier and mode == "XL":
+        return Kind.FINDING, Topic.CARRIER, [X_LINKED_NOTE]
     if mode == "AR":
-        # A single het in a recessive gene outside the carrier lists.
-        return Kind.NON_FINDING, None, []
-    # An XL het in a female, outside the carrier lists.
-    return Kind.FINDING, Topic.RISKS, []
+        names = sorted(dominance.names)
+        more = f" and {len(names) - 2} more" if len(names) > 2 else ""
+        named = [DOMINANT_NOTE.format(" / ".join(names[:2]) + more)] if names else []
+        # Outside the carrier lists a single het in a recessive gene is no finding.
+        if carrier:
+            return Kind.FINDING, Topic.CARRIER, named
+        return Kind.NON_FINDING, None, named
+    # An XL het in a female, outside the carrier lists or in a gene ACMG SF reports.
+    return Kind.FINDING, Topic.RISKS, [X_LINKED_NOTE]
 
 
 def truncates(consequence: str) -> bool:
@@ -489,6 +518,8 @@ def grade_clinvar(
     validity_source: str | None = None,
     clinpgx: Mapping[str, str] | None = None,
     gene_calls: Collection[str] = frozenset(),
+    dominance: Dominance = _NO_DOMINANCE,
+    validity_note: str | None = None,
 ) -> ValidityGrade:
     """Grade one ClinVar claim at a site where the user has `dosage` copies of the allele.
 
@@ -500,7 +531,9 @@ def grade_clinvar(
     allele; a `vid` in `ba1_exceptions` (`load_ba1_exceptions`) is exempt from BA1 and BS1.
     `gene_validity` is the ClinGen classification `match_curation` gives the claim, and
     `validity_matched` whether a curation of the claim's own disease gave it;
-    `validity_source` who gave it, named in the reasons when given (GenCC's, slice 3f).
+    `validity_source` who gave it, named in the reasons when given (GenCC's, slice 3f),
+    `validity_note` the bad rating it outweighs (`CurationMatch.note`).
+    `dominance` is what the claim's own diseases say of one copy (`disease.dominance`).
     A drug_response claim's reason is `drug_response_reason` of its `vid`, `clinpgx` and
     `gene_calls`; where `clinpgx` names annotations it is unassessed at every genotype, carried
     or not: the verdicts are those annotations' own statements.
@@ -548,6 +581,8 @@ def grade_clinvar(
             validity_matched=validity_matched,
             validity_source=validity_source,
         )
+    if validity_note and cls in ("pathogenic", "conflicting"):
+        level_reasons = [*level_reasons, validity_note]
     kind, topic, kind_reasons = placement(
         cls=cls,
         gene=gene,
@@ -556,6 +591,7 @@ def grade_clinvar(
         inheritance=inheritance,
         male=male,
         haploid=haploid,
+        dominance=dominance,
     )
     if cls == "drug_response" and vid in (clinpgx or {}) and dosage != "unknown":
         kind, topic, kind_reasons = Kind.UNASSESSED, Topic.DRUGS, []

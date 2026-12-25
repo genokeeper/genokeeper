@@ -19,6 +19,7 @@ from genokeeper.evidence.clinvar import (
     NO_CONCLUSION,
     NO_DIRECTION,
     NOT_MATCHED_REASON,
+    X_LINKED_NOTE,
     ValidityGrade,
     clnsig_class,
     grade_clinvar,
@@ -290,7 +291,7 @@ def test_stars(clnrevstat: str, expected: int) -> None:
             Validity.STRONG,
             Kind.FINDING,
             Topic.CARRIER,
-            NOT_MATCHED,
+            f"{NOT_MATCHED}; {X_LINKED_NOTE}",
         ),
         (
             "hemizygous P in an XL Tier 3 gene, male",
@@ -1074,7 +1075,8 @@ def test_dominant_gene_outside_table_uses_fallback() -> None:
 def test_xlinked_gene_uses_fallback() -> None:
     # DMD: XL (ACMG Tier 3), no [bs1_by_gene] value.
     grade = _grade(gene="DMD", clnrevstat=ONE_STAR, faf_grpmax=0.02)
-    assert (grade.level, grade.reason) == (Validity.CONFLICTING, BS1_REASON)
+    assert grade.level == Validity.CONFLICTING
+    assert grade.reason == f"{BS1_REASON}; {X_LINKED_NOTE}"
 
 
 def test_unknown_inheritance_uses_fallback() -> None:

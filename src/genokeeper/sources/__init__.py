@@ -9,7 +9,7 @@ then `write_collected` writes them all with one accounting row per tool, counted
 rows' kinds after those steps. So a new source is one more `Source` in the run's list.
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -86,6 +86,8 @@ class RunContext:
     validity_source: Mapping[str, str] = field(default_factory=dict)
     # Gene -> its diseases by ClinGen and GenCC both (`evidence.gencc.gene_diseases`).
     diseases: Mapping[str, list[Curation]] = field(default_factory=dict)
+    # The genes ClinGen's dosage score says one lost copy of is enough (score 3).
+    haploinsufficient: Collection[str] = frozenset()
 
 
 class Source(Protocol):
