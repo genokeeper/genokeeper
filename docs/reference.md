@@ -721,6 +721,11 @@ be either reference or never looked at, and no negative could be stated from it.
   caller's own GQ and is never above medium, and each call carries the warning `not
   calibrated: called by <caller> <version> outside this pipeline`. The caller and version are
   what the header declares; nothing checks them. A genotype is stored unphased.
+  A `medium` here is therefore the caller's opinion and not a measurement, and it can be too
+  kind: on one public whole genome run both ways, 2,088 of 947,908 genotypes (0.22%) read
+  `medium` from the file and `low` from the reads, where the calibration measured an error of
+  1.0% to 7.2% for their kind; about 3,840 statements, nearly all GWAS associations, rest on
+  them (BR-175). Confirm in a clinical laboratory whatever matters.
 - **Not assessed, with the reason `needs the reads: this run was built from a VCF`:** chrM
   (ClinVar's chrM claims, MITOMAP, the mitochondrial haplogroup), CYP2D6, CYP2B6, HLA-A, HLA-B
   and MT-RNR1 for PharmCAT, read-backed phase, repeats, SMN1 and SMN2, the Y haplogroup, the
@@ -755,7 +760,12 @@ checked there. The file is read where it lies,
 read-only; the import's copy stays under the working folder's `reports/`, and no part of it is
 sent anywhere. The lab needs the same bootstrap as for a run from reads, though the aligner
 and DeepVariant are not started. The tests run invented files, where each rule above is
-asserted; a whole genome has not been run from a gVCF yet.
+asserted. One public whole genome (HG002) has been run from the gVCF this pipeline's own
+DeepVariant wrote and compared with the run from its reads: every difference was one this
+section names or follows from it. A `low` genotype is given to the scores and to the blood-group
+caller as missing, so a score can move (by at most 5.8 percentile points there) and a blood
+group can be unassessed (four there). A whole file called outside this pipeline has been imported,
+and not yet run to the end.
 
 ## The fine-scale reference
 
