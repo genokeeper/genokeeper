@@ -9,8 +9,10 @@ Some statements of earlier versions were wrong, and some established findings we
 This concerns disease variants from ClinVar, drug annotations, the osteoporosis score, repeat
 expansions, SMN1 and research associations; each error is listed below with what was said and
 what is said now. To get the corrected results, update and run `genokeeper run` again, or
-`genokeeper refresh`: no calibration is needed, and the alignment is not read. No result of
-Genokeeper is a diagnosis, before this version or after it.
+`genokeeper refresh`. No calibration table has to be built again, and the alignment, the variant
+calling and the annotation of new variants are not repeated; the steps that are repeated took
+about one and a half to two hours on a public genome on one Mac (the list is below). No result
+of Genokeeper is a diagnosis, before this version or after it.
 
 ### Errors of released versions, corrected
 
@@ -18,14 +20,24 @@ Each of these hid something established, or told a person something its own sour
 By the release tags every one of them is in each release from 0.1.0 to 0.3.1. A store built by
 one of those keeps the old text and grades until the next run. The most harmful come first.
 
-What the next run costs:
+What the next run costs, after any of 0.1.0 to 0.3.1:
 
-- No calibration: a slice 3f table measured under the released files stays current, since the two
-  reworded files (the HLA statements and the traits) are read by no measure, and
-  `genokeeper calibrate` and the refresh plan count it as current too.
-- A few short steps are repeated (runs of homozygosity, blood groups, ancestry) from the calls
-  the run already has, and the ancestry panel's allele frequencies are read once; the alignment
-  is not read.
+- No calibration table has to be built again. No table's inputs changed but two reworded files
+  (the HLA statements and the traits), which no measure reads: a slice 3f table measured under
+  the released files stays current, and `genokeeper calibrate` and the refresh plan count it
+  as current too. The `ancestry_fine` table is new and optional, for a new statement only.
+- Not repeated: the alignment, the variant calling, the annotation of new variants (VEP and
+  SpliceAI), and the callers of deletions, copy number, insertions, repeats, SMN1 and the
+  paralog loci.
+<!-- The two polygenic-score steps' line goes here. -->
+- Repeated from the calls the run already has, with the time each took in earlier runs of
+  public HG002 on one Mac: the sites for the runs of homozygosity (73 to 102 minutes in three
+  runs, the long one), the Neanderthal share (about 7 minutes), the ancestry shares (about one),
+  the research associations and ClinVar's variants (a few minutes together), the blood groups
+  and the closest groups (seconds). The ancestry panel's allele frequencies are read once, not
+  timed.
+- For a man the Y haplogroup is called again (2 to 3 minutes). This one step reads the run's
+  kept alignment.
 - The explanations of polygenic scores, research associations and drug annotations are written
   again by the next `genokeeper explain`, because their claims gained a key.
 
