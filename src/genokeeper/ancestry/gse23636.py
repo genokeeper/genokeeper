@@ -227,7 +227,26 @@ def write_cohort(ref: Path, work: Path) -> Path:
                 work / "c3.pvar", {r[1] for r in rows if r[5] == "1"}, work / "flip.txt"
             )
         _plink2(step, work)
+    _assert_alleles(ref / "pruned.bim", work / f"{COHORT}.bim")
     return work / f"{COHORT}.bed"
+
+
+def _assert_alleles(ref_bim: Path, cohort_bim: Path) -> None:
+    """`ValueError` unless the cohort's bim has every site of the reference's with the same
+    two allele columns: the genotypes are joined by site id alone, so a site whose alleles
+    plink2 left the other way round would be read inverted."""
+    theirs = {
+        f[1]: f[4:6]
+        for line in cohort_bim.read_text().splitlines()
+        if (f := line.split())
+    }
+    ours = [line.split() for line in ref_bim.read_text().splitlines()]
+    differ = sum(theirs.get(f[1]) != f[4:6] for f in ours)
+    if differ:
+        raise ValueError(
+            f"the cohort's alleles differ from the reference's at {differ} of"
+            f" {len(ours)} sites"
+        )
 
 
 def _write_complements(pvar: Path, ids: set[str], out: Path) -> None:

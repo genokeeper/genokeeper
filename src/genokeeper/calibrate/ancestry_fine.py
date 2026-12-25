@@ -34,7 +34,7 @@ import random
 import tempfile
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -101,8 +101,7 @@ class AncestryFineTable:
     each factor's [claims, wrong] over every held-out individual. `nested`: [claims, wrong]
     when each fold is judged by a rule chosen on the other folds only. `told`: what each kind
     of held-out individual is told under the kept rule. `small`: each small group's
-    leave-one-out count. `extended`: the second reference's gate
-    (`ancestry.extended.measure_gate`), None where that reference is not built."""
+    leave-one-out count."""
 
     folds: int
     seed: int
@@ -120,7 +119,6 @@ class AncestryFineTable:
     # The 5th, 25th, 50th, 75th and 95th percentile of the held-out individuals' repeat
     # spread: where a person's own repeat spread sits among them.
     repeat_spread: list[float] = field(default_factory=list[float])
-    extended: dict[str, Any] | None = None
 
     def named_small(self) -> set[str]:
         """The small groups whose leave-one-out check passed."""
@@ -419,18 +417,10 @@ def _small_groups(
     return found
 
 
-def build_table(ref: Path, lab: Path | None = None) -> AncestryFineTable:
-    """`measure` under a scratch folder inside the reference's folder, with the gate of
-    `lab`'s second reference where that one is built (it has its manifest)."""
-    from genokeeper.ancestry import extended  # it imports this module
-
+def build_table(ref: Path) -> AncestryFineTable:
+    """`measure` under a scratch folder inside the reference's folder."""
     with tempfile.TemporaryDirectory(dir=ref, prefix=".measure-") as tmp:
-        table = measure(ref, Path(tmp))
-    second = extended.reference_dir(lab) if lab else None
-    if second is None or not (second / extended.MANIFEST).is_file():
-        return table
-    with tempfile.TemporaryDirectory(dir=second, prefix=".measure-") as tmp:
-        return replace(table, extended=extended.measure_gate(second, Path(tmp)))
+        return measure(ref, Path(tmp))
 
 
 # --- the file, the versions, the report -----------------------------------------------------
@@ -487,38 +477,25 @@ def report(table: AncestryFineTable) -> str:
             f"{group}: {v['right']} of {v['tested']} leave-one-out nearest to it;"
             f" {'named' if v['named'] else 'not named'}"
         )
-    if table.extended is None:
-        lines.append("second reference: not built")
-    else:
-        lines += [
-            f"second reference, {k}: {v}"
-            + (" (the verdict is from the unrounded values)" if k == "batch" else "")
-            for k, v in table.extended.items()
-        ]
     return "\n".join(lines)
 
 
 def versions(lab: Path) -> dict[str, str]:
     """What the table is measured under: the reference's manifest (its panel checksums,
-    counts and sites), the second reference's manifest (or that it is absent), the plink2
-    image, and this module's design and constants with the gate's. `OSError` without the
-    main manifest (`tables.open_table` reads that as stale)."""
-    from genokeeper.ancestry import extended
+    counts and sites), the plink2 image, and this module's design and constants. `OSError`
+    without the manifest (`tables.open_table` reads that as stale)."""
     from genokeeper.ancestry.build_fine import MANIFEST, reference_dir
     from genokeeper.checksum import sha256_file
     from genokeeper.containers import IMAGES
 
-    second = extended.reference_dir(lab) / extended.MANIFEST
     return {
         "panel": sha256_file(reference_dir(lab) / MANIFEST),
-        "extended": sha256_file(second) if second.is_file() else "absent",
         "plink2": IMAGES["pgsc_plink2"],
         "design": DESIGN,
         "constants": json.dumps(
             [closest.N_PC, MIN_GROUP, MIN_CENTROID, REPLICATES, closest.KEEP_FRACTION,
              closest.BLOCK, closest.SEED, FOLDS, SEED, list(CLEAR_FACTORS),
              WRONG_CLAIM_MAX, SELECT_MARK, MIN_CLAIMS, GATE_MIN_CLAIMS,
-             list(SMALL_GROUPS), SMALL_MISSES, extended.NAMING_SHARE,
-             extended.NAMING_WILSON, extended.BATCH_D_MAX, extended.BATCH_INFLATION_MAX]
+             list(SMALL_GROUPS), SMALL_MISSES]
         ),
     }  # fmt: skip

@@ -134,6 +134,8 @@ def _handler(_args: argparse.Namespace) -> int:
         f" {data['reference_part']} people added, {data['test_part']} held out)",
         file=sys.stderr,
     )
+    for key, value in data["gate"].items():
+        print(f"second reference, gate, {key}: {value}", file=sys.stderr)
     return 0
 
 

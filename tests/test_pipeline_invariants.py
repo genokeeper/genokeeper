@@ -5434,7 +5434,8 @@ def _fine_references(
     g: Genome, monkeypatch: pytest.MonkeyPatch, *, second: bool
 ) -> AncestryFineTable:
     """A slice 3f table, main's fine reference and, with `second`, the second one (the files
-    a step's key hashes), a current `ancestry_fine` table whose gate names the group, and the
+    a step's key hashes, its manifest with a gate that names the group), a current
+    `ancestry_fine` table, and the
     tools that place a person faked."""
     write_slice3f(g.lab)
     lab = g.lab.paths.lab
@@ -5443,9 +5444,12 @@ def _fine_references(
         for name in pipeline.FINE_REFERENCE_FILES:
             (folder / name).parent.mkdir(parents=True, exist_ok=True)
             (folder / name).write_text(f"{folder.name} {name}\n")
+    if second:
+        record = {"gate": FINE_GATE, "gate_under": extended.gate_versions()}
+        (extended.reference_dir(lab) / "manifest.json").write_text(json.dumps(record))
     table = AncestryFineTable(
         folds=5, seed=1, n_pc=20, replicates=10, sites=100, accuracy={}, clear={},
-        clear_factor=2.0, outlier_scaled=3.0, small={}, extended=FINE_GATE,
+        clear_factor=2.0, outlier_scaled=3.0, small={},
     )  # fmt: skip
     write_calibration_table(
         lab,
@@ -5491,6 +5495,27 @@ def test_the_extended_step_is_absent_without_its_manifest(
     assert "closest" in steps and "closest-extended" not in steps
     assert asked == []
     assert _closest_row(genome, run_id) == _mains_row(table)
+
+
+def test_a_gate_measured_under_other_settings_is_not_read_and_the_run_says_so(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    table = _fine_references(genome, monkeypatch, second=True)
+    manifest = extended.reference_dir(genome.lab.paths.lab) / "manifest.json"
+    found = {"first": extended.GROUP}
+    monkeypatch.setattr(pipeline.fine_closest, "nearest_person", lambda *_: dict(found))
+    said = "the second fine reference is not read"
+    for record in ({"gate": FINE_GATE, "gate_under": ["other"]}, {"sites": 1}):
+        manifest.write_text(json.dumps(record))
+        capsys.readouterr()
+        assert _closest_row(genome, _run_genome(genome)) == _mains_row(table)
+        assert said in capsys.readouterr().err
+    manifest.write_text(
+        json.dumps({"gate": FINE_GATE, "gate_under": extended.gate_versions()})
+    )
+    row = _closest_row(genome, _run_genome(genome))
+    assert row[1]["independent_check"]["status"] == "confirmed"
+    assert said not in capsys.readouterr().err
 
 
 def test_its_failure_leaves_the_closest_statement_as_it_was(

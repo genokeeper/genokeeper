@@ -226,7 +226,9 @@ def test_the_command_builds_both_references(
 ) -> None:
     second = tmp_path / "second" / "manifest.json"
     second.parent.mkdir()
-    second.write_text('{"sites": 5, "reference_part": 3, "test_part": 2}')
+    second.write_text(
+        '{"sites": 5, "reference_part": 3, "test_part": 2, "gate": {"named": true}}'
+    )
     monkeypatch.setattr(
         build_fine, "load_paths", lambda: type("P", (), {"lab": tmp_path})()
     )
@@ -234,7 +236,9 @@ def test_the_command_builds_both_references(
     monkeypatch.setattr(extended, "build", lambda _lab: second)
     args = build_parser().parse_args(["build-fine-panel"])
     assert build_fine._handler(args) == 0  # pyright: ignore[reportPrivateUsage]
-    assert "5 sites, 3 people added, 2 held out" in capsys.readouterr().err
+    said = capsys.readouterr().err
+    assert "5 sites, 3 people added, 2 held out" in said
+    assert said.endswith("second reference, gate, named: True\n")
 
 
 def test_the_checked_selection_is_tied_to_the_pins() -> None:

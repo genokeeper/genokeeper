@@ -2,10 +2,13 @@
 at the sites it shares with GSE23636 (`ancestry.gse23636`), pruned among those, with part of
 that cohort added to the one group `GROUP`; the rest of the cohort is held out in `test.bed`.
 
-The gate (`measure_gate`, kept in the `ancestry_fine` table): the group is named on this
-reference only if the held-out part is nearest to it often enough and a chip batch check
-passes. The batch check stops a chip artefact from being read as a population match; its
-anchor is the held-out people's coordinates and allele frequencies, who built no file.
+The gate (`measure_gate`, measured by the build and kept in this reference's manifest with
+what it was measured under; `read_gate` gives it only while that still holds): the group is
+named on this reference only if the held-out part is nearest to it often enough and a chip
+batch check passes. The batch check stops a chip artefact from being read as a population
+match; its anchors are the held-out people's coordinates, compared with those of the panel's
+own people of the group, and the allele frequencies of those own people, compared with the
+cohort's added part.
 """
 
 import hashlib
@@ -21,6 +24,7 @@ from typing import Any
 from genokeeper.ancestry import build_fine, closest, gse23636, panel_fine
 from genokeeper.calibrate import ancestry_fine
 from genokeeper.checksum import sha256_file
+from genokeeper.containers import IMAGES
 
 GROUP = "Jew_Ashkenazi.HO"
 FOLDER = "ancestry-fine-extended"
@@ -151,7 +155,11 @@ def _build(lab: Path, out: Path, opener: panel_fine.Opener) -> Path:
     (out / SPLIT).write_text(json.dumps({"reference": reference, "test": test}))
     _assert_held_out(out)
     closest.write_reference(out)
+    with tempfile.TemporaryDirectory(dir=out, prefix=".measure-") as tmp:
+        gate = measure_gate(out, Path(tmp))
     data = {
+        "gate": gate,
+        "gate_under": gate_versions(),
         "cohort": {pin.name: pin.sha256 for pin in gse23636.PINS},
         "sites": len(_ids(out / "pruned.bim")),
         **counts,
@@ -165,6 +173,27 @@ def _build(lab: Path, out: Path, opener: panel_fine.Opener) -> Path:
 
 
 # --- the gate -------------------------------------------------------------------------------
+
+
+def gate_versions() -> list[object]:
+    """What a gate is measured under, beside the reference's own files: its numbers, the
+    folds and the plink2 image."""
+    return [
+        NAMING_SHARE, NAMING_WILSON, WILSON_Z, BATCH_COMPONENTS, BATCH_D_MAX,
+        BATCH_INFLATION_MAX, ancestry_fine.FOLDS, ancestry_fine.SEED, closest.N_PC,
+        IMAGES["pgsc_plink2"],
+    ]  # fmt: skip
+
+
+def read_gate(lab: Path) -> dict[str, Any] | None:
+    """The gate of the lab's second reference; None without that reference's manifest, with
+    one that cannot be read, or with a gate measured under anything but `gate_versions`."""
+    try:
+        data = json.loads((reference_dir(lab) / MANIFEST).read_text())
+    except OSError, ValueError:
+        return None
+    current = isinstance(data, dict) and data.get("gate_under") == gate_versions()
+    return data.get("gate") if current else None
 
 
 def wilson_low(k: int, n: int) -> float:
@@ -262,7 +291,7 @@ def fold_counts(ref: Path, work: Path) -> dict[str, list[int]]:
 
 def measure_gate(ref: Path, work: Path) -> dict[str, Any]:
     """Whether the second reference in `ref` may name `GROUP`, and the counts a statement and
-    the table's report cite; scratch files under `work`. Containers: plink2."""
+    the build's closing lines cite; scratch files under `work`. Containers: plink2."""
     cents = closest.read_centroids(ref)
     held = list(
         closest.project(read_test(ref), ref / closest.PCA_DIR, work / "test").values()

@@ -5634,6 +5634,16 @@ def run_genome(
         if fine_table is None
         else typing_not_run(CLOSEST_STEP)
     )
+    fine_gate = fine_extended.read_gate(lab)
+    if (
+        fine_gate is None
+        and fine_extended.reference_dir(lab).joinpath("manifest.json").is_file()
+    ):
+        print(
+            "genokeeper run: the second fine reference is not read: its gate is missing or"
+            " was measured under other settings; run `genokeeper build-fine-panel`",
+            file=sys.stderr,
+        )
     no_population = None if similarity is not None else f"not run: {similarity_failed}"
     typing_sources: list[Source] = [
         HlaSource(
@@ -5683,6 +5693,7 @@ def run_genome(
             archaic=typing.archaic,
             closest=typing.closest,
             closest_extended=typing.closest_extended,
+            fine_gate=fine_gate,
             fine_table=fine_table,
             not_run={
                 name: why

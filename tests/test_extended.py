@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from genokeeper.ancestry import build_fine, closest, extended, gse23636, panel_fine
-from genokeeper.calibrate import ancestry_fine
+from genokeeper.calibrate import ancestry_fine, tables
+from genokeeper.tools import ToolFailed
 
 Genotypes = dict[str, list[int]]  # person -> the bed's two-bit code per site
 
@@ -146,7 +147,15 @@ def _stub(
     monkeypatch.setattr(build_fine, "build_fine_panel", panel)
     monkeypatch.setattr(gse23636, "_plink2", plink2)
     monkeypatch.setattr(closest, "run_pca", lambda _bed, out: out.mkdir(exist_ok=True))
+
+    def gate(ref: Path, work: Path) -> dict[str, object]:
+        # Measured on the finished files, in a scratch folder of the reference's own.
+        assert (ref / closest.CENTROIDS).is_file() and work.parent == ref
+        manifest_there.append((ref / extended.MANIFEST).exists())
+        return {"named": True}
+
     monkeypatch.setattr(closest, "project", project)
+    monkeypatch.setattr(extended, "measure_gate", gate)
     return lab, genotypes, lambda: manifest_there
 
 
@@ -165,6 +174,8 @@ def test_the_manifest_is_written_last_and_holds_no_id(
     data = json.loads(text)
     digest = data.pop("ids_digest")
     assert data == {
+        "gate": {"named": True},
+        "gate_under": extended.gate_versions(),
         "cohort": {p.name: p.sha256 for p in gse23636.PINS},
         "sites": 2,
         "shared_before_pruning": 3,
@@ -193,7 +204,8 @@ def test_the_manifest_is_written_last_and_holds_no_id(
     monkeypatch.setattr(gse23636, "_plink2", _renaming(gse23636._plink2))  # pyright: ignore[reportPrivateUsage]
     again = json.loads(extended.build(lab).read_text())
     assert again["ids_digest"] != digest
-    assert manifest_there() == [False, False]
+    assert manifest_there() == [False, False, False, False]
+    assert extended.read_gate(lab) == {"named": True}
 
 
 def _renaming(
@@ -237,6 +249,27 @@ def test_a_failed_fetch_leaves_no_folder(
         extended.build(lab)
     assert not extended.reference_dir(lab).exists()
     assert (build_fine.reference_dir(lab) / build_fine.MANIFEST).is_file()
+
+
+def test_a_gate_that_cannot_be_measured_costs_the_second_reference_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The main reference and its calibration table are as they were, and the table is
+    still current: the gate is no part of it."""
+    lab, _, _ = _stub(tmp_path, monkeypatch, COHORT)
+    main = build_fine.reference_dir(lab) / build_fine.MANIFEST
+    measured = ancestry_fine.versions(lab)
+    tables.write_table(lab, ancestry_fine.NAME, lambda _staging: None, measured)
+
+    def broken(_ref: Path, _work: Path) -> dict[str, object]:
+        raise ToolFailed(137, ["plink2"])
+
+    monkeypatch.setattr(extended, "measure_gate", broken)
+    with pytest.raises(ToolFailed):
+        extended.build(lab)
+    assert not extended.reference_dir(lab).exists() and extended.read_gate(lab) is None
+    assert main.read_text() == "{}" and ancestry_fine.versions(lab) == measured
+    assert isinstance(tables.open_table(lab, ancestry_fine.NAME), tables.Current)
 
 
 # --- the gate -------------------------------------------------------------------------------

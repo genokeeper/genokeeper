@@ -1103,14 +1103,14 @@ def _slice3f_claims(tmp_path: Path) -> dict[str, dict[str, Any]]:
                 clear_factor=2.0,
                 outlier_scaled=3.0,
                 small={},
-                extended={
-                    "named": True,
-                    "held_out": [200, 200],
-                    "reference_people": 278,
-                    "others": [0, 4016],
-                    "sites": 34727,
-                },
             ),
+            fine_gate={
+                "named": True,
+                "held_out": [200, 200],
+                "reference_people": 278,
+                "others": [0, 4016],
+                "sites": 34727,
+            },
             closest_extended={
                 "first": "Jew_Ashkenazi.HO",
                 "genotyped": 0.95,

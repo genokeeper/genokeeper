@@ -156,6 +156,7 @@ def test_the_cohort_is_written_on_the_references_strand_and_reference_allele(
         "rs3\tchr1:30:C:T\tchr1\t30\tC\t1\n"  # not a site of this reference
     )
     seen: list[list[str]] = []
+    written = [(ref / "pruned.bim").read_text()]  # what the last step leaves as the bim
 
     def plink2(args: list[str], _work: Path) -> None:
         seen.append(list(args))
@@ -164,6 +165,8 @@ def test_the_cohort_is_written_on_the_references_strand_and_reference_allele(
                 "#CHROM\tPOS\tID\tREF\tALT\n"
                 "1\t10\tchr1:10:G:A\tG\tA\n1\t20\tchr1:20:C:T\tG\tA\n"
             )
+        if args[-1] == "/work/cohort":
+            (work / "cohort.bim").write_text(written[0])
 
     monkeypatch.setattr(gse23636, "_plink2", plink2)
     assert gse23636.write_cohort(ref, work) == work / "cohort.bed"
@@ -173,3 +176,10 @@ def test_the_cohort_is_written_on_the_references_strand_and_reference_allele(
     assert to_ref[to_ref.index("--ref-allele") + 1 :][:3] == ["/work/ref.txt", "2", "1"]
     assert (work / "ref.txt").read_text() == "chr1:10:G:A\tG\nchr1:20:C:T\tC\n"
     assert to_ref[0:2] == ["--pfile", "/work/c4"] and flip[-1] == "/work/c4"
+    # What plink2 wrote is compared with the reference's alleles at every site: a site left
+    # the other way round, or left out, refuses the cohort.
+    swapped = "1\tchr1:10:G:A\t0\t10\tA\tG\n1\tchr1:20:C:T\t0\t20\tC\tT\n"
+    for text, differ in ((swapped, 1), ("1\tchr1:10:G:A\t0\t10\tA\tG\n", 1), ("", 2)):
+        written[0] = text
+        with pytest.raises(ValueError, match=f"differ .* at {differ} of 2 sites"):
+            gse23636.write_cohort(ref, work)

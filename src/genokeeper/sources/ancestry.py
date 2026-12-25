@@ -50,8 +50,8 @@ ANCESTRY_NOTE = (
 TOO_FEW = (
     "a reference group with too few samples may also be close; this panel cannot tell"
 )
-# The second reference's answer for its one group, filled from the table's gate
-# (`ancestry.extended.measure_gate`): S1 where it has the group as the person's nearest,
+# The second reference's answer for its one group, filled from that reference's
+# gate (`ancestry.extended.read_gate`): S1 where it has the group as the person's nearest,
 # S2 where main's reference lists the group and the second one does not confirm it.
 S1 = (
     "{group} is your nearest group in a second reference with {reference_people} people of"
@@ -79,6 +79,7 @@ def closest_claim(
     result: Mapping[str, Any],
     table: AncestryFineTable,
     extended: Mapping[str, Any] | None = None,
+    gate: Mapping[str, Any] | None = None,
 ) -> tuple[dict[str, object] | None, list[str], str | None]:
     """The claim's fields, its reasons and, when nothing can be said, why: `(None, [],
     reason)`. Only groups with `MIN_GROUP` reference individuals, or a small group the
@@ -86,7 +87,8 @@ def closest_claim(
     answer, and the statement says so.
 
     `extended` is the person on the second reference (`closest.nearest_person` with the
-    share of its sites genotyped). It is read only where the table's gate names `GROUP`
+    share of its sites genotyped) and `gate` that reference's gate
+    (`ancestry.extended.read_gate`). The first is read only where the gate names `GROUP`
     and `MIN_OVERLAP` of those sites are genotyped, and not where no reference group is
     close; otherwise the claim is the one without it. Read, it decides what is said of
     `GROUP` and of no other group: the group is confirmed when it is the person's nearest
@@ -115,7 +117,7 @@ def closest_claim(
     first_d, first = ranked[0]
     reasons = [CLOSEST]
     far = first_d / groups[first]["spread"] > table.outlier_scaled
-    gate, second = table.extended or {}, extended or {}
+    gate, second = gate or {}, extended or {}
     usable = (
         bool(gate.get("named"))
         and float(second.get("genotyped", 0.0)) >= MIN_OVERLAP
@@ -235,6 +237,7 @@ class AncestrySource:
     closest: Mapping[str, Any] | None = None
     fine_table: AncestryFineTable | None = None
     closest_extended: Mapping[str, Any] | None = None
+    fine_gate: Mapping[str, Any] | None = None
 
     def _closest(self) -> tuple[dict[str, object] | None, list[str], str | None]:
         """The closest statement's fields, reasons and why it is unassessed."""
@@ -242,7 +245,9 @@ class AncestrySource:
             return None, [], None
         if self.fine_table is None:
             return None, [], "no current ancestry_fine table: run genokeeper calibrate"
-        return closest_claim(self.closest, self.fine_table, self.closest_extended)
+        return closest_claim(
+            self.closest, self.fine_table, self.closest_extended, self.fine_gate
+        )
 
     def _results(self) -> dict[str, tuple[dict[str, object] | None, list[str]]]:
         """Per statement: its claim's own fields (None without a result) and its

@@ -797,16 +797,23 @@ The reference has 7 individuals of the Ashkenazi group (`Jew_Ashkenazi.HO`), so 
 statement says of that group rests on a leave-one-out check of seven people. `genokeeper
 build-fine-panel` therefore builds a second reference beside the first, under
 `<lab>/ancestry-fine-extended/`: the same panel at the sites it shares with GSE23636 (471
-Ashkenazi controls genotyped on an Affymetrix 6.0 array; public, GEO), LD-pruned among those
-sites, with part of that cohort added to the one group. The rest of the cohort is held out and
-builds no file of the reference: the held-out part is min(200, 45% of the cohort) people drawn
+Ashkenazi controls genotyped on an Affymetrix 6.0 array; GEO series GSE23636, public since
+2010-08-16; Bray et al., PNAS 2010, [doi:10.1073/pnas.1004381107](https://doi.org/10.1073/pnas.1004381107);
+the series' summary record states no terms of use, and none was established beyond that,
+BR-173), LD-pruned among those sites, with part of that cohort added to the one group. The rest
+of the cohort is held out: its people are in no file of the reference, but they do take part in
+two filters that choose the cohort's sites before the split (a site not variable in the whole
+cohort, or missing in more than 5% of it, is dropped). The held-out part is min(200, 45% of the cohort) people drawn
 with a fixed seed (20261223), and each part must hold at least 100. The cohort's two files and
 UCSC's hg18 to hg38 chain are downloaded once (222 MB), each pinned by sha256; nothing derived
 from them ships. A second build that fails removes its folder and leaves the first reference as
 it was.
 
-**What runs for whom.** `genokeeper calibrate --only ancestry_fine` measures a gate on the second
-reference and keeps it in the same table. A run on a lab that has the second reference projects
+**What runs for whom.** `genokeeper build-fine-panel` measures a gate on the second reference
+as the last step of building it and keeps it in that reference's manifest, with the numbers
+and the plink2 image it was measured under; a gate measured under other ones is not read.
+No calibration table holds anything of the second reference: building, rebuilding or
+removing it leaves `ancestry_fine` current. A run on a lab that has the second reference projects
 the person on it once (step `closest-extended`) and keeps the nearest group of all. The second
 reference decides only what is said of
 this one group. Every other part of the statement, the listed groups and their distances
@@ -822,10 +829,11 @@ of the first.
   of the held-out people differ by at most 1.2 held-out standard deviations, and the
   genomic-control inflation of the allele-frequency difference between the panel's own people
   and the cohort's added part is under 1.3. The verdict is computed on the unrounded values; the
-  table stores them rounded to three places.
+  manifest stores them rounded to three places.
 
-The table also counts, over five folds of the second reference, how many held-out people of
-every other group have this group as their nearest; the statement cites that count.
+The build also counts, over five folds of the second reference, how many held-out people of
+every other group have this group as their nearest. The statement cites that count; it is not
+one of the gate's conditions.
 
 **What the statement says.** A person is *confirmed* when the group is their nearest in the
 second reference. Then the claim carries `independent_check` with status `confirmed`, and the reason gives
@@ -838,12 +846,11 @@ first reference lists the group and the person is not confirmed, the group stays
 status is `not_confirmed` and the reason says so in place of the leave-one-out sentence. Not
 confirmed and not listed: nothing changes.
 
-**The fallback.** With no second reference, no gate in the table, a gate that does not name the
+**The fallback.** With no second reference, no gate in its manifest or one measured under other
+numbers, a gate that does not name the
 group, a `closest-extended` step that failed, or under 75% of the second reference's sites
 genotyped in the calls, the statement is exactly the one the first reference gives alone. The
-step's failure is never a reason to withhold `ancestry:closest`. A table measured before the
-second reference existed, or before it was rebuilt, is stale: `genokeeper calibrate --only
-ancestry_fine` rebuilds it.
+step's failure is never a reason to withhold `ancestry:closest`.
 
 **Limits.**
 
@@ -870,8 +877,11 @@ three sequenced people of the group (the GIAB trio's benchmark genotypes), two w
 while all three had the group as their nearest. So the rule reads the nearest group, the
 quantity the counts below measure, and leaves "no group is close" to the first reference.
 
-**Measured** (the build and the table of 2026-12-24, on macOS arm64 and again on Linux x86_64
-with every figure equal). The second reference has 34,727 sites (137,353 shared before pruning)
+**Measured** (builds of 2026-12-24, on macOS arm64 and again on Linux x86_64 with every figure
+equal; both labs hold the GIAB trio's benchmark sets. With those sets the second build repeats
+the kinship check against the trio at its own sites and drops one panel person the first
+reference keeps (BR-085); a lab without them keeps that person, so its own counts of other
+groups' people are one higher than these). The second reference has 34,727 sites (137,353 shared before pruning)
 and 278 people of the group: the panel's 7 and 271 of the cohort; 200 are held out. Of the 200,
 200 have the group as their nearest of all (lower end of the Wilson interval 0.981). Over five
 folds, 0 of 4,016 held-out people of other groups and 278 of 278 of the group's own have it as
