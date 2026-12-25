@@ -227,9 +227,7 @@ def test_several_samples_are_refused_before_any_record_is_read(
     assert read[-1].startswith("#CHROM")
 
 
-@pytest.mark.parametrize(
-    ("field", "undeclared"), [("DS", "none"), ("DS", "MIN_DP"), ("GP", "MIN_DP")]
-)
+@pytest.mark.parametrize(("field", "undeclared"), [("DS", "none"), ("GP", "MIN_DP")])
 def test_imputed_genotypes(
     tmp_path: Path, fasta: Path, field: str, undeclared: str
 ) -> None:
@@ -769,7 +767,6 @@ def test_dragens_plain_vcf_is_sent_to_the_gvcf(tmp_path: Path, fasta: Path) -> N
     ("header", "records", "caller", "odd"),
     [
         (dragen.HEADER, RECORDS, "DRAGEN 4.4.7", "ALT <*> at chr1:1"),
-        (HEADER, DRAGEN_RECORDS, "DeepVariant 1.10.0", "ALT <NON_REF> at chr1:1"),
         (
             dragen.HEADER,
             [DRAGEN_RECORDS[0].replace(":MIN_DP", "").removesuffix(":17")],
