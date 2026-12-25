@@ -4,16 +4,18 @@ A VCF holds calls and no reads, so a run built from one keeps neither of the two
 reads give: an error rate measured for each genotype, and every result that is read from
 the alignment. What it can still state rests on the file saying, at each site, whether the
 sample is reference, variant or unread, and only a gVCF does. `check_calls` therefore takes
-one person's GRCh38 gVCF from DeepVariant, the one dialect `genotype.gvcf` reads, and
-refuses everything else in one line.
+one person's GRCh38 gVCF from DeepVariant or DRAGEN, the two dialects `genotype.gvcf`
+reads, and refuses everything else in one line.
 
 Nobody attacks here: the file is of unknown origin and the person is honest. The checks
 guard against a wrong answer, and their anchors are the file's own bytes, which a header
 cannot move: the REF base of each record against the lab's FASTA, the ALT and FORMAT of
 its records, and whether any record is a reference block. A `##contig` length is a second,
 weaker proof of the build. The header's caller and version are self-declared and cannot be
-checked: they are shown and recorded, never used to choose a behaviour. What these checks
-cannot see: whether the file is one whole germline genome (an exome or a filtered file
+checked. The caller chooses which of the two dialects the records are held against, and
+records of the other are refused; GATK writes DRAGEN's block symbol too, so a GATK file
+relabelled as DRAGEN's passes. The version is shown and recorded, never used to choose a
+behaviour. What these checks cannot see: whether the file is one whole germline genome (an exome or a filtered file
 looks the same in its first records), whether it was edited after its caller wrote it
 (merged with another file, normalised, lifted over from another build: a lifted file has
 GRCh38's REF bases, and may have lost records and broken blocks on the way), and anything
@@ -68,8 +70,11 @@ UNMASKED_REASON = (
 # The records `check_calls` reads: as many as the reads gate takes from a BAM.
 SAMPLE = 100_000
 CALLER = "DeepVariant"
+DRAGEN = "DRAGEN"
 
-_BLOCK = "<*>"
+# The symbol each caller writes for the allele it did not see: alone in a record's ALT, it
+# marks a reference block.
+BLOCKS = {CALLER: "<*>", DRAGEN: "<NON_REF>"}
 # The filters `_FILTERED` names beside PASS, which every header has.
 _NAMED = ("RefCall", "NoCall")
 # A record under another filter than the three the reader knows, as a bcftools
@@ -77,7 +82,7 @@ _NAMED = ("RefCall", "NoCall")
 # filter, which is not one: a block under any other is such a record too.
 _FILTERED = (
     'FILTER!="PASS" && FILTER!="RefCall" && FILTER!="NoCall"'
-    f' && (FILTER!="." || N_ALT>1 || ALT!="{_BLOCK}")'
+    f' && (FILTER!="." || N_ALT>1 || ALT!="{BLOCKS[CALLER]}")'
 )
 # Bumped when `import_calls` writes other files from the same input.
 IMPORT_VERSION = "3"
@@ -106,12 +111,12 @@ _GRCH38_CHR1 = 248_956_422
 _FROM_READS = (
     "genokeeper reads GRCh38. With the BAM, CRAM or FASTQ, run from the reads (--reads)"
 )
-_FROM_DEEPVARIANT = f"genokeeper reads gVCFs from: {CALLER}"
+_READS_FROM = f"genokeeper reads gVCFs from: {', '.join(BLOCKS)}"
 _FORMAT = re.compile(r"##FORMAT=<ID=([^,>]+)")
 
 
 class CallsRefused(RuntimeError):
-    """The file is not one person's GRCh38 gVCF from DeepVariant."""
+    """The file is not one person's GRCh38 gVCF from DeepVariant or DRAGEN."""
 
 
 @dataclass(frozen=True)
@@ -119,12 +124,14 @@ class Accepted:
     """A gVCF `check_calls` took: the caller and version its header declares (labels;
     the version only when it reads as one, else `UNREADABLE_VERSION`) and whether its
     contigs are named `chr1` or `1`. The sample's name is not carried: nothing reads it,
-    and it is the file author's text."""
+    and it is the file author's text. `older_scale` marks a DRAGEN file whose header has no
+    `##ML=` line: made without the machine-learning step that recalibrates its GQ."""
 
     path: Path
     caller: str
     version: str
     contigs: Literal["chr", "plain"]
+    older_scale: bool = False
 
 
 # What a refusal shows, and `Accepted.version` holds, for a header's version line that
@@ -135,6 +142,11 @@ UNREADABLE_VERSION = "(version not readable)"
 # sentence written for whoever, person or agent, reads the output.
 _TOKEN = re.compile(r"[0-9A-Za-z<>*._+-]{1,32}")
 _VERSION = re.compile(r"[0-9]+(\.[0-9]+){1,3}([-+.][0-9A-Za-z]{1,12})?")
+# DRAGEN's own header line. `ID=HashTableBuild`, on a line of the same name, is the
+# version that built the reference's index. In `SW: 13.021.779.4.4.7` the last three
+# numbers are the release; the rest of the line can hold names and paths.
+_DRAGEN_LINE = re.compile(r"##DRAGEN(?:CommandLine|Version)=<ID=dragen,")
+_DRAGEN_VERSION = re.compile(r"\bSW: *(?:[0-9]+\.)*([0-9]+\.[0-9]+\.[0-9]+)(?![0-9.])")
 # The callers a refusal names, each by a word of its `##source` line. Nothing else of
 # that line is shown: it can hold a person's name or a path.
 _KNOWN_CALLERS = (
@@ -185,6 +197,8 @@ class _Header:
     # The first of `_KNOWN_CALLERS` a `##source` line names.
     source: str | None = None
     gatk: bool = False
+    dragen: str | None = None
+    machine_learning: bool = False
 
     def caller(self) -> str:
         """The caller a refusal names."""
@@ -221,6 +235,12 @@ def _read(path: Path) -> tuple[_Header, list[list[str]]]:
                 written = _token(line.partition("=")[2].strip())
                 known = _VERSION.fullmatch(written)
                 header.version = written if known else UNREADABLE_VERSION
+            elif _DRAGEN_LINE.match(line):
+                release = _DRAGEN_VERSION.search(line)
+                written = _token(release[1]) if release else "?"
+                header.dragen = UNREADABLE_VERSION if written == "?" else written
+            elif line.startswith("##ML="):
+                header.machine_learning = True
             elif line.startswith("##source="):
                 said = line.lower()
                 header.source = header.source or next(
@@ -264,7 +284,7 @@ def _ref_mismatch(
 ) -> tuple[int, str | None]:
     """The reference bases compared at a record on `fasta`'s contig `name`, and the first
     difference as text, or None. A base the FASTA has as `N` (a gap, or a block the lab's
-    reference masks) is not compared, nor is a record at position 0, the format's
+    reference masks) or as another ambiguity code (`M`) is not compared, nor is a record at position 0, the format's
     telomere; a record past the contig's end is a difference. The contig is shown by the
     FASTA's name for it, not the file's."""
     length = fasta.get_reference_length(name)
@@ -279,7 +299,7 @@ def _ref_mismatch(
     compared = 0
     for offset, base in enumerate(ref.upper()):
         there = have[offset : offset + 1]
-        if there == "N":
+        if there and there not in "ACGT":
             continue
         compared += 1
         if base != there:
@@ -336,13 +356,14 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
     In this order: no such file, or a directory or a pipe; a file that cannot be read;
     not a VCF (a BCF is named); a line longer than `LINE`; no sample, or several; in a
     file of one sample, a line that is no record; imputed genotypes
-    (`DS` or `GP` declared); a primary contig whose declared length is not the FASTA's
+    (`DS` declared; or `GP`, where neither a block's `MIN_DP` nor DRAGEN's header says the
+    caller wrote it); a primary contig whose declared length is not the FASTA's
     (GRCh37 and T2T-CHM13 named by chr1's); no record; a REF base that is not the FASTA's,
     a record past its contig's end, or no record on a contig of the FASTA to compare; a
-    caller that is not DeepVariant by its header, or records that are not DeepVariant's
-    gVCF (a symbolic ALT other than `<*>`, a FORMAT field of the dialect not declared, a
-    block without `MIN_DP`, a variant record whose FILTER is `.`, which DeepVariant
-    never leaves empty); and no reference block at all, which is a VCF that lists only
+    caller that is neither DeepVariant nor DRAGEN by its header, or records that are not
+    that caller's gVCF (a symbolic ALT other than its own (`BLOCKS`), a FORMAT field of the
+    dialect not declared, a block without `MIN_DP`, a variant record whose FILTER is `.`,
+    which neither leaves empty); and no reference block at all, which is a VCF that lists only
     variant sites."""
     if not path.exists():
         raise CallsRefused(f"{path}: no such file")
@@ -375,7 +396,8 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
             f"{path}: holds {len(header.samples)} samples; a run reads one person's"
             " sample"
         )
-    for field in ("DS", "GP"):
+    called = header.dragen is not None or "MIN_DP" in header.formats
+    for field in ("DS",) if called else ("DS", "GP"):
         if field in header.formats:
             raise CallsRefused(
                 f"{path}: imputed genotypes (FORMAT {field}), not sequencing calls"
@@ -385,8 +407,18 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
     if not records:
         raise CallsRefused(f"{path}: holds no record")
 
-    if header.version is None:
-        raise CallsRefused(f"{path}: called by {header.caller()}; {_FROM_DEEPVARIANT}")
+    if header.version is not None:
+        caller, version = CALLER, header.version
+    elif header.dragen is not None:
+        caller, version = DRAGEN, header.dragen
+    elif header.caller() == DRAGEN:
+        raise CallsRefused(
+            f"{path}: its header names DRAGEN and gives no version (no DRAGENCommandLine"
+            " or DRAGENVersion line with ID=dragen), so what wrote it cannot be told"
+        )
+    else:
+        raise CallsRefused(f"{path}: called by {header.caller()}; {_READS_FROM}")
+    symbol = BLOCKS[caller]
     blocks = 0
     odd = next(
         (
@@ -402,10 +434,10 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
         where = f"{_token(fields[0])}:{fields[1]}"
         alts = fields[4].split(",")
         keys = fields[8].split(":") if len(fields) > 8 else []
-        symbolic = next((a for a in alts if a.startswith("<") and a != _BLOCK), None)
+        symbolic = next((a for a in alts if a.startswith("<") and a != symbol), None)
         if symbolic is not None:
             odd = f"ALT {_token(symbolic)} at {where}"
-        elif alts == [_BLOCK]:
+        elif alts == [symbol]:
             blocks += 1
             if "MIN_DP" not in keys:
                 odd = f"a reference block without MIN_DP at {where}"
@@ -413,21 +445,23 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
             odd = f"a variant record without a FILTER at {where}"
     if odd is not None:
         raise CallsRefused(
-            f"{path}: its header says {CALLER} {header.version}, but its records are"
-            f" not written as {CALLER} writes a gVCF ({odd}); {_FROM_DEEPVARIANT}"
+            f"{path}: its header says {caller} {version}, but its records are"
+            f" not written as {caller} writes a gVCF ({odd}); {_READS_FROM}"
         )
     if not blocks:
         raise CallsRefused(
             f"{path}: lists only variant sites, so a site it does not list could be"
             " reference or unread; pass the gVCF, or the BAM or CRAM as --reads"
+            + (". DRAGEN names its gVCF *.hard-filtered.gvcf.gz" * (caller == DRAGEN))
         )
     if fasta is None:
         return None
     return Accepted(
         path=path,
-        caller=CALLER,
-        version=header.version,
+        caller=caller,
+        version=version,
         contigs="chr" if records[0][0].startswith("chr") else "plain",
+        older_scale=caller == DRAGEN and not header.machine_learning,
     )
 
 
@@ -622,7 +656,14 @@ def import_calls(
     run_tool(["bcftools", "index", "-t", str(gvcf)])
     variants = ["bcftools", "view", "--no-version", "--threads", str(threads), "-A"]
     # The filter is judged before `-A` trims: a block is the record whose one ALT is `<*>`.
-    variants += ["-e", f'N_ALT=1 && ALT="{_BLOCK}"', "-Oz", "-o", str(vcf), str(gvcf)]
+    variants += [
+        "-e",
+        f'N_ALT=1 && ALT="{BLOCKS[CALLER]}"',
+        "-Oz",
+        "-o",
+        str(vcf),
+        str(gvcf),
+    ]
     run_tool(variants)
     run_tool(["bcftools", "index", "-t", str(vcf)])
     try:
