@@ -30,13 +30,13 @@ from genokeeper.deletions.screen import DELETION_SCREEN_LIMITS
 from genokeeper.evidence.predicted import NOT_HAPLOINSUFFICIENT
 from genokeeper.insertions import INSERTIONS_TOOL
 from genokeeper.paralogs import LOCI, GauchianCall, PsCall
+from genokeeper.query import Filters, query, show
+from genokeeper.repeats.loci import Allele, RepeatCall
+from genokeeper.smn import ParascopyCall, SmnCaller
 from genokeeper.sources import write_collected
 from genokeeper.sources.cnv import CNV_TOOL, WHOLE_GAIN
 from genokeeper.sources.deletions import CONFIRM_BY
 from genokeeper.sources.paralogs import LpaSource, ParalogSource
-from genokeeper.query import Filters, query, show
-from genokeeper.repeats.loci import Allele, RepeatCall
-from genokeeper.smn import ParascopyCall, SmnCaller
 from genokeeper.sources.repeats import REPEATS_TOOL, RepeatSource
 from genokeeper.sources.smn import SMN_TOOL, SmnSource
 from genokeeper.store.db import SCHEMA_VERSION, connect, start_run, transaction

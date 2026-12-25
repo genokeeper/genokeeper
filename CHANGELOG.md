@@ -7,9 +7,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ### Errors of released versions, corrected
 
-Each of these told a person something its own source does not say. They are in every release
-up to 0.3.1 that has the feature. A store keeps the old text until the genome is run again
-(`genokeeper run`).
+Each of these told a person something its own source does not say. By the release tags every
+one of them is in each release from 0.1.0 to 0.3.1. A store built by one of those keeps the
+old text and grades: run `genokeeper run` again to rebuild your results.
 
 - **The osteoporosis score was read backwards.** PGS002768 was shown as "bone mineral density (a
   low percentile means a higher osteoporosis risk)". The PGS Catalog describes it as a score "with
@@ -24,8 +24,8 @@ up to 0.3.1 that has the feature. A store keeps the old text until the genome is
 - **No SMN1 copy was called "a calling error in a healthy adult".** No copy is the genotype of
   spinal muscular atrophy, which can begin in adulthood. When both callers find none it is now a
   finding under risks, worded as possible zero copies to confirm by MLPA, a false zero possible
-  and its rate not measured, not a diagnosis. A zero at STRC, which stays unassessed, is no longer
-  called a calling error either.
+  and its rate not measured, not a diagnosis; the default view shows it. A zero at STRC, which
+  stays unassessed, is no longer called a calling error either.
 - **A research association called its allele a "risk allele" also when the study gives it lower
   odds.** Since 2021 the GWAS Catalog keeps an odds ratio under 1 as reported. A finding's claim
   now carries `effect_direction` (`higher`, `lower`, or none), and the skill says "associated
@@ -34,15 +34,24 @@ up to 0.3.1 that has the feature. A store keeps the old text until the genome is
 - **A repeat finding did not say whose it was.** A woman with one expanded AR copy of two was
   graded as a man is; she is now filed under carrier status (women with one expanded copy are
   typically unaffected). Both FXN alleles expanded, the genotype of Friedreich ataxia, was filed
-  as carrier status; it is now under risks and says so.
+  as carrier status; it is now under risks and says so. `genotype` answered that genotype, and
+  no SMN1 copy, would have answered `possible_carrier`; both answer `needs_confirmation`.
 - **A repeat size was called "below the disease range" where another source puts it inside.**
   The thresholds are STRchive's; MedlinePlus says people with 29 to about 39 JPH3 repeats may
   develop symptoms and puts ATXN3's disease above 50 repeats. Such a size now says that sources
   differ, and is still not a finding.
+- **Nothing said that a low HDL cholesterol or vitamin D score is the unfavourable end, and the
+  chronotype score did not say which way it counts.** A score's claim now carries
+  `unfavourable` (`low` for HDL cholesterol, vitamin D, and the research scores for grip
+  strength, fat-free mass and physical activity); the dashboard and the skill say it. The
+  chronotype score reads "a high percentile means more of an evening person". The direction of
+  all 72 scores was compared with their sources; only the osteoporosis score was reversed.
+- **A DPYD deletion or insertion said "CPIC advises testing before fluoropyrimidines".** CPIC's
+  guideline is for a genotype already known; the note now names the bodies that do advise a
+  test (the EMA, DPWG).
 - Smaller wordings: two strong MC1R variants read "red hair likely" (in the cited study most
   people with two variants are blond or light brown); a CYP1A2 A/C genotype read "intermediate"
-  (in the cited study it is close to C/C); the skill named bone density as the one score where a
-  low percentile is the unfavourable side (it is HDL cholesterol's); one X and no Y did not say
+  (in the cited study it is close to C/C); one X and no Y did not say
   that depth cannot tell it from loss of Y in nearly all blood cells of a man.
 - A research association tied at the smallest p-value was kept by its place in the download, so
   a refresh could change its study and effect size with no new evidence; the study accession
