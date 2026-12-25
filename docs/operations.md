@@ -76,9 +76,11 @@ remove the line that put its `tools/bin` on PATH.
 **Docker memory.** The polygenic scores' matching steps used to need the most, 34.6 GB on a 30x
 genome. They now run in batches of scoring files sized for 16 GB, or for Docker's memory when it
 has less, and on public HG002 genotypes all 45 chosen scores ran with Docker at 16 GB. A run warns
-when Docker has less than that, and names a scoring file too big for the memory there is. The other
-steps have not been measured with less than 36 GB, so the README still asks for it, which needs a
-Mac with 48 GB or more ([#50](https://github.com/genokeeper/genokeeper/issues/50)). Change it in
+when Docker has less than that, and names a scoring file too big for the memory there is. Each of
+the other heavy steps has run within 16 GB on a public genome too, on a Mac or a Linux PC, but not all
+of them in one run, so the README still asks for 36 GB, which needs a Mac with 48 GB or more
+([#50](https://github.com/genokeeper/genokeeper/issues/50)). INSurVeyor, which finds insertions, comes
+closest to the limit, with 13.2 GiB of its own. Change it in
 Docker Desktop, Settings, Resources. DeepVariant sizes its work to Docker's memory, so less memory
 only makes it slower.
 
