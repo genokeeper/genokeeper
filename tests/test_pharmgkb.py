@@ -9,6 +9,7 @@ committed.
 
 import json
 import zipfile
+from compression import zstd
 from dataclasses import replace
 from pathlib import Path
 
@@ -24,12 +25,17 @@ from genokeeper.evidence.clinvar import NO_CLINPGX_REASON
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.evidence.pharmgkb import (
     DOWNLOADS,
+    LESS,
+    MORE,
     RESEARCH_LEVEL,
     ClinicalAnnotations,
     by_vid,
     clinvar_alleles,
+    directions,
+    genotype_label,
     left_by_pharmcat,
     locate,
+    panel_frequencies,
     read_clinical_annotations,
 )
 from genokeeper.genelists import load_gene_lists
@@ -37,13 +43,17 @@ from genokeeper.genotype.gvcf import NOCALL_REASON, Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim
 from genokeeper.pgx.pharmcat import DOSING, PHARMCAT_GENES
+from genokeeper.pipeline import CallMismatch, check_calls
+from genokeeper.query import Filters, query, unassessed_reason
 from genokeeper.sources import RunContext, write_collected
 from genokeeper.sources.panel import grade_claim
 from genokeeper.sources.pharmgkb import (
+    DIRECTION_UNREAD,
     PHARMGKB_RESEARCH_TOOL,
     PHARMGKB_TOOL,
     RESEARCH_REASON,
     PharmGkbSource,
+    genotype_share,
 )
 from genokeeper.store.db import (
     Level,
@@ -55,7 +65,7 @@ from genokeeper.store.db import (
 )
 from genokeeper.store.writer import StoreWriter
 
-TNF = Ann("655384799", "rs1800629", "TNF", "2B", ("AA", "AG", "GG"))
+TNF = Ann("655384799", "rs1800629", "TNF", "2B", ("AA", "AG", "GG"), worse=("AA", "AG"))
 VKORC1 = Ann("655385028", "rs8050894", "VKORC1", "1B", ("CC", "CG", "GG"))
 SCN1A = Ann(
     "613978931", "rs3812718", "SCN1A", "2B", category="Dosage", drugs="carbamazepine"
@@ -72,6 +82,34 @@ CHRNA5 = Ann(
     category="Toxicity;Dosage",
     drugs="nicotine",
     phenotypes="Tobacco Use Disorder",
+    worse=("AA", "AG"),
+)
+# ClinPGx's own words, https://www.clinpgx.org/clinicalAnnotation/1446905691 (CC BY-SA 4.0).
+_ANEMIA = (
+    "Patients with the rs1127354 {} genotype and chronic hepatitis C may have {} risk of"
+    " anemia {} when treated with peginterferon alfa-2b and ribavirin. However, conflicting"
+    " evidence has been reported."
+)
+ITPA = Ann(
+    "1446905691",
+    "rs1127354",
+    "ITPA",
+    "2B",
+    ("AA", "AC", "CC"),
+    category="Toxicity",
+    drugs="ribavirin",
+    phenotypes="Anemia",
+    texts=(
+        _ANEMIA.format(
+            "AA", "a decreased", "when compared to patients with the CC genotype"
+        ),
+        _ANEMIA.format(
+            "AC", "a decreased", "when compared to patients with the CC genotype"
+        ),
+        _ANEMIA.format(
+            "CC", "an increased", "as compared to patients with the AA or AC genotype"
+        ),
+    ),
 )
 
 
@@ -279,9 +317,9 @@ RELIABLE = Reliability(p_wrong=1e-6, level=Level.HIGH, flags=(), warnings=())
 
 
 def test_carried_annotation_is_finding(tmp_path: Path) -> None:
-    """Carried (one or two copies): a finding under drugs; not carried: a non-finding;
-    unknown: unassessed, never a finding. 1B is strong, 2A and 2B moderate. The claim
-    holds no annotation text and no dosing word: a category naming dose is left out."""
+    """The genotype the source calls worse: a finding under drugs; unknown, or a text that
+    speaks of a dose: unassessed. 1B is strong, 2A and 2B moderate. The claim holds no
+    dosing word: such a text and a category naming dose are left out."""
     read = read_clinical_annotations(
         _download(tmp_path, [TNF, CHRNA5, SCN1A, Ann("9", "rs9", "GENEX", "2A")])
     )
@@ -293,7 +331,11 @@ def test_carried_annotation_is_finding(tmp_path: Path) -> None:
         (genex, ("chr1", 1000, "C", "T"), _called("unknown"), RELIABLE),
     ]
     source = PharmGkbSource(
-        rows, input_rows=6, dropped={"level_1a": 2}, version=read.created
+        rows,
+        input_rows=6,
+        dropped={"level_1a": 2},
+        version=read.created,
+        frequencies={("chr15", 78590583, "G", "A"): 0.2},
     )
     collected = source.collect(_context(tmp_path))
     assert collected.tool == PHARMGKB_TOOL == "pharmgkb"
@@ -324,6 +366,10 @@ def test_carried_annotation_is_finding(tmp_path: Path) -> None:
         "category": "Toxicity",
         "condition": "Tobacco Use Disorder",
         "drugs": [{"drug": "nicotine"}],
+        "genotype_label": "AA",
+        "direction": "less favourable",
+        "text": CHRNA5.text("AA"),
+        "genotype_share": 0.04,
     }
     tnf_row = by_id[f"pharmgkb:{tnf.annotation_id}"].statement
     assert (tnf_row["kind"], tnf_row["validity"], tnf_row["actionable"]) == (
@@ -332,14 +378,206 @@ def test_carried_annotation_is_finding(tmp_path: Path) -> None:
         False,
     )
     scn1a_row = by_id[f"pharmgkb:{scn1a.annotation_id}"].statement
-    assert scn1a_row["kind"] == "non_finding"
-    assert json.loads(str(scn1a_row["claim"]))["category"] is None
+    assert (scn1a_row["kind"], scn1a_row["reason"]) == ("unassessed", DIRECTION_UNREAD)
+    scn1a_claim = json.loads(str(scn1a_row["claim"]))
+    assert (scn1a_claim["category"], scn1a_claim["text"]) == (None, None)
+    assert (scn1a_claim["genotype_label"], scn1a_claim["genotype_share"]) == (
+        "CC",
+        None,
+    )
     assert by_id[f"pharmgkb:{genex.annotation_id}"].statement["kind"] == "unassessed"
     for row in collected.rows:
         text = json.dumps(row.statement)
         assert not DOSING.search(text), text
-        assert "decreased" not in text  # no annotation text
     assert (collected.input_rows, collected.dropped) == (6, {"level_1a": 2})
+
+
+def _kinds(tmp_path: Path, ann: Ann, ref: str, alt: str) -> list[object]:
+    """The kinds of `ann` at no, one and two copies of `alt`."""
+    (read,) = read_clinical_annotations(_download(tmp_path, [ann])).annotations
+    rows = [(read, ("chr1", 1000, ref, alt), _called(d), RELIABLE) for d in "012"]
+    collected = PharmGkbSource(rows, 3, {}, "20261205").collect(_context(tmp_path))
+    return [r.statement["kind"] for r in collected.rows]
+
+
+def test_the_sources_own_words_decide_which_genotype_is_a_finding(
+    tmp_path: Path,
+) -> None:
+    """ITPA rs1127354: the reference homozygote is the one at "an increased risk of
+    anemia"; before, the carriers of the protective allele were the finding."""
+    assert _kinds(tmp_path, ITPA, "C", "A") == ["finding", "non_finding", "non_finding"]
+
+
+def test_the_runs_check_reads_the_genotype_from_the_call(tmp_path: Path) -> None:
+    """A finding on two reference copies passes where the source calls that genotype the
+    worse; a kind or a genotype the call does not give is refused. An unread text is
+    unassessed on a known call, and says why."""
+    read = read_clinical_annotations(_download(tmp_path, [ITPA, SCN1A])).annotations
+    sites = [("chr20", 3213196, "C", "A"), ("chr2", 166078000, "C", "T")]
+    source = PharmGkbSource(
+        [(a, s, _called("0"), RELIABLE) for a, s in zip(read, sites, strict=True)],
+        2,
+        {},
+        "20261205",
+    )
+    con = connect(tmp_path / "genomelab.duckdb")
+    run_id = start_run(con, {}, {"pharmgkb": "20261205"})
+    ctx = replace(_context(tmp_path), run_id=run_id)
+    with transaction(con):
+        write_collected(
+            StoreWriter(con, tmp_path / "work"), con, run_id, [source.collect(ctx)]
+        )
+    check_calls(con, run_id)
+    (site,) = query(con, run_id, Filters(), list_unassessed=True).to_json()[
+        "unassessed_sites"
+    ]
+    assert (site["gene"], unassessed_reason(site)) == ("SCN1A", DIRECTION_UNREAD)
+
+    itpa = "WHERE statement_id = 'pharmgkb:1446905691'"
+    for change in (
+        "kind = 'non_finding'",
+        "claim = replace(CAST(claim AS VARCHAR), '\"CC\"', '\"AC\"')",
+    ):
+        con.execute("BEGIN")
+        con.execute(f"UPDATE statement SET {change} {itpa}")
+        with pytest.raises(CallMismatch, match="1 ClinPGx annotations"):
+            check_calls(con, run_id)
+        con.execute("ROLLBACK")
+
+
+BETWEEN = (
+    "a decreased risk of harm as compared to patients with the AA genotype, but an"
+    " increased risk"
+)
+_SAID = "Patients with the {} genotype may have {} as compared to patients with the {} genotype"
+
+
+@pytest.mark.parametrize(
+    ("category", "texts", "read"),
+    [
+        pytest.param(
+            # https://www.clinpgx.org/clinicalAnnotation/655385102, salmeterol
+            "Efficacy",
+            [("a decreased response", "GG"), ("an increased response", "AA")]
+            + [("an increased response", "AA")],
+            {"AA": LESS, "AG": MORE, "GG": MORE},
+            id="the heterozygote with the better",
+        ),
+        pytest.param(
+            "Toxicity",
+            [("an increased risk of harm", "AG or GG")]
+            + [(BETWEEN, "GG")]
+            + [("a decreased risk of harm", "AA or AG")],
+            {"AA": LESS, "AG": LESS, "GG": MORE},
+            id="between the two: worse than one",
+        ),
+        pytest.param(
+            # https://www.clinpgx.org/clinicalAnnotation/981237713, cisplatin
+            "Toxicity",
+            [("a decreased risk for drug toxicity and a decreased response", "GG")] * 2
+            + [("an increased risk for drug toxicity and an increased response", "AA")],
+            {},
+            id="two outcomes",
+        ),
+        pytest.param(
+            # https://www.clinpgx.org/clinicalAnnotation/982030805, clopidogrel
+            "Metabolism/PK",
+            [("increased exposure to clopidogrel", "GG")] * 2
+            + [("decreased exposure to clopidogrel", "AA")],
+            {},
+            id="an outcome not judged",
+        ),
+        pytest.param(
+            "Toxicity",
+            [("an increased response", "GG")] * 2 + [("a decreased response", "AA")],
+            {},
+            id="a response to a poison",
+        ),
+        pytest.param(
+            "Efficacy",
+            [("an increased response", "GG")] * 2 + [("an increased response", "AA")],
+            {},
+            id="texts that contradict each other",
+        ),
+        pytest.param(
+            "Efficacy",
+            [("an increased response (decreased survival)", "GG")] * 2
+            + [("a decreased response", "AA")],
+            {},
+            id="a bracket that disagrees",
+        ),
+        pytest.param(
+            "Efficacy",
+            [("an increased response if treated early", "GG")] * 2
+            + [("a decreased response", "AA")],
+            {},
+            id="a condition",
+        ),
+    ],
+)
+def test_a_direction_is_read_only_by_the_rule(
+    category: str, texts: list[tuple[str, str]], read: dict[str, str]
+) -> None:
+    said = {
+        g: _SAID.format(g, what, others) + ". Other factors may also play a part."
+        for g, (what, others) in zip(("AA", "AG", "GG"), texts, strict=True)
+    }
+
+    assert directions(said, [category]) == read
+
+
+def test_a_text_about_another_genotype_is_not_read() -> None:
+    said = {g: TNF.text(g) for g in ("AA", "AG", "GG")}
+    assert directions(said, ["Efficacy"]) == {"AA": LESS, "AG": LESS, "GG": MORE}
+
+    assert directions({**said, "AG": said["AA"]}, ["Efficacy"]) == {}
+
+
+def test_a_tumours_variant_is_no_statement(tmp_path: Path) -> None:
+    """https://www.clinpgx.org/clinicalAnnotation/981475450: "Patients with the somatic
+    rs121434569 CT genotype"."""
+    text = "Patients with the somatic rs121434569 {} genotype may have resistance."
+    labels = ("CC", "CT", "TT")
+    egfr = Ann("981475450", "rs121434569", "EGFR", "2B", labels)
+    egfr = replace(egfr, texts=tuple(text.format(g) for g in labels))
+    read = read_clinical_annotations(_download(tmp_path, [egfr]))
+
+    located, dropped = locate(
+        read.annotations, {"rs121434569": [("chr7", 55181378, "C", "T")]}
+    )
+    assert (located, dropped["somatic"]) == ([], 1)
+
+
+@pytest.mark.parametrize(
+    ("gt", "dosage", "label"),
+    [
+        ("0/0", "0", "CC"),
+        ("1|0", "1", "AC"),
+        ("1/1", "2", "AA"),
+        ("1", "1", None),  # one X in a man
+        ("0/2", "0", None),  # another allele
+        ("1/2", "1", None),
+        ("./.", "unknown", None),
+    ],
+)
+def test_the_sources_label_of_a_call(gt: str, dosage: str, label: str | None) -> None:
+    assert genotype_label("C", "A", gt, dosage) == label
+
+
+def test_how_common_a_genotype_is_comes_from_the_panel(tmp_path: Path) -> None:
+    pvar = tmp_path / "panel.pvar.zst"
+    pvar.write_bytes(
+        zstd.compress(
+            b"##header\n#CHROM\tPOS\tID\tREF\tALT\tFILTER\tINFO\n"
+            b"20\t3213196\tx\tC\tA\tPASS\tAC=1;AF=0.1;AF_afr=0.5\n"
+            b"20\t3213196\ty\tC\tG\tPASS\tAF=0.3\n"
+        )
+    )
+    here, lacking = ("chr20", 3213196, "C", "A"), ("chr20", 3213197, "C", "A")
+
+    assert panel_frequencies(pvar, [here, lacking]) == {here: 0.1}
+    assert [genotype_share(0.1, d) for d in "012"] == [0.81, 0.18, 0.01]
+    assert genotype_share(None, "0") is None
 
 
 # --- slice 3f: level 3 as a research layer ------------------------------------------------
@@ -353,6 +591,7 @@ RESEARCH = Ann(
     category="Efficacy;Dosage",
     drugs="risperidone",
     phenotypes="Schizophrenia",
+    worse=("CT", "TT"),
 )
 
 
@@ -471,7 +710,7 @@ def test_research_accounting_balances(tmp_path: Path) -> None:
 def test_aldh2_rs671_reaches_drugs(tmp_path: Path) -> None:
     """Slice 3f, "Traits": ALDH2 rs671 is in ClinPGx at 2B (annotation 1450810451,
     ethanol, Toxicity), outside PharmCAT's genes, so the existing path already gives a
-    carrier a statement under drugs; no trait statement repeats it."""
+    statement under drugs; no trait statement repeats it. The source calls GG the worse."""
     aldh2 = Ann(
         "1450810451",
         "rs671",
@@ -481,6 +720,7 @@ def test_aldh2_rs671_reaches_drugs(tmp_path: Path) -> None:
         category="Toxicity",
         drugs="ethanol",
         phenotypes="Alcohol abuse",
+        worse=("GG",),
     )
     read = read_clinical_annotations(_download(tmp_path, [aldh2]))
     (kept,) = read.annotations
@@ -488,7 +728,7 @@ def test_aldh2_rs671_reaches_drugs(tmp_path: Path) -> None:
     assert (left, answered) == ([kept], 0)
     located, _ = locate(left, {"rs671": [("chr12", 111803962, "G", "A")]})
     source = PharmGkbSource(
-        [(a, allele, _called("1"), RELIABLE) for a, allele in located],
+        [(a, allele, _called("0"), RELIABLE) for a, allele in located],
         input_rows=1,
         dropped={},
         version=read.created,

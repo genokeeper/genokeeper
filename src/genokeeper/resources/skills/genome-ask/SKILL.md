@@ -463,6 +463,12 @@ Each finding has these keys:
     (`https://www.clinpgx.org/clinicalAnnotation/<id>`);
   - `category`: what the evidence is about — `Efficacy`, `Toxicity`, `Metabolism/PK`,
     `Other`, joined by `; ` — or null (a category naming a dose is never kept);
+  - `genotype_label`: the user's genotype as the source writes it (`CC`), or null (unknown, one X in
+    a man, or another allele);
+  - `direction`: `less favourable` or `more favourable`, what the source's text says of that
+    genotype against the others; null when no rule reads it;
+  - `text`: ClinPGx's own text for that genotype; null when it speaks of a dose, never kept;
+  - `genotype_share`: the share of people worldwide expected to have that genotype, or null;
 
   for a predicted finding (`predicted_variant`, id `predicted:<vid>:<transcript>`, source
   `vep`, at a marker), a variant ClinVar has not classified, with its `classification` always
@@ -961,8 +967,14 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   called and why (its `gene call unresolved: …` warning), never a phenotype for it.
 - `pharmgkb:<annotation_id>` — a PharmGKB (ClinPGx) clinical annotation of level 1B
   (strong) or 2A/2B (moderate) at a marker, in a gene PharmCAT's report gives no drug
-  (outside PharmCAT's genes, or F2, F5 and IFNL3): a finding where the user carries the
-  allele. It is research-grade evidence, not a guideline; say so. For F2 and F5, PharmCAT's
+  (outside PharmCAT's genes, or F2, F5 and IFNL3): a finding where the source's text calls
+  the user's genotype the less favourable one, which is often the common genotype without
+  the variant; a non-finding where it calls it the more favourable. Give `text` in short and
+  what it compares with, and beside it how common the genotype is (`genotype_share`, "about 8
+  in 10 people worldwide"), so a usual genotype does not sound special; without a share say
+  nothing of how common it is. With `direction` null it is unassessed (`ClinPGx's text gives
+  no direction …`): name the genotype, give `text` or the page, and draw no conclusion. It
+  is research-grade evidence, not a guideline; say so. For F2 and F5, PharmCAT's
   `pharmcat:<gene>` holds the gene call with no drugs (`claim.drugs` empty): name the call,
   and take the drugs from the PharmGKB annotations.
 - ClinVar's `drug_response` — a `clinvar:<variation_id>` claim with that classification,

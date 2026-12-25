@@ -43,7 +43,14 @@ PGX_CONTRACT = {
 }
 # Slice 1b: the keys a PharmGKB clinical annotation's claim adds (its `gene`, `condition`
 # and `drugs` are the keys above).
-PHARMGKB_CONTRACT = {"claim.annotation_id", "claim.category"}
+PHARMGKB_CONTRACT = {
+    "claim.annotation_id",
+    "claim.category",
+    "claim.genotype_label",
+    "claim.direction",
+    "claim.text",
+    "claim.genotype_share",
+}
 # Slice 1d: the keys a polygenic score adds, its claim's and its effect's (APOE's claim has
 # the pharmacogenomic `gene` and `diplotype`).
 PRS_CONTRACT = {

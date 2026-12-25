@@ -10,6 +10,11 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   other way round. A loss of function in DSC2 or DSG2 is research, not dropped. A splice change at a gene's last intron
   is research unless ClinVar holds truncations beyond it. A predicted variant with an allele
   frequency above 1% in a population is no longer a carrier finding.
+- Drug annotations from ClinPGx follow what the source says of your own genotype. Before, whoever carried the variant
+  had the finding, also where the source gives the higher risk to people without it: ITPA rs1127354 CC, at "an
+  increased risk of anemia" on ribavirin, read as nothing found. Each now shows ClinPGx's text for your genotype and
+  how common that genotype is worldwide; where the text cannot be read by a strict rule no conclusion is drawn
+  ([how](docs/reference.md#clinpgx-direction)). Expect these results to change at the next run or refresh.
 - A copy-number event seen by both depth callers no longer depends on the order in which the first caller lists its events.
 - The closest-groups statement can name the Ashkenazi reference group on people held out of the
   reference (of the same array cohort as most of the people added to it). `genokeeper

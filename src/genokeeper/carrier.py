@@ -310,6 +310,8 @@ def not_a_finding_because(site: dict[str, Any]) -> str | None:
         return unassessed_reason(site)
     if kind == Kind.WATCH:
         return "a variant of uncertain significance in a listed gene: watched, not a finding"
+    if direction := (site["claim"] or {}).get("direction"):
+        return f"ClinPGx calls this genotype the {direction}"
     cls = _class(site)
     if _dosage(site) == "0":
         return "the allele is not carried (dosage 0)"

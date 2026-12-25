@@ -33,12 +33,21 @@ writing them on GRCh38's plus strand, also refuses an allele read on the other s
 exactly one of the rsID's alleles must match. An annotation of haplotypes (`CYP2A6*1,
 CYP2A6*2`, an HLA allele) has no caller here: it is counted, not located.
 
-No text of an annotation is read, not its genotypes' `Annotation Text` (which often speaks
-of a dose) nor its level override's note. This control, against dosing text in the store:
-its anchor comes from the columns this module names, which an annotation's text cannot add
-to, because every value is read from a named column and no free-text column is named; and a
-category, drug or phenotype that speaks of a dose (`pharmcat.DOSING`, the `Dosage` category
-among them) is left out of what is kept.
+An annotation holds one text per genotype (`Annotation Text`), and which genotype it calls
+the worse one is its own: often the reference homozygote (ITPA rs1127354: "CC ... increased
+risk of anemia"). `directions` reads it by a rule that would rather not read. The first
+sentence must say that this genotype "may have" (or "be at") one increased or decreased
+risk, likelihood or response as compared to named genotypes, and nothing else: a second
+outcome, another comparing, conditional or negative word, a bracket that disagrees, a
+response outside the category Efficacy alone, a likelihood outside Toxicity alone, or three
+texts that contradict each other leave the annotation unread. More risk is less favourable,
+more response more favourable; exposure, survival or platelet aggregation is not judged.
+An annotation of a tumour's variant ("somatic") says nothing of an inherited genotype and is
+left out (`somatic`).
+
+No dosing text is kept: a genotype's text that speaks of a dose (`pharmcat.DOSING`) is
+neither kept nor read, and a category, drug or phenotype that does (the `Dosage` category
+among them) is left out. The level override's note is not read.
 """
 
 import csv
@@ -46,7 +55,8 @@ import io
 import re
 import zipfile
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from compression import zstd
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pysam
@@ -64,7 +74,7 @@ _CREATED = re.compile(r"CREATED_(\d{4})-(\d{2})-(\d{2})\.txt")
 # The columns read; no other is.
 _VARIANT, _GENE, _LEVEL = "Variant/Haplotypes", "Gene", "Level of Evidence"
 _CATEGORY, _DRUGS, _PHENOTYPES = "Phenotype Category", "Drug(s)", "Phenotype(s)"
-_GENOTYPE = "Genotype/Allele"
+_GENOTYPE, _TEXT = "Genotype/Allele", "Annotation Text"
 
 
 @dataclass(frozen=True)
@@ -100,18 +110,42 @@ PHARMGKB_DROP_REASONS = (
     "not_a_snv",
     "alleles_differ",
     "multiallelic",
+    "somatic",
 )
 _LEVEL_DROPS = {"1A": "level_1a", "3": "level_3", "4": "level_4"}
 _RSID = re.compile(r"rs\d+")
 _SNV_GENOTYPE = re.compile(r"[ACGT]{2}")
 _BASES = re.compile(r"[ACGT]+")
 
+LESS, MORE = "less favourable", "more favourable"
+_UP = frozenset({"increased", "higher", "greater", "better", "improved"})
+_CHANGE = "|".join(sorted(_UP | {"decreased", "lower", "reduced", "poorer", "worse"}))
+_ABSENT = ", but not absent,"
+_FIRST = re.compile(r"(?<=[a-zA-Z)])\. (?=[A-Z])")
+_SAYS = re.compile(
+    r"[A-Z][^.()]*?\b(?:with|and) (?:the )?(?:rs\d+ )?(?P<genotype>[ACGT]{2}) genotype"
+    rf"(?P<before>.*?) may (?:have|be at|experience)(?: an?)? (?P<change>{_CHANGE})"
+    rf"(?:{_ABSENT})? (?P<outcome>risk|likelihood|response)\b(?! and\b)(?P<rest>.*)"
+)
+_NEXT = re.compile(
+    rf"\b(?P<change>{_CHANGE})\b(?:{_ABSENT})?(?: (?P<outcome>\w+))?|\b(?P<genotype>[ACGT]{{2}})\b"
+)
+# A word that compares, conditions or denies, and is none of the rule's own.
+_OTHER = re.compile(
+    r"\b(?:more|less|fewer|smaller|larger|longer|shorter|faster|slower|earlier|later"
+    r"|increas(?:e|es|ing)|decreas(?:e|es|ing)|reduc(?:e|es|ing|tions?)|if|unless|only"
+    r"|except|although|not|no|without|similar|same|somatic)\b",
+    re.IGNORECASE,
+)
+
 
 @dataclass(frozen=True)
 class Annotation:
     """One clinical annotation: its id, variant (an rsID, or haplotypes), first gene, its
     genes PharmCAT calls, level of evidence, its categories, drugs and phenotypes (none
-    speaking of a dose), and the labels of its genotypes (`AG`)."""
+    speaking of a dose), the labels of its genotypes (`AG`), the text of each that speaks of
+    no dose, and which are `LESS` or `MORE` favourable (`directions`; empty: not read), both
+    by the label's sorted letters; and whether it is about a tumour's variant."""
 
     annotation_id: str
     variant: str
@@ -122,6 +156,9 @@ class Annotation:
     drugs: tuple[str, ...]
     phenotypes: tuple[str, ...]
     genotypes: tuple[str, ...]
+    texts: Mapping[str, str] = field(default_factory=dict)
+    directions: Mapping[str, str] = field(default_factory=dict)
+    somatic: bool = False
 
 
 @dataclass(frozen=True)
@@ -141,6 +178,95 @@ def _listed(text: str) -> tuple[str, ...]:
     """A `;`-joined field's items, each that speaks of a dose left out."""
     items = (part.strip() for part in text.split(";"))
     return tuple(item for item in items if item and not DOSING.search(item))
+
+
+def _label(genotype: str) -> str:
+    return "".join(sorted(genotype))
+
+
+def _compared(
+    genotype: str, text: str, categories: Sequence[str]
+) -> tuple[str, dict[str, bool]] | None:
+    """The outcome the `text` of `genotype` compares and, for each genotype it names,
+    whether this one is the worse; None where the rule (the module docstring) does not read
+    it."""
+    sentence = _FIRST.split(text)[0].rstrip(".")
+    said = _SAYS.fullmatch(sentence)
+    if (
+        said is None
+        or _label(said["genotype"]) != genotype
+        or _OTHER.search(sentence.replace(_ABSENT, ","))
+        or re.search(rf"\b(?:{_CHANGE})\b", said["before"])
+    ):
+        return None
+    outcome, change = said["outcome"], said["change"]
+    only = {"response": "Efficacy", "likelihood": "Toxicity"}.get(outcome)
+    if only is not None and list(categories) != [only]:
+        return None
+    brackets = " ".join(re.findall(r"\([^)]*\)", said["rest"]))
+    for word in re.findall(rf"\b(?:{_CHANGE})\b", brackets):
+        if (word in _UP) != (change in _UP):
+            return None
+    worse: dict[str, bool] = {}
+    for found in _NEXT.finditer(re.sub(r"\([^)]*\)", "", said["rest"])):
+        if found["genotype"] is None:
+            change = found["change"]
+            if found["outcome"] != outcome:
+                return None
+        elif (other := _label(found["genotype"])) in worse:
+            return None
+        else:
+            worse[other] = (change in _UP) != (outcome == "response")
+    return (outcome, worse) if worse else None
+
+
+def directions(texts: Mapping[str, str], categories: Sequence[str]) -> dict[str, str]:
+    """`LESS` or `MORE` for each genotype of `texts` (its sorted label -> its text), from
+    its own text: less favourable when it is said to be worse than any other. Empty unless
+    three texts are read, compare one outcome among themselves and agree with each other."""
+    read = [(g, _compared(g, text, categories)) for g, text in texts.items()]
+    said = {g: r[1] for g, r in read if r is not None}
+    if len(read) != 3 or len(said) != 3 or len({r[0] for _, r in read if r}) != 1:
+        return {}
+    for a, named in said.items():
+        for b, worse in named.items():
+            if b == a or b not in said or said[b].get(a, not worse) == worse:
+                return {}
+    found = {g: LESS if any(named.values()) else MORE for g, named in said.items()}
+    return found if len(set(found.values())) == 2 else {}
+
+
+def genotype_label(ref: str, alt: str, gt: str | None, dosage: str) -> str | None:
+    """The source's label of a single-base genotype (`AG`) from the call at `ref`>`alt`; None
+    where the call is not two copies of those two alleles (one X in a man, another allele)."""
+    copies = re.split(r"[/|]", gt or "")
+    if dosage not in {"0", "1", "2"} or len(copies) != 2:
+        return None
+    if copies.count("0") + int(dosage) != 2:
+        return None
+    return _label(alt * int(dosage) + ref * copies.count("0"))
+
+
+def panel_frequencies(pvar: Path, alleles: Collection[Allele]) -> dict[Allele, float]:
+    """The ALT's frequency (INFO `AF`) at each autosomal allele of `alleles` the HGDP+1kGP
+    panel's variant file `pvar` holds: a worldwide mixture of about 2,500 people."""
+    wanted = {
+        (c.removeprefix("chr"), str(p), r, a): (c, p, r, a) for c, p, r, a in alleles
+    }
+    places = {key[:2] for key in wanted if key[0].isdigit()}
+    found: dict[Allele, float] = {}
+    with zstd.open(pvar, "rt", encoding="utf-8") as lines:
+        for line in lines:
+            if line.startswith("#"):
+                continue
+            fields = line.split("\t", 5)
+            if (fields[0], fields[1]) not in places:
+                continue
+            allele = wanted.get((fields[0], fields[1], fields[3], fields[4].rstrip()))
+            af = re.search(r"\bAF=([\d.eE+-]+)", fields[-1])
+            if allele is not None and af is not None:
+                found[allele] = float(af[1])
+    return found
 
 
 def _rows(
@@ -174,9 +300,11 @@ def read_clinical_annotations(path: Path) -> ClinicalAnnotations:
                 layout.annotations,
                 (id_column, _VARIANT, _GENE, _LEVEL, _CATEGORY, _DRUGS, _PHENOTYPES),
             )
-            genotypes: dict[str, list[str]] = {}
-            for row in _rows(z, layout.alleles, (id_column, _GENOTYPE)):
-                genotypes.setdefault(row[id_column], []).append(row[_GENOTYPE].strip())
+            genotypes: dict[str, list[tuple[str, str]]] = {}
+            for row in _rows(z, layout.alleles, (id_column, _GENOTYPE, _TEXT)):
+                genotypes.setdefault(row[id_column], []).append(
+                    (row[_GENOTYPE].strip(), row[_TEXT].strip())
+                )
     except (zipfile.BadZipFile, KeyError, UnicodeDecodeError, ValueError) as e:
         raise ValueError(
             f"{path}: not the ClinPGx clinical annotations download ({e})"
@@ -190,6 +318,9 @@ def read_clinical_annotations(path: Path) -> ClinicalAnnotations:
         if level not in LEVELS:
             dropped[_LEVEL_DROPS.get(level, "other_level")] += 1
         if level in LEVELS or level == RESEARCH_LEVEL:
+            said = genotypes.get(row[id_column], [])
+            texts = {_label(g): t for g, t in said if not DOSING.search(t)}
+            categories = _listed(row[_CATEGORY])
             (kept if level in LEVELS else research).append(
                 Annotation(
                     annotation_id=row[id_column].strip(),
@@ -197,10 +328,13 @@ def read_clinical_annotations(path: Path) -> ClinicalAnnotations:
                     gene=genes[0] if genes else "",
                     pharmcat_genes=PHARMCAT_GENES.intersection(genes),
                     level=level,
-                    categories=_listed(row[_CATEGORY]),
+                    categories=categories,
                     drugs=_listed(row[_DRUGS]),
                     phenotypes=_listed(row[_PHENOTYPES]),
-                    genotypes=tuple(genotypes.get(row[id_column], ())),
+                    genotypes=tuple(g for g, _ in said),
+                    texts=texts,
+                    directions=directions(texts, categories),
+                    somatic=any("somatic" in t.lower() for _, t in said),
                 )
             )
     year, month, day = created[0].groups()
@@ -290,7 +424,9 @@ def locate(
         snvs = [allele for allele in found if _snv(allele)]
         labels = [g for g in a.genotypes if g]
         bases = {b for g in labels for b in g}
-        if not _RSID.fullmatch(a.variant):
+        if a.somatic:
+            reason = "somatic"
+        elif not _RSID.fullmatch(a.variant):
             reason = "not_an_rsid"
         elif not found:
             reason = "rsid_not_in_clinvar"

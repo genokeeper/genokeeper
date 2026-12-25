@@ -338,8 +338,10 @@ from genokeeper.evidence.pharmgkb import (
     ClinicalAnnotations,
     by_vid,
     clinvar_alleles,
+    genotype_label,
     left_by_pharmcat,
     locate,
+    panel_frequencies,
     read_clinical_annotations,
 )
 from genokeeper.evidence.predicted import homopolymer_runs, load_escapes, predicted_rule
@@ -623,7 +625,12 @@ from genokeeper.sources.paralogs import (
     gba1_contradicted,
 )
 from genokeeper.sources.pgx import PgxSource, ugt1a1_read
-from genokeeper.sources.pharmgkb import PHARMGKB_RESEARCH_TOOL, PharmGkbSource
+from genokeeper.sources.pharmgkb import (
+    PHARMGKB_RESEARCH_TOOL,
+    PHARMGKB_TOOL,
+    PharmGkbSource,
+    direction_kind,
+)
 from genokeeper.sources.predicted import PredictedSource, clinvar_truncations
 from genokeeper.sources.prs import PrsSource, ResearchScoreSource
 from genokeeper.sources.repeats import CFTR_GENE, REPEATS_TOOL, RepeatSource, XDosage
@@ -681,6 +688,7 @@ HAPLOCHECK_STEP_VERSION = "1"
 HAPLOGROUP_STEP_VERSION = "1"
 PHASES_STEP_VERSION = "2"  # 2: the run's het SNVs between a pair's sites
 PGX_ALLELES_STEP_VERSION = "2"  # 2: the level-3 annotations' rsIDs (slice 3f)
+PGX_FREQUENCIES_STEP_VERSION = "1"
 PGX_GENOTYPES_STEP_VERSION = "2"  # 2: the level-3 annotations' alleles (slice 3f)
 PGX_PHASES_STEP_VERSION = "1"
 BCYRIUS_STEP_VERSION = "1"
@@ -971,18 +979,23 @@ def check_calls(con: duckdb.DuckDBPyConnection, run_id: str) -> None:
     which must equal the vid's REF or ALT, and its count and kind, which are compared with
     those `graded` recounts from the call's GT and dosage, never taken from the claim.
 
+    A ClinPGx annotation (`sources.pharmgkb`) is a finding on the genotype its source calls
+    less favourable, a reference one too: its claim's `genotype_label` must be the one the call
+    stored at its vid gives (`genotype_label`), and its kind the one its `direction` gives.
+
     Every statement is graded on the call stored beside it, so this never fires on a
     correct run."""
     row = con.execute(
         "WITH graded AS (SELECT s.kind, c.vid AS called, c.dosage"
         " FROM statement s LEFT JOIN call c ON c.run_id = s.run_id AND c.vid = s.vid"
-        " WHERE s.run_id = ? AND s.vid IS NOT NULL AND s.source IS DISTINCT FROM ?)"
+        " WHERE s.run_id = ? AND s.vid IS NOT NULL"
+        " AND coalesce(s.source, '') NOT IN (?, ?, ?))"
         " SELECT count(*) FILTER (WHERE kind = 'finding'"
         " AND (called IS NULL OR dosage IN ('unknown', '0'))),"
         " count(*) FILTER (WHERE kind = 'unassessed'"
         " AND called IS NOT NULL AND dosage <> 'unknown')"
         " FROM graded",
-        [run_id, GWAS_TOOL],
+        [run_id, GWAS_TOOL, PHARMGKB_TOOL, PHARMGKB_RESEARCH_TOOL],
     ).fetchone()
     findings, unassessed = row if row is not None else (0, 0)
     associations = con.execute(
@@ -996,11 +1009,26 @@ def check_calls(con: duckdb.DuckDBPyConnection, run_id: str) -> None:
         graded_gwas(vid, risk, gt, dosage) != (claimed, kind)
         for vid, risk, claimed, kind, gt, dosage in associations
     )
-    if findings or unassessed or gwas:
+    annotated = con.execute(
+        "SELECT s.vid, s.claim->>'genotype_label', s.claim->>'direction', s.kind, c.gt, c.dosage"
+        " FROM statement s LEFT JOIN call c ON c.run_id = s.run_id AND c.vid = s.vid"
+        " WHERE s.run_id = ? AND s.source IN (?, ?)",
+        [run_id, PHARMGKB_TOOL, PHARMGKB_RESEARCH_TOOL],
+    ).fetchall()
+    drugs = sum(
+        kind == Kind.FINDING
+        if dosage == "unknown"
+        else genotype_label(vid.split(":")[-2], vid.split(":")[-1], gt, dosage)
+        != genotype
+        or direction_kind(direction) != kind
+        for vid, genotype, direction, kind, gt, dosage in annotated
+    )
+    if findings or unassessed or gwas or drugs:
         raise CallMismatch(
             f"run {run_id}: {findings} variant findings on an unknown, missing or zero-copy"
             f" call and {unassessed} unassessed claims on a known call, and {gwas} GWAS"
-            " associations whose risk-allele copies the call contradicts or cannot count;"
+            " associations whose risk-allele copies the call contradicts or cannot count,"
+            f" and {drugs} ClinPGx annotations whose genotype or kind it contradicts;"
             " the run is rolled back"
         )
 
@@ -5103,6 +5131,24 @@ def run_genome(
     }
     # Every annotation's allele is called; which PharmCAT answers is known after its run.
     candidates, _ = locate([*pgx.annotations.annotations, *research], rsid_alleles)
+    annotated = sorted({a for _, a in candidates})
+
+    def build_pgx_frequencies(out: Path) -> None:
+        found = panel_frequencies(variants, annotated)
+        (out / "frequencies.json").write_text(json.dumps(list(found.items())))
+
+    steps["pgx_frequencies"] = _cached(
+        work,
+        "pgx_frequencies",
+        PGX_FREQUENCIES_STEP_VERSION,
+        [shas["panel_pvar"], json.dumps(annotated)],
+        "frequencies.json",
+        build_pgx_frequencies,
+    )
+    frequencies = {
+        _as_allele(a): af
+        for a, af in json.loads(steps["pgx_frequencies"].path.read_text())
+    }
     pgx_alleles = list(dict.fromkeys([*pgx.alleles, *(a for _, a in candidates)]))
     from_gvcf_pgx = [a for a in pgx_alleles if a[0] != CHRM]
 
@@ -5236,6 +5282,7 @@ def run_genome(
             for reason in PHARMGKB_DROP_REASONS
         },
         version=pgx.annotations.created,
+        frequencies=frequencies,
     )
     # The level-3 annotations as research (slice 3f), left and located as the first.
     research_left, research_answered = left_by_pharmcat(
@@ -5249,6 +5296,7 @@ def run_genome(
         dropped=research_dropped,
         version=pgx.annotations.created,
         tool=PHARMGKB_RESEARCH_TOOL,
+        frequencies=frequencies,
     )
 
     # Polygenic scores: our calls at every score and ancestry position, then pgsc_calc on

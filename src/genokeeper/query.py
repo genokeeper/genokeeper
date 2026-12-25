@@ -47,6 +47,7 @@ from genokeeper.sources.cnv import CNV_TOOL
 from genokeeper.sources.deletions import DELETIONS_TOOL
 from genokeeper.sources.panel import WITHHELD
 from genokeeper.sources.paralogs import LPA_TOOL, PARALOGS_TOOL
+from genokeeper.sources.pharmgkb import DIRECTION_UNREAD
 from genokeeper.sources.predicted import PREDICTED_TOOL
 from genokeeper.sources.repeats import REPEATS_TOOL
 from genokeeper.sources.research import is_research_layer
@@ -469,7 +470,8 @@ def unassessed_reason(site: dict[str, Any]) -> str:
 
     A gene-level claim (no marker) waits on its gene call instead: its first warning
     starting with `GENE_UNRESOLVED` (`ValueError` for a gene call without one, as for a
-    call). Without a gene call, it says itself why it is unassessed (a polygenic score below
+    call). A ClinPGx annotation whose text gives this genotype no direction says so, on a
+    known call. Without a gene call, it says itself why it is unassessed (a polygenic score below
     its overlap, an APOE double heterozygote unphased): its stored reason, else
     `NO_GENE_CALL`."""
     if site["marker"]["grch38"] is None:
@@ -485,6 +487,8 @@ def unassessed_reason(site: dict[str, Any]) -> str:
                 f" {GENE_UNRESOLVED!r} warning: the store is inconsistent"
             )
         return unresolved
+    if DIRECTION_UNREAD in (site["validity"]["reason"] or ""):
+        return DIRECTION_UNREAD
     warnings = site["reliability"]["warnings"]
     if warnings is None:
         return NO_CALL_REASON

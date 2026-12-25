@@ -762,8 +762,22 @@ def genome(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Genome:
         lab,
         [position(*p) for p in PGX_POSITIONS],
         [
-            Ann("701", "rs8001", "TNF", "2B", labels(BRCA1_HET), drugs="etanercept"),
-            Ann("702", "rs8004", "ADRB2", "2A", labels(REFCALL), drugs="salmeterol"),
+            Ann(
+                "701",
+                "rs8001",
+                "TNF",
+                "2B",
+                labels(BRCA1_HET),
+                worse=labels(BRCA1_HET)[1:],
+            ),
+            Ann(
+                "702",
+                "rs8004",
+                "ADRB2",
+                "2A",
+                labels(REFCALL),
+                worse=labels(REFCALL)[:1],
+            ),
             Ann("703", "rs8005", "MTHFR", "1B", labels(NOCALL), drugs="methotrexate"),
             Ann("704", "rs8010", "CYP2C19", "1B", labels(DRUG)),
             Ann("705", "rs8010", "XRCC1", "1A", labels(DRUG)),
@@ -2846,7 +2860,7 @@ def test_run_writes_gene_calls(genome: Genome) -> None:
     assert pharmcat_counts[:5] == (7, 5, 0, 0, 2)  # HLA-A and the G6PD gap
     pgkb = accounting["pharmgkb"]
     reasons = {k: v for k, v in json.loads(pgkb[5]).items() if v}
-    assert pgkb[:5] == (7, 1, 0, 1, 1)
+    assert pgkb[:5] == (7, 2, 0, 0, 1)
     assert reasons == {
         "level_1a": 1,
         "pharmcat_gene": 1,
@@ -2855,7 +2869,7 @@ def test_run_writes_gene_calls(genome: Genome) -> None:
     }
     assert pharmgkb == {
         "pharmgkb:701": "finding",
-        "pharmgkb:702": "non_finding",
+        "pharmgkb:702": "finding",  # the reference homozygote, by the source's text
         "pharmgkb:703": "unassessed",
     }
     # No dosing text in any stored drug claim.

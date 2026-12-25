@@ -2,8 +2,10 @@
 at its allele (`evidence.pharmgkb.locate`), graded on the user's call there, under drugs
 (track design, slice 1b, "PharmGKB clinical annotations").
 
-Carried (one or two copies of the allele) is a finding, not carried a non-finding, an
-unknown genotype an unassessed claim; validity is strong for level 1B and moderate for 2A
+The genotype the source's own text calls less favourable is a finding, the reference
+homozygote's too, and a more favourable one a non-finding (`evidence.pharmgkb.directions`);
+where the text is not read by that rule, or the call is not two copies of the annotation's
+alleles, the claim is unassessed (`DIRECTION_UNREAD`), as at an unknown genotype; validity is strong for level 1B and moderate for 2A
 and 2B (ClinPGx's own words; A3s); `actionable` when one of the annotation's drugs is a CPIC level A or B pair with its
 gene (`evidence.pgx.cpic_actionable`).
 
@@ -14,19 +16,18 @@ reason `RESEARCH_REASON`; the query, the change feed and the dashboard hide them
 GWAS associations (`sources.research.is_research_layer`).
 
 The claim holds the annotation's id, gene, categories, phenotypes (as its `condition`) and
-drugs; no annotation text. The control, against dosing text in the store: its anchor comes
-from `pharmgkb_claim`'s fixed keys, filled from `Annotation` fields that
-`evidence.pharmgkb.read_clinical_annotations` takes from named columns, which an
-annotation's text cannot reach because no free-text column is read and every kept item
-that speaks of a dose is left out.
+drugs; the person's `genotype_label`, its `direction`, the source's `text` for it and
+`genotype_share`, how common it is worldwide, expected from the allele's frequency in the
+HGDP+1kGP panel (null where the panel has none). No dosing text reaches the store:
+`evidence.pharmgkb` keeps no text or item that speaks of a dose.
 """
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from genokeeper.evidence.pgx import cpic_actionable
-from genokeeper.evidence.pharmgkb import Annotation, validity
+from genokeeper.evidence.pharmgkb import LESS, Annotation, genotype_label, validity
 from genokeeper.genotype.gvcf import Allele, Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.sources import Collected, Fields, Row, RunContext, panel
@@ -36,11 +37,27 @@ from genokeeper.variants.key import make_vid
 PHARMGKB_TOOL = "pharmgkb"
 PHARMGKB_RESEARCH_TOOL = "pharmgkb_research"
 RESEARCH_REASON = "one study or an unconfirmed association"
+DIRECTION_UNREAD = (
+    "ClinPGx's text gives no direction for this genotype that a rule reads"
+)
 
 
-def pharmgkb_claim(annotation: Annotation) -> str:
+def genotype_share(frequency: float | None, dosage: str) -> float | None:
+    """The share of people expected to hold `dosage` copies of an allele of `frequency`
+    (Hardy-Weinberg)."""
+    if frequency is None:
+        return None
+    other = 1 - frequency
+    shares = {"0": other**2, "1": 2 * frequency * other, "2": frequency**2}
+    return round(shares[dosage], 3) if dosage in shares else None
+
+
+def pharmgkb_claim(
+    annotation: Annotation, genotype: str | None, share: float | None
+) -> str:
     """The claim JSON of an annotation (schema `genomelab.claim/1`, type
-    `pharmgkb_clinical_annotation`)."""
+    `pharmgkb_clinical_annotation`) for the person's `genotype` (`genotype_label`), which
+    `share` of people hold."""
     return json.dumps(
         {
             "schema": panel.CLAIM_SCHEMA,
@@ -50,28 +67,34 @@ def pharmgkb_claim(annotation: Annotation) -> str:
             "category": "; ".join(annotation.categories) or None,
             "condition": "; ".join(annotation.phenotypes) or None,
             "drugs": [{"drug": drug} for drug in annotation.drugs],
+            "genotype_label": genotype,
+            "direction": annotation.directions.get(genotype or ""),
+            "text": annotation.texts.get(genotype or ""),
+            "genotype_share": share,
         },
         ensure_ascii=False,
     )
 
 
-def _kind(dosage: str) -> Kind:
-    if dosage == "unknown":
+def direction_kind(direction: str | None) -> Kind:
+    """The kind a genotype's direction gives: none where the source's text is not read."""
+    if direction is None:
         return Kind.UNASSESSED
-    return Kind.NON_FINDING if dosage == "0" else Kind.FINDING
+    return Kind.FINDING if direction == LESS else Kind.NON_FINDING
 
 
 @dataclass(frozen=True)
 class PharmGkbSource:
     """The located annotations, each with its allele (normalised GRCh38), the user's call
-    there and its grade; the download's rows and where the rest went; and the download's
-    CREATED date, the statements' source version."""
+    there and its grade; the download's rows and where the rest went; the download's
+    CREATED date, the statements' source version; and the ALTs' frequencies in the panel."""
 
     located: Sequence[tuple[Annotation, Allele, Called, Reliability]]
     input_rows: int
     dropped: Mapping[str, int]
     version: str
     tool: str = PHARMGKB_TOOL
+    frequencies: Mapping[Allele, float] = field(default_factory=dict)
 
     def collect(self, ctx: RunContext) -> Collected:
         """One variant, call and statement per located annotation."""
@@ -81,16 +104,23 @@ class PharmGkbSource:
         research = is_research_layer(self.tool)
         for annotation, allele, called, reliability in self.located:
             vid = make_vid(*allele)
+            genotype = genotype_label(allele[2], allele[3], called.gt, called.dosage)
+            direction = annotation.directions.get(genotype or "")
+            share = None
+            if genotype is not None:
+                share = genotype_share(self.frequencies.get(allele), called.dosage)
+            unread = direction is None and called.dosage != "unknown"
+            reasons = [RESEARCH_REASON] * research + [DIRECTION_UNREAD] * unread
             statement: Fields = {
                 "run_id": ctx.run_id,
                 "statement_id": f"{self.tool}:{annotation.annotation_id}",
-                "kind": str(_kind(called.dosage)),
+                "kind": str(direction_kind(direction)),
                 "vid": vid,
                 "gene": annotation.gene,
-                "claim": pharmgkb_claim(annotation),
+                "claim": pharmgkb_claim(annotation, genotype, share),
                 "validity": str(validity(annotation.level)),
                 "source_level": f"ClinPGx level {annotation.level}",
-                "reason": RESEARCH_REASON if research else None,
+                "reason": "; ".join(reasons) or None,
                 "effect": None,
                 "actionable": not research
                 and cpic_actionable(

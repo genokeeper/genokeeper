@@ -189,6 +189,10 @@ def test_contract_list_matches_the_query_and_show_output(tmp_path: Path) -> None
                     "category": "Efficacy",
                     "condition": "Psoriasis",
                     "drugs": [{"drug": "etanercept"}],
+                    "genotype_label": "AG",
+                    "direction": "less favourable",
+                    "text": "Patients with the rs1800629 AG genotype may have ...",
+                    "genotype_share": 0.165,
                 },
             ),
             Row(

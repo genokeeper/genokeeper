@@ -313,7 +313,7 @@ calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where Stell
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
 stored as a gene call under drugs; and PharmGKB's level 1B, 2A and 2B clinical annotations
 in genes PharmCAT's report gives no drug (F2 and F5 among them), located at their rsID's ClinVar allele and graded on our call
-there. Then the polygenic scores, 45 scores (11 from slice 1d, 34 from slice 3g) beside 24
+there ([how](#clinpgx-direction)). Then the polygenic scores, 45 scores (11 from slice 1d, 34 from slice 3g) beside 24
 further conditions named not covered with the reason: pgsc_calc v2.3.0 (Nextflow, offline;
 every process in its pinned image with `--network none`, checked task by task after the run,
 which refuses results it cannot verify) on a VCF of our calls at every chosen score's and the
@@ -611,6 +611,23 @@ the research layer); the ClinVar record of that variant stays a limited row whos
 the annotation, so the variant is never stronger through ClinVar. A ClinVar drug-response record with no
 ClinPGx annotation at 1B-2B is limited, with the reason in words. A refresh grades the same
 calls by this rule, so a drug result can change grade at it.
+
+<a id="clinpgx-direction"></a>**Which genotype a ClinPGx annotation is about.** ClinPGx writes one text for each genotype, and
+the one at more risk is often the common one without the variant: for ITPA rs1127354 and
+ribavirin it is CC that "may have an increased risk of anemia". So a finding is the genotype
+its own text calls worse than another, two reference copies included, and a non-finding the
+one it calls better. More risk is worse and more response is better. The text is read by a
+strict rule, on its first sentence: one outcome (risk, likelihood or response), named
+genotypes to compare with, no condition or denial, and three texts that agree. Of the 28
+annotations at levels 1B to 2B a run places (download of 2026-12-05) it reads 22, and of the
+1,437 at level 3 it reads 538; 60 of these, drawn at random and compared by eye with their
+texts, were all read right. Where it does not read a text (exposure or platelet aggregation,
+two outcomes, a dose) the statement is unassessed and says so, with your genotype and the
+page's link. Two annotations of a tumour's variant (EGFR T790M) are left out. The dashboard and
+`query` give ClinPGx's text for your genotype, never one that speaks of a dose, and how common
+that genotype is worldwide: expected from the allele's frequency in the HGDP+1kGP panel, a
+mixture of about 2,500 people from everywhere, so your own population can differ a lot. Where
+the panel lacks the allele (31 of the 605 sites of level 3, 13 of them on chrX) nothing is said of it.
 
 ### Reads from a BAM or CRAM
 
