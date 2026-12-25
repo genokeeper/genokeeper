@@ -126,9 +126,12 @@ What the next run costs after 0.3.1 (an older version repeats more):
     most by 29.8 points (0.74 in Z). The ancestry comparison now reads positions that were dropped too: the closest
     population stayed the same on HG002, and on another genome it could change.
   - Where a person has two other alleles than the reference at a position, the scores could read a copy of the
-    reference that the person does not have. It is now a no-call. This moves no score by itself: the
-    scoring pipeline counts every no-call as one copy of the score's allele, as it did before too (BR-220, open).
+    reference that the person does not have. It is now a no-call.
     The false copy (BR-040) is still open for the pharmacogenomics, homozygosity, blood group and ancestry steps.
+- **A position that could not be read counted as one copy of the score's allele**, in every polygenic score and
+  whatever that allele's frequency. Such a position is now left out for you and for the people you are compared
+  with, and lowers the score's overlap. On public HG002 the counted copies had moved a percentile by 0.6 points at
+  the median and by 7.1 at most (BR-220).
 
 #### SMN1 and repeat expansions
 

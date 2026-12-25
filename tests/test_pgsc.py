@@ -222,6 +222,33 @@ def test_write_target_vcf_one_row_per_alt(tmp_path: Path) -> None:
     ]
 
 
+def test_a_no_call_has_no_row_in_the_scores_target(tmp_path: Path) -> None:
+    """pgsc_calc scores a no-call as one copy of the effect allele (BR-220): an unknown call,
+    a low one, and both rows of a person with two ALTs are left out, while a carrier of one
+    ALT keeps that ALT's row and a reference call its `0/0`. Other writers keep the rows."""
+    other = _called("0", "0/1", RowType.PASS, OTHER)
+    sites = [
+        (("chr1", 100, "A", "G"), _called("unknown", "./.", RowType.NOCALL), None),
+        (("chr1", 200, "C", "T"), _called("1", "0/1"), Level.LOW),
+        (("chr1", 300, "A", "G"), _called("1", "1/2"), None),
+        (("chr1", 300, "A", "T"), _called("1", "1/2"), None),
+        (("chr1", 400, "A", "G"), _called("1", "0/1"), Level.HIGH),
+        (("chr1", 400, "A", "T"), other, Level.HIGH),
+        (("chr1", 500, "C", "T"), _called("0", "0/0", RowType.REF_BLOCK), Level.HIGH),
+    ]
+
+    def written(**kept: bool) -> list[tuple[str, str, str]]:
+        out = pgsc.write_target_vcf(
+            sites, tmp_path / "t.vcf.gz", one_row_per_alt=True, **kept
+        )
+        with gzip.open(out, "rt") as handle:
+            rows = [r.split("\t") for r in handle.read().splitlines() if r[0] != "#"]
+        return [(r[1], r[4], r[9]) for r in rows]
+
+    assert written(no_calls=False) == [("400", "G", "0/1"), ("500", "T", "0/0")]
+    assert len(written()) == len(sites)
+
+
 def test_a_two_alt_heterozygote_is_a_no_call_on_each_score_row(tmp_path: Path) -> None:
     """`1/2` on a row of one ALT is no REF copy: `0/1` would say it is. Only the score
     runs read it so: the other targets' cached steps keep their bytes (BR-040)."""

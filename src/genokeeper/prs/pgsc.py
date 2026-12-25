@@ -15,7 +15,7 @@ plink2 in pgsc_calc's own image computes them once, at bootstrap (`ancestry_posi
 and our calls are written at these positions, not at every panel variant.
 
 pgsc_calc's input is a VCF of our calls at every score and ancestry position
-(`target_positions`, `write_target_vcf`): reference and no-call rows explicit, each
+(`target_positions`, `write_target_vcf`): reference rows explicit, no-calls left out, each
 position's genotype by the rule PharmCAT's input follows (`genotype.sites`), autosomes
 only. `run_pgsc_calc` runs it with `--run_ancestry` on the panel, `--scorefile` on the
 local scoring files (never `--pgs_id`, which downloads), its images' `profile` and our
@@ -348,6 +348,7 @@ def write_target_vcf(
     out: Path,
     *,
     one_row_per_alt: bool = False,
+    no_calls: bool = True,
 ) -> Path:
     """Write pgsc_calc's input to `out` (gzipped, byte for byte the same for the same
     calls): one row per position of `calls` (each allele with our call there and its grade,
@@ -355,6 +356,8 @@ def write_target_vcf(
     genotype by `genotype.sites.site_genotype` on an autosome. `one_row_per_alt` gives each
     allele of `calls` a row of its own, for a reader that takes one row per panel row:
     a person who carries another ALT of the position and none of this one reads `./.` here.
+    `no_calls=False` leaves a `./.` row out, for pgsc_calc: it scores one as a copy of the
+    effect allele, while a row that is not there leaves the panel's sums too (BR-220).
 
     The calls stream through: a genome's millions of positions are never held at once.
     `out` holds the user's genotypes: the caller puts it under the run's work directory."""
@@ -375,6 +378,8 @@ def write_target_vcf(
             alleles, called, levels = zip(*site, strict=True)
             chrom, pos, ref, _ = alleles[0]
             gt = site_genotype(called, levels, haploid=False)
+            if gt == "./." and not no_calls:
+                continue
             alts = ",".join(a[3] for a in alleles)
             handle.write(f"{chrom}\t{pos}\t.\t{ref}\t{alts}\t.\tPASS\t.\tGT\t{gt}\n")
     return out
