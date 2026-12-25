@@ -99,10 +99,13 @@ from genokeeper import (
     yhaplogroup,
 )
 from genokeeper import coverage as gene_coverage
+from genokeeper.ancestry import extended
+from genokeeper.ancestry.build_fine import reference_dir as fine_reference_dir
 from genokeeper.annotate import vep
 from genokeeper.calibrate import (
     BENCH_BED,
     TRUTH_VCF,
+    ancestry_fine,
     hg003_dir,
     layout,
     rtg_path,
@@ -112,6 +115,7 @@ from genokeeper.calibrate import (
 from genokeeper.calibrate import build as calibrate_build
 from genokeeper.calibrate import foundation as calibrate_foundation
 from genokeeper.calibrate import records as calibrate_records
+from genokeeper.calibrate.ancestry_fine import AncestryFineTable
 from genokeeper.calibrate.classes import ClassTable
 from genokeeper.calibrate.deletions import DeletionTable, deletions_dir
 from genokeeper.calibrate.hg002_cells import (
@@ -213,9 +217,11 @@ from genokeeper.repeats.expansionhunter import EH_VERSION
 from genokeeper.repeats.loci import Rule
 from genokeeper.repeats.not_covered import NOT_COVERED
 from genokeeper.sample_identity import IDENTITY_TOOL
+from genokeeper.sources import INFORMATION_NOTE
 from genokeeper.sources import panel as panel_source
 from genokeeper.sources import panelapp as panelapp_module
 from genokeeper.sources import prs as prs_source
+from genokeeper.sources.ancestry import ANCESTRY_NOTE, S1, closest_claim
 from genokeeper.sources.bloodgroups import HPA_REASON, MNS_REASON, RH_REASON
 from genokeeper.sources.deletions import CONSEQUENCE_WARNING
 from genokeeper.sources.dosage import STATEMENT_ID as DOSAGE_STATEMENT
@@ -223,6 +229,7 @@ from genokeeper.sources.hhv6 import BELOW as HHV6_BELOW
 from genokeeper.sources.hhv6 import BETWEEN as HHV6_BETWEEN
 from genokeeper.sources.hla import KIR_REASON
 from genokeeper.sources.mitomap import load_mitomap
+from genokeeper.sources.panel import CLAIM_SCHEMA
 from genokeeper.sources.panelapp import PANEL_VERSION, panelapp_path
 from genokeeper.sources.paralogs import GBA1_CONTRADICTED
 from genokeeper.sources.paralogs import NOT_COVERED as PARALOG_NOT_COVERED
@@ -467,6 +474,69 @@ def test_a_run_removes_a_killed_runs_staging_and_keeps_what_it_finished(
         pass
     assert [f for f in staged if f.exists()] == []
     assert (work / "align" / "k" / "aligned.cram").read_text() == "done"
+
+
+def test_what_a_run_deletes_gives_its_space_back_while_still_open(
+    tmp_path: Path,
+) -> None:
+    """As Docker's virtual machine keeps files on a Mac: a failed step's folder, a killed
+    run's, and Nextflow's work folder."""
+    work, fds = tmp_path / "w", list[int]()
+
+    def hold(path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("reads")
+        fds.append(os.open(path, os.O_RDONLY))
+
+    def build(out: Path) -> None:
+        hold(out / "part")
+        raise ValueError("no good")
+
+    with pytest.raises(ValueError, match="no good"):
+        pipeline._cached(work, "step", "1", ["a"], "out.txt", build)
+    hold(work / "call" / ".building-dead" / "part")
+    with pipeline.run_lock(work):
+        pass
+    hold(work / "pgsc" / "key" / "work" / "ab" / "part")
+    results = work / "pgsc" / "key" / "results"
+    results.mkdir()
+    kept = pipeline._Step(key="key", path=results, reused=False)
+    pipeline._free_nextflow_work("pgsc", kept)
+    assert [os.fstat(fd).st_size for fd in fds] == [0, 0, 0]
+    assert [p.name for p in results.parent.iterdir()] == ["results"]
+    for fd in fds:
+        os.close(fd)
+
+
+def test_a_finished_steps_result_is_deleted_without_being_emptied(
+    tmp_path: Path,
+) -> None:
+    """A run killed between the two would leave an empty file that counts as the result."""
+    work, fds = tmp_path / "w", list[int]()
+
+    def step(name: str, check: Any = None) -> pipeline._Step:
+        def build(out: Path) -> None:
+            for file in ("out.txt", "beside"):
+                (out / file).write_text("reads")
+
+        kept = pipeline._cached(work, "step", "1", [name], "out.txt", build, check)
+        fds.append(os.open(kept.path.with_name("beside"), os.O_RDONLY))
+        return kept
+
+    step("gone").path.unlink()
+    assert step("gone").reused is False
+    step("refused")
+    refusals = [ValueError("no good")]
+
+    def check(path: Path) -> None:
+        if refusals:
+            raise refusals.pop()
+
+    assert step("refused", check).reused is False
+    assert [os.fstat(fd).st_size for fd in fds] == [5, 5, 5, 5]
+    assert [os.fstat(fd).st_nlink for fd in fds] == [0, 1, 0, 1]
+    for fd in fds:
+        os.close(fd)
 
 
 def test_a_live_runs_staging_survives_another_runs_start(tmp_path: Path) -> None:
@@ -5404,3 +5474,189 @@ def test_a_run_from_a_bam_stores_the_rows_of_its_fastq_run(
     stored = rows(first)
     assert stored["statement"] and stored["call"]
     assert rows(second) == stored
+
+
+# --- the second fine reference's step --------------------------------------------------------
+
+PLACED = {
+    "distances": {"A": 0.1, "B": 0.5},
+    "repeat_spread": 0.01,
+    "groups": {"A": {"n": 30, "spread": 0.2}, "B": {"n": 40, "spread": 0.2}},
+    "sites": 100,
+}
+FINE_GATE = {
+    "named": True,
+    "held_out": [200, 200],
+    "reference_people": 278,
+    "others": [0, 4016],
+    "sites": 34727,
+}
+
+
+def _fine_references(
+    g: Genome, monkeypatch: pytest.MonkeyPatch, *, second: bool
+) -> AncestryFineTable:
+    """A slice 3f table, main's fine reference and, with `second`, the second one (the files
+    a step's key hashes, its manifest with a gate that names the group), a current
+    `ancestry_fine` table, and the
+    tools that place a person faked."""
+    write_slice3f(g.lab)
+    lab = g.lab.paths.lab
+    folders = [fine_reference_dir(lab), *([extended.reference_dir(lab)] * second)]
+    for folder in folders:
+        for name in pipeline.FINE_REFERENCE_FILES:
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_text(f"{folder.name} {name}\n")
+    if second:
+        record = {"gate": FINE_GATE, "gate_under": extended.gate_versions()}
+        (extended.reference_dir(lab) / "manifest.json").write_text(json.dumps(record))
+    table = AncestryFineTable(
+        folds=5, seed=1, n_pc=20, replicates=10, sites=100, accuracy={}, clear={},
+        clear_factor=2.0, outlier_scaled=3.0, small={},
+    )  # fmt: skip
+    write_calibration_table(
+        lab,
+        ancestry_fine.NAME,
+        lambda staging: ancestry_fine.write_ancestry_fine(staging, table),
+        ancestry_fine.versions(lab),
+    )
+    monkeypatch.setattr(pipeline, "to_bed", lambda _vcf, out, **_kw: out)
+    monkeypatch.setattr(
+        pipeline.fine_closest, "project_person", lambda *_: dict(PLACED)
+    )
+    monkeypatch.setattr(pipeline.fine_closest, "genotyped_share", lambda _vcf: 0.95)
+    return table
+
+
+def _closest_row(g: Genome, run_id: str) -> tuple[str, dict[str, Any], str]:
+    row = _statements(g, run_id)["ancestry:closest"]
+    return row["kind"], json.loads(row["claim"]), row["reason"]
+
+
+def _mains_row(table: AncestryFineTable) -> tuple[str, dict[str, Any], str]:
+    """`ancestry:closest` as the run writes it from main's reference alone."""
+    fields, reasons, _ = closest_claim(PLACED | {"genotyped": 0.95}, table)
+    assert fields is not None
+    return (
+        "finding",
+        {"schema": CLAIM_SCHEMA, "type": "ancestry_closest", **fields},
+        "; ".join([*reasons, INFORMATION_NOTE, ANCESTRY_NOTE]),
+    )
+
+
+def test_the_extended_step_is_absent_without_its_manifest(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    table = _fine_references(genome, monkeypatch, second=False)
+    asked: list[Path] = []
+    monkeypatch.setattr(
+        pipeline.fine_closest, "nearest_person", lambda bed, *_: asked.append(bed)
+    )
+    run_id = _run_genome(genome)
+    with connect(genome.store) as con:
+        steps = _inputs_json(con, run_id)["steps"]
+    assert "closest" in steps and "closest-extended" not in steps
+    assert asked == []
+    assert _closest_row(genome, run_id) == _mains_row(table)
+
+
+def test_a_gate_measured_under_other_settings_is_not_read_and_the_run_says_so(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    table = _fine_references(genome, monkeypatch, second=True)
+    manifest = extended.reference_dir(genome.lab.paths.lab) / "manifest.json"
+    found = {"first": extended.GROUP}
+    monkeypatch.setattr(pipeline.fine_closest, "nearest_person", lambda *_: dict(found))
+    said = "the second fine reference is not read"
+    for record in ({"gate": FINE_GATE, "gate_under": ["other"]}, {"sites": 1}):
+        manifest.write_text(json.dumps(record))
+        capsys.readouterr()
+        assert _closest_row(genome, _run_genome(genome)) == _mains_row(table)
+        assert said in capsys.readouterr().err
+    manifest.write_text(
+        json.dumps({"gate": FINE_GATE, "gate_under": extended.gate_versions()})
+    )
+    row = _closest_row(genome, _run_genome(genome))
+    assert row[1]["independent_check"]["status"] == "confirmed"
+    assert said not in capsys.readouterr().err
+
+
+def test_its_failure_leaves_the_closest_statement_as_it_was(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second reference's step failing is no reason to withhold `ancestry:closest`: the
+    statement is main's, and a rerun builds the step."""
+    table = _fine_references(genome, monkeypatch, second=True)
+    second = extended.reference_dir(genome.lab.paths.lab)
+    asked: list[Path] = []
+
+    def broken(_bed: Path, ref: Path, _out: Path) -> dict[str, object]:
+        asked.append(ref)
+        raise tools.ToolFailed(1, ["docker", "plink2"], "", "plink2 crashed\n")
+
+    monkeypatch.setattr(pipeline.fine_closest, "nearest_person", broken)
+    run_id = _run_genome(genome)
+    with connect(genome.store) as con:
+        steps = _inputs_json(con, run_id)["steps"]
+    assert asked == [second]
+    assert "closest" in steps and "closest-extended" not in steps
+    assert _closest_row(genome, run_id) == _mains_row(table)
+
+    found = {"first": "B"}
+    monkeypatch.setattr(pipeline.fine_closest, "nearest_person", lambda *_: dict(found))
+    again = _run_genome(genome)
+    with connect(genome.store) as con:
+        steps = _inputs_json(con, again)["steps"]
+    assert steps["closest"]["reused"] and not steps["closest-extended"]["reused"]
+    written = Path(steps["closest-extended"]["path"])
+    assert json.loads(written.read_text()) == found | {"genotyped": 0.95}
+    assert written.name == "closest_extended.json"
+
+    # The step is keyed on the second reference's own files, not on the main one's.
+    (second / pipeline.FINE_REFERENCE_FILES[0]).write_text("rebuilt\n")
+    third = _run_genome(genome)
+    with connect(genome.store) as con:
+        steps = _inputs_json(con, third)["steps"]
+    assert steps["closest"]["reused"] and not steps["closest-extended"]["reused"]
+
+
+def test_a_confirmed_person_gets_the_second_references_sentence_through_the_run(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The step's own code places the person (plink2's container is the stand-in), the run
+    hands its result to the statement, and a crashed container leaves main's statement."""
+    table = _fine_references(genome, monkeypatch, second=True)
+    second = extended.reference_dir(genome.lab.paths.lab)
+    n_pc = pipeline.fine_closest.N_PC
+    (second / pipeline.fine_closest.CENTROIDS).write_text(
+        json.dumps(
+            {
+                extended.GROUP: {"n": 278, "center": [0.5] * n_pc, "spread": 1.0},
+                "Other": {"n": 30, "center": [9.0] * n_pc, "spread": 1.0},
+            }
+        )
+    )
+    crashed = [True]
+
+    def plink2(_name: str, _args: list[str], **kwargs: Any) -> None:
+        if crashed[0]:
+            raise tools.ToolFailed(1, ["docker", "plink2"], "", "plink2 crashed\n")
+        (out,) = (path for path, mount, _ in kwargs["mounts"] if mount == "/out")
+        (out / "score.sscore").write_text(
+            "#FID\tIID\tALLELE_CT\tNAMED_ALLELE_DOSAGE_SUM\t"
+            + "\t".join(f"PC{k}_AVG" for k in range(1, n_pc + 1))
+            + "\n0\tperson\t10\t10\t"
+            + "\t".join("0.5" for _ in range(n_pc))
+            + "\n"
+        )
+
+    monkeypatch.setattr(pipeline.fine_closest, "run_container", plink2)
+    assert _closest_row(genome, _run_genome(genome)) == _mains_row(table)
+
+    crashed[0] = False
+    kind, claim, reason = _closest_row(genome, _run_genome(genome))
+    mains_kind, mains_claim, mains_reason = _mains_row(table)
+    check = {"group": extended.GROUP, "status": "confirmed"}
+    assert (kind, claim) == (mains_kind, mains_claim | {"independent_check": check})
+    sentence = S1.format(group=extended.GROUP, **FINE_GATE)
+    assert reason.replace(sentence + "; ", "") == mains_reason
