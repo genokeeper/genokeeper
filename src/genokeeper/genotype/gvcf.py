@@ -1,5 +1,8 @@
 """The call layer: our own DeepVariant gVCF read at every allele a claim is about.
 
+A run built from somebody else's calls reads their gVCF here, from DeepVariant or DRAGEN.
+DRAGEN writes `<NON_REF>` where DeepVariant writes `<*>`, and no VAF.
+
 A claim's allele and the gVCF's alleles are compared after normalisation (`bcftools norm -f
 <reference> -c e -m -both`, each allele on its own), so a homopolymer deletion DeepVariant
 writes as `CAA>CA` beside `CAA>C` is the claim's `CA>C`. Records come from pysam's `fetch`,
@@ -10,7 +13,8 @@ which honours a block's `END`. For each claim (track design, stage 2a, "The call
 - a RefCall at the position, or one whose REF spans it, gives `0/0` with the network's GQ;
 - a reference block gives `0/0` with the block's GQ (binomial, capped at `BLOCK_GQ_CAP`) and
   its MIN_DP as depth, as its own row type (`RowType.REF_BLOCK`);
-- a no-call (`./.`, a record's or a block's) stays unknown (`NOCALL_REASON`), and so does no
+- a no-call (`./.`, a record's or a block's; or DRAGEN's `1/2` whose second allele is the
+  one it did not see) stays unknown (`NOCALL_REASON`), and so does no
   coverage (a block with MIN_DP 0, which DeepVariant writes `0/0` with GQ 1, or no record at
   all; `NO_COVERAGE_REASON`);
 - another allele called at the position, and not the claim's, gives dosage 0 with
@@ -60,7 +64,8 @@ BLOCK_GQ_CAP = 50
 # left-aligned, so this is a margin, not a repeat length.
 NORM_WINDOW = 100
 
-_SYMBOLIC = "<*>"
+_NON_REF = "<NON_REF>"
+_SYMBOLIC = ("<*>", _NON_REF)
 _STAR = "*"
 _ROW_TYPES = {
     "PASS": RowType.PASS,
@@ -74,7 +79,7 @@ class Called:
     """What the gVCF says of one claimed allele: its genotype as written (a haploid locus's
     homozygote as one index), the allele's dosage (`0`, `1`, `2` or `unknown`), the row it
     rests on, that row's GQ and depth (a block's MIN_DP), AD as written, the claim allele's
-    VAF, and the warnings (an unknown's reason among them)."""
+    VAF (its share of AD where the file has none), and the warnings (an unknown's reason among them)."""
 
     gt: str | None
     dosage: str
@@ -106,11 +111,13 @@ class _Record:
 
     @property
     def block(self) -> bool:
-        return self.alts == (_SYMBOLIC,)
+        return len(self.alts) == 1 and self.alts[0] in _SYMBOLIC
 
     @property
     def nocall(self) -> bool:
-        return not self.gt or None in self.gt or self.filt == "NoCall"
+        if not self.gt or None in self.gt or self.filt == "NoCall":
+            return True
+        return any(self.alts[i - 1] == _NON_REF for i in self.called())
 
     def called(self) -> set[int]:
         """The ALT numbers its genotype calls (1-based)."""
@@ -152,7 +159,7 @@ def _record(rec: pysam.VariantRecord) -> _Record:
         pos=rec.pos,
         end=rec.stop,  # 0-based exclusive: the last base, 1-based
         ref=(rec.ref or "").upper(),
-        alts=tuple(a.upper() if a != _SYMBOLIC else a for a in rec.alts or ()),
+        alts=tuple(a.upper() for a in rec.alts or ()),
         filt=";".join(filters) if filters else ".",
         gt=tuple(sample.get("GT") or ()),
         phased=bool(sample.phased),
@@ -244,7 +251,11 @@ def _from_record(rec: _Record, allele: int | None, *, haploid: bool) -> Called:
     copies = sum(i == allele for i in rec.gt) if allele is not None else 0
     if haploid and len(set(rec.gt)) == 1:
         copies = min(copies, 1)
-    vaf = rec.vaf[allele - 1] if allele is not None and rec.vaf is not None else None
+    vaf = None
+    if allele is not None and rec.vaf is not None:
+        vaf = rec.vaf[allele - 1]
+    elif allele is not None and rec.ad and len(rec.ad) > allele and sum(rec.ad):
+        vaf = rec.ad[allele] / sum(rec.ad)
     others = called - {allele}
     if copies == 0 and any(rec.alts[i - 1] == _STAR for i in others):
         return _unknown(
@@ -356,7 +367,7 @@ def calls_at(
 ) -> dict[Allele, Called]:
     """The call at each `(chrom, pos, ref, alt)` allele, keyed by the allele as given.
 
-    `gvcf` is DeepVariant's indexed gVCF on `fasta`; `haploid(chrom, pos)` says whether a
+    `gvcf` is an indexed gVCF of DeepVariant's or DRAGEN's on `fasta`; `haploid(chrom, pos)` says whether a
     locus has one copy (asked at the normalised position, in the gVCF's contig names);
     `scratch` takes `normalise`'s files. An allele in a masked block never reaches
     `normalise`, whose `-c e` stops at every other REF `fasta` does not have."""
@@ -395,7 +406,7 @@ def calls_at(
         (r, i)
         for r in records
         for i, alt in enumerate(r.alts, start=1)
-        if alt not in (_SYMBOLIC, _STAR)
+        if alt not in (*_SYMBOLIC, _STAR)
     ]
     normed = normalise(
         [(r.chrom, r.pos, r.ref, r.alts[i - 1]) for r, i in keys],

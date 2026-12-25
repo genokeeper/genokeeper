@@ -41,6 +41,7 @@ import os
 import re
 import subprocess
 import tempfile
+from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -50,7 +51,7 @@ import pysam
 
 from genokeeper.align import PlatformRefused, head
 from genokeeper.config import QcThresholds
-from genokeeper.masking import load_mask
+from genokeeper.masking import load_correct_copies, load_mask
 from genokeeper.qc import judge
 from genokeeper.regions import Interval
 from genokeeper.textfile import DAMAGED
@@ -77,15 +78,35 @@ DRAGEN = "DRAGEN"
 BLOCKS = {CALLER: "<*>", DRAGEN: "<NON_REF>"}
 # The filters `_FILTERED` names beside PASS, which every header has.
 _NAMED = ("RefCall", "NoCall")
-# A record under another filter than the three the reader knows, as a bcftools
-# expression. A reference block (the record whose one ALT is `<*>`) is written with no
-# filter, which is not one: a block under any other is such a record too.
-_FILTERED = (
-    'FILTER!="PASS" && FILTER!="RefCall" && FILTER!="NoCall"'
-    f' && (FILTER!="." || N_ALT>1 || ALT!="{BLOCKS[CALLER]}")'
-)
+
+
+def _filtered(caller: str) -> str:
+    """A record of `caller`'s that holds no genotype a run may read, as a bcftools
+    expression: one under another filter than the three the reader knows. A reference
+    block (the record whose one ALT is the caller's symbol) may have no filter; one under
+    any other is such a record too. DRAGEN's block with GQ 0 is one under any filter: its
+    manual calls GQ 0 no evidence, and 3.7.6 writes it as `0/0` under PASS."""
+    symbol = BLOCKS[caller]
+    known = " && ".join(f'FILTER!="{name}"' for name in ("PASS", *_NAMED))
+    expression = f'{known} && (FILTER!="." || N_ALT>1 || ALT!="{symbol}")'
+    if caller == DRAGEN:
+        expression = f'({expression}) || (N_ALT=1 && ALT="{symbol}" && FMT/GQ=0)'
+    return expression
+
+
+# The fields of a DRAGEN file the run reads, as `bcftools annotate -x` keeps them. Its
+# manual shows records with one AF for two ALTs, which `bcftools view -A` refuses.
+_READ = ("GT", "GQ", "DP", "MIN_DP", "AD")
+_KEPT = "^INFO/END," + ",".join(f"^FORMAT/{f}" for f in _READ)
+# When a DRAGEN file counts as called with the mask: its records cover at most this share
+# of the masked bases, and the median depth of the regions whose reads the false copies
+# would share is at least this share of the autosomes'. Three public files: DRAGEN 4.4.7
+# with the mask 0.000007 and 1.10; DRAGEN 3.7.6 without it 0.35 and 0; DeepVariant 1.10.0
+# without it 1 and 0.60.
+MASK_COVERED_MAX = 0.01
+COPY_DEPTH_MIN = 0.85
 # Bumped when `import_calls` writes other files from the same input.
-IMPORT_VERSION = "3"
+IMPORT_VERSION = "5"
 # The least share of the autosomes a whole genome's calls cover at 10 reads or more.
 # Measured on public GIAB gVCFs of Google's DeepVariant case studies: three whole genomes
 # cover 0.945 (DNBSEQ-T7+, HG002, DeepVariant 1.10.0, 40x), 0.929 and 0.929 (Illumina,
@@ -472,8 +493,8 @@ class Imported:
     allele, indexed; the share of the reference's autosome bases under a called genotype
     at the reader's depth; how many records, being under another filter than the reader
     knows, were written as no-calls; how many were left out for touching a base the
-    reference masks (`in_mask`); and whether one of those had a real base there
-    (`unmasked`: the file was called on a reference without the mask)."""
+    reference masks (`in_mask`); and whether the file was called on a reference without
+    the mask (`unmasked`)."""
 
     gvcf: Path
     vcf: Path
@@ -483,11 +504,15 @@ class Imported:
     unmasked: bool
 
 
-def _autosome_covered(gvcf: Path, fasta: Path, min_dp: int) -> float:
-    """The autosome bases of `gvcf` under a called genotype (a reference block whose
-    MIN_DP is at least `min_dp`, or a variant record), over the autosomes' length in
-    `fasta`'s index. One streamed pass: a whole genome's gVCF holds tens of millions of
-    blocks."""
+def _measure(
+    gvcf: Path, fasta: Path, min_dp: int, copies: Sequence[Interval]
+) -> tuple[float, float]:
+    """Two measures of `gvcf`, in one streamed pass: a whole genome's holds tens or
+    hundreds of millions of blocks. The autosome bases under a called genotype (a
+    reference block whose MIN_DP is at least `min_dp`, or a variant record), over the
+    autosomes' length in `fasta`'s index. And the median depth of `copies` over the
+    autosomes' (0 where the latter is 0), each over bases: a block's MIN_DP under a block,
+    0 under no record, and a variant record's bases left out."""
     require("bcftools")
     total = 0
     with Path(f"{fasta}.fai").open() as index:
@@ -497,6 +522,10 @@ def _autosome_covered(gvcf: Path, fasta: Path, min_dp: int) -> float:
                 total += int(length)
     query = ["bcftools", "query", "-f", "%CHROM\t%POS\t%END\t[%GT\t%MIN_DP]\n"]
     covered = 0
+    # Only a few chromosomes hold a copy: every other line skips the comparison.
+    holding = {chrom for chrom, _, _ in copies}
+    # Bases at each depth as written; `.` is a variant record's.
+    depths, copy_depths = Counter[str](), Counter[str]()
     # What bcftools says can quote the file, and nothing shows it: it is kept nowhere.
     with subprocess.Popen(
         [*query, str(gvcf)],
@@ -507,15 +536,62 @@ def _autosome_covered(gvcf: Path, fasta: Path, min_dp: int) -> float:
     ) as tool:
         assert tool.stdout is not None
         for line in tool.stdout:
-            chrom, start, end, gt, depth = line.rstrip("\n").split("\t")
-            if chrom not in _AUTOSOMES or "." in gt:
+            chrom, pos, last, gt, depth = line.rstrip("\n").split("\t")
+            if chrom not in _AUTOSOMES:
                 continue
-            if depth != "." and int(depth) < min_dp:
+            start, end = int(pos) - 1, int(last)
+            depths[depth] += end - start
+            if chrom in holding:
+                for inside in _overlaps(chrom, start, end, copies):
+                    copy_depths[depth] += inside
+            if "." in gt or (depth != "." and int(depth) < min_dp):
                 continue
-            covered += int(end) - int(start) + 1
+            covered += end - start
         if tool.wait():
             raise ToolFailed(tool.returncode, tool.args)
-    return covered / total if total else 0.0
+    typical = _median(depths, total)
+    shared = _median(copy_depths, sum(end - start for _, start, end in copies))
+    return covered / total if total else 0.0, shared / typical if typical else 0.0
+
+
+def _overlaps(
+    chrom: str, start: int, end: int, intervals: Iterable[Interval]
+) -> Iterator[int]:
+    """How many bases of [`start`, `end`) on `chrom` each of `intervals` holds, if any."""
+    for contig, first, last in intervals:
+        if contig == chrom and first < end and start < last:
+            yield min(end, last) - max(start, first)
+
+
+def _median(bases: Counter[str], length: int) -> int:
+    """The median depth of `length` bases, `bases` of them at each depth written; those
+    under a variant record (`.`) are left out, and those under no record have depth 0."""
+    known = {int(depth): n for depth, n in bases.items() if depth != "."}
+    known[0] = known.get(0, 0) + max(length - bases.total(), 0)
+    seen, half = 0, sum(known.values()) / 2
+    for depth in sorted(known):
+        seen += known[depth]
+        if seen >= half:
+            return depth
+    return 0
+
+
+def _mask_covered(source: str, mask: Sequence[Interval]) -> float:
+    """The share of `mask`'s bases under a record of `source` whose REF is a real base; a
+    block that starts before an interval and runs into it covers it."""
+    reaching = " || ".join(
+        f'(CHROM="{chrom}" && POS<={end} && INFO/END>{start})'
+        for chrom, start, end in mask
+    )
+    listed = ["bcftools", "query", "-i", f"{_touches(mask)} || {reaching}"]
+    covered = 0
+    for line in run_tool(
+        [*listed, "-f", "%CHROM\t%POS\t%END\t%REF\n", source]
+    ).splitlines():
+        chrom, pos, last, ref = line.split("\t")
+        if not ref.upper().startswith("N"):
+            covered += sum(_overlaps(chrom, int(pos) - 1, int(last), mask))
+    return covered / sum(end - start for _, start, end in mask)
 
 
 def _touches(mask: Iterable[Interval]) -> str:
@@ -562,6 +638,7 @@ def import_calls(
     name: str,
     min_dp: int,
     mask: Sequence[Interval] | None = None,
+    copies: Sequence[Interval] | None = None,
     threads: int = 2,
 ) -> Imported:
     """Write `accepted`'s gVCF into the folder `out` as `<name>.g.vcf.gz` and its variant
@@ -587,8 +664,17 @@ def import_calls(
     counted: the lab reads no such base, and `bcftools norm`, which the reader and VEP's
     input run against `fasta`, stops at each. A block that starts before the mask and
     ends in it is kept whole; one that starts in it is left out whole, so the bases
-    after the mask that it covered have no record. One of them with a REF that is not N
-    shows the file was called without the mask.
+    after the mask that it covered have no record.
+
+    The file was called without the mask (`unmasked`) when, from DeepVariant, one of those
+    records has a REF that is not N: DeepVariant writes a record on every base. DRAGEN
+    does not, and writes a few at a mask's edge, so its file counts as masked only by two
+    proofs: `_mask_covered` is at most `MASK_COVERED_MAX`, and the depth of `copies` (the
+    true copies whose reads a false one shares; the committed ones when None) at least
+    `COPY_DEPTH_MIN` of the autosomes'. Either missing leaves those regions unknown.
+
+    From a DRAGEN file only the fields a run reads are copied (`_KEPT`), and a genotype
+    that calls the allele DRAGEN did not see is a no-call in the variant records too.
 
     Raises `ToolFailed` when a bcftools command fails, and `CallsRefused` when a variant
     record written still has a REF `fasta` does not have: the check the later steps run
@@ -597,22 +683,24 @@ def import_calls(
     with Path(f"{fasta}.fai").open() as index:
         known = [line.split("\t")[:2] for line in index]
     contigs = {contig for contig, _ in known}
-    masked = _touches(
-        i for i in (load_mask() if mask is None else mask) if i[0] in contigs
-    )
+    mask = [i for i in (load_mask() if mask is None else mask) if i[0] in contigs]
+    masked = _touches(mask)
+    copies = load_correct_copies() if copies is None else copies
+    dragen = accepted.caller == DRAGEN
+    filtered = _filtered(accepted.caller)
     with tempfile.TemporaryDirectory(prefix=".import-", dir=out) as scratch:
         work = Path(scratch)
         source = as_argument(accepted.path)
         to_file = ["--no-version", "--threads", str(threads), "-Oz", "-o"]
-        # bcftools refuses an expression (`_FILTERED`) that names a filter the header does
-        # not declare. Only a file that needs one of the two edits pays for this pass.
-        edits: list[str] = []
+        # bcftools refuses an expression (`_filtered`) that names a filter the header does
+        # not declare. Only a file that needs one of the edits pays for this pass.
+        edits = ["-x", _KEPT] if dragen else []
         said = run_tool(["bcftools", "view", "--no-version", "-h", source])
         if any(f"##FILTER=<ID={name}," not in said for name in _NAMED):
             declared = work / "filters.txt"  # one the header has keeps its own line
             declared.write_text(
                 "".join(
-                    f'##FILTER=<ID={name},Description="{CALLER}: {name}">\n'
+                    f'##FILTER=<ID={name},Description="{accepted.caller}: {name}">\n'
                     for name in _NAMED
                 )
             )
@@ -639,32 +727,36 @@ def import_calls(
             listed = ["bcftools", "query", "-i", masked, "-f", "%REF\n", source]
             refs = run_tool(listed).splitlines()
             in_mask = len(refs)
-            unmasked = any(not ref.upper().startswith("N") for ref in refs)
+            unmasked = (
+                _mask_covered(source, mask) > MASK_COVERED_MAX
+                if dragen
+                else any(not ref.upper().startswith("N") for ref in refs)
+            )
             select += ["-e", masked]
         # As text: a header that declares no contig cannot be written as BCF.
         select += ["-Ov", source]
         # Both read the records `select` keeps, so the count is of what is rewritten.
         # One character a record: nothing of the person's is read into memory.
-        count = ["bcftools", "query", "-i", _FILTERED, "-f", "x\n", "-"]
+        count = ["bcftools", "query", "-i", filtered, "-f", "x\n", "-"]
         made_no_call = len(_piped(select, count).splitlines())
-        kept = ["bcftools", "filter", "-e", _FILTERED, "-s", "NoCall", "-S", "."]
+        kept = ["bcftools", "filter", "-e", filtered, "-s", "NoCall", "-S", "."]
         _piped(select, [*kept, *to_file, str(copied), "-"])
         sample = work / "sample.txt"
         sample.write_text(f"{name}\n")
         header = ["bcftools", "reheader", "-s", str(sample), "--fai", f"{fasta}.fai"]
         run_tool([*header, "-o", str(gvcf), str(copied)])
     run_tool(["bcftools", "index", "-t", str(gvcf)])
-    variants = ["bcftools", "view", "--no-version", "--threads", str(threads), "-A"]
-    # The filter is judged before `-A` trims: a block is the record whose one ALT is `<*>`.
-    variants += [
-        "-e",
-        f'N_ALT=1 && ALT="{BLOCKS[CALLER]}"',
-        "-Oz",
-        "-o",
-        str(vcf),
-        str(gvcf),
-    ]
-    run_tool(variants)
+    to_vcf = ["--no-version", "--threads", str(threads), "-Oz", "-o", str(vcf)]
+    # The filter is judged before `-A` trims: a block is the record whose one ALT is the
+    # caller's symbol.
+    trim = ["bcftools", "view", "-A", "-e"]
+    trim += [f'N_ALT=1 && ALT="{BLOCKS[accepted.caller]}"']
+    if dragen:
+        # `1/2` that calls the unseen allele is `1/.` once that is trimmed: half a call.
+        half = ["bcftools", "filter", "-e", 'GT~"[.]"', "-s", "NoCall", "-S", "."]
+        _piped([*trim, "--no-version", "-Ou", str(gvcf)], [*half, *to_vcf, "-"])
+    else:
+        run_tool([*trim, *to_vcf, str(gvcf)])
     run_tool(["bcftools", "index", "-t", str(vcf)])
     try:
         check = ["bcftools", "norm", "--no-version", "-f", str(fasta), "-c", "e"]
@@ -678,7 +770,9 @@ def import_calls(
             " reference's, so not a GRCh38 file as its caller wrote it (lifted over, or"
             f" edited); {_FROM_READS}"
         ) from e
-    covered = _autosome_covered(gvcf, fasta, min_dp)
+    covered, copy_depth = _measure(gvcf, fasta, min_dp, copies)
+    if dragen and mask:
+        unmasked = unmasked or copy_depth < COPY_DEPTH_MIN
     return Imported(gvcf, vcf, covered, made_no_call, in_mask, unmasked)
 
 

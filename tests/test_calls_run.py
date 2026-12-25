@@ -13,6 +13,7 @@ from typing import Any
 
 import duckdb
 import pytest
+from fixtures import gvcf_dragen as dragen
 from fixtures.genome_mini import bases as genome_bases
 from fixtures.genome_mini import variant as genome_variant
 from fixtures.genome_mini import write_slice3f
@@ -77,6 +78,7 @@ def _gvcf(
     folder: Path,
     rewrite: Callable[[str], str] = lambda record: record,
     more: Sequence[str] = (),
+    header: str = HEADER,
 ) -> Path:
     """The lab's person as a gVCF another DeepVariant wrote, each record through
     `rewrite`, with `more` records."""
@@ -91,7 +93,7 @@ def _gvcf(
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / "person.g.vcf"
     path.write_text(
-        HEADER + contigs + COLUMNS + "\n" + "".join(f"{r}\n" for r in records)
+        header + contigs + COLUMNS + "\n" + "".join(f"{r}\n" for r in records)
     )
     return path
 
@@ -666,3 +668,43 @@ def test_a_failed_import_is_refused_without_the_files_text(
         str(refused.value),
     )
     assert not genome.store.exists()
+
+
+# --- DRAGEN's gVCF ----------------------------------------------------------------------
+
+
+def _as_dragen(record: str) -> str:
+    """A DeepVariant record as DRAGEN writes one: its symbol, a block under PASS, no VAF
+    or PL, and no RefCall."""
+    fields = record.replace("<*>", "<NON_REF>").split("\t")
+    fields[6] = {".": "PASS", "RefCall": "DRAGENSnpHardQUAL"}.get(fields[6], fields[6])
+    kept = [
+        (key, value)
+        for key, value in zip(fields[8].split(":"), fields[9].split(":"), strict=True)
+        if key not in ("VAF", "PL")
+    ]
+    fields[8:] = [":".join(part) for part in zip(*kept, strict=True)]
+    return "\t".join(fields)
+
+
+def test_a_dragen_files_calls_are_graded_as_any_other_callers(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    gvcf = _gvcf(genome, tmp_path / "in", _as_dragen, header=dragen.HEADER)
+    run_id = _run_calls(genome, gvcf)
+
+    with connect(genome.store) as con:
+        stored = con.execute(
+            "SELECT dosage, level, p_wrong, warnings FROM call WHERE run_id = ?",
+            [run_id],
+        ).fetchall()
+        het = _row(con, run_id, BRCA1_HET[0])
+        vcf = _inputs_json(con, run_id)["vcf"]
+        assert _tools(genome, run_id)["calls_from"] == "DRAGEN 4.4.7"
+    warning = "not calibrated: called by DRAGEN 4.4.7 outside this pipeline"
+    assert {row[2] for row in stored} == {None}
+    assert "high" not in {row[1] for row in stored}
+    assert all((warning in row[3]) == (row[0] != "unknown") for row in stored)
+    assert (het["kind"], het["dosage"], het["level"]) == ("finding", "1", "medium")
+    assert (vcf["caller"], vcf["version"]) == ("DRAGEN", "4.4.7")
