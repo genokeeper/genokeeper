@@ -1153,6 +1153,14 @@ def test_owned_gene_is_not_called_unreliable(
     calibration."""
     seed(con, [Row("clinvar:21", gene="SMN1", kind="non_finding", dosage="0")])
     seed_coverage(con, "SMN1", 0.03, owner=SMN_TOOL)
+    # The source stated nothing here (withheld, no call, a failed tool): not its answer.
+    unstated = query(con, None, Filters(gene="SMN1")).to_json()["coverage"]
+    assert (unstated["owner"], unstated["note"]) == (
+        None,
+        "not reliably assessed: 3% callable",
+    )
+    seed(con, [Row("smn:1", "non_finding", "SMN1", level=None, claim={"type": "smn"})])
+    con.execute("UPDATE statement SET source = 'smn' WHERE statement_id = 'smn:1'")
     found = query(con, None, Filters(gene="SMN1")).to_json()["coverage"]
     assert (found["reliable"], found["owner"], found["note"]) == (
         False,

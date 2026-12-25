@@ -6,6 +6,7 @@ The gVCF is the mini lab's invented person as another DeepVariant wrote it; no p
 
 import json
 import re
+import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -42,8 +43,21 @@ from test_pipeline_invariants import (
     genome,  # noqa: F401  (the fixture)
 )
 
-from genokeeper import calls, carrier, changes, cli, dashboard, explain, pipeline
+from genokeeper import (
+    calls,
+    carrier,
+    changes,
+    cli,
+    coverage,
+    dashboard,
+    explain,
+    pipeline,
+)
+from genokeeper.calibrate import tables
+from genokeeper.calibrate.deletions import deletions_dir
+from genokeeper.calibrate.stage3 import stage3_dir
 from genokeeper.calls import NEEDS_READS
+from genokeeper.deletions.exons import Exon
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE
 from genokeeper.pipeline import SEX_FROM_CALLS, STORE_NAME, RunRefused
 from genokeeper.store.db import connect
@@ -256,28 +270,118 @@ def test_every_command_that_reads_a_store_opens_one_built_from_a_file(
         assert cli.main(args) == 0, (command, capsys.readouterr().err)
 
 
-def test_no_surface_says_that_a_screen_ran(
+# A sentence that speaks of a screen, or of who assessed something, and what makes it say
+# that nobody looked. A new sentence about a screen that denies nothing fails below.
+SPEAKS = re.compile(
+    r"screen|assessed by|a Parascopy model|24 loci|скрин|провер|модели Parascopy|24 локус"
+)
+DENIES = re.compile(r"\b(not|no|none|whether|не|ни)\b")
+NAMES = {"id", "type", "schema", "source", "source_id", "statement_id", "versions"}
+GENES = ("BRCA1", "HBA1", "SLC37A4", "SMN1", "HTT", "STRC", "GBA1")
+
+
+def _claims(value: Any, skip: set[str] = NAMES) -> list[str]:
+    """Each sentence `value` holds that speaks of a screen and denies nothing."""
+    if isinstance(value, dict):
+        return [x for k, v in value.items() if k not in skip for x in _claims(v, skip)]
+    if isinstance(value, list | tuple):
+        return [x for v in value for x in _claims(v, skip)]
+    parts = re.split(r"; |\n", value) if isinstance(value, str) else []
+    return [x for x in parts if SPEAKS.search(x) and not DENIES.search(x)]
+
+
+def _said(g: Genome, run_id: str, capsys: pytest.CaptureFixture[str]) -> list[str]:
+    """What the statements of `run_id` and the commands that print them claim to have
+    looked at. A `<tool>:screen` claim's `not_covered` is the method's own scope, beside
+    its reason."""
+    said: list[str] = []
+    for row in _statements(g, run_id).values():
+        said += _claims(
+            [row["reason"], json.loads(row["claim"])], {*NAMES, "not_covered"}
+        )
+    here = ["--run", run_id, "--db", str(g.store)]
+    for gene in GENES:
+        for command in (
+            ["genotype", "--gene", gene],
+            ["genotype", "--gene", gene, "--json"],
+            ["query", "--gene", gene, *LOOSEST, "--list-unassessed", "--json"],
+        ):
+            capsys.readouterr()
+            assert cli.main([*command, *here]) == 0
+            out = capsys.readouterr().out
+            said += _claims(
+                json.loads(out) if "--json" in command else out,
+                {*NAMES, "claim"},
+            )
+    with connect(g.store) as con:
+        for lang in ("en", "ru"):
+            page = dashboard.payload(con, run_id, g.store.parent / "none", lang=lang)
+            said += _claims([page[k] for k in ("not_covered", "excluded", "screened")])
+            for key in ("none_in_run", "no_exclusions"):
+                assert re.search("assessed|оцен", page["messages"][key]), (key, lang)
+    return said
+
+
+def _gene(g: Genome, run_id: str, gene: str) -> dict[str, Any]:
+    with connect(g.store) as con:
+        found = carrier.genotype(con, run_id, gene=gene).gene
+    assert found is not None
+    return found
+
+
+COUNTS = ("deletions", "copy_number", "insertions")
+
+
+def test_a_run_from_a_file_never_says_a_screen_looked(
     genome: Genome,  # noqa: F811
     tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Deletions, depth and repeats need reads: a gene's answer and the carrier topic of a
-    run built from a file say that none was looked for."""
-    _run_calls(genome, _gvcf(genome, tmp_path / "in"))
+    """Deletions, depth, insertions, repeats and paralogs need reads: no statement, count
+    or list of a run built from a file says that any was looked for."""
+    run_id = _run_calls(genome, _gvcf(genome, tmp_path / "in"))
 
-    with connect(genome.store) as con:
-        summary = carrier.genotype(con, None, gene="BRCA1").gene
-        page = {
-            lang: dashboard.payload(con, None, tmp_path / "none", lang=lang)
-            for lang in ("en", "ru")
-        }
-    assert summary is not None
-    listed = summary["not_covered"]
-    assert page["en"]["not_covered"]["all"] == listed
-    assert {text for _, text in carrier.NOT_SCREENED.values()} <= set(listed)
-    assert "they are screened" not in " ".join(listed)
-    russian = " ".join(page["ru"]["not_covered"]["all"])
-    assert russian.count("не проверялись") == 2 and "ни один не оценён" in russian
-    assert "проверяются" not in russian
+    assert _said(genome, run_id, capsys) == []
+    summary = _gene(genome, run_id, "BRCA1")
+    assert [summary[k] for k in COUNTS] == [None, None, None]
+    missing = {text for _, text in carrier.SCREENS.values()}
+    assert missing <= set(summary["not_covered"])
+
+
+def test_a_run_from_reads_says_only_what_its_own_screens_did(
+    genome: Genome,  # noqa: F811
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two runs of one store: the screens of the first ran, the second has no table for
+    any of them. Each run's answers follow its own record."""
+    cds = {
+        gene: [Exon(gene, "NM_000001.1", 1, "chr1", 1000, 2000)]
+        for gene in ("SMN1", "HTT")
+    }
+    monkeypatch.setattr(coverage, "load_cds", lambda: cds)
+    lab = genome.lab.paths.lab
+    ran = _run_genome(genome)
+    for folder in (stage3_dir(lab), deletions_dir(lab)):
+        shutil.rmtree(folder)
+    for name in ("cnv", "insertions", "paralogs"):
+        shutil.rmtree(tables.folder(lab, name))
+    failed = _run_genome(genome)
+
+    assert _said(genome, failed, capsys) == []
+    for gene in ("SMN1", "HTT"):
+        note = _gene(genome, failed, gene)["coverage"]["note"]
+        assert note.startswith("not reliably assessed"), gene
+    assert [_gene(genome, failed, "BRCA1")[k] for k in COUNTS] == [None] * 3
+    # The first run's own answers still say what it looked at, and where it could not.
+    summary = _gene(genome, ran, "SLC37A4")
+    assert all(isinstance(summary[k], int) for k in COUNTS)
+    assert [text for text, _ in carrier.SCREENS.values()] == [
+        x for x in summary["not_covered"] if x not in carrier.NOT_COVERED
+    ]
+    for tool in ("deletions", "cnv", "insertions"):
+        assert "SLC37A4" in carrier.SCREENS[tool][0], tool
+    assert _gene(genome, ran, "SMN1")["coverage"]["note"] == "assessed by smn"
 
 
 def test_no_step_that_reads_a_cram_starts(

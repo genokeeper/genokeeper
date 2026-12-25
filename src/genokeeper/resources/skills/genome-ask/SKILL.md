@@ -61,10 +61,10 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   `probably_not_a_carrier` for that allele. For a gene, say how many of its known pathogenic
   sites were looked at, at what reliability, how many are unknown, and what was not looked
   at (`gene.not_covered`). ClinVar's deletions and insertions longer than 50 bp are not
-  among the sites: the run cannot genotype them, and they are part of `not_covered`; the
-  run's own deletions of 50 bp or more are screened apart (see Stage 3b screening:
-  deletions), and so are its depth losses and gains and its insertions (see Stage 3d
-  screening); a screen that found none is never "no deletion". When `gene.dominant_mechanism_not_assessed` is set, say first that
+  among the sites: the run cannot genotype them, and they are part of `not_covered`.
+  Deletions of 50 bp or more, depth losses and gains, and insertions have screens of their
+  own (see Stage 3b screening: deletions, and Stage 3d screening), which a run may not have
+  run (`gene.not_covered` says so); a screen that found none is never "no deletion". When `gene.dominant_mechanism_not_assessed` is set, say first that
   the gene's main mechanism is not assessed, so the counts are no reassurance.
 - **Privacy.** Answer only through `genokeeper query`, `genokeeper show`,
   `genokeeper genotype` and `genokeeper changes`. Never read,
@@ -224,7 +224,8 @@ Fit the filters to the question:
   - `difficult`: the share inside GIAB's low-mappability or segmental-duplication strata;
   - `outside_benchmark`: the share outside the benchmark the error rates were measured in;
   - `owner`: the stage-3 source that states the gene itself (`smn` for SMN1 and SMN2,
-    `expansionhunter` for the repeat loci), or null;
+    `expansionhunter` for the repeat loci), or null, also where that source assessed
+    nothing there in this run (a withheld locus, no call, a failed tool);
   - `reliable`: whether `callable` reaches `[coverage] min_callable` (0.95);
   - `note`: `not reliably assessed: 82% callable` (the share varies) when it does not and
     no source owns the gene; `assessed by <owner>` when a stage-3 source does, whatever
@@ -256,13 +257,15 @@ Each finding has these keys:
   - `copy_number`: how many are depth losses or gains (source `cnv`, any kind), counted as
     `deletions` is;
   - `insertions`: how many are insertions of 50 bp or more (source `insertions`, any kind),
-    counted as `deletions` is;
+    counted as `deletions` is. Each of these three is null, not 0, where its screen did not
+    run: say it was not screened, never that none was found;
   - `not_covered`: what this run did not look at in any gene (copy-number changes under about
-    1 kb and where an extra copy lies, inversions and translocations, repeat expansions,
-    paralog regions, variants ClinVar does not classify as pathogenic). Where a screen did
+    1 kb and where an extra copy lies, inversions and translocations, paralog regions,
+    variants ClinVar does not classify as pathogenic), then a line each for deletions, depth
+    losses and gains, insertions, the paralog loci and repeat expansions. Where a screen did
     not run (every run built from a VCF, or one whose screen failed), its line says `not
-    screened` or `none assessed`: never say that deletions, depth changes or repeats were
-    checked then. Say the list in every gene answer;
+    screened` or `none assessed`: never say that it was checked then. Say the list in every
+    gene answer;
   - `dominant_mechanism_not_assessed`: null, or the gene's main pathogenic mechanism that
     SNV calling cannot see (e.g. SMN1's exon 7 deletion, F8's intron 22 inversion), from
     GeneReviews. When set, the counts say nothing about that mechanism: lead with it. Null
@@ -1388,10 +1391,11 @@ How to answer:
   `validity.reason`, never normal. So is a locus the calibration withholds, or one the
   callers disagree on; the first keeps its value (see Withheld values).
 - When none is shown, read the run's `versions` (`query --json`): with `delly cnv` among
-  them the screen ran, so say "the screen found none; a miss is possible" (the `cnv:screen`
-  and `insertions:screen` statements' reasons give the counts), never "no copy-number
-  change" and never "no insertion"; without it, say copy number was not screened in this
-  run and give the unassessed `cnv:screen` statement's reason.
+  them the depth screen ran, and with `insurveyor` the insertion screen, so say of that one
+  "the screen found none; a miss is possible" (the `cnv:screen` and `insertions:screen`
+  statements' reasons give the counts), never "no copy-number change" and never "no
+  insertion"; without its name, say copy number, or insertions, were not screened in this
+  run and give the unassessed `cnv:screen` or `insertions:screen` statement's reason.
 - Not covered: depth events under about 1 kb (most single-exon events), target exons in
   segmental duplications without a Parascopy model, GSTT1 (off the primary assembly), where
   an extra whole-gene copy lies, and inversions and translocations (short-read inversion

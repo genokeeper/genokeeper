@@ -13,11 +13,12 @@ from fixtures.store_mini import RUN, Row, seed, seed_coverage
 
 from genokeeper.carrier import (
     NOT_COVERED,
-    NOT_SCREENED,
+    SCREENS,
     Answer,
     _gene_level_site,
     _gene_lines,
     _site_block,
+    assessed_sources,
     genotype,
     load_mechanisms,
     not_covered,
@@ -41,18 +42,24 @@ from genokeeper.store.writer import StoreWriter
 NOCALL = "genotype unknown: nocall"
 
 
+OLDER = "20260901T120000Z-bbbbbb"
+
+
 @pytest.fixture
 def con(tmp_path: Path) -> duckdb.DuckDBPyConnection:
     return connect(tmp_path / "genomelab.duckdb")
 
 
 def test_not_covered_names_the_repeat_loci_of_3a_and_3e() -> None:
-    assert (
+    ran, missing = SCREENS["expansionhunter"]
+    assert ran.startswith(
         "repeat expansions outside the 24 loci, RFC1 and CFTR's poly-T/TG of stages 3a"
         " and 3e (FMR1 and AFF2 follow the X dosage; the loci short reads cannot assess"
         " are stated as not covered, with the reason)"
-    ) in NOT_COVERED
-    assert "repeat expansions" not in NOT_COVERED
+    )
+    # One graded locus does not speak for the others.
+    assert ran.endswith("a locus this run left unassessed says so in its own statement")
+    assert missing == "repeat expansions, at any locus: none assessed"
 
 
 @pytest.mark.parametrize("kind", ["finding", "non_finding", "unassessed"])
@@ -192,37 +199,42 @@ def test_screening_repeat_statements_answer_unknown(
 
 
 def test_not_covered_names_depth_limits() -> None:
-    """Slice 3d screens copy number and insertions: what stays out is named."""
-    assert NOT_COVERED[0] == (
-        "copy-number variants under about 1 kb (most single-exon events), target exons in"
-        " segmental duplications without a Parascopy model, and where an extra whole-gene"
-        " copy lies (SLC37A4 is not covered)"
+    """What no screen sees is named; each screen's own line keeps the gene it cannot read."""
+    assert NOT_COVERED[:2] == (
+        (
+            "copy-number variants under about 1 kb (most single-exon events), and where an"
+            " extra whole-gene copy lies"
+        ),
+        (
+            "structural variants: inversions and translocations (short-read inversion"
+            " recall 0.12-0.17 at 30x)"
+        ),
     )
-    assert NOT_COVERED[3] == (
-        "structural variants: inversions and translocations (short-read inversion recall"
-        " 0.12-0.17 at 30x)"
-    )
+    for tool in ("deletions", "cnv", "insertions"):
+        assert "outside the screen genes, and in SLC37A4;" in SCREENS[tool][0]
 
 
-@pytest.mark.parametrize("source", [None, *NOT_SCREENED])
+@pytest.mark.parametrize("source", [None, *SCREENS])
 def test_a_screen_is_said_to_have_run_only_where_it_assessed_something(
     con: duckdb.DuckDBPyConnection, source: str | None
 ) -> None:
     """Each screen's line follows its own statements in the run: an unassessed one, or
-    none, is a screen that did not run, in a run from reads too."""
-    seed(con, [Row(f"{s}:1", "unassessed", level=None) for s in NOT_SCREENED])
+    none, is a screen that did not run, whatever another run of the store did."""
+    seed(con, [Row(f"{s}:1", "non_finding", level=None) for s in SCREENS], OLDER)
+    seed(con, [Row(f"{s}:1", "unassessed", level=None) for s in SCREENS])
     con.execute("UPDATE statement SET source = split_part(statement_id, ':', 1)")
-    if source is not None:
-        con.execute(
-            "UPDATE statement SET kind = 'non_finding' WHERE source = ?", [source]
-        )
-    [(run_id,)] = con.execute("SELECT run_id FROM run").fetchall()
-    listed = not_covered(con, run_id)
-    assert len(listed) == len(NOT_COVERED)
-    for name, (at, text) in NOT_SCREENED.items():
-        assert listed[at] == (NOT_COVERED[at] if name == source else text)
-    others = set(range(len(NOT_COVERED))) - {at for at, _ in NOT_SCREENED.values()}
-    assert all(listed[i] == NOT_COVERED[i] for i in others)
+    con.execute(
+        "UPDATE statement SET kind = 'non_finding' WHERE source = ? AND run_id = ?",
+        [source, RUN],
+    )
+    assert not_covered(assessed_sources(con, OLDER)) == [
+        *NOT_COVERED,
+        *(ran for ran, _ in SCREENS.values()),
+    ]
+    assert not_covered(assessed_sources(con, RUN)) == [
+        *NOT_COVERED,
+        *(ran if s == source else no for s, (ran, no) in SCREENS.items()),
+    ]
 
 
 def _deletion(
@@ -428,7 +440,7 @@ def test_cnv_and_insertion_answers(con: duckdb.DuckDBPyConnection) -> None:
         WHOLE_GAIN,
     )
     gene = result["gene"]
-    assert (gene["copy_number"], gene["insertions"], gene["deletions"]) == (2, 1, 0)
+    assert (gene["copy_number"], gene["insertions"], gene["deletions"]) == (2, 1, None)
     assert (gene["carried"], gene["possible_carriers"]) == (0, 0)
     assert "a structural variant that needs confirmation; see its reason" in (
         _site_block(loss)
@@ -599,10 +611,11 @@ def test_gene_summary_has_no_gene_level_answer(
         },
         "by_level": {"high": 2, "medium": 0, "low": 1},
         "possible_carriers": 0,
-        "deletions": 0,
-        "copy_number": 0,
-        "insertions": 0,
-        "not_covered": not_covered(con, result["run_id"]),
+        # No screen ran in this store: a zero would read as a result.
+        "deletions": None,
+        "copy_number": None,
+        "insertions": None,
+        "not_covered": not_covered(set()),
         "dominant_mechanism_not_assessed": None,
         "deletion_screen_limit": None,
         "coverage": summary["coverage"],

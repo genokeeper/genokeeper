@@ -735,8 +735,9 @@ be either reference or never looked at, and no negative could be stated from it.
   and MT-RNR1 for PharmCAT, read-backed phase, repeats, SMN1 and SMN2, the Y haplogroup, the
   deletion screen, copy number, insertions, paralog loci, Lp(a), per-gene coverage, the
   sex-chromosome dosage check, HLA typing and HHV-6. None of these is a negative: `genotype
-  --gene` and the dashboard's carrier topic say that deletions, depth changes and repeats were
-  not screened, as they do for a run from reads whose screen did not run.
+  --gene` and the dashboard's carrier topic say that deletions, depth changes, insertions,
+  repeats and paralog loci were not screened, and the gene's counts of the first three are
+  null, as for a run from reads whose screen did not run.
 - **Assessed as in a run from reads:** ClinVar's claims, PharmCAT on its positions, ClinPGx,
   polygenic scores, GWAS associations, VEP-predicted findings, traits and, with a current
   slice 3f table, blood groups, runs of homozygosity and genetic similarity.

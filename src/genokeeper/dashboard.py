@@ -57,8 +57,9 @@ from genokeeper import changes, check, history, refresh_log
 from genokeeper.carrier import (
     CFTR_REPEAT_ID,
     NOT_COVERED,
-    NOT_SCREENED,
+    SCREENS,
     STAGE3_SOURCES,
+    assessed_sources,
     load_mechanisms,
     not_covered,
 )
@@ -136,7 +137,7 @@ def _english() -> dict[str, Any]:
     return {
         "haploid_note": HAPLOID_DOSAGE_NOTE,
         "carrier_not_covered": list(NOT_COVERED),
-        "carrier_not_screened": {s: text for s, (_, text) in NOT_SCREENED.items()},
+        "carrier_screens": SCREENS,
         "carrier_mechanisms": load_mechanisms(),
     }
 
@@ -317,11 +318,11 @@ def _not_covered(
     con: duckdb.DuckDBPyConnection,
     run_id: str,
     listed: list[str],
-    unscreened: dict[str, str],
+    screens: dict[str, list[str]],
     mechanisms: dict[str, str],
 ) -> dict[str, Any]:
-    """The carrier topic's not-covered lists, `listed` (`carrier.not_covered`, with
-    `unscreened` for a screen that assessed nothing) and the genes of `mechanisms`: a
+    """The carrier topic's not-covered lists, `listed` and `screens` (`carrier.not_covered`)
+    and the genes of `mechanisms`: a
     gene whose stage-3 statement this run assessed is covered, as `carrier.genotype` reads
     it."""
     marks = ", ".join("?" * len(STAGE3_SOURCES))
@@ -334,7 +335,7 @@ def _not_covered(
         ).fetchall()
     }
     genes = {g: text for g, text in mechanisms.items() if g not in assessed}
-    uncovered = not_covered(con, run_id, listed, unscreened)
+    uncovered = not_covered(assessed_sources(con, run_id), listed, screens)
     return {"all": uncovered, "genes": genes}
 
 
@@ -468,7 +469,7 @@ def payload(
         }
     text = messages(lang)
     listed, mechanisms = text.pop("carrier_not_covered"), text.pop("carrier_mechanisms")
-    unscreened = text.pop("carrier_not_screened")
+    screens = text.pop("carrier_screens")
     # A watch item carries the explanation `explain` wrote for it (BR-025), or null.
     screened = _screened(con, loosest.run_id)
     watch = {w["id"]: w for w in watch_items(con, loosest.run_id)}
@@ -485,9 +486,7 @@ def payload(
         "default": _key(_DEFAULT),
         "changes": _changes(reports, lab, loosest.run_id, dates),
         "demo": demo_lab(lab),
-        "not_covered": _not_covered(
-            con, loosest.run_id, listed, unscreened, mechanisms
-        ),
+        "not_covered": _not_covered(con, loosest.run_id, listed, screens, mechanisms),
         "excluded": _excluded(con, loosest.run_id),
         "screened": screened,
     }

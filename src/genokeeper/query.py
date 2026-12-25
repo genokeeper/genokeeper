@@ -209,7 +209,9 @@ def gene_coverage(
     con: duckdb.DuckDBPyConnection, run_id: str, gene: str
 ) -> dict[str, Any]:
     """The run's `coverage` row of `gene` (case-insensitive) with its `note`
-    (`coverage_note`); every column null and the note "not measured" without a row."""
+    (`coverage_note`); every column null and the note "not measured" without a row. A
+    stage-3 source that assessed nothing there in this run (withheld, no call, a failed
+    tool) is not its owner: the gene's own callable share speaks (SMN2's is SMN1's)."""
     row = con.execute(
         f"SELECT {', '.join(COVERAGE_COLUMNS)} FROM coverage"
         " WHERE run_id = ? AND lower(gene) = lower(?)",
@@ -218,6 +220,13 @@ def gene_coverage(
     if row is None:
         return dict.fromkeys(COVERAGE_COLUMNS) | {"note": NOT_MEASURED}
     found = dict(zip(COVERAGE_COLUMNS, row, strict=True))
+    stated = con.execute(
+        "SELECT 1 FROM statement WHERE run_id = ? AND source = ? AND kind <> ?"
+        " AND (lower(gene) = lower(?) OR source = ?) LIMIT 1",
+        [run_id, found["owner"], str(Kind.UNASSESSED), gene, SMN_TOOL],
+    ).fetchone()
+    if stated is None:
+        found["owner"] = None
     return found | {"note": coverage_note(found)}
 
 
