@@ -240,7 +240,11 @@ def karyotype(d: Dosage, t: DosageThresholds) -> Karyotype:
     ratios = f"X ratio {d.x_ratio:.2f}, Y ratio {d.y_ratio:.2f}"
     if x == 1 and d.y_ratio <= t.y_absent_max:
         return Karyotype(
-            "45,X", Kind.FINDING, risk, moderate, f"{SCREENING}: one X, no Y ({ratios}); {NO_Y_NOTE}"
+            "45,X",
+            Kind.FINDING,
+            risk,
+            moderate,
+            f"{SCREENING}: one X, no Y ({ratios}); {NO_Y_NOTE}",
         )
     if x is None or y is None:
         return Karyotype(

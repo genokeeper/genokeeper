@@ -63,6 +63,7 @@ HAPLOGROUP_CONTRACT = {
 # are the keys above).
 GWAS_CONTRACT = {
     *("claim.risk_allele", "claim.risk_allele_copies", "claim.p_value"),
+    "claim.effect_direction",
     *("claim.pubmed_id", "claim.study_accession"),
 }
 # Slice 1e: the keys a predicted finding's claim adds.

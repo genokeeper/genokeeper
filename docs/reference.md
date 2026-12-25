@@ -348,9 +348,13 @@ the research associations: the GWAS Catalog's single-SNP associations at p ≤ 5
 SNP, risk allele and trait set, the strongest study's), each located on the HGDP+1kGP
 panel's variants (their alleles give the SNP's REF and ALTs; a risk allele that is none of
 them or could be read on either strand is skipped, and so is a trait that speaks of a
-dose) and graded on our call there: carrying the risk allele, also
+dose) and graded on our call there: carrying the allele the study reports, also
 when it is the reference, is a finding, at validity limited, with the study's odds ratio
-or beta and never an absolute risk. Then the variants ClinVar has not classified: VEP 116
+or beta and never an absolute risk. The catalog calls that allele the "risk allele", but
+since 2021 it keeps an odds ratio under 1 as reported, so the allele can be the one with
+lower odds; the claim says which way (`effect_direction`: `higher`, `lower`, or none where
+no effect is given), and a tie at the smallest p-value goes to the study accession that
+sorts first. Then the variants ClinVar has not classified: VEP 116
 (offline, in Ensembl's image) on every PASS allele of ours that no ClinVar record
 classifies germline, whatever its shape, SpliceAI on those in the listed genes; a predicted
 loss of function in a gene ClinGen rates haploinsufficient, or in a carrier Tier 3 gene,

@@ -55,7 +55,10 @@ def test_the_skill_names_hdl_as_the_score_where_low_is_unfavourable() -> None:
     # "HDL cholesterol".
     assert any(s.pgs_id == "PGS004156" for s in load_scores())
     skill = re.sub(r"\s+", " ", SKILL.read_text(encoding="utf-8"))
-    assert "HDL cholesterol's is the one where a LOW percentile is the unfavourable" in skill
+    assert (
+        "HDL cholesterol's is the one where a LOW percentile is the unfavourable"
+        in skill
+    )
 
 
 def test_every_drug_allele_is_one_its_annotation_gives_a_higher_risk() -> None:

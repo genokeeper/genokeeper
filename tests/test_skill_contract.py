@@ -347,6 +347,7 @@ def test_contract_list_matches_the_query_and_show_output(tmp_path: Path) -> None
                     "trait_efo": "MONDO_0005148",
                     "risk_allele": "C",
                     "risk_allele_copies": 2,
+                    "effect_direction": "higher",
                     "p_value": "2E-12",
                     "pubmed_id": "17463246",
                     "study_accession": "GCST000001",

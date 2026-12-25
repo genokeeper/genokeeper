@@ -19,11 +19,18 @@ row is kept (`load_associations`) when:
 
 Of the rows with one rsID, risk allele and set of traits (their EFO IDs in any order; the
 mapped trait's text for a row the catalog maps to none), the one with the smallest p-value
-stands, its study and PubMed ID with it; the rest are counted as
-`duplicate_association` (the controller's ruling R12). The effect is the catalog's
+stands, its study and PubMed ID with it, and of several at that p-value (many sit at
+1E-323, the floor of a double) the one whose study accession sorts first, never the one
+the file happens to list first; the rest are counted as `duplicate_association` (the
+controller's ruling R12). The effect is the catalog's
 `OR or BETA` with `95% CI (TEXT)`: a CI text ending in `increase` or `decrease` marks a
 beta, which the catalog gives unsigned with its direction for the risk allele, so a
 decrease is stored negative; any other value is an odds ratio. There is no absolute risk.
+
+The catalog's "risk allele" is the allele a study reports, an effect allele: since 2021 an
+odds ratio under 1 is kept as reported, so the allele can be the one with lower odds, and
+a beta can be a decrease. `direction` reads which way from the stored effect, and every
+text that names the allele says it with that direction, never "risk" alone.
 
 The catalog gives no ALT, and its risk allele may sit on either strand. So each SNP is
 located (`locate`) on the HGDP+1kGP panel's GRCh38 variants (`prs.pgsc.panel_pvar`: every
@@ -161,6 +168,16 @@ def _effect(
     return "beta", sign * abs(number), ci
 
 
+def direction(measure: str | None, value: float | None) -> str | None:
+    """Which way the reported allele goes with the trait: `higher` (an odds ratio above 1,
+    a beta that is an increase), `lower` (an odds ratio under 1, a decrease), or None where
+    the catalog gives no effect or an odds ratio of exactly 1."""
+    neutral = 1.0 if measure == "OR" else 0.0
+    if value is None or value == neutral:
+        return None
+    return "higher" if value > neutral else "lower"
+
+
 def _reason(row: Mapping[str, str]) -> str | None:
     """Why a row is no single-SNP genome-wide association on GRCh38, or None."""
     p = _p_value(row[_P])
@@ -206,7 +223,7 @@ def load_associations(path: Path) -> Associations:
                     p = Decimal(association.p_value)
                     if key in kept:
                         dropped["duplicate_association"] += 1
-                        if p >= kept[key][0]:
+                        if (p, association.study) >= (kept[key][0], kept[key][1].study):
                             continue
                     kept[key] = (p, association)
     except (zipfile.BadZipFile, UnicodeDecodeError, ValueError, csv.Error) as e:

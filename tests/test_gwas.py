@@ -22,6 +22,7 @@ from genokeeper.config import load_grading
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.evidence.gwas import (
     Association,
+    direction,
     load_associations,
     locate,
     panel_alleles,
@@ -363,6 +364,7 @@ def test_validity_capped_limited(tmp_path: Path) -> None:
         "trait_efo": "MONDO_0005148",
         "risk_allele": "A",
         "risk_allele_copies": 1,
+        "effect_direction": "higher",
         "p_value": "1E-300",
         "pubmed_id": "17463246",
         "study_accession": "GCST000001",
@@ -537,3 +539,55 @@ def test_check_calls_refuses_a_kind_its_call_contradicts(
     con, run_id = _check_store(tmp_path, kind, gt, risk, copies)
     with pytest.raises(pipeline.CallMismatch):
         pipeline.check_calls(con, run_id)
+
+
+# --- held against the catalog itself -----------------------------------------------------
+
+
+def test_an_odds_ratio_under_one_is_a_lower_odds_allele(tmp_path: Path) -> None:
+    """https://www.ebi.ac.uk/gwas/docs/fileheaders (read 2026-12-25), `OR or BETA`: "prior
+    to 2021, any OR <1 was inverted, along with the reported allele ... This is no longer
+    done, meaning that associations added after 2021 may have OR <1." Its row for
+    rs2237897-T and type 2 diabetes (GCST90013693, PubMed 32514122): OR 0.7859327,
+    p 3E-168. So the allele the catalog reports is an effect allele, and the stored effect
+    says which way."""
+    protective = Assoc(102, "A", effect="0.7859327", p="3E-168", study="GCST90013693")
+    protective = replace(protective, ci="[0.772628119-0.799466407]", pubmed="32514122")
+    rows = [
+        protective,
+        Assoc(105, "G"),
+        Assoc(105, "G", effect="0.02", ci="[0.01-0.03] unit decrease", uris=f"{EFO}a"),
+        Assoc(105, "G", effect="0.5", ci="z score increase", uris=f"{EFO}b"),
+        Assoc(105, "G", effect="", ci="", uris=f"{EFO}c"),
+    ]
+    found = load_associations(write_gwas(tmp_path / "gwas.zip", rows)).associations
+    assert [direction(a.measure, a.value) for a in found] == [
+        "lower",
+        "higher",
+        "lower",
+        "higher",
+        None,
+    ]
+    con, run_id = _store(tmp_path, [(found[0], C_A, _called("1/1", "2"))])
+    (statement,) = _statements(con, run_id).values()
+    claim = json.loads(statement["claim"])
+    assert (claim["risk_allele_copies"], claim["effect_direction"]) == (2, "lower")
+
+
+def test_a_tie_at_the_smallest_p_value_is_not_settled_by_row_order(
+    tmp_path: Path,
+) -> None:
+    """https://www.ebi.ac.uk/gwas/rest/api/v2/associations?rs_id=rs738409 (read
+    2026-12-25): two studies of one SNP, allele and trait both at p = 1E-323, the floor of
+    a double: GCST90476097 (0.3734 unit decrease) and GCST90480346 (0.3513 unit decrease).
+    Row order carries no meaning in the catalog, so either order keeps the same study."""
+    a = Assoc(102, "A", p="1E-323", effect="0.3734", ci="unit decrease")
+    b = replace(a, effect="0.3513", study="GCST90480346")
+    a = replace(a, study="GCST90476097")
+    kept = []
+    for n, rows in enumerate(([a, b], [b, a])):
+        found = load_associations(write_gwas(tmp_path / f"gwas{n}.zip", rows))
+        (one,) = found.associations
+        kept.append((one.study, one.value))
+        assert found.dropped["duplicate_association"] == 1
+    assert kept == [("GCST90476097", -0.3734)] * 2

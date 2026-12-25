@@ -308,7 +308,8 @@ Each finding has these keys:
     never as a number of copies;
   - `allele`: the allele `dosage` counts — the ALT of `marker.grch38`. Always state the
     genotype as copies of `allele`; for a research association, as copies of its
-    `claim.risk_allele` (`claim.risk_allele_copies`), which may be the reference.
+    `claim.risk_allele` (`claim.risk_allele_copies`), the study's reported allele, which
+    may be the reference.
 - `reliability` — how likely the user really has this genotype; all its keys are null for a
   gene-level finding and for an unassessed claim with no call row:
   - `level`: `high`, `medium` or `low`, judged on `p_wrong` (on DeepVariant's own GQ
@@ -368,8 +369,9 @@ Each finding has these keys:
 - `effect` — null when the source gives none (ClinVar findings); any part may
   be null. Never derive an absolute risk from a relative one, or from a score:
   - `relative`: the effect as the source gives it:
-    - `measure`: `OR`, `RR` or `beta` (a research association's beta is per copy of its
-      risk allele, negative for a decrease, in the study's own unit, which is not stored);
+    - `measure`: `OR`, `RR` or `beta` (a research association's is per copy of its
+      reported allele: an odds ratio under 1 means lower odds with it, and a beta is
+      negative for a decrease, in the study's own unit, which is not stored);
     - `value`: the point estimate;
     - `ci`: the confidence interval as `[lo, hi]`;
   - `absolute`: an absolute risk, only where honestly computable:
@@ -448,10 +450,15 @@ Each finding has these keys:
   for a research association (`gwas_association`, id `gwas:<rsid>-<risk allele>:<EFO
   IDs>`, at a marker), with its `condition` (the GWAS Catalog's mapped trait) and
   `trait_efo` (its EFO ids, joined by `, `) as above:
-  - `risk_allele`: the allele the study associates with the trait — the ALT of
-    `marker.grch38` or its reference;
+  - `risk_allele`: the allele the study reports its effect for (an effect allele; the
+    key keeps the catalog's column name) — the ALT of `marker.grch38` or its reference;
   - `risk_allele_copies`: how many copies of `risk_allele` the user carries, `0`–`2`;
     null when unassessed;
+  - `effect_direction`: which way that allele goes with the trait: `higher` (an odds
+    ratio above 1, or a beta that is an increase), `lower` (an odds ratio under 1, which
+    the catalog has kept as reported since 2021, or a decrease), or null where the catalog
+    gives no effect. An allele with `lower` is not a risk allele: it goes with lower odds
+    of the condition, or a lower value of the measurement;
   - `p_value`: the association's p-value as the GWAS Catalog writes it, e.g. `2E-12`;
   - `pubmed_id`: the study's PubMed id (`https://pubmed.ncbi.nlm.nih.gov/<id>`);
   - `study_accession`: the GWAS Catalog study (`https://www.ebi.ac.uk/gwas/studies/<id>`);
@@ -1069,10 +1076,17 @@ panel (HGDP+1kGP), on the user's call there. Every one is `limited`, so add `--m
 under `research_association` in `hidden`. They are not on the dashboard's feed for the same
 reason; say so when the user asks why a trait's associations are not there.
 
-- Answer directly with the copies of the risk allele: "you carry 2 copies of risk allele
-  C" (`claim.risk_allele_copies`, `claim.risk_allele`), whether that allele is the ALT or
-  the reference. `genotype --marker` answers such a site by the risk allele's copies too
-  (`carrier`, `not_a_carrier`, …).
+- Answer directly with the copies of the study's allele and which way it goes
+  (`claim.risk_allele_copies`, `claim.risk_allele`, `claim.effect_direction`), whether
+  that allele is the ALT or the reference: for `higher`, "you carry 2 copies of allele C,
+  which the study associates with higher odds of …"; for `lower`, "… with LOWER odds of
+  …" (or a lower value of a measurement), never "risk allele"; for null, name the allele
+  and say the catalog gives no effect size. Whether a higher value of a measurement is
+  good or bad is not in the store: do not call it a risk. A user with no copy of a `lower`
+  allele carries the other allele on both copies, the one with relatively higher odds:
+  say that, never "you do not carry the risk variant". `genotype --marker` answers such a
+  site by that allele's copies too (`carrier`, `not_a_carrier`, …): read those words as
+  "carries the study's allele", in the direction above.
 - Give the effect as the study gives it (`effect.relative`: an odds ratio per copy, or a
   beta) with its p-value and PubMed id; never an absolute risk, and never call it
   replicated: the catalog records no replication, and one SNP explains little of a common
