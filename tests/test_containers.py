@@ -26,6 +26,7 @@ from genokeeper.containers import (
     delete_shared,
     docker_memory,
     run_container,
+    shared_folder,
 )
 from genokeeper.tools import ToolFailed
 
@@ -960,6 +961,24 @@ def test_a_deleted_folder_holds_no_space_while_its_files_are_open(
     delete_shared(tmp_path / "work")
     assert [_size(fd) for fd in fds] == [0, 0, 0]
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_temporary_shared_folder_holds_no_space_after_it(
+    tmp_path: Path, held: Callable[[Path], int]
+) -> None:
+    """Also when the step in it fails; a file moved out of it is a result and stays whole."""
+    with shared_folder(tmp_path, ".work-") as work:
+        assert work.parent == tmp_path and work.name.startswith(".work-")
+        fds = [held(_file(work / "sub" / "a"))]
+        result = _file(work / "result").rename(tmp_path / "result")
+    with (
+        pytest.raises(RuntimeError, match="step"),
+        shared_folder(tmp_path, ".work-") as work,
+    ):
+        fds.append(held(_file(work / "a")))
+        raise RuntimeError("step")
+    assert [_size(fd) for fd in fds] == [0, 0]
+    assert list(tmp_path.iterdir()) == [result] and result.read_text() == "reads"
 
 
 def test_what_a_link_in_the_folder_points_to_is_untouched(tmp_path: Path) -> None:
