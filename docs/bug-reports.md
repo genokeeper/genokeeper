@@ -84,7 +84,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-164](bugs/BR-164.md) | medium | typing_files | A killed panel build leaves up to 31 GB of temporary files that no later attempt removes | 2026-12-25 |
 | [BR-165](bugs/BR-165.md) | low | typing_files | A failed allele-frequency build reaches the user as a traceback, and an empty frequency file is not named | 2026-12-25 |
 | [BR-167](bugs/BR-167.md) | low | containers | No container is started with a memory limit, so a job queue that reads the limit reserves almost nothing for it | 2026-12-25 |
-| [BR-175](bugs/BR-175.md) | low | calls | A known limit: a genotype our calibration rates low can read medium in a run built from a VCF | 2026-12-25 |
+| [BR-179](bugs/BR-179.md) | low | calls | A known limit: a genotype our calibration rates low can read medium in a run built from a VCF | 2026-12-25 |
 
 ## Partially fixed (8)
 

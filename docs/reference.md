@@ -725,7 +725,7 @@ be either reference or never looked at, and no negative could be stated from it.
   kind: on one public whole genome run both ways, 2,088 of 947,908 genotypes (0.22%) read
   `medium` from the file and `low` from the reads, where the calibration measured an error of
   1.0% to 7.2% for their kind; about 3,840 statements, nearly all GWAS associations, rest on
-  them (BR-175). Confirm in a clinical laboratory whatever matters.
+  them (BR-179). Confirm in a clinical laboratory whatever matters.
 - **Not assessed, with the reason `needs the reads: this run was built from a VCF`:** chrM
   (ClinVar's chrM claims, MITOMAP, the mitochondrial haplogroup), CYP2D6, CYP2B6, HLA-A, HLA-B
   and MT-RNR1 for PharmCAT, read-backed phase, repeats, SMN1 and SMN2, the Y haplogroup, the
