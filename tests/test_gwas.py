@@ -22,6 +22,8 @@ from genokeeper.config import load_grading
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.evidence.gwas import (
     Association,
+    _effect,
+    direction,
     load_associations,
     locate,
     panel_alleles,
@@ -363,6 +365,7 @@ def test_validity_capped_limited(tmp_path: Path) -> None:
         "trait_efo": "MONDO_0005148",
         "risk_allele": "A",
         "risk_allele_copies": 1,
+        "effect_direction": "higher",
         "p_value": "1E-300",
         "pubmed_id": "17463246",
         "study_accession": "GCST000001",
@@ -537,3 +540,102 @@ def test_check_calls_refuses_a_kind_its_call_contradicts(
     con, run_id = _check_store(tmp_path, kind, gt, risk, copies)
     with pytest.raises(pipeline.CallMismatch):
         pipeline.check_calls(con, run_id)
+
+
+# --- held against the catalog itself -----------------------------------------------------
+
+
+def test_an_odds_ratio_under_one_is_a_lower_odds_allele(tmp_path: Path) -> None:
+    """https://www.ebi.ac.uk/gwas/docs/fileheaders (read 2026-12-25), `OR or BETA`: "prior
+    to 2021, any OR <1 was inverted, along with the reported allele ... This is no longer
+    done, meaning that associations added after 2021 may have OR <1." Its row for
+    rs2237897-T and type 2 diabetes (GCST90013693, PubMed 32514122): OR 0.7859327,
+    p 3E-168. So the allele the catalog reports is an effect allele, and the stored effect
+    says which way."""
+    protective = Assoc(102, "A", effect="0.7859327", p="3E-168", study="GCST90013693")
+    protective = replace(protective, ci="[0.772628119-0.799466407]", pubmed="32514122")
+    rows = [
+        protective,
+        Assoc(105, "G"),
+        Assoc(105, "G", effect="0.02", ci="[0.01-0.03] unit decrease", uris=f"{EFO}a"),
+        Assoc(105, "G", effect="0.5", ci="z score increase", uris=f"{EFO}b"),
+        Assoc(105, "G", effect="", ci="", uris=f"{EFO}c"),
+    ]
+    found = load_associations(write_gwas(tmp_path / "gwas.zip", rows)).associations
+    assert [direction(a.measure, a.value) for a in found] == [
+        "lower",
+        "higher",
+        "lower",
+        "higher",
+        None,
+    ]
+    con, run_id = _store(tmp_path, [(found[0], C_A, _called("1/1", "2"))])
+    (statement,) = _statements(con, run_id).values()
+    claim = json.loads(statement["claim"])
+    assert (claim["risk_allele_copies"], claim["effect_direction"]) == (2, "lower")
+
+
+def test_an_odds_ratio_of_exactly_one_goes_neither_way() -> None:
+    # https://www.ebi.ac.uk/gwas/docs/fileheaders : the column is "OR or BETA"; an odds
+    # ratio of 1 is equal odds with and without the allele.
+    assert direction("OR", 1.0) is None
+    assert (direction("OR", 1.01), direction("OR", 0.99)) == ("higher", "lower")
+    assert (direction("beta", 0.0), direction(None, None)) == (None, None)
+
+
+def test_a_direction_word_anywhere_makes_a_beta_and_none_an_odds_ratio() -> None:
+    """https://www.ebi.ac.uk/gwas/docs/fileheaders , "OR or BETA": "Appropriate unit and
+    increase/decrease are included for beta coefficients". The texts are shapes of the
+    catalog's file of 2026-12-08; its API holds the first five as a beta ("0.032977 unit
+    decrease" for GCST004734's rs36423) and the others as `or_value` (1.27 with "[NR]"
+    for GCST004798's rs34081947; 1.0 with "[-1.0188-3.0188]" for GCST010506's rs215807,
+    which no odds ratio's interval can be, so that row gets no effect)."""
+    betas = {
+        ("0.07", "[0.05-0.09] unit increase"): 0.07,
+        ("0.032977", "[0.024-0.042] unit decrease (EA)"): -0.032977,
+        ("2.795", "[1.65-3.94] unit increase (from TRACK-HD cohort)"): 2.795,
+        ("5.15", "[NR] unit decrease (initial cohort)"): -5.15,
+        ("0.5", "[0.4-0.6] Z-SCORE INCREASE"): 0.5,
+        ("0.5", "[0.4-0.6] UNIT DECREASE"): -0.5,
+    }
+    for (value, text), signed in betas.items():
+        measure, number, _ = _effect(value, text)
+        assert (measure, number) == ("beta", signed), text
+        assert direction(measure, number) == ("lower" if signed < 0 else "higher")
+    ratios = {
+        ("0.88", "[0.84-0.92]"): "lower",
+        ("1.27", "[NR]"): "higher",
+        ("1.18", ""): "higher",
+        ("1.0869565", "[1.04-1.12] (Oncoarray)"): "higher",
+        ("1.65", "[1.35\u20132.02]"): "higher",
+    }
+    for (value, text), way in ratios.items():
+        measure, number, _ = _effect(value, text)
+        assert (measure, direction(measure, number)) == ("OR", way), text
+    assert _effect("1.0", "[-1.0188-3.0188]") == (None, None, None)
+    assert _effect("0.5", "[0-1.2]") == (None, None, None)
+
+
+def test_the_cached_associations_are_read_again_after_the_parsing_changed() -> None:
+    """The step is cached by the catalog's hash, so the same download would keep the old
+    effects and the old tie-break without a new step version."""
+    assert pipeline.GWAS_ALLELES_STEP_VERSION == "2"
+
+
+def test_a_tie_at_the_smallest_p_value_is_not_settled_by_row_order(
+    tmp_path: Path,
+) -> None:
+    """https://www.ebi.ac.uk/gwas/rest/api/v2/associations?rs_id=rs738409 (read
+    2026-12-25): two studies of one SNP, allele and trait both at p = 1E-323, the floor of
+    a double: GCST90476097 (0.3734 unit decrease) and GCST90480346 (0.3513 unit decrease).
+    Row order carries no meaning in the catalog, so either order keeps the same study."""
+    a = Assoc(102, "A", p="1E-323", effect="0.3734", ci="unit decrease")
+    b = replace(a, effect="0.3513", study="GCST90480346")
+    a = replace(a, study="GCST90476097")
+    kept = []
+    for n, rows in enumerate(([a, b], [b, a])):
+        found = load_associations(write_gwas(tmp_path / f"gwas{n}.zip", rows))
+        (one,) = found.associations
+        kept.append((one.study, one.value))
+        assert found.dropped["duplicate_association"] == 1
+    assert kept == [("GCST90476097", -0.3734)] * 2

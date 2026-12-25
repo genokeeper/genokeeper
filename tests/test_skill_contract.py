@@ -28,6 +28,7 @@ from genokeeper.calibrate.tables import NOT_CALIBRATED as DOSAGE_NOT_CALIBRATED
 from genokeeper.carrier import genotype
 from genokeeper.changes import report
 from genokeeper.config import load_grading
+from genokeeper.evidence.clinvar import DOMINANT_NOTE
 from genokeeper.evidence.predicted import GATE_NO_MANE
 from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import AF_CLONAL, AF_LOW, Reliability
@@ -189,6 +190,10 @@ def test_contract_list_matches_the_query_and_show_output(tmp_path: Path) -> None
                     "category": "Efficacy",
                     "condition": "Psoriasis",
                     "drugs": [{"drug": "etanercept"}],
+                    "genotype_label": "AG",
+                    "direction": "less favourable",
+                    "text": "Patients with the rs1800629 AG genotype may have ...",
+                    "genotype_share": 0.165,
                 },
             ),
             Row(
@@ -219,6 +224,7 @@ def test_contract_list_matches_the_query_and_show_output(tmp_path: Path) -> None
                     "evaluations": [["PPM000034", "EUR"]],
                     "licence": "PGS obtained from the Catalog should be cited",
                     "weak": False,
+                    "unfavourable": None,
                 },
             ),
             Row(
@@ -347,6 +353,7 @@ def test_contract_list_matches_the_query_and_show_output(tmp_path: Path) -> None
                     "trait_efo": "MONDO_0005148",
                     "risk_allele": "C",
                     "risk_allele_copies": 2,
+                    "effect_direction": "higher",
                     "p_value": "2E-12",
                     "pubmed_id": "17463246",
                     "study_accession": "GCST000001",
@@ -711,13 +718,12 @@ def test_skill_reads_a_repeat_class_from_its_interval() -> None:
 
 
 def test_skill_reads_a_stage3_finding_as_a_possible_carrier() -> None:
-    """A stage-3 gene-level finding answers `possible_carrier` at any validity (BR-009)."""
+    """A stage-3 gene-level finding under carrier answers `possible_carrier` at any
+    validity (BR-009); one under risks is the user's own condition and needs confirmation."""
     text = " ".join(SKILL.read_text().split())
-    assert "for a stage-3 gene-level finding at any validity" in text
-    assert (
-        "`possible_carrier` for a finding, SMN1's one copy or an expanded repeat"
-        in text
-    )
+    assert "for a stage-3 gene-level finding under `carrier` at any validity" in text
+    assert "`possible_carrier` for a finding under `carrier`, SMN1's one copy" in text
+    assert "`needs_confirmation` for a finding under `risks`, an expanded HTT" in text
     assert "still answers `carrier`" not in text
 
 
@@ -1270,6 +1276,14 @@ def test_stored_reasons_the_skill_quotes_exist_in_the_code() -> None:
                 if piece and piece not in code:
                     missing.append(piece)
     assert missing == []
+
+
+def test_skill_explains_the_dominant_note_wherever_it_stands() -> None:
+    """The note is on carrier findings and on single copies that are no finding."""
+    text = " ".join(SKILL.read_text().split())
+    start = text.index("`" + DOMINANT_NOTE.split("(")[0])
+    passage = text[start : start + 400]
+    assert "carrier finding" in passage and "`non_finding`" in passage
 
 
 def test_commands_block_names_real_subcommands_and_flags() -> None:

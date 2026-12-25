@@ -53,7 +53,7 @@ from typing import TYPE_CHECKING, Any
 import duckdb
 
 from genokeeper.deletions.screen import DELETION_SCREEN_LIMITS
-from genokeeper.evidence.clinvar import parse_clnsig
+from genokeeper.evidence.clinvar import CFTR_5T, parse_clnsig
 from genokeeper.evidence.predicted import NOT_HAPLOINSUFFICIENT
 from genokeeper.genotype.sites import risk_copies
 from genokeeper.insertions import INSERTIONS_TOOL
@@ -74,7 +74,11 @@ from genokeeper.sources.deletions import DELETIONS_TOOL
 from genokeeper.sources.panelapp import PANELAPP_TOOL
 from genokeeper.sources.paralogs import LPA_TOOL, PARALOGS_TOOL
 from genokeeper.sources.predicted import PREDICTED_TOOL
-from genokeeper.sources.repeats import CFTR_CALL, REPEATS_TOOL
+from genokeeper.sources.repeats import (
+    CFTR_CALL,
+    REPEATS_TOOL,
+    SECOND_UNSETTLED,
+)
 from genokeeper.sources.smn import SMN_TOOL
 from genokeeper.store.db import Kind, Level, Topic, Validity
 
@@ -191,7 +195,7 @@ _ANSWER_TEXT = {
     Answer.PROBABLY_NOT_A_CARRIER: "probably not a carrier of the allele",
     Answer.UNKNOWN: "unknown - the genotype could not be determined",
     Answer.NEEDS_CONFIRMATION: (
-        "a structural variant that needs confirmation; see its reason"
+        "a structural variant or a screening result that needs confirmation; see its reason"
     ),
     Answer.POSSIBLE_CARRIER: (
         "possibly a carrier: a screening result that needs confirmation; see its reason"
@@ -254,7 +258,7 @@ def answer(site: dict[str, Any]) -> Answer:
     """A site's answer from its dosage (`_dosage`) and its reliability level; a possible
     carrier (`possible_carrier`) is one whatever its dosage, and any other structural
     variant (`sv_noun`) or PanelApp panel statement needs confirmation; none is ever
-    `carrier`."""
+    `carrier`, and neither is a copy of CFTR's 5T (`CFTR_5T_NOTE`), which is information."""
     if possible_carrier(site):
         return Answer.POSSIBLE_CARRIER
     if sv_noun(site) is not None or _source(site) == PANELAPP_TOOL:
@@ -263,7 +267,8 @@ def answer(site: dict[str, Any]) -> Answer:
     if dosage is None or dosage == "unknown":
         return Answer.UNKNOWN
     if dosage in ("1", "2"):
-        return Answer.CARRIER
+        five_t = site["id"] == f"clinvar:{CFTR_5T}"
+        return Answer.INFORMATION if five_t else Answer.CARRIER
     if dosage != "0":
         raise ValueError(f"site {site['id']}: dosage {dosage!r}")
     if site["reliability"]["level"] == Level.LOW:
@@ -310,6 +315,8 @@ def not_a_finding_because(site: dict[str, Any]) -> str | None:
         return unassessed_reason(site)
     if kind == Kind.WATCH:
         return "a variant of uncertain significance in a listed gene: watched, not a finding"
+    if direction := (site["claim"] or {}).get("direction"):
+        return f"genokeeper reads ClinPGx's text for this genotype as the {direction}"
     cls = _class(site)
     if _dosage(site) == "0":
         return "the allele is not carried (dosage 0)"
@@ -351,17 +358,23 @@ def _gene_level_answer(finding: dict[str, Any], kind: Kind) -> Answer:
     """A gene-level statement's answer from its kind and topic; a possible carrier
     (`possible_carrier`) is only that, a finding under `INFORMATION_TOPICS` is information,
     and a non-finding at low reliability, or SMN1's copies (a 2+0 carrier is never
-    excluded), is only probably not. Any other slice-3e "possible" finding and an
-    exclusion-flagged normal (its claim names the test that would confirm it) are screening
-    results: unknown, as CFTR's poly-T/TG is."""
+    excluded), is only probably not. A finding under risks needs confirmation. Any other
+    "possible" finding and an exclusion-flagged normal (its claim names the test that
+    would confirm it) are screening results: unknown, as CFTR's poly-T/TG is."""
+    reason = finding["validity"]["reason"] or ""
+    # A finding under risks is about the person's own condition (an expanded dominant
+    # repeat, no SMN1 copy, both alleles of a recessive repeat), and a repeat whose second
+    # allele is not settled may be: never a word about carrying.
+    own = finding["topic"] == Topic.RISKS or SECOND_UNSETTLED in reason
+    if kind is Kind.FINDING and own:
+        return Answer.NEEDS_CONFIRMATION
     if possible_carrier(finding):
         return Answer.POSSIBLE_CARRIER
     if kind is Kind.FINDING and finding["topic"] in INFORMATION_TOPICS:
         return Answer.INFORMATION
-    screening = (
-        kind is Kind.FINDING
-        and (finding["validity"]["reason"] or "").startswith("possible")
-    ) or (kind is Kind.NON_FINDING and (finding["claim"] or {}).get("confirm"))
+    screening = (kind is Kind.FINDING and reason.startswith("possible")) or (
+        kind is Kind.NON_FINDING and (finding["claim"] or {}).get("confirm")
+    )
     if screening:
         return Answer.UNKNOWN
     if kind is Kind.NON_FINDING:

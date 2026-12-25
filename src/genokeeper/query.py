@@ -41,12 +41,14 @@ import duckdb
 
 from genokeeper.calls import NEEDS_READS, built_from
 from genokeeper.config import load_paths
+from genokeeper.evidence.clinvar import NO_CONCLUSION
 from genokeeper.evidence.pgx import GENE_UNRESOLVED
 from genokeeper.insertions import INSERTIONS_TOOL
 from genokeeper.sources.cnv import CNV_TOOL
 from genokeeper.sources.deletions import DELETIONS_TOOL
 from genokeeper.sources.panel import WITHHELD
 from genokeeper.sources.paralogs import LPA_TOOL, PARALOGS_TOOL
+from genokeeper.sources.pharmgkb import NOT_CONCLUDED
 from genokeeper.sources.predicted import PREDICTED_TOOL
 from genokeeper.sources.repeats import REPEATS_TOOL
 from genokeeper.sources.research import is_research_layer
@@ -469,7 +471,8 @@ def unassessed_reason(site: dict[str, Any]) -> str:
 
     A gene-level claim (no marker) waits on its gene call instead: its first warning
     starting with `GENE_UNRESOLVED` (`ValueError` for a gene call without one, as for a
-    call). Without a gene call, it says itself why it is unassessed (a polygenic score below
+    call). A ClinPGx annotation without a verdict on this genotype, and a ClinVar
+    drug-response record beside one, say why on a known call. Without a gene call, it says itself why it is unassessed (a polygenic score below
     its overlap, an APOE double heterozygote unphased): its stored reason, else
     `NO_GENE_CALL`."""
     if site["marker"]["grch38"] is None:
@@ -485,6 +488,12 @@ def unassessed_reason(site: dict[str, Any]) -> str:
                 f" {GENE_UNRESOLVED!r} warning: the store is inconsistent"
             )
         return unresolved
+    stored = site["validity"]["reason"] or ""
+    if NO_CONCLUSION in stored:
+        return stored
+    for why in NOT_CONCLUDED:
+        if why in stored:
+            return why
     warnings = site["reliability"]["warnings"]
     if warnings is None:
         return NO_CALL_REASON

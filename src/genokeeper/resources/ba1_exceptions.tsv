@@ -4,6 +4,7 @@
 # vid: each variant's record in ClinVar's GRCh38 VCF of 2026-10-11 (https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38/clinvar.vcf.gz), found by the ClinVar variation ID the table gives; every REF checked against GRCh38 (NCBI nuccore)
 # normalised: bcftools norm -m -both leaves each record as it is (biallelic); the eight SNVs cannot move, and ACAD9's insertion of TAAG after C cannot shift left (C is not G)
 # hgvs: as the table writes it; ClinVar's current names use newer transcripts (BTD D444H is NM_001370658.1:c.1270G>C p.Asp424His there)
+# own additions: the last two rows, source "Genokeeper", are not ClinGen's: established alleles above BA1 that ClinVar holds pathogenic at two stars with no conflict (decision of 2026-12-25), read from ClinVar's GRCh38 VCF of 2026-12-08
 vid	gene	hgvs	source
 GRCh38:chr3:128879647:C:CTAAG	ACAD9	NM_014049.4:c.-44_-41dupTAAG	Ghosh2018;ClinGen;ClinVar:1018
 GRCh38:chr13:20189473:C:T	GJB2	NM_004004.5:c.109G>A (p.Val37Ile)	Ghosh2018;ClinGen;ClinVar:17023
@@ -14,3 +15,5 @@ GRCh38:chr16:3249468:C:T	MEFV	NM_000243.2:c.1223G>A (p.Arg408Gln)	Ghosh2018;Clin
 GRCh38:chr13:72835359:G:A	PIBF1	NM_006346.2:c.1214G>A (p.Arg405Gln)	Ghosh2018;ClinGen;ClinVar:217689
 GRCh38:chr12:120737875:C:T	ACADS	NM_000017.3:c.511C>T (p.Arg171Trp)	Ghosh2018;ClinGen;ClinVar:3830
 GRCh38:chr3:15645186:G:C	BTD	NM_000060.4:c.1330G>C (p.Asp444His)	Ghosh2018;ClinGen;ClinVar:1900
+GRCh38:chrX:154536002:C:T	G6PD	NM_001360016.2:c.202G>A (p.Val68Met), the Asahi variant and, with c.376A>G, the A- allele	Genokeeper;ClinVar:37123
+GRCh38:chr7:117548628:GTT:G	CFTR	NM_000492.4:c.1210-12T[5], the 5T allele	Genokeeper;ClinVar:242535

@@ -16,7 +16,10 @@ from genokeeper.evidence.clinvar import (
     HEMIZYGOUS_REASON,
     LEGACY_RISK_TERM,
     NO_CLINPGX_REASON,
+    NO_CONCLUSION,
+    NO_DIRECTION,
     NOT_MATCHED_REASON,
+    X_LINKED_NOTE,
     ValidityGrade,
     clnsig_class,
     grade_clinvar,
@@ -146,8 +149,8 @@ def test_stars(clnrevstat: str, expected: int) -> None:
             "population frequency above BA1",
         ),
         (
-            "frequency above the gene's BS1 (BRCA1 0.0001)",
-            {"faf_grpmax": 0.0005},
+            "frequency above the gene's BS1 (BRCA1 0.0001) at 1 star",
+            {"faf_grpmax": 0.0005, "clnrevstat": ONE_STAR},
             Validity.CONFLICTING,
             Kind.FINDING,
             Topic.RISKS,
@@ -288,7 +291,7 @@ def test_stars(clnrevstat: str, expected: int) -> None:
             Validity.STRONG,
             Kind.FINDING,
             Topic.CARRIER,
-            NOT_MATCHED,
+            f"{NOT_MATCHED}; {X_LINKED_NOTE}",
         ),
         (
             "hemizygous P in an XL Tier 3 gene, male",
@@ -332,7 +335,7 @@ def test_stars(clnrevstat: str, expected: int) -> None:
         ),
         (
             "frequency reason stays first",
-            {"gene": "F5", "faf_grpmax": 0.03},
+            {"gene": "F5", "faf_grpmax": 0.03, "clnrevstat": ONE_STAR},
             Validity.CONFLICTING,
             Kind.FINDING,
             Topic.RISKS,
@@ -835,7 +838,6 @@ RISK_PART = "risk_factor has no review status"
         _unmapped("not_provided|risk_factor"),
         _unmapped("drug_response|risk_factor"),
         _unmapped("Pathogenic/risk_factor"),
-        _unmapped("Pathogenic/Established_risk_allele"),
         _unmapped("Uncertain_significance/Likely_benign"),
         _unmapped("Pathogenic/Benign/Uncertain_significance"),
         _unmapped("|drug_response"),
@@ -1051,12 +1053,12 @@ def test_exception_list_holds_hfe_c282y_and_btd_d444h() -> None:
 
 def test_recessive_gene_outside_table_has_no_bs1() -> None:
     # CFTR: AR (ACMG Tier 3), no [bs1_by_gene] value.
-    grade = _grade(gene="CFTR", faf_grpmax=0.02)
-    assert grade.level == Validity.STRONG
+    grade = _grade(gene="CFTR", clnrevstat=ONE_STAR, faf_grpmax=0.02)
+    assert grade.level == Validity.MODERATE
     assert BS1_REASON not in (grade.reason or "")
     # The caller's inheritance counts too, for a gene on neither list.
-    grade = _grade(gene="F5", inheritance="AR", faf_grpmax=0.02)
-    assert grade.level == Validity.STRONG
+    grade = _grade(gene="F5", inheritance="AR", clnrevstat=ONE_STAR, faf_grpmax=0.02)
+    assert grade.level == Validity.MODERATE
     assert BS1_REASON not in (grade.reason or "")
 
 
@@ -1066,28 +1068,29 @@ def test_recessive_gene_outside_table_still_has_ba1() -> None:
 
 
 def test_dominant_gene_outside_table_uses_fallback() -> None:
-    grade = _grade(gene="F5", inheritance="AD", faf_grpmax=0.02)
+    grade = _grade(gene="F5", inheritance="AD", clnrevstat=ONE_STAR, faf_grpmax=0.02)
     assert (grade.level, grade.reason) == (Validity.CONFLICTING, BS1_REASON)
 
 
 def test_xlinked_gene_uses_fallback() -> None:
     # DMD: XL (ACMG Tier 3), no [bs1_by_gene] value.
-    grade = _grade(gene="DMD", faf_grpmax=0.02)
-    assert (grade.level, grade.reason) == (Validity.CONFLICTING, BS1_REASON)
+    grade = _grade(gene="DMD", clnrevstat=ONE_STAR, faf_grpmax=0.02)
+    assert grade.level == Validity.CONFLICTING
+    assert grade.reason == f"{BS1_REASON}; {X_LINKED_NOTE}"
 
 
 def test_unknown_inheritance_uses_fallback() -> None:
-    grade = _grade(gene="F5", faf_grpmax=0.02)
+    grade = _grade(gene="F5", clnrevstat=ONE_STAR, faf_grpmax=0.02)
     assert grade.level == Validity.CONFLICTING
     assert grade.reason == f"{BS1_REASON}; inheritance unknown"
 
 
 def test_table_gene_uses_its_own_bs1() -> None:
     # GAA is AR, and its own BS1 (0.005) applies all the same.
-    above = _grade(gene="GAA", faf_grpmax=0.006)
+    above = _grade(gene="GAA", clnrevstat=ONE_STAR, faf_grpmax=0.006)
     assert (above.level, above.reason) == (Validity.CONFLICTING, BS1_REASON)
-    below = _grade(gene="GAA", faf_grpmax=0.004)
-    assert below.level == Validity.STRONG
+    below = _grade(gene="GAA", clnrevstat=ONE_STAR, faf_grpmax=0.004)
+    assert below.level == Validity.MODERATE
 
 
 def test_exception_exempt_from_ba1() -> None:
@@ -1101,9 +1104,13 @@ def test_exception_exempt_from_ba1() -> None:
 
 def test_exception_exempt_from_bs1_in_table_gene() -> None:
     # BTD's own BS1 is 0.005726.
-    kwargs: dict[str, Any] = {"gene": "BTD", "faf_grpmax": 0.04}
+    kwargs: dict[str, Any] = {
+        "gene": "BTD",
+        "clnrevstat": ONE_STAR,
+        "faf_grpmax": 0.04,
+    }
     grade = _grade(vid=BTD_D444H, ba1_exceptions=EXCEPTIONS, **kwargs)
-    assert grade.level == Validity.STRONG
+    assert grade.level == Validity.MODERATE
     other = _grade(vid="GRCh38:chr3:15645186:G:T", ba1_exceptions=EXCEPTIONS, **kwargs)
     assert (other.level, other.reason) == (Validity.CONFLICTING, BS1_REASON)
 
@@ -1194,16 +1201,21 @@ DRUG_RULES = [
     (
         "MTHFR",
         "GRCh38:chr1:2:G:A",
-        {"GRCh38:chr1:2:G:A": ("1000000002", "2A")},
-        "graded on ClinPGx's annotation 1000000002 (level 2A)",
+        {"GRCh38:chr1:2:G:A": "1000000002 (level 2A: x)"},
+        f"{NO_CONCLUSION}1000000002 (level 2A: x)",
     ),
-    ("VKORC1", "GRCh38:chr1:3:G:A", {}, "graded on the VKORC1 gene call"),
+    (
+        "VKORC1",
+        "GRCh38:chr1:3:G:A",
+        {},
+        f"graded on the VKORC1 gene call; {NO_DIRECTION}",
+    ),
     ("CYP2C19", "GRCh38:chr1:5:G:A", {}, NO_CLINPGX_REASON),
     (
         "F5",
         "GRCh38:chr1:4:G:A",
-        {"GRCh38:chr1:4:G:A": ("1000000004", "2B")},
-        "graded on ClinPGx's annotation 1000000004 (level 2B)",
+        {"GRCh38:chr1:4:G:A": "1000000004 (level 2B: x)"},
+        f"{NO_CONCLUSION}1000000004 (level 2B: x)",
     ),
 ]
 
@@ -1213,13 +1225,17 @@ DRUG_RULES = [
 def test_drug_response_one_authority(
     gene: str,
     vid: str,
-    clinpgx: dict[str, tuple[str, str]],
+    clinpgx: dict[str, str],
     reason: str,
     clnrevstat: str,
 ) -> None:
     """A carried drug_response claim is a finding under drugs, limited whatever its stars
     (the submitter's review status), its reason naming the authority that grades it; no
-    ClinGen gate (a Refuted gene, or none) and no frequency filter."""
+    ClinGen gate (a Refuted gene, or none) and no frequency filter. Where ClinPGx annotates
+    the allele it draws no conclusion: ClinVar names no genotype, the annotation does."""
+    kind, topic = Kind.FINDING, Topic.DRUGS
+    if clinpgx:
+        kind = Kind.UNASSESSED
     for gene_validity in (None, "Refuted", "Definitive"):
         grade = _grade(
             clnsig="drug_response",
@@ -1232,9 +1248,9 @@ def test_drug_response_one_authority(
             gene_calls={"VKORC1"},
         )
         assert (grade.kind, grade.level, grade.topic, grade.reason) == (
-            Kind.FINDING,
+            kind,
             Validity.LIMITED,
-            Topic.DRUGS,
+            topic,
             reason,
         )
         assert grade.source_level == f"drug_response ({stars(clnrevstat)}★)"
@@ -1255,7 +1271,7 @@ def test_drug_response_dosage_zero_non_finding() -> None:
         Kind.UNASSESSED,
         Validity.LIMITED,
         Topic.DRUGS,
-        f"graded on the CYP2C19 gene call; {GENOTYPE_REASON}",
+        f"graded on the CYP2C19 gene call; {NO_DIRECTION}; {GENOTYPE_REASON}",
     )
     # A drug_response after a germline classification is not this claim's class.
     assert _grade(clnsig="Benign|drug_response").kind == Kind.NON_FINDING

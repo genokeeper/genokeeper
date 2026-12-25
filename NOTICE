@@ -176,10 +176,12 @@ other sections.
   of the file this run read, which we follow; the project's page now names CC BY 4.0. Cheng et
   al., Science 2023.
 - ClinPGx (PharmGKB) annotations (https://www.clinpgx.org). Gene, drugs, category, condition
-  and level of each annotation, and the HLA alleles with a drug reaction. CC BY-SA 4.0
+  and level of each annotation, its text for HG002's genotype, and the HLA alleles with a drug
+  reaction. CC BY-SA 4.0
   (https://creativecommons.org/licenses/by-sa/4.0/) by the licence file in the download this
   demo read (2026-12-05), which also says the data may not be sold. Changed: fields selected,
-  and joined to HG002's genotypes. These rows stay under CC BY-SA 4.0. Whirl-Carrillo et al.,
+  joined to HG002's genotypes, and each text read as less or more favourable by Genokeeper.
+  These rows stay under CC BY-SA 4.0. Whirl-Carrillo et al.,
   Clin Pharmacol Ther 2021.
 - Aldy 4.8.3 results (https://github.com/0xTCG/aldy). The CYP2B6 call, one of the three calls
   behind CYP2D6, and the check on CYP2A6's copy number: made with Aldy, whose licence permits

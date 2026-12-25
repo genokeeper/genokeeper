@@ -85,7 +85,6 @@ FORMAT = 1
 RESOURCES = Path(__file__).resolve().parents[1] / "resources"
 RESOURCE_DIRS = ("hla", "mito", "bloodgroups", "traits")
 IDENTITIES = "slice3f.identities.json"
-
 DQ_KEY = "DQ"
 CHRM_KEY = "chrM heteroplasmy"
 HHV6_KEY = "HHV-6"
@@ -477,7 +476,7 @@ def open_slice3f(
         return None, None, found.reason
     try:
         return (
-            versions,
+            found.versions,
             Slice3fTable.from_json((found.folder / TABLE).read_text()),
             None,
         )
