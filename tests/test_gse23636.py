@@ -137,3 +137,39 @@ def test_plink2_runs_under_the_shared_thread_and_memory_limit(
     )
     gse23636._plink2(["--x"], tmp_path)  # pyright: ignore[reportPrivateUsage]
     assert seen == [["plink2", "--threads", "8", "--memory", "6000", "--x"]]
+
+
+def test_the_cohort_is_written_on_the_references_strand_and_reference_allele(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The two plink2 steps that make the cohort's alleles the reference's: the complement of
+    the sites the array read on the other strand, then REF set to the FASTA's base."""
+    ref, work = tmp_path / "ref", tmp_path / "work"
+    ref.mkdir()
+    work.mkdir()
+    (ref / "pruned.bim").write_text(
+        "1\tchr1:10:G:A\t0\t10\tA\tG\n1\tchr1:20:C:T\t0\t20\tT\tC\n"
+    )
+    (work / gse23636.SHARED_TABLE).write_text(
+        "rs1\tchr1:10:G:A\tchr1\t10\tG\t0\n"
+        "rs2\tchr1:20:C:T\tchr1\t20\tC\t1\n"
+        "rs3\tchr1:30:C:T\tchr1\t30\tC\t1\n"  # not a site of this reference
+    )
+    seen: list[list[str]] = []
+
+    def plink2(args: list[str], _work: Path) -> None:
+        seen.append(list(args))
+        if args[-1] == "/work/c3":
+            (work / "c3.pvar").write_text(
+                "#CHROM\tPOS\tID\tREF\tALT\n"
+                "1\t10\tchr1:10:G:A\tG\tA\n1\t20\tchr1:20:C:T\tG\tA\n"
+            )
+
+    monkeypatch.setattr(gse23636, "_plink2", plink2)
+    assert gse23636.write_cohort(ref, work) == work / "cohort.bed"
+    flip, to_ref = seen[3], seen[4]
+    assert flip[flip.index("--update-alleles") + 1] == "/work/flip.txt"
+    assert (work / "flip.txt").read_text() == "chr1:20:C:T\tG\tA\tC\tT\n"
+    assert to_ref[to_ref.index("--ref-allele") + 1 :][:3] == ["/work/ref.txt", "2", "1"]
+    assert (work / "ref.txt").read_text() == "chr1:10:G:A\tG\nchr1:20:C:T\tC\n"
+    assert to_ref[0:2] == ["--pfile", "/work/c4"] and flip[-1] == "/work/c4"
