@@ -7,6 +7,7 @@ import re
 from importlib import resources
 
 from genokeeper.config import load_grading
+from genokeeper.genelists import DPYD_NOTE
 from genokeeper.pgx.hla_typing import load_hla_alleles
 from genokeeper.prs.scores import load_scores
 from genokeeper.sex import Dosage, karyotype
@@ -117,3 +118,15 @@ def test_msh2_starts_where_ncbi_gene_puts_it() -> None:
     rows = _resource_rows("bs1_gene_spans.tsv")
     (msh2,) = [r for r in rows if "MSH2" in r.values()]
     assert {"47402969", "47709830"} <= set(msh2.values())
+
+
+def test_the_dpyd_note_names_the_bodies_that_do_advise_a_test() -> None:
+    # Amstutz et al. 2018 (CPIC), https://pmc.ncbi.nlm.nih.gov/articles/PMC5760397/ : the
+    # guidelines "consider the situation of patients for which genotype data are already
+    # available". https://pmc.ncbi.nlm.nih.gov/articles/PMC10947784/ : "CPIC does not
+    # provide testing recommendations"; "DPWG considers DPYD genetic testing essential prior
+    # to starting fluoropyrimidine treatment"; the EMA "recommends DPD testing prior to
+    # systemic fluoropyrimidine treatment".
+    assert "CPIC advises testing" not in DPYD_NOTE
+    assert "EMA" in DPYD_NOTE and "DPWG" in DPYD_NOTE
+    assert "CPIC's guideline is for a genotype already known" in DPYD_NOTE
