@@ -489,7 +489,7 @@ def unassessed_reason(site: dict[str, Any]) -> str:
             )
         return unresolved
     stored = site["validity"]["reason"] or ""
-    if NO_CONCLUSION.partition("{}")[0] in stored:
+    if NO_CONCLUSION in stored:
         return stored
     for why in NOT_CONCLUDED:
         if why in stored:

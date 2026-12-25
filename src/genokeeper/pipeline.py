@@ -993,8 +993,8 @@ def check_calls(con: duckdb.DuckDBPyConnection, run_id: str) -> None:
     A ClinPGx annotation (`sources.pharmgkb`) is a finding on the genotype its source calls
     less favourable, a reference one too: its claim's `genotype_label` must be the one the call
     stored at its vid gives (`genotype_label`), and its kind the one its `direction` gives.
-    A ClinVar drug_response record beside an annotation without a verdict is unassessed on a
-    known call too (`clinvar.NO_CONCLUSION`).
+    A ClinVar drug_response record beside such an annotation is unassessed on a known call
+    too (`clinvar.NO_CONCLUSION`).
 
     Every statement is graded on the call stored beside it, so this never fires on a
     correct run."""
@@ -1014,7 +1014,7 @@ def check_calls(con: duckdb.DuckDBPyConnection, run_id: str) -> None:
             GWAS_TOOL,
             PHARMGKB_TOOL,
             PHARMGKB_RESEARCH_TOOL,
-            NO_CONCLUSION.partition("{}")[0],
+            NO_CONCLUSION,
         ],
     ).fetchone()
     findings, unassessed = row if row is not None else (0, 0)
@@ -6103,11 +6103,7 @@ def run_genome(
                 haploid=haploid,
                 source_version=release,
                 cpic_levels=pgx.cpic_levels,
-                clinpgx=by_vid(
-                    (a, allele, called.gt, called.dosage)
-                    for s in (pharmgkb_source, research_source)
-                    for a, allele, called, _ in s.located
-                ),
+                clinpgx=by_vid([*located, *research_located]),
                 gene_calls=frozenset(
                     r.gene
                     for r in results

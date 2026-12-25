@@ -177,7 +177,7 @@ from genokeeper.deletions.screen import (
     warnings,
 )
 from genokeeper.evidence.clingen import DOSAGE_FILE
-from genokeeper.evidence.clinvar import ANSWERED_BY_CLINPGX, INHERITANCE_REASON
+from genokeeper.evidence.clinvar import INHERITANCE_REASON, NO_CONCLUSION
 from genokeeper.evidence.frequency import FafTable, faf_folder
 from genokeeper.evidence.gencc import GENCC_FILE
 from genokeeper.evidence.gwas import DOWNLOAD as GWAS_DOWNLOAD
@@ -5260,12 +5260,10 @@ def test_uncalibrated_slice3f_unassessed(genome: Genome) -> None:
     )
     assert "pharmgkb:801" not in rows and "pharmgkb_research:802" not in rows
     assert _accounting(genome, run_id, "pharmgkb_research").input_rows == 2
-    # It answers for ClinVar's drug-response record at its allele, and says how common it is.
-    answered = rows["clinvar:8010"]
-    assert (answered["kind"], ANSWERED_BY_CLINPGX in answered["reason"]) == (
-        "non_finding",
-        True,
-    )
+    # ClinVar's drug-response record at its allele points to it, and it says how common it is.
+    record = rows["clinvar:8010"]
+    assert record["kind"] == "unassessed"
+    assert record["reason"].startswith(f"{NO_CONCLUSION}803 (level 3: ")
     claim = json.loads(rows["pharmgkb_research:803"]["claim"])
     assert (claim["direction"], claim["genotype_share"]) == ("less favourable", 0.25)
     assert rows["pharmcat:G6PD-gap"]["kind"] == "unassessed"

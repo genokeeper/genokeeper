@@ -13,8 +13,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
     are shown beside it.
   - Where a strict rule cannot read the text, no conclusion is drawn, and the reason and the page's link are given
     ([how](docs/reference.md#clinpgx-direction)).
-  - ClinVar's drug-response record of such a variant follows ClinPGx's annotation: no finding of its own where the
-    annotation covers your genotype, no conclusion where it does not.
+  - ClinVar's drug-response record of such a variant is no longer a finding: it names no genotype, so it draws no
+    conclusion and points to ClinPGx's annotations with their drugs. Where ClinPGx has none, the record stays a limited
+    finding, and its reason now says that it gives no genotype and no direction.
   - Two annotations of a tumour's variant, EGFR T790M, are no longer shown.
 - Predictions for variants ClinVar has not classified follow their sources more closely; every version since 0.1.0 did
   this wrong. Run `genokeeper run` again, or `genokeeper refresh`, for your results to change; calibration need not be

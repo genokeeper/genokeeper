@@ -985,9 +985,10 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
 - ClinVar's `drug_response` — a `clinvar:<variation_id>` claim with that classification,
   always limited (its stars are the submitter's review status); its reason names what
   grades the variant instead: the `pharmgkb:` (or, at level 3, `pharmgkb_research:`)
-  annotation at its allele or the gene's `pharmcat:` call. Answer from that row. Where the
-  annotation covers the user's genotype, ClinVar's record is a non-finding; where it does
-  not, the record is unassessed (`no conclusion: …`), never "not a finding".
+  annotation at its allele or the gene's `pharmcat:` call. Answer from that row. Beside
+  annotations the record is always unassessed (`no conclusion: …`, naming them with their
+  drugs), never "not a finding". Without them a carried one is a finding that says only that
+  the variant bears on a drug: add that ClinVar gives no genotype and no direction.
 
 The store holds no dosing text, and the answer gives none:
 

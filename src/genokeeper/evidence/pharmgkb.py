@@ -67,7 +67,6 @@ from pathlib import Path
 
 import pysam
 
-from genokeeper.evidence.clinvar import ClinPgxAnswer
 from genokeeper.genotype.gvcf import Allele
 from genokeeper.panel.build import is_primary, normalise_records
 from genokeeper.pgx.pharmcat import DOSING, PHARMCAT_GENES
@@ -105,6 +104,8 @@ _LAYOUTS = (
 LEVELS = {"1B": Validity.STRONG, "2A": Validity.MODERATE, "2B": Validity.MODERATE}
 # The level the research layer reads (slice 3f); limited, as every research association is.
 RESEARCH_LEVEL = "3"
+# How many annotations of an allele `by_vid` names; the file has up to 89 at one.
+NAMED = 5
 # Where every annotation that is no statement went.
 PHARMGKB_DROP_REASONS = (
     "level_1a",
@@ -166,15 +167,16 @@ NOT_A_TREATMENT = frozenset({
     "ethanol", "alfentanil", "buprenorphine", "butorphanol", "codeine", "dihydrocodeine",
     "fentanyl", "heroin", "hydrocodone", "hydromorphone", "levomethadone", "meperidine",
     "methadone", "morphine", "nalbuphine", "opioid anesthetics", "opioids",
-    "opium alkaloids and derivatives", "oxycodone", "oxymorphone", "pentazocine", "remifentanil",
-    "sufentanil", "tapentadol", "tramadol", "cannabidiol", "cannabinoids", "cannabis",
-    "dronabinol", "nabilone", "tetrahydrocannabinol", "alprazolam", "barbiturates",
-    "benzodiazepine derivatives", "clobazam", "clonazepam", "diazepam", "flunitrazepam",
-    "lorazepam", "midazolam", "oxazepam", "phenazepam", "phenobarbital", "temazepam", "triazolam",
-    "zolpidem", "zopiclone", "cocaine", "amphetamine", "caffeine", "dexmethylphenidate",
-    "dextroamphetamine", "lisdexamfetamine", "mdma", "methamphetamine", "methylphenidate",
-    "modafinil", "ketamine", "esketamine", "lysergide", "psilocybin", "nicotine", "tobacco",
-    "histamine", "methacholine",
+    "opium alkaloids and derivatives", "oxycodone", "oxymorphone", "ethylmorphine",
+    "o-desmethyltramadol", "pentazocine", "remifentanil", "sufentanil", "tapentadol", "tramadol",
+    "cannabidiol", "cannabinoids", "cannabis", "dronabinol", "nabilone", "tetrahydrocannabinol",
+    "alprazolam", "barbiturates", "benzodiazepine derivatives", "clobazam", "clonazepam",
+    "diazepam", "flunitrazepam", "lorazepam", "midazolam", "oxazepam", "phenazepam",
+    "phenobarbital", "methylphenobarbital", "temazepam", "triazolam", "zolpidem", "zopiclone",
+    "cocaine", "amphetamine", "caffeine", "dexmethylphenidate", "dextroamphetamine",
+    "lisdexamfetamine", "mdma", "3,4-methylenedioxymethamphetamine", "methamphetamine",
+    "methylphenidate", "modafinil", "ketamine", "esketamine", "lysergide", "psilocybin",
+    "nicotine", "tobacco", "histamine", "methacholine",
 })  # fmt: skip
 
 
@@ -302,7 +304,8 @@ def genotype_label(ref: str, alt: str, gt: str | None, dosage: str) -> str | Non
 
 def panel_frequencies(pvar: Path, alleles: Collection[Allele]) -> dict[Allele, float]:
     """The ALT's frequency (INFO `AF`) at each autosomal allele of `alleles` the HGDP+1kGP
-    panel's variant file `pvar` holds: a worldwide mixture of 3,380 people (its `AN`)."""
+    panel's variant file `pvar` holds: a worldwide mixture of 3,380 people (its `AN` is up to
+    6,760 alleles, two a person)."""
     wanted = {
         (c.removeprefix("chr"), str(p), r, a): (c, p, r, a) for c, p, r, a in alleles
     }
@@ -415,30 +418,24 @@ def validity(level: str) -> Validity:
     return Validity.LIMITED if level == RESEARCH_LEVEL else LEVELS[level]
 
 
-def by_vid(
-    located: Iterable[tuple[Annotation, Allele, str | None, str]],
-) -> dict[str, ClinPgxAnswer]:
-    """The annotation that answers for each allele, keyed by its vid, from the `located`
-    ones and the person's GT and dosage there: one with a verdict on that genotype first,
-    then the strongest (1B, 2A, 2B, 3). A ClinVar drug_response claim there is graded on it
-    (A3s)."""
-    found = [
-        (
-            make_vid(*allele),
-            ClinPgxAnswer(
-                a.annotation_id,
-                a.level,
-                genotype_label(allele[2], allele[3], gt, dosage) in a.directions,
-            ),
+def by_vid(located: Iterable[tuple[Annotation, Allele]]) -> dict[str, str]:
+    """The `located` annotations at each allele, keyed by its vid, in words for the reason of
+    ClinVar's drug_response record there: the strongest `NAMED` (1B, 2A, 2B, 3), each with its
+    level and drugs, and how many more."""
+    at: dict[str, list[Annotation]] = {}
+    for a, allele in sorted(located, key=lambda p: (p[0].level, p[0].annotation_id)):
+        at.setdefault(make_vid(*allele), []).append(a)
+    named = {
+        vid: ", ".join(
+            f"{a.annotation_id} (level {a.level}: {', '.join(a.drugs)})"
+            for a in found[:NAMED]
         )
-        for a, allele, gt, dosage in located
-    ]
-    best: dict[str, ClinPgxAnswer] = {}
-    for vid, a in sorted(
-        found, key=lambda p: (not p[1].verdict, p[1].level, p[1].annotation_id)
-    ):
-        best.setdefault(vid, a)
-    return best
+        for vid, found in at.items()
+    }
+    more = {vid: len(found) - NAMED for vid, found in at.items()}
+    return {
+        v: t + (f" and {more[v]} more" if more[v] > 0 else "") for v, t in named.items()
+    }
 
 
 def _rs_numbers(value: object) -> set[str]:

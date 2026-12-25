@@ -608,11 +608,11 @@ other limited), and the reason says so. A ClinVar drug-response record in such a
 limited, graded on the gene's call. In any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
 the research layer); the ClinVar record of that variant stays a limited row whose reason names
-the annotation, so the variant is never stronger through ClinVar. ClinVar's record does not say
-which genotype is the worse one. So where the annotation says it of yours, the record is no
-finding of its own, and where the annotation gives no conclusion, neither does the record: it is
-unassessed, whether you carry the variant or not. A ClinVar
-drug-response record with no ClinPGx annotation is limited, with the reason in words. A refresh grades the same
+the annotations. ClinVar's record does not say which genotype it means or in which direction, so
+beside ClinPGx annotations it draws no conclusion, whether you carry the variant or not: it is
+unassessed and names them with their drugs, and the verdicts are theirs alone. A ClinVar
+drug-response record with no ClinPGx annotation is a limited finding when carried, and its reason
+says the same of its direction (BR-217). A refresh grades the same
 calls by this rule, so a drug result can change grade at it.
 
 <a id="clinpgx-direction"></a>**Which genotype a ClinPGx annotation is about.** ClinPGx writes one text for each genotype, and
@@ -637,7 +637,7 @@ does not read a text the statement is unassessed and says why, with the text, un
 an amount of the drug, and the page's link. Two annotations of a tumour's variant (EGFR T790M) are left out. The dashboard and
 `query` give ClinPGx's text for your genotype, never one that speaks of a dose, and how common
 that genotype is worldwide: expected from the allele's frequency in the HGDP+1kGP panel, a
-mixture of 3,380 people from everywhere, so your own population can differ a lot. Where
+mixture of 3,380 people (6,760 alleles) from everywhere, so your own population can differ a lot. Where
 the panel lacks the allele, and on chrX, nothing is said of it (36 of the 605 sites of level 3, 18
 of them on chrX).
 

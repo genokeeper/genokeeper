@@ -22,10 +22,8 @@ from fixtures.pharmgkb_mini import Ann, Layout, write_annotations
 
 from genokeeper.config import load_grading
 from genokeeper.evidence.clinvar import (
-    ANSWERED_BY_CLINPGX,
     NO_CLINPGX_REASON,
     NO_CONCLUSION,
-    ClinPgxAnswer,
 )
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.evidence.pharmgkb import (
@@ -634,6 +632,43 @@ def test_more_response_is_better_only_to_a_treatment_of_the_condition(
     assert bool(directions(said, ["Efficacy"], drugs, conditions)) is read
 
 
+@pytest.mark.parametrize(
+    "texts",
+    [
+        # Two genotypes each worse than the other, the third better than one of them.
+        {
+            "AA": ("increased", "GG"),
+            "AG": ("decreased", "AA"),
+            "GG": ("increased", "AA"),
+        },
+        # Each worse than the next, round in a ring: no pair disagrees, and none is better.
+        {
+            "AA": ("increased", "AG"),
+            "AG": ("increased", "GG"),
+            "GG": ("increased", "AA"),
+        },
+    ],
+)
+def test_three_texts_that_do_not_agree_are_not_read(
+    texts: dict[str, tuple[str, str]],
+) -> None:
+    said = {
+        g: _SAID.format(g, f"an {c} risk of harm", o) for g, (c, o) in texts.items()
+    }
+    assert directions(said, ["Toxicity"], [], []) == {}
+
+
+def test_a_direction_with_no_genotype_after_it_is_not_read() -> None:
+    whole = {
+        "AA": _SAID.format("AA", "an increased risk of harm", "GG"),
+        "AG": _SAID.format("AG", "an increased risk of harm", "GG"),
+        "GG": _SAID.format("GG", "a decreased risk of harm", "AA"),
+    }
+    assert len(directions(whole, ["Toxicity"], [], [])) == 3
+    ended = {g: f"{t} and a decreased risk of harm" for g, t in whole.items()}
+    assert directions(ended, ["Toxicity"], [], []) == {}
+
+
 def test_two_texts_of_three_are_not_enough() -> None:
     said = {
         "AA": _SAID.format("AA", "a decreased response", "GG"),
@@ -916,10 +951,9 @@ def test_aldh2_rs671_reaches_drugs(tmp_path: Path) -> None:
 
 def test_one_row_per_variant_on_clinpgx(tmp_path: Path) -> None:
     """Owner's ruling A3s: a ClinVar drug_response claim at an rsID with a kept ClinPGx
-    annotation is graded on it (limited, naming it), so the variant has one row at its
-    ClinPGx level; the strongest kept level answers for an allele, and it does not grade a
-    claim at another allele of the same rsID. ClinVar's record names no genotype, so it is
-    no finding of its own where the annotation says what the person's genotype means."""
+    annotation points to it, so the variant has one row at its ClinPGx level. ClinVar's
+    record names no genotype, so it draws no conclusion there, at any genotype: ClinPGx's own
+    statements do, each for its drugs. A claim at another allele of the rsID is not touched."""
     labels = ("AA", "AG", "GG")
     mthfr = Ann("1000000002", "rs900002", "MTHFR", "2A", labels, worse=("AA",))
     weaker = Ann("1000000001", "rs900002", "MTHFR", "2B", labels, worse=("AA",))
@@ -927,11 +961,10 @@ def test_one_row_per_variant_on_clinpgx(tmp_path: Path) -> None:
     allele = ("chr1", 11796321, "G", "A")
     ctx = replace(
         _context(tmp_path),
-        clinpgx=by_vid((a, allele, "0/1", "1") for a in read.annotations),
+        clinpgx=by_vid((a, allele) for a in read.annotations),
     )
-    assert ctx.clinpgx == {
-        "GRCh38:chr1:11796321:G:A": ClinPgxAnswer("1000000002", "2A", verdict=True)
-    }
+    named = "1000000002 (level 2A: somedrug), 1000000001 (level 2B: somedrug)"
+    assert ctx.clinpgx == {"GRCh38:chr1:11796321:G:A": named}
     kept = next(a for a in read.annotations if a.level == "2A")
     rows = (
         PharmGkbSource([(kept, allele, _called("1"), RELIABLE)], 1, {}, read.created)
@@ -952,31 +985,24 @@ def test_one_row_per_variant_on_clinpgx(tmp_path: Path) -> None:
         vid="GRCh38:chr1:11796321:G:A",
         rsid="rs900002",
     )
-    grade = grade_claim(claim, _called("1"), ctx, None)
     assert [r.statement["validity"] for r in rows] == ["moderate"]
-    assert (grade.level, grade.reason) == (
-        Validity.LIMITED,
-        f"graded on ClinPGx's annotation 1000000002 (level 2A); {ANSWERED_BY_CLINPGX}",
-    )
-    assert grade.kind == "non_finding"
-    unknown = grade_claim(claim, _called("unknown"), ctx, None)
-    assert (unknown.kind, ANSWERED_BY_CLINPGX in str(unknown.reason)) == (
-        "unassessed",
-        False,
-    )
+    for dosage in "012":
+        grade = grade_claim(claim, _called(dosage), ctx, None)
+        assert (grade.kind, grade.level, grade.reason) == (
+            "unassessed",
+            Validity.LIMITED,
+            f"{NO_CONCLUSION}{named}",
+        )
     other = replace(claim, alt="T", vid="GRCh38:chr1:11796321:G:T")
     alone = grade_claim(other, _called("1"), ctx, None)
     assert (alone.kind, alone.reason) == ("finding", NO_CLINPGX_REASON)
-    # Level 3 answers too, after the others: its statement is under research.
-    level_3 = replace(kept, annotation_id="1000000004", level="3")
-    third = (level_3, allele, "0/1", "1")
-    assert by_vid([third]) == {
-        claim.vid: ClinPgxAnswer("1000000004", "3", verdict=True)
-    }
-    assert by_vid([third, (kept, allele, "0/1", "1")]) == ctx.clinpgx
-    # One with a verdict on the person's genotype comes before a stronger one without.
-    unread = replace(kept, directions={})
-    assert by_vid([(unread, allele, "0/1", "1"), third]) == by_vid([third])
+    # Level 3 is named after the others, and only the first five are.
+    many = [
+        (replace(kept, annotation_id=f"30{i}", level="3"), allele) for i in range(5)
+    ]
+    text = by_vid([*many, (kept, allele)])[claim.vid]
+    assert text.startswith("1000000002 (level 2A: somedrug), 300 (level 3: ")
+    assert text.endswith("303 (level 3: somedrug) and 1 more")
 
 
 @pytest.mark.parametrize("dosage", ["0", "1", "2"])
@@ -1013,7 +1039,7 @@ def test_clinvars_record_draws_no_conclusion_where_clinpgx_gives_none(
     ctx = replace(
         _context(tmp_path),
         run_id=run_id,
-        clinpgx=by_vid([(read, allele, called.gt, called.dosage)]),
+        clinpgx=by_vid([(read, allele)]),
     )
     claim = Claim(
         variation_id=13310,
@@ -1046,7 +1072,7 @@ def test_clinvars_record_draws_no_conclusion_where_clinpgx_gives_none(
     listed = query(con, run_id, every, list_unassessed=True).to_json()
     said = {s["id"]: unassessed_reason(s) for s in listed["unassessed_sites"]}
     assert said["pharmgkb:1444672766"] == DIRECTION_UNREAD
-    assert NO_CONCLUSION.format("1444672766") in said["clinvar:13310"]
+    assert said["clinvar:13310"].startswith(f"{NO_CONCLUSION}1444672766 (level 2B: ")
     con.execute(
         "UPDATE statement SET reason = NULL WHERE statement_id = 'clinvar:13310'"
     )
