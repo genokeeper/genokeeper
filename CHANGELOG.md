@@ -18,7 +18,8 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   ([how it works and its limits](docs/reference.md#the-second-reference-for-the-ashkenazi-group)).
   `build-fine-panel` downloads 222 MB more (214.1 MB genotypes, 7.4 MB map, 0.3 MB chain). It
   contacts one more host, `ftp.ncbi.nlm.nih.gov`, and the whole command, both references and the
-  second one's gate, took 4 min 51 s on a 2024 Mac with nothing else in Docker. No calibration table changes: a lab that does not build the second reference sees
+  second one's gate, took under five minutes (4 min 51 s) on one Mac with nothing else in
+  Docker; the gate's own share of that was not separated. No calibration table changes: a lab that does not build the second reference sees
   nothing new.
 - On a Mac, a run empties most of its large temporary files before it deletes them, so that their disk space comes back
   at once. Docker's virtual machine kept it until Docker Desktop was restarted. Measured on DeepVariant's step with a
