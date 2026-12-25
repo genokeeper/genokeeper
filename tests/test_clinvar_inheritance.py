@@ -2,9 +2,12 @@
 conditions and MONDO ids are ClinVar's (GRCh38 release of 2026-12-08), each mode ClinGen's or
 GenCC's (exports of 2026-12-13). No genotype here is a person's."""
 
+from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
+from fixtures.faf_mini import write_faf_table
 
 from genokeeper.config import load_grading
 from genokeeper.evidence.clingen import Curation
@@ -17,7 +20,13 @@ from genokeeper.evidence.clinvar import (
     grade_clinvar,
 )
 from genokeeper.evidence.disease import Dominance, dominance, parse_clndisdb
+from genokeeper.evidence.frequency import FafTable
 from genokeeper.genelists import load_gene_lists
+from genokeeper.genotype.gvcf import Called
+from genokeeper.panel.build import Claim
+from genokeeper.sources import RunContext
+from genokeeper.sources.panel import grade_claim
+from genokeeper.store.db import RowType
 
 LISTS = load_gene_lists()
 CLINVAR = "https://www.ncbi.nlm.nih.gov/clinvar/variation"
@@ -123,6 +132,97 @@ def test_dominance_needs_every_named_disease() -> None:
     assert of(1, 9) == (False, ("d1",))  # a disease nobody gives a mode
     assert of(4) == (False, ())  # Limited: no curation to rest a mode on
     assert dominance(parse_clndisdb("."), "not_provided", gene) == Dominance()
+
+
+def test_no_disease_clingen_rates_badly_is_named_dominant() -> None:
+    """HBA2 15645 and TCAP 3752172: GenCC rates familial erythrocytosis 7 and hypertrophic
+    cardiomyopathy 25 Strong and dominant; ClinGen rates the first Limited, and disputes
+    hypertrophic cardiomyopathy for TCAP."""
+    ery = Curation("MONDO:0054802", "Limited", frozenset({"AD"}), "erythrocytosis 7")
+    hcm = Curation("MONDO:0005045", "Disputed", frozenset({"AD"}), "cardiomyopathy")
+    form = Curation(
+        "MONDO:0011843", "Strong", frozenset({"AD"}), "hypertrophic cardiomyopathy 25"
+    )
+    # TBC1D24: Limited for all of "nonsyndromic genetic hearing loss", number 65 included.
+    loss = Curation(
+        "MONDO:0019497",
+        "Limited",
+        frozenset({"AR"}),
+        "nonsyndromic genetic hearing loss",
+    )
+    name65 = "autosomal dominant nonsyndromic hearing loss 65"
+    n65 = Curation("MONDO:0014470", "Strong", frozenset({"AD"}), name65)
+    pairs = ((ery, replace(ery, classification="Strong")), (hcm, form), (loss, n65))
+    for rated, gencc in pairs:
+        ids = [frozenset({gencc.mondo})]
+        assert dominance(ids, "x", [rated, gencc], [rated]) == Dominance()
+        assert dominance(ids, "x", [gencc]).only
+
+
+def test_a_disease_called_recessive_is_not_dominant() -> None:
+    """PNPT1 1705644: a submitter lists recessive hearing loss 70 as dominant."""
+    ids = [frozenset({"MONDO:0013978"})]
+    name = "Autosomal_recessive_nonsyndromic_hearing_loss_70"
+    known = [Curation("MONDO:0013978", "Strong", frozenset({"AD"}))]
+    assert dominance(ids, name, known) == Dominance()
+
+
+def test_the_note_names_two_diseases_at_most() -> None:
+    names = ("c", "a", "b", "d")
+    grade = _grade("GJB2", dominance=Dominance(names=names))
+    assert grade.reason == DOMINANT_NOTE.format("a / b and 2 more")
+
+
+@pytest.mark.parametrize(
+    ("gene", "consequence", "topic"),
+    [
+        # {CLINVAR}/2133553/, A1133fs: SCN4A's periodic paralysis is a gain of function;
+        # a lost copy is recessive myopathy's (PMID 26700687). ClinGen scores no lost copy.
+        ("SCN4A", "SO:0001589|frameshift_variant", "carrier"),
+        # {CLINVAR}/5906/: a missense follows its record's disease.
+        ("SCN4A", "SO:0001583|missense_variant", "risks"),
+        # A gene ClinGen scores 3, one lost copy is enough.
+        ("HNRNPU", "SO:0001587|nonsense", "risks"),
+    ],
+)
+def test_a_lost_copy_is_a_dominant_risk_only_where_clingen_says_so(
+    tmp_path: Path, gene: str, consequence: str, topic: str
+) -> None:
+    disease = Curation("MONDO:0008224", "Definitive", frozenset({"AD"}), "paralysis")
+    claim = Claim(
+        variation_id=2133553,
+        gene=gene,
+        clnsig="Pathogenic",
+        clnrevstat=TWO,
+        disease_ids="MONDO:MONDO:0008224",
+        condition="Familial_hyperkalemic_periodic_paralysis",
+        chrom="chr17",
+        pos=63_944_000,
+        ref="A",
+        alt="G",
+        vid="GRCh38:chr17:63944000:A:G",
+        rsid=None,
+        consequence=consequence,
+    )
+    ctx = RunContext(
+        run_id="20261020T000000Z-abcdef",
+        lists=LISTS,
+        grading=load_grading(),
+        curations={gene: [disease]},
+        gene_level={gene: "Definitive"},
+        faf=FafTable.open(write_faf_table(tmp_path / "faf")),
+        ba1_exceptions=frozenset(),
+        inheritance={gene: "AR"},
+        male=False,
+        haploid=lambda chrom, pos: False,
+        source_version="20261208",
+        diseases={gene: [disease]},
+        haploinsufficient=frozenset({"HNRNPU"}),
+    )
+    het = Called("0/1", "1", RowType.PASS, 50, 30, (15, 15, 0), 0.5, ())
+    grade = grade_claim(claim, het, ctx, None)
+    assert (str(grade.kind), str(grade.topic)) == ("finding", topic)
+    assert ("also names a dominant" in str(grade.reason)) == (topic == "carrier")
 
 
 def test_a_recessive_sf_gene_keeps_the_lists_mode() -> None:

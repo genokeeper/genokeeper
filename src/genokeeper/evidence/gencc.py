@@ -18,6 +18,7 @@ Relationship, neither of them positive. A title not in `TITLES` refuses the file
 import csv
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from genokeeper.evidence.clingen import (
@@ -105,7 +106,8 @@ def gencc_date(path: Path) -> str:
 def aggregate(curations: Sequence[Curation]) -> list[Curation]:
     """One curation per disease, in order of first appearance: Disputed when any
     submission is Disputed or Refuted, else the strongest (`clingen.validity_rank`), with
-    the modes of its positive submissions."""
+    the modes of its positive submissions. A lone positive one that another submitter rates
+    Limited makes no disease dominant (ADGRV1's febrile seizures)."""
     by_disease: dict[str, list[Curation]] = {}
     for c in curations:
         by_disease.setdefault(c.mondo, []).append(c)
@@ -119,6 +121,8 @@ def aggregate(curations: Sequence[Curation]) -> list[Curation]:
                 c.modes for c in group if c.classification.lower() in POSITIVE_VALIDITY
             ]
             modes = frozenset[str]().union(*positive)
+            if len(positive) == 1 < len(group):
+                modes -= {"AD", "SD"}
             found.append(Curation(mondo, best.classification, modes, best.name))
     return found
 
@@ -140,7 +144,8 @@ def merge(
 def gene_diseases(
     clingen: Mapping[str, list[Curation]], gencc: Mapping[str, list[Curation]]
 ) -> dict[str, list[Curation]]:
-    """Each gene's diseases by either source, ClinGen's alone where it is positive: for
+    """Each gene's diseases by either source, ClinGen's alone where it is positive, but as
+    recessive too when GenCC's submitters list it so (LRSAM1's neuropathy): for
     the gene a ClinVar record is about (`disease.own_gene`), its diseases' inheritance
     (`disease.dominance`) and a disease that outweighs a bad rating
     (`disease.match_curation`). Any other validity that grades a claim is `merge`'s, which
@@ -148,8 +153,13 @@ def gene_diseases(
     found = {gene: list(curated) for gene, curated in clingen.items()}
     for gene, submissions in gencc.items():
         own = found.setdefault(gene, [])
+        given = {c.mondo: c for c in aggregate(submissions)}
+        for n, c in enumerate(own):
+            if c.classification.lower() in POSITIVE_VALIDITY and c.mondo in given:
+                recessive = given[c.mondo].modes & {"AR"}
+                own[n] = replace(c, modes=c.modes | recessive)
         known = {c.mondo for c in own if c.classification.lower() in POSITIVE_VALIDITY}
-        own += [c for c in aggregate(submissions) if c.mondo not in known]
+        own += [c for mondo, c in given.items() if mondo not in known]
     return found
 
 

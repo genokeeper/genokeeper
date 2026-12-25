@@ -24,7 +24,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
     carrier status.
   - One copy of a variant for a dominant disease was "carrier status", or no finding at all, when its gene is listed as
     recessive: HBB's familial erythrocytosis, HNRNPU's epilepsy. It is now a risk. Where the record names dominant and
-    recessive diseases both, the carrier statement names the dominant ones (BR-194).
+    recessive diseases both, the carrier statement names the dominant ones, two at most (BR-194). Known limit: a
+    truncating variant becomes such a risk only where ClinGen's dosage score says that losing one copy is enough, so a
+    few true ones stay carrier status or no finding: HBB's truncating dominant beta-thalassemia, ALG9's kidney cysts.
   - A woman's one copy in GLA (Fabry disease) or OTC is now a risk, not carrier status; in the other X-linked genes the
     carrier statement says that it can affect her too. A mitochondrial variant says "maternal inheritance" (BR-194).
 - Truncating RYR1 and APOB variants are no longer marked actionable: they cause other diseases than malignant

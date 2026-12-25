@@ -3,7 +3,7 @@
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from genokeeper.evidence.clinvar import (
     CFTR_5T,
@@ -13,6 +13,7 @@ from genokeeper.evidence.clinvar import (
     grade_clinvar,
     sf_actionable,
     sf_loss_note,
+    truncates,
 )
 from genokeeper.evidence.disease import dominance, match_curation, parse_clndisdb
 from genokeeper.evidence.pgx import cpic_actionable
@@ -168,14 +169,21 @@ def grade_claim(
     the ClinPGx annotation at its own allele (`ctx.clinpgx`) or its gene's call
     (`ctx.gene_calls`). One copy is placed by the inheritance of the claim's own diseases
     (`disease.dominance`, on `ctx.diseases`; a recessive one that outweighs a bad rating)
-    before its gene's."""
+    before its gene's: a truncating variant is a dominant disease's risk only where ClinGen
+    scores one lost copy as enough. SCN4A's periodic paralysis is a gain of function, and a
+    submitter files a recessive loss of function under it (ClinVar 2133553)."""
     named = parse_clndisdb(claim.disease_ids)
+    known = ctx.diseases.get(claim.gene, [])
+    rated = ctx.curations.get(claim.gene, [])
+    dominant = dominance(named, claim.condition, known, rated)
+    if truncates(claim.consequence) and claim.gene not in ctx.haploinsufficient:
+        dominant = replace(dominant, only=False)
     curation = match_curation(
         claim.gene,
         named,
         ctx.curations,
         ctx.gene_level.get(claim.gene),
-        ctx.diseases.get(claim.gene, []),
+        known,
     )
     return grade_clinvar(
         clnsig=claim.clnsig,
@@ -196,7 +204,7 @@ def grade_claim(
         haploid=ctx.haploid(claim.chrom, claim.pos),
         clinpgx=ctx.clinpgx,
         gene_calls=ctx.gene_calls,
-        dominance=dominance(named, claim.condition, ctx.diseases.get(claim.gene, [])),
+        dominance=dominant,
     )
 
 

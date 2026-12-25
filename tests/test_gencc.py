@@ -200,3 +200,37 @@ def test_both_sources_name_a_genes_diseases() -> None:
         Curation("MONDO:3", "Disputed"),
     ]
     assert found["LPAR6"] == [Curation("MONDO:4", "Strong")]
+
+
+def test_a_recessive_submission_joins_clingens_dominant_disease() -> None:
+    """LRSAM1's neuropathy (MONDO:0013753): dominant by ClinGen; two of GenCC's submitters
+    list it as recessive too, so a copy of it is no dominant disease's alone. A dominant
+    submission adds nothing to a disease ClinGen curates as recessive."""
+    ad, ar = frozenset({"AD"}), frozenset({"AR"})
+    cmt = "MONDO:0013753"
+    found = gene_diseases(
+        {
+            "LRSAM1": [Curation(cmt, "Definitive", ad)],
+            "GENE": [Curation("MONDO:1", "Definitive", ar)],
+        },
+        {
+            "LRSAM1": [Curation(cmt, "Strong", ad), Curation(cmt, "Strong", ar)],
+            "GENE": [Curation("MONDO:1", "Strong", ad)],
+        },
+    )
+    assert found["LRSAM1"] == [Curation(cmt, "Definitive", ad | ar)]
+    assert found["GENE"] == [Curation("MONDO:1", "Definitive", ar)]
+
+
+def test_a_lone_submitter_makes_no_disease_dominant() -> None:
+    """ADGRV1's febrile seizures (MONDO:0011443): one Moderate against one Limited."""
+    ad = frozenset({"AD"})
+    against = [Curation("MONDO:1", "Moderate", ad), Curation("MONDO:1", "Limited", ad)]
+    assert aggregate(against) == [Curation("MONDO:1", "Moderate")]
+    assert aggregate(against[:1]) == against[:1]
+    two = [*against, Curation("MONDO:1", "Strong", ad)]
+    assert aggregate(two) == [Curation("MONDO:1", "Strong", ad)]
+
+
+def test_names_are_read_from_the_export() -> None:
+    assert load_gencc(HEAD)["RIMS1"][0].name == "cone-rod dystrophy 7"

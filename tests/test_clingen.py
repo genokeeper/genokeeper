@@ -187,6 +187,11 @@ def test_curations_keep_each_disease(tmp_path: Path) -> None:
     }
 
 
+def test_curations_keep_the_diseases_name(tmp_path: Path) -> None:
+    path = write_gene_validity(tmp_path / "v.csv", [("BRCA1", "Definitive")])
+    assert load_curations(path)["BRCA1"][0].name == "BRCA1-related disease"
+
+
 def test_curations_without_a_mondo_column_match_nothing(tmp_path: Path) -> None:
     csv = write_gene_validity(
         tmp_path / "g.csv", [("BRCA1", "Definitive")], mondo_column=False

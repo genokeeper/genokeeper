@@ -317,7 +317,11 @@ def _accounting(g: Genome, run_id: str, tool: str) -> SimpleNamespace:
 
 
 def _new_clinvar_release(
-    g: Genome, date: str, genes: str = "BRCA1:672", diseases: str = "."
+    g: Genome,
+    date: str,
+    genes: str = "BRCA1:672",
+    diseases: str = ".",
+    consequence: str = "SO:0001583|missense_variant",
 ) -> Path:
     """A second ClinVar release of the mini lab: the first with its file date changed and
     one more record (a pathogenic BRCA1 claim where the sample has no call)."""
@@ -333,7 +337,7 @@ def _new_clinvar_release(
     records = [ln for ln in lines if not ln.startswith("#")]
     ref = genome_bases(g.lab.fasta, "chr1", 11000)
     info = f"CLNSIG=Pathogenic;CLNREVSTAT={TWO_STARS};GENEINFO={genes}"
-    info += f";CLNDISDB={diseases}"
+    info += f";CLNDISDB={diseases};MC={consequence}"
     records.append(f"1\t11000\t8099\t{ref}\t{_alt(ref)}\t.\t.\t{info}")
     # The mini ClinVar holds contigs 1 and MT only, in that order.
     records.sort(key=lambda ln: (ln.split("\t")[0] != "1", int(ln.split("\t")[1])))
@@ -1225,17 +1229,29 @@ def test_a_claim_is_stored_under_the_gene_its_disease_names(genome: Genome) -> N
     assert (row["gene"], row["validity"]) == ("NTHL1", "strong")
 
 
-def test_a_claims_own_dominant_disease_reaches_its_grade(genome: Genome) -> None:
+@pytest.mark.parametrize(
+    ("consequence", "score", "topic"),
+    [
+        ("SO:0001583|missense_variant", "0", "risks"),
+        ("SO:0001587|nonsense", "0", "carrier"),
+        ("SO:0001587|nonsense", "3", "risks"),
+    ],
+)
+def test_a_claims_own_dominant_disease_reaches_its_grade(
+    genome: Genome, consequence: str, score: str, topic: str
+) -> None:
     """HBB is recessive on Tier 3; the record's one disease is curated dominant (the mini
-    export's every mode is AD)."""
+    export's every mode is AD). A lost copy is a risk only by ClinGen's dosage score."""
+    (dosage,) = genome.lab.paths.lab.glob(f"clingen-dosage/*/{DOSAGE_FILE}")
+    write_dosage(dosage, [("BRCA1", "3"), ("HBB", score)])
     curated = [("BRCA1", "Definitive"), ("HBB", "Definitive", "MONDO:0054801")]
     write_gene_validity(genome.lab.gene_validity, curated)
     release = _new_clinvar_release(
-        genome, "20261101", "HBB:3043", "MONDO:MONDO:0054801"
+        genome, "20261101", "HBB:3043", "MONDO:MONDO:0054801", consequence
     )
     row = _statements(genome, _run_genome(genome, clinvar38=release))["clinvar:8099"]
     # The sample has no call there: what a copy would be, unassessed.
-    assert (row["kind"], row["topic"]) == ("unassessed", "risks")
+    assert (row["kind"], row["topic"]) == ("unassessed", topic)
 
 
 def test_clinvar_classified_allele_is_never_predicted(genome: Genome) -> None:

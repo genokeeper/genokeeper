@@ -1,5 +1,7 @@
 """ClinVar's diseases (CLNDISDB) matched to ClinGen's curations by MONDO ID."""
 
+from dataclasses import replace
+
 import pytest
 
 from genokeeper.evidence.clingen import Curation
@@ -167,6 +169,8 @@ def test_a_bad_rating_stands_without_another_supported_disease() -> None:
 def test_clingens_word_on_a_disease_outranks_gencc() -> None:
     """GenCC holds Strong submissions for the very disease ClinGen rates Limited."""
     assert _rated("TRIM32", BBS11) == CurationMatch("Limited", matched=True)
+    unnamed = [Curation(BBS11, "Strong")]
+    assert _rated("TRIM32", BBS11, gencc=unnamed).classification == "Limited"
 
 
 def test_a_subtype_of_the_badly_rated_disease_is_no_other_disease() -> None:
@@ -202,3 +206,53 @@ def test_a_gene_clingen_supports_as_dominant_is_not_placed_as_recessive() -> Non
     known = [*rated, ullrich]
     found = match_curation("COL6A3", named, {"COL6A3": rated}, "Definitive", known)
     assert (found.classification, found.recessive) == ("Definitive", False)
+
+
+HCM, HCM14, HCM25 = "MONDO:0005045", "MONDO:0013197", "MONDO:0011843"
+
+
+def test_the_deciding_disease_is_none_clingen_disputes_for_the_gene() -> None:
+    """3366965, MYH6: Limited for dilated cardiomyopathy 1EE. ClinGen disputes hypertrophic
+    cardiomyopathy, which the record names only as its form 14; the septal defect decides."""
+    dcm, asd = "MONDO:0013198", "MONDO:0013567"
+    rated = [
+        _cur(HCM, "Disputed", "hypertrophic cardiomyopathy", "AD"),
+        _cur(dcm, "Limited", "dilated cardiomyopathy 1EE", "AD"),
+    ]
+    form = _cur(HCM14, "Strong", "hypertrophic cardiomyopathy 14", "AD")
+    known = [*rated, form, _cur(asd, "Moderate", "atrial septal defect 3", "AD")]
+    named = _diseases(dcm, HCM14, asd)
+    found = match_curation("MYH6", named, {"MYH6": rated}, "Disputed", known)
+    assert found.classification == "Moderate"
+    assert found.note is not None and "atrial septal defect 3 (Moderate" in found.note
+
+
+def test_the_files_order_does_not_choose_the_disease() -> None:
+    other = _cur("MONDO:0009549", "Definitive", "early-onset retinal dystrophy")
+    both = [BY_GENCC["ABCA4"][0], other]
+    named = [AMD2, CORD3, other.mondo]
+    notes = {_rated("ABCA4", *named, gencc=g).note for g in (both, both[::-1])}
+    assert len(notes) == 1 and "early-onset retinal dystrophy" in str(notes)
+    # The best supported one, not the first.
+    weaker = replace(other, classification="Moderate")
+    assert "cone-rod" in str(_rated("ABCA4", *named, gencc=[weaker, both[0]]).note)
+
+
+def test_a_disease_clingen_supports_is_not_outweighed() -> None:
+    found = _rated("ABCA4", RETINOPATHY, AMD2, CORD3)
+    assert found == CurationMatch("Definitive", matched=True)
+
+
+def test_a_form_of_a_disease_clingen_supports_too_still_lifts() -> None:
+    """SHOC2: ClinGen rates Noonan syndrome badly and "Noonan syndrome-like disorder with
+    loose anagen hair" Definitive; GenCC's form 1 of it holds the words of both."""
+    noonan, form = "MONDO:0018997", "MONDO:0054637"
+    hair = "Noonan syndrome-like disorder with loose anagen hair"
+    rated = [
+        _cur(noonan, "Disputed", "Noonan syndrome", "AD"),
+        _cur("MONDO:0011899", "Definitive", hair, "AD"),
+    ]
+    known = [*rated, _cur(form, "Strong", f"{hair} 1", "AD")]
+    named = _diseases(noonan, form)
+    found = match_curation("SHOC2", named, {"SHOC2": rated}, "Definitive", known)
+    assert found.classification == "Strong"

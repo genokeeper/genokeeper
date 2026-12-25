@@ -1111,7 +1111,12 @@ the disease. A claim is filed under the gene whose curated disease its record na
 several genes overlap the variant. One copy is placed by the record's own diseases before the
 gene's inheritance: a risk when each of them is curated dominant, though the gene is listed
 recessive; carrier status, with a note naming the dominant disease, when it names both kinds
-(GJB2's 35delG and R75W do, so the record cannot tell them apart). A woman's one X-linked copy
+(GJB2's 35delG and R75W do, so the record cannot tell them apart). A truncating variant
+(nonsense, frameshift, splice site) is such a risk only in a gene whose loss of one copy
+ClinGen's dosage score calls sufficient (3): laboratories file recessive losses of function
+under a gene's dominant disease too (SCN4A, COL7A1). This is the cautious side, and it misses
+some true risks, such as HBB's truncating dominant beta-thalassemia, which stays carrier status with the note,
+and ALG9's kidney cysts, which are no finding at one copy. A woman's one X-linked copy
 is carrier status with a note that it can affect her too, and a risk in GLA and OTC, where
 ACMG SF reports every heterozygous woman. A record is graded on ClinGen's curation of a disease
 it names. Where that is Disputed, Refuted or Limited and the record names another disease that

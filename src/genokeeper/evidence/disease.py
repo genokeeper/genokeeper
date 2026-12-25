@@ -38,11 +38,34 @@ def _positive(curations: Sequence[Curation], diseases: frozenset[str]) -> bool:
 
 
 def _subtype(name: str, of: str) -> bool:
-    """Whether `name` holds every word of the disease `of` ("Ciliary dyskinesia, primary,
-    52" of "primary ciliary dyskinesia"). By name alone: a subtype under a name of its own
-    is not seen."""
-    words = set(_WORD.findall(of.lower()))
+    """Whether `name` holds every word of the disease `of` but "genetic", which says nothing
+    ("Ciliary dyskinesia, primary, 52" of "primary ciliary dyskinesia"). By name alone: a
+    subtype under a name of its own is not seen."""
+    words = set(_WORD.findall(of.lower())) - {"genetic"}
     return bool(words) and words <= set(_WORD.findall(name.lower()))
+
+
+def _supported(rated: Sequence[Curation], known: Sequence[Curation]) -> list[Curation]:
+    """The positive curations of `known`, a gene's diseases by every source, that ClinGen's
+    `rated` do not contradict: ClinGen's word outranks GenCC's on a disease it rates, and on
+    a subtype of one it rates badly, unless it supports another the subtype belongs to."""
+    good = [c for c in rated if _positive([c], frozenset({c.mondo}))]
+    bad = [c for c in rated if c not in good]
+
+    def subtype_of(c: Curation, group: Sequence[Curation]) -> bool:
+        return any(_subtype(c.name, other.name) for other in group)
+
+    ids, good_ids = {c.mondo for c in rated}, {c.mondo for c in good}
+    return [
+        c
+        for c in known
+        if _positive([c], frozenset({c.mondo}))
+        and (
+            c.mondo in good_ids
+            or c.mondo not in ids
+            and (subtype_of(c, good) or not subtype_of(c, bad))
+        )
+    ]
 
 
 @dataclass(frozen=True)
@@ -72,9 +95,8 @@ def match_curation(
     Of the gene's curations whose MONDO ID is one of the claim's, the one `clingen.gene_level`
     picks: positive, then negative, then the rest. With no match the gene-level value
     `gene_level` applies, unmatched. A match that is not positive decides only when the
-    claim names no other disease with a positive curation among `known`, the gene's diseases
-    by every source (`gencc.gene_diseases`): not one ClinGen rates itself, whose word
-    outranks GenCC's, nor a subtype of the badly rated one. So GenCC lifts a claim and never
+    claim names no other disease that is well supported (`_supported`) among `known`, the
+    gene's diseases by every source (`gencc.gene_diseases`). So GenCC lifts a claim and never
     hides one: its bad ratings, read here too, would hide 1,224 of BRCA2's.
     """
     wanted = frozenset().union(*diseases)
@@ -83,16 +105,14 @@ def match_curation(
     if not matched:
         return CurationMatch(gene_level, matched=False)
     found = clingen.gene_level(matched)
-    others = wanted - {c.mondo for c in rated}
-    lifting = [
-        c
-        for c in known
-        if _positive([c], others) and not any(_subtype(c.name, m.name) for m in matched)
-    ]
+    lifting = [c for c in _supported(rated, known) if c.mondo in wanted]
     if found.lower() in POSITIVE_VALIDITY or not lifting:
         return CurationMatch(found, matched=True)
-    bad = next(c for c in matched if c.classification == found)
-    best = max(lifting, key=lambda c: clingen.validity_rank(c.classification))
+    # Between equals the MONDO ID decides, never a file's order.
+    bad = min((c for c in matched if c.classification == found), key=lambda c: c.mondo)
+    best = min(
+        lifting, key=lambda c: (-clingen.validity_rank(c.classification), c.mondo)
+    )
     note = (
         f"ClinGen rates the gene {found} for {bad.name}; graded by another disease the"
         f" record names, {best.name} ({best.classification}, GenCC)"
@@ -130,21 +150,24 @@ class Dominance:
 
 
 def dominance(
-    diseases: Sequence[frozenset[str]], names: str, curations: Sequence[Curation]
+    diseases: Sequence[frozenset[str]],
+    names: str,
+    known: Sequence[Curation],
+    rated: Sequence[Curation] = (),
 ) -> Dominance:
     """The dominance of a record's `diseases` (`parse_clndisdb`), whose `names` CLNDN gives
-    in the same order, by the positive `curations` of its gene. A disease without a MONDO ID
-    says nothing; one with an ID but no curated mode keeps `only` False."""
+    in the same order, by the well-supported curations of its gene (`_supported`). A disease
+    without a MONDO ID says nothing; one with an ID but no curated mode keeps `only` False,
+    and so does one called recessive (PNPT1's hearing loss 70, dominant by a submitter)."""
+    supported = _supported(rated, known)
     modes: list[frozenset[str]] = []
     dominant: list[str] = []
     for ids, name in zip(diseases, names.split("|"), strict=False):
         if not ids:
             continue
-        curated = [
-            c.modes
-            for c in curations
-            if c.mondo in ids and c.classification.lower() in POSITIVE_VALIDITY
-        ]
+        curated = [c.modes for c in supported if c.mondo in ids]
+        if "recessive" in name.lower():
+            curated = []
         modes.append(frozenset[str]().union(*curated))
         if modes[-1] & {"AD", "SD"}:
             dominant.append(name.replace("_", " "))

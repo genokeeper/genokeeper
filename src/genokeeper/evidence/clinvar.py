@@ -372,7 +372,8 @@ def _claim_placement(
     risks whatever the gene's inheritance, and never carrier status.
 
     A claim whose every disease is dominant is placed as a dominant gene's, though its gene
-    is listed recessive: HBB's erythrocytosis, HNRNPU's epilepsy. Not in an ACMG SF gene,
+    is listed recessive: HBB's erythrocytosis, HNRNPU's epilepsy (a truncating variant only
+    where ClinGen says that one lost copy is enough: `sources.panel.grade_claim`). Not in an ACMG SF gene,
     whose list reports two variants there. A record that names dominant and recessive
     diseases stays carrier status, with DOMINANT_NOTE: GJB2's 35delG and R75W name both.
     A woman's one X-linked copy is carrier status with X_LINKED_NOTE, but a risk in the genes
@@ -416,16 +417,14 @@ def _claim_placement(
         return Kind.FINDING, Topic.RISKS, []
     if carrier and mode == "XL":
         return Kind.FINDING, Topic.CARRIER, [X_LINKED_NOTE]
-    if carrier:
-        named = " / ".join(dominance.names)
-        return (
-            Kind.FINDING,
-            Topic.CARRIER,
-            [DOMINANT_NOTE.format(named)] if named else [],
-        )
     if mode == "AR":
-        # A single het in a recessive gene outside the carrier lists.
-        return Kind.NON_FINDING, None, []
+        names = sorted(dominance.names)
+        more = f" and {len(names) - 2} more" if len(names) > 2 else ""
+        named = [DOMINANT_NOTE.format(" / ".join(names[:2]) + more)] if names else []
+        # Outside the carrier lists a single het in a recessive gene is no finding.
+        if carrier:
+            return Kind.FINDING, Topic.CARRIER, named
+        return Kind.NON_FINDING, None, named
     # An XL het in a female, outside the carrier lists or in a gene ACMG SF reports.
     return Kind.FINDING, Topic.RISKS, [X_LINKED_NOTE]
 
