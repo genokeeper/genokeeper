@@ -917,6 +917,18 @@ with these differences:
   median depth of the twelve true copies is at least 0.85 of the autosomes', a base with no
   record counting as depth 0. Otherwise the twelve regions read as unknown. Of public files,
   4.4.7 gives 0.0007% and 1.10; 3.7.6, called without the mask, 35% and 0.
+- **An insertion or deletion in a difficult region** (a tandem repeat, a homopolymer, a
+  segmental duplication or a stretch of low mappability) is `medium` only from GQ 40 and `low`
+  below it, with a warning that says so. Every other call is `medium` from GQ 20. This rests on one
+  public genome, HG002 called by DRAGEN 4.4.7, against GIAB's v5.0q truth. From GQ 20, 1.83% of
+  those calls were wrong (10,897 of 595,424), over the 1% `medium` allows; from GQ 40, 0.21%
+  (591 of 282,974). The bound was chosen on the same genome and tried on no other person or
+  version: it is unmeasured for older ones such as 3.7.6, whose GQ is on another scale, and
+  so are the rates below. The polygenic scores and the blood-group caller take a call held at
+  `low` as missing. From GQ 20, the other kinds of variant were wrong in 0.67% (single letters in
+  difficult regions), 0.53% (insertions and deletions elsewhere) and 0.02% (single letters
+  elsewhere) of calls, and reference blocks in under 0.003% of bases. Near GQ 20 each kind is
+  worse than its average.
 - **Files made without DRAGEN's machine-learning step** (no `##ML=` line, as in 3.7.6) are
   read and graded the same. The run, the dashboard and `query` say that the file's confidence
   numbers are on an older scale that genokeeper has not checked.

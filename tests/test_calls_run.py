@@ -131,11 +131,28 @@ def _run_calls(g: Genome, gvcf: Path, **kw: Any) -> str:
     )
 
 
+def _bounds_asked(monkeypatch: pytest.MonkeyPatch) -> set[int]:
+    """The bounds on a difficult indel's GQ a run grades with, filled as it runs."""
+    asked: set[int] = set()
+    grade = pipeline.grade_foreign
+
+    def spy(*args: Any, **kw: Any) -> Any:
+        asked.add(kw["hard_indel_gq"])
+        return grade(*args, **kw)
+
+    monkeypatch.setattr(pipeline, "grade_foreign", spy)
+    return asked
+
+
 def test_every_call_is_graded_without_a_rate_and_never_high(
     genome: Genome,  # noqa: F811
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    asked = _bounds_asked(monkeypatch)
     run_id = _run_calls(genome, _gvcf(genome, tmp_path / "in"))
+
+    assert asked == {0}
 
     with connect(genome.store) as con:
         stored = con.execute(
@@ -938,10 +955,13 @@ def _as_dragen(record: str) -> str:
 def test_a_dragen_files_calls_are_graded_as_any_other_callers(
     genome: Genome,  # noqa: F811
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    asked = _bounds_asked(monkeypatch)
     gvcf = _gvcf(genome, tmp_path / "in", _as_dragen, header=dragen.HEADER)
     run_id = _run_calls(genome, gvcf)
 
+    assert asked == {calls.DRAGEN_HARD_INDEL_GQ}
     with connect(genome.store) as con:
         stored = con.execute(
             "SELECT dosage, level, p_wrong, warnings FROM call WHERE run_id = ?",

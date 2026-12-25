@@ -5077,6 +5077,9 @@ def run_genome(
                 indel=len(ref) != len(alt),
                 haploid=haploid(chrom, pos),
                 caller=calls_from,
+                hard_indel_gq=(
+                    calls.DRAGEN_HARD_INDEL_GQ if foreign.caller == calls.DRAGEN else 0
+                ),
             )
         else:
             assert calibration is not None  # refused above, after the QC step

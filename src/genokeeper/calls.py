@@ -73,6 +73,11 @@ DRAGEN_NEEDS_SEX = (
     "a DRAGEN gVCF needs --sex male or --sex female: the check that reads the sex from"
     " the calls was measured on DeepVariant files only"
 )
+# The least GQ at which an indel in a difficult region reads medium in a DRAGEN file. From
+# GQ 20, the bound of every other call, 1.83% of them were wrong (10,897 of 595,424), above
+# the 1% medium allows; from 40, 0.21% (591 of 282,974). Measured on one public genome,
+# HG002 by DRAGEN 4.4.7 against GIAB v5.0q, and the bound was chosen on the same genome.
+DRAGEN_HARD_INDEL_GQ = 40
 # The genes of those regions the run names, for a person deciding whether the limit
 # touches them: CBS, which holds most of the statements there, KCNE1, which is on the ACMG
 # secondary-findings list, then the next two by statements (a run from reads of HG002 on
