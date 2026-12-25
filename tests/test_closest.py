@@ -679,6 +679,22 @@ def test_the_rule_reads_the_nearest_group_and_no_distance() -> None:
     assert closest_claim(_result(), old_table, old_step) == plain
 
 
+def test_the_rule_never_says_not_nearest_of_a_person_nearest_to_the_group() -> None:
+    """Whatever main's reference gives, a step result whose nearest group is the group never
+    prints the not-nearest sentence or the not-confirmed status."""
+    mains = [
+        _result(),
+        _with_group(),
+        _with_group(0.45),
+        _result(distances={"A": 2.0, "B": 2.5, "C": 3.0}),
+    ]
+    for main in mains:
+        fields, reasons, _ = closest_claim(main, _gated(), ON_IT)
+        assert fields is not None and SAID_2 not in reasons
+        check = fields.get("independent_check", {"status": "confirmed"})
+        assert check["status"] == "confirmed"  # type: ignore[index]
+
+
 def test_the_rule_not_confirmed_keeps_the_group_listed_with_its_sentence() -> None:
     mains_fields, mains_reasons, _ = closest_claim(_with_group(0.45), _gated())
     fields, reasons, _ = closest_claim(_with_group(0.45), _gated(), ELSEWHERE)
