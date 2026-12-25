@@ -34,8 +34,8 @@ old text and grades: run `genokeeper run` again to rebuild your results.
 - **A repeat finding did not say whose it was.** A woman with one expanded AR copy of two was
   graded as a man is; she is now filed under carrier status (women with one expanded copy are
   typically unaffected). Both FXN alleles expanded, the genotype of Friedreich ataxia, was filed
-  as carrier status; it is now under risks and says so. `genotype` answered that genotype, and
-  no SMN1 copy, would have answered `possible_carrier`; both answer `needs_confirmation`.
+  as carrier status; it is now under risks and says so. `genotype` answered that genotype
+  `possible_carrier`; it and no SMN1 copy now answer `needs_confirmation`.
 - **A repeat size was called "below the disease range" where another source puts it inside.**
   The thresholds are STRchive's; MedlinePlus says people with 29 to about 39 JPH3 repeats may
   develop symptoms and puts ATXN3's disease above 50 repeats. Such a size now says that sources
