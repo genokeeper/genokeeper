@@ -1046,3 +1046,70 @@ def test_cftr_call_is_named_apart_and_stays_under_the_gene(tmp_path: Path) -> No
     assert _statement(collected, CFTR_CALL)["gene"] == "CFTR"
     assert _gene_call(collected, CFTR_CALL)["gene"] == CFTR_CALL
     assert "CFTR" not in {g["gene"] for g in collected.extra["gene_call"]}
+
+
+# --- held against MedlinePlus Genetics (read 2026-12-25) ----------------------------------
+
+FXN, ATXN3, JPH3 = LOCI["FXN"], LOCI["ATXN3"], LOCI["JPH3"]
+
+
+def test_a_woman_with_one_expanded_ar_copy_is_not_graded_as_a_man(
+    tmp_path: Path,
+) -> None:
+    """https://medlineplus.gov/genetics/condition/spinal-and-bulbar-muscular-atrophy/ :
+    "Females with a mutation in one copy of the AR gene in each cell are typically
+    unaffected. A few females with mutations in both copies of the gene have had mild
+    features"."""
+    one = _call(AR, _allele(22), _allele(45, (44, 47)))
+    woman = _statement(
+        _collect(tmp_path, _source(one, male=False, x_dosage=TWO_X)), "AR"
+    )
+    assert (woman["kind"], woman["topic"]) == (str(Kind.FINDING), "carrier")
+    assert "women with one expanded copy are typically unaffected" in woman["reason"]
+    man = _statement(
+        _collect(tmp_path, _source(_call(AR, _allele(45, (44, 47))))), "AR"
+    )
+    assert (man["kind"], man["topic"]) == (str(Kind.FINDING), "risks")
+    assert "unaffected" not in man["reason"]
+    both = _call(AR, _allele(44, (43, 46)), _allele(45, (44, 47)))
+    two = _statement(
+        _collect(tmp_path, _source(both, male=False, x_dosage=TWO_X)), "AR"
+    )
+    assert two["topic"] == "risks" and "unaffected" not in two["reason"]
+
+
+def test_two_expanded_fxn_alleles_are_the_condition_not_carrier_status(
+    tmp_path: Path,
+) -> None:
+    """https://medlineplus.gov/genetics/condition/friedreich-ataxia/ : "inherited in an
+    autosomal recessive pattern, which means both copies of the gene in each cell have
+    mutations"; "About 25 percent of people with Friedreich ataxia have an atypical form
+    in which signs and symptoms begin after age 25"."""
+    both = _call(FXN, _allele(220, (200, 240)), _allele(250, (230, 270)))
+    affected = _statement(_collect(tmp_path, _source(both)), "FXN")
+    assert (affected["kind"], affected["topic"]) == (str(Kind.FINDING), "risks")
+    assert "both alleles are expanded" in affected["reason"]
+    assert "not carrier status" in affected["reason"]
+    one = _call(FXN, _allele(9), _allele(250, (230, 270)))
+    carrier = _statement(_collect(tmp_path, _source(one)), "FXN")
+    assert (carrier["kind"], carrier["topic"]) == (str(Kind.FINDING), "carrier")
+    assert "one allele is expanded: a carrier" in carrier["reason"]
+
+
+def test_a_size_two_sources_disagree_on_is_not_worded_as_below_the_disease_range(
+    tmp_path: Path,
+) -> None:
+    """https://medlineplus.gov/genetics/gene/jph3/ : "People with 29 to about 39 CAG/CTG
+    repeats may or may not develop the signs and symptoms of HDL2";
+    https://medlineplus.gov/genetics/gene/atxn3/ : "People with SCA3 have more than 50 CAG
+    repeats." The table's own minimums (STRchive's) are 40 and 60."""
+    assert (JPH3.pathogenic_min, ATXN3.pathogenic_min) == (40, 60)
+    jph3 = _one(tmp_path, _call(JPH3, _allele(14), _allele(33)))
+    assert jph3["kind"] == str(Kind.UNASSESSED)
+    assert "below the disease range" not in jph3["reason"]
+    assert "sources differ on whether such a size causes disease" in jph3["reason"]
+    atxn3 = _statement(
+        _collect(tmp_path, _source(_call(ATXN3, _allele(23), _allele(55)))), "ATXN3"
+    )
+    assert atxn3["kind"] == str(Kind.WATCH)
+    assert "MedlinePlus puts spinocerebellar ataxia type 3 above 50" in atxn3["reason"]

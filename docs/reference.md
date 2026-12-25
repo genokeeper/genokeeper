@@ -247,6 +247,23 @@ the store. PCR-free and PCR are HG002's two libraries.
 While FMR1 and AFF2 are withheld as genes, a two-X sample's statement carries the gene's reason
 rather than its branch's.
 
+The size thresholds are STRchive's, and other sources draw some lines elsewhere: MedlinePlus
+puts spinocerebellar ataxia type 3 (ATXN3) above 50 repeats where the table's minimum is 60,
+says people with 29 to about 39 JPH3 repeats "may or may not" develop symptoms, and gives 66
+or more for Friedreich ataxia (FXN) where the table has 56. So a size between the normal
+range and the table's minimum is never worded as below the disease range: it is a watch or
+unassessed, and its reason says that sources differ. A finding also says how many copies
+are expanded where that changes its meaning: on the X (AR), one expanded copy of a two-X
+sample's two is filed under carrier status, since women with one are typically unaffected;
+at a recessive locus (FXN), one expanded allele is carrier status and both are the
+condition's own genotype, filed under risks.
+
+SMN1: one copy from both callers is a carrier finding. No copy from both is a finding
+under risks, worded as possible zero copies to confirm by MLPA and never as a diagnosis: it
+is the genotype of spinal muscular atrophy, which can begin in adulthood, and the rate of a
+false zero is not measured, so its reliability is low. The callers disagreeing, or one
+giving nothing, is unassessed.
+
 `uv run genokeeper calibrate [--only NAME] [--report] [--threads N]` is the one calibration
 command: it rebuilds every stale table (one whose recorded versions differ from this
 pipeline's) in dependency order, each swapped in whole, and says "current" for the rest. A table no run can

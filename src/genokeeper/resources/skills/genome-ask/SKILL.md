@@ -1225,8 +1225,13 @@ sample only). Ask for them with `--gene SMN1`, `--gene <gene>` or `--topic ances
   or qPCR for SMN1, a repeat-primed PCR for a repeat): never "you carry" and never a
   diagnosis. None is actionable.
 - An expanded repeat is a finding; an intermediate, reduced-penetrance or uncertain size
-  is a watch item (its `reason` says what it is), not a finding; a normal one is a
-  non-finding. When the library looks PCR-amplified (a warning), a miss is possible.
+  is a watch item (its `reason` says what it is, and where sources differ on the size at
+  which disease begins), not a finding; a normal one is a non-finding. The finding's
+  `reason` and `topic` say how many copies are expanded where that changes the meaning: on
+  the X (AR), a woman's one expanded copy of two is under `carrier` (typically unaffected);
+  at a recessive locus (FXN), one expanded allele is `carrier` and both are under `risks`,
+  the condition's own genotype: `genotype` still answers `possible_carrier` there, so say
+  what the reason says and not that word. When the library looks PCR-amplified (a warning), a miss is possible.
 - To answer "how many SMN1 copies do I have" or "is my HTT normal", run `genotype --gene
   SMN1` (or `HTT`, …): the gene's stage-3 statement leads `sites`, whatever its kind. Read
   its `kind` and `answer` (`possible_carrier` for a finding, SMN1's one copy or an expanded
@@ -1454,7 +1459,9 @@ actionable and none of the new ones is a watch item (TCF4's intermediate and PAB
   fact. That covers an abnormal at an exclusion-only autosomal locus, an RFC1 carrier,
   potential carrier or biallelic call, and PABPN1 11/11 (recessive OPMD). FMR1, AFF2 and
   FGF14 are never a finding: an abnormal there is unassessed. A size above the normal range
-  but below the disease range is unassessed with that reason, not a finding.
+  and under the disease minimum used here is unassessed with that reason, not a finding
+  and not reassurance: sources differ on whether such a size causes disease (JPH3's 29 to
+  39, for one), so never say it is below the disease range.
 - **FMR1 and AFF2** (X-linked) follow the run's X dosage, not the sex flag alone: a normal
   needs one allele at one X copy, or two distinct spanned alleles at two X copies with no Y.
   Any other pairing (XXY, a ratio between copies) is unassessed, "needs a targeted PCR

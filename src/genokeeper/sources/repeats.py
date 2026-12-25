@@ -58,8 +58,20 @@ POSSIBLE_ABOVE = (
     " repeat-primed PCR"
 )
 BETWEEN = (
-    "not assessed: an allele estimated above the normal range but below the disease"
-    " range; needs repeat-primed PCR"
+    "not assessed: an allele estimated above the normal range and under the disease"
+    " minimum used here; sources differ on whether such a size causes disease; needs"
+    " repeat-primed PCR"
+)
+# A finding under the standard rule says how many copies are expanded where that changes
+# what it means: on the X of a two-X sample, and at a recessive locus (topic carrier).
+ONE_OF_TWO_X = (
+    "one of two X copies is expanded: women with one expanded copy are typically"
+    " unaffected carriers"
+)
+ONE_RECESSIVE = "one allele is expanded: a carrier of a recessive condition"
+BOTH_RECESSIVE = (
+    "both alleles are expanded: the genotype of the recessive condition itself, not"
+    " carrier status; it can begin in adulthood"
 )
 FEW_READS = (
     "not assessed: an allele estimated in the disease range on too few reads; needs"
@@ -247,7 +259,7 @@ class Graded:
     """One call's grade: the statement's kind and reason, the gene call's phenotype, the
     level before the calibration's cap (None: `_level` decides from the reads), whether it
     is a normal flagged `exclusion` and the test that would confirm it, and the validity
-    (None: the locus's)."""
+    and topic (None: the locus's)."""
 
     kind: Kind
     reason: str | None
@@ -256,6 +268,7 @@ class Graded:
     exclusion: bool = False
     confirm: str | None = None
     validity: Validity | None = None
+    topic: Topic | None = None
 
 
 def _unassessed(reason: str) -> Graded:
@@ -339,17 +352,30 @@ def _x_dosage(locus: RepeatLocus, *, male: bool, x: XDosage | None) -> Graded | 
     return _unassessed(X_DOSAGE.format(copies=copies))
 
 
-def _standard(locus: RepeatLocus, call: RepeatCall, min_allele_reads: int) -> Graded:
+def _standard(
+    locus: RepeatLocus, call: RepeatCall, min_allele_reads: int, male: bool = True
+) -> Graded:
     """Slice 3a's grade: a finding from an allele reaching the disease minimum with enough
     reads, a possible recessive finding from both alleles at `recessive_at` or above, a
     normal, or a watch."""
     alleles = call.alleles
-    if any(
+    expanded = sum(
         a.ci[0] >= locus.pathogenic_min and _support(a) >= min_allele_reads
         for a in alleles
-    ):
+    )
+    if expanded:
         reason = FINDING_REASONS.get(locus.gene, FINDING_REASON)
-        return Graded(Kind.FINDING, reason, "expanded (screening)")
+        copies, topic = None, None
+        if locus.chrom == "chrX":
+            if not male and len(alleles) == 2 and expanded == 1:
+                copies, topic = ONE_OF_TWO_X, Topic.CARRIER
+        elif locus.topic is Topic.CARRIER:
+            both = len(alleles) == 2 and expanded == 2
+            copies = BOTH_RECESSIVE if both else ONE_RECESSIVE
+            topic = Topic.RISKS if both else None
+        if copies is not None:
+            reason = f"{reason}; {copies}"
+        return Graded(Kind.FINDING, reason, "expanded (screening)", topic=topic)
     low = locus.recessive_at
     if (
         low is not None
@@ -392,7 +418,7 @@ def grade(
     if dosage is not None:
         return dosage
     if locus.rule is Rule.STANDARD:
-        return _standard(locus, call, min_allele_reads)
+        return _standard(locus, call, min_allele_reads, male)
     if min_spanning is None:
         return _unassessed(NOT_SET)
     normal = Graded(
@@ -658,7 +684,7 @@ class RepeatSource:
             graded=graded,
             claim=claim,
             validity=validity,
-            topic=locus.topic,
+            topic=graded.topic or locus.topic,
             source_level=locus.evidence,
             source_id=locus.locus_id,
         )
