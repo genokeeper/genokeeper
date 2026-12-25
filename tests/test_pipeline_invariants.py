@@ -3206,6 +3206,18 @@ def _steps(genome: Genome, run_id: str) -> dict[str, Any]:
         return _inputs_json(con, run_id)["steps"]
 
 
+def test_score_genotypes_kept_with_guessed_alleles_are_not_used(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step version 1 kept genotypes at alleles that a scoring file only guessed (BR-196)."""
+    with monkeypatch.context() as before:
+        before.setattr(pipeline, "PRS_GENOTYPES_STEP_VERSION", "1")
+        old = _steps(genome, _run_genome(genome))
+    new = _steps(genome, _run_genome(genome))
+    for step in ("prs_genotypes", "prs_genotypes_research"):
+        assert new[step]["path"] != old[step]["path"]
+
+
 def test_research_scores_leave_the_chosen_steps_keys_alone(
     genome: Genome, monkeypatch: pytest.MonkeyPatch
 ) -> None:

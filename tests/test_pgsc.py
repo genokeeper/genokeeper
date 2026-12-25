@@ -331,10 +331,11 @@ def test_an_inferred_allele_is_a_target_only_where_nothing_names_one(
     """A harmonised file that lists several possible other alleles names none of them. Beside
     an allele a score or the panel names at the position, the rest of such a list is no
     target (BR-196); where nothing names one, the whole list stays. One inferred allele is
-    a named one."""
-    sequence = "A" * 60
+    a named one, a name on the reverse strand is one too, and a named deletion says nothing
+    of the SNV at its first base."""
+    sequence = "A" * 100
     fasta = tmp_path / "ref.fa"
-    fasta.write_text(f">chr1\n{sequence}\n")
+    fasta.write_text(f">chr1\n{sequence}\n>chr2\n{sequence}\n")
     pysam.faidx(str(fasta))
 
     def scoring(name: str, column: str, rows: Sequence[tuple[int, str, str]]) -> Path:
@@ -349,20 +350,36 @@ def test_an_inferred_allele_is_a_target_only_where_nothing_names_one(
         (20, "A", "C/G/T"),
         (30, "A", "C/G"),
         (40, "A", "C/G"),
+        (50, "A", "C/G"),
+        (60, "A", "C/G"),
+        (70, "T", "C/G"),  # on the reverse strand: A against G/C
     ]
-    inferred = scoring("PGS000001", "hm_inferOtherAllele", [*guessed, (50, "A", "C/T")])
-    named = scoring("PGS000002", "other_allele", [(20, "G", "A"), (40, "T", "A")])
-    single = scoring("PGS000003", "hm_inferOtherAllele", [(50, "T", "A")])
+    inferred = scoring("PGS000001", "hm_inferOtherAllele", guessed)
+    names = [(20, "G", "A"), (40, "T", "A"), (60, "AA", "A"), (70, "G", "T")]
+    named = scoring("PGS000002", "other_allele", names)
+    single = scoring("PGS000003", "hm_inferOtherAllele", [(50, "A", "T")])
     pvar = tmp_path / "ancestry.pvar.zst"
-    pvar.write_bytes(zstd.compress(b"#CHROM\tPOS\tID\tREF\tALT\n1\t10\tv1\tA\tC\n"))
+    pvar.write_bytes(
+        zstd.compress(b"#CHROM\tPOS\tID\tREF\tALT\n1\t10\tv1\tA\tC\n2\t10\tv2\tA\tG\n")
+    )
     positions = pgsc.target_positions([inferred, named, single], pvar, fasta=fasta)
-    assert [(pos, alt) for _, pos, _, alt in positions] == [
-        (10, "C"),  # the panel names it
-        (20, "G"),  # a score names it
-        (30, "C"),  # nothing does: the list stays
-        (30, "G"),
-        (40, "T"),  # a score names one outside the list
-        (50, "T"),  # a list of one is a name
+    assert positions == [
+        ("chr1", 10, "A", "C"),  # the panel names it
+        ("chr1", 20, "A", "G"),  # a score names it
+        ("chr1", 30, "A", "C"),  # nothing does: the list stays
+        ("chr1", 30, "A", "G"),
+        ("chr1", 40, "A", "T"),  # a score names one outside the list
+        ("chr1", 50, "A", "T"),  # a list of one is a name
+        ("chr1", 60, "A", "C"),  # the name is a deletion's: the list stays
+        ("chr1", 60, "A", "G"),
+        ("chr1", 60, "AA", "A"),
+        (
+            "chr1",
+            70,
+            "A",
+            "C",
+        ),  # a score names it, on the reverse strand as the list is
+        ("chr2", 10, "A", "G"),  # every chromosome's
     ]
     files = [single, named, inferred]  # their order decides nothing
     assert pgsc.target_positions(files, pvar, fasta=fasta) == positions
