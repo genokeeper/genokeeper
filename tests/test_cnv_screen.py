@@ -228,6 +228,8 @@ def test_merge_depth() -> None:
     assert merge_depth([delly], None, min_overlap=0.5) == [delly]
     far = _event(19_000, 30_000, PYTOR)
     assert merge_depth([delly], [far], min_overlap=0.5) == [delly, far]
+    other = _event(10_000, 20_000, PYTOR, chrom="chr2")
+    assert merge_depth([delly], [other], min_overlap=0.5) == [delly, other]
 
 
 def test_merge_depth_pairs_the_best_overlap_whatever_the_order() -> None:

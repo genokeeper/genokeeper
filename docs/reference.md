@@ -360,12 +360,12 @@ calibrated REVEL or AlphaMissense score (REVEL read from another transcript of t
 change where REVEL v1.3 does not name the transcript and its rows agree), or a splice change at SpliceAI 0.2, is a finding
 at validity limited, "predicted, not classified", with a note to discuss it with a
 geneticist (`config/grading.toml` [predicted]); outside the listed genes, or failing a
-gate, it is research. A canonical splice change at the last intron fails the NMD gate as a stop
-in the last exon does, with the same rescue. In TTN, of which ACMG's list reports truncating
+gate, it is research. The NMD gate reads new stops alone: a canonical splice change at the last
+intron, after which decay is not expected, still passes it (BR-197). In TTN, of which ACMG's list reports truncating
 variants alone, a loss of function that passes the gates is a finding although ClinGen does not
 rate the gene haploinsufficient, and a missense or a splice prediction is research; a loss in
 DSC2 or DSG2 is research, because ClinGen finds the evidence for one lost copy insufficient. A
-predicted allele above 1% (gnomAD's filtering frequency) is never a finding, in a recessive
+deleted exon in TTN, DSC2 or DSG2 is not read by these rules (BR-210). A predicted allele above 1% (gnomAD's filtering frequency) is never a finding, in a recessive
 gene either, unless the gene has its own limit. A predicted finding never outranks a ClinVar-classified one in the
 feed. Rare, probably damaging variants in the genes of Genomics England PanelApp's
 Intellectual disability panel (panel 285, version 11.93, 2,867 genes, one pinned file from

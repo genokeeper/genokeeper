@@ -5,12 +5,16 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
-- Predictions for variants ClinVar has not classified follow their sources more closely. A new truncating variant in TTN
-  is a finding and a new missense there is research, as ACMG's list reports only TTN's truncations; before, it was the
-  other way round. A loss of function in DSC2 or DSG2 is research, not dropped. A splice change at a gene's last intron
-  is research unless ClinVar holds truncations beyond it. A predicted variant with an allele
-  frequency above 1% in a population is no longer a carrier finding.
-- A copy-number event seen by both depth callers no longer depends on the order in which the first caller lists its events.
+- Predictions for variants ClinVar has not classified follow their sources more closely; every version since 0.1.0 did
+  this wrong. Run `genokeeper run` again, or `genokeeper refresh`, for your results to change; calibration need not be
+  repeated.
+  - A new truncating variant in TTN is a finding and a new missense there is research, as ACMG's list reports only TTN's
+    truncations; before, it was the other way round.
+  - A new loss of function in DSC2 or DSG2 is research with its reason, not left out.
+  - A predicted variant with an allele frequency above 1% in some population is no longer stated in a recessive gene, be
+    it a carrier finding, two copies or research; before, up to 5% was.
+- A copy-number event seen by both depth callers no longer depends on the order in which the first caller lists its
+  events. It did in every version that has the depth screen; it matters only where two events compete for one.
 - The closest-groups statement can name the Ashkenazi reference group on people held out of the
   reference (of the same array cohort as most of the people added to it). `genokeeper
   build-fine-panel` builds a second reference beside the first, with part of a public array

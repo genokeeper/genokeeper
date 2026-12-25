@@ -28,6 +28,7 @@ from genokeeper.evidence.clinvar import BS1_REASON, ValidityGrade
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.evidence.predicted import (
     BOTH_COPIES,
+    BOTH_COPIES_UNSETTLED,
     GATE_HOMOPOLYMER,
     GATE_MAPPABILITY,
     GATE_NMD,
@@ -46,6 +47,7 @@ from genokeeper.evidence.predicted import (
     ONE_RECESSIVE_COPY,
     PREDICTED_REASON,
     START_PROXIMAL,
+    STOP_CONSEQUENCES,
     TRACK,
     TRUNCATING_ONLY,
     Escape,
@@ -113,7 +115,8 @@ def _record(**kw: object) -> VepRecord:
 
 
 def _site(record: VepRecord, regions: object = REGIONS, **kw: object) -> Site:
-    found = escape(record, regions)  # type: ignore[arg-type]
+    stops = record.terms & STOP_CONSEQUENCES
+    found = escape(record, regions) if stops else None  # type: ignore[arg-type]
     fields: dict[str, object] = {
         "record": record,
         "dosage": "1",
@@ -158,15 +161,17 @@ def test_lof_in_tolerant_gene_not_finding() -> None:
         assert grade.topic is None
 
 
-PVS1 = "https://pmc.ncbi.nlm.nih.gov/articles/PMC6185798/"
-
-
 def test_ttn_reports_its_truncations_alone() -> None:
     """ACMG SF v3.3 (https://pmc.ncbi.nlm.nih.gov/articles/PMC12318660/), Table 1: "Only
     truncating variants in the Titin gene (TTN tv) should be reported as a secondary
     finding". ClinGen's dosage score there is 2, so the haploinsufficiency gate alone
     dropped them. A missense or a splice prediction goes under research."""
-    for consequence in ("stop_gained", "splice_donor_variant"):
+    for consequence in (
+        "stop_gained",
+        "frameshift_variant",
+        "splice_donor_variant",
+        "splice_acceptor_variant",
+    ):
         lost = _record(gene="TTN", consequence=consequence, splicevault_in_frame=False)
         grade = _grade(_site(lost))
         assert (grade.kind, grade.topic) == (Kind.FINDING, Topic.RISKS), consequence
@@ -186,32 +191,33 @@ def test_a_loss_in_dsc2_or_dsg2_is_research() -> None:
         grade = _grade(_site(_record(gene=gene)))
         assert (grade.kind, grade.topic) == (Kind.FINDING, Topic.RESEARCH), gene
         assert grade.reason is not None and ONE_COPY_UNSETTLED in grade.reason
+        both = _grade(_site(_record(gene=gene, pext=0.3), dosage="2"))
+        assert both.topic == Topic.RESEARCH and both.reason is not None
+        assert BOTH_COPIES_UNSETTLED in both.reason and GATE_PEXT in both.reason
+        assert ONE_COPY_UNSETTLED not in both.reason
 
 
-@pytest.mark.parametrize(
-    ("vid", "gate"),
-    [
-        ("GRCh38:chr17:16001:G:A", GATE_NMD),  # the last intron's donor
-        ("GRCh38:chr17:16002:T:A", GATE_NMD),
-        ("GRCh38:chr17:19999:A:G", GATE_NMD),  # and its acceptor
-        ("GRCh38:chr17:20000:G:A", GATE_NMD),
-        ("GRCh38:chr17:16000:GGT:G", GATE_NMD),
-        ("GRCh38:chr17:12001:G:A", None),  # an earlier intron
-    ],
-)
-def test_a_splice_change_at_the_last_intron_escapes_decay(
-    vid: str, gate: str | None
-) -> None:
-    """ClinGen's PVS1 paper (`PVS1`), on canonical splice variants: "Similar approaches to
-    assessing NMD [...] should then be applied"; and "NMD is not predicted to occur if the
-    premature termination codon occurs in the 3' most exon". Rescued as a stop is."""
-    record = _record(
-        vid=vid, consequence="splice_donor_variant", splicevault_in_frame=False
-    )
-    grade = _grade(_site(record))
-    assert grade.topic == (Topic.RISKS if gate is None else Topic.RESEARCH)
-    assert gate is None or gate in (grade.reason or "")
-    assert _grade(_site(record, truncations_3prime=2)).topic == Topic.RISKS
+def test_a_stop_with_a_splice_term_keeps_the_stops_decay_test() -> None:
+    """VEP may give an indel at an exon's edge both terms: a new stop that escapes decay
+    fails the gate then too."""
+    both = "frameshift_variant&splice_donor_variant"
+    for hgvsp, rule in (
+        ("ENSP01.1:p.Gln20HisfsTer5", START_PROXIMAL),
+        ("ENSP01.1:p.Gln300HisfsTer120", TRACK),
+    ):
+        lost = _record(consequence=both, hgvsp=hgvsp, splicevault_in_frame=False)
+        grade = _grade(_site(lost))
+        assert grade.topic == Topic.RESEARCH
+        assert f"{GATE_NMD} ({rule})" in (grade.reason or "")
+
+
+def test_both_kinds_of_splice_site_need_splicevaults_prediction() -> None:
+    """A lost donor or acceptor whose predicted event keeps the frame is no finding."""
+    for consequence in ("splice_donor_variant", "splice_acceptor_variant"):
+        lost = _record(consequence=consequence, splicevault_in_frame=True)
+        grade = _grade(_site(lost))
+        assert grade.topic == Topic.RESEARCH, consequence
+        assert GATE_SPLICEVAULT in (grade.reason or "")
 
 
 def test_homozygous_lof_in_recessive_gene_is_research() -> None:
@@ -556,7 +562,7 @@ def test_common_variant_excluded() -> None:
     recessive" (https://clinicalgenome.org/site/assets/files/5182/pm2_-_svi_recommendation_-_approved_sept2020.pdf)."""
     assert _grade(_site(_record(), faf=0.00005)).kind is Kind.FINDING
     assert _grade(_site(_record(), faf=0.0002)).kind is Kind.NON_FINDING
-    assert _grade(_site(_record(gene="CFTR"), faf=0.009)).kind is Kind.FINDING
+    assert _grade(_site(_record(gene="CFTR"), faf=0.01)).kind is Kind.FINDING
     assert _grade(_site(_record(gene="CFTR"), faf=0.04)).reason == BS1_REASON
     assert _grade(_site(_record(gene="CFTR"), faf=0.06)).kind is Kind.NON_FINDING
 
