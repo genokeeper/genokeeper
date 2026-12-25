@@ -37,7 +37,7 @@ when a newer release is out. It never runs the refresh for you.
 - **No genome?** [Open the HG002 dashboard](https://genokeeper.github.io/genokeeper/dashboard.html):
   the results of a public reference genome, in your browser, with nothing to install.
 
-**Status:** alpha (0.3.x), one maintainer, tested only on Apple-silicon Macs; until 1.0 a minor
+**Status:** alpha (0.4.x), one maintainer, tested only on Apple-silicon Macs; until 1.0 a minor
 version may change commands and outputs ([CHANGELOG](CHANGELOG.md)). **Use:** the code is
 AGPL-3.0-or-later, but five components the bootstrap fetches are non-commercial only, so the
 pipeline as a whole is for non-commercial use ([Licence](#licence)).

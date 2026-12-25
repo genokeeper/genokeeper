@@ -3,7 +3,7 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
-## [0.3.2] — unreleased
+## [0.4.0] — 2026-12-26
 
 Some statements of earlier versions were wrong, and some established findings were hidden.
 This concerns disease variants from ClinVar, drug annotations, polygenic scores, repeat
