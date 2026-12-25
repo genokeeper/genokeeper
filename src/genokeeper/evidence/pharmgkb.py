@@ -358,12 +358,11 @@ def validity(level: str) -> Validity:
 
 
 def by_vid(located: Iterable[tuple[Annotation, Allele]]) -> dict[str, tuple[str, str]]:
-    """Each allele's strongest `located` annotation (1B, then 2A, then 2B), keyed by its vid,
+    """Each allele's strongest `located` annotation (1B, 2A, 2B, then 3), keyed by its vid,
     as its id and level: what a ClinVar drug_response claim at that allele is graded on (A3s)."""
     best: dict[str, tuple[str, str]] = {}
     for a, allele in sorted(located, key=lambda p: (p[0].level, p[0].annotation_id)):
-        if a.level in LEVELS:
-            best.setdefault(make_vid(*allele), (a.annotation_id, a.level))
+        best.setdefault(make_vid(*allele), (a.annotation_id, a.level))
     return best
 
 

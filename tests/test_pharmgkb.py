@@ -21,7 +21,7 @@ from fixtures.grch38_mini import write_reference
 from fixtures.pharmgkb_mini import Ann, Layout, write_annotations
 
 from genokeeper.config import load_grading
-from genokeeper.evidence.clinvar import NO_CLINPGX_REASON
+from genokeeper.evidence.clinvar import ANSWERED_BY_CLINPGX, NO_CLINPGX_REASON
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.evidence.pharmgkb import (
     DOWNLOADS,
@@ -748,7 +748,8 @@ def test_one_row_per_variant_on_clinpgx(tmp_path: Path) -> None:
     """Owner's ruling A3s: a ClinVar drug_response claim at an rsID with a kept ClinPGx
     annotation is graded on it (limited, naming it), so the variant has one row at its
     ClinPGx level; the strongest kept level answers for an allele, and it does not grade a
-    claim at another allele of the same rsID."""
+    claim at another allele of the same rsID. ClinVar's record names no genotype, so it is
+    no finding of its own there: the annotation says which genotype is the worse one."""
     mthfr = Ann("1000000002", "rs900002", "MTHFR", "2A", ("CC", "CT", "TT"))
     weaker = Ann("1000000003", "rs900002", "MTHFR", "2B", ("CC", "CT", "TT"))
     read = read_clinical_annotations(_download(tmp_path, [weaker, mthfr]))
@@ -781,7 +782,18 @@ def test_one_row_per_variant_on_clinpgx(tmp_path: Path) -> None:
     assert [r.statement["validity"] for r in rows] == ["moderate"]
     assert (grade.level, grade.reason) == (
         Validity.LIMITED,
-        "graded on ClinPGx's annotation 1000000002 (level 2A)",
+        f"graded on ClinPGx's annotation 1000000002 (level 2A); {ANSWERED_BY_CLINPGX}",
+    )
+    assert grade.kind == "non_finding"
+    unknown = grade_claim(claim, _called("unknown"), ctx, None)
+    assert (unknown.kind, ANSWERED_BY_CLINPGX in str(unknown.reason)) == (
+        "unassessed",
+        False,
     )
     other = replace(claim, alt="T", vid="GRCh38:chr1:11796321:G:T")
-    assert grade_claim(other, _called("1"), ctx, None).reason == NO_CLINPGX_REASON
+    alone = grade_claim(other, _called("1"), ctx, None)
+    assert (alone.kind, alone.reason) == ("finding", NO_CLINPGX_REASON)
+    # Level 3 answers too, after the others: its statement is under research.
+    level_3 = replace(kept, annotation_id="1000000004", level="3")
+    assert by_vid([(level_3, allele)]) == {claim.vid: ("1000000004", "3")}
+    assert by_vid([(level_3, allele), (kept, allele)]) == ctx.clinpgx

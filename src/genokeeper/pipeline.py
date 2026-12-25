@@ -6093,7 +6093,7 @@ def run_genome(
                 haploid=haploid,
                 source_version=release,
                 cpic_levels=pgx.cpic_levels,
-                clinpgx=by_vid(located),
+                clinpgx=by_vid([*located, *research_located]),
                 gene_calls=frozenset(
                     r.gene
                     for r in results

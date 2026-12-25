@@ -5157,7 +5157,14 @@ def test_uncalibrated_slice3f_unassessed(genome: Genome) -> None:
     write_annotations(
         genome.lab.paths.lab / "pharmgkb" / "20250706" / PHARMGKB_DOWNLOADS[0],
         [
-            Ann("801", "rs8001", "TNF", "3", labels(BRCA1_HET[1]), drugs="etanercept"),
+            Ann(
+                "801",
+                "rs8001",
+                "TNF",
+                "3",
+                labels(BRCA1_HET[1]),
+                worse=labels(BRCA1_HET[1])[1:],
+            ),
             Ann("802", "rs8010", "CYP2C19", "1B", labels(DRUG[1])),
         ],
     )

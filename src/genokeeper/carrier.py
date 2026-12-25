@@ -53,7 +53,7 @@ from typing import TYPE_CHECKING, Any
 import duckdb
 
 from genokeeper.deletions.screen import DELETION_SCREEN_LIMITS
-from genokeeper.evidence.clinvar import CFTR_5T, parse_clnsig
+from genokeeper.evidence.clinvar import ANSWERED_BY_CLINPGX, CFTR_5T, parse_clnsig
 from genokeeper.evidence.predicted import NOT_HAPLOINSUFFICIENT
 from genokeeper.genotype.sites import risk_copies
 from genokeeper.insertions import INSERTIONS_TOOL
@@ -313,6 +313,8 @@ def not_a_finding_because(site: dict[str, Any]) -> str | None:
         return "a variant of uncertain significance in a listed gene: watched, not a finding"
     if direction := (site["claim"] or {}).get("direction"):
         return f"ClinPGx calls this genotype the {direction}"
+    if ANSWERED_BY_CLINPGX in (site["validity"]["reason"] or ""):
+        return "ClinVar's record names no genotype: ClinPGx's annotation there does"
     cls = _class(site)
     if _dosage(site) == "0":
         return "the allele is not carried (dosage 0)"

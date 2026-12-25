@@ -608,8 +608,9 @@ other limited), and the reason says so. A ClinVar drug-response record in such a
 limited, graded on the gene's call. In any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
 the research layer); the ClinVar record of that variant stays a limited row whose reason names
-the annotation, so the variant is never stronger through ClinVar. A ClinVar drug-response record with no
-ClinPGx annotation at 1B-2B is limited, with the reason in words. A refresh grades the same
+the annotation, so the variant is never stronger through ClinVar, and is no finding of its own:
+ClinVar's record does not say which genotype is the worse one, the annotation does. A ClinVar
+drug-response record with no ClinPGx annotation is limited, with the reason in words. A refresh grades the same
 calls by this rule, so a drug result can change grade at it.
 
 <a id="clinpgx-direction"></a>**Which genotype a ClinPGx annotation is about.** ClinPGx writes one text for each genotype, and

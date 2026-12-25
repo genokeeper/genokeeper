@@ -156,8 +156,10 @@ GENOTYPE_REASON = "genotype unknown"
 HEMIZYGOUS_REASON = "hemizygous (haploid locus)"
 NO_CLINPGX_REASON = (
     "ClinVar's stars on a drug-response record are the submitter's review status; no"
-    " ClinPGx annotation at levels 1B–2B is located at this variant"
+    " ClinPGx annotation at levels 1B–3 is located at this variant"
 )
+# ClinVar's record says that the variant bears on a drug, not which genotype is the worse.
+ANSWERED_BY_CLINPGX = "that annotation says what each genotype means"
 
 
 @dataclass(frozen=True)
@@ -497,7 +499,8 @@ def grade_clinvar(
     `validity_matched` whether a curation of the claim's own disease gave it;
     `validity_source` who gave it, named in the reasons when given (GenCC's, slice 3f).
     A drug_response claim's reason is `drug_response_reason` of its `vid`, `clinpgx` and
-    `gene_calls`.
+    `gene_calls`; one that would be a finding where `clinpgx` holds an annotation is a
+    non-finding (`ANSWERED_BY_CLINPGX`), as the annotation's own statement answers.
     """
     if dosage not in _DOSAGES:
         raise ValueError(f"dosage {dosage!r}: expected one of {sorted(_DOSAGES)}")
@@ -551,6 +554,8 @@ def grade_clinvar(
         male=male,
         haploid=haploid,
     )
+    if cls == "drug_response" and kind is Kind.FINDING and vid in (clinpgx or {}):
+        kind, topic, kind_reasons = Kind.NON_FINDING, None, [ANSWERED_BY_CLINPGX]
     reasons = level_reasons + kind_reasons
     return ValidityGrade(
         kind=kind,

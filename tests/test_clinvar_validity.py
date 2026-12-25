@@ -5,6 +5,7 @@ import pytest
 from genokeeper.config import load_grading
 from genokeeper.evidence.clingen import Curation, gene_level
 from genokeeper.evidence.clinvar import (
+    ANSWERED_BY_CLINPGX,
     ASSERTION_TERMS,
     BA1_REASON,
     BASE_CLASSES,
@@ -1198,7 +1199,7 @@ DRUG_RULES = [
         "MTHFR",
         "GRCh38:chr1:2:G:A",
         {"GRCh38:chr1:2:G:A": ("1000000002", "2A")},
-        "graded on ClinPGx's annotation 1000000002 (level 2A)",
+        f"graded on ClinPGx's annotation 1000000002 (level 2A); {ANSWERED_BY_CLINPGX}",
     ),
     ("VKORC1", "GRCh38:chr1:3:G:A", {}, "graded on the VKORC1 gene call"),
     ("CYP2C19", "GRCh38:chr1:5:G:A", {}, NO_CLINPGX_REASON),
@@ -1206,7 +1207,7 @@ DRUG_RULES = [
         "F5",
         "GRCh38:chr1:4:G:A",
         {"GRCh38:chr1:4:G:A": ("1000000004", "2B")},
-        "graded on ClinPGx's annotation 1000000004 (level 2B)",
+        f"graded on ClinPGx's annotation 1000000004 (level 2B); {ANSWERED_BY_CLINPGX}",
     ),
 ]
 
@@ -1222,7 +1223,11 @@ def test_drug_response_one_authority(
 ) -> None:
     """A carried drug_response claim is a finding under drugs, limited whatever its stars
     (the submitter's review status), its reason naming the authority that grades it; no
-    ClinGen gate (a Refuted gene, or none) and no frequency filter."""
+    ClinGen gate (a Refuted gene, or none) and no frequency filter. Where ClinPGx annotates
+    the allele it is a non-finding: ClinVar names no genotype, the annotation does."""
+    kind, topic = Kind.FINDING, Topic.DRUGS
+    if clinpgx:
+        kind, topic = Kind.NON_FINDING, None
     for gene_validity in (None, "Refuted", "Definitive"):
         grade = _grade(
             clnsig="drug_response",
@@ -1235,9 +1240,9 @@ def test_drug_response_one_authority(
             gene_calls={"VKORC1"},
         )
         assert (grade.kind, grade.level, grade.topic, grade.reason) == (
-            Kind.FINDING,
+            kind,
             Validity.LIMITED,
-            Topic.DRUGS,
+            topic,
             reason,
         )
         assert grade.source_level == f"drug_response ({stars(clnrevstat)}★)"
