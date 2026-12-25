@@ -779,8 +779,9 @@ no whole genome has been run from a VCF on Linux or Windows yet.
   (DNBSEQ-T7+, not the DNBSEQ-T7 this pipeline accepts), called without the mask. The import left
   out 77,337 records on masked bases. All 956 genotypes the run looks up in the twelve regions are
   unknown with the reason, and none outside them is by that rule. Of the 960 statements the run
-  from reads makes there, 616 are unassessed and 344 are watch items: ClinVar variants in CBS,
-  because a listed variant whose genotype is unknown can be one. Against the run from this
+  from reads makes there, 616 are unassessed and 344 are watch items: ClinVar variants of
+  uncertain significance in CBS, a gene on the carrier list, where such a variant is a watch item
+  unless the person is known not to carry it. Against the run from this
   pipeline's reads, 209 known genotypes differ and 944,824 are equal, as two sequencing runs of one
   person can; no statement changed between finding, watch item, non-finding and unassessed unless
   its genotype did or it needs the reads. Scores moved by at most 6.1 percentile points.
