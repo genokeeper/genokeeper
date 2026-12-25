@@ -110,7 +110,7 @@ def test_zero_copies_from_both_callers_is_a_finding_to_confirm(tmp_path: Path) -
     assert "calling error" not in reason and "healthy" not in reason
     assert statement["actionable"] is False
     assert json.loads(statement["claim"])["smn1"] == 0
-    assert (gene_call["level"], gene_call["agreed"]) == ("low", True)
+    assert (gene_call["level"], gene_call["agreed"]) == ("medium", True)
     assert gene_call["phenotype"] == "possible zero SMN1 copies (screening)"
     assert gene_call["diplotype"] == "SMN1 0, SMN2 4"
 

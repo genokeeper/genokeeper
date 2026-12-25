@@ -106,7 +106,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-188](bugs/BR-188.md) | low | tests | The test that no text claims a screen that did not run finds a claim by a list of words | 2026-12-25 |
 | [BR-189](bugs/BR-189.md) | medium | gwas | A person with no copy of a lower-odds allele reads a non-finding | 2026-12-25 |
 | [BR-190](bugs/BR-190.md) | low | tables | Three packaged values match their source's older release and have since moved | 2026-12-25 |
-| [BR-191](bugs/BR-191.md) | low | repeats | Repeat sizes where sources draw the line elsewhere, and a genotype answer that says carrier of the condition's own genotype | 2026-12-25 |
+| [BR-191](bugs/BR-191.md) | low | repeats | Repeat sizes at withheld loci where other sources draw the line elsewhere | 2026-12-25 |
 | [BR-192](bugs/BR-192.md) | low | scores | The sign of most polygenic scores' weights is taken from the trait name, not tested | 2026-12-25 |
 
 ## Partially fixed (8)

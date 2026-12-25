@@ -74,7 +74,7 @@ from genokeeper.sources.deletions import DELETIONS_TOOL
 from genokeeper.sources.panelapp import PANELAPP_TOOL
 from genokeeper.sources.paralogs import LPA_TOOL, PARALOGS_TOOL
 from genokeeper.sources.predicted import PREDICTED_TOOL
-from genokeeper.sources.repeats import CFTR_CALL, REPEATS_TOOL
+from genokeeper.sources.repeats import BOTH_RECESSIVE, CFTR_CALL, REPEATS_TOOL
 from genokeeper.sources.smn import SMN_TOOL
 from genokeeper.store.db import Kind, Level, Topic, Validity
 
@@ -191,7 +191,7 @@ _ANSWER_TEXT = {
     Answer.PROBABLY_NOT_A_CARRIER: "probably not a carrier of the allele",
     Answer.UNKNOWN: "unknown - the genotype could not be determined",
     Answer.NEEDS_CONFIRMATION: (
-        "a structural variant that needs confirmation; see its reason"
+        "a structural variant or a screening result that needs confirmation; see its reason"
     ),
     Answer.POSSIBLE_CARRIER: (
         "possibly a carrier: a screening result that needs confirmation; see its reason"
@@ -356,6 +356,13 @@ def _gene_level_answer(finding: dict[str, Any], kind: Kind) -> Answer:
     results: unknown, as CFTR's poly-T/TG is."""
     if possible_carrier(finding):
         return Answer.POSSIBLE_CARRIER
+    # A carrier gene's finding filed under risks is the condition's own genotype (no SMN1
+    # copy, both alleles of a recessive repeat expanded): never a word about carrying.
+    own = _source(finding) == SMN_TOOL or BOTH_RECESSIVE in (
+        finding["validity"]["reason"] or ""
+    )
+    if kind is Kind.FINDING and finding["topic"] == Topic.RISKS and own:
+        return Answer.NEEDS_CONFIRMATION
     if kind is Kind.FINDING and finding["topic"] in INFORMATION_TOPICS:
         return Answer.INFORMATION
     screening = (

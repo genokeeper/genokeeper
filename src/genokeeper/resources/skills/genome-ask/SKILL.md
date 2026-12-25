@@ -770,7 +770,8 @@ Each finding has these keys:
   (SMN1's one copy, an expanded repeat), `possible_carrier` (possibly a carrier: a screening
   result that needs confirmation; see its reason); for any other deletion, depth event or insertion,
   `needs_confirmation`; for a PanelApp panel statement (source `panelapp`) `needs_confirmation`
-  too, whatever its dosage; for a gene-level finding under traits, drugs or wellness (a 3d copy
+  too, whatever its dosage, and so for a carrier gene's stage-3 finding under `risks`, the
+  condition's own genotype (no SMN1 copy, both FXN alleles expanded); for a gene-level finding under traits, drugs or wellness (a 3d copy
   number, Lp(a)), `information`; none is ever `carrier`. It is about this allele only, never the
   gene.
 - `classification` — in `sites` only: the claim's classification, e.g. ClinVar's CLNSIG.
@@ -1230,8 +1231,7 @@ sample only). Ask for them with `--gene SMN1`, `--gene <gene>` or `--topic ances
   `reason` and `topic` say how many copies are expanded where that changes the meaning: on
   the X (AR), a woman's one expanded copy of two is under `carrier` (typically unaffected);
   at a recessive locus (FXN), one expanded allele is `carrier` and both are under `risks`,
-  the condition's own genotype: `genotype` still answers `possible_carrier` there, so say
-  what the reason says and not that word. When the library looks PCR-amplified (a warning), a miss is possible.
+  the condition's own genotype, which `genotype` answers `needs_confirmation`. When the library looks PCR-amplified (a warning), a miss is possible.
 - To answer "how many SMN1 copies do I have" or "is my HTT normal", run `genotype --gene
   SMN1` (or `HTT`, …): the gene's stage-3 statement leads `sites`, whatever its kind. Read
   its `kind` and `answer` (`possible_carrier` for a finding, SMN1's one copy or an expanded
@@ -1248,9 +1248,8 @@ sample only). Ask for them with `--gene SMN1`, `--gene <gene>` or `--topic ances
   a calling error: it is the genotype of spinal muscular atrophy itself, which can begin in
   adulthood and is treatable. Say what its `reason` says, in full: possible zero copies, to
   be confirmed by MLPA, a false zero is possible and its rate is not measured, not a
-  diagnosis. `genotype` answers it `possible_carrier` like every stage-3 finding: do not
-  repeat that word, the user would possibly have the condition, not carry it. Its gene
-  call's reliability is `low`.
+  diagnosis. `genotype` answers it `needs_confirmation`, never a word about carrying: the
+  user would possibly have the condition, not carry it.
 - A locus the calibration withholds, a disagreement between the two SMN callers or a Y
   haplogroup Yleaf did not state is unassessed with its `reason`: never read it as normal.
   What the calibration withheld keeps its value (see Withheld values).

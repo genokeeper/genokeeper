@@ -260,9 +260,10 @@ condition's own genotype, filed under risks.
 
 SMN1: one copy from both callers is a carrier finding. No copy from both is a finding
 under risks, worded as possible zero copies to confirm by MLPA and never as a diagnosis: it
-is the genotype of spinal muscular atrophy, which can begin in adulthood, and the rate of a
-false zero is not measured, so its reliability is low. The callers disagreeing, or one
-giving nothing, is unassessed.
+is the genotype of spinal muscular atrophy, which can begin in adulthood. The default view
+shows it, and its reason says that a false zero is possible and its rate is not measured.
+`genotype` answers it, and both FXN alleles expanded, `needs_confirmation`, never a word
+about carrying. The callers disagreeing, or one giving nothing, is unassessed.
 
 `uv run genokeeper calibrate [--only NAME] [--report] [--threads N]` is the one calibration
 command: it rebuilds every stale table (one whose recorded versions differ from this

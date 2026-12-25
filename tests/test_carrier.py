@@ -25,17 +25,20 @@ from genokeeper.carrier import (
     possible_carrier,
 )
 from genokeeper.cli import main
+from genokeeper.config import load_grading
 from genokeeper.deletions.screen import DELETION_SCREEN_LIMITS
 from genokeeper.evidence.predicted import NOT_HAPLOINSUFFICIENT
 from genokeeper.insertions import INSERTIONS_TOOL
 from genokeeper.paralogs import LOCI, GauchianCall, PsCall
-from genokeeper.query import show
 from genokeeper.sources import write_collected
 from genokeeper.sources.cnv import CNV_TOOL, WHOLE_GAIN
 from genokeeper.sources.deletions import CONFIRM_BY
 from genokeeper.sources.paralogs import LpaSource, ParalogSource
-from genokeeper.sources.repeats import REPEATS_TOOL
-from genokeeper.sources.smn import SMN_TOOL
+from genokeeper.query import Filters, query, show
+from genokeeper.repeats.loci import Allele, RepeatCall
+from genokeeper.smn import ParascopyCall, SmnCaller
+from genokeeper.sources.repeats import REPEATS_TOOL, RepeatSource
+from genokeeper.sources.smn import SMN_TOOL, SmnSource
 from genokeeper.store.db import SCHEMA_VERSION, connect, start_run, transaction
 from genokeeper.store.writer import StoreWriter
 
@@ -485,7 +488,7 @@ def test_cnv_and_insertion_answers(con: duckdb.DuckDBPyConnection) -> None:
     gene = result["gene"]
     assert (gene["copy_number"], gene["insertions"], gene["deletions"]) == (2, 1, None)
     assert (gene["carried"], gene["possible_carriers"]) == (0, None)
-    assert "a structural variant that needs confirmation; see its reason" in (
+    assert "a structural variant or a screening result that needs confirmation; see its reason" in (
         _site_block(loss)
     )
     gated = f"possible; {NOT_HAPLOINSUFFICIENT}; predicted, not classified"
@@ -761,3 +764,53 @@ def test_gene_summary_says_not_reliably_assessed(
     db = str(tmp_path / "genomelab.duckdb")
     assert main(["genotype", "--gene", "PMS2", "--db", db]) == 0
     assert "not reliably assessed: 82% callable; PMS2:" in capsys.readouterr().out
+
+
+def test_a_conditions_own_genotype_is_shown_by_default_and_is_no_carrier_answer(
+    tmp_path: Path,
+) -> None:
+    """No SMN1 copy from both callers, and both FXN alleles expanded, are the genotype of
+    the condition itself (https://medlineplus.gov/genetics/condition/spinal-muscular-atrophy/
+    and https://medlineplus.gov/genetics/condition/friedreich-ataxia/ : each recessive, both
+    copies). The default filters, which are the dashboard's opening view, show each, and
+    `genotype` never answers it with a word about carrying."""
+    smn = SmnSource(
+        SmnCaller(0, 4, 0, "high"), ParascopyCall(0, 4, 40.0, True), None, None, 20.0
+    )
+    loci = load_grading().repeats.loci
+    fxn = RepeatCall(
+        loci["FXN"].variant_id,
+        (Allele(220, (200, 240), 0, 20, 20), Allele(250, (230, 270), 0, 20, 20)),
+        30.0,
+        False,
+        150,
+        0,
+    )
+    repeats = RepeatSource(
+        calls={fxn.variant_id: fxn},
+        not_run=None,
+        loci={"FXN": loci["FXN"]},
+        withheld={},
+        caps={},
+        images={},
+        pcr_like=False,
+        insert=400.0,
+        male=True,
+        min_allele_reads=5,
+    )
+    con = connect(tmp_path / "genomelab.duckdb")
+    run_id = start_run(con, {}, {})
+    ctx = replace(run_context(tmp_path), run_id=run_id)
+    with transaction(con):
+        collected = [smn.collect(ctx), repeats.collect(ctx)]
+        write_collected(StoreWriter(con, tmp_path / "work"), con, run_id, collected)
+    shown = {f["id"]: f for f in query(con, None, Filters()).findings}
+    assert {"smn:SMN1", "expansionhunter:FXN"} <= set(shown)
+    assert {shown[i]["topic"] for i in ("smn:SMN1", "expansionhunter:FXN")} == {"risks"}
+    for gene in ("SMN1", "FXN"):
+        site = genotype(con, None, gene=gene).to_json()["sites"][0]
+        assert site["answer"] == Answer.NEEDS_CONFIRMATION, gene
+    assert genotype(con, None, gene="SMN1").to_json()["gene"]["possible_carriers"] in (
+        None,
+        0,
+    )

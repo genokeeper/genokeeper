@@ -4,8 +4,9 @@ One statement (`smn:SMN1`) under carrier and one `gene_call`. A finding needs on
 from both SMNCopyNumberCaller and Parascopy, worded "screening result, needs confirmation";
 no SMN1 copy from both is a finding under risks, worded as possible zero copies to confirm
 by MLPA, never a diagnosis and never a calling error: it is the genotype of spinal muscular
-atrophy, which can begin in adulthood (design decision, 2026-12-25), and the rate of a
-false zero is not measured, so its gene call is low. The tools disagreeing, a call
+atrophy, which can begin in adulthood (design decision, 2026-12-25). Its gene call is
+medium like every agreed SMN call, so the default filters show it; that the rate of a
+false zero is not measured is said in its reason. The tools disagreeing, a call
 missing, a tool not run or withheld is unassessed, never normal. SMN2's copy number is
 shown as information. Nothing here is actionable.
 """
@@ -162,7 +163,7 @@ class SmnSource:
             "activity_score": None,
             "callers": json.dumps(callers),
             "agreed": agreed,
-            "level": str(Level.MEDIUM if assessed and not zero else Level.LOW),
+            "level": str(Level.MEDIUM if assessed else Level.LOW),
             "warnings": []
             if assessed or reason is None
             else [f"{GENE_UNRESOLVED}: {reason}"],
