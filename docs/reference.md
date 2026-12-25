@@ -784,7 +784,8 @@ no whole genome has been run from a VCF on Linux or Windows yet.
   unless the person is known not to carry it. Against the run from this
   pipeline's reads, 209 known genotypes differ and 944,824 are equal, as two sequencing runs of one
   person can; no statement changed between finding, watch item, non-finding and unassessed unless
-  its genotype did or it needs the reads. Scores moved by at most 6.1 percentile points.
+  its genotype did or it needs the reads. Scores moved by at most 6.1 percentile points. The run
+  took 9 hours 28 minutes; its largest container used 11.45 GiB of the 15.6 GiB Docker had.
 
 Another caller version, and a file of another person, have not been run to the end.
 
