@@ -137,10 +137,16 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   ([#73](https://github.com/genokeeper/genokeeper/issues/73)).
 - What a gene's answer says was looked at follows the run's own record, also in a run from reads.
   `genokeeper genotype --gene` and the dashboard's carrier topic say when deletions, depth
-  changes, insertions, repeats or paralog loci were not screened (they said the screens had run
-  whatever happened), and the counts of deletions, depth changes and insertions in `--json` are
-  then null, not 0. A gene whose repeat locus or SMN1 result was withheld or missing no longer
+  changes, insertions, repeats or paralog loci were not screened; they said the screens had run
+  whatever happened. A gene whose repeat locus or SMN1 result was withheld or missing no longer
   reads "assessed by" that tool: its own coverage is given, with "not reliably assessed" where it is low.
+- JSON contract change, for anything that reads it: in `genokeeper genotype --gene … --json`,
+  `gene.deletions`, `gene.copy_number` and `gene.insertions` are null where that screen did not
+  run (they were 0; 0 now means it ran and shows none), and so is `gene.deletion_screen_limit`
+  where neither the deletion nor the depth screen ran. There and in `genokeeper query --gene …
+  --json`, `coverage.owner` is null and `coverage.note` speaks of the gene's own coverage where the
+  tool that would state the gene assessed nothing in that run. No key is added or removed
+  ([the fields](docs/reference.md#asking-about-the-genome)).
 - `genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant,
   for someone with calls and no reads. Its genotypes carry no measured error rate (the level
   comes from the caller's GQ, never above medium), and whatever is read from the alignment is

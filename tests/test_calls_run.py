@@ -344,6 +344,8 @@ def test_a_run_from_a_file_never_says_a_screen_looked(
     assert _said(genome, run_id, capsys) == []
     summary = _gene(genome, run_id, "BRCA1")
     assert [summary[k] for k in COUNTS] == [None, None, None]
+    text = "\n".join(carrier._gene_lines("BRCA1", summary))
+    assert "None" not in text and "each needing" not in text
     missing = {text for _, text in carrier.SCREENS.values()}
     assert missing <= set(summary["not_covered"])
 
@@ -357,7 +359,7 @@ def test_a_run_from_reads_says_only_what_its_own_screens_did(
     any of them. Each run's answers follow its own record."""
     cds = {
         gene: [Exon(gene, "NM_000001.1", 1, "chr1", 1000, 2000)]
-        for gene in ("SMN1", "HTT")
+        for gene in ("SMN1", "HTT", "AR")
     }
     monkeypatch.setattr(coverage, "load_cds", lambda: cds)
     lab = genome.lab.paths.lab
@@ -381,7 +383,18 @@ def test_a_run_from_reads_says_only_what_its_own_screens_did(
     ]
     for tool in ("deletions", "cnv", "insertions"):
         assert "SLC37A4" in carrier.SCREENS[tool][0], tool
-    assert _gene(genome, ran, "SMN1")["coverage"]["note"] == "assessed by smn"
+    # The table withholds AR's locus: its tool ran and states HTT, but nothing of AR.
+    notes = {
+        g: _gene(genome, ran, g)["coverage"]["note"] for g in ("SMN1", "HTT", "AR")
+    }
+    assert notes.pop("AR").startswith("not reliably assessed: ")
+    assert notes == {"SMN1": "assessed by smn", "HTT": "assessed by expansionhunter"}
+    for command in ("query", "genotype"):
+        capsys.readouterr()
+        args = [command, "--gene", "AR", "--run", ran, "--db", str(genome.store)]
+        assert cli.main(args) == 0
+        out = capsys.readouterr().out
+        assert "not reliably assessed: " in out and "assessed by" not in out
 
 
 def test_no_step_that_reads_a_cram_starts(

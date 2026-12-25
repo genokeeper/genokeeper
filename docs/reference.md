@@ -1119,6 +1119,18 @@ uv run genokeeper genotype --gene CFTR       # per-site answers and the gene's c
 uv run genokeeper genotype --marker rs80357906 --json
 ```
 
+Two groups of JSON fields follow what the run's own screens did:
+
+- `gene.deletions`, `gene.copy_number` and `gene.insertions` (`genotype --gene … --json`) count
+  what each screen shows in the gene. Null means the screen did not run (a run built from a VCF,
+  no calibration table, a failed tool); 0 means it ran and shows none, which is not "no
+  deletion". `gene.deletion_screen_limit` is null where neither the deletion nor the depth screen ran.
+- `coverage.owner` and `coverage.note` (`query --gene … --json`, and `gene.coverage` in
+  `genotype`): `owner` names the stage-3 tool that states the gene (`smn`, `expansionhunter`), and
+  the note then reads `assessed by <owner>`, only where that tool assessed something there in this
+  run. Where it did not (a withheld locus, no call, a failed tool), `owner` is null and the note
+  is the gene's own: `not reliably assessed: 93% callable`, or null where coverage is good.
+
 The store is `reports/genomelab.duckdb` by default (`--db` moves it; `--run` picks a run
 other than the latest).
 
