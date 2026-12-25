@@ -97,7 +97,7 @@ def test_a_mixed_record_stays_carrier_and_names_the_dominant_disease() -> None:
     grade = _grade("GJB2", dominance=_of("GJB2", MIXED_IDS, MIXED_NAMES))
     assert (str(grade.kind), str(grade.topic)) == ("finding", "carrier")
     names = (
-        "Autosomal dominant nonsyndromic hearing loss 3A,"
+        "Autosomal dominant nonsyndromic hearing loss 3A /"
         " Palmoplantar keratoderma with deafness syndrome"
     )
     assert grade.reason == DOMINANT_NOTE.format(names)

@@ -169,6 +169,15 @@ def test_newest_gencc(tmp_path: Path) -> None:
     assert newest_gencc(tmp_path) == tmp_path / "gencc" / "20261025" / GENCC_FILE
 
 
+def test_a_limited_word_of_clingens_leaves_gencc_its_say() -> None:
+    """SLC26A1's kidney stones: Limited by ClinGen, Moderate by a GenCC submitter. Without
+    the second its ClinVar records go to IDUA, which the gene overlaps."""
+    clingen = {"SLC26A1": [Curation("MONDO:0020722", "Limited")]}
+    gencc = {"SLC26A1": [Curation("MONDO:0020722", "Moderate")]}
+    found = gene_diseases(clingen, gencc)
+    assert [c.classification for c in found["SLC26A1"]] == ["Limited", "Moderate"]
+
+
 def test_both_sources_name_a_genes_diseases() -> None:
     """The gene a ClinVar record is filed under is read from both sources: ClinGen curates
     FAS for other diseases than the one GenCC's submitters give it."""

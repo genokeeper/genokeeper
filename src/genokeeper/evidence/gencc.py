@@ -139,14 +139,14 @@ def merge(
 def gene_diseases(
     clingen: Mapping[str, list[Curation]], gencc: Mapping[str, list[Curation]]
 ) -> dict[str, list[Curation]]:
-    """Each gene's diseases by either source, ClinGen's word on a disease both curate: for
+    """Each gene's diseases by either source, ClinGen's alone where it is positive: for
     the gene a ClinVar record is about (`disease.own_gene`) and its diseases' inheritance
     (`disease.dominance`). The validity that grades a claim is `merge`'s, which reads no
     GenCC in a gene ClinGen curates."""
     found = {gene: list(curated) for gene, curated in clingen.items()}
     for gene, submissions in gencc.items():
         own = found.setdefault(gene, [])
-        known = {c.mondo for c in own}
+        known = {c.mondo for c in own if c.classification.lower() in POSITIVE_VALIDITY}
         own += [c for c in aggregate(submissions) if c.mondo not in known]
     return found
 

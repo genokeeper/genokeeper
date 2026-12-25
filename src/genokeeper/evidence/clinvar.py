@@ -420,7 +420,7 @@ def _claim_placement(
     if carrier and mode == "XL":
         return Kind.FINDING, Topic.CARRIER, [X_LINKED_NOTE]
     if carrier:
-        named = ", ".join(dominance.names)
+        named = " / ".join(dominance.names)
         return (
             Kind.FINDING,
             Topic.CARRIER,
