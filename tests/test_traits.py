@@ -80,7 +80,8 @@ CAVEATS = {
     "CCR5": "not protection against HIV in general and no substitute for prevention",
 }
 MC1R_RED = (
-    "red or strawberry-blond hair likely, with fair skin, freckling and easy sunburn"
+    "red or strawberry-blond hair far more common than without them, not certain; fair"
+    " skin, freckling and easy sunburn likely"
 )
 MC1R_ONE = (
     "one red-hair variant: red hair is uncommon, fairer skin and sun sensitivity"

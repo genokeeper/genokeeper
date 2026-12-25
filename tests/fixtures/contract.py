@@ -43,13 +43,21 @@ PGX_CONTRACT = {
 }
 # Slice 1b: the keys a PharmGKB clinical annotation's claim adds (its `gene`, `condition`
 # and `drugs` are the keys above).
-PHARMGKB_CONTRACT = {"claim.annotation_id", "claim.category"}
+PHARMGKB_CONTRACT = {
+    "claim.annotation_id",
+    "claim.category",
+    "claim.genotype_label",
+    "claim.direction",
+    "claim.text",
+    "claim.genotype_share",
+}
 # Slice 1d: the keys a polygenic score adds, its claim's and its effect's (APOE's claim has
 # the pharmacogenomic `gene` and `diplotype`).
 PRS_CONTRACT = {
     *("claim.pgs_id", "claim.trait_efo", "claim.publication"),
     *("claim.development_ancestry", "claim.evaluations", "claim.licence"),
     "claim.weak",  # slice 3g
+    "claim.unfavourable",
     *("effect.score", "effect.score.percentile", "effect.score.z"),
     *("effect.score.population", "effect.score.match_rate"),
     # Slice 3f: pgsc_calc's Z_norm2 and the decile shown.
@@ -63,6 +71,7 @@ HAPLOGROUP_CONTRACT = {
 # are the keys above).
 GWAS_CONTRACT = {
     *("claim.risk_allele", "claim.risk_allele_copies", "claim.p_value"),
+    "claim.effect_direction",
     *("claim.pubmed_id", "claim.study_accession"),
 }
 # Slice 1e: the keys a predicted finding's claim adds.

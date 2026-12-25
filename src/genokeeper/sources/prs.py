@@ -155,6 +155,7 @@ def _score_row(ctx: RunContext, score: Score, result: ScoreResult) -> Row:
         "evaluations": [list(e) for e in score.evaluations],
         "licence": score.licence,
         "weak": score.weak,
+        "unfavourable": "low" if score.low_unfavourable else None,
     }
     if unscored is not None and result.percentile is not None:
         claim[WITHHELD] = [

@@ -16,6 +16,8 @@ from genokeeper.evidence.clinvar import (
     HEMIZYGOUS_REASON,
     LEGACY_RISK_TERM,
     NO_CLINPGX_REASON,
+    NO_CONCLUSION,
+    NO_DIRECTION,
     NOT_MATCHED_REASON,
     X_LINKED_NOTE,
     ValidityGrade,
@@ -1199,16 +1201,21 @@ DRUG_RULES = [
     (
         "MTHFR",
         "GRCh38:chr1:2:G:A",
-        {"GRCh38:chr1:2:G:A": ("1000000002", "2A")},
-        "graded on ClinPGx's annotation 1000000002 (level 2A)",
+        {"GRCh38:chr1:2:G:A": "1000000002 (level 2A: x)"},
+        f"{NO_CONCLUSION}1000000002 (level 2A: x)",
     ),
-    ("VKORC1", "GRCh38:chr1:3:G:A", {}, "graded on the VKORC1 gene call"),
+    (
+        "VKORC1",
+        "GRCh38:chr1:3:G:A",
+        {},
+        f"graded on the VKORC1 gene call; {NO_DIRECTION}",
+    ),
     ("CYP2C19", "GRCh38:chr1:5:G:A", {}, NO_CLINPGX_REASON),
     (
         "F5",
         "GRCh38:chr1:4:G:A",
-        {"GRCh38:chr1:4:G:A": ("1000000004", "2B")},
-        "graded on ClinPGx's annotation 1000000004 (level 2B)",
+        {"GRCh38:chr1:4:G:A": "1000000004 (level 2B: x)"},
+        f"{NO_CONCLUSION}1000000004 (level 2B: x)",
     ),
 ]
 
@@ -1218,13 +1225,17 @@ DRUG_RULES = [
 def test_drug_response_one_authority(
     gene: str,
     vid: str,
-    clinpgx: dict[str, tuple[str, str]],
+    clinpgx: dict[str, str],
     reason: str,
     clnrevstat: str,
 ) -> None:
     """A carried drug_response claim is a finding under drugs, limited whatever its stars
     (the submitter's review status), its reason naming the authority that grades it; no
-    ClinGen gate (a Refuted gene, or none) and no frequency filter."""
+    ClinGen gate (a Refuted gene, or none) and no frequency filter. Where ClinPGx annotates
+    the allele it draws no conclusion: ClinVar names no genotype, the annotation does."""
+    kind, topic = Kind.FINDING, Topic.DRUGS
+    if clinpgx:
+        kind = Kind.UNASSESSED
     for gene_validity in (None, "Refuted", "Definitive"):
         grade = _grade(
             clnsig="drug_response",
@@ -1237,9 +1248,9 @@ def test_drug_response_one_authority(
             gene_calls={"VKORC1"},
         )
         assert (grade.kind, grade.level, grade.topic, grade.reason) == (
-            Kind.FINDING,
+            kind,
             Validity.LIMITED,
-            Topic.DRUGS,
+            topic,
             reason,
         )
         assert grade.source_level == f"drug_response ({stars(clnrevstat)}★)"
@@ -1260,7 +1271,7 @@ def test_drug_response_dosage_zero_non_finding() -> None:
         Kind.UNASSESSED,
         Validity.LIMITED,
         Topic.DRUGS,
-        f"graded on the CYP2C19 gene call; {GENOTYPE_REASON}",
+        f"graded on the CYP2C19 gene call; {NO_DIRECTION}; {GENOTYPE_REASON}",
     )
     # A drug_response after a germline classification is not this claim's class.
     assert _grade(clnsig="Benign|drug_response").kind == Kind.NON_FINDING

@@ -43,7 +43,7 @@ CONDITIONS = (
     "primary open-angle glaucoma",
     "chronic kidney disease",
     "gout",
-    "bone mineral density (a low percentile means a higher osteoporosis risk)",
+    "osteoporosis (a bone-density score built so that a high percentile means lower bone mineral density, a higher osteoporosis risk)",
     "triglycerides",
     "HDL cholesterol",
     "age-related macular degeneration",

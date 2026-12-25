@@ -15,6 +15,7 @@ import socket
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
+from compression import zstd
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -176,7 +177,7 @@ from genokeeper.deletions.screen import (
     warnings,
 )
 from genokeeper.evidence.clingen import DOSAGE_FILE
-from genokeeper.evidence.clinvar import INHERITANCE_REASON
+from genokeeper.evidence.clinvar import INHERITANCE_REASON, NO_CONCLUSION
 from genokeeper.evidence.frequency import FafTable, faf_folder
 from genokeeper.evidence.gencc import GENCC_FILE
 from genokeeper.evidence.gwas import DOWNLOAD as GWAS_DOWNLOAD
@@ -769,8 +770,22 @@ def genome(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Genome:
         lab,
         [position(*p) for p in PGX_POSITIONS],
         [
-            Ann("701", "rs8001", "TNF", "2B", labels(BRCA1_HET), drugs="etanercept"),
-            Ann("702", "rs8004", "ADRB2", "2A", labels(REFCALL), drugs="salmeterol"),
+            Ann(
+                "701",
+                "rs8001",
+                "TNF",
+                "2B",
+                labels(BRCA1_HET),
+                worse=labels(BRCA1_HET)[1:],
+            ),
+            Ann(
+                "702",
+                "rs8004",
+                "ADRB2",
+                "2A",
+                labels(REFCALL),
+                worse=labels(REFCALL)[:1],
+            ),
             Ann("703", "rs8005", "MTHFR", "1B", labels(NOCALL), drugs="methotrexate"),
             Ann("704", "rs8010", "CYP2C19", "1B", labels(DRUG)),
             Ann("705", "rs8010", "XRCC1", "1A", labels(DRUG)),
@@ -2901,7 +2916,7 @@ def test_run_writes_gene_calls(genome: Genome) -> None:
     assert pharmcat_counts[:5] == (7, 5, 0, 0, 2)  # HLA-A and the G6PD gap
     pgkb = accounting["pharmgkb"]
     reasons = {k: v for k, v in json.loads(pgkb[5]).items() if v}
-    assert pgkb[:5] == (7, 1, 0, 1, 1)
+    assert pgkb[:5] == (7, 2, 0, 0, 1)
     assert reasons == {
         "level_1a": 1,
         "pharmcat_gene": 1,
@@ -2910,7 +2925,7 @@ def test_run_writes_gene_calls(genome: Genome) -> None:
     }
     assert pharmgkb == {
         "pharmgkb:701": "finding",
-        "pharmgkb:702": "non_finding",
+        "pharmgkb:702": "finding",  # the reference homozygote, by the source's text
         "pharmgkb:703": "unassessed",
     }
     # No dosing text in any stored drug claim.
@@ -3730,7 +3745,7 @@ def test_a_refresh_carries_the_research_scores(
     paths = genome.lab.paths
     first = _run_genome(genome)
     pgs_id = next(
-        s.pgs_id for s in load_research_scores() if s.condition == "chronotype"
+        s.pgs_id for s in load_research_scores() if s.condition.startswith("chronotype")
     )
     genome.nextflow.rates[pgs_id] = 0.6
     shutil.rmtree(paths.reports / "work" / "pgsc_research")
@@ -3849,11 +3864,11 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     # on too few spanning reads; PPP2R2B, JPH3, ZFHX3 and THAP11 with two alleles of one
     # length); the 22 not-covered loci: 6 + 1 + 1 + 7 + 22; each condition no polygenic
     # score covers; slice 3d's genes not covered (`sources.paralogs.NOT_COVERED`); and
-    # slice 3f's 79 without a slice 3f table: 15 HLA (its three disease associations are
+    # slice 3f's 78 without a slice 3f table: 14 HLA (its three disease associations are
     # a research layer), HHV-6, ROH, 48 blood groups, the three gated ancestry statements
     # and the eleven traits (no site of theirs on the mini contigs).
     uncovered = len(load_not_covered()) + len(PARALOG_NOT_COVERED)
-    assert result["unassessed"]["total"] == 37 + 79 + uncovered
+    assert result["unassessed"]["total"] == 37 + 78 + uncovered
     # No source gives an absolute effect.
     effect_keys = {p for p in CONTRACT if p.startswith("effect.absolute.")}
     finding_only = {"finding"}  # `show`'s wrapper key, not part of `query`
@@ -5182,9 +5197,31 @@ def test_uncalibrated_slice3f_unassessed(genome: Genome) -> None:
     write_annotations(
         genome.lab.paths.lab / "pharmgkb" / "20250706" / PHARMGKB_DOWNLOADS[0],
         [
-            Ann("801", "rs8001", "TNF", "3", labels(BRCA1_HET[1]), drugs="etanercept"),
+            Ann(
+                "801",
+                "rs8001",
+                "TNF",
+                "3",
+                labels(BRCA1_HET[1]),
+                worse=labels(BRCA1_HET[1])[1:],
+            ),
             Ann("802", "rs8010", "CYP2C19", "1B", labels(DRUG[1])),
+            Ann(
+                "803",
+                "rs8010",
+                "XRCC1",
+                "3",
+                labels(DRUG[1]),
+                worse=labels(DRUG[1])[1:],
+            ),
         ],
+    )
+    ref = genome_bases(genome.lab.fasta, "chr1", DRUG[1])
+    pgsc.panel_pvar(genome.lab.paths.lab).write_bytes(
+        zstd.compress(
+            "#CHROM\tPOS\tID\tREF\tALT\tFILTER\tINFO\n"
+            f"1\t{DRUG[1]}\tv\t{ref}\t{_alt(ref)}\tPASS\tAF=0.5\n".encode()
+        )
     )
     run_id = _run_genome(genome)
     rows = _statements(genome, run_id)
@@ -5192,7 +5229,7 @@ def test_uncalibrated_slice3f_unassessed(genome: Genome) -> None:
         inputs = _inputs_json(con, run_id)
 
     gated = {sid: r for sid, r in rows.items() if sid.startswith(GATED)}
-    assert len(gated) == 15 + 3 + 1 + 1 + 45 + 3 + 2
+    assert len(gated) == 14 + 3 + 1 + 1 + 45 + 3 + 2
     assert rows["ancestry:similarity"]["reason"] != NOT_CALIBRATED
     for sid, row in gated.items():
         assert (sid, row["kind"]) == (sid, "unassessed")
@@ -5251,7 +5288,13 @@ def test_uncalibrated_slice3f_unassessed(genome: Genome) -> None:
         "limited",
     )
     assert "pharmgkb:801" not in rows and "pharmgkb_research:802" not in rows
-    assert _accounting(genome, run_id, "pharmgkb_research").input_rows == 1
+    assert _accounting(genome, run_id, "pharmgkb_research").input_rows == 2
+    # ClinVar's drug-response record at its allele points to it, and it says how common it is.
+    record = rows["clinvar:8010"]
+    assert record["kind"] == "unassessed"
+    assert record["reason"].startswith(f"{NO_CONCLUSION}803 (level 3: ")
+    claim = json.loads(rows["pharmgkb_research:803"]["claim"])
+    assert (claim["direction"], claim["genotype_share"]) == ("less favourable", 0.25)
     assert rows["pharmcat:G6PD-gap"]["kind"] == "unassessed"
     assert _flagged(
         {s: r for s, r in rows.items() if r["source"] in SLICE3F_TOOLS}

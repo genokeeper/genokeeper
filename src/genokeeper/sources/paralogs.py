@@ -69,7 +69,11 @@ LPA_REASON = "a genetic estimate: a one-off Lp(a) blood test measures what matte
 RHD_NOTE = (
     "zero copies usually means RhD-negative in European ancestry; serology decides"
 )
-ZERO_REASON = "no copy in a healthy adult: a calling error"
+ZERO_REASON = (
+    "not assessed: no STRC copy called. Two lost copies cause DFNB16 hearing loss, so this"
+    " is not taken for a calling error, but a zero from this caller is not measured; needs"
+    " MLPA or long reads"
+)
 UNHANDLED = "Gauchian output not handled"
 GBA1_CONTRADICTED = (
     "GBA1 exons 9–11: Gauchian calls no variant at this position (it tests only its"

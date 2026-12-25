@@ -247,6 +247,28 @@ the store. PCR-free and PCR are HG002's two libraries.
 While FMR1 and AFF2 are withheld as genes, a two-X sample's statement carries the gene's reason
 rather than its branch's.
 
+The size thresholds are STRchive's, and other sources draw some lines elsewhere: MedlinePlus
+puts spinocerebellar ataxia type 3 (ATXN3) above 50 repeats where the table's minimum is 60,
+says people with 29 to about 39 JPH3 repeats "may or may not" develop symptoms, and gives 66
+or more for Friedreich ataxia (FXN) where the table has 56. So a size between the normal
+range and the table's minimum is never worded as below the disease range: it is a watch or
+unassessed. ATXN3's watch names MedlinePlus's line, and an unassessed size at a locus graded
+by exclusion says that other sources place the start of disease lower at some loci. A finding also says how many copies
+are expanded where that changes its meaning: on the X (AR), one expanded copy of a two-X
+sample's two is filed under carrier status, since women with one are typically unaffected;
+at a recessive locus (FXN), one expanded allele is carrier status and both are the
+condition's own genotype, filed under risks. "One" is said only when the other allele has
+enough reads and its whole interval lies under the disease minimum. Otherwise the reason
+says that the second allele is not settled, the finding is under risks when that allele's
+own estimate is in the disease range, and `genotype` answers `needs_confirmation`.
+
+SMN1: one copy from both callers is a carrier finding. No copy from both is a finding
+under risks, worded as possible zero copies to confirm by MLPA and never as a diagnosis: it
+is the genotype of spinal muscular atrophy, which can begin in adulthood. The default view
+shows it, and its reason says that a false zero is possible and its rate is not measured.
+`genotype` answers it, and both FXN alleles expanded, `needs_confirmation`, never a word
+about carrying. The callers disagreeing, or one giving nothing, is unassessed.
+
 `uv run genokeeper calibrate [--only NAME] [--report] [--threads N]` is the one calibration
 command: it rebuilds every stale table (one whose recorded versions differ from this
 pipeline's) in dependency order, each swapped in whole, and says "current" for the rest. A table no run can
@@ -313,14 +335,17 @@ calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where Stell
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
 stored as a gene call under drugs; and PharmGKB's level 1B, 2A and 2B clinical annotations
 in genes PharmCAT's report gives no drug (F2 and F5 among them), located at their rsID's ClinVar allele and graded on our call
-there. Then the polygenic scores, 45 scores (11 from slice 1d, 34 from slice 3g) beside 24
+there ([how](#clinpgx-direction)). Then the polygenic scores, 45 scores (11 from slice 1d, 34 from slice 3g) beside 24
 further conditions named not covered with the reason: pgsc_calc v2.3.0 (Nextflow, offline;
 every process in its pinned image with `--network none`, checked task by task after the run,
 which refuses results it cannot verify) on a VCF of our calls at every chosen score's and the
 panel's ancestry positions (an unknown or low call goes in as a no-call), each score a finding with
 its percentile against the population you are closest to (one below 0.75 overlap is
 unassessed, what pgsc_calc computed kept under `claim.withheld`), and APOE's diplotype from our
-calls at rs429358 and rs7412. pgsc_calc runs once per batch of scoring files, each batch as many
+calls at rs429358 and rs7412. A score counts upwards in its trait; where the low end is the
+unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity)
+its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
+percentile. pgsc_calc runs once per batch of scoring files, each batch as many
 variants as Docker's memory holds (1 kB for each), up to 16 GB: from there on three batches, for these scores and
 for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
 results are refused. Which scores share a batch moves Z in the fourth decimal and can move a
@@ -348,9 +373,13 @@ the research associations: the GWAS Catalog's single-SNP associations at p ≤ 5
 SNP, risk allele and trait set, the strongest study's), each located on the HGDP+1kGP
 panel's variants (their alleles give the SNP's REF and ALTs; a risk allele that is none of
 them or could be read on either strand is skipped, and so is a trait that speaks of a
-dose) and graded on our call there: carrying the risk allele, also
+dose) and graded on our call there: carrying the allele the study reports, also
 when it is the reference, is a finding, at validity limited, with the study's odds ratio
-or beta and never an absolute risk. Then the variants ClinVar has not classified: VEP 116
+or beta and never an absolute risk. The catalog calls that allele the "risk allele", but
+since 2021 it keeps an odds ratio under 1 as reported, so the allele can be the one with
+lower odds; the claim says which way (`effect_direction`: `higher`, `lower`, or none where
+no effect is given or the odds ratio is exactly 1), and a tie at the smallest p-value goes to the study accession that
+sorts first. Then the variants ClinVar has not classified: VEP 116
 (offline, in Ensembl's image) on every PASS allele of ours that no ClinVar record
 classifies germline, whatever its shape, SpliceAI on those in the listed genes; a predicted
 loss of function in a gene ClinGen rates haploinsufficient, or in a carrier Tier 3 gene,
@@ -360,7 +389,13 @@ calibrated REVEL or AlphaMissense score (REVEL read from another transcript of t
 change where REVEL v1.3 does not name the transcript and its rows agree), or a splice change at SpliceAI 0.2, is a finding
 at validity limited, "predicted, not classified", with a note to discuss it with a
 geneticist (`config/grading.toml` [predicted]); outside the listed genes, or failing a
-gate, it is research. A predicted finding never outranks a ClinVar-classified one in the
+gate, it is research. The NMD gate reads new stops alone: a canonical splice change at the last
+intron, after which decay is not expected, still passes it (BR-197). In TTN, of which ACMG's list reports truncating
+variants alone, a loss of function that passes the gates is a finding although ClinGen does not
+rate the gene haploinsufficient, and a missense or a splice prediction is research; a loss in
+DSC2 or DSG2 is research, because ClinGen finds the evidence for one lost copy insufficient. A
+deleted exon in TTN, DSC2 or DSG2 is not read by these rules (BR-210). A predicted allele above 1% (gnomAD's filtering frequency) is never a finding, in a recessive
+gene either, unless the gene has its own limit. A predicted finding never outranks a ClinVar-classified one in the
 feed. Rare, probably damaging variants in the genes of Genomics England PanelApp's
 Intellectual disability panel (panel 285, version 11.93, 2,867 genes, one pinned file from
 the bootstrap) are stated from the same VEP records when gnomAD's filtering allele frequency is under
@@ -602,9 +637,38 @@ other limited), and the reason says so. A ClinVar drug-response record in such a
 limited, graded on the gene's call. In any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
 the research layer); the ClinVar record of that variant stays a limited row whose reason names
-the annotation, so the variant is never stronger through ClinVar. A ClinVar drug-response record with no
-ClinPGx annotation at 1B-2B is limited, with the reason in words. A refresh grades the same
+the annotations. ClinVar's record does not say which genotype it means or in which direction, so
+beside ClinPGx annotations it draws no conclusion, whether you carry the variant or not: it is
+unassessed and names them with their drugs, and the verdicts are theirs alone. A ClinVar
+drug-response record with no ClinPGx annotation is a limited finding when carried, and its reason
+says the same of its direction (BR-217). A refresh grades the same
 calls by this rule, so a drug result can change grade at it.
+
+<a id="clinpgx-direction"></a>**Which genotype a ClinPGx annotation is about.** ClinPGx writes one text for each genotype, and
+the one at more risk is often the common one without the variant: for ITPA rs1127354 and
+ribavirin it is CC that "may have an increased risk of anemia". So a finding is the genotype
+its own text calls worse than another, two reference copies included, and a non-finding the
+one it calls better. The words "less favourable" and "more favourable" are Genokeeper's reading
+of the comparison, not ClinPGx's; a genotype between the other two is "less favourable" when it is
+worse than either. The text is read by a strict rule, on its first sentence: one outcome (risk,
+likelihood or response), named genotypes to compare each direction with, no condition or denial,
+and three texts that agree. More risk is worse. More response is better only to a treatment: the
+annotation names a condition, and no drug in it is a substance whose use ICD-10 classes as a
+disorder of its own (F10 to F19: alcohol, opioids, sedatives, stimulants, tobacco and others; a
+medicine among them is left out too, since the file does not say which use is meant) or a
+diagnostic agent (ATC group V04, as methacholine in asthma). A sentence about some people alone
+(men, children, one ancestry, carriers of another variant) or about a donor's genotype is not
+read. A disease is: it is the statement's condition. Of the 28 annotations at levels 1B to 2B a
+run places (download of 2026-12-05) it reads 21, and of the 1,437 at level 3 it reads 479. A first
+version read 60 more, among them opposite statements by disease and "more response" to nicotine as
+good; each such shape was then searched for in all 1,694 annotations it had read. Where the rule
+does not read a text the statement is unassessed and says why, with the text, unless it is about
+an amount of the drug, and the page's link. Two annotations of a tumour's variant (EGFR T790M) are left out. The dashboard and
+`query` give ClinPGx's text for your genotype, never one that speaks of a dose, and how common
+that genotype is worldwide: expected from the allele's frequency in the HGDP+1kGP panel, a
+mixture of 3,380 people (6,760 alleles) from everywhere, so your own population can differ a lot. Where
+the panel lacks the allele, and on chrX, nothing is said of it (36 of the 605 sites of level 3, 18
+of them on chrX).
 
 ### Reads from a BAM or CRAM
 
@@ -768,12 +832,24 @@ checked there. The file is read where it lies,
 read-only; the import's copy stays under the working folder's `reports/`, and no part of it is
 sent anywhere. The lab needs the same bootstrap as for a run from reads, though the aligner
 and DeepVariant are not started. The tests run invented files, where each rule above is
-asserted. One public whole genome (HG002) has been run from the gVCF this pipeline's own
-DeepVariant wrote and compared with the run from its reads: every difference was one this
-section names or follows from it. A `low` genotype is given to the scores and to the blood-group
-caller as missing, so a score can move (by at most 5.8 percentile points there) and a blood
-group can be unassessed (four there). A whole file called outside this pipeline has been imported,
-and not yet run to the end.
+asserted. One public sample's whole genome (HG002) has been run from two gVCFs, both on a Mac:
+no whole genome has been run from a VCF on Linux or Windows yet.
+
+- **The gVCF this pipeline's own DeepVariant wrote**, compared with the run from its reads: every
+  difference was one this section names or follows from it. A `low` genotype is given to the
+  scores and to the blood-group caller as missing, so a score can move (by at most 5.8 percentile
+  points there) and a blood group can be unassessed (four there).
+- **A gVCF made elsewhere**: DeepVariant 1.10.0 on reads of the same sample from another sequencer
+  (DNBSEQ-T7+, not the DNBSEQ-T7 this pipeline accepts), called without the mask. The import left
+  out 77,337 records on masked bases. All 956 genotypes the run looks up in the twelve regions are
+  unknown with the reason, and none outside them is by that rule. Of the 960 statements the run
+  from reads makes there, 616 are unassessed and 344 are watch items: ClinVar variants in CBS,
+  because a listed variant whose genotype is unknown can be one. Against the run from this
+  pipeline's reads, 209 known genotypes differ and 944,824 are equal, as two sequencing runs of one
+  person can; no statement changed between finding, watch item, non-finding and unassessed unless
+  its genotype did or it needs the reads. Scores moved by at most 6.1 percentile points.
+
+Another caller version, and a file of another person, have not been run to the end.
 
 ## The fine-scale reference
 
@@ -1092,8 +1168,10 @@ do not change; where the tool measured a value, the claim keeps it for the skill
 true and the test that would confirm it. Carrier and "do I have" questions go through `genokeeper
 genotype`: an answer per site from its dosage and reliability (`carrier`, `not_a_carrier`,
 `probably_not_a_carrier`, `unknown`; `possible_carrier` for a screening result that needs
-confirmation, every stage-3 finding among them; `needs_confirmation` for another deletion,
-depth event or insertion; `information` for a copy number or Lp(a); "not assessed" when the
+confirmation, a stage-3 carrier finding among them; `needs_confirmation` for another
+deletion, depth event or insertion, for every stage-3 finding under risks, which is about
+the person's own condition (an expanded HTT, a man's AR, no SMN1 copy, both FXN alleles
+expanded), and for a repeat whose second allele is not settled; `information` for a copy number or Lp(a); "not assessed" when the
 store holds no site), and for a
 gene counts, what was not looked at, and the gene's main mechanism when SNV calls cannot
 see it (SMN1, HBA1/HBA2, CYP21A2, GBA1, F8, DMD, FMR1), and what the deletion screens
