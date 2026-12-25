@@ -496,6 +496,7 @@ def test_item_search_text(con: duckdb.DuckDBPyConnection, tmp_path: Path) -> Non
 D1, D2, D3 = sm.run_id(1), sm.run_id(2), sm.run_id(3)
 ANALYSER = "a" * 64
 PUBMED = "https://pubmed.ncbi.nlm.nih.gov/"
+CLINPGX = "https://www.clinpgx.org/clinicalAnnotation/"
 T0 = datetime(2026, 10, 3, 13, 0, tzinfo=UTC)
 
 
@@ -979,23 +980,24 @@ def test_page_loads_nothing_from_the_network(tmp_path: Path) -> None:
         f" style-src 'sha256-{_sha256(css)}'"
     )
     # Outside the data (which may hold any text, inside application/json), the page's
-    # only URL is the script's PubMed prefix.
+    # only URLs are the script's PubMed and ClinPGx prefixes.
     outside = re.sub(
         r'<script type="application/json" id="data">.*?</script>',
         "",
         page,
         flags=re.DOTALL,
     )
-    assert re.findall(r"https?://[^\"'`\s]*", outside) == [PUBMED]
-    assert re.findall(r"https?://[^\"'`\s]*", js) == [PUBMED]
+    assert re.findall(r"https?://[^\"'`\s]*", outside) == [PUBMED, CLINPGX]
+    assert re.findall(r"https?://[^\"'`\s]*", js) == [PUBMED, CLINPGX]
     assert "Golos" not in css  # no font the page does not ship
-    [name] = re.findall(rf'const (\w+) = "{re.escape(PUBMED)}";', js)
-    uses = re.findall(rf"(.{{0,16}})\b{name}\b(.{{0,3}})", js)
-    assert len(uses) >= 2
-    for before, after in uses:
-        assert before.endswith("const ") or (
-            before.endswith(".href = ") and after == " + "
-        )
+    for url in (PUBMED, CLINPGX):
+        [name] = re.findall(rf'const (\w+) = "{re.escape(url)}";', js)
+        uses = re.findall(rf"(.{{0,16}})\b{name}\b(.{{0,3}})", js)
+        assert len(uses) >= 2
+        for before, after in uses:
+            assert before.endswith("const ") or (
+                before.endswith(".href = ") and after == " + "
+            )
 
 
 def test_write_dashboard_writes_the_page_with_the_tab(
@@ -1170,6 +1172,48 @@ def _rendered(
         check=True,
     )
     return json.loads(done.stdout)
+
+
+def test_a_drug_annotation_shows_the_sources_words_and_how_common(
+    tmp_path: Path,
+) -> None:
+    said = (
+        "Patients with the rs1127354 CC genotype may have an increased risk of anemia."
+    )
+    claim = {
+        "type": "pharmgkb_clinical_annotation",
+        "annotation_id": "1446905691",
+        "drugs": [{"drug": "ribavirin"}],
+        "genotype_label": "CC",
+        "direction": "less favourable",
+        "text": said,
+        "genotype_share": 0.834,
+    }
+    shown = []
+    variants: tuple[dict[str, object], ...] = (
+        {},
+        {"genotype_share": None, "text": None},
+        {"genotype_share": 0.0},
+        {"genotype_share": 0.996},
+        {"genotype_label": None, "genotype_share": None, "text": None},
+    )
+    for i, more in enumerate(variants):
+        folder = tmp_path / str(i)
+        folder.mkdir()
+        con = connect(folder / "genomelab.duckdb")
+        row = Row("pharmgkb:1", gene="ITPA", topic="drugs", claim={**claim, **more})
+        seed(con, [row])
+        data = {**payload(con, None, NO_CACHE), "default": "low|conflicting|"}
+        page = _rendered(data, folder)
+        shown.append(page["feed"]["text"])
+        assert CLINPGX + "1446905691" in json.dumps(page)
+
+    assert f"CC, about 83% of people worldwide. {said}" in shown[0]
+    assert "people worldwide" not in shown[1]
+    assert "CC. Its text is not shown here: read it at the source." in shown[1]
+    assert "CC, under 1% of people worldwide." in shown[2]
+    assert "CC, over 99% of people worldwide." in shown[3]
+    assert "Its text is not shown here: read it at the source." in shown[4]
 
 
 IMAGE = "/lab/reports/work/repeats/k/rev.HTT.svg"

@@ -39,6 +39,7 @@ const REPEAT_CLASSES = M.repeat_classes;
 // The page's one URL: a PubMed link is this prefix and a PMID of digits only, which
 // `genokeeper.history.read_publications` checked.
 const PUBMED = "https://pubmed.ncbi.nlm.nih.gov/";
+const CLINPGX = "https://www.clinpgx.org/clinicalAnnotation/";
 
 const [reliability, validity, topic] = data.default.split("|");
 // `chosen`: a hash or a tier chip set the Changes tab's thresholds or tier.
@@ -267,6 +268,20 @@ function imageLink(claim) {
   return labelled(t("reads"), a);
 }
 
+// What ClinPGx says of the person's own genotype, how common that is, and its page.
+function clinpgxText(claim) {
+  if (!("genotype_label" in claim)) return null;
+  const p = claim.genotype_share;
+  const key = p < 0.01 ? "genotype_share_under" : p > 0.99 ? "genotype_share_over" : "genotype_share";
+  const share = typeof p === "number" ? t(key, { share: percent(p) }) : null;
+  const who = claim.genotype_label ? `${joined(claim.genotype_label, share)}. ` : "";
+  const page = el("a", "", "ClinPGx");
+  page.href = CLINPGX + encodeURIComponent(claim.annotation_id);
+  page.target = "_blank";
+  page.rel = "noopener noreferrer";
+  return labelled(t("clinpgx_says"), `${who}${claim.text || t("clinpgx_no_text")} `, page);
+}
+
 function opened(f) {
   const box = el("div", "open");
   box.append(el("b", "", t("what_it_means")));
@@ -292,6 +307,8 @@ function opened(f) {
   const own = v.source_level ? ` (${readable(v.source_level, f.sources[0].source)})` : "";
   const reason = v.reason ? `; ${v.reason}` : "";
   box.append(labelled(t("evidence"), `${LEVELS[v.level][0]}${own}${reason}`));
+  const said = clinpgxText(f.claim || {});
+  if (said) box.append(said);
   if (f.effect) box.append(labelled(t("effect"), effectText(f.effect)));
   const image = imageLink(f.claim || {});
   if (image) box.append(image);

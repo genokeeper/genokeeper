@@ -20,7 +20,8 @@ chrX = [[10001, 2781479], [155701383, 156030895]]
 chrY = [[10001, 2781479], [56887903, 57217415]]
 
 [frequency]
-# A gnomAD grpmax filtering allele frequency above BA1/BS1 marks a ClinVar claim conflicting.
+# A gnomAD grpmax filtering allele frequency above BA1 marks a ClinVar claim conflicting; one
+# above BS1 only under two review stars, else the claim keeps its level and says so.
 # BA1: the ACMG/AMP stand-alone benign threshold (ClinGen SVI, Ghosh et al. 2018).
 ba1 = 0.05
 # Fallback BS1 for genes missing from [bs1_by_gene]. Johnston & Biesecker 2025
@@ -30,8 +31,9 @@ ba1 = 0.05
 # Design decision of 2026-10-19 (findings track design, A2): an
 # autosomal recessive gene outside [bs1_by_gene] gets no BS1, only BA1 (carriers are healthy,
 # so a pathogenic allele can be common: CFTR F508del, HFE C282Y); every other gene outside it,
-# X-linked and unknown inheritance included, uses this value. An allele on the ClinGen BA1
-# exception list (src/genokeeper/resources/ba1_exceptions.tsv) is exempt from BA1 and BS1.
+# X-linked and unknown inheritance included, uses this value. An allele on the BA1
+# exception list (src/genokeeper/resources/ba1_exceptions.tsv: ClinGen's nine and two of ours)
+# is exempt from BA1 and BS1.
 bs1 = 0.01
 
 [bs1_by_gene]

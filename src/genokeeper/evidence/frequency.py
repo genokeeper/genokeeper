@@ -33,7 +33,8 @@ that dies restarts its chromosome from the first byte: the md5 state and the bcf
 live only in it.
 
 The exception list (`resources/ba1_exceptions.tsv`) names the alleles ClinGen exempts from
-BA1 although they are common (Ghosh et al. 2018; HFE C282Y, BTD D444H among them); the grading
+BA1 although they are common (Ghosh et al. 2018; HFE C282Y, BTD D444H among them), and two we
+add ourselves, marked `Genokeeper` in its source column (G6PD V68M, CFTR 5T); the grading
 exempts them from BA1 and BS1 in every gene (track design, A2). Its anchor comes from the
 ClinVar variation IDs the published table gives, resolved to ClinVar's own GRCh38 records,
 which no input of a run can move because the list is a file in the package, read as it is.
@@ -147,7 +148,7 @@ def parse_ba1_exceptions(text: str) -> frozenset[str]:
 
 
 def load_ba1_exceptions() -> frozenset[str]:
-    """The GRCh38 vids of the packaged ClinGen SVI BA1 exception list."""
+    """The GRCh38 vids of the packaged exception list: ClinGen SVI's BA1 list and ours."""
     text = files("genokeeper").joinpath("resources", BA1_EXCEPTIONS_FILE).read_text()
     return parse_ba1_exceptions(text)
 

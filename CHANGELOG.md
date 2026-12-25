@@ -7,16 +7,41 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ### Errors of released versions, corrected
 
-Each of these told a person something its own source does not say. By the release tags every
-one of them is in each release from 0.1.0 to 0.3.1. A store built by one of those keeps the
-old text and grades: run `genokeeper run` again to rebuild your results. No calibration is
-needed for it: a slice 3f table measured under the released files stays current, since the two
-reworded files (the HLA statements and the traits) are read by no measure, and
-`genokeeper calibrate` and the refresh plan count it as current too. The run repeats a few
-short steps (runs of homozygosity, blood groups, ancestry) from the calls it already has;
-the alignment is not read. The explanations of polygenic scores and research associations are
+Each of these hid something established, or told a person something its own source does not say.
+By the release tags every one of them is in each release from 0.1.0 to 0.3.1. A store built by
+one of those keeps the old text and grades: run `genokeeper run` again, or `genokeeper refresh`,
+to rebuild your results. No calibration is needed for it: a slice 3f table measured under the
+released files stays current, since the two reworded files (the HLA statements and the traits)
+are read by no measure, and `genokeeper calibrate` and the refresh plan count it as current too.
+The run repeats a few short steps (runs of homozygosity, blood groups, ancestry) from the calls
+it already has, and reads the ancestry panel's allele frequencies once; the alignment is not
+read. The explanations of polygenic scores, research associations and drug annotations are
 written again by the next `genokeeper explain`, because their claims gained a key.
 
+- **Established disease variants were hidden.**
+  - A pathogenic ClinVar variant more common than its gene's BS1 threshold was called "conflicting", which is hidden
+    by default, whatever its review. Now two review stars or more, without a conflict, keep their level, and the
+    statement says the variant is more common than expected. Among them: BRCA2 R2318Ter, TTR V142I, RET V804M and
+    two copies of MUTYH Y179C or G396D (BR-193).
+  - A variant in two overlapping genes could be shown under the wrong one: NTHL1 Q82Ter as TSC2, LPAR6's as RB1, some
+    of FBXO11's as MSH6. It is now filed under the gene whose disease its record names; 14 of FBXO11's still are not
+    (BR-200, BR-204).
+  - A variant whose record also names a disease ClinGen rates Limited was hidden, though the record names a
+    well-established disease of the same gene too: RAD51C's ovarian cancer, TRIM32's muscular dystrophy.
+  - Prothrombin G20210A was "limited" and hidden (BR-201). G6PD V68M, the common African A- variant, and CFTR's 5T were
+    "conflicting"; 5T says that one copy alone usually causes no disease, and `genokeeper genotype` no longer calls it
+    carrier status.
+- **Drug annotations from ClinPGx could point the wrong way.**
+  - Whoever carried the variant had the finding, also where the source gives the higher risk to people without it:
+    ITPA rs1127354 CC, at "an increased risk of anemia" on ribavirin, read as nothing found. Now ClinPGx's text for your
+    own genotype decides, so a common genotype can be a finding. Its text and how common the genotype is worldwide
+    are shown beside it.
+  - Where a strict rule cannot read the text, no conclusion is drawn, and the reason and the page's link are given
+    ([how](docs/reference.md#clinpgx-direction)).
+  - ClinVar's drug-response record of such a variant is no longer a finding: it names no genotype, so it draws no
+    conclusion and points to ClinPGx's annotations with their drugs. Where ClinPGx has none, the record stays a limited
+    finding, and its reason now says that it gives no genotype and no direction.
+  - Two annotations of a tumour's variant, EGFR T790M, are no longer shown.
 - **The osteoporosis score was read backwards.** PGS002768 was shown as "bone mineral density (a
   low percentile means a higher osteoporosis risk)". The PGS Catalog describes it as a score "with
   high PRS indicating low BMD" and evaluates it for osteoporosis: a HIGH percentile is the
@@ -65,6 +90,16 @@ written again by the next `genokeeper explain`, because their claims gained a ke
 - **A DPYD deletion or insertion said "CPIC advises testing before fluoropyrimidines".** CPIC's
   guideline is for a genotype already known; the note now names the bodies that do advise a
   test (the EMA, DPWG).
+- **Predictions for variants ClinVar has not classified did not follow their sources.**
+  - A new truncating variant in TTN is a finding and a new missense there is research, as ACMG's list reports only TTN's
+    truncations; before, it was the other way round.
+  - A new loss of function in DSC2 or DSG2 is research with its reason, not left out.
+  - A predicted variant with an allele frequency above 1% in some population is no longer stated in a recessive gene, be
+    it a carrier finding, two copies or research; before, up to 5% was.
+- Truncating RYR1 and APOB variants are no longer marked actionable: they cause other diseases than malignant
+  hyperthermia and high cholesterol, for which ACMG lists the two genes. They are still shown (BR-195).
+- A copy-number event seen by both depth callers depended on the order in which the first caller lists its events. It
+  matters only where two events compete for one.
 - Smaller wordings: two strong MC1R variants read "red hair likely" (in the cited study most
   people with two variants are blond or light brown); a CYP1A2 A/C genotype read "intermediate"
   (in the cited study it is close to C/C); one X and no Y did not say

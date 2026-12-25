@@ -21,6 +21,7 @@ from genokeeper.carrier import (
     assessed_sources,
     genotype,
     load_mechanisms,
+    not_a_finding_because,
     not_covered,
     possible_carrier,
 )
@@ -123,6 +124,24 @@ def test_cftr_5t_is_not_cf_carrier(
     assert "CFTR poly-T/TG: not cystic-fibrosis carrier status" in out
     assert "answer: carrier of the allele" not in out
     assert "answer: not a carrier of the allele" in out  # the CF site's own answer
+
+
+@pytest.mark.parametrize(
+    ("dosage", "answer"),
+    [("1", Answer.INFORMATION), ("2", Answer.INFORMATION), ("0", Answer.NOT_A_CARRIER)],
+)
+def test_clinvars_cftr_5t_is_not_cf_carrier(
+    con: duckdb.DuckDBPyConnection, dosage: str, answer: Answer
+) -> None:
+    """ClinVar's own 5T record (242535) says no more than the poly-T/TG statement: a carried
+    5T is information, never "carrier", and is not counted as carried."""
+    row = Row(
+        "clinvar:242535", gene="CFTR", topic="carrier", dosage=dosage, level="high"
+    )
+    seed(con, [row])
+    result = genotype(con, None, gene="CFTR").to_json()
+    assert [s["answer"] for s in result["sites"]] == [answer]
+    assert result["gene"]["carried"] == 0
 
 
 @pytest.mark.parametrize("other_site", [False, True])
@@ -766,6 +785,13 @@ def test_gene_summary_says_not_reliably_assessed(
     db = str(tmp_path / "genomelab.duckdb")
     assert main(["genotype", "--gene", "PMS2", "--db", db]) == 0
     assert "not reliably assessed: 82% callable; PMS2:" in capsys.readouterr().out
+
+
+def test_a_drug_statement_that_is_no_finding_says_whose_reading_it_is() -> None:
+    """ClinPGx compares genotypes and calls none favourable: that is this tool's reading."""
+    read = {"kind": "non_finding", "claim": {"direction": "more favourable"}}
+    said = not_a_finding_because({**read, "validity": {"reason": None}})
+    assert said is not None and said.startswith("genokeeper reads ClinPGx's text")
 
 
 def _fxn_store(

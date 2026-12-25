@@ -110,6 +110,7 @@ def test_claims_genome_wide_classes(tmp_path: Path) -> None:
         alt=alt,
         vid=f"GRCh38:chr1:100:{ref}:{alt}",
         rsid="rs701",
+        genes=["UNLISTED"],
     )
     deletion = kept[7016]
     assert (deletion.chrom, deletion.pos, deletion.ref, deletion.alt) == (

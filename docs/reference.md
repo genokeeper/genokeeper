@@ -335,7 +335,7 @@ calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where Stell
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
 stored as a gene call under drugs; and PharmGKB's level 1B, 2A and 2B clinical annotations
 in genes PharmCAT's report gives no drug (F2 and F5 among them), located at their rsID's ClinVar allele and graded on our call
-there. Then the polygenic scores, 45 scores (11 from slice 1d, 34 from slice 3g) beside 24
+there ([how](#clinpgx-direction)). Then the polygenic scores, 45 scores (11 from slice 1d, 34 from slice 3g) beside 24
 further conditions named not covered with the reason: pgsc_calc v2.3.0 (Nextflow, offline;
 every process in its pinned image with `--network none`, checked task by task after the run,
 which refuses results it cannot verify) on a VCF of our calls at every chosen score's and the
@@ -389,7 +389,13 @@ calibrated REVEL or AlphaMissense score (REVEL read from another transcript of t
 change where REVEL v1.3 does not name the transcript and its rows agree), or a splice change at SpliceAI 0.2, is a finding
 at validity limited, "predicted, not classified", with a note to discuss it with a
 geneticist (`config/grading.toml` [predicted]); outside the listed genes, or failing a
-gate, it is research. A predicted finding never outranks a ClinVar-classified one in the
+gate, it is research. The NMD gate reads new stops alone: a canonical splice change at the last
+intron, after which decay is not expected, still passes it (BR-197). In TTN, of which ACMG's list reports truncating
+variants alone, a loss of function that passes the gates is a finding although ClinGen does not
+rate the gene haploinsufficient, and a missense or a splice prediction is research; a loss in
+DSC2 or DSG2 is research, because ClinGen finds the evidence for one lost copy insufficient. A
+deleted exon in TTN, DSC2 or DSG2 is not read by these rules (BR-210). A predicted allele above 1% (gnomAD's filtering frequency) is never a finding, in a recessive
+gene either, unless the gene has its own limit. A predicted finding never outranks a ClinVar-classified one in the
 feed. Rare, probably damaging variants in the genes of Genomics England PanelApp's
 Intellectual disability panel (panel 285, version 11.93, 2,867 genes, one pinned file from
 the bootstrap) are stated from the same VEP records when gnomAD's filtering allele frequency is under
@@ -631,9 +637,38 @@ other limited), and the reason says so. A ClinVar drug-response record in such a
 limited, graded on the gene's call. In any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
 the research layer); the ClinVar record of that variant stays a limited row whose reason names
-the annotation, so the variant is never stronger through ClinVar. A ClinVar drug-response record with no
-ClinPGx annotation at 1B-2B is limited, with the reason in words. A refresh grades the same
+the annotations. ClinVar's record does not say which genotype it means or in which direction, so
+beside ClinPGx annotations it draws no conclusion, whether you carry the variant or not: it is
+unassessed and names them with their drugs, and the verdicts are theirs alone. A ClinVar
+drug-response record with no ClinPGx annotation is a limited finding when carried, and its reason
+says the same of its direction (BR-217). A refresh grades the same
 calls by this rule, so a drug result can change grade at it.
+
+<a id="clinpgx-direction"></a>**Which genotype a ClinPGx annotation is about.** ClinPGx writes one text for each genotype, and
+the one at more risk is often the common one without the variant: for ITPA rs1127354 and
+ribavirin it is CC that "may have an increased risk of anemia". So a finding is the genotype
+its own text calls worse than another, two reference copies included, and a non-finding the
+one it calls better. The words "less favourable" and "more favourable" are Genokeeper's reading
+of the comparison, not ClinPGx's; a genotype between the other two is "less favourable" when it is
+worse than either. The text is read by a strict rule, on its first sentence: one outcome (risk,
+likelihood or response), named genotypes to compare each direction with, no condition or denial,
+and three texts that agree. More risk is worse. More response is better only to a treatment: the
+annotation names a condition, and no drug in it is a substance whose use ICD-10 classes as a
+disorder of its own (F10 to F19: alcohol, opioids, sedatives, stimulants, tobacco and others; a
+medicine among them is left out too, since the file does not say which use is meant) or a
+diagnostic agent (ATC group V04, as methacholine in asthma). A sentence about some people alone
+(men, children, one ancestry, carriers of another variant) or about a donor's genotype is not
+read. A disease is: it is the statement's condition. Of the 28 annotations at levels 1B to 2B a
+run places (download of 2026-12-05) it reads 21, and of the 1,437 at level 3 it reads 479. A first
+version read 60 more, among them opposite statements by disease and "more response" to nicotine as
+good; each such shape was then searched for in all 1,694 annotations it had read. Where the rule
+does not read a text the statement is unassessed and says why, with the text, unless it is about
+an amount of the drug, and the page's link. Two annotations of a tumour's variant (EGFR T790M) are left out. The dashboard and
+`query` give ClinPGx's text for your genotype, never one that speaks of a dose, and how common
+that genotype is worldwide: expected from the allele's frequency in the HGDP+1kGP panel, a
+mixture of 3,380 people (6,760 alleles) from everywhere, so your own population can differ a lot. Where
+the panel lacks the allele, and on chrX, nothing is said of it (36 of the 605 sites of level 3, 18
+of them on chrX).
 
 ### Reads from a BAM or CRAM
 
@@ -1146,8 +1181,15 @@ the gene's stage-3 statement leads the sites with its own answer (the copy numbe
 repeat count against its thresholds), and the mechanism flag is cleared when that statement
 is assessed. CFTR's poly-T/TG (stage 3e) is printed as its own line, never as
 cystic-fibrosis carrier status. Population frequency is assessed
-for a run whose versions list `gnomad_faf`: there a pathogenic claim common in gnomAD v4.1
-(BA1, or its gene's BS1) is graded `conflicting`. Drug questions read `--topic drugs`
+for a run whose versions list `gnomad_faf`: there a pathogenic claim above BA1 (5%, outside
+ClinGen's exception list and two alleles we add to it, G6PD V68M and CFTR's 5T), or above its gene's BS1 with under two review stars, is graded
+`conflicting`; with two stars or more and no conflict its stars outrank BS1, and the reason
+says that it is more common than expected for the gene, which does not say how often it causes
+the disease. A claim is filed under the gene whose curated disease its
+record names, when several genes overlap the variant. `actionable` in an ACMG SF gene leaves
+out truncating RYR1 and APOB variants, whose diseases (recessive muscle disease, low
+cholesterol) are not the ones the list names; for APOB this is our reading of ClinGen's
+dosage curation, as the list itself prints "All P and LP". Drug questions read `--topic drugs`
 (PharmCAT's gene results, PharmGKB's annotations, ClinVar's drug responses); the skill
 never gives a dose or a drug choice and sends you to a prescriber.
 The same data from the command line:

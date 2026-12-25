@@ -8,15 +8,17 @@ review status, rsID, condition and its IDs come from the record itself.
 
 import re
 import tempfile
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 import pysam
 
 from genokeeper.annotate.vep import fasta_contigs
+from genokeeper.evidence.clingen import Curation
 from genokeeper.evidence.clinvar import clnsig_class
+from genokeeper.evidence.disease import own_gene, parse_clndisdb
 from genokeeper.genelists import LISTED, GeneList
 from genokeeper.tools import run_tool
 from genokeeper.variants.key import make_vid, ucsc_contig
@@ -86,10 +88,9 @@ def _terms(clnsig: str) -> set[str]:
     return {term.strip("_ ") for term in _TERM_SEP.split(clnsig) if term}
 
 
-def _gene(geneinfo: str, genes: set[str]) -> str:
-    symbols = _symbols(geneinfo)
-    listed = [symbol for symbol in symbols if symbol in genes]
-    return (listed or symbols or [""])[0]
+def _genes(geneinfo: str, listed: set[str]) -> list[str]:
+    """GENEINFO's symbols, the listed ones first; one empty symbol for a record of none."""
+    return sorted(_symbols(geneinfo), key=lambda s: s not in listed) or [""]
 
 
 def is_primary(chrom: str) -> bool:
@@ -143,6 +144,8 @@ class Claim:
     rsid: str | None
     # MC as ClinVar writes it (`SO:0001587|nonsense,...`): slice 1e's truncations.
     consequence: str = ""
+    # Every gene the record overlaps, `gene` first (`own_genes`).
+    genes: Sequence[str] = ()
 
 
 @dataclass(frozen=True)
@@ -225,7 +228,7 @@ def build_claims(
 
     Gene, CLNSIG, review status, rsID, condition and its IDs come from the record itself:
     the GRCh38 release alone, no GRCh37 join. The gene is the first listed symbol of
-    GENEINFO, else its first symbol."""
+    GENEINFO, else its first symbol, until `own_genes` reads the curations."""
     genes = {gene for name in LISTED for gene in lists[name].genes}
     contigs = fasta_contigs(fasta)
     dropped: dict[str, int] = dict.fromkeys(CLAIM_DROP_REASONS, 0)
@@ -268,10 +271,11 @@ def build_claims(
         if max(len(ref), len(alt)) - 1 > STRUCTURAL_VARIANT_BASES:
             dropped["structural_variant"] += 1
             continue
+        symbols = _genes(record.info["GENEINFO"], genes)
         claims.append(
             Claim(
                 variation_id=record.variation_id,
-                gene=_gene(record.info["GENEINFO"], genes),
+                gene=symbols[0],
                 clnsig=record.info["CLNSIG"],
                 clnrevstat=record.info["CLNREVSTAT"],
                 disease_ids=record.info["CLNDISDB"],
@@ -283,11 +287,26 @@ def build_claims(
                 vid=make_vid(chrom, pos, ref, alt),
                 rsid=_rsid(record.info["RS"]),
                 consequence=record.info["MC"],
+                genes=symbols,
             )
         )
     order = {name: i for i, name in enumerate(contigs)}
     claims.sort(key=lambda c: (order[c.chrom], c.pos, c.ref, c.alt, c.variation_id))
     return ClaimSet(claims=claims, input_rows=input_rows, dropped=dropped)
+
+
+def own_genes(found: ClaimSet, curations: Mapping[str, list[Curation]]) -> ClaimSet:
+    """`found` with each claim under the gene its own diseases name (`disease.own_gene`).
+    Apart from `build_claims`, whose result is cached, so new curations do not rebuild it."""
+    return replace(
+        found,
+        claims=[
+            replace(c, gene=own_gene(c.genes, parse_clndisdb(c.disease_ids), curations))
+            if len(c.genes) > 1
+            else c
+            for c in found.claims
+        ],
+    )
 
 
 def check_clinvar38(clinvar38: Path) -> None:

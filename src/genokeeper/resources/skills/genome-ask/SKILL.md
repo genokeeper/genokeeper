@@ -200,7 +200,8 @@ Fit the filters to the question:
       once, under its call's first warning that starts with `genotype unknown` (e.g.
       `genotype unknown: no-call`, `genotype unknown: no coverage`) or, for chrM in a run
       built from a VCF, `needs the reads`; or `no call row` when the
-      site has no call at all; a gene result (no marker) under its gene call's first
+      site has no call at all; a ClinPGx annotation, or ClinVar's drug-response record beside
+      one, that gives no conclusion under its own reason, on a known call; a gene result (no marker) under its gene call's first
       warning that starts with `gene call unresolved`; a claim with no marker and no gene
       call under the reason it carries (a polygenic score's `score overlap …`, below 0.75,
       with a weak score's `weak predictive power: …` after it; a condition no score covers,
@@ -390,7 +391,8 @@ Each finding has these keys:
     - `decile`: the decile 1–10 the percentile falls in, or null; what the user is shown,
       since one genome's score is less precise than its percentile.
 - `actionable` — true when a guideline-level action exists (e.g. a finding ACMG SF v3.3
-  would report: in a recessive SF gene only two copies, TTN truncating variants only, HFE
+  would report: in a recessive SF gene only two copies, TTN truncating variants only, RYR1 and APOB
+  truncating variants never, HFE
   p.C282Y homozygotes only). It is a reason to talk to a doctor, not an instruction.
 - `claim` — the claim itself, as JSON; for ClinVar (`clinvar_germline`):
   - `schema`: the claim schema id, `genomelab.claim/1`;
@@ -474,6 +476,13 @@ Each finding has these keys:
     (`https://www.clinpgx.org/clinicalAnnotation/<id>`);
   - `category`: what the evidence is about — `Efficacy`, `Toxicity`, `Metabolism/PK`,
     `Other`, joined by `; ` — or null (a category naming a dose is never kept);
+  - `genotype_label`: the user's genotype as the source writes it (`CC`), or null (unknown, one X in
+    a man, or another allele);
+  - `direction`: `less favourable` (worse than at least one other genotype) or `more
+    favourable`: genokeeper's reading of the source's comparison, not the source's words; null
+    when it reads none;
+  - `text`: ClinPGx's own text for that genotype; null when it speaks of a dose, never kept;
+  - `genotype_share`: the share of people worldwide expected to have that genotype, or null;
 
   for a predicted finding (`predicted_variant`, id `predicted:<vid>:<transcript>`, source
   `vep`, at a marker), a variant ClinVar has not classified, with its `classification` always
@@ -976,14 +985,25 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   called and why (its `gene call unresolved: …` warning), never a phenotype for it.
 - `pharmgkb:<annotation_id>` — a PharmGKB (ClinPGx) clinical annotation of level 1B
   (strong) or 2A/2B (moderate) at a marker, in a gene PharmCAT's report gives no drug
-  (outside PharmCAT's genes, or F2, F5 and IFNL3): a finding where the user carries the
-  allele. It is research-grade evidence, not a guideline; say so. For F2 and F5, PharmCAT's
+  (outside PharmCAT's genes, or F2, F5 and IFNL3): a finding where the source's text gives
+  the user's genotype more risk or less response than another, which is often the common
+  genotype without the variant; a non-finding where it gives it less risk or more response.
+  Give `text` in short with what it compares, and beside it how common the genotype is
+  (`genotype_share`, "about 8 in 10 people worldwide"; "under 1%" below 0.01, "over 99%"
+  above 0.99), so a usual genotype does not sound special; without a share say nothing of
+  how common it is. Never say that ClinPGx calls a genotype favourable. With `direction`
+  null it is unassessed: give its reason, the genotype, and `text` or the page, and draw no
+  conclusion. It
+  is research-grade evidence, not a guideline; say so. For F2 and F5, PharmCAT's
   `pharmcat:<gene>` holds the gene call with no drugs (`claim.drugs` empty): name the call,
   and take the drugs from the PharmGKB annotations.
 - ClinVar's `drug_response` — a `clinvar:<variation_id>` claim with that classification,
   always limited (its stars are the submitter's review status); its reason names what
-  grades the variant instead: the `pharmgkb:` annotation at its allele or the gene's
-  `pharmcat:` call. Answer from that row.
+  grades the variant instead: the `pharmgkb:` (or, at level 3, `pharmgkb_research:`)
+  annotation at its allele or the gene's `pharmcat:` call. Answer from that row. Beside
+  annotations the record is always unassessed (`no conclusion: …`, naming them with their
+  drugs), never "not a finding". Without them a carried one is a finding that says only that
+  the variant bears on a drug: add that ClinVar gives no genotype and no direction.
 
 The store holds no dosing text, and the answer gives none:
 
@@ -1496,7 +1516,9 @@ actionable and none of the new ones is a watch item (TCF4's intermediate and PAB
   disorder, and 5T on both copies beside a long TG can itself cause one.
   It is never "a cystic fibrosis carrier": `genotype --gene CFTR` prints it as its own line
   beside the cystic-fibrosis answer from the ClinVar sites, its `answer` is `unknown`
-  whatever its kind, and "no 5T allele" is no negative cystic-fibrosis test. TG and T are
+  whatever its kind, and "no 5T allele" is no negative cystic-fibrosis test. ClinVar's own 5T claim
+  (`clinvar:242535`) answers `information` when carried, never `carrier`, and its reason says
+  the same. TG and T are
   typed apart, so the phase of the two tracts is not determined; say so.
 - **TCF4** (Fuchs endothelial corneal dystrophy) may be a finding at validity limited,
   confirmed by repeat-primed PCR and an eye examination: not a diagnosis.
@@ -1621,7 +1643,8 @@ unassessed "not calibrated", never normal; a tool that failed leaves it unassess
   give the blood group's and name the trait's.
 - **Pharmacogenomics.** `pharmcat:G6PD-gap` is always unassessed: `not covered: PharmCAT
   does not call the G6PD Mediterranean haplotype or Villeurbanne`, so a normal G6PD result
-  does not exclude them. UGT1A1\*28 is read only when the calibration trusts it; otherwise
+  does not exclude them. ClinVar's own claims do name Mediterranean (`clinvar:100057`): when
+  one is carried, say so beside PharmCAT's result, which does not count it. UGT1A1\*28 is read only when the calibration trusts it; otherwise
   UGT1A1's gene call warns `UGT1A1*28 (rs3064744, TA repeat) not read: graded low, not
   calibrated`. IFNL3's result is a non-finding, `retired by CPIC (peginterferon pairs)`.
   PharmCAT gets read-backed phase only when the calibration trusts it; without it its
@@ -1728,9 +1751,12 @@ against the primary sequence, which carries an extra base in its exon; see Predi
 findings), nor are inversions and translocations, and each screen can miss one.
 **Population frequency is assessed only for a run whose `versions` has a `gnomad_faf` key**:
 there, a pathogenic-class claim whose gnomAD v4.1 filtering allele frequency (grpmax FAF95)
-is above ACMG BA1, or above its gene's BS1, is `conflicting`, and `validity.reason` names
-the frequency; an allele on ClinGen's BA1 exception list is exempt. A site absent from the
-frequency table is rare in gnomAD or absent from it, and gets no frequency reason. For any
+is above ACMG BA1, or above its gene's BS1 with under two review stars, is `conflicting`, and
+`validity.reason` names the frequency. With two stars or more and no conflict a claim above
+BS1 keeps its level, and the reason says it is more common than expected for the gene: never
+read that as a lower chance of illness. An allele on
+ClinGen's BA1 exception list is exempt, and so are two we add: G6PD V68M (the African A-
+allele) and CFTR's 5T. A site absent from the frequency table is rare in gnomAD or absent from it, and gets no frequency reason. For any
 other run, say population frequency was not checked.
 Questions about other topics get a plain answer that the store does not cover them yet.
 

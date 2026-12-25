@@ -116,6 +116,17 @@ def merge(
     return curations, sources
 
 
+def gene_diseases(
+    clingen: Mapping[str, list[Curation]], gencc: Mapping[str, list[Curation]]
+) -> dict[str, list[Curation]]:
+    """Each gene's diseases by either source, for the gene a ClinVar record is about
+    (`disease.own_gene`). Grading reads `merge`, where ClinGen's word replaces GenCC's."""
+    return {
+        gene: [*clingen.get(gene, []), *aggregate(gencc.get(gene, []))]
+        for gene in clingen.keys() | gencc.keys()
+    }
+
+
 def newest_gencc(lab: Path) -> Path | None:
     """The GenCC export of the newest `<lab>/gencc/<YYYYMMDD>/` holding one, or None."""
     folder = lab / "gencc"
