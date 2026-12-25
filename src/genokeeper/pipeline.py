@@ -136,6 +136,7 @@ from genokeeper.align import (
     refuse_non_fastq,
 )
 from genokeeper.ancestry import closest as fine_closest
+from genokeeper.ancestry import extended as fine_extended
 from genokeeper.ancestry.admixture import (
     pruned_alleles,
     read_groups,
@@ -3939,6 +3940,7 @@ FINE_REFERENCE_FILES = (
 # The typing steps' names in `TypingResults.failed` ("<tool> failed: <line>").
 HHV6_STEP, ROH_STEP, RBCEQ2_STEP = "HHV-6", "ROH", "RBCeq2"
 ADMIXTURE_STEP, ARCHAIC_STEP, CLOSEST_STEP = "fastmixture", "hmmix", "closest"
+CLOSEST_EXTENDED_STEP = "closest-extended"
 HHV6_COVERAGE = "coverage.tsv"
 ROH_SITES, ROH_OUT = "sites.vcf.gz", "roh.txt"
 RBCEQ2_SITES = "rbceq2_sites.vcf"
@@ -3948,6 +3950,7 @@ BLOODGROUPS_JSON, ADMIXTURE_JSON, ARCHAIC_JSON, CLOSEST_JSON = (
     "archaic.json",
     "closest.json",
 )
+CLOSEST_EXTENDED_JSON = "closest_extended.json"
 
 
 def _discard(_result: object) -> None:
@@ -3973,6 +3976,7 @@ class TypingResults:
     admixture: dict[str, float] | None = None
     archaic: ArchaicShare | None = None
     closest: dict[str, object] | None = None
+    closest_extended: dict[str, object] | None = None
     failed: dict[str, str] = field(default_factory=dict)
 
 
@@ -4018,7 +4022,11 @@ def typing_steps(
     - `archaic`: hmmix on `vcf`;
     - `closest` (only with the fine reference built, `ancestry.build_fine`): our calls at
       its sites, projected on its PCA (`ancestry.closest.project_person`), with the share of
-      the sites we genotyped.
+      the sites we genotyped;
+    - `closest-extended` (under the same condition, only with the second reference built,
+      `ancestry.extended`): our calls at that reference's sites in one projection
+      (`ancestry.closest.nearest_person`). Its failure is in `failed` under its own name and
+      is no reason to withhold the closest statement.
 
     `calls_key` stands for the calls and their grading (the run's: its call step and its
     calibration table; the calibration's: the call step and its own grade): every step that
@@ -4230,39 +4238,57 @@ def typing_steps(
         lambda path: {g: float(v) for g, v in json.loads(path.read_text()).items()},
     )
 
-    fine = fine_reference_dir(lab)
+    def placed(
+        tool: str,
+        ref: Path,
+        place: Callable[[Path, Path, Path], dict[str, object]],
+        result: str,
+    ) -> dict[str, object] | None:
+        """The step that places the person on the reference in `ref` by `place`; None
+        without that reference's manifest."""
 
-    def build_closest(out: Path) -> None:
-        alleles = pruned_alleles(fine / "pruned.bim")
-        calls = graded(alleles, out / "scratch")
-        target = write_target_vcf(
-            ((a, calls[a], level(a, calls[a])) for a in alleles),
-            out / "target.vcf.gz",
-            one_row_per_alt=True,
-        )
-        found = fine_closest.project_person(
-            to_bed(target, out / "bed" / "target.bed", output_chr="chr26"),
-            fine,
-            out / "projection",
-        )
-        found["genotyped"] = fine_closest.genotyped_share(target)
-        (out / CLOSEST_JSON).write_text(json.dumps(found))
+        def build(out: Path) -> None:
+            alleles = pruned_alleles(ref / "pruned.bim")
+            calls = graded(alleles, out / "scratch")
+            target = write_target_vcf(
+                ((a, calls[a], level(a, calls[a])) for a in alleles),
+                out / "target.vcf.gz",
+                one_row_per_alt=True,
+            )
+            found = place(
+                to_bed(target, out / "bed" / "target.bed", output_chr="chr26"),
+                ref,
+                out / "projection",
+            )
+            found["genotyped"] = fine_closest.genotyped_share(target)
+            (out / result).write_text(json.dumps(found))
 
-    closest = (
-        step(
-            CLOSEST_STEP,
-            "closest",
+        if not (with_fine and (ref / FINE_MANIFEST).is_file()):
+            return None
+        return step(
+            tool,
+            tool,
             CLOSEST_STEP_VERSION,
             lambda: (
                 [calls_key, IMAGES["pgsc_plink2"], fine_closest.DESIGN]
-                + [sha(fine / name) for name in FINE_REFERENCE_FILES]
+                + [sha(ref / name) for name in FINE_REFERENCE_FILES]
             ),
-            CLOSEST_JSON,
-            build_closest,
+            result,
+            build,
             lambda path: json.loads(path.read_text()),
         )
-        if with_fine and (fine / FINE_MANIFEST).is_file()
-        else None
+
+    closest = placed(
+        CLOSEST_STEP,
+        fine_reference_dir(lab),
+        fine_closest.project_person,
+        CLOSEST_JSON,
+    )
+    closest_extended = placed(
+        CLOSEST_EXTENDED_STEP,
+        fine_extended.reference_dir(lab),
+        fine_closest.nearest_person,
+        CLOSEST_EXTENDED_JSON,
     )
 
     hmmix_inputs = [p for p in files.required() if p.is_relative_to(files.hmmix)]
@@ -4298,6 +4324,7 @@ def typing_steps(
         admixture=admixture,
         archaic=archaic,
         closest=closest,
+        closest_extended=closest_extended,
         failed=failed,
     )
     return results, steps
@@ -5613,6 +5640,16 @@ def run_genome(
         if fine_table is None
         else typing_not_run(CLOSEST_STEP)
     )
+    fine_gate = fine_extended.read_gate(lab)
+    if (
+        fine_gate is None
+        and fine_extended.reference_dir(lab).joinpath("manifest.json").is_file()
+    ):
+        print(
+            "genokeeper run: the second fine reference is not read: its gate is missing or"
+            " was measured under other settings; run `genokeeper build-fine-panel`",
+            file=sys.stderr,
+        )
     no_population = None if similarity is not None else f"not run: {similarity_failed}"
     typing_sources: list[Source] = [
         HlaSource(
@@ -5661,6 +5698,8 @@ def run_genome(
             admixture=typing.admixture,
             archaic=typing.archaic,
             closest=typing.closest,
+            closest_extended=typing.closest_extended,
+            fine_gate=fine_gate,
             fine_table=fine_table,
             not_run={
                 name: why
