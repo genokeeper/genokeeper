@@ -250,7 +250,9 @@ Each finding has these keys:
   - `by_answer`: a map of `answer` to count over those sites;
   - `by_level`: a map of reliability level to count over those whose genotype is known;
   - `possible_carriers`: how many of the gene's sites, its gene-level statement included,
-    answer `possible_carrier` (see Stage 3d screening); never counted in `carried`;
+    answer `possible_carrier` (see Stage 3d screening); never counted in `carried`. Null, not
+    0, when none was found but the deletion, depth or insertion screen did not run or the
+    gene's own statement is unassessed: say it is not known;
   - `deletions`: how many of the gene's sites are deletions of 50 bp or more from the
     screen (source `deletions`, any kind), each `needs_confirmation` or `possible_carrier`;
     never among the pathogenic sites, so `carried` never counts one;

@@ -143,7 +143,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - JSON contract change, for anything that reads it: in `genokeeper genotype --gene … --json`,
   `gene.deletions`, `gene.copy_number` and `gene.insertions` are null where that screen did not
   run (they were 0; 0 now means it ran and shows none), and so is `gene.deletion_screen_limit`
-  where neither the deletion nor the depth screen ran. There and in `genokeeper query --gene …
+  where neither the deletion nor the depth screen ran. `gene.possible_carriers` keeps any number
+  found, and is null in place of 0 where one of those three screens did not run or the gene's own
+  statement is unassessed. There and in `genokeeper query --gene …
   --json`, `coverage.owner` is null and `coverage.note` speaks of the gene's own coverage where the
   tool that would state the gene assessed nothing in that run. No key is added or removed
   ([the fields](docs/reference.md#asking-about-the-genome)).

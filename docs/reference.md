@@ -1125,6 +1125,9 @@ Two groups of JSON fields follow what the run's own screens did:
   what each screen shows in the gene. Null means the screen did not run (a run built from a VCF,
   no calibration table, a failed tool); 0 means it ran and shows none, which is not "no
   deletion". `gene.deletion_screen_limit` is null where neither the deletion nor the depth screen ran.
+  `gene.possible_carriers` is any number found, also when only some screens ran; with none found it
+  is 0 only where all three ran and no statement of the gene's own (a repeat locus, SMN1, a paralog
+  locus) is unassessed, else null.
 - `coverage.owner` and `coverage.note` (`query --gene … --json`, and `gene.coverage` in
   `genotype`): `owner` names the stage-3 tool that states the gene (`smn`, `expansionhunter`), and
   the note then reads `assessed by <owner>`, only where that tool assessed something there in this

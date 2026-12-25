@@ -428,14 +428,17 @@ def _gene_summary(
             return None
         return sum(1 for s in sites if _source(s) == source)
 
+    possible = sum(1 for s in sites if s["answer"] == Answer.POSSIBLE_CARRIER)
+    # What was found is said; no zero while a screen, or the gene's own statement, is silent.
+    unseen = not SV_NOUNS.keys() <= assessed or any(
+        s["kind"] == Kind.UNASSESSED and s["marker"]["grch38"] is None for s in sites
+    )
     return {
         "pathogenic_sites": len(pathogenic),
         "carried": by_answer[Answer.CARRIER],
         "by_answer": by_answer,
         "by_level": by_level,
-        "possible_carriers": sum(
-            1 for s in sites if s["answer"] == Answer.POSSIBLE_CARRIER
-        ),
+        "possible_carriers": possible or (None if unseen else 0),
         "deletions": count(DELETIONS_TOOL),
         "copy_number": count(CNV_TOOL),
         "insertions": count(INSERTIONS_TOOL),

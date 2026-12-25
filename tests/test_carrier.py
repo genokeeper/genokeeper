@@ -237,6 +237,49 @@ def test_a_screen_is_said_to_have_run_only_where_it_assessed_something(
     ]
 
 
+@pytest.mark.parametrize(
+    ("silent", "found", "own", "expected"),
+    [
+        (None, False, "non_finding", 0),
+        ("deletions", False, "non_finding", None),
+        ("cnv", False, "non_finding", None),
+        ("insertions", False, "non_finding", None),
+        (None, False, "unassessed", None),
+        ("cnv", True, "non_finding", 1),
+        (None, True, "unassessed", 1),
+    ],
+)
+def test_no_possible_carrier_is_a_zero_only_where_every_screen_spoke(
+    con: duckdb.DuckDBPyConnection,
+    silent: str | None,
+    found: bool,
+    own: str,
+    expected: int | None,
+) -> None:
+    """A possible carrier found is counted whatever else failed; none found is 0 only when
+    the three screens ran and the gene's own statement is assessed."""
+    claim = {"type": "copy_number"}
+    rows = [
+        Row(f"{s}:1", "unassessed" if s == silent else "non_finding", level=None)
+        for s in ("deletions", "cnv", "insertions")
+    ]
+    rows += [Row("paralogs:2", own, "STRC", level=None, claim=claim)]
+    # A site without a genotype is counted as unknown elsewhere: it silences nothing here.
+    no_call = ["genotype unknown: no-call"]
+    rows += [
+        Row(
+            "clinvar:4", "unassessed", "STRC", "low", dosage="unknown", warnings=no_call
+        )
+    ]
+    if found:
+        rows += [Row("paralogs:3", "finding", "STRC", level=None, claim=claim)]
+        rows[-1] = replace(rows[-1], topic="carrier", validity="limited")
+    seed(con, rows)
+    con.execute("UPDATE statement SET source = split_part(statement_id, ':', 1)")
+    summary = genotype(con, None, gene="STRC").gene
+    assert summary is not None and summary["possible_carriers"] == expected
+
+
 def _deletion(
     con: duckdb.DuckDBPyConnection,
     gene: str,
@@ -441,7 +484,7 @@ def test_cnv_and_insertion_answers(con: duckdb.DuckDBPyConnection) -> None:
     )
     gene = result["gene"]
     assert (gene["copy_number"], gene["insertions"], gene["deletions"]) == (2, 1, None)
-    assert (gene["carried"], gene["possible_carriers"]) == (0, 0)
+    assert (gene["carried"], gene["possible_carriers"]) == (0, None)
     assert "a structural variant that needs confirmation; see its reason" in (
         _site_block(loss)
     )
@@ -610,7 +653,7 @@ def test_gene_summary_has_no_gene_level_answer(
             "information": 0,
         },
         "by_level": {"high": 2, "medium": 0, "low": 1},
-        "possible_carriers": 0,
+        "possible_carriers": None,
         # No screen ran in this store: a zero would read as a result.
         "deletions": None,
         "copy_number": None,

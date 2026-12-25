@@ -1167,6 +1167,10 @@ def test_owned_gene_is_not_called_unreliable(
         "smn",
         "assessed by smn",
     )
+    # SMN2's copies are in SMN1's statement: the same source answers for both.
+    seed_coverage(con, "SMN2", 0.06, owner=SMN_TOOL)
+    twin = query(con, None, Filters(gene="SMN2")).to_json()["coverage"]
+    assert (twin["owner"], twin["note"]) == ("smn", "assessed by smn")
     con.close()
     db = str(tmp_path / "genomelab.duckdb")
     assert main(["genotype", "--gene", "SMN1", "--db", db]) == 0

@@ -317,6 +317,9 @@ def _said(g: Genome, run_id: str, capsys: pytest.CaptureFixture[str]) -> list[st
         for lang in ("en", "ru"):
             page = dashboard.payload(con, run_id, g.store.parent / "none", lang=lang)
             said += _claims([page[k] for k in ("not_covered", "excluded", "screened")])
+            lines = page["not_covered"]["all"]
+            russian = [bool(re.search("[а-я]{3}", line)) for line in lines]
+            assert russian == [lang == "ru"] * len(lines)
             for key in ("none_in_run", "no_exclusions"):
                 assert re.search("assessed|оцен", page["messages"][key]), (key, lang)
     return said
@@ -329,7 +332,7 @@ def _gene(g: Genome, run_id: str, gene: str) -> dict[str, Any]:
     return found
 
 
-COUNTS = ("deletions", "copy_number", "insertions")
+COUNTS = ("deletions", "copy_number", "insertions", "possible_carriers")
 
 
 def test_a_run_from_a_file_never_says_a_screen_looked(
@@ -343,7 +346,7 @@ def test_a_run_from_a_file_never_says_a_screen_looked(
 
     assert _said(genome, run_id, capsys) == []
     summary = _gene(genome, run_id, "BRCA1")
-    assert [summary[k] for k in COUNTS] == [None, None, None]
+    assert [summary[k] for k in COUNTS] == [None] * 4
     text = "\n".join(carrier._gene_lines("BRCA1", summary))
     assert "None" not in text and "each needing" not in text
     missing = {text for _, text in carrier.SCREENS.values()}
@@ -374,7 +377,7 @@ def test_a_run_from_reads_says_only_what_its_own_screens_did(
     for gene in ("SMN1", "HTT"):
         note = _gene(genome, failed, gene)["coverage"]["note"]
         assert note.startswith("not reliably assessed"), gene
-    assert [_gene(genome, failed, "BRCA1")[k] for k in COUNTS] == [None] * 3
+    assert [_gene(genome, failed, "BRCA1")[k] for k in COUNTS] == [None] * 4
     # The first run's own answers still say what it looked at, and where it could not.
     summary = _gene(genome, ran, "SLC37A4")
     assert all(isinstance(summary[k], int) for k in COUNTS)
