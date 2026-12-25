@@ -9,7 +9,7 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 Each of these told a person something its own source does not say. They are in every release
 up to 0.3.1 that has the feature. A store keeps the old text until the genome is run again
-(`genokeeper run`; the cached steps are reused).
+(`genokeeper run`).
 
 - **The osteoporosis score was read backwards.** PGS002768 was shown as "bone mineral density (a
   low percentile means a higher osteoporosis risk)". The PGS Catalog describes it as a score "with
