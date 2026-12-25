@@ -151,3 +151,16 @@ def test_the_dpyd_note_names_the_bodies_that_do_advise_a_test() -> None:
     assert "CPIC advises testing" not in DPYD_NOTE
     assert "EMA" in DPYD_NOTE and "DPWG" in DPYD_NOTE
     assert "CPIC's guideline is for a genotype already known" in DPYD_NOTE
+
+
+def test_the_grading_key_is_the_one_of_0_3_1() -> None:
+    """The run keys its typing steps by a sha256 over every grading value
+    (`pipeline._grading_key`), so one changed value makes each person's next run repeat
+    them: the sites for the runs of homozygosity alone took 73 to 102 minutes on public
+    HG002. This is the key of v0.3.1's `config/grading.toml`. A value changed on purpose
+    moves it; say in the changelog what the next run repeats. A wording has no place in
+    that file (the ATXN3 sentence is `sources.repeats.SOURCES_DIFFER`)."""
+    from genokeeper.pipeline import _grading_key
+
+    released = "d82c1a0dd26e8b30fb0d88ea02579368b70e09204315885e32bd6bc40f0789ce"
+    assert _grading_key(load_grading()) == released
