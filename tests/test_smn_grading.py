@@ -87,10 +87,45 @@ def test_parascopy_low_quality_unassessed(tmp_path: Path) -> None:
     assert edge["kind"] == str(Kind.FINDING)
 
 
-def test_zero_copies_unassessed(tmp_path: Path) -> None:
-    statement, _ = _grade(tmp_path, _caller(0), _parascopy(0))
-    assert statement["kind"] == str(Kind.UNASSESSED)
-    assert "calling error" in statement["reason"]
+def test_zero_copies_from_both_callers_is_a_finding_to_confirm(tmp_path: Path) -> None:
+    """Zero SMN1 copies is the genotype of spinal muscular atrophy, not a sign of a calling
+    error in an adult: https://medlineplus.gov/genetics/condition/spinal-muscular-atrophy/
+    (type IV "often begins in early adulthood", with "four or more copies" of SMN2);
+    https://pubmed.ncbi.nlm.nih.gov/33090613/ (of 20 adults with type 4, 16 "had the
+    homozygous deletion of exon 7 in the SMN1 gene", 12 with four SMN2 copies);
+    https://pubmed.ncbi.nlm.nih.gov/22002043/ (an unaffected adult with it)."""
+    statement, gene_call = _grade(tmp_path, _caller(0, smn2=4), _parascopy(0))
+    assert (statement["kind"], statement["topic"]) == (str(Kind.FINDING), "risks")
+    reason = statement["reason"]
+    assert reason.startswith("screening result, needs confirmation by MLPA")
+    for words in (
+        "both callers find no SMN1 copy",
+        "causes spinal muscular atrophy",
+        "can begin in adulthood",
+        "treatable",
+        "false zero is possible and its rate is not measured",
+        "Not a diagnosis",
+    ):
+        assert words in reason
+    assert "calling error" not in reason and "healthy" not in reason
+    assert statement["actionable"] is False
+    assert json.loads(statement["claim"])["smn1"] == 0
+    assert (gene_call["level"], gene_call["agreed"]) == ("low", True)
+    assert gene_call["phenotype"] == "possible zero SMN1 copies (screening)"
+    assert gene_call["diplotype"] == "SMN1 0, SMN2 4"
+
+
+def test_a_zero_only_one_caller_gives_stays_unassessed(tmp_path: Path) -> None:
+    disagree, _ = _grade(tmp_path, _caller(0), _parascopy(1))
+    assert disagree["kind"] == str(Kind.UNASSESSED)
+    assert disagree["reason"] == "the two callers disagree on SMN1 (0 and 1)"
+    alone, _ = _grade(tmp_path, _caller(0), _parascopy(0, passed=False))
+    assert alone["kind"] == str(Kind.UNASSESSED)
+    assert "gave no usable SMN1 copy number" in alone["reason"]
+    silent, _ = _grade(tmp_path, _caller(None), _parascopy(0))
+    assert silent["kind"] == str(Kind.UNASSESSED)
+    withheld, _ = _grade(tmp_path, _caller(0), _parascopy(0), withheld="not covered: x")
+    assert (withheld["kind"], withheld["reason"]) == ("unassessed", "not covered: x")
 
 
 def test_not_run_and_withheld_unassessed(tmp_path: Path) -> None:

@@ -524,7 +524,8 @@ Each finding has these keys:
     the HHV-6 claim;
   - `rfc1`: RFC1's motif call, `call` and `description`; null for every other locus;
 
-  for SMN1 copy number (`smn_copy_number`, id `smn:SMN1`, topic `carrier`), with its `gene`
+  for SMN1 copy number (`smn_copy_number`, id `smn:SMN1`, topic `carrier`, or `risks`
+  for no copy at all), with its `gene`
   and `condition` as above:
   - `smn1`: SMN1's copy number, null when unassessed;
   - `smn2`: SMN2's copy number from SMNCopyNumberCaller, or null;
@@ -1238,6 +1239,13 @@ sample only). Ask for them with `--gene SMN1`, `--gene <gene>` or `--topic ances
   against `claim.thresholds`, and `not_a_finding_because` (its reason, e.g. a 2+0 carrier
   not excluded, "borderline, indeterminate"). A watch item is neither normal nor a finding:
   say what its reason says. `show smn:SMN1` gives the same statement.
+- No SMN1 copy from both callers (`claim.smn1` `0`, topic `risks`) is a finding and never
+  a calling error: it is the genotype of spinal muscular atrophy itself, which can begin in
+  adulthood and is treatable. Say what its `reason` says, in full: possible zero copies, to
+  be confirmed by MLPA, a false zero is possible and its rate is not measured, not a
+  diagnosis. `genotype` answers it `possible_carrier` like every stage-3 finding: do not
+  repeat that word, the user would possibly have the condition, not carry it. Its gene
+  call's reliability is `low`.
 - A locus the calibration withholds, a disagreement between the two SMN callers or a Y
   haplogroup Yleaf did not state is unassessed with its `reason`: never read it as normal.
   What the calibration withheld keeps its value (see Withheld values).

@@ -2,8 +2,11 @@
 
 One statement (`smn:SMN1`) under carrier and one `gene_call`. A finding needs one SMN1 copy
 from both SMNCopyNumberCaller and Parascopy, worded "screening result, needs confirmation";
-the tools disagreeing, a call missing, a tool not run or withheld, or no SMN1 copy at all
-(a calling error in a healthy adult) is unassessed, never normal. SMN2's copy number is
+no SMN1 copy from both is a finding under risks, worded as possible zero copies to confirm
+by MLPA, never a diagnosis and never a calling error: it is the genotype of spinal muscular
+atrophy, which can begin in adulthood (design decision, 2026-12-25), and the rate of a
+false zero is not measured, so its gene call is low. The tools disagreeing, a call
+missing, a tool not run or withheld is unassessed, never normal. SMN2's copy number is
 shown as information. Nothing here is actionable.
 """
 
@@ -32,7 +35,12 @@ TWO_COPIES_REASON = (
     "reduced risk; a 2+0 carrier (both copies on one chromosome) is not excluded"
 )
 SILENT_CARRIER_REASON = f"{CONFIRM}: possible silent carrier (g.27134T>G)"
-ZERO_REASON = "SMN1 = 0 in a healthy adult: a calling error"
+ZERO_REASON = (
+    f"{CONFIRM} by MLPA: both callers find no SMN1 copy. No SMN1 copy causes spinal"
+    " muscular atrophy, which can begin in adulthood and is treatable. A false zero is"
+    " possible and its rate is not measured. Not a diagnosis."
+)
+ZERO_PHENOTYPE = "possible zero SMN1 copies (screening)"
 
 
 def _shown(value: float | None) -> str:
@@ -79,7 +87,7 @@ class SmnSource:
                 None,
             )
         if a == 0:
-            return Kind.UNASSESSED, ZERO_REASON, None
+            return Kind.FINDING, ZERO_REASON, ZERO_PHENOTYPE
         if a == 1:
             return Kind.FINDING, FINDING_REASON, "SMA carrier (screening)"
         marker = self.caller.g27134tg if self.caller is not None else None
@@ -96,6 +104,7 @@ class SmnSource:
         smn1 = None if caller is None else caller.smn1
         smn2 = None if caller is None else caller.smn2
         assessed = kind is not Kind.UNASSESSED
+        zero = phenotype == ZERO_PHENOTYPE
         callers: dict[str, str] = {}
         if caller is not None:
             callers[CALLER_NAME] = (
@@ -137,7 +146,7 @@ class SmnSource:
             "reason": reason,
             "effect": None,
             "actionable": False,
-            "topic": str(Topic.CARRIER),
+            "topic": str(Topic.RISKS if zero else Topic.CARRIER),
             "source": SMN_TOOL,
             "source_id": SMN_GENE,
             "source_version": f"{SMNCALLER_VERSION}; {PARASCOPY_VERSION}",
@@ -153,7 +162,7 @@ class SmnSource:
             "activity_score": None,
             "callers": json.dumps(callers),
             "agreed": agreed,
-            "level": str(Level.MEDIUM if assessed else Level.LOW),
+            "level": str(Level.MEDIUM if assessed and not zero else Level.LOW),
             "warnings": []
             if assessed or reason is None
             else [f"{GENE_UNRESOLVED}: {reason}"],
