@@ -22,6 +22,7 @@ from genokeeper.config import load_grading
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.evidence.gwas import (
     Association,
+    _effect,
     direction,
     load_associations,
     locate,
@@ -580,6 +581,43 @@ def test_an_odds_ratio_of_exactly_one_goes_neither_way() -> None:
     assert direction("OR", 1.0) is None
     assert (direction("OR", 1.01), direction("OR", 0.99)) == ("higher", "lower")
     assert (direction("beta", 0.0), direction(None, None)) == (None, None)
+
+
+def test_a_direction_word_anywhere_makes_a_beta_and_none_an_odds_ratio() -> None:
+    """https://www.ebi.ac.uk/gwas/docs/fileheaders , "OR or BETA": "Appropriate unit and
+    increase/decrease are included for beta coefficients". The texts are shapes of the
+    catalog's file of 2026-12-08; its API holds the first five as a beta ("0.032977 unit
+    decrease" for GCST004734's rs36423) and the others as `or_value` (1.27 with "[NR]"
+    for GCST004798's rs34081947; 1.0 with "[-1.0188-3.0188]" for GCST010506's rs215807,
+    which no odds ratio's interval can be, so that row gets no effect)."""
+    betas = {
+        ("0.07", "[0.05-0.09] unit increase"): 0.07,
+        ("0.032977", "[0.024-0.042] unit decrease (EA)"): -0.032977,
+        ("2.795", "[1.65-3.94] unit increase (from TRACK-HD cohort)"): 2.795,
+        ("5.15", "[NR] unit decrease (initial cohort)"): -5.15,
+        ("0.5", "[0.4-0.6] Z-SCORE INCREASE"): 0.5,
+    }
+    for (value, text), signed in betas.items():
+        measure, number, _ = _effect(value, text)
+        assert (measure, number) == ("beta", signed), text
+        assert direction(measure, number) == ("lower" if signed < 0 else "higher")
+    ratios = {
+        ("0.88", "[0.84-0.92]"): "lower",
+        ("1.27", "[NR]"): "higher",
+        ("1.18", ""): "higher",
+        ("1.0869565", "[1.04-1.12] (Oncoarray)"): "higher",
+        ("1.65", "[1.35\u20132.02]"): "higher",
+    }
+    for (value, text), way in ratios.items():
+        measure, number, _ = _effect(value, text)
+        assert (measure, direction(measure, number)) == ("OR", way), text
+    assert _effect("1.0", "[-1.0188-3.0188]") == (None, None, None)
+
+
+def test_the_cached_associations_are_read_again_after_the_parsing_changed() -> None:
+    """The step is cached by the catalog's hash, so the same download would keep the old
+    effects and the old tie-break without a new step version."""
+    assert pipeline.GWAS_ALLELES_STEP_VERSION == "2"
 
 
 def test_a_tie_at_the_smallest_p_value_is_not_settled_by_row_order(

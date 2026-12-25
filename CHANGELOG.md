@@ -34,8 +34,11 @@ of polygenic scores and research associations are written again by the next
   odds.** Since 2021 the GWAS Catalog keeps an odds ratio under 1 as reported. A finding's claim
   now carries `effect_direction` (`higher`, `lower`, or none), and the skill says "associated
   with lower odds" for such an allele. Still open: a person with no copy of a lower-odds allele
-  reads a non-finding (BR-189), and a value the catalog gives without "increase" or "decrease"
-  is read as an odds ratio (BR-207).
+  reads a non-finding (BR-189).
+- **A research association's beta was read as an odds ratio where the catalog's text goes on
+  after "increase" or "decrease"** ("unit decrease (EA)"), so 0.03 was shown as "OR 0.03". The
+  word now counts wherever it stands. Of the 478,896 associations kept from the catalog of
+  2026-12-08, 370 change (BR-207).
 - **A repeat finding did not say whose it was.** A woman with one expanded AR copy of two was
   graded as a man is; she is now filed under carrier status (women with one expanded copy are
   typically unaffected). Both FXN alleles expanded, the genotype of Friedreich ataxia, was filed

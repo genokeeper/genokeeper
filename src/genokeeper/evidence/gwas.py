@@ -98,7 +98,7 @@ GWAS_DROP_REASONS = (
 _RSID = re.compile(r"rs\d+")
 _RISK_ALLELE = re.compile(r"(rs\d+)-(\S+)")
 _CHROMS = frozenset([*map(str, range(1, 23)), "X", "Y", "MT"])
-_DIRECTION = re.compile(r"\b(increase|decrease)\s*$")
+_DIRECTION = re.compile(r"\b(increase|decrease)\b", re.IGNORECASE)
 _NUMBER = r"-?\d+(?:\.\d+)?(?:[eE]-?\d+)?"
 _BOUNDS = re.compile(rf"\[\s*({_NUMBER})\s*-\s*({_NUMBER})\s*\]")
 _BASES = frozenset("ACGT")
@@ -151,7 +151,10 @@ def _p_value(text: str) -> Decimal | None:
 def _effect(
     value: str, ci_text: str
 ) -> tuple[str | None, float | None, tuple[float, float] | None]:
-    """The measure, value and CI of a row's `OR or BETA` and `95% CI (TEXT)`."""
+    """The measure, value and CI of a row's `OR or BETA` and `95% CI (TEXT)`. The catalog
+    writes a beta's unit and "increase" or "decrease" into the text, wherever a cohort's
+    name follows it, and nothing of the kind for an odds ratio; a value whose interval
+    reaches zero or below is no odds ratio and gets no effect."""
     try:
         number = float(value)
     except ValueError:
@@ -160,8 +163,9 @@ def _effect(
     ci = None if bounds is None else (float(bounds[1]), float(bounds[2]))
     direction = _DIRECTION.search(ci_text)
     if direction is None:
-        return ("OR", number, ci) if number > 0 else (None, None, None)
-    sign = -1.0 if direction[1] == "decrease" else 1.0
+        ratio = number > 0 and (ci is None or ci[0] > 0)
+        return ("OR", number, ci) if ratio else (None, None, None)
+    sign = -1.0 if direction[1].lower() == "decrease" else 1.0
     if ci is not None:
         low, high = sorted(sign * abs(b) for b in ci)
         ci = (low, high)
