@@ -6,14 +6,17 @@
   canonical splice ±1/2), a start-loss, a missense at or above [predicted]'s REVEL threshold
   (AlphaMissense's where REVEL has no score: one calibrated tool per variant), or a SpliceAI
   delta score at or above [predicted] spliceai. Anything else is a non-finding;
-- absent from gnomAD, or at or below its gene's BS1 and BA1 (`Grading.bs1_for`, as ClinVar
-  claims are graded), else a non-finding;
+- absent from gnomAD, or at or below its gene's BS1 and BA1, else a non-finding; the
+  fallback BS1 holds in a recessive gene too, where a ClinVar claim has BA1 alone
+  (`Grading.bs1_for`): a common allele is let through there because it is classified;
 - a loss of function (or start-loss) counts only in a gene ClinGen rates haploinsufficient
   (dosage score 3) or in a recessive carrier gene, Tier 3 or Tier 4 (`carrier_genes`; design
   decision, 2026-10-21: recessive genes never get score 3); else a non-finding, except on both copies in a recessive gene, which
   goes under research (`lof_gene_gate`, which slice 3b's deletions share). It must then
   pass every gate of the LoF filter (design decision, 2026-10-23; `failed_gate`), or it goes
-  under research with the gate named;
+  under research with the gate named. A gene of which ACMG SF reports truncating variants
+  alone (`REPORT_TRUNCATING`: TTN) passes the gene gate too, and its missense and splice
+  predictions go under research; a loss in `UNSETTLED_GENES` goes there as well;
 - in a listed gene (ACMG SF or a carrier list) it is placed as a pathogenic ClinVar claim
   would be (`clinvar.placement`): under risks in a dominant gene, carrier status for one copy
   in a recessive carrier gene; elsewhere it goes under research.
@@ -52,7 +55,12 @@ from genokeeper.evidence.clinvar import (
     ValidityGrade,
     placement,
 )
-from genokeeper.genelists import GeneList, carrier_genes, gene_mode
+from genokeeper.genelists import (
+    REPORT_TRUNCATING,
+    GeneList,
+    carrier_genes,
+    gene_mode,
+)
 from genokeeper.store.db import Kind, Topic, Validity
 
 PREDICTED_REASON = (
@@ -69,6 +77,16 @@ BELOW_THRESHOLDS = (
 )
 NOT_HAPLOINSUFFICIENT = (
     "loss of function in a gene neither haploinsufficient nor Tier 3"
+)
+TRUNCATING_ONLY = "ACMG's list reports only truncating variants of this gene"
+# ACMG SF genes of arrhythmogenic cardiomyopathy whose classified variants are nearly all
+# losses of function (ClinVar 2026-12-08: DSC2 107 of 109 P/LP, DSG2 132 of 139), while
+# ClinGen's dosage score is 1 and 2 (2026-12-13). ClinGen's PVS1 paper (PMC6185798) asks for
+# losses that are pathogenic without PVS1, which ClinVar's records do not say.
+UNSETTLED_GENES = frozenset({"DSC2", "DSG2"})
+ONE_COPY_UNSETTLED = (
+    "ClinGen finds the evidence that losing one copy of this gene causes disease"
+    " insufficient"
 )
 ONE_RECESSIVE_COPY = "one copy in a recessive gene outside carrier Tier 3"
 BOTH_COPIES = "both copies, in a recessive gene neither haploinsufficient nor Tier 3"
@@ -102,6 +120,7 @@ SPLICE_CONSEQUENCES = frozenset({"splice_donor_variant", "splice_acceptor_varian
 # no NMD data, which fails the gate: the gate never passes on missing data.
 TRACK = "in the last exon or within 50 nt of its junction (UCSC's NMD Escape track)"
 LAST_EXON = "in the last exon (VEP)"
+LAST_INTRON = "a splice change at the last intron"
 START_PROXIMAL = "within the first 100 coding bases"
 NO_NMD_DATA = "no NMD Escape data for the transcript"
 GATE_NO_NMD = f"3 NMD: {NO_NMD_DATA}"
@@ -167,7 +186,7 @@ def _genomic(regions: Sequence[EscapeRegion], offset: int) -> tuple[str, int] | 
 @dataclass(frozen=True)
 class Escape:
     """Where a new stop escapes nonsense-mediated decay (`TRACK`, `LAST_EXON`,
-    `START_PROXIMAL` or `NO_NMD_DATA`) and the stop's genomic position (None where neither
+    `LAST_INTRON`, `START_PROXIMAL` or `NO_NMD_DATA`) and the stop's genomic position (None where neither
     the track nor VEP places it)."""
 
     rule: str
@@ -180,9 +199,21 @@ def escape(record: VepRecord, regions: Sequence[EscapeRegion]) -> Escape | None:
     stop's CDS position (VEP's, of a CDS that `cds_length` gives with its stop codon, as
     the track counts it) says whether it lies among them, and the regions place it in the
     genome; a stop-gain's own position falling in a region is an escape too (the
-    cross-check of the two)."""
+    cross-check of the two). A canonical splice change that touches the two intron bases
+    beside a region is at the last intron, where whatever stop follows lies past the last
+    junction: an escape at its own position. Any other record has none."""
+    if not record.terms & (STOP_CONSEQUENCES | SPLICE_CONSEQUENCES):
+        return None
     if not regions:
         return Escape(NO_NMD_DATA, None)
+    chrom, pos, ref, _ = locus(record.vid)
+    if record.terms & SPLICE_CONSEQUENCES:
+        last = pos + len(ref) - 1
+        beside = any(
+            r.chrom == chrom and pos <= r.end + 2 and last >= r.start - 1
+            for r in regions
+        )
+        return Escape(LAST_INTRON, (chrom, pos)) if beside else None
     stop, length = new_stop(record), record.cds_length
     if stop is not None and stop <= START_BASES:
         # First, whatever else matches: a stop near the start is never rescued.
@@ -190,7 +221,6 @@ def escape(record: VepRecord, regions: Sequence[EscapeRegion]) -> Escape | None:
     tail = sum(r.end - r.start for r in regions)
     if stop is not None and length is not None and stop > length - tail:
         return Escape(TRACK, _genomic(regions, stop - (length - tail) - 1))
-    chrom, pos, _, _ = locus(record.vid)
     at = (chrom, pos) if "stop_gained" in record.terms else None
     if at and any(r.chrom == chrom and r.start < pos <= r.end for r in regions):
         return Escape(TRACK, at)
@@ -289,8 +319,8 @@ def failed_gate(site: Site, t: PredictedThresholds) -> str | None:
     if not r.mane:
         # A start-loss is never a finding, here as on a MANE transcript (gate 4).
         return GATE_START_LOSS if START_LOST in r.terms else GATE_NO_MANE
-    if r.terms & STOP_CONSEQUENCES:
-        if new_stop(r) is None:
+    if r.terms & (STOP_CONSEQUENCES | SPLICE_CONSEQUENCES):
+        if r.terms & STOP_CONSEQUENCES and new_stop(r) is None:
             return GATE_NO_STOP
         found = site.escape
         if found is not None and found.rule == NO_NMD_DATA:
@@ -390,7 +420,8 @@ def grade_predicted(
         return _non_finding(NOT_CARRIED)
     sf, carrier = lists["acmg_sf"].genes, carrier_genes(lists)
     mode = gene_mode(r.gene, lists, inheritance)
-    bs1 = grading.bs1_for(r.gene, autosomal_recessive=mode == "AR")
+    truncating_only = lists["acmg_sf"].report.get(r.gene) == REPORT_TRUNCATING
+    bs1 = grading.bs1_for(r.gene)
     if site.faf is not None and site.faf > grading.ba1:
         return _non_finding(BA1_REASON)
     if site.faf is not None and bs1 is not None and site.faf > bs1:
@@ -404,8 +435,12 @@ def grade_predicted(
             dosage=site.dosage,
             filtered=gate is None,
             carrier=carrier,
-            haploinsufficient=haploinsufficient,
+            haploinsufficient=haploinsufficient
+            | ({r.gene} if truncating_only else set()),
         )
+        if blocked == NOT_HAPLOINSUFFICIENT and r.gene in UNSETTLED_GENES:
+            reasons = [rule, ONE_COPY_UNSETTLED, *failed]
+            return _research(site.dosage, source_level, reasons)
         if blocked == BOTH_COPIES:
             # Unassessed where the genotype is unknown: it could be both copies.
             reasons = [rule, BOTH_COPIES, *failed]
@@ -416,6 +451,8 @@ def grade_predicted(
             return _non_finding(blocked)
         if gate is not None:
             return _research(site.dosage, source_level, failed)
+    elif truncating_only:
+        return _research(site.dosage, source_level, [rule, TRUNCATING_ONLY])
     if r.gene not in sf and r.gene not in carrier:
         return _research(site.dosage, source_level, [rule])
     kind, topic, reasons = placement(

@@ -31,7 +31,6 @@ from genokeeper.evidence.predicted import (
     BELOW_THRESHOLDS,
     NOT_CARRIED,
     NOT_HAPLOINSUFFICIENT,
-    STOP_CONSEQUENCES,
     TRUNCATING,
     EscapeRegion,
     Site,
@@ -91,8 +90,7 @@ class PredictedSource:
             chrom, pos, _, _ = locus(record.vid)
             transcript = record.transcript.split(".")[0]
             regions = self.escapes.get(transcript, [])
-            stops = record.terms & STOP_CONSEQUENCES
-            found = escape(record, regions) if stops else None
+            found = escape(record, regions)
             site = Site(
                 record=record,
                 dosage=called.dosage,

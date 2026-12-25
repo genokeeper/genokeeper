@@ -24,7 +24,7 @@ from fixtures.store_mini import seed
 
 from genokeeper.annotate.vep import VepRecord, vep_input
 from genokeeper.config import load_grading
-from genokeeper.evidence.clinvar import ValidityGrade
+from genokeeper.evidence.clinvar import BS1_REASON, ValidityGrade
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.evidence.predicted import (
     BOTH_COPIES,
@@ -42,11 +42,12 @@ from genokeeper.evidence.predicted import (
     GATE_TRANSCRIPT,
     GENETICIST_NOTE,
     NOT_CARRIED,
+    ONE_COPY_UNSETTLED,
     ONE_RECESSIVE_COPY,
     PREDICTED_REASON,
     START_PROXIMAL,
-    STOP_CONSEQUENCES,
     TRACK,
+    TRUNCATING_ONLY,
     Escape,
     EscapeRegion,
     Site,
@@ -112,8 +113,7 @@ def _record(**kw: object) -> VepRecord:
 
 
 def _site(record: VepRecord, regions: object = REGIONS, **kw: object) -> Site:
-    stops = record.terms & STOP_CONSEQUENCES
-    found = escape(record, regions) if stops else None  # type: ignore[arg-type]
+    found = escape(record, regions)  # type: ignore[arg-type]
     fields: dict[str, object] = {
         "record": record,
         "dosage": "1",
@@ -156,6 +156,62 @@ def test_lof_in_tolerant_gene_not_finding() -> None:
         grade = _grade(_site(_record(gene=gene)))
         assert grade.kind is Kind.NON_FINDING, gene
         assert grade.topic is None
+
+
+PVS1 = "https://pmc.ncbi.nlm.nih.gov/articles/PMC6185798/"
+
+
+def test_ttn_reports_its_truncations_alone() -> None:
+    """ACMG SF v3.3 (https://pmc.ncbi.nlm.nih.gov/articles/PMC12318660/), Table 1: "Only
+    truncating variants in the Titin gene (TTN tv) should be reported as a secondary
+    finding". ClinGen's dosage score there is 2, so the haploinsufficiency gate alone
+    dropped them. A missense or a splice prediction goes under research."""
+    for consequence in ("stop_gained", "splice_donor_variant"):
+        lost = _record(gene="TTN", consequence=consequence, splicevault_in_frame=False)
+        grade = _grade(_site(lost))
+        assert (grade.kind, grade.topic) == (Kind.FINDING, Topic.RISKS), consequence
+    for score in ({"revel": 0.8}, {"spliceai": 0.2}):
+        other = _grade(_site(_missense(gene="TTN", **score)))
+        assert (other.kind, other.topic) == (Kind.FINDING, Topic.RESEARCH)
+        assert other.reason is not None and TRUNCATING_ONLY in other.reason
+    gated = _grade(_site(_record(gene="TTN", pext=0.3)))
+    assert (gated.kind, gated.topic) == (Kind.FINDING, Topic.RESEARCH)
+
+
+def test_a_loss_in_dsc2_or_dsg2_is_research() -> None:
+    """Most of their classified variants are losses of function, but ClinGen scores the
+    evidence that one lost copy causes disease "little" (DSC2) and "some" (DSG2): neither
+    a finding nor dropped unsaid."""
+    for gene in ("DSC2", "DSG2"):
+        grade = _grade(_site(_record(gene=gene)))
+        assert (grade.kind, grade.topic) == (Kind.FINDING, Topic.RESEARCH), gene
+        assert grade.reason is not None and ONE_COPY_UNSETTLED in grade.reason
+
+
+@pytest.mark.parametrize(
+    ("vid", "gate"),
+    [
+        ("GRCh38:chr17:16001:G:A", GATE_NMD),  # the last intron's donor
+        ("GRCh38:chr17:16002:T:A", GATE_NMD),
+        ("GRCh38:chr17:19999:A:G", GATE_NMD),  # and its acceptor
+        ("GRCh38:chr17:20000:G:A", GATE_NMD),
+        ("GRCh38:chr17:16000:GGT:G", GATE_NMD),
+        ("GRCh38:chr17:12001:G:A", None),  # an earlier intron
+    ],
+)
+def test_a_splice_change_at_the_last_intron_escapes_decay(
+    vid: str, gate: str | None
+) -> None:
+    """ClinGen's PVS1 paper (`PVS1`), on canonical splice variants: "Similar approaches to
+    assessing NMD [...] should then be applied"; and "NMD is not predicted to occur if the
+    premature termination codon occurs in the 3' most exon". Rescued as a stop is."""
+    record = _record(
+        vid=vid, consequence="splice_donor_variant", splicevault_in_frame=False
+    )
+    grade = _grade(_site(record))
+    assert grade.topic == (Topic.RISKS if gate is None else Topic.RESEARCH)
+    assert gate is None or gate in (grade.reason or "")
+    assert _grade(_site(record, truncations_3prime=2)).topic == Topic.RISKS
 
 
 def test_homozygous_lof_in_recessive_gene_is_research() -> None:
@@ -494,10 +550,14 @@ def test_research_honours_the_dosage() -> None:
 
 def test_common_variant_excluded() -> None:
     """A prediction must be absent from gnomAD or at or below its gene's BS1 (BRCA1's
-    0.0001) and BA1; a recessive gene outside [bs1_by_gene] has only BA1."""
+    0.0001) and BA1. A recessive gene outside [bs1_by_gene] has the fallback BS1, 1%: the
+    exemption of healthy carriers' common alleles is for alleles ClinVar classifies.
+    ClinGen SVI on PM2 asks a prediction to be absent "or at extremely low frequency if
+    recessive" (https://clinicalgenome.org/site/assets/files/5182/pm2_-_svi_recommendation_-_approved_sept2020.pdf)."""
     assert _grade(_site(_record(), faf=0.00005)).kind is Kind.FINDING
     assert _grade(_site(_record(), faf=0.0002)).kind is Kind.NON_FINDING
-    assert _grade(_site(_record(gene="CFTR"), faf=0.02)).kind is Kind.FINDING
+    assert _grade(_site(_record(gene="CFTR"), faf=0.009)).kind is Kind.FINDING
+    assert _grade(_site(_record(gene="CFTR"), faf=0.04)).reason == BS1_REASON
     assert _grade(_site(_record(gene="CFTR"), faf=0.06)).kind is Kind.NON_FINDING
 
 

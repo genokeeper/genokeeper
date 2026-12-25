@@ -188,28 +188,32 @@ def merge_depth(
     *,
     min_overlap: float,
 ) -> list[Deletion]:
-    """One event per DELLY event and the CNVpytor event of its type it overlaps most, at
-    reciprocal overlap `min_overlap` or more: DELLY's coordinates and genotype, both
-    callers; each CNVpytor event joins one at most; the rest alone, DELLY's first. With
-    `cnvpytor` None (CNVpytor dropped by the calibration), DELLY's alone."""
+    """One event per DELLY event and CNVpytor event of its type at reciprocal overlap
+    `min_overlap` or more: DELLY's coordinates and genotype, both callers. Each event joins
+    one at most, the pairs of most overlap first (a tie by position), so the order of the
+    lists decides nothing; the rest alone, DELLY's first. With `cnvpytor` None (CNVpytor
+    dropped by the calibration), DELLY's alone."""
     if cnvpytor is None:
         return list(dellycnv)
     index = _Index((e.chrom, e.pos, e.end, i) for i, e in enumerate(cnvpytor))
-    used: set[int] = set()
-    merged: list[Deletion] = []
-    for d in dellycnv:
-        span = (d.chrom, d.pos, d.end)
-        overlaps = [
-            (reciprocal(span, (e.chrom, e.pos, e.end)), i)
-            for i in index.hits(d.chrom, d.pos, d.end)
-            if i not in used and (e := cnvpytor[i]).svtype == d.svtype
-        ]
-        best = max(overlaps, default=None)
-        if best is None or best[0] < min_overlap:
-            merged.append(d)
-            continue
-        used.add(best[1])
-        merged.append(replace(d, callers={**d.callers, **cnvpytor[best[1]].callers}))
+    pairs = []
+    for n, d in enumerate(dellycnv):
+        for i in index.hits(d.chrom, d.pos, d.end):
+            e = cnvpytor[i]
+            overlap = reciprocal((d.chrom, d.pos, d.end), (e.chrom, e.pos, e.end))
+            if e.svtype == d.svtype and overlap >= min_overlap:
+                pairs.append((-overlap, d.chrom, d.pos, d.end, e.pos, e.end, n, i))
+    partner: dict[int, int] = {}
+    for *_, n, i in sorted(pairs):
+        if n not in partner and i not in partner.values():
+            partner[n] = i
+    merged = [
+        replace(d, callers={**d.callers, **cnvpytor[partner[n]].callers})
+        if n in partner
+        else d
+        for n, d in enumerate(dellycnv)
+    ]
+    used = set(partner.values())
     return merged + [e for i, e in enumerate(cnvpytor) if i not in used]
 
 
