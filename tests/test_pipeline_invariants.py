@@ -15,6 +15,7 @@ import socket
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
+from compression import zstd
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -176,7 +177,7 @@ from genokeeper.deletions.screen import (
     warnings,
 )
 from genokeeper.evidence.clingen import DOSAGE_FILE
-from genokeeper.evidence.clinvar import INHERITANCE_REASON
+from genokeeper.evidence.clinvar import ANSWERED_BY_CLINPGX, INHERITANCE_REASON
 from genokeeper.evidence.frequency import FafTable, faf_folder
 from genokeeper.evidence.gencc import GENCC_FILE
 from genokeeper.evidence.gwas import DOWNLOAD as GWAS_DOWNLOAD
@@ -5176,7 +5177,22 @@ def test_uncalibrated_slice3f_unassessed(genome: Genome) -> None:
                 worse=labels(BRCA1_HET[1])[1:],
             ),
             Ann("802", "rs8010", "CYP2C19", "1B", labels(DRUG[1])),
+            Ann(
+                "803",
+                "rs8010",
+                "XRCC1",
+                "3",
+                labels(DRUG[1]),
+                worse=labels(DRUG[1])[1:],
+            ),
         ],
+    )
+    ref = genome_bases(genome.lab.fasta, "chr1", DRUG[1])
+    pgsc.panel_pvar(genome.lab.paths.lab).write_bytes(
+        zstd.compress(
+            "#CHROM\tPOS\tID\tREF\tALT\tFILTER\tINFO\n"
+            f"1\t{DRUG[1]}\tv\t{ref}\t{_alt(ref)}\tPASS\tAF=0.5\n".encode()
+        )
     )
     run_id = _run_genome(genome)
     rows = _statements(genome, run_id)
@@ -5243,7 +5259,15 @@ def test_uncalibrated_slice3f_unassessed(genome: Genome) -> None:
         "limited",
     )
     assert "pharmgkb:801" not in rows and "pharmgkb_research:802" not in rows
-    assert _accounting(genome, run_id, "pharmgkb_research").input_rows == 1
+    assert _accounting(genome, run_id, "pharmgkb_research").input_rows == 2
+    # It answers for ClinVar's drug-response record at its allele, and says how common it is.
+    answered = rows["clinvar:8010"]
+    assert (answered["kind"], ANSWERED_BY_CLINPGX in answered["reason"]) == (
+        "non_finding",
+        True,
+    )
+    claim = json.loads(rows["pharmgkb_research:803"]["claim"])
+    assert (claim["direction"], claim["genotype_share"]) == ("less favourable", 0.25)
     assert rows["pharmcat:G6PD-gap"]["kind"] == "unassessed"
     assert _flagged(
         {s: r for s, r in rows.items() if r["source"] in SLICE3F_TOOLS}

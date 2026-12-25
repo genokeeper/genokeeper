@@ -1190,7 +1190,14 @@ def test_a_drug_annotation_shows_the_sources_words_and_how_common(
         "genotype_share": 0.834,
     }
     shown = []
-    for i, more in enumerate(({}, {"genotype_share": None, "text": None})):
+    variants: tuple[dict[str, object], ...] = (
+        {},
+        {"genotype_share": None, "text": None},
+        {"genotype_share": 0.0},
+        {"genotype_share": 0.996},
+        {"genotype_label": None, "genotype_share": None, "text": None},
+    )
+    for i, more in enumerate(variants):
         folder = tmp_path / str(i)
         folder.mkdir()
         con = connect(folder / "genomelab.duckdb")
@@ -1204,6 +1211,9 @@ def test_a_drug_annotation_shows_the_sources_words_and_how_common(
     assert f"CC, about 83% of people worldwide. {said}" in shown[0]
     assert "people worldwide" not in shown[1]
     assert "CC. Its text is not shown here: read it at the source." in shown[1]
+    assert "CC, under 1% of people worldwide." in shown[2]
+    assert "CC, over 99% of people worldwide." in shown[3]
+    assert "Its text is not shown here: read it at the source." in shown[4]
 
 
 IMAGE = "/lab/reports/work/repeats/k/rev.HTT.svg"

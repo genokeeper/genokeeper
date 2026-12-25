@@ -38,15 +38,21 @@ the worse one is its own: often the reference homozygote (ITPA rs1127354: "CC ..
 risk of anemia"). `directions` reads it by a rule that would rather not read. The first
 sentence must say that this genotype "may have" (or "be at") one increased or decreased
 risk, likelihood or response as compared to named genotypes, and nothing else: a second
-outcome, another comparing, conditional or negative word, a bracket that disagrees, a
-response outside the category Efficacy alone, a likelihood outside Toxicity alone, or three
-texts that contradict each other leave the annotation unread. More risk is less favourable,
-more response more favourable; exposure, survival or platelet aggregation is not judged.
+outcome, a direction that no genotype follows, another comparing, conditional or negative
+word, a bracket that disagrees, a likelihood outside Toxicity alone, or three texts that
+contradict each other leave the annotation unread. So does a sentence that speaks of some
+people alone (`_GROUP`: a sex, an age, an ancestry, carriers of another variant) or of a
+donor's genotype; a disease does not, being the claim's condition. More risk is less
+favourable. More response is more favourable only where the drug treats: the category is
+Efficacy alone, a condition is named, and no drug is one that people take for its own effect
+or that tests them (`NOT_A_TREATMENT`). Exposure, survival or platelet aggregation is not
+judged. The words `LESS` and `MORE` are this rule's, not ClinPGx's, and `LESS` is worse than
+at least one other genotype, so two of the three can be.
 An annotation of a tumour's variant ("somatic") says nothing of an inherited genotype and is
 left out (`somatic`).
 
-No dosing text is kept: a genotype's text that speaks of a dose (`pharmcat.DOSING`) is
-neither kept nor read, and a category, drug or phenotype that does (the `Dosage` category
+No dosing text is kept: a genotype's text that speaks of a dose (`pharmcat.DOSING`), or of
+how much of a drug a person requires (`_AMOUNT`), is neither kept nor read, and a category, drug or phenotype that does (the `Dosage` category
 among them) is left out. The level override's note is not read.
 """
 
@@ -61,6 +67,7 @@ from pathlib import Path
 
 import pysam
 
+from genokeeper.evidence.clinvar import ClinPgxAnswer
 from genokeeper.genotype.gvcf import Allele
 from genokeeper.panel.build import is_primary, normalise_records
 from genokeeper.pgx.pharmcat import DOSING, PHARMCAT_GENES
@@ -134,9 +141,41 @@ _NEXT = re.compile(
 _OTHER = re.compile(
     r"\b(?:more|less|fewer|smaller|larger|longer|shorter|faster|slower|earlier|later"
     r"|increas(?:e|es|ing)|decreas(?:e|es|ing)|reduc(?:e|es|ing|tions?)|if|unless|only"
-    r"|except|although|not|no|without|similar|same|somatic)\b",
+    r"|except|although|however|contradict\w*|not|no|without|similar|same|somatic)\b",
     re.IGNORECASE,
 )
+# A word, outside brackets, that limits the sentence to some people, or to a donor's genotype.
+_GROUP = re.compile(
+    r"\b(?:males?|females?|men|women|boys?|girls?|child|children|p(?:a)?ediatric|infants?"
+    r"|newborns?|neonates?|adolescents?|adults?|elderly|older|younger|\w*pregnan\w*"
+    r"|\w*menopausal|healthy|caucasians?|whites?|blacks?|africans?|asians?|europeans?"
+    r"|americans?|hispanics?|chinese|japanese|koreans?|ethnic\w*|carry|carriers?|alleles?"
+    r"|haplotypes?|donors?|recipients?)\b",
+    re.IGNORECASE,
+)
+# An amount of a drug that a person requires: "lower morphine requirements".
+_AMOUNT = re.compile(
+    r"\brequirements\b|\brequires? an? (?:fewer|greater) number of\b", re.IGNORECASE
+)
+# Drugs whose response is not a treatment's, by the names ClinPGx gives them. First the
+# substances whose use ICD-10 classes as a disorder of its own (WHO, F10-F19: alcohol, opioids,
+# cannabinoids, sedatives and hypnotics, cocaine, other stimulants with caffeine,
+# hallucinogens, tobacco), a medicine among them too, since the file does not say which use a
+# text means; then the agents of ATC group V04, diagnostic, that provoke what they test for.
+NOT_A_TREATMENT = frozenset({
+    "ethanol", "alfentanil", "buprenorphine", "butorphanol", "codeine", "dihydrocodeine",
+    "fentanyl", "heroin", "hydrocodone", "hydromorphone", "levomethadone", "meperidine",
+    "methadone", "morphine", "nalbuphine", "opioid anesthetics", "opioids",
+    "opium alkaloids and derivatives", "oxycodone", "oxymorphone", "pentazocine", "remifentanil",
+    "sufentanil", "tapentadol", "tramadol", "cannabidiol", "cannabinoids", "cannabis",
+    "dronabinol", "nabilone", "tetrahydrocannabinol", "alprazolam", "barbiturates",
+    "benzodiazepine derivatives", "clobazam", "clonazepam", "diazepam", "flunitrazepam",
+    "lorazepam", "midazolam", "oxazepam", "phenazepam", "phenobarbital", "temazepam", "triazolam",
+    "zolpidem", "zopiclone", "cocaine", "amphetamine", "caffeine", "dexmethylphenidate",
+    "dextroamphetamine", "lisdexamfetamine", "mdma", "methamphetamine", "methylphenidate",
+    "modafinil", "ketamine", "esketamine", "lysergide", "psilocybin", "nicotine", "tobacco",
+    "histamine", "methacholine",
+})  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -185,17 +224,18 @@ def _label(genotype: str) -> str:
 
 
 def _compared(
-    genotype: str, text: str, categories: Sequence[str]
+    genotype: str, text: str, categories: Sequence[str], *, treats: bool
 ) -> tuple[str, dict[str, bool]] | None:
     """The outcome the `text` of `genotype` compares and, for each genotype it names,
     whether this one is the worse; None where the rule (the module docstring) does not read
-    it."""
+    it. `treats`: the drugs treat the condition named, so that a response is good."""
     sentence = _FIRST.split(text)[0].rstrip(".")
     said = _SAYS.fullmatch(sentence)
     if (
         said is None
         or _label(said["genotype"]) != genotype
         or _OTHER.search(sentence.replace(_ABSENT, ","))
+        or _GROUP.search(re.sub(r"\([^)]*\)", "", sentence))
         or re.search(rf"\b(?:{_CHANGE})\b", said["before"])
     ):
         return None
@@ -203,28 +243,41 @@ def _compared(
     only = {"response": "Efficacy", "likelihood": "Toxicity"}.get(outcome)
     if only is not None and list(categories) != [only]:
         return None
+    if outcome == "response" and not treats:
+        return None
     brackets = " ".join(re.findall(r"\([^)]*\)", said["rest"]))
     for word in re.findall(rf"\b(?:{_CHANGE})\b", brackets):
         if (word in _UP) != (change in _UP):
             return None
     worse: dict[str, bool] = {}
+    open_ended = True  # a direction no genotype has followed yet
     for found in _NEXT.finditer(re.sub(r"\([^)]*\)", "", said["rest"])):
         if found["genotype"] is None:
             change = found["change"]
-            if found["outcome"] != outcome:
+            if open_ended or found["outcome"] != outcome:
                 return None
+            open_ended = True
         elif (other := _label(found["genotype"])) in worse:
             return None
         else:
             worse[other] = (change in _UP) != (outcome == "response")
-    return (outcome, worse) if worse else None
+            open_ended = False
+    return None if open_ended else (outcome, worse)
 
 
-def directions(texts: Mapping[str, str], categories: Sequence[str]) -> dict[str, str]:
+def directions(
+    texts: Mapping[str, str],
+    categories: Sequence[str],
+    drugs: Sequence[str],
+    phenotypes: Sequence[str],
+) -> dict[str, str]:
     """`LESS` or `MORE` for each genotype of `texts` (its sorted label -> its text), from
     its own text: less favourable when it is said to be worse than any other. Empty unless
     three texts are read, compare one outcome among themselves and agree with each other."""
-    read = [(g, _compared(g, text, categories)) for g, text in texts.items()]
+    treats = bool(phenotypes) and NOT_A_TREATMENT.isdisjoint(d.lower() for d in drugs)
+    read = [
+        (g, _compared(g, text, categories, treats=treats)) for g, text in texts.items()
+    ]
     said = {g: r[1] for g, r in read if r is not None}
     if len(read) != 3 or len(said) != 3 or len({r[0] for _, r in read if r}) != 1:
         return {}
@@ -249,7 +302,7 @@ def genotype_label(ref: str, alt: str, gt: str | None, dosage: str) -> str | Non
 
 def panel_frequencies(pvar: Path, alleles: Collection[Allele]) -> dict[Allele, float]:
     """The ALT's frequency (INFO `AF`) at each autosomal allele of `alleles` the HGDP+1kGP
-    panel's variant file `pvar` holds: a worldwide mixture of about 2,500 people."""
+    panel's variant file `pvar` holds: a worldwide mixture of 3,380 people (its `AN`)."""
     wanted = {
         (c.removeprefix("chr"), str(p), r, a): (c, p, r, a) for c, p, r, a in alleles
     }
@@ -319,8 +372,13 @@ def read_clinical_annotations(path: Path) -> ClinicalAnnotations:
             dropped[_LEVEL_DROPS.get(level, "other_level")] += 1
         if level in LEVELS or level == RESEARCH_LEVEL:
             said = genotypes.get(row[id_column], [])
-            texts = {_label(g): t for g, t in said if not DOSING.search(t)}
+            texts = {
+                _label(g): t
+                for g, t in said
+                if not DOSING.search(t) and not _AMOUNT.search(t)
+            }
             categories = _listed(row[_CATEGORY])
+            drugs, phenotypes = _listed(row[_DRUGS]), _listed(row[_PHENOTYPES])
             (kept if level in LEVELS else research).append(
                 Annotation(
                     annotation_id=row[id_column].strip(),
@@ -329,11 +387,11 @@ def read_clinical_annotations(path: Path) -> ClinicalAnnotations:
                     pharmcat_genes=PHARMCAT_GENES.intersection(genes),
                     level=level,
                     categories=categories,
-                    drugs=_listed(row[_DRUGS]),
-                    phenotypes=_listed(row[_PHENOTYPES]),
+                    drugs=drugs,
+                    phenotypes=phenotypes,
                     genotypes=tuple(g for g, _ in said),
                     texts=texts,
-                    directions=directions(texts, categories),
+                    directions=directions(texts, categories, drugs, phenotypes),
                     somatic=any("somatic" in t.lower() for _, t in said),
                 )
             )
@@ -357,12 +415,29 @@ def validity(level: str) -> Validity:
     return Validity.LIMITED if level == RESEARCH_LEVEL else LEVELS[level]
 
 
-def by_vid(located: Iterable[tuple[Annotation, Allele]]) -> dict[str, tuple[str, str]]:
-    """Each allele's strongest `located` annotation (1B, 2A, 2B, then 3), keyed by its vid,
-    as its id and level: what a ClinVar drug_response claim at that allele is graded on (A3s)."""
-    best: dict[str, tuple[str, str]] = {}
-    for a, allele in sorted(located, key=lambda p: (p[0].level, p[0].annotation_id)):
-        best.setdefault(make_vid(*allele), (a.annotation_id, a.level))
+def by_vid(
+    located: Iterable[tuple[Annotation, Allele, str | None, str]],
+) -> dict[str, ClinPgxAnswer]:
+    """The annotation that answers for each allele, keyed by its vid, from the `located`
+    ones and the person's GT and dosage there: one with a verdict on that genotype first,
+    then the strongest (1B, 2A, 2B, 3). A ClinVar drug_response claim there is graded on it
+    (A3s)."""
+    found = [
+        (
+            make_vid(*allele),
+            ClinPgxAnswer(
+                a.annotation_id,
+                a.level,
+                genotype_label(allele[2], allele[3], gt, dosage) in a.directions,
+            ),
+        )
+        for a, allele, gt, dosage in located
+    ]
+    best: dict[str, ClinPgxAnswer] = {}
+    for vid, a in sorted(
+        found, key=lambda p: (not p[1].verdict, p[1].level, p[1].annotation_id)
+    ):
+        best.setdefault(vid, a)
     return best
 
 

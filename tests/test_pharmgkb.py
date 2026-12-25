@@ -21,7 +21,12 @@ from fixtures.grch38_mini import write_reference
 from fixtures.pharmgkb_mini import Ann, Layout, write_annotations
 
 from genokeeper.config import load_grading
-from genokeeper.evidence.clinvar import ANSWERED_BY_CLINPGX, NO_CLINPGX_REASON
+from genokeeper.evidence.clinvar import (
+    ANSWERED_BY_CLINPGX,
+    NO_CLINPGX_REASON,
+    NO_CONCLUSION,
+    ClinPgxAnswer,
+)
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.evidence.pharmgkb import (
     DOWNLOADS,
@@ -41,14 +46,16 @@ from genokeeper.evidence.pharmgkb import (
 from genokeeper.genelists import load_gene_lists
 from genokeeper.genotype.gvcf import NOCALL_REASON, Called
 from genokeeper.genotype.reliability import Reliability
-from genokeeper.panel.build import Claim
+from genokeeper.panel.build import Claim, ClaimSet
 from genokeeper.pgx.pharmcat import DOSING, PHARMCAT_GENES
 from genokeeper.pipeline import CallMismatch, check_calls
 from genokeeper.query import Filters, query, unassessed_reason
 from genokeeper.sources import RunContext, write_collected
-from genokeeper.sources.panel import grade_claim
+from genokeeper.sources.panel import ClaimsSource, grade_claim
 from genokeeper.sources.pharmgkb import (
     DIRECTION_UNREAD,
+    NO_LABEL,
+    NO_TEXT,
     PHARMGKB_RESEARCH_TOOL,
     PHARMGKB_TOOL,
     RESEARCH_REASON,
@@ -378,7 +385,7 @@ def test_carried_annotation_is_finding(tmp_path: Path) -> None:
         False,
     )
     scn1a_row = by_id[f"pharmgkb:{scn1a.annotation_id}"].statement
-    assert (scn1a_row["kind"], scn1a_row["reason"]) == ("unassessed", DIRECTION_UNREAD)
+    assert (scn1a_row["kind"], scn1a_row["reason"]) == ("unassessed", NO_TEXT)
     scn1a_claim = json.loads(str(scn1a_row["claim"]))
     assert (scn1a_claim["category"], scn1a_claim["text"]) == (None, None)
     assert (scn1a_claim["genotype_label"], scn1a_claim["genotype_share"]) == (
@@ -431,11 +438,17 @@ def test_the_runs_check_reads_the_genotype_from_the_call(tmp_path: Path) -> None
     (site,) = query(con, run_id, Filters(), list_unassessed=True).to_json()[
         "unassessed_sites"
     ]
-    assert (site["gene"], unassessed_reason(site)) == ("SCN1A", DIRECTION_UNREAD)
+    assert (site["gene"], unassessed_reason(site)) == ("SCN1A", NO_TEXT)
 
     itpa = "WHERE statement_id = 'pharmgkb:1446905691'"
+    con.execute("BEGIN")
+    con.execute("UPDATE call SET dosage = 'unknown' WHERE vid LIKE '%:3213196:%'")
+    with pytest.raises(CallMismatch, match="1 ClinPGx annotations"):
+        check_calls(con, run_id)
+    con.execute("ROLLBACK")
     for change in (
         "kind = 'non_finding'",
+        "vid = 'GRCh38:chr9:1:C:A'",  # no call there
         "claim = replace(CAST(claim AS VARCHAR), '\"CC\"', '\"AC\"')",
     ):
         con.execute("BEGIN")
@@ -445,6 +458,10 @@ def test_the_runs_check_reads_the_genotype_from_the_call(tmp_path: Path) -> None
         con.execute("ROLLBACK")
 
 
+BY_DISEASE = (
+    "{} risk for aspirin sensitivity but patients with chronic urticaria may have {} risk"
+    " for aspirin sensitivity"
+)
 BETWEEN = (
     "a decreased risk of harm as compared to patients with the AA genotype, but an"
     " increased risk"
@@ -513,6 +530,44 @@ _SAID = "Patients with the {} genotype may have {} as compared to patients with 
             {},
             id="a condition",
         ),
+        pytest.param(
+            # https://www.clinpgx.org/clinicalAnnotation/1043858680, aspirin
+            "Toxicity",
+            [(BY_DISEASE.format("an increased", "a decreased"), "AG or GG")]
+            + [(BY_DISEASE.format("a decreased", "an increased"), "AA")] * 2,
+            {},
+            id="opposite statements by disease",
+        ),
+        pytest.param(
+            "Toxicity",
+            [("an increased risk of harm", "GG or GG")]
+            + [("an increased risk of harm", "GG")]
+            + [("a decreased risk of harm", "AA")],
+            {},
+            id="a genotype named twice",
+        ),
+        pytest.param(
+            "Toxicity",
+            [("an increased risk and severity of harm", "GG")] * 2
+            + [("a decreased risk and severity of harm", "AA")],
+            {},
+            id="a second outcome after the first",
+        ),
+        pytest.param(
+            "Toxicity",
+            [("an increased risk of harm", "GG when part of a haplotype")] * 2
+            + [("a decreased risk of harm", "AA")],
+            {},
+            id="another variant's allele",
+        ),
+        pytest.param(
+            "Toxicity",
+            [("an increased risk of harm", "GG, however the evidence is contradictory")]
+            * 2
+            + [("a decreased risk of harm", "AA")],
+            {},
+            id="evidence that contradicts itself",
+        ),
     ],
 )
 def test_a_direction_is_read_only_by_the_rule(
@@ -523,14 +578,127 @@ def test_a_direction_is_read_only_by_the_rule(
         for g, (what, others) in zip(("AA", "AG", "GG"), texts, strict=True)
     }
 
-    assert directions(said, [category]) == read
+    assert directions(said, [category], ["a drug"], ["A disease"]) == read
+
+
+@pytest.mark.parametrize(
+    "who",
+    [
+        "Male patients with the {} genotype",  # clinicalAnnotation/1450812333
+        "Pediatric patients with the {} genotype",  # clinicalAnnotation/1183704238
+        "Patients with the {} genotype and who carry the HLA-B*13:01 allele",
+        "Patients who receive a donor liver with the {} genotype",
+        "Patients with the {} genotype and decreased renal function",
+    ],
+)
+def test_a_text_about_some_people_is_not_read(who: str) -> None:
+    """The verdict would be given to everyone with the genotype; a donor's genotype is not
+    the person's at all."""
+
+    def said(who: str) -> dict[str, str]:
+        worse = (
+            " may have an increased risk of harm as compared to patients with the GG"
+        )
+        better = (
+            " may have a decreased risk of harm as compared to patients with the AA"
+        )
+        return {
+            g: f"{who.format(g)}{worse if g != 'GG' else better} genotype."
+            for g in ("AA", "AG", "GG")
+        }
+
+    assert directions(said(who), ["Toxicity"], [], []) == {}
+    everyone = said("Patients with the {} genotype and asthma")
+    assert len(directions(everyone, ["Toxicity"], [], [])) == 3
+
+
+@pytest.mark.parametrize(
+    ("drugs", "conditions", "read"),
+    [
+        (["etanercept"], ["Psoriasis"], True),
+        # https://www.clinpgx.org/clinicalAnnotation/1450812333: "an increased response to
+        # nicotine (assessed by nicotine reward, perception, mood ...)"
+        (["nicotine"], ["Tobacco Use Disorder"], False),
+        (["Ethanol"], ["Alcohol abuse"], False),
+        (["morphine", "nortriptyline"], ["Pain"], False),
+        # A provocation test: more response is a worse asthma.
+        (["methacholine"], ["Asthma"], False),
+        (["etanercept"], [], False),
+    ],
+)
+def test_more_response_is_better_only_to_a_treatment_of_the_condition(
+    drugs: list[str], conditions: list[str], read: bool
+) -> None:
+    said = {g: TNF.text(g) for g in ("AA", "AG", "GG")}
+
+    assert bool(directions(said, ["Efficacy"], drugs, conditions)) is read
+
+
+def test_two_texts_of_three_are_not_enough() -> None:
+    said = {
+        "AA": _SAID.format("AA", "a decreased response", "GG"),
+        "GG": _SAID.format("GG", "an increased response", "AA"),
+    }
+    assert directions(said, ["Efficacy"], ["a drug"], ["A disease"]) == {}
+
+
+def test_a_text_on_how_much_of_a_drug_is_needed_is_not_kept(tmp_path: Path) -> None:
+    """https://www.clinpgx.org/clinicalAnnotation/1450373514: "may have lower morphine
+    requirements" speaks of a dose without the word."""
+    text = "Postoperative patients with the {} genotype may have lower morphine requirements"
+    labels = ("AA", "AG", "GG")
+    il1b = Ann("1450373514", "rs1143634", "IL1B", "2B", labels, drugs="morphine")
+    il1b = replace(il1b, texts=tuple(text.format(g) for g in labels))
+    (read,) = read_clinical_annotations(_download(tmp_path, [il1b])).annotations
+
+    assert read.texts == {}
+
+
+def test_an_annotation_without_a_verdict_says_the_true_reason(tmp_path: Path) -> None:
+    """The text and the page stay where the call, not the text, is the cause."""
+    unread = replace(
+        ITPA, texts=tuple(f"Of {g} little is known." for g in ITPA.genotypes)
+    )
+    site = ("chr20", 3213196, "C", "A")
+    said = {}
+    for ann in (ITPA, unread, SCN1A):
+        folder = tmp_path / str(len(said))
+        folder.mkdir()
+        (read,) = read_clinical_annotations(_download(folder, [ann])).annotations
+        for gt, dosage in (("0/0", "0"), ("0/2", "0"), ("./.", "unknown")):
+            called = replace(_called(dosage), gt=gt)
+            source = PharmGkbSource(
+                [(read, site, called, RELIABLE)],
+                1,
+                {},
+                "20261205",
+                frequencies={site: 0.1},
+            )
+            (row,) = source.collect(_context(tmp_path)).rows
+            claim = json.loads(str(row.statement["claim"]))
+            assert claim["annotation_id"] == ann.id
+            assert claim["genotype_share"] == (0.81 if gt == "0/0" else None)
+            said[ann.gene, len(said), gt] = row.statement["reason"]
+
+    assert list(said.values()) == [
+        *(None, NO_LABEL, None),
+        *(DIRECTION_UNREAD, NO_LABEL, None),
+        *(NO_TEXT, NO_LABEL, None),
+    ]
 
 
 def test_a_text_about_another_genotype_is_not_read() -> None:
     said = {g: TNF.text(g) for g in ("AA", "AG", "GG")}
-    assert directions(said, ["Efficacy"]) == {"AA": LESS, "AG": LESS, "GG": MORE}
+    assert directions(said, ["Efficacy"], ["a drug"], ["A disease"]) == {
+        "AA": LESS,
+        "AG": LESS,
+        "GG": MORE,
+    }
 
-    assert directions({**said, "AG": said["AA"]}, ["Efficacy"]) == {}
+    assert (
+        directions({**said, "AG": said["AA"]}, ["Efficacy"], ["a drug"], ["A disease"])
+        == {}
+    )
 
 
 def test_a_tumours_variant_is_no_statement(tmp_path: Path) -> None:
@@ -571,11 +739,13 @@ def test_how_common_a_genotype_is_comes_from_the_panel(tmp_path: Path) -> None:
             b"##header\n#CHROM\tPOS\tID\tREF\tALT\tFILTER\tINFO\n"
             b"20\t3213196\tx\tC\tA\tPASS\tAC=1;AF=0.1;AF_afr=0.5\n"
             b"20\t3213196\ty\tC\tG\tPASS\tAF=0.3\n"
+            b"X\t100\tz\tC\tA\tPASS\tAF=0.3\n"
         )
     )
     here, lacking = ("chr20", 3213196, "C", "A"), ("chr20", 3213197, "C", "A")
 
-    assert panel_frequencies(pvar, [here, lacking]) == {here: 0.1}
+    on_x = ("chrX", 100, "C", "A")
+    assert panel_frequencies(pvar, [here, lacking, on_x]) == {here: 0.1}
     assert [genotype_share(0.1, d) for d in "012"] == [0.81, 0.18, 0.01]
     assert genotype_share(None, "0") is None
 
@@ -749,15 +919,19 @@ def test_one_row_per_variant_on_clinpgx(tmp_path: Path) -> None:
     annotation is graded on it (limited, naming it), so the variant has one row at its
     ClinPGx level; the strongest kept level answers for an allele, and it does not grade a
     claim at another allele of the same rsID. ClinVar's record names no genotype, so it is
-    no finding of its own there: the annotation says which genotype is the worse one."""
-    mthfr = Ann("1000000002", "rs900002", "MTHFR", "2A", ("CC", "CT", "TT"))
-    weaker = Ann("1000000003", "rs900002", "MTHFR", "2B", ("CC", "CT", "TT"))
+    no finding of its own where the annotation says what the person's genotype means."""
+    labels = ("AA", "AG", "GG")
+    mthfr = Ann("1000000002", "rs900002", "MTHFR", "2A", labels, worse=("AA",))
+    weaker = Ann("1000000001", "rs900002", "MTHFR", "2B", labels, worse=("AA",))
     read = read_clinical_annotations(_download(tmp_path, [weaker, mthfr]))
     allele = ("chr1", 11796321, "G", "A")
     ctx = replace(
-        _context(tmp_path), clinpgx=by_vid((a, allele) for a in read.annotations)
+        _context(tmp_path),
+        clinpgx=by_vid((a, allele, "0/1", "1") for a in read.annotations),
     )
-    assert ctx.clinpgx == {"GRCh38:chr1:11796321:G:A": ("1000000002", "2A")}
+    assert ctx.clinpgx == {
+        "GRCh38:chr1:11796321:G:A": ClinPgxAnswer("1000000002", "2A", verdict=True)
+    }
     kept = next(a for a in read.annotations if a.level == "2A")
     rows = (
         PharmGkbSource([(kept, allele, _called("1"), RELIABLE)], 1, {}, read.created)
@@ -795,5 +969,86 @@ def test_one_row_per_variant_on_clinpgx(tmp_path: Path) -> None:
     assert (alone.kind, alone.reason) == ("finding", NO_CLINPGX_REASON)
     # Level 3 answers too, after the others: its statement is under research.
     level_3 = replace(kept, annotation_id="1000000004", level="3")
-    assert by_vid([(level_3, allele)]) == {claim.vid: ("1000000004", "3")}
-    assert by_vid([(level_3, allele), (kept, allele)]) == ctx.clinpgx
+    third = (level_3, allele, "0/1", "1")
+    assert by_vid([third]) == {
+        claim.vid: ClinPgxAnswer("1000000004", "3", verdict=True)
+    }
+    assert by_vid([third, (kept, allele, "0/1", "1")]) == ctx.clinpgx
+    # One with a verdict on the person's genotype comes before a stronger one without.
+    unread = replace(kept, directions={})
+    assert by_vid([(unread, allele, "0/1", "1"), third]) == by_vid([third])
+
+
+@pytest.mark.parametrize("dosage", ["0", "1", "2"])
+def test_clinvars_record_draws_no_conclusion_where_clinpgx_gives_none(
+    tmp_path: Path, dosage: str
+) -> None:
+    """https://www.clinpgx.org/clinicalAnnotation/1444672766 (F2 rs1799963) compares also
+    with people who take no contraceptives, and is not read. A ClinVar drug-response record
+    at such an allele is neither a finding nor "not a finding", carried or not; it says why
+    and where to read, through the run's check, the query and the carrier view."""
+    text = (
+        "Patients with the rs1799963 {} genotype who are taking oral contraceptives (OCs) may"
+        " have {} risk for deep vein thrombosis (DVT), as compared to patients with the {}"
+        " genotype or those who are not taking oral contraceptives."
+    )
+    f2 = Ann(
+        "1444672766",
+        "rs1799963",
+        "F2",
+        "2B",
+        ("AA", "AG", "GG"),
+        category="Toxicity",
+        texts=(
+            text.format("AA", "an increased", "GG"),
+            text.format("AG", "an increased", "GG"),
+            text.format("GG", "a decreased", "AA"),
+        ),
+    )
+    (read,) = read_clinical_annotations(_download(tmp_path, [f2])).annotations
+    allele = ("chr11", 46739505, "G", "A")
+    called = _called(dosage)
+    con = connect(tmp_path / "genomelab.duckdb")
+    run_id = start_run(con, {}, {})
+    ctx = replace(
+        _context(tmp_path),
+        run_id=run_id,
+        clinpgx=by_vid([(read, allele, called.gt, called.dosage)]),
+    )
+    claim = Claim(
+        variation_id=13310,
+        gene="F2",
+        clnsig="drug_response",
+        clnrevstat="reviewed_by_expert_panel",
+        disease_ids="",
+        condition="contraceptives response",
+        chrom="chr11",
+        pos=46739505,
+        ref="G",
+        alt="A",
+        vid="GRCh38:chr11:46739505:G:A",
+        rsid="rs1799963",
+    )
+    sources = [
+        ClaimsSource(ClaimSet([claim], 1, {}), [(claim, called, RELIABLE)]),
+        PharmGkbSource([(read, allele, called, RELIABLE)], 1, {}, "20261205"),
+    ]
+    with transaction(con):
+        write_collected(
+            StoreWriter(con, tmp_path / "work"),
+            con,
+            run_id,
+            [s.collect(ctx) for s in sources],
+        )
+
+    check_calls(con, run_id)
+    every = Filters(min_validity=Validity.LIMITED)
+    listed = query(con, run_id, every, list_unassessed=True).to_json()
+    said = {s["id"]: unassessed_reason(s) for s in listed["unassessed_sites"]}
+    assert said["pharmgkb:1444672766"] == DIRECTION_UNREAD
+    assert NO_CONCLUSION.format("1444672766") in said["clinvar:13310"]
+    con.execute(
+        "UPDATE statement SET reason = NULL WHERE statement_id = 'clinvar:13310'"
+    )
+    with pytest.raises(CallMismatch, match="1 unassessed claims on a known call"):
+        check_calls(con, run_id)

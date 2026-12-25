@@ -5,11 +5,17 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
-- Drug annotations from ClinPGx follow what the source says of your own genotype. Before, whoever carried the variant
-  had the finding, also where the source gives the higher risk to people without it: ITPA rs1127354 CC, at "an
-  increased risk of anemia" on ribavirin, read as nothing found. Each now shows ClinPGx's text for your genotype and
-  how common that genotype is worldwide; where the text cannot be read by a strict rule no conclusion is drawn
-  ([how](docs/reference.md#clinpgx-direction)). Expect these results to change at the next run or refresh.
+- **Drug annotations from ClinPGx could point the wrong way, in every version since 0.1.0. Run `genokeeper run` again,
+  or `genokeeper refresh`:** results already stored keep the old answers.
+  - Whoever carried the variant had the finding, also where the source gives the higher risk to people without it:
+    ITPA rs1127354 CC, at "an increased risk of anemia" on ribavirin, read as nothing found. Now ClinPGx's text for your
+    own genotype decides, so a common genotype can be a finding. Its text and how common the genotype is worldwide
+    are shown beside it.
+  - Where a strict rule cannot read the text, no conclusion is drawn, and the reason and the page's link are given
+    ([how](docs/reference.md#clinpgx-direction)).
+  - ClinVar's drug-response record of such a variant follows ClinPGx's annotation: no finding of its own where the
+    annotation covers your genotype, no conclusion where it does not.
+  - Two annotations of a tumour's variant, EGFR T790M, are no longer shown.
 - Predictions for variants ClinVar has not classified follow their sources more closely; every version since 0.1.0 did
   this wrong. Run `genokeeper run` again, or `genokeeper refresh`, for your results to change; calibration need not be
   repeated.

@@ -18,6 +18,7 @@ from genokeeper.evidence.clinvar import (
     LEGACY_RISK_TERM,
     NO_CLINPGX_REASON,
     NOT_MATCHED_REASON,
+    ClinPgxAnswer,
     ValidityGrade,
     clnsig_class,
     grade_clinvar,
@@ -1198,7 +1199,7 @@ DRUG_RULES = [
     (
         "MTHFR",
         "GRCh38:chr1:2:G:A",
-        {"GRCh38:chr1:2:G:A": ("1000000002", "2A")},
+        {"GRCh38:chr1:2:G:A": ClinPgxAnswer("1000000002", "2A", verdict=True)},
         f"graded on ClinPGx's annotation 1000000002 (level 2A); {ANSWERED_BY_CLINPGX}",
     ),
     ("VKORC1", "GRCh38:chr1:3:G:A", {}, "graded on the VKORC1 gene call"),
@@ -1206,7 +1207,7 @@ DRUG_RULES = [
     (
         "F5",
         "GRCh38:chr1:4:G:A",
-        {"GRCh38:chr1:4:G:A": ("1000000004", "2B")},
+        {"GRCh38:chr1:4:G:A": ClinPgxAnswer("1000000004", "2B", verdict=True)},
         f"graded on ClinPGx's annotation 1000000004 (level 2B); {ANSWERED_BY_CLINPGX}",
     ),
 ]
@@ -1217,7 +1218,7 @@ DRUG_RULES = [
 def test_drug_response_one_authority(
     gene: str,
     vid: str,
-    clinpgx: dict[str, tuple[str, str]],
+    clinpgx: dict[str, ClinPgxAnswer],
     reason: str,
     clnrevstat: str,
 ) -> None:

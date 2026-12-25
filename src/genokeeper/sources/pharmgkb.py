@@ -4,8 +4,8 @@ at its allele (`evidence.pharmgkb.locate`), graded on the user's call there, und
 
 The genotype the source's own text calls less favourable is a finding, the reference
 homozygote's too, and a more favourable one a non-finding (`evidence.pharmgkb.directions`);
-where the text is not read by that rule, or the call is not two copies of the annotation's
-alleles, the claim is unassessed (`DIRECTION_UNREAD`), as at an unknown genotype; validity is strong for level 1B and moderate for 2A
+where the text is not read by that rule or not kept, or the call is not two copies of the
+annotation's alleles, the claim is unassessed and says which (`not_concluded`), as it is at an unknown genotype; validity is strong for level 1B and moderate for 2A
 and 2B (ClinPGx's own words; A3s); `actionable` when one of the annotation's drugs is a CPIC level A or B pair with its
 gene (`evidence.pgx.cpic_actionable`).
 
@@ -37,9 +37,16 @@ from genokeeper.variants.key import make_vid
 PHARMGKB_TOOL = "pharmgkb"
 PHARMGKB_RESEARCH_TOOL = "pharmgkb_research"
 RESEARCH_REASON = "one study or an unconfirmed association"
+# Why an annotation at a known genotype is unassessed.
 DIRECTION_UNREAD = (
     "ClinPGx's text gives no direction for this genotype that a rule reads"
 )
+NO_LABEL = "the call is not two copies of the two alleles ClinPGx's texts are about"
+NO_TEXT = (
+    "ClinPGx's text for this genotype is missing, or is about an amount of the drug, which"
+    " is not kept here"
+)
+NOT_CONCLUDED = (DIRECTION_UNREAD, NO_LABEL, NO_TEXT)
 
 
 def genotype_share(frequency: float | None, dosage: str) -> float | None:
@@ -76,6 +83,15 @@ def pharmgkb_claim(
     )
 
 
+def not_concluded(annotation: Annotation, genotype: str | None) -> str | None:
+    """Why `annotation` gives no verdict on a known call's `genotype`; None where it does."""
+    if genotype is None:
+        return NO_LABEL
+    if genotype in annotation.directions:
+        return None
+    return DIRECTION_UNREAD if genotype in annotation.texts else NO_TEXT
+
+
 def direction_kind(direction: str | None) -> Kind:
     """The kind a genotype's direction gives: none where the source's text is not read."""
     if direction is None:
@@ -109,8 +125,10 @@ class PharmGkbSource:
             share = None
             if genotype is not None:
                 share = genotype_share(self.frequencies.get(allele), called.dosage)
-            unread = direction is None and called.dosage != "unknown"
-            reasons = [RESEARCH_REASON] * research + [DIRECTION_UNREAD] * unread
+            why = None
+            if called.dosage != "unknown":
+                why = not_concluded(annotation, genotype)
+            reasons = [RESEARCH_REASON] * research + ([] if why is None else [why])
             statement: Fields = {
                 "run_id": ctx.run_id,
                 "statement_id": f"{self.tool}:{annotation.annotation_id}",

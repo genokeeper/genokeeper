@@ -270,13 +270,16 @@ function imageLink(claim) {
 
 // What ClinPGx says of the person's own genotype, how common that is, and its page.
 function clinpgxText(claim) {
-  if (claim.type !== "pharmgkb_clinical_annotation" || !claim.genotype_label) return null;
-  const share = typeof claim.genotype_share === "number" ? t("genotype_share", { share: percent(claim.genotype_share) }) : null;
+  if (!("genotype_label" in claim)) return null;
+  const p = claim.genotype_share;
+  const key = p < 0.01 ? "genotype_share_under" : p > 0.99 ? "genotype_share_over" : "genotype_share";
+  const share = typeof p === "number" ? t(key, { share: percent(p) }) : null;
+  const who = claim.genotype_label ? `${joined(claim.genotype_label, share)}. ` : "";
   const page = el("a", "", "ClinPGx");
   page.href = CLINPGX + encodeURIComponent(claim.annotation_id);
   page.target = "_blank";
   page.rel = "noopener noreferrer";
-  return labelled(t("clinpgx_says"), `${joined(claim.genotype_label, share)}. ${claim.text || t("clinpgx_no_text")} `, page);
+  return labelled(t("clinpgx_says"), `${who}${claim.text || t("clinpgx_no_text")} `, page);
 }
 
 function opened(f) {

@@ -608,8 +608,10 @@ other limited), and the reason says so. A ClinVar drug-response record in such a
 limited, graded on the gene's call. In any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
 the research layer); the ClinVar record of that variant stays a limited row whose reason names
-the annotation, so the variant is never stronger through ClinVar, and is no finding of its own:
-ClinVar's record does not say which genotype is the worse one, the annotation does. A ClinVar
+the annotation, so the variant is never stronger through ClinVar. ClinVar's record does not say
+which genotype is the worse one. So where the annotation says it of yours, the record is no
+finding of its own, and where the annotation gives no conclusion, neither does the record: it is
+unassessed, whether you carry the variant or not. A ClinVar
 drug-response record with no ClinPGx annotation is limited, with the reason in words. A refresh grades the same
 calls by this rule, so a drug result can change grade at it.
 
@@ -617,17 +619,25 @@ calls by this rule, so a drug result can change grade at it.
 the one at more risk is often the common one without the variant: for ITPA rs1127354 and
 ribavirin it is CC that "may have an increased risk of anemia". So a finding is the genotype
 its own text calls worse than another, two reference copies included, and a non-finding the
-one it calls better. More risk is worse and more response is better. The text is read by a
-strict rule, on its first sentence: one outcome (risk, likelihood or response), named
-genotypes to compare with, no condition or denial, and three texts that agree. Of the 28
-annotations at levels 1B to 2B a run places (download of 2026-12-05) it reads 22, and of the
-1,437 at level 3 it reads 538; 60 of these, drawn at random and compared by eye with their
-texts, were all read right. Where it does not read a text (exposure or platelet aggregation,
-two outcomes, a dose) the statement is unassessed and says so, with your genotype and the
-page's link. Two annotations of a tumour's variant (EGFR T790M) are left out. The dashboard and
+one it calls better. The words "less favourable" and "more favourable" are Genokeeper's reading
+of the comparison, not ClinPGx's; a genotype between the other two is "less favourable" when it is
+worse than either. The text is read by a strict rule, on its first sentence: one outcome (risk,
+likelihood or response), named genotypes to compare each direction with, no condition or denial,
+and three texts that agree. More risk is worse. More response is better only to a treatment: the
+annotation names a condition, and no drug in it is a substance whose use ICD-10 classes as a
+disorder of its own (F10 to F19: alcohol, opioids, sedatives, stimulants, tobacco and others; a
+medicine among them is left out too, since the file does not say which use is meant) or a
+diagnostic agent (ATC group V04, as methacholine in asthma). A sentence about some people alone
+(men, children, one ancestry, carriers of another variant) or about a donor's genotype is not
+read. A disease is: it is the statement's condition. Of the 28 annotations at levels 1B to 2B a
+run places (download of 2026-12-05) it reads 21, and of the 1,437 at level 3 it reads 479. A first
+version read 60 more, among them opposite statements by disease and "more response" to nicotine as
+good; each such shape was then searched for in all 1,694 annotations it had read. Where the rule
+does not read a text the statement is unassessed and says why, with the text, unless it is about
+an amount of the drug, and the page's link. Two annotations of a tumour's variant (EGFR T790M) are left out. The dashboard and
 `query` give ClinPGx's text for your genotype, never one that speaks of a dose, and how common
 that genotype is worldwide: expected from the allele's frequency in the HGDP+1kGP panel, a
-mixture of about 2,500 people from everywhere, so your own population can differ a lot. Where
+mixture of 3,380 people from everywhere, so your own population can differ a lot. Where
 the panel lacks the allele, and on chrX, nothing is said of it (36 of the 605 sites of level 3, 18
 of them on chrX).
 

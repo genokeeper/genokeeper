@@ -21,11 +21,13 @@ from genokeeper.carrier import (
     assessed_sources,
     genotype,
     load_mechanisms,
+    not_a_finding_because,
     not_covered,
     possible_carrier,
 )
 from genokeeper.cli import main
 from genokeeper.deletions.screen import DELETION_SCREEN_LIMITS
+from genokeeper.evidence.clinvar import ANSWERED_BY_CLINPGX
 from genokeeper.evidence.predicted import NOT_HAPLOINSUFFICIENT
 from genokeeper.insertions import INSERTIONS_TOOL
 from genokeeper.paralogs import LOCI, GauchianCall, PsCall
@@ -779,3 +781,15 @@ def test_gene_summary_says_not_reliably_assessed(
     db = str(tmp_path / "genomelab.duckdb")
     assert main(["genotype", "--gene", "PMS2", "--db", db]) == 0
     assert "not reliably assessed: 82% callable; PMS2:" in capsys.readouterr().out
+
+
+def test_a_drug_statement_that_is_no_finding_says_whose_reading_it_is() -> None:
+    """ClinPGx compares genotypes and calls none favourable: that is this tool's reading."""
+    read = {"kind": "non_finding", "claim": {"direction": "more favourable"}}
+    said = not_a_finding_because({**read, "validity": {"reason": None}})
+    assert said is not None and said.startswith("genokeeper reads ClinPGx's text")
+    answered = {"kind": "non_finding", "claim": {}, "gene": "MTHFR"}
+    said = not_a_finding_because(
+        {**answered, "validity": {"reason": ANSWERED_BY_CLINPGX}}
+    )
+    assert said is not None and "ClinPGx's annotation there covers this one" in said

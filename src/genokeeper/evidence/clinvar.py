@@ -159,7 +159,11 @@ NO_CLINPGX_REASON = (
     " ClinPGx annotation at levels 1B–3 is located at this variant"
 )
 # ClinVar's record says that the variant bears on a drug, not which genotype is the worse.
-ANSWERED_BY_CLINPGX = "that annotation says what each genotype means"
+ANSWERED_BY_CLINPGX = "that annotation says what this genotype means"
+NO_CONCLUSION = (
+    "no conclusion: ClinVar's record names no genotype, and that annotation"
+    " (https://www.clinpgx.org/clinicalAnnotation/{}) gives none for this one that a rule reads"
+)
 
 
 @dataclass(frozen=True)
@@ -450,10 +454,20 @@ def sf_actionable(
     return rule.partition(":")[2] == vid
 
 
+@dataclass(frozen=True)
+class ClinPgxAnswer:
+    """The ClinPGx annotation that answers for an allele: its id and level, and whether it
+    says which way the person's own genotype goes."""
+
+    annotation_id: str
+    level: str
+    verdict: bool
+
+
 def drug_response_reason(
     gene: str,
     vid: str | None,
-    clinpgx: Mapping[str, tuple[str, str]],
+    clinpgx: Mapping[str, ClinPgxAnswer],
     gene_calls: Collection[str],
 ) -> str:
     """What grades a drug_response claim in `gene` at allele `vid` (A3s): the ClinPGx
@@ -461,7 +475,7 @@ def drug_response_reason(
     call of the gene, when `gene_calls` holds it."""
     found = clinpgx.get(vid) if vid else None
     if found is not None:
-        return f"graded on ClinPGx's annotation {found[0]} (level {found[1]})"
+        return f"graded on ClinPGx's annotation {found.annotation_id} (level {found.level})"
     if gene in gene_calls:
         return f"graded on the {gene} gene call"
     return NO_CLINPGX_REASON
@@ -484,7 +498,7 @@ def grade_clinvar(
     ba1_exceptions: frozenset[str] = frozenset(),
     validity_matched: bool = False,
     validity_source: str | None = None,
-    clinpgx: Mapping[str, tuple[str, str]] | None = None,
+    clinpgx: Mapping[str, ClinPgxAnswer] | None = None,
     gene_calls: Collection[str] = frozenset(),
 ) -> ValidityGrade:
     """Grade one ClinVar claim at a site where the user has `dosage` copies of the allele.
@@ -499,8 +513,9 @@ def grade_clinvar(
     `validity_matched` whether a curation of the claim's own disease gave it;
     `validity_source` who gave it, named in the reasons when given (GenCC's, slice 3f).
     A drug_response claim's reason is `drug_response_reason` of its `vid`, `clinpgx` and
-    `gene_calls`; one that would be a finding where `clinpgx` holds an annotation is a
-    non-finding (`ANSWERED_BY_CLINPGX`), as the annotation's own statement answers.
+    `gene_calls`; where `clinpgx` holds an annotation and the genotype is known, it is a
+    non-finding when that annotation gives a verdict on this genotype, which its own statement
+    states (`ANSWERED_BY_CLINPGX`), and else unassessed, carried or not (`NO_CONCLUSION`).
     """
     if dosage not in _DOSAGES:
         raise ValueError(f"dosage {dosage!r}: expected one of {sorted(_DOSAGES)}")
@@ -554,8 +569,13 @@ def grade_clinvar(
         male=male,
         haploid=haploid,
     )
-    if cls == "drug_response" and kind is Kind.FINDING and vid in (clinpgx or {}):
-        kind, topic, kind_reasons = Kind.NON_FINDING, None, [ANSWERED_BY_CLINPGX]
+    answer = (clinpgx or {}).get(vid or "") if cls == "drug_response" else None
+    if answer is not None and dosage != "unknown":
+        if answer.verdict:
+            kind, topic, kind_reasons = Kind.NON_FINDING, None, [ANSWERED_BY_CLINPGX]
+        else:
+            kind, topic = Kind.UNASSESSED, Topic.DRUGS
+            kind_reasons = [NO_CONCLUSION.format(answer.annotation_id)]
     reasons = level_reasons + kind_reasons
     return ValidityGrade(
         kind=kind,

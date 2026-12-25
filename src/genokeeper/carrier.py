@@ -312,9 +312,9 @@ def not_a_finding_because(site: dict[str, Any]) -> str | None:
     if kind == Kind.WATCH:
         return "a variant of uncertain significance in a listed gene: watched, not a finding"
     if direction := (site["claim"] or {}).get("direction"):
-        return f"ClinPGx calls this genotype the {direction}"
+        return f"genokeeper reads ClinPGx's text for this genotype as the {direction}"
     if ANSWERED_BY_CLINPGX in (site["validity"]["reason"] or ""):
-        return "ClinVar's record names no genotype: ClinPGx's annotation there does"
+        return "ClinVar's record names no genotype: ClinPGx's annotation there covers this one"
     cls = _class(site)
     if _dosage(site) == "0":
         return "the allele is not carried (dosage 0)"

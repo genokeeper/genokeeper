@@ -200,7 +200,8 @@ Fit the filters to the question:
       once, under its call's first warning that starts with `genotype unknown` (e.g.
       `genotype unknown: no-call`, `genotype unknown: no coverage`) or, for chrM in a run
       built from a VCF, `needs the reads`; or `no call row` when the
-      site has no call at all; a gene result (no marker) under its gene call's first
+      site has no call at all; a ClinPGx annotation, or ClinVar's drug-response record beside
+      one, that gives no conclusion under its own reason, on a known call; a gene result (no marker) under its gene call's first
       warning that starts with `gene call unresolved`; a claim with no marker and no gene
       call under the reason it carries (a polygenic score's `score overlap …`, below 0.75,
       with a weak score's `weak predictive power: …` after it; a condition no score covers,
@@ -466,8 +467,9 @@ Each finding has these keys:
     `Other`, joined by `; ` — or null (a category naming a dose is never kept);
   - `genotype_label`: the user's genotype as the source writes it (`CC`), or null (unknown, one X in
     a man, or another allele);
-  - `direction`: `less favourable` or `more favourable`, what the source's text says of that
-    genotype against the others; null when no rule reads it;
+  - `direction`: `less favourable` (worse than at least one other genotype) or `more
+    favourable`: genokeeper's reading of the source's comparison, not the source's words; null
+    when it reads none;
   - `text`: ClinPGx's own text for that genotype; null when it speaks of a dose, never kept;
   - `genotype_share`: the share of people worldwide expected to have that genotype, or null;
 
@@ -968,21 +970,24 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   called and why (its `gene call unresolved: …` warning), never a phenotype for it.
 - `pharmgkb:<annotation_id>` — a PharmGKB (ClinPGx) clinical annotation of level 1B
   (strong) or 2A/2B (moderate) at a marker, in a gene PharmCAT's report gives no drug
-  (outside PharmCAT's genes, or F2, F5 and IFNL3): a finding where the source's text calls
-  the user's genotype the less favourable one, which is often the common genotype without
-  the variant; a non-finding where it calls it the more favourable. Give `text` in short and
-  what it compares with, and beside it how common the genotype is (`genotype_share`, "about 8
-  in 10 people worldwide"), so a usual genotype does not sound special; without a share say
-  nothing of how common it is. With `direction` null it is unassessed (`ClinPGx's text gives
-  no direction …`): name the genotype, give `text` or the page, and draw no conclusion. It
+  (outside PharmCAT's genes, or F2, F5 and IFNL3): a finding where the source's text gives
+  the user's genotype more risk or less response than another, which is often the common
+  genotype without the variant; a non-finding where it gives it less risk or more response.
+  Give `text` in short with what it compares, and beside it how common the genotype is
+  (`genotype_share`, "about 8 in 10 people worldwide"; "under 1%" below 0.01, "over 99%"
+  above 0.99), so a usual genotype does not sound special; without a share say nothing of
+  how common it is. Never say that ClinPGx calls a genotype favourable. With `direction`
+  null it is unassessed: give its reason, the genotype, and `text` or the page, and draw no
+  conclusion. It
   is research-grade evidence, not a guideline; say so. For F2 and F5, PharmCAT's
   `pharmcat:<gene>` holds the gene call with no drugs (`claim.drugs` empty): name the call,
   and take the drugs from the PharmGKB annotations.
 - ClinVar's `drug_response` — a `clinvar:<variation_id>` claim with that classification,
   always limited (its stars are the submitter's review status); its reason names what
   grades the variant instead: the `pharmgkb:` (or, at level 3, `pharmgkb_research:`)
-  annotation at its allele or the gene's `pharmcat:` call. Answer from that row: where an
-  annotation answers, ClinVar's is a non-finding whatever the genotype.
+  annotation at its allele or the gene's `pharmcat:` call. Answer from that row. Where the
+  annotation covers the user's genotype, ClinVar's record is a non-finding; where it does
+  not, the record is unassessed (`no conclusion: …`), never "not a finding".
 
 The store holds no dosing text, and the answer gives none:
 

@@ -310,7 +310,7 @@ from genokeeper.evidence.clingen import (
     regions_date,
 )
 from genokeeper.evidence.clingen import FILE_NAME as GENE_VALIDITY_FILE
-from genokeeper.evidence.clinvar import clnsig_class
+from genokeeper.evidence.clinvar import NO_CONCLUSION, clnsig_class
 from genokeeper.evidence.frequency import (
     FafMissing,
     FafTable,
@@ -993,20 +993,29 @@ def check_calls(con: duckdb.DuckDBPyConnection, run_id: str) -> None:
     A ClinPGx annotation (`sources.pharmgkb`) is a finding on the genotype its source calls
     less favourable, a reference one too: its claim's `genotype_label` must be the one the call
     stored at its vid gives (`genotype_label`), and its kind the one its `direction` gives.
+    A ClinVar drug_response record beside an annotation without a verdict is unassessed on a
+    known call too (`clinvar.NO_CONCLUSION`).
 
     Every statement is graded on the call stored beside it, so this never fires on a
     correct run."""
     row = con.execute(
-        "WITH graded AS (SELECT s.kind, c.vid AS called, c.dosage"
+        "WITH graded AS (SELECT s.kind, s.reason, c.vid AS called, c.dosage"
         " FROM statement s LEFT JOIN call c ON c.run_id = s.run_id AND c.vid = s.vid"
         " WHERE s.run_id = ? AND s.vid IS NOT NULL"
         " AND coalesce(s.source, '') NOT IN (?, ?, ?))"
         " SELECT count(*) FILTER (WHERE kind = 'finding'"
         " AND (called IS NULL OR dosage IN ('unknown', '0'))),"
         " count(*) FILTER (WHERE kind = 'unassessed'"
-        " AND called IS NOT NULL AND dosage <> 'unknown')"
+        " AND called IS NOT NULL AND dosage <> 'unknown'"
+        " AND NOT contains(coalesce(reason, ''), ?))"
         " FROM graded",
-        [run_id, GWAS_TOOL, PHARMGKB_TOOL, PHARMGKB_RESEARCH_TOOL],
+        [
+            run_id,
+            GWAS_TOOL,
+            PHARMGKB_TOOL,
+            PHARMGKB_RESEARCH_TOOL,
+            NO_CONCLUSION.partition("{}")[0],
+        ],
     ).fetchone()
     findings, unassessed = row if row is not None else (0, 0)
     associations = con.execute(
@@ -6094,7 +6103,11 @@ def run_genome(
                 haploid=haploid,
                 source_version=release,
                 cpic_levels=pgx.cpic_levels,
-                clinpgx=by_vid([*located, *research_located]),
+                clinpgx=by_vid(
+                    (a, allele, called.gt, called.dosage)
+                    for s in (pharmgkb_source, research_source)
+                    for a, allele, called, _ in s.located
+                ),
                 gene_calls=frozenset(
                     r.gene
                     for r in results
