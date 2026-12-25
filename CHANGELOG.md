@@ -5,6 +5,22 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+- The closest-groups statement can name the Ashkenazi reference group on people held out of the
+  reference (of the same array cohort as most of the people added to it). `genokeeper
+  build-fine-panel` builds a second reference beside the first, with part of a public array
+  cohort (GSE23636) added to that one group and the rest held out; a run places the
+  genome on it once. Where the group is the genome's nearest there, the statement says so with the
+  held-out counts, in place of the "not confirmed on an independent set" sentence, also when the
+  first reference does not list the group; where the first reference lists the group and the
+  second does not confirm it, the group stays listed and is marked "not confirmed". This group is
+  then never called "clearly closest", and no percentage is given. Everything else in the
+  statement is unchanged, and without the second reference so is the whole statement
+  ([how it works and its limits](docs/reference.md#the-second-reference-for-the-ashkenazi-group)).
+  `build-fine-panel` downloads 222 MB more (214.1 MB genotypes, 7.4 MB map, 0.3 MB chain). It
+  contacts one more host, `ftp.ncbi.nlm.nih.gov`, and the whole command, both references and the
+  second one's gate, took under five minutes (4 min 51 s) on one Mac with nothing else in
+  Docker; the gate's own share of that was not separated. No calibration table changes: a lab that does not build the second reference sees
+  nothing new.
 - On a Mac, a run empties most of its large temporary files before it deletes them, so that their disk space comes back
   at once. Docker's virtual machine kept it until Docker Desktop was restarted. Measured on DeepVariant's step with a
   small public sample: 20.7 MiB stayed held before this change, none after; not measured on a whole genome. The space

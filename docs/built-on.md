@@ -82,6 +82,7 @@ here endorses its output. What Genokeeper measured itself, and on which samples,
 - [Nextflow](https://doi.org/10.1038/nbt.3820): Di Tommaso et al., Nat Biotechnol 2017.
 - [PLINK 2](https://doi.org/10.1186/s13742-015-0047-8): Chang et al., GigaScience 2015.
 - [AADR v62, Human Origins modern samples](https://doi.org/10.1038/s41597-024-03031-7): Mallick et al., Sci Data 2024.
+- [GSE23636, Ashkenazi Jewish controls on Affymetrix 6.0](https://doi.org/10.1073/pnas.1004381107): Bray et al., PNAS 2010.
 - [KING](https://doi.org/10.1093/bioinformatics/btq559): Manichaikul et al., Bioinformatics 2010.
 - [FRAPOSA](https://doi.org/10.1093/bioinformatics/btaa152): Zhang et al., Bioinformatics 2020.
 - [HGDP + 1000 Genomes reference panel (gnomAD v3.1)](https://doi.org/10.1101/gr.278378.123): Koenig et al., Genome Res 2024.

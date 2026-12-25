@@ -123,13 +123,20 @@ def _refused(url: str, error: OSError) -> str:
     return f"cannot download from {host}: {why}; check the network and run the command again"
 
 
-def fetch(lab_source: Path, *, opener: Opener = open_url) -> dict[str, Path]:
-    """Each `PINNED` file in `lab_source` (name -> path), downloaded when missing or when its
-    sha256 differs, through a `.part` file renamed only on a match. `ValueError` on a
-    mismatch after the download: nothing wrong is left in place."""
+class PinMismatch(ValueError):
+    """A downloaded file whose sha256 is not the pinned one."""
+
+
+def fetch(
+    lab_source: Path, *, opener: Opener = open_url, pins: Sequence[Pinned] | None = None
+) -> dict[str, Path]:
+    """Each file of `pins` (by default `PINNED`) in `lab_source` (name -> path), downloaded
+    when missing or when its sha256 differs, through a `.part` file renamed only on a match.
+    `PinMismatch` after a download that does not match, `ValueError` for one that failed:
+    nothing wrong is left in place."""
     lab_source.mkdir(parents=True, exist_ok=True)
     found = {}
-    for pin in PINNED:
+    for pin in PINNED if pins is None else pins:
         path = lab_source / pin.name
         if not path.is_file() or _sha256(path) != pin.sha256:
             part = path.with_name(path.name + ".part")
@@ -141,7 +148,7 @@ def fetch(lab_source: Path, *, opener: Opener = open_url) -> dict[str, Path]:
                 except OSError as e:
                     raise ValueError(_refused(pin.url, e)) from e
                 if _sha256(part) != pin.sha256:
-                    raise ValueError(f"{pin.url}: its sha256 is not the pinned one")
+                    raise PinMismatch(f"{pin.url}: its sha256 is not the pinned one")
                 os.replace(part, path)
             finally:
                 part.unlink(missing_ok=True)
