@@ -8,6 +8,11 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - On a Mac, the disk space of a run's large temporary files comes back when the run deletes them. Docker's virtual
   machine kept it until Docker Desktop was restarted. What a tool deletes inside its own container still waits for
   that (BR-120).
+- `bootstrap.sh --with-typing` finishes on a machine with 16 GB of memory. Its allele-frequency build read each
+  2.8 GB frequency file whole and took more than 16 GiB, so the kernel ended it there; it now sorts the file in
+  pieces (0.24 GB at its largest on a real file, the output the same bytes). The pieces take an estimated 1.5 to
+  2 GB more disk while one group is converted (BR-159). What a killed build leaves in `roh/`, up to 31 GB, is
+  still there afterwards; with no build running, the folders `.panel-*` and `.sort-*` can be deleted (BR-164).
 - `genokeeper run` deletes the temporary files of the two polygenic-score steps once it has read their results. They
   stayed for good: about 48 of the 51.5 GB the two steps held on public HG002. The first run after upgrading gives
   back those of the results it reuses, so about 48 GB may come back then. Nothing is computed again.
