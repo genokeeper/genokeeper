@@ -666,8 +666,12 @@ run's; a whole genome has not been run from a BAM or CRAM yet.
 
 `genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant, for
 someone who has the calls and not the reads. With no reads in `data/raw/`, the one `*.vcf.gz`
-or `*.vcf` there is taken without the flag. With a BAM or CRAM, use `--reads` instead: a run
-from reads gives everything below, with measured error rates, and what a file of calls cannot.
+or `*.vcf` there is taken without the flag. With the reads of an original DNBSEQ-T7 run (the
+one platform accepted), use them instead, `--reads` for a BAM or CRAM and `--fastq1` with
+`--fastq2` for a FASTQ pair: a run from reads gives everything below, with measured error
+rates, and what a file of calls cannot. If you already have a run from a gVCF, start it in
+another working folder: one folder holds runs of one kind, and today a BAM or CRAM is
+converted, for hours, before the folder is refused (BR-184).
 
 A gVCF and not a plain VCF, because only a gVCF says at each site whether the person is
 reference, variant or unread. A plain VCF lists variant sites, so a site it does not list could
@@ -718,7 +722,7 @@ be either reference or never looked at, and no negative could be stated from it.
 - **Every genotype is graded without a measured error rate.** The calibration tables were
   measured on this pipeline's own calls from DNBSEQ-T7 reads; they say nothing of another
   caller's version, model, reads or reference. So `p_wrong` is null, the level comes from the
-  caller's own GQ and is never above medium, and each call carries the warning `not
+  caller's own GQ and is never above medium, and each known genotype carries the warning `not
   calibrated: called by <caller> <version> outside this pipeline`. The caller and version are
   what the header declares; nothing checks them. A genotype is stored unphased.
   A `medium` here is therefore the caller's opinion and not a measurement, and it can be too
@@ -730,7 +734,9 @@ be either reference or never looked at, and no negative could be stated from it.
   (ClinVar's chrM claims, MITOMAP, the mitochondrial haplogroup), CYP2D6, CYP2B6, HLA-A, HLA-B
   and MT-RNR1 for PharmCAT, read-backed phase, repeats, SMN1 and SMN2, the Y haplogroup, the
   deletion screen, copy number, insertions, paralog loci, Lp(a), per-gene coverage, the
-  sex-chromosome dosage check, HLA typing and HHV-6. None of these is a negative.
+  sex-chromosome dosage check, HLA typing and HHV-6. None of these is a negative: `genotype
+  --gene` and the dashboard's carrier topic say that deletions, depth changes and repeats were
+  not screened, as they do for a run from reads whose screen did not run.
 - **Assessed as in a run from reads:** ClinVar's claims, PharmCAT on its positions, ClinPGx,
   polygenic scores, GWAS associations, VEP-predicted findings, traits and, with a current
   slice 3f table, blood groups, runs of homozygosity and genetic similarity.
@@ -739,8 +745,9 @@ be either reference or never looked at, and no negative could be stated from it.
   never compares calls from reads with a file's. `genokeeper refresh` on a store built from
   a VCF runs on the VCF in `data/raw/`.
 - **Where it says so:** `genokeeper run` prints one line after the run's id; the dashboard
-  shows one under its intended use; `query` opens with it, and `query --json` names the
-  caller under `versions.calls_from`, which the `genome-ask` skill reads.
+  shows one under its intended use; `query` prints it under the run's id, and `query --json` names the
+  caller under `versions.calls_from`, which the `genome-ask` skill reads. `show`, `genotype`
+  and `changes` do not say it (BR-185).
 
 What this does not check. Whether the file was merged, normalised, filtered by position or
 lifted over from another build after its caller wrote it: a lifted file has GRCh38's REF bases

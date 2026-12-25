@@ -23,7 +23,7 @@ numbers, a locus's alleles). Its summary
 counts the gene's possible carriers, its deletion, depth and insertion sites and its known
 pathogenic sites (the
 ClinVar pathogenic class: Pathogenic, Likely pathogenic) by answer and, where the genotype
-is known, by reliability, and lists what the run never looked at (`NOT_COVERED`). A gene
+is known, by reliability, and lists what the run never looked at (`not_covered`). A gene
 whose pathogenic alleles are mostly events SNV calling cannot see names that mechanism
 (`dominant_mechanism_not_assessed`, from `resources/mechanism_not_assessed.tsv`), so "none
 of the N variants carried" is never read as reassurance, unless the run's own stage-3
@@ -44,6 +44,7 @@ site is `query`'s finding shape plus `answer`, `classification`, `condition` and
 import argparse
 import json
 import sys
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from importlib.resources import files
@@ -95,14 +96,20 @@ class Answer(StrEnum):
     INFORMATION = "information"
 
 
-# What no run of this track looks at, in any gene: a gene's answer always lists it.
+# What a run does not look at, in any gene: a gene's answer always lists it (`not_covered`).
 NOT_COVERED = (
     (
         "copy-number variants under about 1 kb (most single-exon events), target exons in"
         " segmental duplications without a Parascopy model, and where an extra whole-gene"
-        " copy lies (deletions of 50 bp or more, and depth losses and gains of 1 kb or"
-        " more, in the screen genes are screened and can miss one; SLC37A4 is not"
-        " covered)"
+        " copy lies (SLC37A4 is not covered)"
+    ),
+    (
+        "deletions of 50 bp or more outside the screen genes; in those genes they are"
+        " screened, and the screen can miss one"
+    ),
+    (
+        "depth losses and gains of 1 kb or more outside the screen genes; in those genes"
+        " they are screened, and the screen can miss one"
     ),
     (
         "structural variants: inversions and translocations (short-read inversion recall"
@@ -116,6 +123,13 @@ NOT_COVERED = (
     "variants in paralogs and pseudogene regions short reads cannot place",
     "variants ClinVar does not classify as pathogenic or likely pathogenic",
 )
+# The lines of `NOT_COVERED` that speak of a screen: its source, the line's place, and what
+# stands there when this run's screen assessed nothing (no reads, no table, a failed tool).
+NOT_SCREENED = {
+    DELETIONS_TOOL: (1, "deletions of 50 bp or more, in any gene: not screened"),
+    CNV_TOOL: (2, "depth losses and gains of 1 kb or more, in any gene: not screened"),
+    REPEATS_TOOL: (4, "repeat expansions, at any locus: none assessed"),
+}
 
 # CFTR's poly-T/TG statement (slice 3e) is a variable-penetrance allele, never cystic-fibrosis
 # carrier status: whatever its kind, it answers neither carrier nor not a carrier, so a
@@ -251,6 +265,29 @@ def _class(site: dict[str, Any]) -> str | None:
     return parse_clnsig(classification).cls if classification else None
 
 
+def not_covered(
+    con: duckdb.DuckDBPyConnection,
+    run_id: str,
+    lines: Sequence[str] = NOT_COVERED,
+    unscreened: Mapping[str, str] | None = None,
+) -> list[str]:
+    """What `run_id` did not look at: `lines`, one that speaks of a screen replaced where
+    every statement of its source is unassessed, or there is none. `unscreened` gives the
+    replacements by source in the language of `lines` (default: `NOT_SCREENED`'s own)."""
+    assessed = {
+        source
+        for (source,) in con.execute(
+            "SELECT DISTINCT source FROM statement WHERE run_id = ? AND kind <> ?",
+            [run_id, str(Kind.UNASSESSED)],
+        ).fetchall()
+    }
+    out = list(lines)
+    for source, (at, text) in NOT_SCREENED.items():
+        if source not in assessed:
+            out[at] = text if unscreened is None else unscreened[source]
+    return out
+
+
 def not_a_finding_because(site: dict[str, Any]) -> str | None:
     """Why a site's statement is not a finding (None for a finding), from its kind, its
     dosage and its ClinVar class; a predicted one (slice 1e) is stored as a non-finding
@@ -365,6 +402,7 @@ def _gene_summary(
     sites: list[dict[str, Any]],
     gene: str,
     *,
+    uncovered: list[str],
     mechanism_assessed: bool = False,
     coverage: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -390,11 +428,13 @@ def _gene_summary(
         "deletions": count(DELETIONS_TOOL),
         "copy_number": count(CNV_TOOL),
         "insertions": count(INSERTIONS_TOOL),
-        "not_covered": list(NOT_COVERED),
+        "not_covered": uncovered,
         "dominant_mechanism_not_assessed": None
         if mechanism_assessed
         else load_mechanisms().get(gene.upper()),
-        "deletion_screen_limit": DELETION_SCREEN_LIMITS.get(gene.upper()),
+        "deletion_screen_limit": None
+        if {NOT_SCREENED[t][1] for t in (DELETIONS_TOOL, CNV_TOOL)} <= set(uncovered)
+        else DELETION_SCREEN_LIMITS.get(gene.upper()),
         "coverage": coverage,
     }
 
@@ -453,6 +493,7 @@ def genotype(
         summary = _gene_summary(
             level + sites,
             gene,
+            uncovered=not_covered(con, run),
             mechanism_assessed=assessed,
             coverage=gene_coverage(con, run, gene),
         )

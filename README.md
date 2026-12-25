@@ -27,7 +27,9 @@ when a newer release is out. It never runs the refresh for you.
 **Will it work for you today?**
 - **Your files:** the reads of an original DNBSEQ-T7 run of about 30x, as a FASTQ pair. One BAM or
   CRAM of the whole run is taken too (a CRAM with its reference FASTA), but no whole genome has been
-  run that way yet. Not Illumina reads, not a VCF, not a 23andMe-style file.
+  run that way yet. Without reads, one person's GRCh38 gVCF from DeepVariant gives a smaller run
+  ([what it leaves out](docs/reference.md#calls-from-a-gvcf)). Not Illumina reads, not a plain VCF
+  or another caller's, not a 23andMe-style file.
 - **Your machine:** a Mac with Apple silicon and 48 GB of memory, 1 TB of free disk, about 1.5 TB of
   downloads and several days.
 - **No match?** [How Genokeeper compares](#how-genokeeper-compares) names tools that take other

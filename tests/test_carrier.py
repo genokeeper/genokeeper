@@ -13,12 +13,14 @@ from fixtures.store_mini import RUN, Row, seed, seed_coverage
 
 from genokeeper.carrier import (
     NOT_COVERED,
+    NOT_SCREENED,
     Answer,
     _gene_level_site,
     _gene_lines,
     _site_block,
     genotype,
     load_mechanisms,
+    not_covered,
     possible_carrier,
 )
 from genokeeper.cli import main
@@ -194,14 +196,33 @@ def test_not_covered_names_depth_limits() -> None:
     assert NOT_COVERED[0] == (
         "copy-number variants under about 1 kb (most single-exon events), target exons in"
         " segmental duplications without a Parascopy model, and where an extra whole-gene"
-        " copy lies (deletions of 50 bp or more, and depth losses and gains of 1 kb or"
-        " more, in the screen genes are screened and can miss one; SLC37A4 is not"
-        " covered)"
+        " copy lies (SLC37A4 is not covered)"
     )
-    assert NOT_COVERED[1] == (
+    assert NOT_COVERED[3] == (
         "structural variants: inversions and translocations (short-read inversion recall"
         " 0.12-0.17 at 30x)"
     )
+
+
+@pytest.mark.parametrize("source", [None, *NOT_SCREENED])
+def test_a_screen_is_said_to_have_run_only_where_it_assessed_something(
+    con: duckdb.DuckDBPyConnection, source: str | None
+) -> None:
+    """Each screen's line follows its own statements in the run: an unassessed one, or
+    none, is a screen that did not run, in a run from reads too."""
+    seed(con, [Row(f"{s}:1", "unassessed", level=None) for s in NOT_SCREENED])
+    con.execute("UPDATE statement SET source = split_part(statement_id, ':', 1)")
+    if source is not None:
+        con.execute(
+            "UPDATE statement SET kind = 'non_finding' WHERE source = ?", [source]
+        )
+    [(run_id,)] = con.execute("SELECT run_id FROM run").fetchall()
+    listed = not_covered(con, run_id)
+    assert len(listed) == len(NOT_COVERED)
+    for name, (at, text) in NOT_SCREENED.items():
+        assert listed[at] == (NOT_COVERED[at] if name == source else text)
+    others = set(range(len(NOT_COVERED))) - {at for at, _ in NOT_SCREENED.values()}
+    assert all(listed[i] == NOT_COVERED[i] for i in others)
 
 
 def _deletion(
@@ -581,7 +602,7 @@ def test_gene_summary_has_no_gene_level_answer(
         "deletions": 0,
         "copy_number": 0,
         "insertions": 0,
-        "not_covered": list(NOT_COVERED),
+        "not_covered": not_covered(con, result["run_id"]),
         "dominant_mechanism_not_assessed": None,
         "deletion_screen_limit": None,
         "coverage": summary["coverage"],
@@ -613,9 +634,14 @@ def test_smn1_flagged(con: duckdb.DuckDBPyConnection) -> None:
 
 def test_cbs_names_its_deletion_screen_limit(con: duckdb.DuckDBPyConnection) -> None:
     """CBS's two common depth-only gnomAD-SV records would drop a true deletion over them as
-    common: `genotype --gene CBS` says so, in its JSON and its text, and in no other gene.
+    common: `genotype --gene CBS` says so once a screen ran, in its JSON and its text, and
+    in no other gene.
     It is not the main mechanism, which the run does assess."""
     seed(con, [Row("clinvar:30", gene="CBS", kind="non_finding", dosage="0")])
+    unscreened = genotype(con, None, gene="cbs").to_json()["gene"]
+    assert unscreened["deletion_screen_limit"] is None  # no screen to limit
+    seed(con, [Row("cnv:1", "non_finding", None, level=None)])
+    con.execute("UPDATE statement SET source = 'cnv' WHERE statement_id = 'cnv:1'")
     summary = genotype(con, None, gene="cbs").to_json()["gene"]
     assert summary["deletion_screen_limit"] == DELETION_SCREEN_LIMITS["CBS"]
     assert "depth-only" in summary["deletion_screen_limit"]

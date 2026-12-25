@@ -42,7 +42,10 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   is `needs the reads: this run was built from a VCF` is not assessed and never a
   negative: chrM and the haplogroups, CYP2D6, CYP2B6, HLA and MT-RNR1, repeats, SMN1,
   deletions, copy number, insertions, paralog loci, Lp(a), per-gene coverage and phase.
-  Say that a run from the BAM, CRAM or FASTQ (`genokeeper run --reads`) gives them.
+  A run from the person's reads gives them, and only from an original DNBSEQ-T7 run: another
+  sequencer's reads are refused, so say that before advising it. It needs a working folder of
+  its own (one folder holds runs of one kind; the lab may be shared): `genokeeper run --reads
+  FILE` there for a BAM or CRAM, `--fastq1 FILE --fastq2 FILE` for a FASTQ pair.
 - **A withheld value is never a result.** Where a calibration table withheld what a tool
   measured, the statement stays unassessed and its claim keeps the value under `withheld`.
   Report it with its reliability, the reason and its significance, never as the user's
@@ -195,7 +198,8 @@ Fit the filters to the question:
     - `topics`: a map of topic to count;
     - `reasons`: a map of why the genotype is unknown to count, largest first — each claim
       once, under its call's first warning that starts with `genotype unknown` (e.g.
-      `genotype unknown: no-call`, `genotype unknown: no coverage`), or `no call row` when the
+      `genotype unknown: no-call`, `genotype unknown: no coverage`) or, for chrM in a run
+      built from a VCF, `needs the reads`; or `no call row` when the
       site has no call at all; a gene result (no marker) under its gene call's first
       warning that starts with `gene call unresolved`; a claim with no marker and no gene
       call under the reason it carries (a polygenic score's `score overlap …`, below 0.75,
@@ -253,10 +257,12 @@ Each finding has these keys:
     `deletions` is;
   - `insertions`: how many are insertions of 50 bp or more (source `insertions`, any kind),
     counted as `deletions` is;
-  - `not_covered`: what no run looked at in any gene (copy-number changes under about 1 kb
-    and where an extra copy lies, inversions and translocations, repeat expansions, paralog
-    regions, variants ClinVar does not classify as pathogenic); say it in every gene
-    answer;
+  - `not_covered`: what this run did not look at in any gene (copy-number changes under about
+    1 kb and where an extra copy lies, inversions and translocations, repeat expansions,
+    paralog regions, variants ClinVar does not classify as pathogenic). Where a screen did
+    not run (every run built from a VCF, or one whose screen failed), its line says `not
+    screened` or `none assessed`: never say that deletions, depth changes or repeats were
+    checked then. Say the list in every gene answer;
   - `dominant_mechanism_not_assessed`: null, or the gene's main pathogenic mechanism that
     SNV calling cannot see (e.g. SMN1's exon 7 deletion, F8's intron 22 inversion), from
     GeneReviews. When set, the counts say nothing about that mechanism: lead with it. Null
@@ -326,7 +332,7 @@ Each finding has these keys:
     (v5.0q's benchmark, which holds none of some copies, such as chr22:18.8–18.9 Mb; with
     HG002's cells not current, every call outside HG003's regions): its `p_wrong` is null and its `level` rests
     on DeepVariant's own estimate; say so. `not calibrated: called by … outside this pipeline` (the
-    caller and its version in between) marks every call of a run built from a VCF: no error rate was
+    caller and its version in between) marks every known genotype of a run built from a VCF: no error rate was
     measured for that caller's calls, and its `level` is the caller's own GQ estimate,
     never above `medium`. Two warnings mark a reference inferred rather
     than called: `another allele called at this position` (`dosage` `0` because a

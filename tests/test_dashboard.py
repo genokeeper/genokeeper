@@ -22,7 +22,12 @@ from fixtures.medlineplus_mini import condition, gene, write_medlineplus
 from fixtures.store_mini import RUN, TOOLS, Row, seed
 
 from genokeeper import dashboard, refresh_log
-from genokeeper.carrier import NOT_COVERED, load_mechanisms
+from genokeeper.carrier import (
+    NOT_COVERED,
+    NOT_SCREENED,
+    load_mechanisms,
+    not_covered,
+)
 from genokeeper.changes import NO_BASE, report
 from genokeeper.cli import main
 from genokeeper.config import DEMO_MARKER, Paths
@@ -1344,6 +1349,11 @@ def test_russian_not_covered_lists_match_the_carrier_ones() -> None:
     assert set(ru["carrier_mechanisms"]) == set(load_mechanisms())
     mechanisms = load_mechanisms()
     pairs = [*zip(NOT_COVERED, ru["carrier_not_covered"])]
+    assert list(ru["carrier_not_screened"]) == list(NOT_SCREENED)
+    pairs += [
+        (text, ru["carrier_not_screened"][source])
+        for source, (_, text) in NOT_SCREENED.items()
+    ]
     pairs += [
         (mechanisms[gene], text) for gene, text in ru["carrier_mechanisms"].items()
     ]
@@ -1356,7 +1366,8 @@ def test_english_not_covered_lists_are_the_carrier_ones(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:
     data = payload(con, None, NO_CACHE)
-    assert data["not_covered"] == {"all": list(NOT_COVERED), "genes": load_mechanisms()}
+    listed = not_covered(con, data["run_id"])
+    assert data["not_covered"] == {"all": listed, "genes": load_mechanisms()}
     carrier = _rendered({**data, "default": "low|conflicting|carrier"}, tmp_path)
     shown = carrier["not-covered"]["text"]
     assert "does not mean “not a carrier”" in shown
@@ -1396,7 +1407,7 @@ def test_catalog_has_every_message_in_every_language() -> None:
     js = _resource("dashboard.js")
     used = set(re.findall(r'"(\w+)"', js)) | set(re.findall(r"\bM\.(\w+)", js))
     page = {m[1] for m in re.finditer(r"\{\{(\w+)\}\}", _resource("page.html"))}
-    carrier = {"carrier_not_covered", "carrier_mechanisms"}
+    carrier = {"carrier_not_covered", "carrier_not_screened", "carrier_mechanisms"}
     assert set(catalog) - carrier <= used | page
     called = set(re.findall(r'\bt\("(\w+)"', js)) | set(re.findall(r"\bM\.(\w+)", js))
     assert called <= set(catalog)

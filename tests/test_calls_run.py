@@ -18,6 +18,8 @@ from fixtures.genome_mini import variant as genome_variant
 from fixtures.genome_mini import write_slice3f
 from fixtures.grch38_mini import CONTIGS as GRCH38_CONTIGS
 from fixtures.gvcf_mini import HEADER
+from fixtures.medlineplus_mini import gene as summary
+from fixtures.medlineplus_mini import write_medlineplus
 from test_pipeline_invariants import (
     BLOCK,
     BRCA1_HET,
@@ -40,8 +42,9 @@ from test_pipeline_invariants import (
     genome,  # noqa: F401  (the fixture)
 )
 
-from genokeeper import calls, cli, pipeline
+from genokeeper import calls, carrier, changes, cli, dashboard, explain, pipeline
 from genokeeper.calls import NEEDS_READS
+from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE
 from genokeeper.pipeline import SEX_FROM_CALLS, STORE_NAME, RunRefused
 from genokeeper.store.db import connect
 
@@ -49,6 +52,7 @@ pytestmark = pytest.mark.tools
 
 WARNING = "not calibrated: called by DeepVariant 1.10.0 outside this pipeline"
 COLUMNS = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tNA00000"
+LOOSEST = ("--min-reliability", "low", "--min-validity", "conflicting")
 # The sources whose every statement needs reads.
 READS_ONLY = {
     "haplogrep3",
@@ -196,6 +200,84 @@ def test_what_needs_reads_is_unassessed_and_says_so(
         assert statements[f"pharmcat:{gene}"]["reason"].endswith(
             f"gene call unresolved: {NEEDS_READS}"
         ), gene
+
+
+SURFACES = (
+    ("dashboard",),
+    ("dashboard", "--lang", "ru"),
+    ("query",),
+    ("query", *LOOSEST),
+    ("query", *LOOSEST, "--json"),
+    ("query", *LOOSEST, "--list-unassessed"),
+    ("query", *LOOSEST, "--list-unassessed", "--json"),
+    ("genotype", "--gene", "BRCA1"),
+    ("genotype", "--gene", "BRCA1", "--json"),
+    ("genotype", "--gene", "MT-TL1"),
+    ("show", "pharmcat:CYP2D6"),
+    ("show", "pharmcat:CYP2D6", "--json"),
+    ("explain", "--dry-run"),
+    ("changes", "--all", *LOOSEST),
+    ("changes", "--all", *LOOSEST, "--json"),
+)
+
+
+@pytest.mark.parametrize("masked", [True, False], ids=["masked", "unmasked"])
+def test_every_command_that_reads_a_store_opens_one_built_from_a_file(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    masked: bool,
+) -> None:
+    """Two runs, so that `changes` compares; chrM claims have validity limited in the mini
+    ClinVar and strong here, so the default filters meet one too."""
+    gvcf = _gvcf(genome, tmp_path / "in")
+    if not masked:
+        mask = [("chr1", REFCALL[1] - 1, REFCALL[1])]
+        monkeypatch.setattr(calls, "load_mask", lambda: mask)
+        shared = [("chr1", BRCA1_HET[1] - 100, BRCA1_HET[1] + 100)]
+        monkeypatch.setattr(pipeline, "load_correct_copies", lambda: shared)
+    for _ in range(2):
+        _run_calls(genome, gvcf)
+    with connect(genome.store) as con:
+        con.execute(
+            "UPDATE statement SET validity = 'strong' WHERE vid LIKE 'GRCh38:chrM:%'"
+        )
+    for module in (changes, dashboard, explain):
+        monkeypatch.setattr(module, "load_paths", lambda: genome.lab.paths)
+    summaries = genome.lab.paths.lab / "medlineplus" / "20261020" / MEDLINEPLUS_FILE
+    write_medlineplus(summaries, summary("HFE", "x"))
+    for command in SURFACES:
+        args = [*command]
+        if command[0] != "changes":
+            args += ["--db", str(genome.store)]
+        if command[0] == "dashboard":
+            args += ["--out", str(tmp_path / "page.html")]
+        assert cli.main(args) == 0, (command, capsys.readouterr().err)
+
+
+def test_no_surface_says_that_a_screen_ran(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    """Deletions, depth and repeats need reads: a gene's answer and the carrier topic of a
+    run built from a file say that none was looked for."""
+    _run_calls(genome, _gvcf(genome, tmp_path / "in"))
+
+    with connect(genome.store) as con:
+        summary = carrier.genotype(con, None, gene="BRCA1").gene
+        page = {
+            lang: dashboard.payload(con, None, tmp_path / "none", lang=lang)
+            for lang in ("en", "ru")
+        }
+    assert summary is not None
+    listed = summary["not_covered"]
+    assert page["en"]["not_covered"]["all"] == listed
+    assert {text for _, text in carrier.NOT_SCREENED.values()} <= set(listed)
+    assert "they are screened" not in " ".join(listed)
+    russian = " ".join(page["ru"]["not_covered"]["all"])
+    assert russian.count("не проверялись") == 2 and "ни один не оценён" in russian
+    assert "проверяются" not in russian
 
 
 def test_no_step_that_reads_a_cram_starts(

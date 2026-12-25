@@ -9,9 +9,10 @@ import pytest
 from fixtures import snapshots_mini as sm
 from fixtures.store_mini import RUN, TOOLS, Row, seed, seed_coverage
 
-from genokeeper.calls import built_from
+from genokeeper.calls import NEEDS_READS, UNMASKED_REASON, built_from
 from genokeeper.carrier import genotype
 from genokeeper.cli import main
+from genokeeper.genotype import gvcf
 from genokeeper.insertions import INSERTIONS_TOOL
 from genokeeper.query import HAPLOID_DOSAGE_NOTE, Filters, RunNotFound, query, show
 from genokeeper.sources.cnv import CNV_TOOL
@@ -802,6 +803,28 @@ def test_an_unassessed_claim_without_a_call_row_is_unknown(
     assert "genotype: no call row - unknown, not a result" in out
     assert "kind: unassessed" in out
     assert "gene-level" not in out
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        gvcf.NOCALL_REASON,
+        gvcf.NO_COVERAGE_REASON,
+        gvcf.INSIDE_DELETION_REASON,
+        gvcf.MULTI_BASE_REASON,
+        gvcf.MASKED_REASON,
+        UNMASKED_REASON,
+        NEEDS_READS,
+    ],
+)
+def test_each_reason_a_file_of_calls_gives_is_read(
+    con: duckdb.DuckDBPyConnection, reason: str
+) -> None:
+    """Every warning that makes a call unknown in a run built from a VCF, as stored."""
+    seed(con, [_unassessed("clinvar:97", 1097)])
+    con.execute("UPDATE call SET warnings = ?", [[reason]])
+    result = query(con, None, Filters())
+    assert result.unassessed["by_gene"]["BRCA1"]["reasons"] == {reason: 1}
 
 
 def test_cli_query_says_when_the_run_was_built_from_a_vcf(

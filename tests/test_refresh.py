@@ -41,7 +41,7 @@ from genokeeper.evidence.pgx import CPIC_FILES
 from genokeeper.evidence.publications import CITATIONS_FILE, LITVAR_FILE
 from genokeeper.explain import MODEL, ExplainError
 from genokeeper.history import read_publications, snapshots
-from genokeeper.pipeline import RunRefused
+from genokeeper.pipeline import RunInput, RunRefused
 from genokeeper.query import Filters
 from genokeeper.refresh import GRADING_INPUTS, REFRESHED
 from genokeeper.refresh_log import RefreshRecord, publications_path, read
@@ -938,6 +938,33 @@ def test_command_explains_only_with_the_flag(
     monkeypatch.setattr(refresh, "load_paths", lambda: lab.paths)
     cli.main(["refresh", *argv])
     assert (seen["explain"] is not None) is asked
+
+
+def test_the_run_is_given_the_file_the_default_input_accepts(
+    lab: Lab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A store built from a VCF is graded again from that file: what `default_input`
+    accepts reaches `run_genome`, which has no FASTQ to fall back on."""
+    ran: dict[str, Any] = {}
+
+    def fake(paths: Paths, **kw: Callable[..., Any]) -> RefreshRecord:
+        ran["id"] = kw["run"]()
+        at = datetime(2026, 10, 1, tzinfo=UTC)
+        return RefreshRecord(at, at, "complete", (), None, None, None)
+
+    def run_genome(paths: Paths, **kw: Any) -> str:
+        ran.update(kw)
+        return "r1"
+
+    accepted: Any = object()
+    monkeypatch.setattr(refresh, "refresh", fake)
+    monkeypatch.setattr(refresh, "load_paths", lambda: lab.paths)
+    monkeypatch.setattr(refresh, "default_input", lambda _: RunInput(foreign=accepted))
+    monkeypatch.setattr(refresh, "run_genome", run_genome)
+    monkeypatch.setattr(refresh, "open_faf_table", lambda _: None)
+    assert cli.main(["refresh"]) == 0
+    assert ran["foreign"] is accepted and ran["id"] == "r1"
+    assert (ran["fastq1"], ran["fastq2"]) == (None, None)
 
 
 def test_a_stalled_fetch_is_killed_after_the_timeout(

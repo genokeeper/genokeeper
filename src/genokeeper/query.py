@@ -39,7 +39,7 @@ from typing import TYPE_CHECKING, Any
 
 import duckdb
 
-from genokeeper.calls import built_from
+from genokeeper.calls import NEEDS_READS, built_from
 from genokeeper.config import load_paths
 from genokeeper.evidence.pgx import GENE_UNRESOLVED
 from genokeeper.insertions import INSERTIONS_TOOL
@@ -98,6 +98,9 @@ UNASSESSED_PREFIX = "unassessed:"
 # Why an unassessed claim's genotype is unknown: its call's first warning that starts with
 # this, else `NO_CALL_REASON` when it has no call row.
 GENOTYPE_UNKNOWN = "genotype unknown"
+# How a warning that says why a genotype is unknown starts: chrM in a run built from a VCF
+# has the second alone.
+_UNKNOWN_BECAUSE = (GENOTYPE_UNKNOWN, NEEDS_READS)
 NO_CALL_REASON = "no call row"
 # A gene-level unassessed claim's reason: its gene call's first warning that starts with
 # `GENE_UNRESOLVED`; without a gene call, the reason it carries, else `NO_GENE_CALL`.
@@ -447,8 +450,8 @@ def _order(finding: dict[str, Any]) -> tuple[Any, ...]:
 
 
 def unassessed_reason(site: dict[str, Any]) -> str:
-    """Why an unassessed claim's genotype is unknown: its call's first warning starting with
-    `GENOTYPE_UNKNOWN`, or `NO_CALL_REASON` without a call row.
+    """Why an unassessed claim's genotype is unknown: its call's first warning starting as
+    one of `_UNKNOWN_BECAUSE`, or `NO_CALL_REASON` without a call row.
 
     A run stores an unassessed claim only beside an unknown call (`pipeline.check_calls`),
     and every unknown call carries such a warning (`genotype.gvcf`, `genokeeper.mito`); a call
@@ -476,7 +479,7 @@ def unassessed_reason(site: dict[str, Any]) -> str:
     warnings = site["reliability"]["warnings"]
     if warnings is None:
         return NO_CALL_REASON
-    found = next((w for w in warnings if w.startswith(GENOTYPE_UNKNOWN)), None)
+    found = next((w for w in warnings if w.startswith(_UNKNOWN_BECAUSE)), None)
     if found is None:
         raise ValueError(
             f"unassessed claim {site['id']} has a call without a"

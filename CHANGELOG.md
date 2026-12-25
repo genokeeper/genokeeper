@@ -135,6 +135,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   with reads missing are refused with the reason. Run on invented reads so far, not on a
   whole genome
   ([#73](https://github.com/genokeeper/genokeeper/issues/73)).
+- `genokeeper genotype --gene` and the dashboard's carrier topic say that deletions, depth changes
+  or repeats were not screened when the run's screen did not run. They said the screens had run
+  whatever happened, also in a run from reads whose screen failed or had no calibration table.
 - `genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant,
   for someone with calls and no reads. Its genotypes carry no measured error rate (the level
   comes from the caller's GQ, never above medium), and whatever is read from the alignment is
