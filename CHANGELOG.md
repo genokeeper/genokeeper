@@ -5,9 +5,10 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
-- On a Mac, the disk space of a run's large temporary files comes back when the run deletes them. Docker's virtual
-  machine kept it until Docker Desktop was restarted. What a tool deletes inside its own container still waits for
-  that (BR-120).
+- On a Mac, a run empties most of its large temporary files before it deletes them, so that their disk space comes back
+  at once (not yet measured on a real step). Docker's virtual machine kept it until Docker Desktop was restarted. That
+  is still so for what `bootstrap.sh` unpacks while it builds a reference, up to about 31.6 GB, and for what a tool
+  deletes inside its own container (BR-120).
 - `bootstrap.sh --with-typing` finishes on a machine with 16 GB of memory. Its allele-frequency build read each
   2.8 GB frequency file whole and took more than 16 GiB, so the kernel ended it there; it now sorts the file in
   pieces (0.24 GB at its largest on a real file, the output the same bytes). The pieces take an estimated 1.5 to

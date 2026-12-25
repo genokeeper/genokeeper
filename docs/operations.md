@@ -44,9 +44,15 @@ May be deleted once `genokeeper calibrate` says every table is current:
 - Docker's build cache: `docker builder prune`. Keep the images: a run never pulls one.
 
 On a Mac, Docker's virtual machine keeps the space of a deleted file that a container used. A run empties
-its large temporary files before it deletes them, so their space comes back at once. Two kinds still
-wait for a restart of Docker Desktop ([BR-120](bugs/BR-120.md)): what a tool deletes inside its own
-container, and what you delete by hand. A restart stops every container, so do it when none is at work.
+most of its large temporary files before it deletes them, so that their space comes back at once (not yet
+measured on a real step). These still wait for a restart of Docker Desktop
+([BR-120](bugs/BR-120.md)):
+- what `bootstrap.sh` unpacks and deletes while it builds a reference: 15.2 GB of the panel each time, and
+  with `--with-typing` 16.4 GB of frequencies too;
+- what a tool deletes inside its own container;
+- the old alignment that `clean` deletes, and what you delete by hand.
+
+A restart stops every container, so do it when none is at work.
 
 Keep:
 - `reports/work/`, above all your alignment. `refresh` and every later `run` reuse it; without

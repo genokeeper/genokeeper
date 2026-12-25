@@ -1178,7 +1178,7 @@ def test_clean_removes_what_each_record_replaced(
     old = hg003_dir(lab) / "align" / "old"
     old.mkdir(parents=True)
     (old / "sample.cram").write_bytes(b"x" * 1000)
-    fd = os.open(old / "sample.cram", os.O_RDONLY)  # as Docker's machine keeps it
+    fd = os.open(old / "sample.cram", os.O_RDONLY)
     pair = [layout(lab)["downsampled"] / f"r_{i}.fq.gz" for i in (1, 2)]
     pair[0].parent.mkdir(parents=True)
     for p in pair:
@@ -1189,7 +1189,7 @@ def test_clean_removes_what_each_record_replaced(
     assert hg002.main(["clean", "hg003"]) == 0
     assert "GB freed" in capsys.readouterr().out
     assert not old.exists() and not any(p.exists() for p in pair)
-    assert os.fstat(fd).st_size == 0
+    assert os.fstat(fd).st_size == 1000  # a finished step's: never left empty
     os.close(fd)
     assert Path(record.cram).is_file()
     assert hg002.main(["clean", "hg003"]) == 0  # nothing left

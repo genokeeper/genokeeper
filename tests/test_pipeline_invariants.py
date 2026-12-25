@@ -501,6 +501,37 @@ def test_what_a_run_deletes_gives_its_space_back_while_still_open(
         os.close(fd)
 
 
+def test_a_finished_steps_result_is_deleted_without_being_emptied(
+    tmp_path: Path,
+) -> None:
+    """A run killed between the two would leave an empty file that counts as the result."""
+    work, fds = tmp_path / "w", list[int]()
+
+    def step(name: str, check: Any = None) -> pipeline._Step:
+        def build(out: Path) -> None:
+            for file in ("out.txt", "beside"):
+                (out / file).write_text("reads")
+
+        kept = pipeline._cached(work, "step", "1", [name], "out.txt", build, check)
+        fds.append(os.open(kept.path.with_name("beside"), os.O_RDONLY))
+        return kept
+
+    step("gone").path.unlink()
+    assert step("gone").reused is False
+    step("refused")
+    refusals = [ValueError("no good")]
+
+    def check(path: Path) -> None:
+        if refusals:
+            raise refusals.pop()
+
+    assert step("refused", check).reused is False
+    assert [os.fstat(fd).st_size for fd in fds] == [5, 5, 5, 5]
+    assert [os.fstat(fd).st_nlink for fd in fds] == [0, 1, 0, 1]
+    for fd in fds:
+        os.close(fd)
+
+
 def test_a_live_runs_staging_survives_another_runs_start(tmp_path: Path) -> None:
     work = tmp_path / "w"
     with pipeline.run_lock(work):

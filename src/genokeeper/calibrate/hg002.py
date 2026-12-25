@@ -69,7 +69,6 @@ from genokeeper.calibrate.sample import (
     sample_fraction,
 )
 from genokeeper.config import Paths, load_paths, unmasked_fasta
-from genokeeper.containers import delete_shared
 from genokeeper.genotype.reliability import StrataIndex
 from genokeeper.masking import load_correct_copies, load_mask
 from genokeeper.pipeline import RunRefused, calling_inputs, recorded_bases
@@ -786,7 +785,7 @@ def _clean_command(args: argparse.Namespace) -> int:
         return 0
     freed = sum(_footprint(t) for t in there)
     for target in there:
-        delete_shared(target) if target.is_dir() else target.unlink()
+        shutil.rmtree(target) if target.is_dir() else target.unlink()
     print(
         f"{label(key)}: {freed / 1e9:.1f} GB freed ({', '.join(str(t) for t in there)})"
     )

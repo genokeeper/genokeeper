@@ -330,9 +330,9 @@ Once a score step's results are in place and have been read, the run deletes Nex
 (`reports/work/pgsc/<key>/work`, and `pgsc_research` for the research scores): about 23.5 and 24.7 GB on public
 HG002, of 24.5 and 27.0 that the steps held. While a step runs it needs that room. A folder an earlier version left
 goes at the next run that reuses its results. One that cannot be deleted is named in one line and tried again at the
-next run. On a Mac Docker's virtual machine keeps deleted files open, so the run empties them first and
-their space comes back without a restart of Docker Desktop. That does not reach what a tool deletes inside its own
-container ([Freeing disk](operations.md#freeing-disk)).
+next run. On a Mac Docker's virtual machine keeps deleted files open, so the run empties them first, so
+that their space comes back without a restart of Docker Desktop (not yet measured on a real step). What still needs a
+restart: [Freeing disk](operations.md#freeing-disk).
 27 more scores outside the chosen set (`[[research_score]]`
 in `src/genokeeper/resources/pgs/scores.toml`, each with `why`) run apart, in pgsc_calc runs of
 their own, so the chosen scores' cache stays as it was, and are stored as research: validity
