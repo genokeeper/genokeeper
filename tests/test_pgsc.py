@@ -776,7 +776,15 @@ def test_validity_by_ancestry_match(
         "coronary artery disease",
     )
     assert claim["evaluations"] == [list(e) for e in CAD.evaluations]
-    assert claim["weak"] is False
+    assert (claim["weak"], claim["unfavourable"]) == (False, None)
+    # https://medlineplus.gov/hdlthegoodcholesterol.html : "With HDL cholesterol, higher
+    # numbers are better", so the claim of a score flagged so says its low end is the
+    # unfavourable one.
+    hdl = replace(CAD, low_unfavourable=True)
+    source = PrsSource(scores=[hdl], results={CAD.pgs_id: _result(0.9)}, apoe=())
+    con, _ = _store(tmp_path / "hdl", source)
+    row = _statement(con, f"pgsc_calc:{CAD.pgs_id}")
+    assert json.loads(row["claim"])["unfavourable"] == "low"
 
 
 def test_weak_score_carries_the_reason(tmp_path: Path) -> None:

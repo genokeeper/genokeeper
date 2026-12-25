@@ -1313,6 +1313,32 @@ def test_pgs_headline_names_weak_power(
     assert f"depression: 91.5-й перцентиль, {WEAK}" in lines
 
 
+def test_pgs_headline_says_which_end_is_unfavourable_only_where_it_is_the_low_one(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    """A disease's score (high is the risk) and a neutral trait's read as before; a score
+    whose claim says the low end is the unfavourable one says so beside the percentile
+    (https://medlineplus.gov/hdlthegoodcholesterol.html : "With HDL cholesterol, higher
+    numbers are better")."""
+    (pgs,) = (r for r in RESULT_ROWS if r.id == "pgsc_calc:PGS000018")
+    claims = {
+        "pgsc_calc:PGS004156": {"condition": "HDL cholesterol", "unfavourable": "low"},
+        "pgsc_calc:PGS002802": {"condition": "height", "unfavourable": None},
+        "pgsc_calc:PGS004885": {"condition": "depression"},
+    }
+    seed(
+        con, [replace(pgs, id=i, claim={"type": "pgs", **c}) for i, c in claims.items()]
+    )
+    data = {**payload(con, None, NO_CACHE, lang="en"), "default": "low|conflicting|"}
+    lines = _rendered(data, tmp_path)["feed"]["text"].split("\n")
+    assert (
+        "HDL cholesterol: 91.5th percentile, the low end is the unfavourable one"
+        in lines
+    )
+    assert "height: 91.5th percentile" in lines
+    assert "depression: 91.5th percentile" in lines
+
+
 def test_pgs_headline_without_weak_is_unchanged(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:

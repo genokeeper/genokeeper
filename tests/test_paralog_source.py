@@ -112,9 +112,15 @@ def test_strc_rows_disagree_unassessed(tmp_path: Path) -> None:
 
 
 def test_strc_zero_copies_unassessed(tmp_path: Path) -> None:
+    """https://pubmed.ncbi.nlm.nih.gov/35022556/ : "77.1% of cases with STRC homozygous
+    deletions carried a two copy loss of the entire CKMT1B-STRC-CATSPER2 gene region", a
+    cause of hearing loss: no copy is a real genotype, never by itself a calling error."""
     statement = _statement(_collect(tmp_path, {"STRC": _ps(0)}), "STRC")
     assert statement["kind"] == str(Kind.UNASSESSED)
-    assert statement["reason"] == "no copy in a healthy adult: a calling error"
+    reason = str(statement["reason"])
+    assert "calling error in" not in reason and "healthy" not in reason
+    assert "Two lost copies cause DFNB16 hearing loss" in reason
+    assert "needs MLPA or long reads" in reason
 
 
 def test_ncf1_sord_not_covered(tmp_path: Path) -> None:

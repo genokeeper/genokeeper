@@ -113,6 +113,7 @@
   },
   "y_haplogroup": {"en": "Y haplogroup {haplogroup}", "ru": "Y-гаплогруппа {haplogroup}"},
   "weak_power": {"en": "weak predictive power", "ru": "слабая предсказательная сила"},
+  "low_unfavourable": {"en": "the low end is the unfavourable one", "ru": "неблагоприятен низкий конец"},
   "apoe": {"en": "diplotype {diplotype}", "ru": "диплотип {diplotype}"},
   "no_size": {"en": "size not determined", "ru": "размер не определён"},
   "no_diplotype": {"en": "diplotype not determined", "ru": "диплотип не определён"},

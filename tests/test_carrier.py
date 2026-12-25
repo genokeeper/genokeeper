@@ -26,17 +26,20 @@ from genokeeper.carrier import (
     possible_carrier,
 )
 from genokeeper.cli import main
+from genokeeper.config import load_grading
 from genokeeper.deletions.screen import DELETION_SCREEN_LIMITS
 from genokeeper.evidence.predicted import NOT_HAPLOINSUFFICIENT
 from genokeeper.insertions import INSERTIONS_TOOL
 from genokeeper.paralogs import LOCI, GauchianCall, PsCall
-from genokeeper.query import show
+from genokeeper.query import Filters, query, show
+from genokeeper.repeats.loci import Allele, RepeatCall
+from genokeeper.smn import ParascopyCall, SmnCaller
 from genokeeper.sources import write_collected
 from genokeeper.sources.cnv import CNV_TOOL, WHOLE_GAIN
 from genokeeper.sources.deletions import CONFIRM_BY
 from genokeeper.sources.paralogs import LpaSource, ParalogSource
-from genokeeper.sources.repeats import REPEATS_TOOL
-from genokeeper.sources.smn import SMN_TOOL
+from genokeeper.sources.repeats import REPEATS_TOOL, RepeatSource
+from genokeeper.sources.smn import SMN_TOOL, SmnSource
 from genokeeper.store.db import SCHEMA_VERSION, connect, start_run, transaction
 from genokeeper.store.writer import StoreWriter
 
@@ -179,10 +182,10 @@ def test_a_panel_statement_needs_confirmation_never_carrier(
 @pytest.mark.parametrize(
     ("kind", "reason", "confirm", "expected"),
     [
-        ("finding", "possible carrier; needs confirmation", None, "unknown"),
+        ("finding", "possible carrier; needs confirmation", None, "needs_confirmation"),
         ("non_finding", "an expansion is not seen", "PCR", "unknown"),
         ("non_finding", None, None, "not_a_carrier"),
-        ("finding", "screening result, needs confirmation", None, "possible_carrier"),
+        ("finding", "screening result, needs confirmation", None, "needs_confirmation"),
     ],
 )
 def test_screening_repeat_statements_answer_unknown(
@@ -193,8 +196,9 @@ def test_screening_repeat_statements_answer_unknown(
     expected: str,
 ) -> None:
     """A slice-3e "possible" finding never answers `carrier`, nor an exclusion-flagged normal
-    (its claim names a confirming test) `not_a_carrier`; 3a's finding is a possible carrier
-    (BR-009), its normal not a carrier."""
+    (its claim names a confirming test) `not_a_carrier`; under risks, where RFC1's are, it
+    needs confirmation, as 3a's finding there does (a carrier-topic one is a possible
+    carrier, BR-009, in the tests below); a normal is not a carrier."""
     repeat = Row(
         "expansionhunter:RFC1",
         kind=kind,
@@ -504,8 +508,9 @@ def test_cnv_and_insertion_answers(con: duckdb.DuckDBPyConnection) -> None:
     gene = result["gene"]
     assert (gene["copy_number"], gene["insertions"], gene["deletions"]) == (2, 1, None)
     assert (gene["carried"], gene["possible_carriers"]) == (0, None)
-    assert "a structural variant that needs confirmation; see its reason" in (
-        _site_block(loss)
+    assert (
+        "a structural variant or a screening result that needs confirmation; see its reason"
+        in (_site_block(loss))
     )
     gated = f"possible; {NOT_HAPLOINSUFFICIENT}; predicted, not classified"
     other = _sv_sites(
@@ -787,3 +792,120 @@ def test_a_drug_statement_that_is_no_finding_says_whose_reading_it_is() -> None:
     read = {"kind": "non_finding", "claim": {"direction": "more favourable"}}
     said = not_a_finding_because({**read, "validity": {"reason": None}})
     assert said is not None and said.startswith("genokeeper reads ClinPGx's text")
+
+
+def _fxn_store(
+    tmp_path: Path, *alleles: Allele, gene: str = "FXN"
+) -> duckdb.DuckDBPyConnection:
+    """A store holding the statement a real `RepeatSource` writes for `alleles` at
+    `gene`'s locus (FXN's by default), called as a male sample."""
+    loci = load_grading().repeats.loci
+    fxn = RepeatCall(loci[gene].variant_id, alleles, 30.0, False, 150, 0)
+    repeats = RepeatSource(
+        calls={fxn.variant_id: fxn},
+        not_run=None,
+        loci={gene: loci[gene]},
+        withheld={},
+        caps={},
+        images={},
+        pcr_like=False,
+        insert=400.0,
+        male=True,
+        min_allele_reads=5,
+    )
+    con = connect(tmp_path / "genomelab.duckdb")
+    run_id = start_run(con, {}, {})
+    ctx = replace(run_context(tmp_path), run_id=run_id)
+    with transaction(con):
+        write_collected(
+            StoreWriter(con, tmp_path / "work"), con, run_id, [repeats.collect(ctx)]
+        )
+    return con
+
+
+def test_a_finding_under_risks_is_never_answered_as_carrying(tmp_path: Path) -> None:
+    """Huntington disease is autosomal dominant: one expanded HTT copy is the condition's
+    own genotype (https://medlineplus.gov/genetics/condition/huntingtons-disease/ :
+    "inherited in an autosomal dominant pattern, which means one copy of the altered gene
+    in each cell is sufficient to cause the disorder"); a man has one X, so his expanded
+    AR copy is his only one
+    (https://medlineplus.gov/genetics/condition/spinal-and-bulbar-muscular-atrophy/ :
+    "X-linked ... In males (who have only one X chromosome), one altered copy of the gene
+    in each cell is sufficient to cause the condition")."""
+    htt = _fxn_store(
+        tmp_path / "htt",
+        Allele(17, (17, 17), 20, 0, 0),
+        Allele(45, (43, 47), 0, 20, 20),
+        gene="HTT",
+    )
+    ar = _fxn_store(tmp_path / "ar", Allele(45, (44, 47), 0, 20, 20), gene="AR")
+    for con, gene in ((htt, "HTT"), (ar, "AR")):
+        result = genotype(con, None, gene=gene).to_json()
+        site = result["sites"][0]
+        assert (site["kind"], site["topic"]) == ("finding", "risks"), gene
+        assert site["answer"] == Answer.NEEDS_CONFIRMATION, gene
+        assert not result["gene"]["possible_carriers"], gene
+
+
+def test_an_unsettled_second_fxn_allele_is_no_carrier_answer(tmp_path: Path) -> None:
+    """One FXN allele expanded and the other in the disease range on three reads may be
+    Friedreich ataxia's own genotype (both copies:
+    https://medlineplus.gov/genetics/condition/friedreich-ataxia/), so `genotype` answers
+    `needs_confirmation`; with the other allele settled as normal it is a possible carrier."""
+    big = Allele(250, (230, 270), 0, 20, 20)
+    unsettled = _fxn_store(tmp_path / "a", Allele(220, (200, 240), 0, 3, 0), big)
+    site = genotype(unsettled, None, gene="FXN").to_json()["sites"][0]
+    assert site["answer"] == Answer.NEEDS_CONFIRMATION
+    settled = _fxn_store(tmp_path / "b", Allele(9, (9, 9), 20, 0, 0), big)
+    site = genotype(settled, None, gene="FXN").to_json()["sites"][0]
+    assert site["answer"] == Answer.POSSIBLE_CARRIER
+
+
+def test_a_conditions_own_genotype_is_shown_by_default_and_is_no_carrier_answer(
+    tmp_path: Path,
+) -> None:
+    """No SMN1 copy from both callers, and both FXN alleles expanded, are the genotype of
+    the condition itself (https://medlineplus.gov/genetics/condition/spinal-muscular-atrophy/
+    and https://medlineplus.gov/genetics/condition/friedreich-ataxia/ : each recessive, both
+    copies). The default filters, which are the dashboard's opening view, show each, and
+    `genotype` never answers it with a word about carrying."""
+    smn = SmnSource(
+        SmnCaller(0, 4, 0, "high"), ParascopyCall(0, 4, 40.0, True), None, None, 20.0
+    )
+    loci = load_grading().repeats.loci
+    fxn = RepeatCall(
+        loci["FXN"].variant_id,
+        (Allele(220, (200, 240), 0, 20, 20), Allele(250, (230, 270), 0, 20, 20)),
+        30.0,
+        False,
+        150,
+        0,
+    )
+    repeats = RepeatSource(
+        calls={fxn.variant_id: fxn},
+        not_run=None,
+        loci={"FXN": loci["FXN"]},
+        withheld={},
+        caps={},
+        images={},
+        pcr_like=False,
+        insert=400.0,
+        male=True,
+        min_allele_reads=5,
+    )
+    con = connect(tmp_path / "genomelab.duckdb")
+    run_id = start_run(con, {}, {})
+    ctx = replace(run_context(tmp_path), run_id=run_id)
+    with transaction(con):
+        collected = [smn.collect(ctx), repeats.collect(ctx)]
+        write_collected(StoreWriter(con, tmp_path / "work"), con, run_id, collected)
+    shown = {f["id"]: f for f in query(con, None, Filters()).findings}
+    assert {"smn:SMN1", "expansionhunter:FXN"} <= set(shown)
+    assert {shown[i]["topic"] for i in ("smn:SMN1", "expansionhunter:FXN")} == {"risks"}
+    for gene in ("SMN1", "FXN"):
+        site = genotype(con, None, gene=gene).to_json()["sites"][0]
+        assert site["answer"] == Answer.NEEDS_CONFIRMATION, gene
+    assert genotype(con, None, gene="SMN1").to_json()["gene"]["possible_carriers"] in (
+        None,
+        0,
+    )

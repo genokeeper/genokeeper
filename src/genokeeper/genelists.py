@@ -39,7 +39,11 @@ SCREEN_COLUMNS = ("gene", "inheritance", "placement", "reason")
 # How a loss in a screen gene is placed: through the gene gate, as any listed gene's
 # (`lof`), or as a drug-response finding instead (`drug_response`, A4).
 PLACEMENTS = frozenset({"lof", "drug_response"})
-DPYD_NOTE = "may reduce DPD activity: CPIC advises testing before fluoropyrimidines"
+DPYD_NOTE = (
+    "may reduce DPD activity: the EMA recommends a DPD test before systemic"
+    " fluoropyrimidines and DPWG a DPYD test before any, and CPIC's guideline is for a"
+    " genotype already known"
+)
 
 
 @dataclass(frozen=True)
