@@ -11,8 +11,8 @@ expansions, SMN1 and research associations; each error is listed below with what
 what is said now. To get the corrected results, update and run `genokeeper run` again, or
 `genokeeper refresh`. No calibration table has to be built again, and the alignment, the variant
 calling and the annotation of new variants are not repeated; the steps that are repeated took
-about one and a half to two hours on a public genome on one Mac (the list is below). No result
-of Genokeeper is a diagnosis, before this version or after it.
+about a quarter of an hour on a public genome on one Mac (the list is below). No result of
+Genokeeper is a diagnosis, before this version or after it.
 
 ### Errors of released versions, corrected
 
@@ -31,11 +31,11 @@ What the next run costs, after any of 0.1.0 to 0.3.1:
   paralog loci.
 <!-- The two polygenic-score steps' line goes here. -->
 - Repeated from the calls the run already has, with the time each took in earlier runs of
-  public HG002 on one Mac: the sites for the runs of homozygosity (73 to 102 minutes in three
-  runs, the long one), the Neanderthal share (about 7 minutes), the ancestry shares (about one),
-  the research associations and ClinVar's variants (a few minutes together), the blood groups
-  and the closest groups (seconds). The ancestry panel's allele frequencies are read once, not
-  timed.
+  public HG002 on one Mac: the Neanderthal share (about 7 minutes), and the research
+  associations and ClinVar's variants (a few minutes together). The ancestry panel's allele
+  frequencies are read once, not timed.
+- Not repeated either, since the grading values are those of 0.3.1: the runs of homozygosity,
+  the ancestry shares, the blood groups and the closest groups.
 - For a man the Y haplogroup is called again (2 to 3 minutes). This one step reads the run's
   kept alignment.
 - The explanations of polygenic scores, research associations and drug annotations are written
