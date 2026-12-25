@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from genokeeper import cli
-from genokeeper.calibrate import tables
+from genokeeper.calibrate import build, tables
 from genokeeper.calibrate.deletions import open_deletions
 from genokeeper.calibrate.stage3 import open_stage3
 from genokeeper.calibrate.tables import (
@@ -179,6 +179,100 @@ def test_only_refuses_a_stale_need(
     fakes.current("a")
     assert calibrate(fakes.lab, only="b", report=False, threads=3) == 0
     assert fakes.built == ["b"]
+
+
+def _readable(fakes: Fakes, monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    """Give the fake table `name` a reader: of a `table.json` that holds a "v"."""
+
+    def read(path: Path) -> object:
+        return json.loads((path / "table.json").read_text())["v"]
+
+    monkeypatch.setitem(build.READERS, name, read)
+    fakes.current(name)
+
+
+@pytest.mark.parametrize("damage", ["{", "{}", "[]", None])
+def test_calibrate_builds_a_table_no_run_can_read(
+    fakes: Fakes,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    damage: str | None,
+) -> None:
+    """Current by its versions and unreadable (cut, of another format, another shape, its
+    file gone): said before the build, kept beside the new table, never deleted."""
+    _readable(fakes, monkeypatch, "c")
+    (folder(fakes.lab, "c") / "mark").write_text("old")
+    if damage is not None:
+        (folder(fakes.lab, "c") / "table.json").write_text(damage)
+    fakes.current("a", "b")
+    assert stale_tables(fakes.lab) == ["c"]
+    assert calibrate(fakes.lab, only=None, report=False, threads=3) == 0
+    assert fakes.built == ["c"]
+    (kept,) = folder(fakes.lab, "c").parent.glob("c.unreadable-*")
+    assert (kept / "mark").read_text() == "old"
+    err = capsys.readouterr().err
+    assert err.startswith("genokeeper calibrate: c: unreadable (")
+    assert str(kept) in err and "hours" in err
+    assert not (folder(fakes.lab, "c") / "mark").exists()
+
+
+def test_a_damaged_versions_file_is_kept_too(fakes: Fakes) -> None:
+    fakes.current("a", "b", "c")
+    (folder(fakes.lab, "c") / "versions.json").write_text("{")
+    assert calibrate(fakes.lab, only=None, report=False, threads=3) == 0
+    assert fakes.built == ["c"]
+    (kept,) = folder(fakes.lab, "c").parent.glob("c.unreadable-*")
+    assert (kept / "versions.json").read_text() == "{"
+
+
+def test_a_readable_table_is_never_set_aside(
+    fakes: Fakes, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A current one that reads is left alone, and one measured under other versions is
+    rebuilt as before, its reader not asked."""
+    _readable(fakes, monkeypatch, "c")
+    (folder(fakes.lab, "c") / "table.json").write_text('{"v": 1}')
+    _readable(fakes, monkeypatch, "a")  # unreadable, but stale by its versions first
+    fakes.current("b")
+    fakes.wanted["a"] = {"v": "3"}
+    assert calibrate(fakes.lab, only=None, report=False, threads=3) == 0
+    assert fakes.built == ["a"]
+    assert (folder(fakes.lab, "c") / "table.json").read_text() == '{"v": 1}'
+    assert not list(folder(fakes.lab, "c").parent.glob("*.unreadable-*"))
+    assert "unreadable" not in capsys.readouterr().err
+
+
+def test_an_unreadable_table_stays_when_its_build_is_refused(
+    fakes: Fakes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Refused twice, it is where it was, with one copy beside it."""
+    _readable(fakes, monkeypatch, "c")
+    fakes.refuse = {"c"}
+    for _ in range(2):
+        assert calibrate(fakes.lab, only="c", report=False, threads=3) == 2
+    assert (folder(fakes.lab, "c") / "versions.json").is_file()
+    assert len(list(folder(fakes.lab, "c").parent.glob("c.unreadable-*"))) == 1
+
+
+def test_a_disk_that_does_not_answer_rebuilds_nothing(
+    fakes: Fakes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def read(path: Path) -> object:
+        raise PermissionError(13, "Permission denied", str(path))
+
+    fakes.current("a", "b", "c")
+    monkeypatch.setitem(build.READERS, "c", read)
+    with pytest.raises(PermissionError):
+        calibrate(fakes.lab, only=None, report=False, threads=3)
+    assert fakes.built == []
+
+
+def test_every_table_a_run_reads_has_its_reader(tmp_path: Path) -> None:
+    """Each refuses an empty folder; the foundation table is read by its versions alone."""
+    assert set(tables.TABLES) - set(build.READERS) == {"foundation"}
+    for name, read in build.READERS.items():
+        with pytest.raises(FileNotFoundError):
+            read(tmp_path / name)
 
 
 def test_old_flags_are_gone() -> None:

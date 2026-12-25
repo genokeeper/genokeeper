@@ -226,6 +226,7 @@ from genokeeper.sources.mitomap import load_mitomap
 from genokeeper.sources.panelapp import PANEL_VERSION, panelapp_path
 from genokeeper.sources.paralogs import GBA1_CONTRADICTED
 from genokeeper.sources.paralogs import NOT_COVERED as PARALOG_NOT_COVERED
+from genokeeper.sources.promote import COMPOUND_HET_REASON
 from genokeeper.sources.repeats import (
     CFTR_UNREAD,
     NORMAL_TWO_X,
@@ -3305,6 +3306,75 @@ def test_a_failed_research_run_leaves_the_chosen_run_intact(genome: Genome) -> N
     assert [p for p in (work / "pgsc").iterdir() if not p.name.startswith(".")]
 
 
+def test_a_scored_step_keeps_its_results_and_not_nextflows_work_folder(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Both score steps give back Nextflow's work folder once their results are in place,
+    what a link in it points to stays, and the next run reuses the results. One that cannot
+    be deleted is said in one line, fails nothing, and goes at the next run."""
+    real, panel = shutil.rmtree, genome.lab.paths.lab / "unpacked-panel"
+    panel.write_text("the lab's")
+
+    def refuse(path: Path, *args: Any, **kwargs: Any) -> None:
+        if Path(path).name == "work":
+            (Path(path) / "panel").symlink_to(panel)
+            raise PermissionError(13, "Permission denied", str(path))
+        real(path, *args, **kwargs)
+
+    monkeypatch.setattr(shutil, "rmtree", refuse)
+    first = _steps(genome, _run_genome(genome))
+    said = [x for x in capsys.readouterr().err.splitlines() if "Permission denied" in x]
+    kept = [Path(first[step]["path"]) for step in ("pgsc", "pgsc_research")]
+    assert len(said) == 2
+    for line, results in zip(said, kept, strict=True):
+        assert str(results.with_name("work")) in line
+        assert results.with_name("work").is_dir()
+    before = [sorted(p.parent.rglob("*")) for p in kept]
+    monkeypatch.setattr(shutil, "rmtree", real)
+    second = _steps(genome, _run_genome(genome))
+    assert genome.nextflow.runs == 2  # the first run's two: nothing was computed again
+    for step, results, had in zip(("pgsc", "pgsc_research"), kept, before, strict=True):
+        assert second[step] == {**first[step], "reused": True}
+        work = results.with_name("work")
+        left = [p for p in had if p != work and not p.is_relative_to(work)]
+        assert sorted(results.parent.rglob("*")) == left
+    assert panel.read_text() == "the lab's"
+    assert "work" not in capsys.readouterr().err
+
+
+def test_nextflows_work_folder_stays_while_the_results_cannot_be_used(
+    genome: Genome,
+) -> None:
+    """Its tasks' logs are what explains a table that cannot be read or lacks a score."""
+    work = genome.lab.paths.reports / "work"
+    genome.nextflow.damage_research = True
+    _run_genome(genome)
+    assert [p.name for p in work.glob("pgsc_research/*/work")] == ["work"]
+    assert not list(work.glob("pgsc/*/work"))
+    (kept,) = [p for p in (work / "pgsc").iterdir() if not p.name.startswith(".")]
+    shutil.rmtree(kept)
+    genome.nextflow.omit = {"PGS000018"}
+    with pytest.raises(pipeline.RunRefused, match="reported nothing of PGS000018"):
+        _run_genome(genome)
+    assert [p.name for p in work.glob("pgsc/*/work")] == ["work"]
+
+
+def test_nextflows_work_folder_stays_while_a_result_is_a_link(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A result that points into the folder about to go would be lost with it."""
+    results, table = tmp_path / "key" / "results", tmp_path / "key" / "work" / "t.gz"
+    for folder in (results, table.parent):
+        folder.mkdir(parents=True)
+    table.write_text("scores")
+    (results / "t.gz").symlink_to(table)
+    kept = pipeline._Step(key="key", path=results, reused=False)
+    pipeline._free_nextflow_work("pgsc", kept)
+    assert (results / "t.gz").read_text() == "scores"
+    (line,) = capsys.readouterr().err.splitlines()
+    assert "is a link" in line and str(table.parent) in line
+
+
 def test_docker_not_running_still_refuses_at_the_research_run(
     genome: Genome, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -4031,6 +4101,16 @@ def test_calibrate_refuses_hg002_cells_without_pcrfree_calls(
     assert not cells_dir(lab).exists()
 
 
+def test_the_readers_accept_the_tables_a_run_grades_with(genome: Genome) -> None:
+    """`calibrate` builds again what these refuse, hours of work. (`ancestry_fine`'s own
+    reader is tested in tests/test_closest.py.)"""
+    lab = genome.lab.paths.lab
+    write_slice3f(genome.lab)
+    _write_hg002_cells(genome, genome.table, "chr1\t0\t100000\n")
+    for name in calibrate_build.READERS.keys() - {"ancestry_fine"}:
+        assert calibrate_build.READERS[name](tables.folder(lab, name))
+
+
 def test_calibration_versions_come_from_the_pipeline(genome: Genome) -> None:
     """Each of the seven versions is read from what the run runs: the tools on PATH, the
     image digest and DeepVariant flags in the code, and the checkpoint's and reference's
@@ -4114,9 +4194,11 @@ def test_calibrate_writes_a_table_the_run_accepts(
         assert (
             cli.main(["calibrate", "--only", "small_variants", "--threads", "2"]) == 2
         )
-        err = capsys.readouterr().err
-        assert err.startswith("genokeeper calibrate: ") and re.search(match, err), err
-        assert len(err.strip().splitlines()) == 1 and not table_dir(lab).exists()
+        lines = capsys.readouterr().err.strip().splitlines()
+        said = [x for x in lines if not x.startswith("genokeeper: aligning with ")]
+        assert len(said) == 1 and not table_dir(lab).exists(), lines
+        assert said[0].startswith("genokeeper calibrate: ")
+        assert re.search(match, said[0]), said
 
     monkeypatch.setattr(calibrate_build, "count_cells", count_cells)
     monkeypatch.setattr(calibrate_build, "downsample", failed)
@@ -5250,6 +5332,36 @@ def test_rule_out_stored_flagged(
     assert not any(
         inputs["steps"][s]["reused"] for s in ("hla_reads", "optitype", "t1k")
     )
+
+
+def test_a_whatshap_failure_leaves_the_pairs_unphased(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """WhatsHap failing on the candidate pairs is said and recorded, and the run goes on:
+    each pair is a finding with its phase unknown, as without reads, never in trans; the
+    next run calls WhatsHap again."""
+
+    def fail(*_a: Any, **_kw: Any) -> None:
+        raise tools.ToolFailed(1, ["whatshap"], "", "no such contig")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(phasing, "run_container", fail)
+        run_id = _run_genome(genome)
+    with connect(genome.store) as con:
+        inputs = _inputs_json(con, run_id)
+        pair = [_row(con, run_id, c[0]) for c in (CGD_RECESSIVE, SECOND_RECESSIVE)]
+    phased = inputs["phased_pairs"]
+    assert "WhatsHap failed" in phased.pop("failed")
+    assert phased == {"in_trans": 0, "in_cis": 0, "unphased": 1}
+    assert "phases" not in inputs["steps"]
+    assert "candidate pairs left unphased: WhatsHap failed" in capsys.readouterr().err
+    for row in pair:
+        assert row["kind"] == "finding" and IN_TRANS_REASON not in row["reason"]
+        assert COMPOUND_HET_REASON in row["reason"]
+    again = _run_genome(genome)
+    with connect(genome.store) as con:
+        phased = _inputs_json(con, again)["phased_pairs"]
+    assert phased == {"in_trans": 1, "in_cis": 0, "unphased": 0}
 
 
 def test_a_run_from_a_bam_stores_the_rows_of_its_fastq_run(

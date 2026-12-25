@@ -7,7 +7,8 @@ that supplies it). A table lives in `folder(lab, name)`, written whole or not at
 `write_table` with a `versions.json` beside what its writer left (and the writer's optional
 `report.txt`). `open_table` is the one staleness check: no folder or no `versions.json` is
 `NOT_CALIBRATED`, a versions key that differs is "stale: <key>, ... changed; run `genokeeper
-calibrate`". `calibrate` builds each stale table, every table before those that need it.
+calibrate`". `calibrate` also builds a table no run can read (`_unreadable`), once a copy
+of it is kept beside it. `calibrate` builds each stale table, every table before those that need it.
 
 3c's rows are `small_variants` (2b's HG003 table), `hg002_cells` (needing it), `stage3`
 (3a), `deletions` (3b) and `foundation` (`calibrate.foundation`); 3d's are `cnv`, `insertions`
@@ -183,6 +184,23 @@ def open_table(
     return Current(target, dict(recorded))
 
 
+def _unreadable(lab: Path, name: str) -> str | None:
+    """Why no run can read the table `name`, else None: its versions file, or the table of a
+    current one. A disk that does not answer raises: it says nothing of the table."""
+    from genokeeper.calibrate.build import READERS
+
+    found = open_table(lab, name)
+    if isinstance(found, Stale):
+        damaged = found.reason.startswith(f"unreadable {VERSIONS}")
+        return found.reason.removesuffix(f"; {RUN}") if damaged else None
+    try:
+        if name in READERS:
+            READERS[name](found.folder)
+    except (LookupError, ValueError, TypeError, AttributeError, FileNotFoundError) as e:
+        return f"unreadable ({type(e).__name__}: {_one_line(e)})"
+    return None
+
+
 def _ordered(names: set[str]) -> list[str]:
     """`names` with every table before those that need it, registry order breaking ties."""
     ordered: list[str] = []
@@ -215,7 +233,7 @@ def stale_tables(lab: Path) -> list[str]:
         {
             name
             for name in wanted_tables(lab)
-            if isinstance(open_table(lab, name), Stale)
+            if isinstance(open_table(lab, name), Stale) or _unreadable(lab, name)
         }
     )
 
@@ -250,7 +268,7 @@ def calibrate(lab: Path, *, only: str | None, report: bool, threads: int) -> int
     if (
         only in TABLES
         and only not in stale
-        and isinstance(open_table(lab, only), Stale)
+        and (isinstance(open_table(lab, only), Stale) or _unreadable(lab, only))
     ):
         stale = [*stale, only]  # an optional table asked for by name
     if only is not None:
@@ -281,6 +299,17 @@ def calibrate(lab: Path, *, only: str | None, report: bool, threads: int) -> int
             if report and only is not None:
                 _report(lab, name)
             continue
+        if (why := _unreadable(lab, name)) is not None:
+            # A copy, named by the table's own date: a refused build leaves the table there.
+            old = folder(lab, name)
+            kept = old.with_name(
+                f"{name}.unreadable-{(old / VERSIONS).stat().st_mtime_ns}"
+            )
+            shutil.copytree(old, kept, dirs_exist_ok=True)
+            said = (
+                f"{why}; building it again, which can take hours; the old one: {kept}"
+            )
+            print(f"genokeeper calibrate: {name}: {said}", file=sys.stderr, flush=True)
         try:
             TABLES[name].build(lab, threads)
         except RunRefused as e:

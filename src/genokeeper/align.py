@@ -19,7 +19,9 @@ import re
 import secrets
 import shlex
 import shutil
+import signal
 import subprocess
+import sys
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +41,18 @@ _ILLUMINA = re.compile(r"^@[^\s:]+(?::[^\s:]+){6,7}(?:\s|$)")
 ILLUMINA = "Illumina"
 _ARCHIVED = re.compile(r"^@[SED]RR\d+\.\d+\s+(?=[A-Z]+\d)")
 _KNOWN = {"E": "DNBSEQ-T7", "V": "DNBSEQ-G400", "ML": "DNBSEQ-T7+"}
+
+
+# The memory of an alignment beside what the sort is given, measured on 85 billion bases
+# (BR-096): 8.5 GiB at the most in a whole one with 8 threads, most of it bwa's index, and
+# about 72 MiB for each thread of bwa's. Some 2 GiB more is left for the system and the page cache.
+BESIDE_SORT = 10 * 2**30
+BWA_THREAD = 72 * 2**20
+# For all threads together: with less, the sort of one genome is hundreds of files.
+SORT_LEAST = 2**30
+SORT_THREAD = 768 * 2**20  # samtools' own default, never passed
+
+_CGROUP = Path("/sys/fs/cgroup")
 
 
 @dataclass(frozen=True)
@@ -211,6 +225,56 @@ def judge_platform(
     return Platform(flowcell_prefix=prefix, quality_levels=len(qualities))
 
 
+class AlignmentStopped(RuntimeError):
+    """The alignment does not fit the memory there is, or one of its stages was killed."""
+
+
+def memory_limit(own: Path = Path("/proc/self/cgroup"), root: Path = _CGROUP) -> int:
+    """The bytes of memory this process may use: the machine's, or on Linux the lowest limit
+    (cgroup v2 `memory.max`) of the unit it runs in and of those above it, as systemd, a
+    container or a batch system sets one. On a Mac the machine's, Docker's share included:
+    macOS takes back what Docker's machine leaves idle, and swaps before it kills."""
+    limits = [os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")]
+    if own.is_file():
+        for line in own.read_text().splitlines():
+            if line.startswith("0::"):
+                unit = root / line.removeprefix("0::").strip("/")
+                for folder in (unit, *unit.parents):
+                    limit = folder / "memory.max"
+                    if limit.is_file():
+                        value = limit.read_text().strip()
+                        limits += [int(value)] if value.isdigit() else []
+    return min(limits)
+
+
+def sort_memory(memory: int, threads: int) -> int:
+    """`samtools sort -m` in MiB: what `memory` bytes leave beside the rest of the alignment,
+    shared among `threads`, at most samtools' own default. Raises `AlignmentStopped` when
+    too little is left."""
+    beside = BESIDE_SORT + threads * BWA_THREAD
+    if memory < beside + SORT_LEAST:
+        raise AlignmentStopped(
+            f"the alignment needs about {(beside + SORT_LEAST) / 2**30:.1f} GiB of memory with"
+            f" {threads} threads, and there are {memory / 2**30:.1f} GiB to use"
+        )
+    return min(SORT_THREAD, (memory - beside) // threads) // 2**20
+
+
+def _way_out(memory: int, threads: int) -> str:
+    """What to do after a kill. Fewer threads are named only from the count that asks for
+    2 GiB less: below samtools' own 768 MiB the sort takes over what a thread gives up."""
+
+    def asked(n: int) -> int:
+        return n * (sort_memory(memory, n) * 2**20 + BWA_THREAD)
+
+    out = "Free memory or raise its limit, then run it again"
+    for n in range(threads - 1, 0, -1):
+        if (less := asked(threads) - asked(n)) >= 2 * 2**30:
+            less_gib = f"{less / 2**30:.1f} GiB"
+            return f"{out}; --threads {n} needs about {less_gib} less and takes longer"
+    return out
+
+
 def align(
     fastq1: Path, fastq2: Path, fasta: Path, out: Path, *, sample: str, threads: int
 ) -> Path:
@@ -218,10 +282,22 @@ def align(
     indexed, as one unit behind the core gate (`dna:align`). bwa finds its index beside
     `fasta` (`<fasta>.bwt` and the rest, as the bootstrap unpacks it).
 
-    Every stage's exit status is checked: the first that failed raises `ToolFailed` with its
-    stderr. The CRAM and its index are written under temp names and renamed only when every
-    stage succeeded, so a failed or killed run leaves no `out`."""
+    The sort's memory follows from what there is (`sort_memory`), and is printed once with
+    the threads; the output does not depend on either.
+
+    Every stage's exit status is checked: one that was killed raises `AlignmentStopped`, else
+    the first that failed raises `ToolFailed` with its stderr. The CRAM and its index are
+    written under temp names and renamed only when every stage succeeded, so a failed or
+    killed run leaves no `out`."""
     require("bwa", "samtools")
+    memory, threads = memory_limit(), max(threads, 1)
+    share = sort_memory(memory, threads)
+    print(
+        f"genokeeper: aligning with {threads} thread{'s' if threads > 1 else ''}; samtools"
+        f" sort gets {share} MiB for each, with {memory / 2**30:.1f} GiB of memory to use",
+        file=sys.stderr,
+        flush=True,
+    )
     work = out.parent / f".align-{secrets.token_hex(4)}"
     work.mkdir()
     tmp = out.with_name(f".{out.name}.{secrets.token_hex(4)}.cram")
@@ -232,7 +308,8 @@ def align(
         ["bwa", "mem", "-t", t, "-K", "100000000", "-Y", "-R", group, str(fasta)]
         + [as_argument(fastq1), as_argument(fastq2)],
         ["samtools", "fixmate", "-m", "-u", "-@", t, "-", "-"],
-        ["samtools", "sort", "-u", "-@", t, "-T", str(work / "sort"), "-"],
+        ["samtools", "sort", "-u", "-@", t, "-m", f"{share}M"]
+        + ["-T", str(work / "sort"), "-"],
         ["samtools", "markdup", "-@", t, "-T", str(work / "markdup")]
         + ["-O", "cram", "--reference", str(fasta), "-", str(tmp)],
         ["samtools", "index", "-@", t, str(tmp)],
@@ -260,6 +337,14 @@ def align(
         codes = [int(c) for c in status.read_text().split()] if status.exists() else []
         if not codes:
             raise ToolFailed(ran.returncode, ["bash", "-c", script], None, ran.stderr)
+        # Before the others: they end because the killed one no longer reads or writes.
+        if 128 + signal.SIGKILL in codes:
+            stage = stages[codes.index(128 + signal.SIGKILL)]
+            raise AlignmentStopped(
+                f"the alignment was stopped: {' '.join(stage[:2])} was killed, most often"
+                f" because the memory ran out ({memory / 2**30:.1f} GiB to use, threads:"
+                f" {threads}). {_way_out(memory, threads)}"
+            )
         for i, code in enumerate(codes):
             if code:
                 stderr = (work / f"err{i}").read_text(errors="replace")

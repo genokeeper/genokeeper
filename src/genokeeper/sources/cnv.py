@@ -62,6 +62,8 @@ GAIN_WORDING = replace(
 SCREEN_WORDING = replace(
     LOSS_WORDING, noun="copy-number change", claim_type="copy_number"
 )
+# The condition a named locus stands for, by its name in `cnv/named.tsv`.
+NAMED_CONDITIONS = {"GJB6-D13S1830": "DFNB1 hearing loss"}
 LARGE_REASON = "screening result, needs a chromosomal microarray"
 LARGE_NOT_CALIBRATED = "shown, not calibrated: no truth set holds a large CNV"
 LARGE_WORDING = f"{LARGE_REASON}; {LARGE_NOT_CALIBRATED}"
@@ -250,6 +252,7 @@ class CnvSource:
             "type": "named_copy_number",
             "name": named.name,
             "gene": named.gene,
+            "condition": NAMED_CONDITIONS.get(named.name),
             "chrom": d.chrom,
             "start": d.pos + 1,
             "end": d.end,

@@ -38,6 +38,9 @@ May be deleted once `genokeeper calibrate` says every table is current:
   back from its alignment.
 - After a re-alignment, `clean <library>` deletes the old alignment and the reads the new one
   was made from.
+- The polygenic scores' temporary files that an earlier version left, about 24 GB for each result: the folders
+  `reports/work/pgsc/*/work` and `reports/work/pgsc_research/*/work`, while no run is at work. A run deletes its own,
+  and those beside the results it uses, but not those beside older results.
 - Docker's build cache: `docker builder prune`. Keep the images: a run never pulls one.
 
 On a Mac, space that a run's temporary files took may come back only when Docker Desktop is restarted
@@ -73,9 +76,11 @@ remove the line that put its `tools/bin` on PATH.
 **Docker memory.** The polygenic scores' matching steps used to need the most, 34.6 GB on a 30x
 genome. They now run in batches of scoring files sized for 16 GB, or for Docker's memory when it
 has less, and on public HG002 genotypes all 45 chosen scores ran with Docker at 16 GB. A run warns
-when Docker has less than that, and names a scoring file too big for the memory there is. The other
-steps have not been measured with less than 36 GB, so the README still asks for it, which needs a
-Mac with 48 GB or more ([#50](https://github.com/genokeeper/genokeeper/issues/50)). Change it in
+when Docker has less than that, and names a scoring file too big for the memory there is. Each of
+the other heavy steps has run within 16 GB on a public genome too, on a Mac or a Linux PC, but not all
+of them in one run, so the README still asks for 36 GB, which needs a Mac with 48 GB or more
+([#50](https://github.com/genokeeper/genokeeper/issues/50)). INSurVeyor, which finds insertions, comes
+closest to the limit, with 13.2 GiB of its own. Change it in
 Docker Desktop, Settings, Resources. DeepVariant sizes its work to Docker's memory, so less memory
 only makes it slower.
 
@@ -86,6 +91,17 @@ more free memory when the second run began, and another container had run beside
 machine can also hold the disk space of files a run has deleted ([BR-120](bugs/BR-120.md)). Restarting
 Docker Desktop gives both back; there the 15 GB went down to 2.7. It stops every container, so do it
 when none is at work.
+
+**Alignment memory.** bwa and `samtools sort` run on the machine itself, not in Docker. The run reads
+how much memory it may use (the machine's, or on Linux a lower limit set by systemd or a container),
+gives the sort what the rest leaves, and prints the choice. With 16 GiB and 11 threads that is 486 MiB
+for each thread; from about 19 GiB on it is the usual 768. On a Mac, Docker's memory is not taken off:
+macOS may swap if both are busy. "the alignment needs about … GiB of memory" is a refusal before
+bwa starts, and "samtools sort was killed" means that the memory ran out all the same, for example
+beside other programs. Close them or raise the limit and run it again; no finished step is repeated.
+The message also names a lower `--threads` when one needs clearly less memory. One or two threads
+fewer may not: the sort takes over what they leave
+([BR-096](bugs/BR-096.md)).
 
 **"Docker damages files its containers append to"** (Mac only). Before its first container that
 writes, a run appends to test files in a shared folder and reads them back; the bytes differed.

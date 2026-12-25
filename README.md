@@ -37,7 +37,7 @@ when a newer release is out. It never runs the refresh for you.
 
 **Status:** alpha (0.3.x), one maintainer, tested only on Apple-silicon Macs; until 1.0 a minor
 version may change commands and outputs ([CHANGELOG](CHANGELOG.md)). **Use:** the code is
-AGPL-3.0-or-later, but six components the bootstrap fetches are non-commercial only, so the
+AGPL-3.0-or-later, but five components the bootstrap fetches are non-commercial only, so the
 pipeline as a whole is for non-commercial use ([Licence](#licence)).
 
 **As far as we know, a first.** In a search for prior art on 2026-11-14 we found no other
@@ -97,8 +97,9 @@ is read from the alignment is not assessed
 
 **Requirements:**
 - a Mac with Apple silicon and 48 GB of memory or more: Docker needs 36 GB of it, and macOS
-  needs the rest. The polygenic scores, which set that figure, now run with 16 GB; the other
-  steps have not been measured below 36 GB
+  needs the rest. The polygenic scores, which set that figure, now run with 16 GB. Each of the
+  other heavy steps has run within 16 GB on a public genome too, on a Mac or a Linux PC, but
+  not all of them in one run
   ([#50](https://github.com/genokeeper/genokeeper/issues/50)). It is the only platform a
   whole genome has been run and calibrated on. On Linux x86_64 a genome cannot be run to its
   results yet
@@ -433,14 +434,16 @@ click through them, so read these first:
 - **The PGS Catalog's scoring files** come under each score's own terms: cite the score's
   publication, follow its authors' restrictions and EBI's terms of use. Each score's terms are
   in `src/genokeeper/resources/pgs/scores.toml` (`licence`).
+- **ClinPGx's annotations** are under CC BY-SA 4.0, by the licence file in the download of
+  2026-12-05, which also says the data may not be sold.
 - **StellarPGx** (a third CYP2D6 caller) is MIT-licensed.
 - **hmmix** (the Neanderthal share) ships the GPL-3.0 text in its wheel, while PyPI and its
   repository say MIT. It runs here for you and is never redistributed.
 - **Docker Desktop** has its own terms, which it shows the first time it starts; you accept them
   there.
 
-Other non-commercial terms apply to REVEL's scores, AlphaMissense's predictions, Scramble and
-ClinPGx's annotations; [Licence](#licence) lists them, and
+Other non-commercial terms apply to REVEL's scores, AlphaMissense's predictions and Scramble;
+[Licence](#licence) lists them, and
 [docs/reference.md](docs/reference.md#building-the-store) gives every tool's terms.
 
 ## Keeping it up to date
@@ -715,7 +718,7 @@ rates are measured, not assumed.
 ### Is it free, and why AGPL?
 
 Yes, for non-commercial use. The code is AGPL-3.0-or-later: anyone may use, change and share it,
-and whoever shares a changed version or offers it over a network must publish its source. Six
+and whoever shares a changed version or offers it over a network must publish its source. Five
 components the bootstrap fetches are non-commercial only, so the pipeline as a whole is for
 non-commercial use ([Licence](#licence)).
 
@@ -747,13 +750,15 @@ PharmCAT's example report, and the HLA table derived from PharmGKB.
 
 The tools and data the bootstrap fetches keep their own licences
 ([docs/reference.md](docs/reference.md#building-the-store) sets them out), and each user
-downloads them from their sources. Six are non-commercial only:
+downloads them from their sources. Five are non-commercial only:
 - Aldy;
 - REVEL's scores;
 - the SpliceAI models (CC BY-NC 4.0);
 - AlphaMissense's predictions (CC BY-NC-SA 4.0);
-- Scramble (CC BY-NC-SA 4.0);
-- ClinPGx's current download (CC BY-NC-SA 4.0).
+- Scramble (CC BY-NC-SA 4.0).
+
+ClinPGx's data is under CC BY-SA 4.0, by the licence file in its download of 2026-12-05, and its
+terms say the data may not be sold.
 
 IPD-IMGT/HLA's `hla.dat` is CC BY-ND 4.0. T1K builds its index from it in the lab, and that
 adaptation is never distributed. T1K is MIT-licensed and OptiType BSD-3-Clause.
