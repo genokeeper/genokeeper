@@ -122,6 +122,24 @@ def test_cftr_5t_is_not_cf_carrier(
     assert "answer: not a carrier of the allele" in out  # the CF site's own answer
 
 
+@pytest.mark.parametrize(
+    ("dosage", "answer"),
+    [("1", Answer.INFORMATION), ("2", Answer.INFORMATION), ("0", Answer.NOT_A_CARRIER)],
+)
+def test_clinvars_cftr_5t_is_not_cf_carrier(
+    con: duckdb.DuckDBPyConnection, dosage: str, answer: Answer
+) -> None:
+    """ClinVar's own 5T record (242535) says no more than the poly-T/TG statement: a carried
+    5T is information, never "carrier", and is not counted as carried."""
+    row = Row(
+        "clinvar:242535", gene="CFTR", topic="carrier", dosage=dosage, level="high"
+    )
+    seed(con, [row])
+    result = genotype(con, None, gene="CFTR").to_json()
+    assert [s["answer"] for s in result["sites"]] == [answer]
+    assert result["gene"]["carried"] == 0
+
+
 @pytest.mark.parametrize("other_site", [False, True])
 def test_a_panel_statement_needs_confirmation_never_carrier(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], other_site: bool

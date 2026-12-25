@@ -116,11 +116,42 @@ SF_TRUNCATING = frozenset({"SO:0001587", "SO:0001589", "SO:0001574", "SO:0001575
 CONFLICT_REASON = "conflicting classifications"
 BA1_REASON = "population frequency above BA1"
 BS1_REASON = "population frequency above BS1"
+ABOVE_BS1_NOTE = (
+    "more common in gnomAD than expected for this gene (above BS1): the chance of illness"
+    " may be lower than for its other variants"
+)
 NO_CRITERIA_REASON = "no assertion criteria"
 NO_CURATION_REASON = "no ClinGen gene validity"
 NOT_MATCHED_REASON = "ClinGen curation not matched to this disease; gene-level"
 RISK_PART_REASON = "risk_factor has no review status"
 INHERITANCE_REASON = "inheritance unknown"
+# CFTR's 5T allele by its ClinVar variation ID, and what its statement says beside its class
+# (https://www.ncbi.nlm.nih.gov/clinvar/variation/242535/: "not associated with cystic
+# fibrosis when detected in isolation"; a longer TG tract raises the risk, PMID 14685937).
+CFTR_5T = 242535
+CFTR_5T_NOTE = (
+    "the 5T allele: one copy alone usually causes no disease and is not cystic-fibrosis"
+    " carrier status; it matters together with another CFTR variant on the other copy, more"
+    " so beside a long TG tract (the poly-T/TG statement)"
+)
+# ACMG SF genes whose truncating variants cause another disease than the one the list
+# reports, with what `sf_actionable`'s refusal says. RYR1: ClinGen's rules, "Loss of
+# function is only a mechanism for autosomal recessive (AR) disease"
+# (https://cspec.genome.network/cspec/SequenceVariantInterpretation/id/GN150), and SF v3.3
+# reports the gene for malignant hyperthermia, not congenital myopathy (PMC12318660). APOB:
+# ClinGen's dosage curation gives loss of function hypobetalipoproteinemia
+# (MONDO:0014252); the list prints "All P and LP" for familial hypercholesterolemia, so
+# leaving these out is our reading of it.
+SF_LOSS_NOTES = {
+    "RYR1": (
+        "a loss of function in RYR1 causes recessive muscle disease, not malignant"
+        " hyperthermia, the disease ACMG SF lists"
+    ),
+    "APOB": (
+        "a loss of function in APOB lowers cholesterol (hypobetalipoproteinemia); ACMG SF"
+        " lists familial hypercholesterolemia"
+    ),
+}
 GENOTYPE_REASON = "genotype unknown"
 HEMIZYGOUS_REASON = "hemizygous (haploid locus)"
 NO_CLINPGX_REASON = (
@@ -159,10 +190,13 @@ _UNMAPPED = ParsedClnsig(None)
 
 
 def _one_class(terms: list[str]) -> str | None:
-    """One class for mapped terms joined by `/`: all alike, or P with B (conflicting)."""
+    """One class for mapped terms joined by `/`: all alike, P with B (conflicting), or P
+    with a risk allele (pathogenic: prothrombin G20210A)."""
     classes = {CLNSIG_MAP[t] for t in terms}
     if len(classes) == 1:
         return classes.pop()
+    if classes == {"pathogenic", "risk"}:
+        return "pathogenic"
     return "conflicting" if classes == {"pathogenic", "benign"} else None
 
 
@@ -174,7 +208,8 @@ def parse_clnsig(clnsig: str) -> ParsedClnsig:
     - A whole value of one non-germline term (`risk_factor`, `drug_response`, ...) is that
       assertion.
     - Otherwise the germline part's `/`-terms must all be GERMLINE_TERMS of one class (P with
-      B is conflicting). An empty germline part counts as absent when other parts follow.
+      B is conflicting, P with a risk allele pathogenic). An empty germline part counts as
+      absent when other parts follow.
     - `risk_factor` after a VUS or an absent germline part makes a risk allele
       (`risk_part`); after any other germline class it changes nothing. An absent germline
       part with no `risk_factor` after it is unmapped.
@@ -219,16 +254,19 @@ def _level(
 ) -> tuple[Validity, list[str]]:
     """The mapped level and its reasons, checked in this order:
 
-    1. conflicting: a ClinVar conflict; BA1/BS1; a Disputed or Refuted curation, when it is
-       matched to the claim's disease (`validity_matched`) or the claim has under 3 stars;
+    1. conflicting: a ClinVar conflict; BA1; BS1 under 2 stars; a Disputed or Refuted
+       curation, when it is matched to the claim's disease (`validity_matched`) or the
+       claim has under 3 stars;
     2. strong at 3 or 4 stars, the reason naming a gene-level negative curation;
     3. limited without a positive curation (Definitive, Strong, Moderate);
     4. strong at 2 stars, moderate at 1, else limited.
 
     A gene-level value graded in place of a disease-matched one adds NOT_MATCHED_REASON.
     BA1 and BS1 apply to a pathogenic claim with a frequency, unless its `vid` is on the
-    ClinGen BA1 exception list; BS1 is the gene's (`Grading.bs1_for`), none in an autosomal
-    recessive gene outside [bs1_by_gene] (`mode` "AR"). A reason naming the gene's validity
+    ClinGen BA1 exception list. A claim of 2 stars or more outranks BS1, which "does not
+    negate full variant classification" (PMC12458940, where the values come from), and
+    carries ABOVE_BS1_NOTE instead; no stars outrank BA1. BS1 is the gene's
+    (`Grading.bs1_for`), none in an autosomal recessive gene outside [bs1_by_gene] (`mode` "AR"). A reason naming the gene's validity
     names its `validity_source` after it, when one is given (GenCC's, slice 3f).
     """
     validity = None if gene_validity is None else gene_validity.strip().lower()
@@ -240,6 +278,7 @@ def _level(
     unmatched = [] if validity_matched or validity is None else [NOT_MATCHED_REASON]
     negative = [named, *unmatched]
     conflicts: list[str] = []
+    notes: list[str] = []
     if validity in NEGATIVE_VALIDITY and (validity_matched or n < 3):
         conflicts.extend(negative)
     if cls == "conflicting" or clnrevstat in _CONFLICT_STATUS:
@@ -253,17 +292,21 @@ def _level(
         if faf_grpmax > grading.ba1:
             conflicts.append(BA1_REASON)
         elif bs1 is not None and faf_grpmax > bs1:
-            conflicts.append(BS1_REASON)
+            if n >= 2:
+                notes.append(ABOVE_BS1_NOTE)
+            else:
+                conflicts.append(BS1_REASON)
     if conflicts:
-        return Validity.CONFLICTING, conflicts
+        return Validity.CONFLICTING, [*conflicts, *notes]
     if n >= 3:
         # An expert panel or a practice guideline stands on its own (track design, A3).
-        return Validity.STRONG, negative if validity in NEGATIVE_VALIDITY else []
+        negated = negative if validity in NEGATIVE_VALIDITY else []
+        return Validity.STRONG, [*negated, *notes]
     if validity not in POSITIVE_VALIDITY:
         reason = NO_CURATION_REASON if validity is None else named
-        return Validity.LIMITED, [reason, *unmatched]
+        return Validity.LIMITED, [reason, *unmatched, *notes]
     if n == 2:
-        return Validity.STRONG, unmatched
+        return Validity.STRONG, [*unmatched, *notes]
     if n == 1:
         return Validity.MODERATE, unmatched
     return Validity.LIMITED, [NO_CRITERIA_REASON, *unmatched]
@@ -357,6 +400,22 @@ def _claim_placement(
     return Kind.FINDING, Topic.RISKS, []
 
 
+def truncates(consequence: str) -> bool:
+    """Whether ClinVar's MC names a consequence of SF_TRUNCATING."""
+    return bool({part.split("|")[0] for part in consequence.split(",")} & SF_TRUNCATING)
+
+
+def sf_loss_note(*, clnsig: str, gene: str, kind: Kind, consequence: str) -> str | None:
+    """Why ACMG SF would not report a truncating P/LP finding of `gene` (SF_LOSS_NOTES)."""
+    if (
+        kind is not Kind.FINDING
+        or clnsig_class(clnsig) != "pathogenic"
+        or not truncates(consequence)
+    ):
+        return None
+    return SF_LOSS_NOTES.get(gene)
+
+
 def sf_actionable(
     *,
     clnsig: str,
@@ -369,7 +428,8 @@ def sf_actionable(
 ) -> bool:
     """Whether ACMG SF v3.3 would report a claim placed at `kind` and `topic` (`placement`):
     a P/LP claim in an SF gene, a finding, and one the gene's report rule admits. `all` takes
-    any such finding, a woman's carrier copy in GLA or OTC included; `biallelic` a finding
+    any such finding, a woman's carrier copy in GLA or OTC included, but no truncating one
+    in a gene of SF_LOSS_NOTES; `biallelic` a finding
     under risks, which placement gives a recessive gene only at two copies or a haploid
     locus; `truncating` one whose `consequence` (ClinVar's MC) is in SF_TRUNCATING;
     `homozygous:<vid>` a finding under risks at that vid. A pair of single copies is the
@@ -378,14 +438,13 @@ def sf_actionable(
     if rule is None or kind is not Kind.FINDING or clnsig_class(clnsig) != "pathogenic":
         return False
     if rule == REPORT_ALL:
-        return True
+        return not (gene in SF_LOSS_NOTES and truncates(consequence))
     if topic is not Topic.RISKS:
         return False
     if rule == REPORT_BIALLELIC:
         return True
     if rule == REPORT_TRUNCATING:
-        terms = {part.split("|")[0] for part in consequence.split(",")}
-        return bool(terms & SF_TRUNCATING)
+        return truncates(consequence)
     return rule.partition(":")[2] == vid
 
 

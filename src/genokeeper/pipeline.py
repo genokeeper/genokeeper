@@ -412,7 +412,13 @@ from genokeeper.mito import (
     read_calls,
     unread,
 )
-from genokeeper.panel.build import Claim, ClaimSet, build_claims, clinvar_vids
+from genokeeper.panel.build import (
+    Claim,
+    ClaimSet,
+    build_claims,
+    clinvar_vids,
+    own_genes,
+)
 from genokeeper.paralogs import (
     GAUCHIAN_VERSION,
     KILDA_VERSION,
@@ -674,7 +680,7 @@ SEX_STEP_VERSION = "1"
 CALL_STEP_VERSION = "1"
 CALL_QC_STEP_VERSION = "1"
 GENOME_DEPTH_STEP_VERSION = "1"
-CLAIMS_STEP_VERSION = "3"  # 2: structural_variant; 3: consequence (MC)
+CLAIMS_STEP_VERSION = "4"  # 2: structural_variant; 3: consequence (MC); 4: genes
 GENOTYPES_STEP_VERSION = "1"
 MITO_STEP_VERSION = "2"  # 2: mutserve's VCF too, for haplocheck (slice 3f)
 HAPLOCHECK_STEP_VERSION = "1"
@@ -4838,7 +4844,7 @@ def run_genome(
         "claims.json",
         build_claims_step,
     )
-    claims = _claim_set(steps["claims"].path)
+    claims = own_genes(_claim_set(steps["claims"].path), curations)
 
     def build_genotypes(out: Path) -> None:
         # Its staging directory under reports/work: the deny rules cover it.

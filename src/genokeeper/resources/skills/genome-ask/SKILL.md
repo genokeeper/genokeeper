@@ -1449,7 +1449,9 @@ actionable and none of the new ones is a watch item (TCF4's intermediate and PAB
   disorder, and 5T on both copies beside a long TG can itself cause one.
   It is never "a cystic fibrosis carrier": `genotype --gene CFTR` prints it as its own line
   beside the cystic-fibrosis answer from the ClinVar sites, its `answer` is `unknown`
-  whatever its kind, and "no 5T allele" is no negative cystic-fibrosis test. TG and T are
+  whatever its kind, and "no 5T allele" is no negative cystic-fibrosis test. ClinVar's own 5T claim
+  (`clinvar:242535`) answers `information` when carried, never `carrier`, and its reason says
+  the same. TG and T are
   typed apart, so the phase of the two tracts is not determined; say so.
 - **TCF4** (Fuchs endothelial corneal dystrophy) may be a finding at validity limited,
   confirmed by repeat-primed PCR and an eye examination: not a diagnosis.
@@ -1574,7 +1576,8 @@ unassessed "not calibrated", never normal; a tool that failed leaves it unassess
   give the blood group's and name the trait's.
 - **Pharmacogenomics.** `pharmcat:G6PD-gap` is always unassessed: `not covered: PharmCAT
   does not call the G6PD Mediterranean haplotype or Villeurbanne`, so a normal G6PD result
-  does not exclude them. UGT1A1\*28 is read only when the calibration trusts it; otherwise
+  does not exclude them. ClinVar's own claims do name Mediterranean (`clinvar:100057`): when
+  one is carried, say so beside PharmCAT's result, which does not count it. UGT1A1\*28 is read only when the calibration trusts it; otherwise
   UGT1A1's gene call warns `UGT1A1*28 (rs3064744, TA repeat) not read: graded low, not
   calibrated`. IFNL3's result is a non-finding, `retired by CPIC (peginterferon pairs)`.
   PharmCAT gets read-backed phase only when the calibration trusts it; without it its
@@ -1681,9 +1684,12 @@ against the primary sequence, which carries an extra base in its exon; see Predi
 findings), nor are inversions and translocations, and each screen can miss one.
 **Population frequency is assessed only for a run whose `versions` has a `gnomad_faf` key**:
 there, a pathogenic-class claim whose gnomAD v4.1 filtering allele frequency (grpmax FAF95)
-is above ACMG BA1, or above its gene's BS1, is `conflicting`, and `validity.reason` names
-the frequency; an allele on ClinGen's BA1 exception list is exempt. A site absent from the
-frequency table is rare in gnomAD or absent from it, and gets no frequency reason. For any
+is above ACMG BA1, or above its gene's BS1 with under two review stars, is `conflicting`, and
+`validity.reason` names the frequency. With two stars or more and no conflict a claim above
+BS1 keeps its level, and the reason says it is more common than expected for the gene: say
+that the chance of illness may be lower than for the gene's other variants. An allele on
+ClinGen's BA1 exception list is exempt, and so are two we add: G6PD V68M (the African A-
+allele) and CFTR's 5T. A site absent from the frequency table is rare in gnomAD or absent from it, and gets no frequency reason. For any
 other run, say population frequency was not checked.
 Questions about other topics get a plain answer that the store does not cover them yet.
 
