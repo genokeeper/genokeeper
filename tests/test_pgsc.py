@@ -7,7 +7,7 @@ import json
 import os
 import shutil
 import tarfile
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from compression import zstd
 from dataclasses import replace
 from pathlib import Path
@@ -26,7 +26,7 @@ from genokeeper.containers import IMAGES, PLATFORMS, DockerUnavailable
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.genelists import load_gene_lists
 from genokeeper.genotype.gvcf import OTHER_ALLELE_WARNING as OTHER
-from genokeeper.genotype.gvcf import Called
+from genokeeper.genotype.gvcf import Allele, Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim
 from genokeeper.phasing import Phase
@@ -222,30 +222,47 @@ def test_write_target_vcf_one_row_per_alt(tmp_path: Path) -> None:
     ]
 
 
-def test_a_two_alt_heterozygote_is_a_no_call_on_each_research_row(
-    tmp_path: Path,
-) -> None:
-    """`1/2` on a row of one ALT is no REF copy: `0/1` would say it is. Only the research
-    run reads it so: the other targets' cached steps keep their bytes (BR-040)."""
+def test_a_two_alt_heterozygote_is_a_no_call_on_each_score_row(tmp_path: Path) -> None:
+    """`1/2` on a row of one ALT is no REF copy: `0/1` would say it is. Only the score
+    runs read it so: the other targets' cached steps keep their bytes (BR-040)."""
     genotypes = tmp_path / "genotypes.json.gz"
     with gzip.open(genotypes, "wt", encoding="utf-8") as handle:
         for alt in "GT":
             handle.write(json.dumps(["chr1", 300, "A", alt, {}]) + "\n")
+    called = _called("1", "1/2")
 
     def grade(allele: object, data: object) -> tuple[Called, SimpleNamespace]:
-        return _called("1", "1/2"), SimpleNamespace(level=Level.HIGH)
+        return called, SimpleNamespace(level=Level.HIGH)
 
-    def written(*, research: bool) -> list[str]:
-        out = pgsc.write_target_vcf(
-            pipeline._prs_sites(genotypes, grade, one_row_per_alt=research),  # type: ignore[arg-type]
-            tmp_path / "t.vcf.gz",
-            one_row_per_alt=True,
-        )
+    def written(sites: Iterable[tuple[Allele, Called, Level | None]]) -> list[str]:
+        out = pgsc.write_target_vcf(sites, tmp_path / "t.vcf.gz", one_row_per_alt=True)
         with gzip.open(out, "rt") as handle:
             return [r.split("\t")[9] for r in handle.read().splitlines() if r[0] != "#"]
 
-    assert written(research=True) == ["./.", "./."]
-    assert written(research=False) == ["0/1", "0/1"]
+    assert written(pipeline._prs_sites(genotypes, grade)) == ["./.", "./."]  # type: ignore[arg-type]
+    others = [(("chr1", 300, "A", alt), called, Level.HIGH) for alt in "GT"]
+    assert written(others) == ["0/1", "0/1"]
+
+
+@pytest.mark.parametrize("gt", ["0/1", "1/1", "1/2"])
+def test_an_allele_no_score_names_is_never_a_reference_copy(
+    tmp_path: Path, gt: str
+) -> None:
+    """The person carries an ALT that has no row: the row of the ALT a score names is a
+    no-call there, not `0/0`."""
+    genotypes = tmp_path / "genotypes.json.gz"
+    with gzip.open(genotypes, "wt", encoding="utf-8") as handle:
+        handle.write(json.dumps(["chr1", 300, "A", "G", {}]) + "\n")
+    called = _called("0", gt, RowType.PASS, OTHER)
+
+    def grade(allele: object, data: object) -> tuple[Called, SimpleNamespace]:
+        return called, SimpleNamespace(level=Level.HIGH)
+
+    sites = pipeline._prs_sites(genotypes, grade)  # type: ignore[arg-type]
+    out = pgsc.write_target_vcf(sites, tmp_path / "t.vcf.gz", one_row_per_alt=True)
+    with gzip.open(out, "rt") as handle:
+        rows = [r.split("\t") for r in handle.read().splitlines() if r[0] != "#"]
+    assert [(r[4], r[9]) for r in rows] == [("G", "./.")]
 
 
 def test_target_positions_take_their_reference_from_the_fasta(tmp_path: Path) -> None:
@@ -305,6 +322,71 @@ def test_target_positions_take_their_reference_from_the_fasta(tmp_path: Path) ->
         ("chr1", 60, base(60), other(60)),
         ("chr1", 70, base(70), other(70, 2)),
         ("chr1", 80, base(80), other(80)),
+    ]
+
+
+def test_an_inferred_allele_is_a_target_only_where_nothing_names_one(
+    tmp_path: Path,
+) -> None:
+    """A harmonised file that lists several possible other alleles names none of them. Beside
+    an allele a score or the panel names at the position, the rest of such a list is no
+    target (BR-196); where nothing names one, the whole list stays. One inferred allele is
+    a named one."""
+    sequence = "A" * 60
+    fasta = tmp_path / "ref.fa"
+    fasta.write_text(f">chr1\n{sequence}\n")
+    pysam.faidx(str(fasta))
+
+    def scoring(name: str, column: str, rows: Sequence[tuple[int, str, str]]) -> Path:
+        path = tmp_path / f"{name}_hmPOS_GRCh38.txt.gz"
+        lines = [f"effect_allele\thm_chr\thm_pos\t{column}"]
+        lines += [f"{effect}\t1\t{pos}\t{other}" for pos, effect, other in rows]
+        path.write_bytes(gzip.compress(("\n".join(lines) + "\n").encode()))
+        return path
+
+    guessed = [
+        (10, "A", "C/G/T"),
+        (20, "A", "C/G/T"),
+        (30, "A", "C/G"),
+        (40, "A", "C/G"),
+    ]
+    inferred = scoring("PGS000001", "hm_inferOtherAllele", [*guessed, (50, "A", "C/T")])
+    named = scoring("PGS000002", "other_allele", [(20, "G", "A"), (40, "T", "A")])
+    single = scoring("PGS000003", "hm_inferOtherAllele", [(50, "T", "A")])
+    pvar = tmp_path / "ancestry.pvar.zst"
+    pvar.write_bytes(zstd.compress(b"#CHROM\tPOS\tID\tREF\tALT\n1\t10\tv1\tA\tC\n"))
+    positions = pgsc.target_positions([inferred, named, single], pvar, fasta=fasta)
+    assert [(pos, alt) for _, pos, _, alt in positions] == [
+        (10, "C"),  # the panel names it
+        (20, "G"),  # a score names it
+        (30, "C"),  # nothing does: the list stays
+        (30, "G"),
+        (40, "T"),  # a score names one outside the list
+        (50, "T"),  # a list of one is a name
+    ]
+    files = [single, named, inferred]  # their order decides nothing
+    assert pgsc.target_positions(files, pvar, fasta=fasta) == positions
+
+
+def test_a_scores_effect_allele_is_a_target_whoever_names_the_others(
+    tmp_path: Path,
+) -> None:
+    """The effect allele is no guess: where the reference is among the guessed others, it is
+    written beside the ALT the panel names, and only the guesses are left out."""
+    fasta = tmp_path / "ref.fa"
+    fasta.write_text(">chr1\n" + "A" * 60 + "\n")
+    pysam.faidx(str(fasta))
+    scoring = tmp_path / "PGS000001_hmPOS_GRCh38.txt.gz"
+    scoring.write_bytes(
+        gzip.compress(
+            b"effect_allele\thm_chr\thm_pos\thm_inferOtherAllele\nG\t1\t10\tA/C/T\n"
+        )
+    )
+    pvar = tmp_path / "ancestry.pvar.zst"
+    pvar.write_bytes(zstd.compress(b"#CHROM\tPOS\tID\tREF\tALT\n1\t10\tv1\tA\tC\n"))
+    assert pgsc.target_positions([scoring], pvar, fasta=fasta) == [
+        ("chr1", 10, "A", "C"),
+        ("chr1", 10, "A", "G"),
     ]
 
 

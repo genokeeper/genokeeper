@@ -690,7 +690,7 @@ HLA_READS_STEP_VERSION = "1"
 OPTITYPE_STEP_VERSION = "1"
 T1K_STEP_VERSION = "1"
 PHARMCAT_STEP_VERSION = "2"  # 2: phase sets and trusted alleles (slice 3f)
-PRS_GENOTYPES_STEP_VERSION = "1"
+PRS_GENOTYPES_STEP_VERSION = "2"  # 2: no guessed allele beside a named one (BR-196)
 PGSC_STEP_VERSION = "3"  # 2: --min_overlap 0; 3: no --keep_multiallelic
 GWAS_ALLELES_STEP_VERSION = "1"
 GWAS_GENOTYPES_STEP_VERSION = "1"
@@ -2080,7 +2080,7 @@ def _pgsc_results(step: _Step, scores: Mapping[str, Path]) -> dict[str, ScoreRes
 
 
 def _prs_sites(
-    genotypes: Path, grade: Grade, *, one_row_per_alt: bool = False
+    genotypes: Path, grade: Grade
 ) -> Iterator[tuple[Allele, Called, Level | None]]:
     """Each target position's allele, our call there and its level, streamed. On a row of
     its own an ALT beside another one has no level, so it is a no-call: `0/1` would claim
@@ -2090,7 +2090,7 @@ def _prs_sites(
             chrom, pos, ref, alt, data = json.loads(line)
             allele = (chrom, pos, ref, alt)
             called, reliability = grade(allele, data)
-            alone = one_row_per_alt and carries_unlisted_alt(called)
+            alone = carries_unlisted_alt(called)
             yield allele, called, None if alone else reliability.level
 
 
@@ -2122,7 +2122,6 @@ def pgsc_step(
     panel_sha: str,
     lab: Path,
     step: str = "pgsc",
-    one_row_per_alt: bool = False,
 ) -> _Step:
     """pgsc_calc's run (`run_pgsc_calc`) on its target VCF, written from our calls at every
     target position (`genotypes`) graded by `grade` (`write_target_vcf`: an unknown or
@@ -2136,13 +2135,13 @@ def pgsc_step(
     the step is kept: a failed Nextflow's stdout and `.nextflow.log` go to
     `<work>/<step>-failed/`, which the next failure replaces and the refusal names. The
     caller deletes a complete one's Nextflow work folder (`_free_nextflow_work`).
-    `one_row_per_alt` is the research run's: the alleles of its 27 files pile up on one
-    position, and plink2 refuses more than 254 ALTs on a row and drops any row with two."""
+    Each ALT has a row of its own: pgsc_calc drops a row of two, and plink2 refuses one of
+    more than 254 (BR-039, BR-196)."""
     with tempfile.TemporaryDirectory(dir=work, prefix=".pgsc-input-") as tmp:
         target = write_target_vcf(
-            _prs_sites(genotypes, grade, one_row_per_alt=one_row_per_alt),
+            _prs_sites(genotypes, grade),
             Path(tmp) / "target.vcf.gz",
-            one_row_per_alt=one_row_per_alt,
+            one_row_per_alt=True,
         )
 
         def build(out: Path) -> None:
@@ -2222,7 +2221,6 @@ def _research_layer(
                 panel_sha=panel_sha,
                 lab=lab,
                 step="pgsc_research",
-                one_row_per_alt=True,
             )
             results = _pgsc_results(steps["pgsc_research"], research.files)
             _free_nextflow_work("pgsc_research", steps["pgsc_research"])

@@ -3343,11 +3343,10 @@ def test_anything_wrong_in_the_research_layer_leaves_the_chosen_run(
     assert "\n" not in failed
 
 
-def test_only_the_research_run_writes_one_row_per_alt(
+def test_both_score_runs_write_one_row_per_alt(
     genome: Genome, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Its 27 files' alleles pile up on one position, past what plink2 reads on a row; the
-    chosen run's target keeps its bytes, and so its cached step."""
+    """pgsc_calc drops a row of two ALTs, and plink2 refuses one past 254 (BR-039, BR-196)."""
     real = pipeline.write_target_vcf
     seen: list[bool] = []
 
@@ -3358,7 +3357,7 @@ def test_only_the_research_run_writes_one_row_per_alt(
 
     monkeypatch.setattr(pipeline, "write_target_vcf", spy)
     _run_genome(genome)
-    assert seen == [False, True]
+    assert seen == [True, True]
 
 
 def test_a_failed_research_run_leaves_the_chosen_run_intact(genome: Genome) -> None:
