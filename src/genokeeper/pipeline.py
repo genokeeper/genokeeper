@@ -4426,6 +4426,8 @@ def run_genome(
     given: dict[str, Path]
     if foreign is not None:
         given, platform = {"gvcf": foreign.path}, None
+        if foreign.caller == calls.DRAGEN and sex is None:
+            raise RunRefused(f"{foreign.path}: {calls.DRAGEN_NEEDS_SEX}")
     elif fastq1 is None or fastq2 is None:
         raise ValueError("a run reads a FASTQ pair or a file of calls")
     else:

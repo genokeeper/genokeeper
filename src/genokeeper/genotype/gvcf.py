@@ -64,8 +64,8 @@ BLOCK_GQ_CAP = 50
 # left-aligned, so this is a margin, not a repeat length.
 NORM_WINDOW = 100
 
-_NON_REF = "<NON_REF>"
-_SYMBOLIC = ("<*>", _NON_REF)
+NON_REF = "<NON_REF>"
+BLOCK_SYMBOLS = ("<*>", NON_REF)
 _STAR = "*"
 _ROW_TYPES = {
     "PASS": RowType.PASS,
@@ -111,13 +111,13 @@ class _Record:
 
     @property
     def block(self) -> bool:
-        return len(self.alts) == 1 and self.alts[0] in _SYMBOLIC
+        return len(self.alts) == 1 and self.alts[0] in BLOCK_SYMBOLS
 
     @property
     def nocall(self) -> bool:
         if not self.gt or None in self.gt or self.filt == "NoCall":
             return True
-        return any(self.alts[i - 1] == _NON_REF for i in self.called())
+        return any(self.alts[i - 1] == NON_REF for i in self.called())
 
     def called(self) -> set[int]:
         """The ALT numbers its genotype calls (1-based)."""
@@ -406,7 +406,7 @@ def calls_at(
         (r, i)
         for r in records
         for i, alt in enumerate(r.alts, start=1)
-        if alt not in (*_SYMBOLIC, _STAR)
+        if alt not in (*BLOCK_SYMBOLS, _STAR)
     ]
     normed = normalise(
         [(r.chrom, r.pos, r.ref, r.alts[i - 1]) for r, i in keys],

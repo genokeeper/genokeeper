@@ -708,3 +708,19 @@ def test_a_dragen_files_calls_are_graded_as_any_other_callers(
     assert all((warning in row[3]) == (row[0] != "unknown") for row in stored)
     assert (het["kind"], het["dosage"], het["level"]) == ("finding", "1", "medium")
     assert (vcf["caller"], vcf["version"]) == ("DRAGEN", "4.4.7")
+
+
+def test_a_dragen_file_needs_the_sex(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    gvcf = _gvcf(genome, tmp_path / "in", _as_dragen, header=dragen.HEADER)
+
+    with pytest.raises(RunRefused) as refused:
+        _run_calls(genome, gvcf, sex=None)
+
+    assert str(refused.value) == (
+        f"{gvcf}: a DRAGEN gVCF needs --sex male or --sex female: the check that reads the"
+        " sex from the calls was measured on DeepVariant files only"
+    )
+    assert not (genome.lab.paths.reports / "work" / "calls").exists()

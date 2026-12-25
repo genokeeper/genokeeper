@@ -68,6 +68,11 @@ UNMASKED_REASON = (
     " false duplications, where this region's reads are shared with a false copy; a run"
     " from the reads reads it"
 )
+# DRAGEN writes a man's chrX with one allele, so `X_SHARE_MALE_MAX` says nothing of it.
+DRAGEN_NEEDS_SEX = (
+    "a DRAGEN gVCF needs --sex male or --sex female: the check that reads the sex from"
+    " the calls was measured on DeepVariant files only"
+)
 # The records `check_calls` reads: as many as the reads gate takes from a BAM.
 SAMPLE = 100_000
 CALLER = "DeepVariant"
@@ -577,8 +582,10 @@ def _median(bases: Counter[str], length: int) -> int:
 
 
 def _mask_covered(source: str, mask: Sequence[Interval]) -> float:
-    """The share of `mask`'s bases under a record of `source` whose REF is a real base; a
+    """The share of `mask`'s bases on chr1-22, X and Y (where the files behind
+    `MASK_COVERED_MAX` were read) under a record of `source` whose REF is a real base; a
     block that starts before an interval and runs into it covers it."""
+    mask = [i for i in mask if i[0] in _PRIMARY]
     reaching = " || ".join(
         f'(CHROM="{chrom}" && POS<={end} && INFO/END>{start})'
         for chrom, start, end in mask

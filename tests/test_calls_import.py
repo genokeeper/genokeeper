@@ -644,6 +644,14 @@ def test_a_dragen_block_that_runs_into_the_mask_covers_it(tmp_path: Path) -> Non
     assert (imported.in_mask, imported.unmasked) == (0, True)
 
 
+def test_the_masks_share_is_taken_on_the_chromosomes_alone(tmp_path: Path) -> None:
+    records = _around_the_mask((2100, 2100), (3001, 3001))
+    source = write_gvcf(tmp_path / "p.g.vcf.gz", records)
+    mask = [*MASK, ("chrUn_x", 0, 1000)]
+
+    assert calls_module._mask_covered(str(source), mask) == pytest.approx(2 / 150)
+
+
 def test_one_real_base_in_the_mask_still_tells_a_deepvariant_file(
     tmp_path: Path,
 ) -> None:
