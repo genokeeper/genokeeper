@@ -58,6 +58,7 @@ is in its steps' cache keys and in the versions of the tables measured with it, 
 names an image with two builds is stale on the other platform. `small_variants`,
 `hg002_cells` and `foundation` name no such image (DeepVariant's is the same on both), so nothing
 marks one copied from a Mac as stale. Calibrate on each platform.
+[What has been run there](#what-has-been-run-on-linux-x86_64) is listed below.
 
 The bootstrap fills `~/genome-lab/`: the ClinVar GRCh38 weekly VCF, ClinGen's gene-disease
 validity export, the CGD gene table, NCBI's GRCh38 no-alt FASTA (0.87 GB download, about
@@ -669,6 +670,39 @@ that genotype is worldwide: expected from the allele's frequency in the HGDP+1kG
 mixture of 3,380 people (6,760 alleles) from everywhere, so your own population can differ a lot. Where
 the panel lacks the allele, and on chrX, nothing is said of it (36 of the 605 sites of level 3, 18
 of them on chrX).
+
+### What has been run on Linux x86_64
+
+As of 2026-12-25, on one PC: WSL2, Ubuntu 24.04, rootless Docker, public GIAB data only. One 16 GiB memory
+limit held `genokeeper` and its containers together, and a test wrapper told `genokeeper` that Docker had 16 GiB:
+without it the score steps would have planned for the whole machine's memory, about 62 GiB (BR-181).
+A whole genome has been run and calibrated in full on Macs with Apple silicon only.
+
+| What | How far |
+|---|---|
+| Test suite | passes: 3,605 passed, 40 skipped, 35 of them the dashboard's for want of Node |
+| Bootstrap | never from start to end. Its steps ran one at a time, and some reference files were copied from another lab after downloads failed. Two were never complete: `--with-typing` was killed for memory (fixed since, not run again there: BR-159), and `--with-sv` was not run. The Scramble image was missing |
+| `calibrate --only small_variants` | built its table on HG003 (27x) from the FASTQ: alignment, QC, DeepVariant, grading; SNP F1 0.9956, indel F1 0.9933. The grading was killed for memory until its Java heap was limited by hand; the product now sets a limit itself (BR-121), which has not been run there |
+| Every other table | not built. They need HG002's two libraries, some also HG004 |
+| `genokeeper run` on HG003 | ended with exit code 0, with the alignment and the calls reused from the calibration. No genome has gone from FASTQ to results in one job |
+| `run --vcf` | not run |
+| The daily check's timer | not run |
+
+**What the run's results hold:** genotypes with the error rates of that small-variant table, ClinVar findings,
+drug response (PharmCAT and ClinPGx), the mitochondrial haplogroup, the single-gene traits, research associations,
+VEP's predicted findings, and 14 of the 45 chosen polygenic scores; the other 31 had too few matching
+variants, as many as on public HG002 on a Mac.
+
+**What was not assessed, for want of a table:** repeats, SMN1 and SMN2, the Y haplogroup, deletions, copy number,
+insertions, paralogs, Lp(a), HLA, HHV-6, runs of homozygosity, blood groups and ancestry; the sex-dosage and
+allele-fraction checks had no bounds. Separately, several of these callers were started once on the same alignment to
+see that they run (DELLY, Dysgu, CNVpytor, the stage 3 and paralog tools, INSurVeyor); nothing they found was
+graded, and Scramble was not among them.
+
+**The 27 research scores failed:** a step of their pipeline was killed at the memory limit, and the run went on
+without them. In the chosen scores' step tasks were killed too and passed on a retry. Under one limit
+`genokeeper` itself takes about 4 GB that the containers then lack. How much memory a Linux machine needs is not
+established.
 
 ### Reads from a BAM or CRAM
 

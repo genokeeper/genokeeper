@@ -102,8 +102,8 @@ is read from the alignment is not assessed
   has run within that on a public genome, on a Mac or a Linux PC, but not all in one run. The
   search for insertions comes closest, with about 2.6 GB to spare. If it runs out of memory, the
   report says that insertions were not assessed: give Docker more memory and run again. A Mac
-  with Apple silicon is the only platform a whole genome has been run and calibrated on. On
-  Linux x86_64 a genome cannot be run to its results yet
+  with Apple silicon is the only platform a whole genome has been run and calibrated on in full. On
+  Linux x86_64 one public genome has been run to a part of the results, under WSL2
   ([On Linux x86_64](#on-linux-x86_64)); Intel Macs and Linux on arm64 are tracked in
   [#48](https://github.com/genokeeper/genokeeper/issues/48);
 - about 1.5 TB of downloads, and 1 TB of free disk at the peak; about 0.85 TB stays after
@@ -204,11 +204,21 @@ Read [Terms you accept](#terms-you-accept) before step 5.
 
 #### On Linux x86_64
 
-Not ready for a genome yet: the polygenic scores' pipeline has not been run there, and when it
-fails `genokeeper run` stops with exit code 2 and writes no results (step 9). What has been run,
-on Ubuntu 24.04: the test suite, the bootstrap's host tools, and the build of the 21 images made
-here. What has not: the rest of the bootstrap, any genome or calibration table, WSL2, rootless
-Docker, and the daily check's timer on a real machine. In place of step 1:
+For trying out, not yet for a whole result. One public genome (HG003) has been run, under WSL2 on
+Ubuntu 24.04 with rootless Docker, everything held to 16 GB of memory. The run ended normally and
+wrote its results, but it reused the alignment and the calls made earlier on that PC: no
+genome has gone from FASTQ to results there in one run.
+- **What you can expect today:** the alignment and calls, the error rates of small variants (after
+  `genokeeper calibrate --only small_variants`, which has been run there), ClinVar findings,
+  drug response, part of the polygenic scores, the mitochondrial haplogroup, single-gene traits, research
+  associations and predicted variants.
+- **What you cannot:** repeats, SMN1, the Y haplogroup, deletions, copy number, insertions, paralogs, Lp(a), HLA,
+  blood groups and ancestry were "not assessed". They need calibration tables that nobody has built on Linux; whether
+  `genokeeper calibrate` builds them there is untested. The 27 research scores failed for lack of memory.
+- **Not tried there:** the bootstrap from start to end, a run from a gVCF, and the daily check's timer on a real
+  machine. How much memory is enough is not known: 16 GB for the whole run was not.
+
+[The full record](docs/reference.md#what-has-been-run-on-linux-x86_64) names each step. In place of step 1:
 - `curl`, `git`, `tar` and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 - [Docker Engine](https://docs.docker.com/engine/install/), usable without `sudo`: `docker info`
   must answer as your user. Membership of the `docker` group does that and gives root on the
@@ -673,11 +683,11 @@ downloads, 1 TB of free disk at the peak, and several days before the first grad
 
 ### Does it run on Linux or Windows?
 
-Not for a whole genome yet. On Linux x86_64 the test suite passes and the bootstrap's host tools
-install, but the whole bootstrap has not been run and a genome cannot be run to its results
-([On Linux x86_64](#on-linux-x86_64)). Progress, WSL2 included, is
-tracked in [#48](https://github.com/genokeeper/genokeeper/issues/48). The HG002 demo already
-runs on macOS or Linux.
+In part. On Linux x86_64, under WSL2, one public genome has been run to a part of the results: whatever
+needs a calibration table other than the small variants' was not assessed, and no genome has gone from FASTQ
+to results there in one run ([On Linux x86_64](#on-linux-x86_64)). A Mac with Apple silicon is the only
+platform where all of it has been run. Progress is tracked in
+[#48](https://github.com/genokeeper/genokeeper/issues/48). The HG002 demo already runs on macOS or Linux.
 
 ### Which sequencing data does it take?
 

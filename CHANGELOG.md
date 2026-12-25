@@ -307,10 +307,12 @@ written again by the next `genokeeper explain`, because their claims gained a ke
   Illumina read whose instrument ID starts with E no longer reads as "flowcell prefix E".
 - Linux x86_64: the bootstrap installs pinned host tools into the lab without root, every image has
   a native linux/amd64 build, containers write files as the calling user, and `genokeeper
-  schedule` sets up a systemd user timer. Not ready for a genome there yet: the
-  polygenic scores' pipeline now follows the host's platform but has not been run there, and a
-  failure of it stops `genokeeper run` before it writes results. The whole bootstrap has not been
-  run there.
+  schedule` sets up a systemd user timer. One public genome (HG003) was run there, under WSL2 with 16 GB of
+  memory for everything, and ended with results. It reused an alignment and calls made earlier on the same PC, so
+  no genome has gone from FASTQ to results there in one run. Whatever needs a calibration table other than the small
+  variants' was not assessed, and the 27 research scores failed for lack of memory. The bootstrap has not been
+  run there from start to end
+  ([the record](docs/reference.md#what-has-been-run-on-linux-x86_64)).
 - The polygenic scores run in batches of scoring files that fit Docker's memory. On public HG002
   genotypes all 45 chosen scores ran with Docker at 16 GB; one run of them all had peaked at
   34.6 GB on another genome. Which scores share a batch moves results by rounding alone: against a
@@ -324,8 +326,7 @@ written again by the next `genokeeper explain`, because their claims gained a ke
   to in a shared folder. Docker Desktop 4.102.0 with the docker-vmm engine did, with no error, so
   a result could be wrong without a sign (BR-055).
 - On Linux x86_64 the bootstrap installs the polygenic-score tools: the Nextflow plugin's release zip,
-  which the pinned unzip refuses as a zip bomb, is unpacked by the pinned JDK's `jar` (BR-086). Not yet
-  run: the scores themselves on Linux.
+  which the pinned unzip refuses as a zip bomb, is unpacked by the pinned JDK's `jar` (BR-086).
 - The bootstrap installs seqtk on a Mac too, and `--check` lists it when it is missing: a run from a
   BAM or CRAM needs it, and so do the calibration steps that cut a reference sample down.
 - The README, the PyPI page, the Zenodo description and the demo site's `llms.txt` said that a kind
