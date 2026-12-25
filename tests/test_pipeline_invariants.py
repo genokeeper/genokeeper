@@ -3276,6 +3276,18 @@ def _steps(genome: Genome, run_id: str) -> dict[str, Any]:
         return _inputs_json(con, run_id)["steps"]
 
 
+def test_score_genotypes_kept_with_guessed_alleles_are_not_used(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step version 1 kept genotypes at alleles that a scoring file only guessed (BR-196)."""
+    with monkeypatch.context() as before:
+        before.setattr(pipeline, "PRS_GENOTYPES_STEP_VERSION", "1")
+        old = _steps(genome, _run_genome(genome))
+    new = _steps(genome, _run_genome(genome))
+    for step in ("prs_genotypes", "prs_genotypes_research"):
+        assert new[step]["path"] != old[step]["path"]
+
+
 def test_research_scores_leave_the_chosen_steps_keys_alone(
     genome: Genome, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -3413,11 +3425,10 @@ def test_anything_wrong_in_the_research_layer_leaves_the_chosen_run(
     assert "\n" not in failed
 
 
-def test_only_the_research_run_writes_one_row_per_alt(
+def test_both_score_runs_write_one_row_per_alt(
     genome: Genome, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Its 27 files' alleles pile up on one position, past what plink2 reads on a row; the
-    chosen run's target keeps its bytes, and so its cached step."""
+    """pgsc_calc drops a row of two ALTs, and plink2 refuses one past 254 (BR-039, BR-196)."""
     real = pipeline.write_target_vcf
     seen: list[bool] = []
 
@@ -3428,7 +3439,7 @@ def test_only_the_research_run_writes_one_row_per_alt(
 
     monkeypatch.setattr(pipeline, "write_target_vcf", spy)
     _run_genome(genome)
-    assert seen == [False, True]
+    assert seen == [True, True]
 
 
 def test_a_failed_research_run_leaves_the_chosen_run_intact(genome: Genome) -> None:

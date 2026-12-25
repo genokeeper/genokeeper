@@ -365,8 +365,10 @@ their own, so the chosen scores' cache stays as it was, and are stored as resear
 limited, topic research, never actionable, returned only to `--gene`, `--marker` or `--text`
 and never on the dashboard's feed. A research score says little about one person, and one
 below the 0.75 overlap is still shown with its overlap: nothing is hidden, its reliability is
-stated. Their target writes each allele on a row of its own: a person who carries another ALT
-of a position reads as a no-call on this one's row. Then the mitochondrial
+stated. The target of both runs, the chosen scores' and the research scores', writes each allele on a row of
+its own: a person who carries another ALT of a position reads as a no-call on this one's row. pgsc_calc keeps
+a no-call in the overlap and scores it as one copy of the effect allele, whatever its frequency (BR-220). Where a scoring file only guesses the other allele and
+gives a list, an ALT from the list is written only if no score and no ancestry position names one there. Then the mitochondrial
 haplogroup: Haplogrep3 3.3.2 (offline, in its image) on mutserve's homoplasmic chrM calls,
 on PhyloTree Build 17's rCRS tree (`phylotree-rcrs@17.3`); the chrM positions too few reads
 cover are named beside it, and with more than 1% of chrM uncovered it is unassessed. Then
@@ -691,7 +693,8 @@ A whole genome has been run and calibrated in full on Macs with Apple silicon on
 **What the run's results hold:** genotypes with the error rates of that small-variant table, ClinVar findings,
 drug response (PharmCAT and ClinPGx), the mitochondrial haplogroup, the single-gene traits, research associations,
 VEP's predicted findings, and 14 of the 45 chosen polygenic scores; the other 31 had too few matching
-variants, as many as on public HG002 on a Mac.
+variants, as many as on public HG002 on a Mac. A fault of ours caused that (BR-196). It is fixed in this version, and
+the scores were not run again on Linux.
 
 **What was not assessed, for want of a table:** repeats, SMN1 and SMN2, the Y haplogroup, deletions, copy number,
 insertions, paralogs, Lp(a), HLA, HHV-6, runs of homozygosity, blood groups and ancestry; the sex-dosage and
