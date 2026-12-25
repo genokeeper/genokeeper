@@ -5748,6 +5748,7 @@ def run_genome(
         haploid=haploid,
         source_version=release,
         validity_source=validity_source,
+        diseases=diseases,
     )
     pairs = promote.candidate_pairs(
         [source.collect(pending), predicted_source.collect(pending)],
@@ -6052,6 +6053,7 @@ def run_genome(
                     if unresolved(r, pgx_source.outside.get(r.gene)) is None
                 ),
                 validity_source=validity_source,
+                diseases=diseases,
             )
             store_sources(
                 writer,

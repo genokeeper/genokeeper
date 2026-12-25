@@ -365,6 +365,11 @@ Each finding has these keys:
     frequency, no curation …), or null. `hemizygous (haploid locus)` marks one copy on a
     male's chrX/chrY outside the PARs: a finding under risks whatever the gene's inheritance
     (even a recessive gene's), never carrier status.
+    `ClinVar's record also names a dominant condition (…)` on a carrier finding: say that
+    one copy may matter for the user, not only for children, that the record does not say
+    which condition the variant causes, and that a geneticist can. `X-linked: one copy can
+    affect a woman too …`: never tell a woman that she is only a carrier. `maternal
+    inheritance (mitochondrial DNA)` marks a chrM claim.
 - `effect` — null when the source gives none (ClinVar findings); any part may
   be null. Never derive an absolute risk from a relative one, or from a score:
   - `relative`: the effect as the source gives it:

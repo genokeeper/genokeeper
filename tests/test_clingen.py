@@ -180,10 +180,10 @@ def test_curations_keep_each_disease(tmp_path: Path) -> None:
     )
     assert load_curations(csv) == {
         "BRCA1": [
-            Curation("MONDO:0011450", "Definitive"),
-            Curation("MONDO:0007254", "Disputed"),
+            Curation("MONDO:0011450", "Definitive", frozenset({"AD"})),
+            Curation("MONDO:0007254", "Disputed", frozenset({"AD"})),
         ],
-        "GENEL": [Curation("MONDO:0000777", "Limited")],
+        "GENEL": [Curation("MONDO:0000777", "Limited", frozenset({"AD"}))],
     }
 
 
@@ -191,7 +191,9 @@ def test_curations_without_a_mondo_column_match_nothing(tmp_path: Path) -> None:
     csv = write_gene_validity(
         tmp_path / "g.csv", [("BRCA1", "Definitive")], mondo_column=False
     )
-    assert load_curations(csv) == {"BRCA1": [Curation("", "Definitive")]}
+    assert load_curations(csv) == {
+        "BRCA1": [Curation("", "Definitive", frozenset({"AD"}))]
+    }
     assert load_gene_validity(csv) == {"BRCA1": "Definitive"}
 
 

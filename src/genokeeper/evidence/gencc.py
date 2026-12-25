@@ -20,12 +20,25 @@ import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from genokeeper.evidence.clingen import NEGATIVE_VALIDITY, Curation, validity_rank
+from genokeeper.evidence.clingen import (
+    NEGATIVE_VALIDITY,
+    POSITIVE_VALIDITY,
+    Curation,
+    validity_rank,
+)
 
 GENCC_FILE = "gencc-submissions.tsv"
 GENCC_SOURCE = "GenCC"
 _GENE, _DISEASE, _TITLE = "gene_symbol", "disease_curie", "classification_title"
 _RUN_DATE = "submitted_run_date"
+_MODE = "moi_title"
+# GenCC's mode of inheritance -> ClinGen's code for it; any other is kept as written.
+MODES = {
+    "Autosomal dominant": "AD",
+    "Autosomal recessive": "AR",
+    "Semidominant": "SD",
+    "X-linked": "XL",
+}
 # GenCC's classification title (lower-cased) -> ClinGen's word for it.
 TITLES = {
     "definitive": "Definitive",
@@ -69,7 +82,9 @@ def load_gencc(path: Path) -> dict[str, list[Curation]]:
         if word is None:
             raise ValueError(f"{path}: unknown GenCC classification {title!r}")
         mondo = (row[_DISEASE] or "").strip()
-        curations.setdefault(gene, []).append(Curation(mondo, word))
+        mode = (row.get(_MODE) or "").strip()
+        modes = frozenset({MODES.get(mode, mode)} - {""})
+        curations.setdefault(gene, []).append(Curation(mondo, word, modes))
     return curations
 
 
@@ -88,7 +103,8 @@ def gencc_date(path: Path) -> str:
 
 def aggregate(curations: Sequence[Curation]) -> list[Curation]:
     """One curation per disease, in order of first appearance: Disputed when any
-    submission is Disputed or Refuted, else the strongest (`clingen.validity_rank`)."""
+    submission is Disputed or Refuted, else the strongest (`clingen.validity_rank`), with
+    the modes of its positive submissions."""
     by_disease: dict[str, list[Curation]] = {}
     for c in curations:
         by_disease.setdefault(c.mondo, []).append(c)
@@ -98,7 +114,11 @@ def aggregate(curations: Sequence[Curation]) -> list[Curation]:
             found.append(Curation(mondo, "Disputed"))
         else:
             best = max(group, key=lambda c: validity_rank(c.classification))
-            found.append(Curation(mondo, best.classification))
+            positive = [
+                c.modes for c in group if c.classification.lower() in POSITIVE_VALIDITY
+            ]
+            modes = frozenset[str]().union(*positive)
+            found.append(Curation(mondo, best.classification, modes))
     return found
 
 
@@ -119,12 +139,16 @@ def merge(
 def gene_diseases(
     clingen: Mapping[str, list[Curation]], gencc: Mapping[str, list[Curation]]
 ) -> dict[str, list[Curation]]:
-    """Each gene's diseases by either source, for the gene a ClinVar record is about
-    (`disease.own_gene`). Grading reads `merge`, where ClinGen's word replaces GenCC's."""
-    return {
-        gene: [*clingen.get(gene, []), *aggregate(gencc.get(gene, []))]
-        for gene in clingen.keys() | gencc.keys()
-    }
+    """Each gene's diseases by either source, ClinGen's word on a disease both curate: for
+    the gene a ClinVar record is about (`disease.own_gene`) and its diseases' inheritance
+    (`disease.dominance`). The validity that grades a claim is `merge`'s, which reads no
+    GenCC in a gene ClinGen curates."""
+    found = {gene: list(curated) for gene, curated in clingen.items()}
+    for gene, submissions in gencc.items():
+        own = found.setdefault(gene, [])
+        known = {c.mondo for c in own}
+        own += [c for c in aggregate(submissions) if c.mondo not in known]
+    return found
 
 
 def newest_gencc(lab: Path) -> Path | None:

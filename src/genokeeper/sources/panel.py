@@ -14,7 +14,7 @@ from genokeeper.evidence.clinvar import (
     sf_actionable,
     sf_loss_note,
 )
-from genokeeper.evidence.disease import match_curation, parse_clndisdb
+from genokeeper.evidence.disease import dominance, match_curation, parse_clndisdb
 from genokeeper.evidence.pgx import cpic_actionable
 from genokeeper.genelists import GeneList
 from genokeeper.genotype.gvcf import Called
@@ -166,10 +166,12 @@ def grade_claim(
     frequency at its vid; `ctx.haploid` takes the claim's GRCh38 locus. A validity GenCC
     gave is named so in the reasons (`ctx.validity_source`); a drug_response claim names
     the ClinPGx annotation at its own allele (`ctx.clinpgx`) or its gene's call
-    (`ctx.gene_calls`)."""
+    (`ctx.gene_calls`). One copy is placed by the inheritance of the claim's own diseases
+    (`disease.dominance`, on `ctx.diseases`) before its gene's."""
+    named = parse_clndisdb(claim.disease_ids)
     curation = match_curation(
         claim.gene,
-        parse_clndisdb(claim.disease_ids),
+        named,
         ctx.curations,
         ctx.gene_level.get(claim.gene),
     )
@@ -191,6 +193,7 @@ def grade_claim(
         haploid=ctx.haploid(claim.chrom, claim.pos),
         clinpgx=ctx.clinpgx,
         gene_calls=ctx.gene_calls,
+        dominance=dominance(named, claim.condition, ctx.diseases.get(claim.gene, [])),
     )
 
 

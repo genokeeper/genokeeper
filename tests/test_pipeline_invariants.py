@@ -1215,6 +1215,19 @@ def test_a_claim_is_stored_under_the_gene_its_disease_names(genome: Genome) -> N
     assert _statements(genome, run_id)["clinvar:8099"]["gene"] == "NTHL1"
 
 
+def test_a_claims_own_dominant_disease_reaches_its_grade(genome: Genome) -> None:
+    """HBB is recessive on Tier 3; the record's one disease is curated dominant (the mini
+    export's every mode is AD)."""
+    curated = [("BRCA1", "Definitive"), ("HBB", "Definitive", "MONDO:0054801")]
+    write_gene_validity(genome.lab.gene_validity, curated)
+    release = _new_clinvar_release(
+        genome, "20261101", "HBB:3043", "MONDO:MONDO:0054801"
+    )
+    row = _statements(genome, _run_genome(genome, clinvar38=release))["clinvar:8099"]
+    # The sample has no call there: what a copy would be, unassessed.
+    assert (row["kind"], row["topic"]) == ("unassessed", "risks")
+
+
 def test_clinvar_classified_allele_is_never_predicted(genome: Genome) -> None:
     run_id = _run_genome(genome)
     ref = genome_bases(genome.lab.fasta, "chr1", CLASSIFIED_LOF_POS)

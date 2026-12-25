@@ -100,7 +100,7 @@ def test_clingen_wins_over_gencc() -> None:
     assert curations["SKI"] == clingen["SKI"]
     assert curations["KIF1B"] == clingen["KIF1B"]
     assert curations["SLC45A1"] == [
-        Curation("MONDO:0044322", "Strong"),
+        Curation("MONDO:0044322", "Strong", frozenset({"AR"})),
         Curation("MONDO:0019502", "Limited"),
     ]
     assert sources["SLC45A1"] == sources["TREH"] == "GenCC"
@@ -172,16 +172,22 @@ def test_newest_gencc(tmp_path: Path) -> None:
 def test_both_sources_name_a_genes_diseases() -> None:
     """The gene a ClinVar record is filed under is read from both sources: ClinGen curates
     FAS for other diseases than the one GenCC's submitters give it."""
-    clingen = {"FAS": [Curation("MONDO:1", "Definitive")]}
+    clingen = {"FAS": [Curation("MONDO:1", "Definitive", frozenset({"AR"}))]}
     gencc = {
-        "FAS": [Curation("MONDO:2", "Strong"), Curation("MONDO:3", "Strong")]
-        + [Curation("MONDO:3", "Refuted")],
+        "FAS": [
+            Curation("MONDO:1", "Strong", frozenset({"AD"})),
+            Curation("MONDO:2", "Strong", frozenset({"AD"})),
+            Curation("MONDO:2", "Moderate", frozenset({"AR"})),
+            Curation("MONDO:2", "Limited", frozenset({"SD"})),
+            Curation("MONDO:3", "Strong"),
+            Curation("MONDO:3", "Refuted"),
+        ],
         "LPAR6": [Curation("MONDO:4", "Strong")],
     }
     found = gene_diseases(clingen, gencc)
     assert found["FAS"] == [
-        Curation("MONDO:1", "Definitive"),
-        Curation("MONDO:2", "Strong"),
+        Curation("MONDO:1", "Definitive", frozenset({"AR"})),
+        Curation("MONDO:2", "Strong", frozenset({"AD", "AR"})),
         Curation("MONDO:3", "Disputed"),
     ]
     assert found["LPAR6"] == [Curation("MONDO:4", "Strong")]

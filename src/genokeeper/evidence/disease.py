@@ -72,3 +72,36 @@ def own_gene(
         ):
             return gene
     return genes[0]
+
+
+@dataclass(frozen=True)
+class Dominance:
+    """What the diseases a record names say of one copy: `only`, whether each of them is
+    curated dominant and nothing else, and the `names` of those curated dominant or
+    semidominant at all."""
+
+    only: bool = False
+    names: tuple[str, ...] = ()
+
+
+def dominance(
+    diseases: Sequence[frozenset[str]], names: str, curations: Sequence[Curation]
+) -> Dominance:
+    """The dominance of a record's `diseases` (`parse_clndisdb`), whose `names` CLNDN gives
+    in the same order, by the positive `curations` of its gene. A disease without a MONDO ID
+    says nothing; one with an ID but no curated mode keeps `only` False."""
+    modes: list[frozenset[str]] = []
+    dominant: list[str] = []
+    for ids, name in zip(diseases, names.split("|"), strict=False):
+        if not ids:
+            continue
+        curated = [
+            c.modes
+            for c in curations
+            if c.mondo in ids and c.classification.lower() in POSITIVE_VALIDITY
+        ]
+        modes.append(frozenset[str]().union(*curated))
+        if modes[-1] & {"AD", "SD"}:
+            dominant.append(name.replace("_", " "))
+    only = bool(modes) and all(m == {"AD"} for m in modes)
+    return Dominance(only, tuple(dominant))
