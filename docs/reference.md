@@ -797,12 +797,24 @@ checked there. The file is read where it lies,
 read-only; the import's copy stays under the working folder's `reports/`, and no part of it is
 sent anywhere. The lab needs the same bootstrap as for a run from reads, though the aligner
 and DeepVariant are not started. The tests run invented files, where each rule above is
-asserted. One public whole genome (HG002) has been run from the gVCF this pipeline's own
-DeepVariant wrote and compared with the run from its reads: every difference was one this
-section names or follows from it. A `low` genotype is given to the scores and to the blood-group
-caller as missing, so a score can move (by at most 5.8 percentile points there) and a blood
-group can be unassessed (four there). A whole file called outside this pipeline has been imported,
-and not yet run to the end.
+asserted. One public sample's whole genome (HG002) has been run from two gVCFs, both on a Mac:
+no whole genome has been run from a VCF on Linux or Windows yet.
+
+- **The gVCF this pipeline's own DeepVariant wrote**, compared with the run from its reads: every
+  difference was one this section names or follows from it. A `low` genotype is given to the
+  scores and to the blood-group caller as missing, so a score can move (by at most 5.8 percentile
+  points there) and a blood group can be unassessed (four there).
+- **A gVCF made elsewhere**: DeepVariant 1.10.0 on reads of the same sample from another sequencer
+  (DNBSEQ-T7+, not the DNBSEQ-T7 this pipeline accepts), called without the mask. The import left
+  out 77,337 records on masked bases. All 956 genotypes the run looks up in the twelve regions are
+  unknown with the reason, and none outside them is by that rule. Of the 960 statements the run
+  from reads makes there, 616 are unassessed and 344 are watch items: ClinVar variants in CBS,
+  because a listed variant whose genotype is unknown can be one. Against the run from this
+  pipeline's reads, 209 known genotypes differ and 944,824 are equal, as two sequencing runs of one
+  person can; no statement changed between finding, watch item, non-finding and unassessed unless
+  its genotype did or it needs the reads. Scores moved by at most 6.1 percentile points.
+
+Another caller version, and a file of another person, have not been run to the end.
 
 ## The fine-scale reference
 
