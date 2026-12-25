@@ -195,6 +195,9 @@ def test_a_loss_in_dsc2_or_dsg2_is_research() -> None:
         assert both.topic == Topic.RESEARCH and both.reason is not None
         assert BOTH_COPIES_UNSETTLED in both.reason and GATE_PEXT in both.reason
         assert ONE_COPY_UNSETTLED not in both.reason
+        unknown = _grade(_site(_record(gene=gene), dosage="unknown"))
+        assert unknown.kind is Kind.UNASSESSED and unknown.reason is not None
+        assert ONE_COPY_UNSETTLED in unknown.reason
 
 
 def test_a_stop_with_a_splice_term_keeps_the_stops_decay_test() -> None:
@@ -447,6 +450,25 @@ def test_collect_rescues_on_the_stop_transcripts_regions(
     )
     (row,) = source.collect(_context(tmp_path)).rows
     assert row.statement["topic"] == topic
+
+
+def test_collect_reads_the_decay_of_a_stop_with_a_splice_term(tmp_path: Path) -> None:
+    """The same through `collect`, which decides whose escape is read."""
+    record = _record(
+        consequence="frameshift_variant&splice_donor_variant",
+        hgvsp="ENSP01.1:p.Gln300HisfsTer120",
+        splicevault_in_frame=False,
+    )
+    source = PredictedSource(
+        sites=[(record, CALLED, RELIABLE, 0)],
+        input_rows=1,
+        escapes={"ENST01": REGIONS},
+        truncations=[],
+        haploinsufficient=HAPLOINSUFFICIENT,
+    )
+    (row,) = source.collect(_context(tmp_path)).rows
+    assert row.statement["topic"] == Topic.RESEARCH
+    assert GATE_NMD in str(row.statement["reason"])
 
 
 def test_escape_regions_read_in_the_track_layout(tmp_path: Path) -> None:

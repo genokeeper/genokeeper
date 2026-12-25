@@ -243,6 +243,14 @@ def test_merge_depth_pairs_the_best_overlap_whatever_the_order() -> None:
         }
 
 
+def test_merge_depth_gives_a_delly_event_its_best_partner() -> None:
+    delly = _event(1_000, 3_000)
+    best, worse = _event(1_050, 3_050, PYTOR), _event(1_900, 3_900, PYTOR)
+    for pytor in ([best, worse], [worse, best]):
+        merged, alone = merge_depth([delly], pytor, min_overlap=0.5)
+        assert (merged.pos, dict(merged.callers), alone) == (1_000, BOTH, worse)
+
+
 def test_classify_cnv_bands() -> None:
     s = _screen()
     assert classify_cnv(_event(0, 4_999), s, T, junction=False).band == "loss_1-5kb"
