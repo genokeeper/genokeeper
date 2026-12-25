@@ -93,13 +93,12 @@ from another sequencer, Illumina included, are refused with the reason, because 
 caller's model and every calibration sample are T7's. VCF input is not supported yet.
 
 **Requirements:**
-- a Mac with Apple silicon and 48 GB of memory or more: Docker needs 36 GB of it, and macOS
-  needs the rest. The polygenic scores, which set that figure, now run with 16 GB. Each of the
-  other heavy steps has run within 16 GB on a public genome too, on a Mac or a Linux PC, but
-  not all of them in one run
-  ([#50](https://github.com/genokeeper/genokeeper/issues/50)). It is the only platform a
-  whole genome has been run and calibrated on. On Linux x86_64 a genome cannot be run to its
-  results yet
+- a Mac with Apple silicon and 48 GB of memory or more: give Docker 16 GB of it. Each heavy step
+  has run within that on a public genome, on a Mac or a Linux PC, but not all in one run. The
+  search for insertions comes closest, with about 2.6 GB to spare. If it runs out of memory, the
+  report says that insertions were not assessed: give Docker more memory and run again. A Mac
+  with Apple silicon is the only platform a whole genome has been run and calibrated on. On
+  Linux x86_64 a genome cannot be run to its results yet
   ([On Linux x86_64](#on-linux-x86_64)); Intel Macs and Linux on arm64 are tracked in
   [#48](https://github.com/genokeeper/genokeeper/issues/48);
 - about 1.5 TB of downloads, and 1 TB of free disk at the peak; about 0.85 TB stays after
@@ -194,7 +193,7 @@ Read [Terms you accept](#terms-you-accept) before step 5.
 - Rosetta (`softwareupdate --install-rosetta`): eight of the pinned images are published for
   Intel (linux/amd64) only.
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), running for every step
-  below. In Settings, Resources, give it 36 GB of memory or more. In Settings, General, keep
+  below. In Settings, Resources, give it 16 GB of memory or more. In Settings, General, keep
   "Use Rosetta for x86_64/amd64 emulation on Apple Silicon" on.
 - Optional: [Claude Code](https://claude.com/claude-code), for step 10's skill and `explain`.
 
@@ -656,9 +655,8 @@ folder you can ask questions about.
 
 ### What hardware, time and disk space does it need?
 
-An Apple-silicon Mac with 48 GB of memory or more, about 1.5 TB of downloads, 1 TB of free disk
-at the peak, and several days before the first graded result. A lower memory need is
-[#50](https://github.com/genokeeper/genokeeper/issues/50).
+An Apple-silicon Mac with 48 GB of memory or more, 16 GB of it for Docker, about 1.5 TB of
+downloads, 1 TB of free disk at the peak, and several days before the first graded result.
 
 ### Does it run on Linux or Windows?
 

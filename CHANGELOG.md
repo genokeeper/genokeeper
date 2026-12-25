@@ -5,6 +5,7 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+<<<<<<< HEAD
 - The closest-groups statement can name the Ashkenazi reference group on people held out of the
   reference (of the same array cohort as most of the people added to it). `genokeeper build-fine-panel` builds a second reference beside the first, with part of a
   public array cohort (GSE23636) added to that one group and the rest held out; a run places the
@@ -19,6 +20,11 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   contacts one more host, `ftp.ncbi.nlm.nih.gov`, and takes the minutes of the second build and
   its gate. No calibration table changes: a lab that does not build the second reference sees
   nothing new.
+=======
+- Docker now needs 16 GB of memory, not 36. Each heavy step has run within that on a public genome, on a Mac or a
+  Linux PC, but not all in one run. INSurVeyor, which finds insertions, comes closest, with about 2.6 GB to spare; when it
+  runs out of memory the run goes on and the insertions are not assessed, with the reason. The Mac still needs 48 GB.
+>>>>>>> origin/main
 - `bootstrap.sh --with-typing` finishes on a machine with 16 GB of memory. Its allele-frequency build read each
   2.8 GB frequency file whole and took more than 16 GiB, so the kernel ended it there; it now sorts the file in
   pieces (0.24 GB at its largest on a real file, the output the same bytes). The pieces take an estimated 1.5 to
@@ -90,7 +96,7 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - `genokeeper refresh` starts a run when a calibration table holds something else, also when it was
   built again under the same versions; before, it kept the grading of the old table (BR-111).
 - The polygenic scores' batches are sized for at most 16 GB, whatever Docker has. With more, such as the
-  36 GB the README asks for, a full batch was killed at the 16 GB pgsc_calc gives a first attempt and ran
+  36 GB the README used to ask for, a full batch was killed at the 16 GB pgsc_calc gives a first attempt and ran
   again. In the one run that was timed this took about 29 of the scoring step's 75 minutes, with a matching
   step that also ran twice (BR-076).
 - A kept result of a copy-number, paralog, SMN, Yleaf or Scramble step that can no longer be read is worked
@@ -161,8 +167,7 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   single run, 25 scores of HG002 and of the panel's 3,330 people differed by at most 0.00014 in Z
   and 0.24 points in the percentile, and HG002's own percentiles not at all. `genokeeper changes`
   and the Changes tab no longer list a score that moved by 0.001 in Z and one percentile point or
-  less. The other steps have not been measured with less than 36 GB, so the requirement stays for
-  now.
+  less.
 - The calibration downloader follows redirects, over HTTPS only: CNGB began to answer
   every request with one, which stopped HG004's download.
 - On a Mac, `genokeeper` refuses to start its containers when Docker damages files they append
