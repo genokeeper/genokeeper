@@ -628,7 +628,8 @@ page's link. Two annotations of a tumour's variant (EGFR T790M) are left out. Th
 `query` give ClinPGx's text for your genotype, never one that speaks of a dose, and how common
 that genotype is worldwide: expected from the allele's frequency in the HGDP+1kGP panel, a
 mixture of about 2,500 people from everywhere, so your own population can differ a lot. Where
-the panel lacks the allele (31 of the 605 sites of level 3, 13 of them on chrX) nothing is said of it.
+the panel lacks the allele, and on chrX, nothing is said of it (36 of the 605 sites of level 3, 18
+of them on chrX).
 
 ### Reads from a BAM or CRAM
 
