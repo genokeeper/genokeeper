@@ -11,6 +11,8 @@ actionable, never flagged `exclusion`, its source level the tool and its version
 - `ancestry:closest`: the reference groups nearest in the fine reference's principal
   components (`ancestry.closest`), gated by `calibrate.ancestry_fine`'s table: without a
   current one, or with too few of the sites genotyped, it is unassessed with the reason.
+  What it says of `ancestry.extended.GROUP` comes from the second reference where that
+  one's gate names the group and the person was placed on it (`closest_claim`).
 
 Each carries `INFORMATION_NOTE`: none of them is checked against a reference genome here.
 A result missing, a step in `not_run` or in `withheld` (keyed `similarity`, `admixture`,
@@ -24,6 +26,7 @@ from typing import Any
 
 from genokeeper.ancestry.archaic import ARCHAIC_GENOME_BP, ArchaicShare
 from genokeeper.ancestry.closest import MIN_GROUP, MIN_OVERLAP, NEAREST
+from genokeeper.ancestry.extended import GROUP
 from genokeeper.calibrate.ancestry_fine import AncestryFineTable
 from genokeeper.prs.pgsc import PGSC_CALC_VERSION, PopSimilarity
 from genokeeper.sources import INFORMATION_NOTE, Collected, Fields, Row, RunContext
@@ -47,6 +50,21 @@ ANCESTRY_NOTE = (
 TOO_FEW = (
     "a reference group with too few samples may also be close; this panel cannot tell"
 )
+# The second reference's answer for its one group, filled from that reference's
+# gate (`ancestry.extended.read_gate`): S1 where it has the group as the person's nearest,
+# S2 where main's reference lists the group and the second one does not confirm it.
+S1 = (
+    "{group} is your nearest group in a second reference with {reference_people} people of"
+    " that group, most of them genotyped on an array ({sites} sites); of {held_out[1]}"
+    " further such people held out, {held_out[0]} had it as their nearest group, and"
+    " {others[0]} of {others[1]} held-out people of other groups did. The added people"
+    " were genotyped on an array, not sequenced."
+)
+S2 = (
+    "{group} is among the nearest groups by the panel's own {n} individuals, but in a"
+    " second reference with {reference_people} people of that group it is not your nearest"
+    " group: not confirmed."
+)
 LOW_CONFIDENCE = "closest population assigned with low confidence"
 NOT_RUN = "not run"
 _TOOLS = {
@@ -58,12 +76,25 @@ _TOOLS = {
 
 
 def closest_claim(
-    result: Mapping[str, Any], table: AncestryFineTable
+    result: Mapping[str, Any],
+    table: AncestryFineTable,
+    extended: Mapping[str, Any] | None = None,
+    gate: Mapping[str, Any] | None = None,
 ) -> tuple[dict[str, object] | None, list[str], str | None]:
     """The claim's fields, its reasons and, when nothing can be said, why: `(None, [],
     reason)`. Only groups with `MIN_GROUP` reference individuals, or a small group the
     table named after its leave-one-out check, are ranked; a group with fewer is never the
-    answer, and the statement says so."""
+    answer, and the statement says so.
+
+    `extended` is the person on the second reference (`closest.nearest_person` with the
+    share of its sites genotyped) and `gate` that reference's gate
+    (`ancestry.extended.read_gate`). The first is read only where the gate names `GROUP`
+    and `MIN_OVERLAP` of those sites are genotyped, and not where no reference group is
+    close; otherwise the claim is the one without it. Read, it decides what is said of
+    `GROUP` and of no other group: the group is confirmed when it is the person's nearest
+    there (no distance bound: one measured on array genotypes did not hold for sequenced
+    ones), its leave-one-out sentence gives way to `S1` or `S2`, and it is never the
+    subject of "clearly closest", a tier not measured stable for it."""
     genotyped = float(result["genotyped"])
     if genotyped < MIN_OVERLAP:
         return (
@@ -86,12 +117,20 @@ def closest_claim(
     first_d, first = ranked[0]
     reasons = [CLOSEST]
     far = first_d / groups[first]["spread"] > table.outlier_scaled
+    gate, second = gate or {}, extended or {}
+    usable = (
+        bool(gate.get("named"))
+        and float(second.get("genotyped", 0.0)) >= MIN_OVERLAP
+        and not far
+    )
+    confirmed = usable and second["first"] == GROUP
     unnamed = not nameable(first)
     clear = (
         not far
         and not unnamed
         and table.clear_factor is not None
         and first not in table.gated
+        and not (usable and first == GROUP)
         and len(ranked) > 1
         and ranked[1][0] - first_d > table.clear_factor * spread
     )
@@ -137,8 +176,18 @@ def closest_claim(
             f"held out, {held[0]} of the {held[1]} reference individuals of {first} had"
             " it as their nearest group"
         )
+    listed = usable and any(entry["group"] == GROUP for entry in nearest)
+    said = (
+        S1.format(group=GROUP, **gate)
+        if confirmed
+        else S2.format(group=GROUP, n=int(groups[GROUP]["n"]), **gate)
+        if listed
+        else None
+    )
     for entry in nearest:
-        if (
+        if said is not None and entry["group"] == GROUP:
+            reasons.append(said)
+        elif (
             entry["group"] in named_small
             and groups[str(entry["group"])]["n"] < MIN_GROUP
         ):
@@ -164,6 +213,13 @@ def closest_claim(
         "genotyped": round(genotyped, 4),
         "reference_sites": int(result["sites"]),
     }
+    if said is not None:
+        if not listed:
+            reasons.append(said)
+        fields["independent_check"] = {
+            "group": GROUP,
+            "status": "confirmed" if confirmed else "not_confirmed",
+        }
     return fields, reasons, None
 
 
@@ -180,6 +236,8 @@ class AncestrySource:
     tool: str = ANCESTRY_TOOL
     closest: Mapping[str, Any] | None = None
     fine_table: AncestryFineTable | None = None
+    closest_extended: Mapping[str, Any] | None = None
+    fine_gate: Mapping[str, Any] | None = None
 
     def _closest(self) -> tuple[dict[str, object] | None, list[str], str | None]:
         """The closest statement's fields, reasons and why it is unassessed."""
@@ -187,7 +245,9 @@ class AncestrySource:
             return None, [], None
         if self.fine_table is None:
             return None, [], "no current ancestry_fine table: run genokeeper calibrate"
-        return closest_claim(self.closest, self.fine_table)
+        return closest_claim(
+            self.closest, self.fine_table, self.closest_extended, self.fine_gate
+        )
 
     def _results(self) -> dict[str, tuple[dict[str, object] | None, list[str]]]:
         """Per statement: its claim's own fields (None without a result) and its

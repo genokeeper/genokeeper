@@ -294,6 +294,13 @@ def project_person(bed: Path, ref: Path, out: Path) -> dict[str, object]:
     }
 
 
+def nearest_person(bed: Path, ref: Path, out: Path) -> dict[str, object]:
+    """The one individual in `bed` against `ref` in one projection: the nearest group of all
+    with a centre."""
+    ((_, x),) = project(bed, ref / PCA_DIR, out).items()
+    return {"first": ranked(x, read_centroids(ref))[0][0]}
+
+
 def genotyped_share(vcf: Path) -> float:
     """The share of `vcf`'s rows (the user's calls at the reference's sites, one site per
     row) that carry a genotype: the rest are `./.`."""

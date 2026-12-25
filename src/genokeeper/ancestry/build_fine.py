@@ -12,6 +12,7 @@ list is a constant, and a changed selection refuses in one line, before any plin
 
 import argparse
 import hashlib
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -48,15 +49,21 @@ def has_reference(lab: Path) -> bool:
 
 
 def build_fine_panel(
-    lab: Path, *, opener: panel_fine.Opener = panel_fine.open_url
+    lab: Path,
+    *,
+    opener: panel_fine.Opener = panel_fine.open_url,
+    only_sites: Path | None = None,
+    out: Path | None = None,
 ) -> Path:  # pyright: ignore[reportPrivateUsage]
     """Build the reference; the path of its manifest. `ValueError` for a checksum that does
-    not match, a reference that still holds the trio or a relative of it."""
-    out = reference_dir(lab)
+    not match, a reference that still holds the trio or a relative of it. `only_sites`: a
+    file of site ids (`Site.id`, one per line), the only ones kept before pruning; `out`: a
+    folder to build in instead of the lab's own (`ancestry.extended` passes both)."""
+    out = out or reference_dir(lab)
     (out / MANIFEST).unlink(
         missing_ok=True
     )  # a failed build leaves no usable reference
-    source = panel_fine.fetch(out / "source", opener=opener)
+    source = panel_fine.fetch(reference_dir(lab) / "source", opener=opener)
     package = panel_fine.PACKAGE
     people = panel_fine.read_individuals(
         source[f"{package}.fam"], source[f"{package}.janno"]
@@ -73,6 +80,9 @@ def build_fine_panel(
     sites, sites_dropped = panel_fine.lift_sites(
         source[f"{package}.bim"], source[panel_fine.CHAIN_NAME], grch38_fasta(lab)
     )
+    if only_sites is not None:
+        wanted = set(only_sites.read_text().split())
+        sites = [s for s in sites if s.id in wanted]
     panel_fine.build_reference(source, kept, sites, out)
     relatives: dict[str, float] = {}
     check: dict[str, object] = {
@@ -99,14 +109,33 @@ def build_fine_panel(
 
 
 def _handler(_args: argparse.Namespace) -> int:
+    from genokeeper.ancestry import extended  # it imports this module
+
+    lab = load_paths().lab
     try:
-        path = build_fine_panel(load_paths().lab)
+        path = build_fine_panel(lab)
     except (ValueError, OSError, DockerUnavailable, ToolFailed, ToolMissing) as e:
         print(f"genokeeper: build-fine-panel: {e}", file=sys.stderr)
         return 1
     print(
         f"fine reference built: {path.parent} (manifest {path.name})", file=sys.stderr
     )
+    try:
+        second = extended.build(lab)
+    except (ValueError, OSError, DockerUnavailable, ToolFailed, ToolMissing) as e:
+        print(
+            f"genokeeper: build-fine-panel: the second reference was not built: {e}",
+            file=sys.stderr,
+        )
+        return 1
+    data = json.loads(second.read_text())
+    print(
+        f"second reference built: {second.parent} ({data['sites']} sites,"
+        f" {data['reference_part']} people added, {data['test_part']} held out)",
+        file=sys.stderr,
+    )
+    for key, value in data["gate"].items():
+        print(f"second reference, gate, {key}: {value}", file=sys.stderr)
     return 0
 
 
@@ -114,7 +143,7 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     """Add the `build-fine-panel` sub-command."""
     p = subparsers.add_parser(
         "build-fine-panel",
-        help="download AADR's Human Origins modern samples (653 MB, once) and build the"
-        " fine-scale reference",
+        help="download AADR's Human Origins modern samples (653 MB, once) and the"
+        " GSE23636 cohort (222 MB, once) and build the two fine-scale references",
     )
     p.set_defaults(handler=_handler)
