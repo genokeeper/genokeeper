@@ -118,20 +118,16 @@ SF_TRUNCATING = frozenset({"SO:0001587", "SO:0001589", "SO:0001574", "SO:0001575
 CONFLICT_REASON = "conflicting classifications"
 BA1_REASON = "population frequency above BA1"
 BS1_REASON = "population frequency above BS1"
-ABOVE_BS1_NOTE = (
-    "more common in gnomAD than expected for this gene (above BS1): the chance of illness"
-    " may be lower than for its other variants"
-)
+# Only the frequency: it does not say how often the variant causes the disease (MUTYH Y179C
+# is above BS1 and "relatively severe", PMID 19032956).
+ABOVE_BS1_NOTE = "more common in gnomAD than expected for this gene (above BS1)"
 NO_CRITERIA_REASON = "no assertion criteria"
 NO_CURATION_REASON = "no ClinGen gene validity"
 NOT_MATCHED_REASON = "ClinGen curation not matched to this disease; gene-level"
 RISK_PART_REASON = "risk_factor has no review status"
 INHERITANCE_REASON = "inheritance unknown"
 MATERNAL_REASON = "maternal inheritance (mitochondrial DNA)"
-X_LINKED_NOTE = (
-    "X-linked: one copy can affect a woman too, often more mildly than a man; how often"
-    " depends on the disease"
-)
+X_LINKED_NOTE = "X-linked: one copy can affect a woman too; how often and how badly depends on the disease"
 DOMINANT_NOTE = (
     "ClinVar's record also names a dominant condition ({}), for which one copy is enough; it"
     " does not say which condition this variant causes"
@@ -143,7 +139,8 @@ CFTR_5T = 242535
 CFTR_5T_NOTE = (
     "the 5T allele: one copy alone usually causes no disease and is not cystic-fibrosis"
     " carrier status; it matters together with another CFTR variant on the other copy, more"
-    " so beside a long TG tract (the poly-T/TG statement)"
+    " so beside a long TG tract (the poly-T/TG statement); 5T on both copies beside a long"
+    " TG tract can itself cause a CFTR-related disorder"
 )
 # ACMG SF genes whose truncating variants cause another disease than the one the list
 # reports, with what `sf_actionable`'s refusal says. RYR1: ClinGen's rules, "Loss of

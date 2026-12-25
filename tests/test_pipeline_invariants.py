@@ -1203,16 +1203,26 @@ def test_new_clinvar_release_reuses_vep(genome: Genome) -> None:
 
 
 def test_a_claim_is_stored_under_the_gene_its_disease_names(genome: Genome) -> None:
-    """The record lies in BRCA1, on the ACMG list, and in NTHL1, whose disease it names."""
+    """The record lies in BRCA1, on the ACMG list, and in NTHL1, whose disease it names.
+    GenCC alone curates that disease; ClinGen rates another one it names Limited, which
+    neither keeps the claim in BRCA1 nor speaks for the first."""
     write_gene_validity(
         genome.lab.gene_validity,
-        [("BRCA1", "Definitive"), ("NTHL1", "Definitive", "MONDO:0100502")],
+        [
+            ("BRCA1", "Definitive"),
+            ("NTHL1", "Definitive"),
+            ("NTHL1", "Limited", "MONDO:0000777"),
+        ],
     )
+    _write_gencc(genome, [("NTHL1", "MONDO:0100502", "Strong")])
     release = _new_clinvar_release(
-        genome, "20261101", "BRCA1:672|NTHL1:4913", "MONDO:MONDO:0100502"
+        genome,
+        "20261101",
+        "BRCA1:672|NTHL1:4913",
+        "MONDO:MONDO:0100502|MONDO:MONDO:0000777",
     )
-    run_id = _run_genome(genome, clinvar38=release)
-    assert _statements(genome, run_id)["clinvar:8099"]["gene"] == "NTHL1"
+    row = _statements(genome, _run_genome(genome, clinvar38=release))["clinvar:8099"]
+    assert (row["gene"], row["validity"]) == ("NTHL1", "strong")
 
 
 def test_a_claims_own_dominant_disease_reaches_its_grade(genome: Genome) -> None:

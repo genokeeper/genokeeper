@@ -17,6 +17,7 @@ from genokeeper.evidence.clinvar import (
     ABOVE_BS1_NOTE,
     BS1_REASON,
     CFTR_5T_NOTE,
+    INHERITANCE_REASON,
     SF_LOSS_NOTES,
     X_LINKED_NOTE,
     clnsig_class,
@@ -63,7 +64,6 @@ def _row(
         faf_grpmax=faf,
         dosage=dosage,
         grading=load_grading(),
-        inheritance="AD" if gene == "F2" else None,
         vid=vid,
     )
     return clinvar_statement(
@@ -147,7 +147,7 @@ def test_prothrombin_g20210a_is_a_strong_risk() -> None:
         "strong",
         "risks",
     )
-    assert row["reason"] == ABOVE_BS1_NOTE
+    assert row["reason"] == f"{ABOVE_BS1_NOTE}; {INHERITANCE_REASON}"
     assert row["source_level"] == f"{G20210A} (2★)"
 
 
@@ -170,6 +170,28 @@ def test_pathogenic_beside_a_risk_allele_is_pathogenic(clnsig: str) -> None:
 )
 def test_other_mixes_with_a_risk_allele_stay_unmapped(clnsig: str) -> None:
     assert clnsig_class(clnsig) is None
+
+
+def test_the_bs1_note_says_nothing_of_the_risk() -> None:
+    """Two copies of MUTYH Y179C are "relatively severe" (PMID 19032956), though it is above
+    BS1: how common a variant is does not say how often it causes the disease."""
+    for word in ("risk", "chance", "illness", "lower", "penetrance"):
+        assert word not in ABOVE_BS1_NOTE
+
+
+@pytest.mark.parametrize(
+    "consequence",
+    [
+        "SO:0001587|nonsense",
+        "SO:0001589|frameshift_variant",
+        "SO:0001574|splice_acceptor_variant",
+        "SO:0001575|splice_donor_variant",
+    ],
+)
+@pytest.mark.parametrize("gene", ["RYR1", "APOB"])
+def test_every_truncating_term_counts(gene: str, consequence: str) -> None:
+    row = _row(gene, P, TWO, consequence=f"{MISSENSE},{consequence}")
+    assert row["actionable"] is False and SF_LOSS_NOTES[gene] in row["reason"]
 
 
 @pytest.mark.parametrize(
@@ -321,6 +343,8 @@ def test_cftr_5t_is_shown_with_what_it_means(dosage: str, topic: str) -> None:
     row = _above_ba1("CFTR", CFTR_5T_VID, 242535, 0.0576825, dosage)
     assert (row["kind"], row["validity"]) == ("finding", "strong")
     assert (row["topic"], row["reason"]) == (topic, CFTR_5T_NOTE)
+    # Both copies: 5T beside a long TG tract on each can itself cause a disorder.
+    assert "on both copies" in CFTR_5T_NOTE
     absent = _above_ba1("CFTR", CFTR_5T_VID, 242535, 0.0576825, "0")
     assert absent["reason"] is None
 
