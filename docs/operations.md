@@ -47,8 +47,8 @@ On a Mac, Docker's virtual machine keeps the space of a deleted file that a cont
 most of its large temporary files before it deletes them, so that their space comes back at once (not yet
 measured on a real step). These still wait for a restart of Docker Desktop
 ([BR-120](bugs/BR-120.md)):
-- what `bootstrap.sh` unpacks and deletes while it builds a reference: 15.2 GB of the panel each time, and
-  with `--with-typing` 16.4 GB of frequencies too;
+- what `bootstrap.sh` unpacks and deletes while it builds its references, about 62 GB in all: 15.2 GB of
+  the panel in each of three builds, and 16.4 GB of frequencies in the last;
 - what a tool deletes inside its own container;
 - the old alignment that `clean` deletes, and what you delete by hand.
 
