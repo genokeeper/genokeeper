@@ -1,5 +1,5 @@
-"""The VCF gate: one person's GRCh38 gVCF from DeepVariant is accepted, and everything
-else is refused in one line that starts with the file's path.
+"""The VCF gate: one person's GRCh38 gVCF from DeepVariant or DRAGEN is accepted, and
+everything else is refused in one line that starts with the file's path.
 
 Every file here is invented: the mini reference of `fixtures.gvcf_mini` and a few records
 on it. The gate reads text and the FASTA through pysam, so these tests need no bcftools.
@@ -514,7 +514,10 @@ def test_the_help_says_what_the_vcf_flag_takes(
 
     said = " ".join(capsys.readouterr().out.split())
     assert "--vcf VCF" in said
-    assert "one person's GRCh38 gVCF from DeepVariant, in place of the reads" in said
+    assert (
+        "one person's GRCh38 gVCF from DeepVariant or DRAGEN (which needs --sex), in place"
+        " of the reads"
+    ) in said
 
 
 # --- text from the file never leaves the gate as its author wrote it ---------------------

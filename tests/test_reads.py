@@ -370,7 +370,7 @@ def test_a_vcf_given_as_reads_is_sent_to_its_flag(tmp_path: Path) -> None:
     with pytest.raises(ReadsRefused) as refused:
         check_reads(vcf)
     assert str(refused.value) == (
-        f"{vcf}: a VCF file, not a BAM or CRAM; pass a GRCh38 gVCF from DeepVariant to"
+        f"{vcf}: a VCF file, not a BAM or CRAM; pass a GRCh38 gVCF from DeepVariant or DRAGEN to"
         " genokeeper run as --vcf"
     )
 
