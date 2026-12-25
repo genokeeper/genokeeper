@@ -9,8 +9,10 @@ import pytest
 from fixtures import snapshots_mini as sm
 from fixtures.store_mini import RUN, TOOLS, Row, seed, seed_coverage
 
+from genokeeper.calls import NEEDS_READS, UNMASKED_REASON, built_from
 from genokeeper.carrier import genotype
 from genokeeper.cli import main
+from genokeeper.genotype import gvcf
 from genokeeper.insertions import INSERTIONS_TOOL
 from genokeeper.query import HAPLOID_DOSAGE_NOTE, Filters, RunNotFound, query, show
 from genokeeper.sources.cnv import CNV_TOOL
@@ -803,6 +805,56 @@ def test_an_unassessed_claim_without_a_call_row_is_unknown(
     assert "gene-level" not in out
 
 
+@pytest.mark.parametrize(
+    "reason",
+    [
+        gvcf.NOCALL_REASON,
+        gvcf.NO_COVERAGE_REASON,
+        gvcf.INSIDE_DELETION_REASON,
+        gvcf.MULTI_BASE_REASON,
+        gvcf.MASKED_REASON,
+        UNMASKED_REASON,
+        NEEDS_READS,
+    ],
+)
+def test_each_reason_a_file_of_calls_gives_is_read(
+    con: duckdb.DuckDBPyConnection, reason: str
+) -> None:
+    """Every warning that makes a call unknown in a run built from a VCF, as stored."""
+    seed(con, [_unassessed("clinvar:97", 1097)])
+    con.execute("UPDATE call SET warnings = ?", [[reason]])
+    result = query(con, None, Filters())
+    assert result.unassessed["by_gene"]["BRCA1"]["reasons"] == {reason: 1}
+
+
+def test_cli_query_says_when_the_run_was_built_from_a_vcf(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The text opens with it; `--json` carries the caller under `versions.calls_from`,
+    which a run from reads does not have."""
+    path = tmp_path / "genomelab.duckdb"
+    con = connect(path)
+    seed(con, [Row("clinvar:96", pos=1096)])
+    con.close()
+    assert main(["query", "--db", str(path)]) == 0
+    assert "built from a VCF" not in capsys.readouterr().out
+    con = connect(path)
+    tools = json.dumps({**TOOLS, "calls_from": "DeepVariant 1.10.0"})
+    con.execute("UPDATE run SET tools = ?", [tools])
+    con.close()
+
+    assert main(["query", "--db", str(path)]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[:2] == [
+        "run 20261018T120000Z-aaaaaa: 1 findings",
+        built_from("DeepVariant 1.10.0"),
+    ]
+    assert lines[1].startswith("built from a VCF called by DeepVariant 1.10.0: ")
+    assert main(["query", "--db", str(path), "--json"]) == 0
+    document = json.loads(capsys.readouterr().out)
+    assert document["versions"]["calls_from"] == "DeepVariant 1.10.0"
+
+
 def test_cli_query_prints_unassessed_counts_and_lists_them_on_request(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -1101,12 +1153,24 @@ def test_owned_gene_is_not_called_unreliable(
     calibration."""
     seed(con, [Row("clinvar:21", gene="SMN1", kind="non_finding", dosage="0")])
     seed_coverage(con, "SMN1", 0.03, owner=SMN_TOOL)
+    # The source stated nothing here (withheld, no call, a failed tool): not its answer.
+    unstated = query(con, None, Filters(gene="SMN1")).to_json()["coverage"]
+    assert (unstated["owner"], unstated["note"]) == (
+        None,
+        "not reliably assessed: 3% callable",
+    )
+    seed(con, [Row("smn:1", "non_finding", "SMN1", level=None, claim={"type": "smn"})])
+    con.execute("UPDATE statement SET source = 'smn' WHERE statement_id = 'smn:1'")
     found = query(con, None, Filters(gene="SMN1")).to_json()["coverage"]
     assert (found["reliable"], found["owner"], found["note"]) == (
         False,
         "smn",
         "assessed by smn",
     )
+    # SMN2's copies are in SMN1's statement: the same source answers for both.
+    seed_coverage(con, "SMN2", 0.06, owner=SMN_TOOL)
+    twin = query(con, None, Filters(gene="SMN2")).to_json()["coverage"]
+    assert (twin["owner"], twin["note"]) == ("smn", "assessed by smn")
     con.close()
     db = str(tmp_path / "genomelab.duckdb")
     assert main(["genotype", "--gene", "SMN1", "--db", db]) == 0

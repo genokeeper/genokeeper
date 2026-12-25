@@ -12,12 +12,12 @@ documents it links to.
 ## Current status
 
 - Repository, guards and stayfixed adoption in place.
-- The findings track is delivered: `genokeeper run` goes from the user's FASTQ (or a BAM or
-  CRAM read back into FASTQ, `--reads`) to GRCh38
-  calls (bwa, a QC gate, DeepVariant, mutserve, phasing), error rates calibrated on HG003,
-  ClinVar claims, pharmacogenomics, polygenic scores, the haplogroups, GWAS research
-  associations and, since slice 1e, VEP-predicted findings. `genokeeper dashboard` and
-  `genokeeper explain` show them. Build steps: [docs/reference.md](docs/reference.md#building-the-store).
+- The findings track is delivered: `genokeeper run` goes from the user's FASTQ (or a BAM or CRAM
+  read back into FASTQ, `--reads`; from a DeepVariant gVCF, `--vcf`, with no error rates) to GRCh38
+  calls (bwa, a QC gate, DeepVariant, mutserve, phasing), error rates calibrated on HG003, ClinVar
+  claims, pharmacogenomics, polygenic scores, the haplogroups, GWAS research associations and, since
+  slice 1e, VEP-predicted findings. `genokeeper dashboard` and `genokeeper explain` show them:
+  [docs/reference.md](docs/reference.md#building-the-store).
 - Stage 4 (refresh): `genokeeper refresh` fetches the newest releases and grades the calls on
   them again, and the Changes tab and `genokeeper changes` show what changed
   ([docs/reference.md](docs/reference.md#refreshing)); `genokeeper check-updates`, run daily by

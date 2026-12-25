@@ -30,6 +30,22 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   `not covered:` means no method or score qualifies, so say "not covered" and the reason,
   never "genotype unknown", and where the claim holds `withheld`, what it holds too (see
   Withheld values).
+- **A run built from a VCF says so first.** When `versions` holds `calls_from` (for
+  example `DeepVariant 1.10.0`), the run was built from a file of calls somebody else made,
+  not from reads. Open every answer with it: "this run was built from a VCF called by
+  DeepVariant 1.10.0; its genotypes carry no measured error rate, and results that need
+  reads are not assessed". Then, for each genotype: `reliability.p_wrong` is null, `level`
+  is never `high`, and `warnings` holds `not calibrated: called by … outside this pipeline`.
+  For a carried variant say "not calibrated: called by that caller, not checked by
+  genokeeper; confirm in a clinical laboratory". For a reference genotype say "reference
+  according to the caller's reference block (GQ n); not calibrated". A claim whose reason
+  is `needs the reads: this run was built from a VCF` is not assessed and never a
+  negative: chrM and the haplogroups, CYP2D6, CYP2B6, HLA and MT-RNR1, repeats, SMN1,
+  deletions, copy number, insertions, paralog loci, Lp(a), per-gene coverage and phase.
+  A run from the person's reads gives them, and only from an original DNBSEQ-T7 run: another
+  sequencer's reads are refused, so say that before advising it. It needs a working folder of
+  its own (one folder holds runs of one kind; the lab may be shared): `genokeeper run --reads
+  FILE` there for a BAM or CRAM, `--fastq1 FILE --fastq2 FILE` for a FASTQ pair.
 - **A withheld value is never a result.** Where a calibration table withheld what a tool
   measured, the statement stays unassessed and its claim keeps the value under `withheld`.
   Report it with its reliability, the reason and its significance, never as the user's
@@ -45,10 +61,10 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   `probably_not_a_carrier` for that allele. For a gene, say how many of its known pathogenic
   sites were looked at, at what reliability, how many are unknown, and what was not looked
   at (`gene.not_covered`). ClinVar's deletions and insertions longer than 50 bp are not
-  among the sites: the run cannot genotype them, and they are part of `not_covered`; the
-  run's own deletions of 50 bp or more are screened apart (see Stage 3b screening:
-  deletions), and so are its depth losses and gains and its insertions (see Stage 3d
-  screening); a screen that found none is never "no deletion". When `gene.dominant_mechanism_not_assessed` is set, say first that
+  among the sites: the run cannot genotype them, and they are part of `not_covered`.
+  Deletions of 50 bp or more, depth losses and gains, and insertions have screens of their
+  own (see Stage 3b screening: deletions, and Stage 3d screening), which a run may not have
+  run (`gene.not_covered` says so); a screen that found none is never "no deletion". When `gene.dominant_mechanism_not_assessed` is set, say first that
   the gene's main mechanism is not assessed, so the counts are no reassurance.
 - **Privacy.** Answer only through `genokeeper query`, `genokeeper show`,
   `genokeeper genotype` and `genokeeper changes`. Never read,
@@ -152,6 +168,8 @@ Fit the filters to the question:
   it no germline classification, as a prediction: see Predicted findings): say so, never
   that it is absent. Without a `gnomad_faf` key the run was
   graded before the gnomAD frequency table: say population frequency was not checked.
+  With a `calls_from` key (the caller and version a VCF's header declares; `deepvariant`
+  is then absent) the run was built from a VCF: see the ground rule above.
   `show` and `genotype` print no `versions`: read them from `query --json --run <run_id>`.
 - `findings` — the kept findings, already in order: by source first (every source but the
   stage-3 ones and `vep`, then the stage-3 screens `smn`, `expansionhunter`, `yleaf`,
@@ -180,7 +198,8 @@ Fit the filters to the question:
     - `topics`: a map of topic to count;
     - `reasons`: a map of why the genotype is unknown to count, largest first — each claim
       once, under its call's first warning that starts with `genotype unknown` (e.g.
-      `genotype unknown: no-call`, `genotype unknown: no coverage`), or `no call row` when the
+      `genotype unknown: no-call`, `genotype unknown: no coverage`) or, for chrM in a run
+      built from a VCF, `needs the reads`; or `no call row` when the
       site has no call at all; a gene result (no marker) under its gene call's first
       warning that starts with `gene call unresolved`; a claim with no marker and no gene
       call under the reason it carries (a polygenic score's `score overlap …`, below 0.75,
@@ -205,7 +224,8 @@ Fit the filters to the question:
   - `difficult`: the share inside GIAB's low-mappability or segmental-duplication strata;
   - `outside_benchmark`: the share outside the benchmark the error rates were measured in;
   - `owner`: the stage-3 source that states the gene itself (`smn` for SMN1 and SMN2,
-    `expansionhunter` for the repeat loci), or null;
+    `expansionhunter` for the repeat loci), or null, also where that source assessed
+    nothing there in this run (a withheld locus, no call, a failed tool);
   - `reliable`: whether `callable` reaches `[coverage] min_callable` (0.95);
   - `note`: `not reliably assessed: 82% callable` (the share varies) when it does not and
     no source owns the gene; `assessed by <owner>` when a stage-3 source does, whatever
@@ -230,18 +250,24 @@ Each finding has these keys:
   - `by_answer`: a map of `answer` to count over those sites;
   - `by_level`: a map of reliability level to count over those whose genotype is known;
   - `possible_carriers`: how many of the gene's sites, its gene-level statement included,
-    answer `possible_carrier` (see Stage 3d screening); never counted in `carried`;
+    answer `possible_carrier` (see Stage 3d screening); never counted in `carried`. Null, not
+    0, when none was found but the deletion, depth or insertion screen did not run or the
+    gene's own statement is unassessed: say it is not known;
   - `deletions`: how many of the gene's sites are deletions of 50 bp or more from the
     screen (source `deletions`, any kind), each `needs_confirmation` or `possible_carrier`;
     never among the pathogenic sites, so `carried` never counts one;
   - `copy_number`: how many are depth losses or gains (source `cnv`, any kind), counted as
     `deletions` is;
   - `insertions`: how many are insertions of 50 bp or more (source `insertions`, any kind),
-    counted as `deletions` is;
-  - `not_covered`: what no run looked at in any gene (copy-number changes under about 1 kb
-    and where an extra copy lies, inversions and translocations, repeat expansions, paralog
-    regions, variants ClinVar does not classify as pathogenic); say it in every gene
-    answer;
+    counted as `deletions` is. Each of these three is null, not 0, where its screen did not
+    run: say it was not screened, never that none was found;
+  - `not_covered`: what this run did not look at in any gene (copy-number changes under about
+    1 kb and where an extra copy lies, inversions and translocations, paralog regions,
+    variants ClinVar does not classify as pathogenic), then a line each for deletions, depth
+    losses and gains, insertions, the paralog loci and repeat expansions. Where a screen did
+    not run (every run built from a VCF, or one whose screen failed), its line says `not
+    screened` or `none assessed`: never say that it was checked then. Say the list in every
+    gene answer;
   - `dominant_mechanism_not_assessed`: null, or the gene's main pathogenic mechanism that
     SNV calling cannot see (e.g. SMN1's exon 7 deletion, F8's intron 22 inversion), from
     GeneReviews. When set, the counts say nothing about that mechanism: lead with it. Null
@@ -310,7 +336,10 @@ Each finding has these keys:
     without the correct copies of GRCh38's false duplications) and outside HG002's cells
     (v5.0q's benchmark, which holds none of some copies, such as chr22:18.8–18.9 Mb; with
     HG002's cells not current, every call outside HG003's regions): its `p_wrong` is null and its `level` rests
-    on DeepVariant's own estimate; say so. Two warnings mark a reference inferred rather
+    on DeepVariant's own estimate; say so. `not calibrated: called by … outside this pipeline` (the
+    caller and its version in between) marks every known genotype of a run built from a VCF: no error rate was
+    measured for that caller's calls, and its `level` is the caller's own GQ estimate,
+    never above `medium`. Two warnings mark a reference inferred rather
     than called: `another allele called at this position` (`dosage` `0` because a
     different ALT was called there) and `indel site in a reference block; reference
     inferred`; for an insertion or deletion outside the calibrated regions they keep the
@@ -1361,13 +1390,17 @@ How to answer:
 - A gene the slice names as not covered (HBA1 and HBA2's -α3.7 and -α4.2, CYP21A2, TNXB,
   PMS2 exons 12-15, the F8 inversions, OTOA, GSTT1, GSTM1, UGT2B17, NCF1, SORD) is an
   unassessed `paralogs:<gene>` statement: answer "not covered: <reason>" with its
-  `validity.reason`, never normal. So is a locus the calibration withholds, or one the
-  callers disagree on; the first keeps its value (see Withheld values).
+  `validity.reason`, never normal. HBA1 and HBA2's reason also speaks of deletions removing
+  both genes, and a run stored before 0.3.2 says they "are in the deletion screen" whether it
+  ran or not: say they were screened only where `gene.deletions` is not null, else that they
+  were not. A locus the calibration withholds, or one the callers disagree on, is unassessed
+  too; the first keeps its value (see Withheld values).
 - When none is shown, read the run's `versions` (`query --json`): with `delly cnv` among
-  them the screen ran, so say "the screen found none; a miss is possible" (the `cnv:screen`
-  and `insertions:screen` statements' reasons give the counts), never "no copy-number
-  change" and never "no insertion"; without it, say copy number was not screened in this
-  run and give the unassessed `cnv:screen` statement's reason.
+  them the depth screen ran, and with `insurveyor` the insertion screen, so say of that one
+  "the screen found none; a miss is possible" (the `cnv:screen` and `insertions:screen`
+  statements' reasons give the counts), never "no copy-number change" and never "no
+  insertion"; without its name, say copy number, or insertions, were not screened in this
+  run and give the unassessed `cnv:screen` or `insertions:screen` statement's reason.
 - Not covered: depth events under about 1 kb (most single-exon events), target exons in
   segmental duplications without a Parascopy model, GSTT1 (off the primary assembly), where
   an extra whole-gene copy lies, and inversions and translocations (short-read inversion

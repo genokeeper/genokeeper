@@ -22,7 +22,13 @@ from fixtures.medlineplus_mini import condition, gene, write_medlineplus
 from fixtures.store_mini import RUN, TOOLS, Row, seed
 
 from genokeeper import dashboard, refresh_log
-from genokeeper.carrier import NOT_COVERED, load_mechanisms
+from genokeeper.carrier import (
+    NOT_COVERED,
+    SCREENS,
+    assessed_sources,
+    load_mechanisms,
+    not_covered,
+)
 from genokeeper.changes import NO_BASE, report
 from genokeeper.cli import main
 from genokeeper.config import DEMO_MARKER, Paths
@@ -90,6 +96,8 @@ ROWS = [
         claim=PGX_CLAIM,
     ),
 ]
+
+NONE_ASSESSED = "none among what this run assessed"
 
 
 @pytest.fixture
@@ -240,6 +248,38 @@ def test_page_states_its_intended_use(
             < shown.index(line)
             < shown.index("<h1>")
         )
+
+
+CALLS_NOTE = {
+    "en": (
+        "Built from a VCF called by DeepVariant <1.10.0> outside genokeeper. Genotypes"
+        " carry no measured error rate, and results that need reads are not assessed."
+    ),
+    "ru": (
+        "Построено по VCF, который вне genokeeper получен программой DeepVariant"
+        " <1.10.0>. У генотипов нет измеренной вероятности ошибки, а результаты,"
+        " которым нужны прочтения, не оценены."
+    ),
+}
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_a_store_built_from_a_vcf_says_so_above_the_heading(
+    con: duckdb.DuckDBPyConnection, lang: Language
+) -> None:
+    """Fixed text between the intended use and the heading, not folded, the caller's
+    label escaped; a store built from reads has no such line."""
+    reads = _outside_data(render(payload(con, None, NO_CACHE, lang=lang)))
+    assert 'class="frame-note"' not in reads
+    tools = json.dumps({**TOOLS, "calls_from": "DeepVariant <1.10.0>"})
+    con.execute("UPDATE run SET tools = ?", [tools])
+
+    shown = _outside_data(render(payload(con, None, NO_CACHE, lang=lang)))
+
+    line = f'<p class="frame-note">{html.escape(CALLS_NOTE[lang])}</p>'
+    assert shown.count(line) == 1
+    assert shown.index('class="intended-use"') < shown.index(line) < shown.index("<h1>")
+    assert shown.replace(line, "", 1) == reads
 
 
 def test_written_dashboard_states_its_intended_use(
@@ -1312,6 +1352,10 @@ def test_russian_not_covered_lists_match_the_carrier_ones() -> None:
     assert set(ru["carrier_mechanisms"]) == set(load_mechanisms())
     mechanisms = load_mechanisms()
     pairs = [*zip(NOT_COVERED, ru["carrier_not_covered"])]
+    assert list(ru["carrier_screens"]) == list(SCREENS)
+    for source, lines in SCREENS.items():
+        translated = ru["carrier_screens"][source]
+        pairs += [*zip(lines, translated, strict=True)]
     pairs += [
         (mechanisms[gene], text) for gene, text in ru["carrier_mechanisms"].items()
     ]
@@ -1324,7 +1368,8 @@ def test_english_not_covered_lists_are_the_carrier_ones(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:
     data = payload(con, None, NO_CACHE)
-    assert data["not_covered"] == {"all": list(NOT_COVERED), "genes": load_mechanisms()}
+    listed = not_covered(assessed_sources(con, data["run_id"]))
+    assert data["not_covered"] == {"all": listed, "genes": load_mechanisms()}
     carrier = _rendered({**data, "default": "low|conflicting|carrier"}, tmp_path)
     shown = carrier["not-covered"]["text"]
     assert "does not mean “not a carrier”" in shown
@@ -1364,7 +1409,7 @@ def test_catalog_has_every_message_in_every_language() -> None:
     js = _resource("dashboard.js")
     used = set(re.findall(r'"(\w+)"', js)) | set(re.findall(r"\bM\.(\w+)", js))
     page = {m[1] for m in re.finditer(r"\{\{(\w+)\}\}", _resource("page.html"))}
-    carrier = {"carrier_not_covered", "carrier_mechanisms"}
+    carrier = {"carrier_not_covered", "carrier_screens", "carrier_mechanisms"}
     assert set(catalog) - carrier <= used | page
     called = set(re.findall(r'\bt\("(\w+)"', js)) | set(re.findall(r"\bM\.(\w+)", js))
     assert called <= set(catalog)
@@ -1557,7 +1602,7 @@ def test_screened_lists_stage3_watch_items_and_non_findings_apart(
     seed(other, ROWS)
     empty = payload(other, None, NO_CACHE)
     assert empty["screened"] == {"watch": [], "normal": []}
-    assert _rendered(empty, tmp_path)["screened"]["text"].count("none in this run") == 2
+    assert _rendered(empty, tmp_path)["screened"]["text"].count(NONE_ASSESSED) == 2
 
 
 def test_a_watch_items_cached_explanation_shown(
@@ -1592,7 +1637,10 @@ def test_excluded_empty_run(con: duckdb.DuckDBPyConnection, tmp_path: Path) -> N
     data = payload(con, None, NO_CACHE, lang="ru")
     assert data["excluded"] == []
     shown = _rendered(data, tmp_path)["excluded"]["text"]
-    assert "Исключено скринингом" in shown and "нет исключений в этом запуске" in shown
+    assert (
+        "Исключено скринингом" in shown
+        and "нет исключений среди того, что этот запуск оценил" in shown
+    )
 
 
 # --- slice 3f: a headline for every claim type ----------------------------------------------
@@ -1986,7 +2034,8 @@ def test_english_page_names_each_view(
     chips = shown["chips"]["text"].split("\n")
     assert chips[:4] == ["All topics", "Risks", "Carrier status", "Drugs"]
     assert (
-        shown["excluded"]["text"] == "Excluded by screening\nno exclusions in this run"
+        shown["excluded"]["text"] == "Excluded by screening\nno exclusions among"
+        " what this run assessed"
     )
     assert shown["count"]["text"].endswith(" results · actionable first")
     hidden = _rendered(data, tmp_path)["hidden"]["text"]

@@ -26,7 +26,7 @@ of `resources/dashboard/messages.json` (`messages`), embedded in the data in tha
 and, for the page's own headings, filled into `page.html`. An English message stored as null
 is the analyser's own English text (`_english`), kept once.
 
-The carrier topic lists what no run looks at (`carrier.NOT_COVERED`) and each gene whose main
+The carrier topic lists what the run did not look at (`carrier.not_covered`) and each gene whose main
 mechanism is not assessed (the packaged mechanisms file), in the page's language, less a gene
 the run's own stage-3 statement assessed.
 
@@ -57,8 +57,11 @@ from genokeeper import changes, check, history, refresh_log
 from genokeeper.carrier import (
     CFTR_REPEAT_ID,
     NOT_COVERED,
+    SCREENS,
     STAGE3_SOURCES,
+    assessed_sources,
     load_mechanisms,
+    not_covered,
 )
 from genokeeper.config import Paths, demo_lab, load_paths
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE, MedlinePlus
@@ -134,6 +137,7 @@ def _english() -> dict[str, Any]:
     return {
         "haploid_note": HAPLOID_DOSAGE_NOTE,
         "carrier_not_covered": list(NOT_COVERED),
+        "carrier_screens": SCREENS,
         "carrier_mechanisms": load_mechanisms(),
     }
 
@@ -314,9 +318,11 @@ def _not_covered(
     con: duckdb.DuckDBPyConnection,
     run_id: str,
     listed: list[str],
+    screens: dict[str, list[str]],
     mechanisms: dict[str, str],
 ) -> dict[str, Any]:
-    """The carrier topic's not-covered lists, `listed` and the genes of `mechanisms`: a
+    """The carrier topic's not-covered lists, `listed` and `screens` (`carrier.not_covered`)
+    and the genes of `mechanisms`: a
     gene whose stage-3 statement this run assessed is covered, as `carrier.genotype` reads
     it."""
     marks = ", ".join("?" * len(STAGE3_SOURCES))
@@ -329,7 +335,8 @@ def _not_covered(
         ).fetchall()
     }
     genes = {g: text for g, text in mechanisms.items() if g not in assessed}
-    return {"all": listed, "genes": genes}
+    uncovered = not_covered(assessed_sources(con, run_id), listed, screens)
+    return {"all": uncovered, "genes": genes}
 
 
 def _excluded(con: duckdb.DuckDBPyConnection, run_id: str) -> list[dict[str, str]]:
@@ -462,6 +469,7 @@ def payload(
         }
     text = messages(lang)
     listed, mechanisms = text.pop("carrier_not_covered"), text.pop("carrier_mechanisms")
+    screens = text.pop("carrier_screens")
     # A watch item carries the explanation `explain` wrote for it (BR-025), or null.
     screened = _screened(con, loosest.run_id)
     watch = {w["id"]: w for w in watch_items(con, loosest.run_id)}
@@ -478,7 +486,7 @@ def payload(
         "default": _key(_DEFAULT),
         "changes": _changes(reports, lab, loosest.run_id, dates),
         "demo": demo_lab(lab),
-        "not_covered": _not_covered(con, loosest.run_id, listed, mechanisms),
+        "not_covered": _not_covered(con, loosest.run_id, listed, screens, mechanisms),
         "excluded": _excluded(con, loosest.run_id),
         "screened": screened,
     }
@@ -498,6 +506,16 @@ def _banner(banner: Sequence[str] | None) -> str:
     return f'<details class="frame-note"><summary>{summary}</summary>{shown}</details>'
 
 
+def _calls_note(payload: dict[str, Any]) -> str:
+    """For a run built from a VCF (its tools name `calls_from`), the line that says so,
+    shown under the intended use; none for a run from reads."""
+    caller = payload["versions"].get("calls_from")
+    if caller is None:
+        return ""
+    text = payload["messages"]["calls_note"].replace("{caller}", caller)
+    return f'<p class="frame-note">{html.escape(text)}</p>'
+
+
 def render(payload: dict[str, Any], banner: Sequence[str] | None = None) -> str:
     """The page for `payload`: `page.html` with its language, CSP, style, script, data,
     headings and `banner` (`_banner`'s) filled in."""
@@ -514,6 +532,7 @@ def render(payload: dict[str, Any], banner: Sequence[str] | None = None) -> str:
         "data": json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c"),
         "lang": html.escape(payload["lang"]),
         "banner": _banner(banner),
+        "calls_note": _calls_note(payload),
         **{key: html.escape(payload["messages"][key]) for key in _PAGE},
     }
     # One pass over the template: a filled-in part is never searched for placeholders.

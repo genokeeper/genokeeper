@@ -23,7 +23,7 @@ numbers, a locus's alleles). Its summary
 counts the gene's possible carriers, its deletion, depth and insertion sites and its known
 pathogenic sites (the
 ClinVar pathogenic class: Pathogenic, Likely pathogenic) by answer and, where the genotype
-is known, by reliability, and lists what the run never looked at (`NOT_COVERED`). A gene
+is known, by reliability, and lists what the run never looked at (`not_covered`). A gene
 whose pathogenic alleles are mostly events SNV calling cannot see names that mechanism
 (`dominant_mechanism_not_assessed`, from `resources/mechanism_not_assessed.tsv`), so "none
 of the N variants carried" is never read as reassurance, unless the run's own stage-3
@@ -44,6 +44,7 @@ site is `query`'s finding shape plus `answer`, `classification`, `condition` and
 import argparse
 import json
 import sys
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from importlib.resources import files
@@ -95,27 +96,51 @@ class Answer(StrEnum):
     INFORMATION = "information"
 
 
-# What no run of this track looks at, in any gene: a gene's answer always lists it.
+# What no run looks at, in any gene: a gene's answer always lists it (`not_covered`).
 NOT_COVERED = (
     (
-        "copy-number variants under about 1 kb (most single-exon events), target exons in"
-        " segmental duplications without a Parascopy model, and where an extra whole-gene"
-        " copy lies (deletions of 50 bp or more, and depth losses and gains of 1 kb or"
-        " more, in the screen genes are screened and can miss one; SLC37A4 is not"
-        " covered)"
+        "copy-number variants under about 1 kb (most single-exon events), and where an"
+        " extra whole-gene copy lies"
     ),
     (
         "structural variants: inversions and translocations (short-read inversion recall"
         " 0.12-0.17 at 30x)"
     ),
-    (
-        "repeat expansions outside the 24 loci, RFC1 and CFTR's poly-T/TG of stages 3a"
-        " and 3e (FMR1 and AFF2 follow the X dosage; the loci short reads cannot assess"
-        " are stated as not covered, with the reason)"
-    ),
     "variants in paralogs and pseudogene regions short reads cannot place",
     "variants ClinVar does not classify as pathogenic or likely pathogenic",
 )
+_SCREENED = (
+    "{} outside the screen genes, and in SLC37A4; in the other screen genes they are"
+    " screened, and the screen can miss one"
+)
+_OWN_STATEMENT = "; a locus this run left unassessed says so in its own statement"
+# Each screen's own line of that list, by its source: when it assessed something in the run,
+# and when it assessed nothing (no reads, no table, a failed tool).
+SCREENS = {
+    DELETIONS_TOOL: (
+        _SCREENED.format("deletions of 50 bp or more"),
+        "deletions of 50 bp or more, in any gene: not screened",
+    ),
+    CNV_TOOL: (
+        _SCREENED.format("depth losses and gains of 1 kb or more"),
+        "depth losses and gains of 1 kb or more, in any gene: not screened",
+    ),
+    INSERTIONS_TOOL: (
+        _SCREENED.format("insertions of 50 bp or more"),
+        "insertions of 50 bp or more, in any gene: not screened",
+    ),
+    PARALOGS_TOOL: (
+        "target exons in segmental duplications without a Parascopy model"
+        + _OWN_STATEMENT,
+        "copy number of the paralog loci and of target exons in duplications: none assessed",
+    ),
+    REPEATS_TOOL: (
+        "repeat expansions outside the 24 loci, RFC1 and CFTR's poly-T/TG of stages 3a"
+        " and 3e (FMR1 and AFF2 follow the X dosage; the loci short reads cannot assess"
+        " are stated as not covered, with the reason)" + _OWN_STATEMENT,
+        "repeat expansions, at any locus: none assessed",
+    ),
+}
 
 # CFTR's poly-T/TG statement (slice 3e) is a variable-penetrance allele, never cystic-fibrosis
 # carrier status: whatever its kind, it answers neither carrier nor not a carrier, so a
@@ -251,6 +276,26 @@ def _class(site: dict[str, Any]) -> str | None:
     return parse_clnsig(classification).cls if classification else None
 
 
+def assessed_sources(con: duckdb.DuckDBPyConnection, run_id: str) -> set[str]:
+    """The sources that assessed something in `run_id`: a screen that ran leaves its own
+    statement, one that did not only unassessed ones, or none."""
+    rows = con.execute(
+        "SELECT DISTINCT source FROM statement WHERE run_id = ? AND kind <> ?",
+        [run_id, str(Kind.UNASSESSED)],
+    ).fetchall()
+    return {source for (source,) in rows}
+
+
+def not_covered(
+    assessed: set[str],
+    lines: Sequence[str] = NOT_COVERED,
+    screens: Mapping[str, Sequence[str]] = SCREENS,
+) -> list[str]:
+    """What a run whose `assessed_sources` are `assessed` did not look at: `lines`, then
+    each screen's line, both in one language (default: English)."""
+    return [*lines, *(ran if s in assessed else no for s, (ran, no) in screens.items())]
+
+
 def not_a_finding_because(site: dict[str, Any]) -> str | None:
     """Why a site's statement is not a finding (None for a finding), from its kind, its
     dosage and its ClinVar class; a predicted one (slice 1e) is stored as a non-finding
@@ -365,6 +410,7 @@ def _gene_summary(
     sites: list[dict[str, Any]],
     gene: str,
     *,
+    assessed: set[str],
     mechanism_assessed: bool = False,
     coverage: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -376,25 +422,33 @@ def _gene_summary(
         if site["answer"] != Answer.UNKNOWN:
             by_level[site["reliability"]["level"]] += 1
 
-    def count(source: str) -> int:
+    def count(source: str) -> int | None:
+        """None from a screen that did not run: a zero would read as a result."""
+        if source not in assessed:
+            return None
         return sum(1 for s in sites if _source(s) == source)
 
+    possible = sum(1 for s in sites if s["answer"] == Answer.POSSIBLE_CARRIER)
+    # What was found is said; no zero while a screen, or the gene's own statement, is silent.
+    unseen = not SV_NOUNS.keys() <= assessed or any(
+        s["kind"] == Kind.UNASSESSED and s["marker"]["grch38"] is None for s in sites
+    )
     return {
         "pathogenic_sites": len(pathogenic),
         "carried": by_answer[Answer.CARRIER],
         "by_answer": by_answer,
         "by_level": by_level,
-        "possible_carriers": sum(
-            1 for s in sites if s["answer"] == Answer.POSSIBLE_CARRIER
-        ),
+        "possible_carriers": possible or (None if unseen else 0),
         "deletions": count(DELETIONS_TOOL),
         "copy_number": count(CNV_TOOL),
         "insertions": count(INSERTIONS_TOOL),
-        "not_covered": list(NOT_COVERED),
+        "not_covered": not_covered(assessed),
         "dominant_mechanism_not_assessed": None
         if mechanism_assessed
         else load_mechanisms().get(gene.upper()),
-        "deletion_screen_limit": DELETION_SCREEN_LIMITS.get(gene.upper()),
+        "deletion_screen_limit": DELETION_SCREEN_LIMITS.get(gene.upper())
+        if assessed & {DELETIONS_TOOL, CNV_TOOL}
+        else None,
         "coverage": coverage,
     }
 
@@ -453,6 +507,7 @@ def genotype(
         summary = _gene_summary(
             level + sites,
             gene,
+            assessed=assessed_sources(con, run),
             mechanism_assessed=assessed,
             coverage=gene_coverage(con, run, gene),
         )

@@ -135,6 +135,35 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   with reads missing are refused with the reason. Run on invented reads so far, not on a
   whole genome
   ([#73](https://github.com/genokeeper/genokeeper/issues/73)).
+- What a gene's answer says was looked at follows the run's own record, also in a run from reads.
+  `genokeeper genotype --gene` and the dashboard's carrier topic say when deletions, depth
+  changes, insertions, repeats or paralog loci were not screened; they said the screens had run
+  whatever happened. A gene whose repeat locus or SMN1 result was withheld or missing no longer
+  reads "assessed by" that tool: its own coverage is given, with "not reliably assessed" where it is low.
+- JSON contract change, for anything that reads it: in `genokeeper genotype --gene … --json`,
+  `gene.deletions`, `gene.copy_number` and `gene.insertions` are null where that screen did not
+  run (they were 0; 0 now means it ran and shows none), and so is `gene.deletion_screen_limit`
+  where neither the deletion nor the depth screen ran. `gene.possible_carriers` keeps any number
+  found, and is null in place of 0 where one of those three screens did not run or the gene's own
+  statement is unassessed. There and in `genokeeper query --gene …
+  --json`, `coverage.owner` is null and `coverage.note` speaks of the gene's own coverage where the
+  tool that would state the gene assessed nothing in that run. No key is added or removed
+  ([the fields](docs/reference.md#asking-about-the-genome)).
+- `genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant,
+  for someone with calls and no reads. Its genotypes carry no measured error rate (the level
+  comes from the caller's GQ, never above medium), and whatever is read from the alignment is
+  not assessed, with the reason: chrM, the haplogroups, CYP2D6 and HLA, repeats, SMN1,
+  deletions, copy number, insertions, paralog loci, coverage and phase. A plain VCF, another
+  caller's file, another build, several samples, an exome or a panel are refused in one line.
+  Records on the bases the lab's reference masks are left out, and a file called on a
+  reference without that mask states no genotype in the twelve regions whose reads it shared
+  with a false copy. A working folder holds runs of one kind. One
+  public sample's whole genome (HG002) was run from two gVCFs, this pipeline's own and one
+  made elsewhere on a reference without that mask, and each was compared with the run from this
+  pipeline's reads: the rules above held, and no statement changed its kind unless its genotype
+  differed or it needs the reads. Both runs were done on a Mac; none has been done on Linux or
+  Windows
+  ([#74](https://github.com/genokeeper/genokeeper/issues/74)).
 - `genokeeper run` given a BAM, a CRAM or a VCF as FASTQ, as either file of the pair, says in
   one line which format it is instead of ending in a traceback, and a gzip file cut short or
   corrupted is refused as damaged.

@@ -662,6 +662,131 @@ read with no qualities past the first records is written with a constant one (BR
 tests run invented reads, where the pair, the alignment and the stored rows equal the FASTQ
 run's; a whole genome has not been run from a BAM or CRAM yet.
 
+### Calls from a gVCF
+
+`genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant, for
+someone who has the calls and not the reads. With no reads in `data/raw/`, the one `*.vcf.gz`
+or `*.vcf` there is taken without the flag. With the reads of an original DNBSEQ-T7 run (the
+one platform accepted), use them instead, `--reads` for a BAM or CRAM and `--fastq1` with
+`--fastq2` for a FASTQ pair: a run from reads gives everything below, with measured error
+rates, and what a file of calls cannot. If you already have a run from a gVCF, start it in
+another working folder: one folder holds runs of one kind, and today a BAM or CRAM is
+converted, for hours, before the folder is refused (BR-184).
+
+A gVCF and not a plain VCF, because only a gVCF says at each site whether the person is
+reference, variant or unread. A plain VCF lists variant sites, so a site it does not list could
+be either reference or never looked at, and no negative could be stated from it.
+
+- **Refused in seconds, in one line, before any table is looked for:** a file that is not a VCF
+  (a BCF is named), a directory, a file that cannot be read; no sample, or several; imputed
+  genotypes (`DS` or `GP`); another build (GRCh37 and T2T-CHM13 are named by chr1's length;
+  otherwise the first REF base that is not the lab's reference's); another caller by its
+  header; records that are not DeepVariant's gVCF (a symbolic ALT other than `<*>`, a block
+  without `MIN_DP`, a variant record whose FILTER is `.`); and a file with no reference block,
+  which is a plain VCF. The header and the first 100,000 records are read.
+- **Refused after the import:** a file that is not one whole germline genome. Its calls must
+  cover at least 80% of the autosomes at 10 reads or more (a public whole genome covers 94%,
+  an exome 1%), and their Ti/Tv and het/hom must sit inside `[qc]`'s bounds. And a file with
+  a variant record whose REF base is not the lab's reference's (lifted over, or edited),
+  found by `bcftools norm` on every variant record.
+- **The import** writes the file bgzipped and indexed under `reports/work/calls/`, with
+  `1`-style contig names as `chr1`, records on contigs the lab's reference lacks left out, and
+  the sample under the run's own name; and beside it the variant records alone. Genotypes,
+  qualities and depths are copied as written, with one rule: a record under another filter
+  than `PASS`, `RefCall` and `NoCall`, a reference block among them, is written as a no-call,
+  so its site, every base it spans and an allele that deletes it are `genotype unknown:
+  no call`. The run prints how many records it read so, and nothing of their filters' names.
+- **The bases the reference masks.** The lab's GRCh38 has N where the assembly falsely
+  duplicates a region (ten intervals, 972,401 bases, on chr9, chr13, chr16, chr21 and chrX).
+  A file called by someone else was most likely called on GRCh38 without that mask and holds
+  records there: one public whole genome has 77,339. The import leaves out every record that
+  starts on a masked base or whose REF reaches one, and the run prints how many. A run from
+  reads reads nothing there either. A reference block that starts before a masked interval
+  is kept whole; one that starts inside it is left out whole, so the few bases it covered
+  past the interval read as `genotype unknown: no coverage`.
+- **A file called without the mask states no genotype in twelve regions.** Each masked
+  region is a false copy of a true one (1,237,625 bases in all; CBS, KCNE1 and SIK1 are in
+  chr21's, PRODH in chr22's). A caller on the reference without the mask saw the reads of each true
+  copy shared with its false one, so it can write a variant there as confident reference.
+  When a record left out above has a real base, the file was called without the mask, and
+  every genotype in those twelve regions, reference included, is `genotype unknown: this
+  file was called on a reference without the mask of GRCh38's false duplications, where
+  this region's reads are shared with a false copy; a run from the reads reads it`. That
+  holds for every statement and for what PharmCAT, the scores, runs of homozygosity, blood
+  groups and genetic similarity are given. The run prints one line naming the regions'
+  count and those four genes. A file called on the masked reference is graded there as anywhere.
+- **Sex** is `--sex`, or read from chrX: the share of SNVs on the mappable non-PAR chrX whose
+  allele depths are balanced (at most 0.42 is male, at least 0.54 female; six male and five
+  female public files give 0.05 to 0.32 and 0.59 to 0.65). A share between the two, or a file
+  without allele depths, refuses and names `--sex`.
+- **Every genotype is graded without a measured error rate.** The calibration tables were
+  measured on this pipeline's own calls from DNBSEQ-T7 reads; they say nothing of another
+  caller's version, model, reads or reference. So `p_wrong` is null, the level comes from the
+  caller's own GQ and is never above medium, and each known genotype carries the warning `not
+  calibrated: called by <caller> <version> outside this pipeline`. The caller and version are
+  what the header declares; nothing checks them. A genotype is stored unphased.
+  A `medium` here is therefore the caller's opinion and not a measurement, and it can be too
+  kind: on one public whole genome run both ways, 2,088 of 947,908 genotypes (0.22%) read
+  `medium` from the file and `low` from the reads, where the calibration measured an error of
+  1.0% to 7.2% for their kind; about 3,840 statements, nearly all GWAS associations, rest on
+  them (BR-179). Confirm in a clinical laboratory whatever matters.
+- **Not assessed, with the reason `needs the reads: this run was built from a VCF`:** chrM
+  (ClinVar's chrM claims, MITOMAP, the mitochondrial haplogroup), CYP2D6, CYP2B6, HLA-A, HLA-B
+  and MT-RNR1 for PharmCAT, read-backed phase, repeats, SMN1 and SMN2, the Y haplogroup, the
+  deletion screen, copy number, insertions, paralog loci, Lp(a), per-gene coverage, the
+  sex-chromosome dosage check, HLA typing and HHV-6. None of these is a negative: `genotype
+  --gene` and the dashboard's carrier topic say that deletions, depth changes, insertions,
+  repeats and paralog loci were not screened, and the gene's counts of the first three are
+  null, as for a run from reads whose screen did not run.
+- **Assessed as in a run from reads:** ClinVar's claims, PharmCAT on its positions, ClinPGx,
+  polygenic scores, GWAS associations, VEP-predicted findings, traits and, with a current
+  slice 3f table, blood groups, runs of homozygosity and genetic similarity.
+- **One kind of run per working folder.** A store that holds runs from reads refuses a VCF,
+  and the reverse, naming another working folder (which may share the lab), so `changes`
+  never compares calls from reads with a file's. `genokeeper refresh` on a store built from
+  a VCF runs on the VCF in `data/raw/`.
+- **Where it says so:** `genokeeper run` prints one line after the run's id; the dashboard
+  shows one under its intended use; `query` prints it under the run's id, and `query --json` names the
+  caller under `versions.calls_from`, which the `genome-ask` skill reads. `show`, `genotype`
+  and `changes` do not say it (BR-185).
+
+What this does not check. Whether the file was merged, normalised, filtered by position or
+lifted over from another build after its caller wrote it: a lifted file has GRCh38's REF bases
+and may have lost records on the way. Whether a file with no record on the masked bases was
+called on the masked reference: one called without the mask and then cut to a set of regions
+looks the same, is recorded as `masked`, and has its genotypes in the twelve regions stated.
+The Neanderthal share and the run's own measures of the file (Ti/Tv, het/hom, the depth
+medians) read the variant records as written, the twelve regions included. On one public
+whole genome called without the mask the regions hold 4,048 of 6,538,964 variant records
+(0.06%), with a het/hom of 1.43 against the file's 1.45, and seven `PASS` records on the
+2,031 of their bases the Neanderthal step counts as callable. None of the regions is on
+chrX, which the sex is read from. Whether the caller's GQ means for that caller's version
+and reads what it means here. Past the first 100,000 records, a
+variant record's REF is checked against the reference, and nothing else is but by bcftools
+reading the file through and by the whole-genome bounds; a reference block's REF is not
+checked there. The file is read where it lies,
+read-only; the import's copy stays under the working folder's `reports/`, and no part of it is
+sent anywhere. The lab needs the same bootstrap as for a run from reads, though the aligner
+and DeepVariant are not started. The tests run invented files, where each rule above is
+asserted. One public sample's whole genome (HG002) has been run from two gVCFs, both on a Mac:
+no whole genome has been run from a VCF on Linux or Windows yet.
+
+- **The gVCF this pipeline's own DeepVariant wrote**, compared with the run from its reads: every
+  difference was one this section names or follows from it. A `low` genotype is given to the
+  scores and to the blood-group caller as missing, so a score can move (by at most 5.8 percentile
+  points there) and a blood group can be unassessed (four there).
+- **A gVCF made elsewhere**: DeepVariant 1.10.0 on reads of the same sample from another sequencer
+  (DNBSEQ-T7+, not the DNBSEQ-T7 this pipeline accepts), called without the mask. The import left
+  out 77,337 records on masked bases. All 956 genotypes the run looks up in the twelve regions are
+  unknown with the reason, and none outside them is by that rule. Of the 960 statements the run
+  from reads makes there, 616 are unassessed and 344 are watch items: ClinVar variants in CBS,
+  because a listed variant whose genotype is unknown can be one. Against the run from this
+  pipeline's reads, 209 known genotypes differ and 944,824 are equal, as two sequencing runs of one
+  person can; no statement changed between finding, watch item, non-finding and unassessed unless
+  its genotype did or it needs the reads. Scores moved by at most 6.1 percentile points.
+
+Another caller version, and a file of another person, have not been run to the end.
+
 ## The fine-scale reference
 
 `genokeeper build-fine-panel` builds the reference that the fine-scale similarity statements
@@ -1005,6 +1130,21 @@ uv run genokeeper show clinvar:<variation_id>  # one statement, whatever its kin
 uv run genokeeper genotype --gene CFTR       # per-site answers and the gene's counts
 uv run genokeeper genotype --marker rs80357906 --json
 ```
+
+Two groups of JSON fields follow what the run's own screens did:
+
+- `gene.deletions`, `gene.copy_number` and `gene.insertions` (`genotype --gene … --json`) count
+  what each screen shows in the gene. Null means the screen did not run (a run built from a VCF,
+  no calibration table, a failed tool); 0 means it ran and shows none, which is not "no
+  deletion". `gene.deletion_screen_limit` is null where neither the deletion nor the depth screen ran.
+  `gene.possible_carriers` is any number found, also when only some screens ran; with none found it
+  is 0 only where all three ran and no statement of the gene's own (a repeat locus, SMN1, a paralog
+  locus) is unassessed, else null.
+- `coverage.owner` and `coverage.note` (`query --gene … --json`, and `gene.coverage` in
+  `genotype`): `owner` names the stage-3 tool that states the gene (`smn`, `expansionhunter`), and
+  the note then reads `assessed by <owner>`, only where that tool assessed something there in this
+  run. Where it did not (a withheld locus, no call, a failed tool), `owner` is null and the note
+  is the gene's own: `not reliably assessed: 93% callable`, or null where coverage is good.
 
 The store is `reports/genomelab.duckdb` by default (`--db` moves it; `--run` picks a run
 other than the latest).

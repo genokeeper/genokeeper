@@ -487,13 +487,15 @@ def test_the_run_command_takes_one_input(
     )
 
 
-def test_the_vcf_flag_is_not_advertised_yet(
+def test_the_help_says_what_the_vcf_flag_takes(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     with pytest.raises(SystemExit):
         main(["run", "--help"])
 
-    assert "--vcf" not in capsys.readouterr().out
+    said = " ".join(capsys.readouterr().out.split())
+    assert "--vcf VCF" in said
+    assert "one person's GRCh38 gVCF from DeepVariant, in place of the reads" in said
 
 
 # --- text from the file never leaves the gate as its author wrote it ---------------------

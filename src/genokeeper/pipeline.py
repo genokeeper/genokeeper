@@ -267,7 +267,7 @@ from genokeeper.containers import (
     delete_shared,
     image_missing,
 )
-from genokeeper.coverage import REFERENCE_LIMITED, CoverageRow
+from genokeeper.coverage import CoverageRow
 from genokeeper.deletions.callers import (
     caller_filter,
     caller_min_length,
@@ -1352,10 +1352,12 @@ def calls_step(
 ) -> _Step:
     """`accepted`'s gVCF as the run reads it (`calls.import_calls`), where a run from reads
     has its call step's: `<work>/calls/<key>/sample.g.vcf.gz`, its variant records beside
-    it and `IMPORTED` with the share of the autosomes its calls cover and the count of
-    records written as no-calls. The key holds the
-    file's sha256 `sha`, the FASTA's, bcftools' version and `[min_dp]`, which that share
-    counts by. Raises `ToolFailed` when bcftools cannot read the file through."""
+    it and `IMPORTED` with the share of the autosomes its calls cover, the count of
+    records written as no-calls, the count left out on the reference's masked bases and
+    whether one of those had a real base (`unmasked`). The key holds the file's sha256
+    `sha`, the FASTA's, bcftools' version and `[min_dp]`, which that share counts by.
+    Raises `ToolFailed` when bcftools cannot read the file through, and
+    `calls.CallsRefused` for a REF base the reference does not have."""
 
     def build(out: Path) -> None:
         imported = calls.import_calls(
@@ -6142,10 +6144,15 @@ def fastq_pair(raw: Path) -> tuple[Path, Path]:
     return found[0], found[1]
 
 
+_VCF_NAMES = (".vcf.gz", ".vcf")
+
+
 def delivered(raw: Path) -> tuple[Path, Path] | Path:
     """What a run with no input flag reads from `raw`: the FASTQ pair (`fastq_pair`) when
-    any FASTQ is there, else the one `*.bam` or `*.cram`; refuse (`RunRefused`) several of
-    those, or nothing at all."""
+    any FASTQ is there, else the one `*.bam` or `*.cram`, else the one VCF (a name ending
+    in `_VCF_NAMES`; any VCF, so that the gate says why a plain one is not read). Reads
+    come first: they give everything a VCF gives and more. Refuse (`RunRefused`) several
+    alignment files, several VCFs, or nothing at all."""
     if [*raw.glob("*.fq.gz"), *raw.glob("*.fastq.gz")]:
         return fastq_pair(raw)
     found = sorted({*raw.glob("*.bam"), *raw.glob("*.cram")})
@@ -6153,12 +6160,20 @@ def delivered(raw: Path) -> tuple[Path, Path] | Path:
         raise RunRefused(
             f"{len(found)} BAM or CRAM files in {raw}; name the one to read with --reads"
         )
-    if not found:
+    if found:
+        return found[0]
+    vcfs = sorted({f for ending in _VCF_NAMES for f in raw.glob(f"*{ending}")})
+    if len(vcfs) > 1:
         raise RunRefused(
-            f"missing input: expected two FASTQ files (*.fq.gz, *.fastq.gz) or one BAM or"
-            f" CRAM in {raw}, found none; name them with --fastq1 and --fastq2, or --reads"
+            f"{len(vcfs)} VCF files in {raw}; name the gVCF to read with --vcf"
         )
-    return found[0]
+    if not vcfs:
+        raise RunRefused(
+            "missing input: expected two FASTQ files (*.fq.gz, *.fastq.gz), one BAM or"
+            f" CRAM, or one gVCF (*.g.vcf.gz) in {raw}, found none; name them with"
+            " --fastq1 and --fastq2, --reads or --vcf"
+        )
+    return vcfs[0]
 
 
 def _cram_needs_reference(source: Path) -> RunRefused:
@@ -6280,15 +6295,28 @@ def reads_step(
     return step.path, step.path.with_name(names[1])
 
 
-def default_pair(paths: Paths) -> tuple[Path, Path]:
-    """The FASTQ pair a run with no input flag reads: `delivered`'s, a BAM or CRAM there
-    read back through `checked_reads` and `reads_step` (a CRAM only from its cached pair,
-    there being no `--reference`). `genokeeper refresh` runs on it."""
+@dataclass(frozen=True)
+class RunInput:
+    """What `run_genome` is built from: a FASTQ pair, or an accepted gVCF."""
+
+    fastq1: Path | None = None
+    fastq2: Path | None = None
+    foreign: calls.Accepted | None = None
+
+
+def default_input(paths: Paths) -> RunInput:
+    """What a run with no input flag is built from: `delivered`'s FASTQ pair; a BAM or
+    CRAM there read back through `checked_reads` and `reads_step` (a CRAM only from its
+    cached pair, there being no `--reference`); or the VCF there through `checked_calls`.
+    `genokeeper refresh` runs on it, so a store built from a VCF is refreshed from that
+    file alone."""
     found = delivered(paths.raw)
     if isinstance(found, tuple):
-        return found
+        return RunInput(*found)
+    if found.name.endswith(_VCF_NAMES):
+        return RunInput(foreign=checked_calls(paths, found))
     checked_reads(paths, found, None)
-    return reads_step(paths, found, None)
+    return RunInput(*reads_step(paths, found, None))
 
 
 def _genome_command(args: argparse.Namespace) -> int:
@@ -6333,6 +6361,18 @@ def _genome(args: argparse.Namespace) -> int:
                 if args.fastq1 is not None and args.fastq2 is not None
                 else delivered(paths.raw)
             )
+            if (
+                args.reads is None
+                and isinstance(found, Path)
+                and found.name.endswith(_VCF_NAMES)
+            ):
+                if args.reference is not None:
+                    raise RunRefused(
+                        "--reference goes with --reads: it is the FASTA a CRAM was"
+                        " compressed against"
+                    )
+                # Before the FAF table and ClinVar are looked for.
+                accepted, found = checked_calls(paths, found), None
             if args.reference is not None and isinstance(found, tuple):
                 raise RunRefused(
                     "--reference goes with --reads: it is the FASTA a CRAM was compressed"
@@ -6389,9 +6429,8 @@ def _genome(args: argparse.Namespace) -> int:
     print(f"run {run_id}")
     if (calls_from := tools.get("calls_from")) is not None:
         print(
-            f"built from a VCF called by {calls_from}: genotypes carry no measured error"
-            " rate, and results that need reads are not assessed. Whether the file was"
-            " merged, normalised or lifted over after its caller wrote it cannot be checked"
+            f"{calls.built_from(calls_from)}. Whether the file was merged, normalised"
+            " or lifted over after its caller wrote it cannot be checked"
         )
         if made_no_call := inputs["vcf"]["made_no_call"]:
             # The count alone: a filter's name is text the file's author wrote.
@@ -6408,7 +6447,7 @@ def _genome(args: argparse.Namespace) -> int:
             print(
                 "the file was called on a reference without that mask: genotypes in"
                 f" the {len(load_correct_copies())} regions whose reads it shares with"
-                f" a false copy ({', '.join(REFERENCE_LIMITED)} among their genes) are"
+                f" a false copy ({', '.join(calls.SHARED_GENES)} among their genes) are"
                 " not assessed from this file; a run from the reads assesses them"
             )
     print(table)
@@ -6453,9 +6492,13 @@ def register(subparsers: Subparsers) -> None:
         help="the FASTA a --reads CRAM was compressed against (its provider's"
         " reference); the only source of the reference, and not needed for a BAM",
     )
-    # One person's GRCh38 gVCF from DeepVariant, in place of the reads. Not shown in the
-    # help until a whole genome has been run from one and compared with a run from reads.
-    g.add_argument("--vcf", type=Path, help=argparse.SUPPRESS)
+    g.add_argument(
+        "--vcf",
+        type=Path,
+        help="one person's GRCh38 gVCF from DeepVariant, in place of the reads: its"
+        " genotypes carry no measured error rate, and what needs reads is not assessed;"
+        " default: the one data/raw/*.vcf.gz or *.vcf when there are no reads",
+    )
     g.add_argument(
         "--clinvar38",
         type=Path,

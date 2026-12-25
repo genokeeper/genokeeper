@@ -91,8 +91,8 @@ _NCF1_SORD = (
 )
 _NO_CALLER = "no open short-read caller"
 _HBA = (
-    "-α3.7 and -α4.2 not covered: no open caller; deletions removing both genes are in"
-    " the deletion screen"
+    "-α3.7 and -α4.2 not covered: no open caller; whether deletions removing both genes"
+    " were screened is in deletions:screen"
 )
 _PMS2 = (
     "exons 12-15 not covered: Parascopy cannot tell PMS2 from PMS2CL, and HG002 has no"
