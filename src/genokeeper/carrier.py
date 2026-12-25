@@ -75,7 +75,6 @@ from genokeeper.sources.panelapp import PANELAPP_TOOL
 from genokeeper.sources.paralogs import LPA_TOOL, PARALOGS_TOOL
 from genokeeper.sources.predicted import PREDICTED_TOOL
 from genokeeper.sources.repeats import (
-    BOTH_RECESSIVE,
     CFTR_CALL,
     REPEATS_TOOL,
     SECOND_UNSETTLED,
@@ -356,17 +355,15 @@ def _gene_level_answer(finding: dict[str, Any], kind: Kind) -> Answer:
     """A gene-level statement's answer from its kind and topic; a possible carrier
     (`possible_carrier`) is only that, a finding under `INFORMATION_TOPICS` is information,
     and a non-finding at low reliability, or SMN1's copies (a 2+0 carrier is never
-    excluded), is only probably not. Any other slice-3e "possible" finding and an
-    exclusion-flagged normal (its claim names the test that would confirm it) are screening
-    results: unknown, as CFTR's poly-T/TG is."""
+    excluded), is only probably not. A finding under risks needs confirmation. Any other
+    "possible" finding and an exclusion-flagged normal (its claim names the test that
+    would confirm it) are screening results: unknown, as CFTR's poly-T/TG is."""
     reason = finding["validity"]["reason"] or ""
-    # A carrier gene's finding filed under risks is the condition's own genotype (no SMN1
-    # copy, both alleles of a recessive repeat expanded), and a repeat whose second allele
-    # is not settled may be: never a word about carrying.
-    own = finding["topic"] == Topic.RISKS and (
-        _source(finding) == SMN_TOOL or BOTH_RECESSIVE in reason
-    )
-    if kind is Kind.FINDING and (own or SECOND_UNSETTLED in reason):
+    # A finding under risks is about the person's own condition (an expanded dominant
+    # repeat, no SMN1 copy, both alleles of a recessive repeat), and a repeat whose second
+    # allele is not settled may be: never a word about carrying.
+    own = finding["topic"] == Topic.RISKS or SECOND_UNSETTLED in reason
+    if kind is Kind.FINDING and own:
         return Answer.NEEDS_CONFIRMATION
     if possible_carrier(finding):
         return Answer.POSSIBLE_CARRIER

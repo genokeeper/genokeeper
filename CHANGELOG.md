@@ -48,6 +48,10 @@ written again by the next `genokeeper explain`, because their claims gained a ke
   are said only when the other allele has enough reads and lies wholly under the disease
   minimum; otherwise the finding says the second allele is not settled. `genotype` answered that genotype
   `possible_carrier`; it and no SMN1 copy now answer `needs_confirmation`.
+- **`genotype` answered an expanded dominant repeat `possible_carrier`** (HTT, a man's AR, and
+  every other repeat finding under risks). A finding under risks is about the person's own
+  condition and now answers `needs_confirmation`; a "possible" expansion or RFC1 call there,
+  `unknown` before, answers the same.
 - **A repeat size was called "below the disease range" where another source puts it inside.**
   The thresholds are STRchive's; MedlinePlus says people with 29 to about 39 JPH3 repeats may
   develop symptoms and puts ATXN3's disease above 50 repeats. Such a size now says that sources

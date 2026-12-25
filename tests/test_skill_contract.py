@@ -713,13 +713,12 @@ def test_skill_reads_a_repeat_class_from_its_interval() -> None:
 
 
 def test_skill_reads_a_stage3_finding_as_a_possible_carrier() -> None:
-    """A stage-3 gene-level finding answers `possible_carrier` at any validity (BR-009)."""
+    """A stage-3 gene-level finding under carrier answers `possible_carrier` at any
+    validity (BR-009); one under risks is the user's own condition and needs confirmation."""
     text = " ".join(SKILL.read_text().split())
-    assert "for a stage-3 gene-level finding at any validity" in text
-    assert (
-        "`possible_carrier` for a finding, SMN1's one copy or an expanded repeat"
-        in text
-    )
+    assert "for a stage-3 gene-level finding under `carrier` at any validity" in text
+    assert "`possible_carrier` for a finding under `carrier`, SMN1's one copy" in text
+    assert "`needs_confirmation` for a finding under `risks`, an expanded HTT" in text
     assert "still answers `carrier`" not in text
 
 

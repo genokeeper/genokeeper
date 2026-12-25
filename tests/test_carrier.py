@@ -163,10 +163,10 @@ def test_a_panel_statement_needs_confirmation_never_carrier(
 @pytest.mark.parametrize(
     ("kind", "reason", "confirm", "expected"),
     [
-        ("finding", "possible carrier; needs confirmation", None, "unknown"),
+        ("finding", "possible carrier; needs confirmation", None, "needs_confirmation"),
         ("non_finding", "an expansion is not seen", "PCR", "unknown"),
         ("non_finding", None, None, "not_a_carrier"),
-        ("finding", "screening result, needs confirmation", None, "possible_carrier"),
+        ("finding", "screening result, needs confirmation", None, "needs_confirmation"),
     ],
 )
 def test_screening_repeat_statements_answer_unknown(
@@ -177,8 +177,9 @@ def test_screening_repeat_statements_answer_unknown(
     expected: str,
 ) -> None:
     """A slice-3e "possible" finding never answers `carrier`, nor an exclusion-flagged normal
-    (its claim names a confirming test) `not_a_carrier`; 3a's finding is a possible carrier
-    (BR-009), its normal not a carrier."""
+    (its claim names a confirming test) `not_a_carrier`; under risks, where RFC1's are, it
+    needs confirmation, as 3a's finding there does (a carrier-topic one is a possible
+    carrier, BR-009, in the tests below); a normal is not a carrier."""
     repeat = Row(
         "expansionhunter:RFC1",
         kind=kind,
@@ -767,14 +768,17 @@ def test_gene_summary_says_not_reliably_assessed(
     assert "not reliably assessed: 82% callable; PMS2:" in capsys.readouterr().out
 
 
-def _fxn_store(tmp_path: Path, *alleles: Allele) -> duckdb.DuckDBPyConnection:
-    """A store holding the FXN statement a real `RepeatSource` writes for `alleles`."""
+def _fxn_store(
+    tmp_path: Path, *alleles: Allele, gene: str = "FXN"
+) -> duckdb.DuckDBPyConnection:
+    """A store holding the statement a real `RepeatSource` writes for `alleles` at
+    `gene`'s locus (FXN's by default), called as a male sample."""
     loci = load_grading().repeats.loci
-    fxn = RepeatCall(loci["FXN"].variant_id, alleles, 30.0, False, 150, 0)
+    fxn = RepeatCall(loci[gene].variant_id, alleles, 30.0, False, 150, 0)
     repeats = RepeatSource(
         calls={fxn.variant_id: fxn},
         not_run=None,
-        loci={"FXN": loci["FXN"]},
+        loci={gene: loci[gene]},
         withheld={},
         caps={},
         images={},
@@ -791,6 +795,30 @@ def _fxn_store(tmp_path: Path, *alleles: Allele) -> duckdb.DuckDBPyConnection:
             StoreWriter(con, tmp_path / "work"), con, run_id, [repeats.collect(ctx)]
         )
     return con
+
+
+def test_a_finding_under_risks_is_never_answered_as_carrying(tmp_path: Path) -> None:
+    """Huntington disease is autosomal dominant: one expanded HTT copy is the condition's
+    own genotype (https://medlineplus.gov/genetics/condition/huntingtons-disease/ :
+    "inherited in an autosomal dominant pattern, which means one copy of the altered gene
+    in each cell is sufficient to cause the disorder"); a man has one X, so his expanded
+    AR copy is his only one
+    (https://medlineplus.gov/genetics/condition/spinal-and-bulbar-muscular-atrophy/ :
+    "X-linked ... In males (who have only one X chromosome), one altered copy of the gene
+    in each cell is sufficient to cause the condition")."""
+    htt = _fxn_store(
+        tmp_path / "htt",
+        Allele(17, (17, 17), 20, 0, 0),
+        Allele(45, (43, 47), 0, 20, 20),
+        gene="HTT",
+    )
+    ar = _fxn_store(tmp_path / "ar", Allele(45, (44, 47), 0, 20, 20), gene="AR")
+    for con, gene in ((htt, "HTT"), (ar, "AR")):
+        result = genotype(con, None, gene=gene).to_json()
+        site = result["sites"][0]
+        assert (site["kind"], site["topic"]) == ("finding", "risks"), gene
+        assert site["answer"] == Answer.NEEDS_CONFIRMATION, gene
+        assert not result["gene"]["possible_carriers"], gene
 
 
 def test_an_unsettled_second_fxn_allele_is_no_carrier_answer(tmp_path: Path) -> None:

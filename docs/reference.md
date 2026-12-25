@@ -1122,8 +1122,9 @@ true and the test that would confirm it. Carrier and "do I have" questions go th
 genotype`: an answer per site from its dosage and reliability (`carrier`, `not_a_carrier`,
 `probably_not_a_carrier`, `unknown`; `possible_carrier` for a screening result that needs
 confirmation, a stage-3 carrier finding among them; `needs_confirmation` for another
-deletion, depth event or insertion, and for a condition's own genotype or a repeat whose
-second allele is not settled (no SMN1 copy, both FXN alleles expanded); `information` for a copy number or Lp(a); "not assessed" when the
+deletion, depth event or insertion, for every stage-3 finding under risks, which is about
+the person's own condition (an expanded HTT, a man's AR, no SMN1 copy, both FXN alleles
+expanded), and for a repeat whose second allele is not settled; `information` for a copy number or Lp(a); "not assessed" when the
 store holds no site), and for a
 gene counts, what was not looked at, and the gene's main mechanism when SNV calls cannot
 see it (SMN1, HBA1/HBA2, CYP21A2, GBA1, F8, DMD, FMR1), and what the deletion screens
