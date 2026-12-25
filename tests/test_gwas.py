@@ -596,6 +596,7 @@ def test_a_direction_word_anywhere_makes_a_beta_and_none_an_odds_ratio() -> None
         ("2.795", "[1.65-3.94] unit increase (from TRACK-HD cohort)"): 2.795,
         ("5.15", "[NR] unit decrease (initial cohort)"): -5.15,
         ("0.5", "[0.4-0.6] Z-SCORE INCREASE"): 0.5,
+        ("0.5", "[0.4-0.6] UNIT DECREASE"): -0.5,
     }
     for (value, text), signed in betas.items():
         measure, number, _ = _effect(value, text)
@@ -612,6 +613,7 @@ def test_a_direction_word_anywhere_makes_a_beta_and_none_an_odds_ratio() -> None
         measure, number, _ = _effect(value, text)
         assert (measure, direction(measure, number)) == ("OR", way), text
     assert _effect("1.0", "[-1.0188-3.0188]") == (None, None, None)
+    assert _effect("0.5", "[0-1.2]") == (None, None, None)
 
 
 def test_the_cached_associations_are_read_again_after_the_parsing_changed() -> None:

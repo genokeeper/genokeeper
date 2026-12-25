@@ -342,7 +342,10 @@ which refuses results it cannot verify) on a VCF of our calls at every chosen sc
 panel's ancestry positions (an unknown or low call goes in as a no-call), each score a finding with
 its percentile against the population you are closest to (one below 0.75 overlap is
 unassessed, what pgsc_calc computed kept under `claim.withheld`), and APOE's diplotype from our
-calls at rs429358 and rs7412. pgsc_calc runs once per batch of scoring files, each batch as many
+calls at rs429358 and rs7412. A score counts upwards in its trait; where the low end is the
+unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity)
+its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
+percentile. pgsc_calc runs once per batch of scoring files, each batch as many
 variants as Docker's memory holds (1 kB for each), up to 16 GB: from there on three batches, for these scores and
 for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
 results are refused. Which scores share a batch moves Z in the fourth decimal and can move a

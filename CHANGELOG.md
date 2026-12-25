@@ -10,10 +10,12 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 Each of these told a person something its own source does not say. By the release tags every
 one of them is in each release from 0.1.0 to 0.3.1. A store built by one of those keeps the
 old text and grades: run `genokeeper run` again to rebuild your results. No calibration is
-needed for it: a slice 3f table measured by 0.3.0 or 0.3.1 stays current, since the two
-reworded files (the HLA statements and the traits) are read by no measure. The explanations
-of polygenic scores and research associations are written again by the next
-`genokeeper explain`, because their claims gained a key.
+needed for it: a slice 3f table measured under the released files stays current, since the two
+reworded files (the HLA statements and the traits) are read by no measure, and
+`genokeeper calibrate` and the refresh plan count it as current too. The run repeats a few
+short steps (runs of homozygosity, blood groups, ancestry) from the calls it already has;
+the alignment is not read. The explanations of polygenic scores and research associations are
+written again by the next `genokeeper explain`, because their claims gained a key.
 
 - **The osteoporosis score was read backwards.** PGS002768 was shown as "bone mineral density (a
   low percentile means a higher osteoporosis risk)". The PGS Catalog describes it as a score "with

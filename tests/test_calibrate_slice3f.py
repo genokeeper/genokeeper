@@ -51,7 +51,13 @@ from genokeeper.calibrate.slice3f import (
     write_slice3f,
 )
 from genokeeper.calibrate.stage3 import hg002_truth
-from genokeeper.calibrate.tables import Current, open_table, write_table
+from genokeeper.calibrate.tables import (
+    SAME_MEASURE,
+    Current,
+    open_table,
+    stale_tables,
+    write_table,
+)
 from genokeeper.checksum import sha256_file
 from genokeeper.config import (
     Hhv6Thresholds,
@@ -520,7 +526,7 @@ def test_the_two_reworded_files_measure_what_the_released_ones_did(
     for key, sha in OLD_SHAS.items():
         assert sha256_file(tmp_path / key) == sha, key
         today = sha256_file(slice3f.RESOURCES.parent / key)
-        assert slice3f.SAME_MEASURE[key][today] == sha, key
+        assert SAME_MEASURE[key][today] == sha, key
     sites = [t.alleles for t in load_traits()]
     assert [t.alleles for t in load_traits(old / "traits" / "traits.tsv")] == sites
     calibrate = Path(slice3f.__file__).parent
@@ -541,6 +547,9 @@ def test_a_table_measured_under_the_released_wording_stays_current(
     recorded = {**slice3f_versions(lab, grading), **OLD_SHAS}
     write_table(lab, "slice3f", lambda s: write_slice3f(s, table), recorded)
     assert open_slice3f(lab, grading) == (recorded, table, None)
+    # `genokeeper calibrate` and the refresh plan read the same rule.
+    assert isinstance(open_table(lab, "slice3f"), Current)
+    assert "slice3f" not in stale_tables(lab)
 
     other = {**recorded, "resources/hla/alleles.tsv": "0" * 64}
     write_table(lab, "slice3f", lambda s: write_slice3f(s, table), other)
@@ -553,6 +562,12 @@ def test_a_table_measured_under_the_released_wording_stays_current(
     with (changed / "traits" / "traits.tsv").open("a", encoding="utf-8") as f:
         f.write("# one more line\n")
     monkeypatch.setattr(slice3f, "RESOURCES", changed)
+    reason = open_slice3f(lab, grading)[2]
+    assert reason is not None
+    assert reason.startswith("stale: resources/traits/traits.tsv")
+    # A table that never recorded the file is stale too, with a reason and no error.
+    without = {k: v for k, v in recorded.items() if k != "resources/traits/traits.tsv"}
+    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), without)
     reason = open_slice3f(lab, grading)[2]
     assert reason is not None
     assert reason.startswith("stale: resources/traits/traits.tsv")

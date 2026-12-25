@@ -1108,6 +1108,8 @@ def test_an_unsettled_second_allele_is_never_reassured_away(tmp_path: Path) -> N
         "few reads": (_allele(220, (200, 240), spanning=3), "risks"),
         "interval crossing the minimum": (_allele(60, (50, 70)), "risks"),
         "estimate under, interval over": (_allele(50, (40, 60)), "carrier"),
+        "interval touching the minimum": (_allele(50, (48, 56)), "carrier"),
+        "normal on too few reads": (_allele(9, spanning=4), "carrier"),
         "not reported": (None, "carrier"),
     }
     for case, (second, topic) in fxn.items():
@@ -1116,6 +1118,9 @@ def test_an_unsettled_second_allele_is_never_reassured_away(tmp_path: Path) -> N
         assert (found["kind"], found["topic"]) == (str(Kind.FINDING), topic), case
         assert "the second allele is not settled" in found["reason"], case
         assert "a carrier of a recessive condition" not in found["reason"], case
+    for second in (_allele(50, (48, 55)), _allele(9, spanning=5)):
+        found = _statement(_collect(tmp_path, _source(_call(FXN, second, big))), "FXN")
+        assert "a carrier of a recessive condition" in found["reason"], second
     ar = {
         "few reads": (_allele(44, (43, 46), spanning=3), "risks"),
         "interval crossing the minimum": (_allele(38, (36, 40)), "risks"),
