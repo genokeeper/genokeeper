@@ -1,6 +1,8 @@
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -146,6 +148,26 @@ def _run(inputs: dict[str, Path], *, male: bool = True) -> tuple[Path, Path]:
         grading=load_grading(),
         threads=6,
     )
+
+
+def test_its_temporary_files_give_their_space_back_while_still_open(
+    inputs: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As Docker's virtual machine keeps them on a Mac; about the largest of a run."""
+    fake = FakeContainer()
+
+    def container(*args: Any, **kwargs: Any) -> None:
+        fake(*args, **kwargs)
+        shard = fake.calls[0].mounts["/out"][0] / "intermediate" / "shard"
+        shard.write_text("examples")
+        fds.append(os.open(shard, os.O_RDONLY))
+
+    fds: list[int] = []
+    monkeypatch.setattr(deepvariant, "run_container", container)
+    vcf, _ = _run(inputs)
+    assert os.fstat(fds[0]).st_size == 0
+    os.close(fds[0])
+    assert vcf.read_text() == "calls\n"
 
 
 def test_run_passes_the_capped_shard_count(

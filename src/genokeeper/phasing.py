@@ -24,7 +24,6 @@ WhatsHap reads each site's allele from those reads alone; a pair no chain of rea
 never called in cis.
 """
 
-import shutil
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from enum import StrEnum
@@ -33,7 +32,7 @@ from pathlib import Path
 import pysam
 
 from genokeeper.annotate.vep import fasta_contigs
-from genokeeper.containers import PLATFORM, run_container
+from genokeeper.containers import PLATFORM, delete_shared, run_container
 from genokeeper.genotype.gvcf import Called
 
 type Allele = tuple[str, int, str, str]
@@ -168,7 +167,7 @@ def phase_sites(
         )
         phased = _haplotypes(work / "phased.vcf")
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        delete_shared(work, ignore_errors=True)
     wanted = set(sites)
     return {site: phase for site, phase in phased.items() if site in wanted}
 

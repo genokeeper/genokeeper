@@ -13,11 +13,10 @@ Only StellarPGx's activity score is voted, as for the other two. Its score comes
 function table it bundles, which is not compared with CPIC's here.
 """
 
-import shutil
 from dataclasses import replace
 from pathlib import Path
 
-from genokeeper.containers import IMAGES, check_appends, container_user
+from genokeeper.containers import IMAGES, check_appends, container_user, delete_shared
 from genokeeper.pgx.cyp2d6 import canonical_diplotype, shown_call
 from genokeeper.pgx.outside import (
     LABEL,
@@ -208,5 +207,5 @@ def run_stellarpgx(cram: Path, fasta: Path, out_dir: Path, lab: Path) -> CallerC
             f"StellarPGx wrote {len(reports)} reports in {results}, not one"
         )
     (out_dir / ALLELES).write_bytes(reports[0].read_bytes())
-    shutil.rmtree(slice_dir)
+    delete_shared(slice_dir)
     return read_stellarpgx(out_dir / ALLELES)

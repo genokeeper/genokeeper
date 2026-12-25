@@ -260,7 +260,12 @@ from genokeeper.config import (
     load_grading,
     load_paths,
 )
-from genokeeper.containers import IMAGES, DockerUnavailable, image_missing
+from genokeeper.containers import (
+    IMAGES,
+    DockerUnavailable,
+    delete_shared,
+    image_missing,
+)
 from genokeeper.coverage import CoverageRow
 from genokeeper.deletions.callers import (
     caller_filter,
@@ -767,6 +772,7 @@ def _cached(
             said = f"{_one_line(e)}; building {final} again"
             print(f"genokeeper run: {step}: {said}", file=sys.stderr)
     elif final.is_dir():
+        # Not emptied first: a run killed meanwhile would leave empty files as a result.
         shutil.rmtree(final)
     staging = work / step / f".building-{secrets.token_hex(4)}"
     staging.mkdir(parents=True)
@@ -786,10 +792,10 @@ def _cached(
             # Another run renamed its complete directory into place first: use that one.
             if not (final / name).exists():
                 raise
-            shutil.rmtree(staging, ignore_errors=True)
+            delete_shared(staging, ignore_errors=True)
             return _Step(key=key, path=final / name, reused=True)
     except BaseException as e:
-        shutil.rmtree(staging, ignore_errors=True)
+        delete_shared(staging, ignore_errors=True)
         if refused:
             e.add_note(f"the kept result it could not read stays in {final}")
         raise
@@ -826,7 +832,7 @@ def run_lock(work: Path) -> Iterator[None]:
         # Its anchor comes from this flock, which a live run cannot lose because the kernel
         # drops it only when that run's descriptor closes; every staging writer holds it.
         for folder in sorted(p for glob in _STAGING for p in work.glob(glob)):
-            shutil.rmtree(folder, ignore_errors=True)
+            delete_shared(folder, ignore_errors=True)
         yield
     finally:
         os.close(fd)
@@ -2100,7 +2106,7 @@ def _free_nextflow_work(step: str, kept: _Step) -> None:
         for path in kept.path.rglob("*"):
             if path.is_symlink():
                 raise OSError(f"{path} is a link")
-        shutil.rmtree(work)
+        delete_shared(work)
     except OSError as e:
         said = f"the temporary files in {work} were not all deleted: {_one_line(e)}"
         print(f"genokeeper run: {step}: {said}", file=sys.stderr)

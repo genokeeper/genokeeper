@@ -5,6 +5,11 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+- On a Mac, a run empties most of its large temporary files before it deletes them, so that their disk space comes back
+  at once. Docker's virtual machine kept it until Docker Desktop was restarted. Measured on DeepVariant's step with a
+  small public sample: 20.7 MiB stayed held before this change, none after; not measured on a whole genome. The space
+  is still kept for what `bootstrap.sh` unpacks while it builds its references, about 62 GB in all, and for what a tool
+  deletes inside its own container (BR-120).
 - Docker now needs 16 GB of memory, not 36. Each heavy step has run within that on a public genome, on a Mac or a
   Linux PC, but not all in one run. INSurVeyor, which finds insertions, comes closest, with about 2.6 GB to spare; when it
   runs out of memory the run goes on and the insertions are not assessed, with the reason. The Mac still needs 48 GB.
