@@ -5,10 +5,10 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
-<<<<<<< HEAD
 - The closest-groups statement can name the Ashkenazi reference group on people held out of the
-  reference (of the same array cohort as most of the people added to it). `genokeeper build-fine-panel` builds a second reference beside the first, with part of a
-  public array cohort (GSE23636) added to that one group and the rest held out; a run places the
+  reference (of the same array cohort as most of the people added to it). `genokeeper
+  build-fine-panel` builds a second reference beside the first, with part of a public array
+  cohort (GSE23636) added to that one group and the rest held out; a run places the
   genome on it once. Where the group is the genome's nearest there, the statement says so with the
   held-out counts, in place of the "not confirmed on an independent set" sentence, also when the
   first reference does not list the group; where the first reference lists the group and the
@@ -20,11 +20,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   contacts one more host, `ftp.ncbi.nlm.nih.gov`, and takes the minutes of the second build and
   its gate. No calibration table changes: a lab that does not build the second reference sees
   nothing new.
-=======
 - Docker now needs 16 GB of memory, not 36. Each heavy step has run within that on a public genome, on a Mac or a
   Linux PC, but not all in one run. INSurVeyor, which finds insertions, comes closest, with about 2.6 GB to spare; when it
   runs out of memory the run goes on and the insertions are not assessed, with the reason. The Mac still needs 48 GB.
->>>>>>> origin/main
 - `bootstrap.sh --with-typing` finishes on a machine with 16 GB of memory. Its allele-frequency build read each
   2.8 GB frequency file whole and took more than 16 GiB, so the kernel ended it there; it now sorts the file in
   pieces (0.24 GB at its largest on a real file, the output the same bytes). The pieces take an estimated 1.5 to
