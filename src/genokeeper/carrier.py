@@ -53,7 +53,7 @@ from typing import TYPE_CHECKING, Any
 import duckdb
 
 from genokeeper.deletions.screen import DELETION_SCREEN_LIMITS
-from genokeeper.evidence.clinvar import parse_clnsig
+from genokeeper.evidence.clinvar import CFTR_5T, parse_clnsig
 from genokeeper.evidence.predicted import NOT_HAPLOINSUFFICIENT
 from genokeeper.genotype.sites import risk_copies
 from genokeeper.insertions import INSERTIONS_TOOL
@@ -254,7 +254,7 @@ def answer(site: dict[str, Any]) -> Answer:
     """A site's answer from its dosage (`_dosage`) and its reliability level; a possible
     carrier (`possible_carrier`) is one whatever its dosage, and any other structural
     variant (`sv_noun`) or PanelApp panel statement needs confirmation; none is ever
-    `carrier`."""
+    `carrier`, and neither is a copy of CFTR's 5T (`CFTR_5T_NOTE`), which is information."""
     if possible_carrier(site):
         return Answer.POSSIBLE_CARRIER
     if sv_noun(site) is not None or _source(site) == PANELAPP_TOOL:
@@ -263,7 +263,8 @@ def answer(site: dict[str, Any]) -> Answer:
     if dosage is None or dosage == "unknown":
         return Answer.UNKNOWN
     if dosage in ("1", "2"):
-        return Answer.CARRIER
+        five_t = site["id"] == f"clinvar:{CFTR_5T}"
+        return Answer.INFORMATION if five_t else Answer.CARRIER
     if dosage != "0":
         raise ValueError(f"site {site['id']}: dosage {dosage!r}")
     if site["reliability"]["level"] == Level.LOW:

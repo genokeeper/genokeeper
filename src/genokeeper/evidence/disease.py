@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from genokeeper.evidence import clingen
-from genokeeper.evidence.clingen import Curation
+from genokeeper.evidence.clingen import POSITIVE_VALIDITY, Curation
 
 _CLINVAR_MONDO = "MONDO:MONDO:"
 
@@ -53,3 +53,22 @@ def match_curation(
     if not matched:
         return CurationMatch(gene_level, matched=False)
     return CurationMatch(clingen.gene_level(matched), matched=True)
+
+
+def own_gene(
+    genes: Sequence[str],
+    diseases: Sequence[frozenset[str]],
+    curations: Mapping[str, list[Curation]],
+) -> str:
+    """The gene of `genes` (the ones a record overlaps, the preferred first) the record is
+    about: the first with a positive curation of one of the record's `diseases`, else the
+    first. ClinVar 192319 is NTHL1's Gln82Ter and lies in TSC2 too: the ACMG list names
+    TSC2, the record's diseases NTHL1."""
+    wanted = frozenset().union(*diseases)
+    for gene in genes:
+        if any(
+            c.mondo in wanted and c.classification.lower() in POSITIVE_VALIDITY
+            for c in curations.get(gene, [])
+        ):
+            return gene
+    return genes[0]

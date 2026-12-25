@@ -1126,8 +1126,15 @@ the gene's stage-3 statement leads the sites with its own answer (the copy numbe
 repeat count against its thresholds), and the mechanism flag is cleared when that statement
 is assessed. CFTR's poly-T/TG (stage 3e) is printed as its own line, never as
 cystic-fibrosis carrier status. Population frequency is assessed
-for a run whose versions list `gnomad_faf`: there a pathogenic claim common in gnomAD v4.1
-(BA1, or its gene's BS1) is graded `conflicting`. Drug questions read `--topic drugs`
+for a run whose versions list `gnomad_faf`: there a pathogenic claim above BA1 (5%, outside
+ClinGen's exception list and two alleles we add to it, G6PD V68M and CFTR's 5T), or above its gene's BS1 with under two review stars, is graded
+`conflicting`; with two stars or more and no conflict its stars outrank BS1, and the reason
+says that it is more common than expected for the gene, so the chance of illness may be lower
+than for the gene's other variants. A claim is filed under the gene whose curated disease its
+record names, when several genes overlap the variant. `actionable` in an ACMG SF gene leaves
+out truncating RYR1 and APOB variants, whose diseases (recessive muscle disease, low
+cholesterol) are not the ones the list names; for APOB this is our reading of ClinGen's
+dosage curation, as the list itself prints "All P and LP". Drug questions read `--topic drugs`
 (PharmCAT's gene results, PharmGKB's annotations, ClinVar's drug responses); the skill
 never gives a dose or a drug choice and sends you to a prescriber.
 The same data from the command line:

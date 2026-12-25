@@ -6,10 +6,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from genokeeper.evidence.clinvar import (
+    CFTR_5T,
+    CFTR_5T_NOTE,
     ValidityGrade,
     clnsig_class,
     grade_clinvar,
     sf_actionable,
+    sf_loss_note,
 )
 from genokeeper.evidence.disease import match_curation, parse_clndisdb
 from genokeeper.evidence.pgx import cpic_actionable
@@ -81,11 +84,17 @@ def clinvar_statement(
     cpic_levels: Mapping[tuple[str, str], str] | None = None,
 ) -> Fields:
     """One ClinVar statement row, `clinvar:<variation_id>`; an unmapped CLNSIG's alert
-    joins the reason. `actionable` is a finding ACMG SF v3.3 would report
+    joins the reason, and so does why a loss of function is not ACMG SF's
+    (`sf_loss_note`) and what CFTR's 5T means (`CFTR_5T_NOTE`). `actionable` is a finding ACMG SF v3.3 would report
     (`evidence.clinvar.sf_actionable`, from the grade's kind and topic and the claim's
     molecular `consequence`), or a drug_response claim whose gene a drug its condition names
     pairs with at CPIC level A or B (`cpic_levels`, `evidence.pgx.cpic_actionable`)."""
-    reason = "; ".join(r for r in (grade.reason, grade.alert) if r) or None
+    loss = sf_loss_note(
+        clnsig=clnsig, gene=gene, kind=grade.kind, consequence=consequence
+    )
+    carried_5t = variation_id == CFTR_5T and grade.kind is Kind.FINDING
+    notes = (grade.reason, grade.alert, loss, CFTR_5T_NOTE if carried_5t else None)
+    reason = "; ".join(r for r in notes if r) or None
     actionable = sf_actionable(
         clnsig=clnsig,
         gene=gene,
