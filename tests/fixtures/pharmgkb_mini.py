@@ -7,8 +7,8 @@ keyed by `Clinical Annotation ID`). Every other column has the same name in both
 holds a `CREATED_<date>.txt` member and a licence. No ClinPGx data is committed: every row
 is a test's own.
 
-Each genotype row's annotation text speaks of a dose, as many real ones do, so a test can
-show no reader copies it.
+Unless a test says otherwise each genotype row's text speaks of a dose, as many real ones do,
+so a test can show no reader copies it.
 """
 
 import io
@@ -63,8 +63,8 @@ DOSING_TEXT = "Patients with this genotype may require a decreased dose of {drug
 @dataclass(frozen=True)
 class Ann:
     """One clinical annotation: its id, variant (an rsID or haplotypes), gene, level,
-    category, drugs and phenotypes (`;`-joined as the download writes them), and its
-    genotype rows' labels."""
+    category, drugs and phenotypes (`;`-joined as the download writes them), its genotype
+    rows' labels, which of them its texts call worse, or the texts themselves."""
 
     id: str
     variant: str
@@ -74,6 +74,26 @@ class Ann:
     category: str = "Efficacy"
     drugs: str = "somedrug"
     phenotypes: str = "Some disease"
+    worse: tuple[str, ...] = ()
+    texts: tuple[str, ...] = ()
+
+    def text(self, label: str) -> str:
+        """The text of `label`'s row: `texts`' own, else in ClinPGx's words the response of a
+        `worse` genotype against the others', else one that speaks of a dose."""
+        if self.texts:
+            return self.texts[self.genotypes.index(label)]
+        if not self.worse:
+            return DOSING_TEXT.format(drug=self.drugs.split(";")[0])
+        poor = label in self.worse
+        others = " or ".join(g for g in self.genotypes if (g in self.worse) != poor)
+        toxic = self.category.startswith("Toxicity")
+        change = "increased" if poor == toxic else "decreased"
+        return (
+            f"Patients with the {label} genotype may have"
+            f" {change} {'risk of toxicity' if toxic else 'response'} as compared to"
+            f" patients with the {others} genotype. Other genetic and clinical factors may"
+            " also influence this."
+        )
 
 
 def zip_bytes(
@@ -93,8 +113,7 @@ def zip_bytes(
             )
         )
         for label in a.genotypes:
-            text = DOSING_TEXT.format(drug=a.drugs.split(";")[0])
-            alleles.append(f"{a.id}\t{label}\t{text}\t")
+            alleles.append(f"{a.id}\t{label}\t{a.text(label)}\t")
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as z:
         z.writestr("LICENSE.txt", "Creative Commons Attribution-ShareAlike 4.0\n")

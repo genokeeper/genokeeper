@@ -29,7 +29,7 @@ def _hets(
 ) -> dict[str, list[_Het]]:
     """Per recessive gene, its heterozygous pathogenic-class statements, ClinVar's and the
     predicted ones (slice 1e, `sources.predicted`), that their single-het grading left as
-    one copy: a carrier finding in a carrier gene (Tier 3 or 4, `carrier_genes`), a
+    one copy: a carrier finding (or, for a dominant disease, a risk) in a carrier gene (Tier 3 or 4, `carrier_genes`), a
     non-finding in an AR gene outside them,
     or a predicted research statement in an AR gene that failed no LoF gate (design
     decision, 2026-10-28); each judged on the call the store keeps at its vid."""
@@ -45,7 +45,10 @@ def _hets(
             s = row.statement
             gene = str(s.get("gene") or "")
             mode = gene_mode(gene, lists, inheritance.get(gene))
-            carrier = s.get("kind") == Kind.FINDING and s.get("topic") == Topic.CARRIER
+            found = s.get("kind") == Kind.FINDING
+            carrier = found and s.get("topic") == Topic.CARRIER
+            # One copy under risks in a recessive gene: its record's diseases are dominant.
+            dominant = found and s.get("topic") == Topic.RISKS and mode == "AR"
             single = s.get("kind") == Kind.NON_FINDING and gene not in carrier_list
             source = s.get("source")
             research = (
@@ -54,6 +57,8 @@ def _hets(
                 and s.get("topic") == Topic.RESEARCH
                 and FAILED_GATE not in str(s.get("reason"))
             )
+            if source == "clinvar":
+                carrier = carrier or dominant
             if not gene or not (carrier or ((single or research) and mode == "AR")):
                 continue
             if source not in _SOURCES:

@@ -6,14 +6,17 @@
   canonical splice ±1/2), a start-loss, a missense at or above [predicted]'s REVEL threshold
   (AlphaMissense's where REVEL has no score: one calibrated tool per variant), or a SpliceAI
   delta score at or above [predicted] spliceai. Anything else is a non-finding;
-- absent from gnomAD, or at or below its gene's BS1 and BA1 (`Grading.bs1_for`, as ClinVar
-  claims are graded), else a non-finding;
+- absent from gnomAD, or at or below its gene's BS1 and BA1, else a non-finding; the
+  fallback BS1 holds in a recessive gene too, where a ClinVar claim has BA1 alone
+  (`Grading.bs1_for`): a common allele is let through there because it is classified;
 - a loss of function (or start-loss) counts only in a gene ClinGen rates haploinsufficient
   (dosage score 3) or in a recessive carrier gene, Tier 3 or Tier 4 (`carrier_genes`; design
   decision, 2026-10-21: recessive genes never get score 3); else a non-finding, except on both copies in a recessive gene, which
   goes under research (`lof_gene_gate`, which slice 3b's deletions share). It must then
   pass every gate of the LoF filter (design decision, 2026-10-23; `failed_gate`), or it goes
-  under research with the gate named;
+  under research with the gate named. A gene of which ACMG SF reports truncating variants
+  alone (`REPORT_TRUNCATING`: TTN) passes the gene gate too, and its missense and splice
+  predictions go under research; a loss in `UNSETTLED_GENES` goes there as well;
 - in a listed gene (ACMG SF or a carrier list) it is placed as a pathogenic ClinVar claim
   would be (`clinvar.placement`): under risks in a dominant gene, carrier status for one copy
   in a recessive carrier gene; elsewhere it goes under research.
@@ -52,7 +55,12 @@ from genokeeper.evidence.clinvar import (
     ValidityGrade,
     placement,
 )
-from genokeeper.genelists import GeneList, carrier_genes, gene_mode
+from genokeeper.genelists import (
+    REPORT_TRUNCATING,
+    GeneList,
+    carrier_genes,
+    gene_mode,
+)
 from genokeeper.store.db import Kind, Topic, Validity
 
 PREDICTED_REASON = (
@@ -69,6 +77,20 @@ BELOW_THRESHOLDS = (
 )
 NOT_HAPLOINSUFFICIENT = (
     "loss of function in a gene neither haploinsufficient nor Tier 3"
+)
+TRUNCATING_ONLY = "ACMG's list reports only truncating variants of this gene"
+# ACMG SF genes of arrhythmogenic cardiomyopathy whose classified variants are nearly all
+# losses of function (ClinVar 2026-12-08: DSC2 107 of 109 P/LP, DSG2 132 of 139), while
+# ClinGen's dosage score is 1 and 2 (2026-12-13). ClinGen's PVS1 paper (PMC6185798) asks for
+# losses that are pathogenic without PVS1, which ClinVar's records do not say.
+UNSETTLED_GENES = frozenset({"DSC2", "DSG2"})
+ONE_COPY_UNSETTLED = (
+    "ClinGen finds the evidence that losing one copy of this gene causes disease"
+    " insufficient"
+)
+BOTH_COPIES_UNSETTLED = (
+    "both copies, in a gene where ClinGen judged the loss of one copy alone, and found the"
+    " evidence that it causes disease insufficient"
 )
 ONE_RECESSIVE_COPY = "one copy in a recessive gene outside carrier Tier 3"
 BOTH_COPIES = "both copies, in a recessive gene neither haploinsufficient nor Tier 3"
@@ -390,7 +412,8 @@ def grade_predicted(
         return _non_finding(NOT_CARRIED)
     sf, carrier = lists["acmg_sf"].genes, carrier_genes(lists)
     mode = gene_mode(r.gene, lists, inheritance)
-    bs1 = grading.bs1_for(r.gene, autosomal_recessive=mode == "AR")
+    truncating_only = lists["acmg_sf"].report.get(r.gene) == REPORT_TRUNCATING
+    bs1 = grading.bs1_for(r.gene)
     if site.faf is not None and site.faf > grading.ba1:
         return _non_finding(BA1_REASON)
     if site.faf is not None and bs1 is not None and site.faf > bs1:
@@ -404,8 +427,14 @@ def grade_predicted(
             dosage=site.dosage,
             filtered=gate is None,
             carrier=carrier,
-            haploinsufficient=haploinsufficient,
+            haploinsufficient=haploinsufficient
+            | ({r.gene} if truncating_only else set()),
         )
+        if blocked == NOT_HAPLOINSUFFICIENT and r.gene in UNSETTLED_GENES:
+            both = site.dosage == "2"
+            unsettled = BOTH_COPIES_UNSETTLED if both else ONE_COPY_UNSETTLED
+            reasons = [rule, unsettled, *failed]
+            return _research(site.dosage, source_level, reasons)
         if blocked == BOTH_COPIES:
             # Unassessed where the genotype is unknown: it could be both copies.
             reasons = [rule, BOTH_COPIES, *failed]
@@ -416,6 +445,8 @@ def grade_predicted(
             return _non_finding(blocked)
         if gate is not None:
             return _research(site.dosage, source_level, failed)
+    elif truncating_only:
+        return _research(site.dosage, source_level, [rule, TRUNCATING_ONLY])
     if r.gene not in sf and r.gene not in carrier:
         return _research(site.dosage, source_level, [rule])
     kind, topic, reasons = placement(

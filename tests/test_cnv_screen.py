@@ -228,6 +228,27 @@ def test_merge_depth() -> None:
     assert merge_depth([delly], None, min_overlap=0.5) == [delly]
     far = _event(19_000, 30_000, PYTOR)
     assert merge_depth([delly], [far], min_overlap=0.5) == [delly, far]
+    other = _event(10_000, 20_000, PYTOR, chrom="chr2")
+    assert merge_depth([delly], [other], min_overlap=0.5) == [delly, other]
+
+
+def test_merge_depth_pairs_the_best_overlap_whatever_the_order() -> None:
+    first, second = _event(1_000, 3_000), _event(1_900, 3_900)
+    pytor = _event(1_950, 3_950, PYTOR)  # 52% of the first, 97% of the second
+    for delly in ([first, second], [second, first]):
+        merged = merge_depth(delly, [pytor], min_overlap=0.5)
+        assert {m.pos: dict(m.callers) == BOTH for m in merged} == {
+            1_000: False,
+            1_900: True,
+        }
+
+
+def test_merge_depth_gives_a_delly_event_its_best_partner() -> None:
+    delly = _event(1_000, 3_000)
+    best, worse = _event(1_050, 3_050, PYTOR), _event(1_900, 3_900, PYTOR)
+    for pytor in ([best, worse], [worse, best]):
+        merged, alone = merge_depth([delly], pytor, min_overlap=0.5)
+        assert (merged.pos, dict(merged.callers), alone) == (1_000, BOTH, worse)
 
 
 def test_classify_cnv_bands() -> None:

@@ -250,11 +250,14 @@ licence = "PGS obtained from the Catalog should be cited appropriately, and used
 # A heel bone-density score of a UK Biobank GWAS, evaluated for osteoporosis in FinnGen (OR
 # 1.31 per SD), as the hypertension score is evaluated for hypertension; the multi-ancestry
 # PGS005155 is evaluated only in a Korean cohort.
-# Its sign: LRP5 rs3736228's T (A1330V, lowers bone density) weighs -0.01032524 in the
-# GRCh38 harmonised file, so a high percentile is denser bone, a lower osteoporosis risk.
+# Its sign: the Catalog describes it as "PGS for bone mineral density (BMD), with high PRS
+# indicating low BMD" and evaluates it for osteoporosis at OR 1.31 per SD. In the GRCh38
+# harmonised file LRP5 rs3736228's effect allele is C (other allele T, A1330V, which lowers
+# bone density) at -0.01032524: the allele of denser bone lowers the score. So a high
+# percentile is less dense bone, a higher osteoporosis risk.
 [[score]]
 pgs_id = "PGS002768"  # BMD_prscs, 1,091,549 variants, PRS-CS
-condition = "bone mineral density (a low percentile means a higher osteoporosis risk)"
+condition = "osteoporosis (a bone-density score built so that a high percentile means lower bone mineral density, a higher osteoporosis risk)"
 trait_efo = "EFO_0009270"  # heel bone mineral density
 publication = "Mars N et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2022.10.009"
 development_ancestry = "GWAS EUR 100%"
@@ -279,6 +282,7 @@ weak = true
 [[score]]
 pgs_id = "PGS004156"  # UKBB_EnsPGS.GCST007140.HDL, 1,138,452 variants, UKBB-EUR.MultiPRS.CV
 condition = "HDL cholesterol"
+low_unfavourable = true
 trait_efo = "EFO_0004612"  # high density lipoprotein cholesterol measurement
 publication = "Monti R et al., Am J Hum Genet 2024, doi:10.1016/j.ajhg.2024.06.003"
 development_ancestry = "GWAS EUR 87.3%, AMR 8.9%, AFR 3.4%, SAS 0.5%; development EUR 100%"
@@ -532,6 +536,7 @@ licence = "PGS obtained from the Catalog should be cited appropriately, and used
 [[score]]
 pgs_id = "PGS000882"  # 25OHD_SBayesR_PGS, 1,094,650 variants, SBayesR
 condition = "vitamin D"
+low_unfavourable = true
 trait_efo = "OBA_1000968"  # amount of vitamin D
 publication = "Revez JA et al., Nat Commun 2020, doi:10.1038/s41467-020-15421-7"
 development_ancestry = "GWAS EUR 100%"
@@ -785,7 +790,7 @@ why = "trained and evaluated only in UK Biobank on ICD-10 F41 (OR 1.19 in 56,192
 
 [[research_score]]
 pgs_id = "PGS002209"  # portability-ldpred2_more_evening, 955,439 variants, LDpred2 (bigsnpr)
-condition = "chronotype"
+condition = "chronotype (a high percentile means more of an evening person)"
 trait_efo = "EFO_0008328"  # chronotype measurement
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"
@@ -846,6 +851,7 @@ why = "trained and evaluated in All of Us (incremental R2 1.9% in 9,462 European
 [[research_score]]
 pgs_id = "PGS002143"  # portability-ldpred2_hand_grip_strength, 966,283 variants, LDpred2 (bigsnpr)
 condition = "hand grip strength"
+low_unfavourable = true
 trait_efo = "EFO_0006941"  # grip strength measurement
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"
@@ -856,6 +862,7 @@ why = "trained and evaluated only in UK Biobank on hand grip strength (partial r
 [[research_score]]
 pgs_id = "PGS002254"  # PRS_reported, 1,142,416 variants, LDpred
 condition = "physical activity (self-reported)"
+low_unfavourable = true
 trait_efo = "EFO_0008002"  # physical activity measurement
 publication = "Kujala UM et al., Med Sci Sports Exerc 2020, doi:10.1249/mss.0000000000002290"
 development_ancestry = "GWAS EUR 100%"
@@ -866,6 +873,7 @@ why = "the selection review did not cover physical activity, so the rule has not
 [[research_score]]
 pgs_id = "PGS002255"  # PRS_measured, 1,140,182 variants, LDpred
 condition = "physical activity (measured)"
+low_unfavourable = true
 trait_efo = "EFO_0008002"  # physical activity measurement
 publication = "Kujala UM et al., Med Sci Sports Exerc 2020, doi:10.1249/mss.0000000000002290"
 development_ancestry = "GWAS EUR 100%"
@@ -876,6 +884,7 @@ why = "the selection review did not cover physical activity, so the rule has not
 [[research_score]]
 pgs_id = "PGS002168"  # portability-ldpred2_log_fat_free_mass, 966,825 variants, LDpred2 (bigsnpr)
 condition = "whole body fat-free mass"
+low_unfavourable = true
 trait_efo = "EFO_0004995"  # lean body mass
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"

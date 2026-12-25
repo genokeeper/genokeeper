@@ -5,6 +5,122 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+### Errors of released versions, corrected
+
+Each of these hid something established, or told a person something its own source does not say.
+By the release tags every one of them is in each release from 0.1.0 to 0.3.1. A store built by
+one of those keeps the old text and grades: run `genokeeper run` again, or `genokeeper refresh`,
+to rebuild your results. No calibration is needed for it: a slice 3f table measured under the
+released files stays current, since the two reworded files (the HLA statements and the traits)
+are read by no measure, and `genokeeper calibrate` and the refresh plan count it as current too.
+The run repeats a few short steps (runs of homozygosity, blood groups, ancestry) from the calls
+it already has, and reads the ancestry panel's allele frequencies once; the alignment is not
+read. The explanations of polygenic scores, research associations and drug annotations are
+written again by the next `genokeeper explain`, because their claims gained a key.
+
+- **Established disease variants were hidden.**
+  - A pathogenic ClinVar variant more common than its gene's BS1 threshold was called "conflicting", which is hidden
+    by default, whatever its review. Now two review stars or more, without a conflict, keep their level, and the
+    statement says the variant is more common than expected. Among them: BRCA2 R2318Ter, TTR V142I, RET V804M and
+    two copies of MUTYH Y179C or G396D (BR-193).
+  - A variant in two overlapping genes could be shown under the wrong one: NTHL1 Q82Ter as TSC2, LPAR6's as RB1, some
+    of FBXO11's as MSH6. It is now filed under the gene whose disease its record names; 14 of FBXO11's still are not
+    (BR-200, BR-204).
+  - A variant whose record also names a disease ClinGen rates Limited, Disputed or Refuted for the gene was hidden,
+    though the record names a well-supported disease of the same gene too: RAD51C's ovarian cancer, TRIM32's muscular
+    dystrophy, ABCA4's retinal dystrophies, MSH2's Lynch syndrome. The better supported disease now decides, and the
+    statement names both ratings (BR-214). Known limit: a record that names the badly rated disease beside a general
+    name nobody rates stays hidden, 53 of BRIP1's among them, a gene well supported for ovarian cancer (BR-215).
+  - Prothrombin G20210A was "limited" and hidden (BR-201). G6PD V68M, the common African A- variant, and CFTR's 5T were
+    "conflicting"; 5T says that one copy alone usually causes no disease, and `genokeeper genotype` no longer calls it
+    carrier status.
+  - One copy of a variant for a dominant disease was "carrier status", or no finding at all, when its gene is listed as
+    recessive: HBB's familial erythrocytosis, HNRNPU's epilepsy. It is now a risk. Where the record names dominant and
+    recessive diseases both, the carrier statement names the dominant ones, two at most (BR-194). Known limit:
+    the rule is cautious, above all with truncating variants, and leaves out 310 records at one copy, many of them
+    true risks: 198 are still no finding (in PIK3R1, KIDINS220, IFT140, DSG1, ALG9, ALG8, ROR2 and COCH among others,
+    12 of them classified by an expert panel) and 112 are still carrier status (ALX4 and HBB among others).
+  - A woman's one copy in GLA (Fabry disease) or OTC is now a risk, not carrier status; in the other X-linked genes the
+    carrier statement says that it can affect her too. A mitochondrial variant says "maternal inheritance" (BR-194).
+- **Drug annotations from ClinPGx could point the wrong way.**
+  - Whoever carried the variant had the finding, also where the source gives the higher risk to people without it:
+    ITPA rs1127354 CC, at "an increased risk of anemia" on ribavirin, read as nothing found. Now ClinPGx's text for your
+    own genotype decides, so a common genotype can be a finding. Its text and how common the genotype is worldwide
+    are shown beside it.
+  - Where a strict rule cannot read the text, no conclusion is drawn, and the reason and the page's link are given
+    ([how](docs/reference.md#clinpgx-direction)).
+  - ClinVar's drug-response record of such a variant is no longer a finding: it names no genotype, so it draws no
+    conclusion and points to ClinPGx's annotations with their drugs. Where ClinPGx has none, the record stays a limited
+    finding, and its reason now says that it gives no genotype and no direction.
+  - Two annotations of a tumour's variant, EGFR T790M, are no longer shown.
+- **The osteoporosis score was read backwards.** PGS002768 was shown as "bone mineral density (a
+  low percentile means a higher osteoporosis risk)". The PGS Catalog describes it as a score "with
+  high PRS indicating low BMD" and evaluates it for osteoporosis: a HIGH percentile is the
+  higher risk. A person in a high tenth was told the reverse, and so was one in a low tenth. The
+  condition now reads "osteoporosis (… a high percentile means lower bone mineral density, a
+  higher osteoporosis risk)".
+- **HLA-B\*40:01 was shown as a risk allele for severe skin reactions to carbamazepine.** The
+  annotation it cited says its carriers have "a decreased, but not absent, risk". The row is
+  removed; the other ten drug alleles were read again and each is an increased risk in its
+  annotation.
+- **No SMN1 copy was called "a calling error in a healthy adult".** No copy is the genotype of
+  spinal muscular atrophy, which can begin in adulthood. When both callers find none it is now a
+  finding under risks, worded as possible zero copies to confirm by MLPA, a false zero possible
+  and its rate not measured, not a diagnosis; the default view shows it. A zero at STRC, which
+  stays unassessed, is no longer called a calling error either.
+- **A research association called its allele a "risk allele" also when the study gives it lower
+  odds.** Since 2021 the GWAS Catalog keeps an odds ratio under 1 as reported. A finding's claim
+  now carries `effect_direction` (`higher`, `lower`, or none), and the skill says "associated
+  with lower odds" for such an allele. Still open: a person with no copy of a lower-odds allele
+  reads a non-finding (BR-189).
+- **A research association's beta was read as an odds ratio where the catalog's text goes on
+  after "increase" or "decrease"** ("unit decrease (EA)"), so 0.03 was shown as "OR 0.03". The
+  word now counts wherever it stands. Of the 478,896 associations kept from the catalog of
+  2026-12-08, 370 change (BR-207).
+- **A repeat finding did not say whose it was.** A woman with one expanded AR copy of two was
+  graded as a man is; she is now filed under carrier status (women with one expanded copy are
+  typically unaffected). Both FXN alleles expanded, the genotype of Friedreich ataxia, was filed
+  as carrier status; it is now under risks and says so. "A carrier" and "typically unaffected"
+  are said only when the other allele has enough reads and lies wholly under the disease
+  minimum; otherwise the finding says the second allele is not settled. `genotype` answered that genotype
+  `possible_carrier`; it and no SMN1 copy now answer `needs_confirmation`.
+- **`genotype` answered an expanded dominant repeat `possible_carrier`** (HTT, a man's AR, and
+  every other repeat finding under risks). A finding under risks is about the person's own
+  condition and now answers `needs_confirmation`; a "possible" expansion or RFC1 call there,
+  `unknown` before, answers the same.
+- **A repeat size was called "below the disease range" where another source puts it inside.**
+  The thresholds are STRchive's; MedlinePlus says people with 29 to about 39 JPH3 repeats may
+  develop symptoms and puts ATXN3's disease above 50 repeats. Such a size now says that sources
+  differ, and is still not a finding.
+- **Nothing said that a low HDL cholesterol or vitamin D score is the unfavourable end, and the
+  chronotype score did not say which way it counts.** A score's claim now carries
+  `unfavourable` (`low` for HDL cholesterol, vitamin D, and the research scores for grip
+  strength, fat-free mass and physical activity); the dashboard and the skill say it. The
+  chronotype score reads "a high percentile means more of an evening person". The direction of
+  all 72 scores was compared with their sources; only the osteoporosis score was reversed.
+- **A DPYD deletion or insertion said "CPIC advises testing before fluoropyrimidines".** CPIC's
+  guideline is for a genotype already known; the note now names the bodies that do advise a
+  test (the EMA, DPWG).
+- **Predictions for variants ClinVar has not classified did not follow their sources.**
+  - A new truncating variant in TTN is a finding and a new missense there is research, as ACMG's list reports only TTN's
+    truncations; before, it was the other way round.
+  - A new loss of function in DSC2 or DSG2 is research with its reason, not left out.
+  - A predicted variant with an allele frequency above 1% in some population is no longer stated in a recessive gene, be
+    it a carrier finding, two copies or research; before, up to 5% was.
+- Truncating RYR1 and APOB variants are no longer marked actionable: they cause other diseases than malignant
+  hyperthermia and high cholesterol, for which ACMG lists the two genes. They are still shown (BR-195).
+- A copy-number event seen by both depth callers depended on the order in which the first caller lists its events. It
+  matters only where two events compete for one.
+- Smaller wordings: two strong MC1R variants read "red hair likely" (in the cited study most
+  people with two variants are blond or light brown); a CYP1A2 A/C genotype read "intermediate"
+  (in the cited study it is close to C/C); one X and no Y did not say
+  that depth cannot tell it from a man whose blood cells have nearly all lost the Y.
+- A research association tied at the smallest p-value was kept by its place in the download, so
+  a refresh could change its study and effect size with no new evidence; between two studies
+  the accession now decides. Two such rows of one study are still kept by their place (BR-208).
+
+### Changes
+
 - The closest-groups statement can name the Ashkenazi reference group on people held out of the
   reference (of the same array cohort as most of the people added to it). `genokeeper
   build-fine-panel` builds a second reference beside the first, with part of a public array
