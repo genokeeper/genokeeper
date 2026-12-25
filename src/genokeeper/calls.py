@@ -155,6 +155,14 @@ def built_from(calls_from: str) -> str:
     )
 
 
+# The run's `tools` hold this under `calls_scale` for a file with `Accepted.older_scale`.
+OLDER_SCALE = "without machine learning"
+OLDER_SCALE_NOTE = (
+    "This file was made without DRAGEN's machine-learning step. Its confidence numbers"
+    " are on an older scale that genokeeper has not checked."
+)
+
+
 class CallsRefused(RuntimeError):
     """The file is not one person's GRCh38 gVCF from DeepVariant or DRAGEN."""
 

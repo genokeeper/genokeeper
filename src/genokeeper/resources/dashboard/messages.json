@@ -8,6 +8,10 @@
     "en": "Built from a VCF called by {caller} outside genokeeper. Genotypes carry no measured error rate, and results that need reads are not assessed.",
     "ru": "Построено по VCF, который вне genokeeper получен программой {caller}. У генотипов нет измеренной вероятности ошибки, а результаты, которым нужны прочтения, не оценены."
   },
+  "calls_scale_note": {
+    "en": "This file was made without DRAGEN's machine-learning step. Its confidence numbers are on an older scale that genokeeper has not checked.",
+    "ru": "Файл получен без шага машинного обучения DRAGEN. Его оценки уверенности — в старой шкале, которую genokeeper не проверял."
+  },
   "tab_feed": {"en": "Feed", "ru": "Лента"},
   "tab_changes": {"en": "Changes", "ru": "Изменения"},
   "search_label": {"en": "Search", "ru": "Поиск"},

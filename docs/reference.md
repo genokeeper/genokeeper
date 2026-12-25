@@ -770,8 +770,9 @@ run's; a whole genome has not been run from a BAM or CRAM yet.
 
 ### Calls from a gVCF
 
-`genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant, for
-someone who has the calls and not the reads. With no reads in `data/raw/`, the one `*.vcf.gz`
+`genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant or
+DRAGEN, for someone who has the calls and not the reads. DRAGEN names its gVCF
+`*.hard-filtered.gvcf.gz` ([below](#a-dragen-gvcf)). With no reads in `data/raw/`, the one `*.vcf.gz`
 or `*.vcf` there is taken without the flag. With the reads of an original DNBSEQ-T7 run (the
 one platform accepted), use them instead, `--reads` for a BAM or CRAM and `--fastq1` with
 `--fastq2` for a FASTQ pair: a run from reads gives everything below, with measured error
@@ -785,9 +786,10 @@ be either reference or never looked at, and no negative could be stated from it.
 
 - **Refused in seconds, in one line, before any table is looked for:** a file that is not a VCF
   (a BCF is named), a directory, a file that cannot be read; no sample, or several; imputed
-  genotypes (`DS` or `GP`); another build (GRCh37 and T2T-CHM13 are named by chr1's length;
+  genotypes (`DS`; or `GP`, unless `MIN_DP` or DRAGEN's header says the caller wrote it); another build (GRCh37 and T2T-CHM13 are named by chr1's length;
   otherwise the first REF base that is not the lab's reference's); another caller by its
-  header; records that are not DeepVariant's gVCF (a symbolic ALT other than `<*>`, a block
+  header; records that are not that caller's gVCF (a symbolic ALT other than its own,
+  `<*>` for DeepVariant and `<NON_REF>` for DRAGEN; a block
   without `MIN_DP`, a variant record whose FILTER is `.`); and a file with no reference block,
   which is a plain VCF. The header and the first 100,000 records are read.
 - **Refused after the import:** a file that is not one whole germline genome. Its calls must
@@ -894,6 +896,45 @@ no whole genome has been run from a VCF on Linux or Windows yet.
   took 9 hours 28 minutes; its largest container used 11.45 GiB of the 15.6 GiB Docker had.
 
 Another caller version, and a file of another person, have not been run to the end.
+
+#### A DRAGEN gVCF
+
+`genokeeper run --vcf FILE.hard-filtered.gvcf.gz --sex male|female`. Everything above holds,
+with these differences:
+
+- **`--sex` is required.** DRAGEN writes a man's chrX with one allele, and the limits that read
+  the sex from the calls were measured on DeepVariant files. `genokeeper refresh` uses the sex
+  the store's newest run was given.
+- **Read as unknown:** a block with GQ 0, which DRAGEN's manual calls no evidence; a block or
+  a variant under any filter of DRAGEN's; and a genotype that calls an allele the caller did
+  not name. DRAGEN's own filters cover most of the coding bases of a few genes that have a
+  near copy elsewhere, so such a file says little of them: in one public genome of DRAGEN 4.4.7
+  about nine in ten of ClinVar's statements in GBA1 and in HBA1 and HBA2, and seven in ten in
+  CYP21A2, read unknown, against 0.5% of all.
+- **Called with the mask, or without.** DRAGEN writes no block on most masked bases and a few
+  at a region's edge, so the rule above would misjudge it. Its file counts as called with
+  the mask when its records cover at most 1% of the masked bases of chr1-22, X and Y, and the
+  median depth of the twelve true copies is at least 0.85 of the autosomes', a base with no
+  record counting as depth 0. Otherwise the twelve regions read as unknown. Of public files,
+  4.4.7 gives 0.0007% and 1.10; 3.7.6, called without the mask, 35% and 0.
+- **Files made without DRAGEN's machine-learning step** (no `##ML=` line, as in 3.7.6) are
+  read and graded the same. The run, the dashboard and `query` say that the file's confidence
+  numbers are on an older scale that genokeeper has not checked.
+- **Only the fields a run reads are copied** (GT, GQ, DP, MIN_DP, AD). The allele fraction is
+  taken from AD, as DRAGEN writes no VAF.
+
+Files of DRAGEN 3.7.6, 4.0.3, 4.2.7 and 4.4.7 were read, the first three in part; 4.5 and 4.6
+were not. A GATK gVCF whose header was changed to say DRAGEN would pass, since both write
+`<NON_REF>`.
+
+**Sequencing.com.** Two other open-source projects,
+[WGS Extract](https://github.com/WGSExtract/wgsextract-cli/blob/main/docs/interop.md) and
+[OwnGenome](https://github.com/GeiserX/OwnGenome/blob/main/docs/vendor-guide.md), report that Sequencing.com gives its
+customers a gVCF; WGS Extract says it is made by DRAGEN. We have not seen a customer's file and
+found no statement by the company. genokeeper checks the file before it grades anything. If
+the file is laid out differently, it stops with one line that says what differs. If that
+happens, please open an issue with the reason it gives. Leave out the file's path and any
+position, and never attach the file.
 
 ## The fine-scale reference
 

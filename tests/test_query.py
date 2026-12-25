@@ -9,7 +9,13 @@ import pytest
 from fixtures import snapshots_mini as sm
 from fixtures.store_mini import RUN, TOOLS, Row, seed, seed_coverage
 
-from genokeeper.calls import NEEDS_READS, UNMASKED_REASON, built_from
+from genokeeper.calls import (
+    NEEDS_READS,
+    OLDER_SCALE,
+    OLDER_SCALE_NOTE,
+    UNMASKED_REASON,
+    built_from,
+)
 from genokeeper.carrier import genotype
 from genokeeper.cli import main
 from genokeeper.genotype import gvcf
@@ -853,6 +859,12 @@ def test_cli_query_says_when_the_run_was_built_from_a_vcf(
     assert main(["query", "--db", str(path), "--json"]) == 0
     document = json.loads(capsys.readouterr().out)
     assert document["versions"]["calls_from"] == "DeepVariant 1.10.0"
+    con = connect(path)
+    older = json.dumps({**json.loads(tools), "calls_scale": OLDER_SCALE})
+    con.execute("UPDATE run SET tools = ?", [older])
+    con.close()
+    assert main(["query", "--db", str(path)]) == 0
+    assert capsys.readouterr().out.splitlines()[2] == OLDER_SCALE_NOTE
 
 
 def test_cli_query_prints_unassessed_counts_and_lists_them_on_request(

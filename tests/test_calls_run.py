@@ -972,3 +972,37 @@ def test_a_dragen_file_needs_the_sex(
         " sex from the calls was measured on DeepVariant files only"
     )
     assert not (genome.lab.paths.reports / "work" / "calls").exists()
+
+
+@pytest.mark.parametrize("older", [True, False])
+def test_the_run_says_when_dragens_file_was_made_without_machine_learning(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    older: bool,
+) -> None:
+    """The grades are the same; the run says it, and records it for every page. A refresh
+    takes no `--sex`: it runs on the one this run was given."""
+    header = dragen.HEADER.replace(dragen.ML, "") if older else dragen.HEADER
+    raw = genome.lab.paths.raw
+    for fastq in raw.glob("*.fq.gz"):
+        fastq.unlink()
+    gvcf = _gvcf(genome, tmp_path / "in", _as_dragen, header=header)
+    gvcf.replace(raw / "person.vcf")
+
+    command = [*_cli(genome, monkeypatch), "--sex", "male"]
+    assert cli.main(command) == 0
+
+    out = capsys.readouterr().out
+    assert (calls.OLDER_SCALE_NOTE in out) is older
+    assert " NoCall, or reference blocks with no evidence (GQ 0), read as" in out
+    with connect(genome.store) as con:
+        run_id = con.execute("SELECT run_id FROM run").fetchall()[0][0]
+        het = _row(con, run_id, BRCA1_HET[0])
+    assert _tools(genome, run_id).get("calls_scale") == (
+        calls.OLDER_SCALE if older else None
+    )
+    assert (het["dosage"], het["level"]) == ("1", "medium")
+    given = pipeline.default_input(genome.lab.paths)
+    assert given.foreign is not None and given.sex == "male"

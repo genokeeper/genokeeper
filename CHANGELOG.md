@@ -3,6 +3,13 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
+## [0.5.0] — unreleased
+
+- `genokeeper run --vcf FILE --sex male|female` reads one person's GRCh38 gVCF from DRAGEN too (its
+  `*.hard-filtered.gvcf.gz`), graded as a DeepVariant file is: no measured error rate, never above medium. `--sex` is
+  required. A file made without DRAGEN's machine-learning step is read and says so. Public GIAB files of DRAGEN 3.7.6
+  to 4.4.7 were read ([A DRAGEN gVCF](docs/reference.md#a-dragen-gvcf)).
+
 ## [0.4.0] — 2026-12-26
 
 Some statements of earlier versions were wrong, and some established findings were hidden.

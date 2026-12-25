@@ -508,11 +508,14 @@ def _banner(banner: Sequence[str] | None) -> str:
 
 def _calls_note(payload: dict[str, Any]) -> str:
     """For a run built from a VCF (its tools name `calls_from`), the line that says so,
-    shown under the intended use; none for a run from reads."""
+    shown under the intended use, and whether its confidence numbers are on DRAGEN's older
+    scale (`calls_scale`); none for a run from reads."""
     caller = payload["versions"].get("calls_from")
     if caller is None:
         return ""
     text = payload["messages"]["calls_note"].replace("{caller}", caller)
+    if "calls_scale" in payload["versions"]:
+        text += f" {payload['messages']['calls_scale_note']}"
     return f'<p class="frame-note">{html.escape(text)}</p>'
 
 

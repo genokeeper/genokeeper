@@ -6086,6 +6086,8 @@ def run_genome(
     if foreign is not None:
         # The file's caller, not this pipeline's DeepVariant.
         tools["calls_from"] = calls_from
+        if foreign.older_scale:
+            tools["calls_scale"] = calls.OLDER_SCALE
     elif (deepvariant := _header_value(vcf, "DeepVariant_version")) is not None:
         tools["deepvariant"] = deepvariant
 
@@ -6380,11 +6382,25 @@ def reads_step(
 
 @dataclass(frozen=True)
 class RunInput:
-    """What `run_genome` is built from: a FASTQ pair, or an accepted gVCF."""
+    """What `run_genome` is built from: a FASTQ pair, or an accepted gVCF with the sex it
+    needs given."""
 
     fastq1: Path | None = None
     fastq2: Path | None = None
     foreign: calls.Accepted | None = None
+    sex: Sex | None = None
+
+
+def _sex_given(store: Path) -> Sex | None:
+    """The sex the newest run in `store` was given, if it was given one."""
+    if not store.is_file():
+        return None
+    with duckdb.connect(str(store), read_only=True) as con:
+        row = con.execute(
+            "SELECT inputs FROM run ORDER BY started_at DESC, run_id DESC LIMIT 1"
+        ).fetchone()
+    said = {} if row is None else json.loads(row[0]).get("sex", {})
+    return cast(Sex, said["value"]) if said.get("decided_by") == "given" else None
 
 
 def default_input(paths: Paths) -> RunInput:
@@ -6392,12 +6408,16 @@ def default_input(paths: Paths) -> RunInput:
     CRAM there read back through `checked_reads` and `reads_step` (a CRAM only from its
     cached pair, there being no `--reference`); or the VCF there through `checked_calls`.
     `genokeeper refresh` runs on it, so a store built from a VCF is refreshed from that
-    file alone."""
+    file alone. A refresh takes no `--sex`, and a DRAGEN file needs one: it is the one the
+    store's newest run was given."""
     found = delivered(paths.raw)
     if isinstance(found, tuple):
         return RunInput(*found)
     if found.name.endswith(_VCF_NAMES):
-        return RunInput(foreign=checked_calls(paths, found))
+        accepted = checked_calls(paths, found)
+        dragen = accepted.caller == calls.DRAGEN
+        sex = _sex_given(paths.reports / STORE_NAME) if dragen else None
+        return RunInput(foreign=accepted, sex=sex)
     checked_reads(paths, found, None)
     return RunInput(*reads_step(paths, found, None))
 
@@ -6515,11 +6535,18 @@ def _genome(args: argparse.Namespace) -> int:
             f"{calls.built_from(calls_from)}. Whether the file was merged, normalised"
             " or lifted over after its caller wrote it cannot be checked"
         )
+        if "calls_scale" in tools:
+            print(calls.OLDER_SCALE_NOTE)
         if made_no_call := inputs["vcf"]["made_no_call"]:
             # The count alone: a filter's name is text the file's author wrote.
+            no_evidence = (
+                " or reference blocks with no evidence (GQ 0),"
+                if inputs["vcf"]["caller"] == calls.DRAGEN
+                else ""
+            )
             print(
                 "records under another filter than PASS, RefCall and NoCall,"
-                f" read as no-calls (genotype unknown): {made_no_call}"
+                f"{no_evidence} read as no-calls (genotype unknown): {made_no_call}"
             )
         if in_mask := inputs["vcf"]["in_mask"]:
             print(
@@ -6578,7 +6605,8 @@ def register(subparsers: Subparsers) -> None:
     g.add_argument(
         "--vcf",
         type=Path,
-        help="one person's GRCh38 gVCF from DeepVariant, in place of the reads: its"
+        help="one person's GRCh38 gVCF from DeepVariant or DRAGEN (which needs --sex),"
+        " in place of the reads: its"
         " genotypes carry no measured error rate, and what needs reads is not assessed;"
         " default: the one data/raw/*.vcf.gz or *.vcf when there are no reads",
     )

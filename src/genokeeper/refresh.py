@@ -654,6 +654,7 @@ def _command(args: argparse.Namespace) -> int:
                 fastq1=given.fastq1,
                 fastq2=given.fastq2,
                 foreign=given.foreign,
+                sex=given.sex,
                 clinvar38=newest_clinvar38(paths.lab),
                 faf=open_faf_table(paths.lab),
             )
