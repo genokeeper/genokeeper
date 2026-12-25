@@ -5,6 +5,51 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [0.3.2] — unreleased
 
+### Errors of released versions, corrected
+
+Each of these told a person something its own source does not say. They are in every release
+up to 0.3.1 that has the feature. A store keeps the old text until the genome is run again
+(`genokeeper run`; the cached steps are reused).
+
+- **The osteoporosis score was read backwards.** PGS002768 was shown as "bone mineral density (a
+  low percentile means a higher osteoporosis risk)". The PGS Catalog describes it as a score "with
+  high PRS indicating low BMD" and evaluates it for osteoporosis: a HIGH percentile is the
+  higher risk. A person in a high tenth was told the reverse, and so was one in a low tenth. The
+  condition now reads "osteoporosis (… a high percentile means lower bone mineral density, a
+  higher osteoporosis risk)".
+- **HLA-B\*40:01 was shown as a risk allele for severe skin reactions to carbamazepine.** The
+  annotation it cited says its carriers have "a decreased, but not absent, risk". The row is
+  removed; the other ten drug alleles were read again and each is an increased risk in its
+  annotation.
+- **No SMN1 copy was called "a calling error in a healthy adult".** No copy is the genotype of
+  spinal muscular atrophy, which can begin in adulthood. When both callers find none it is now a
+  finding under risks, worded as possible zero copies to confirm by MLPA, a false zero possible
+  and its rate not measured, not a diagnosis. A zero at STRC, which stays unassessed, is no longer
+  called a calling error either.
+- **A research association called its allele a "risk allele" also when the study gives it lower
+  odds.** Since 2021 the GWAS Catalog keeps an odds ratio under 1 as reported. A finding's claim
+  now carries `effect_direction` (`higher`, `lower`, or none), and the skill says "associated
+  with lower odds" for such an allele. Still open: a person with no copy of a lower-odds allele
+  reads a non-finding (BR-189).
+- **A repeat finding did not say whose it was.** A woman with one expanded AR copy of two was
+  graded as a man is; she is now filed under carrier status (women with one expanded copy are
+  typically unaffected). Both FXN alleles expanded, the genotype of Friedreich ataxia, was filed
+  as carrier status; it is now under risks and says so.
+- **A repeat size was called "below the disease range" where another source puts it inside.**
+  The thresholds are STRchive's; MedlinePlus says people with 29 to about 39 JPH3 repeats may
+  develop symptoms and puts ATXN3's disease above 50 repeats. Such a size now says that sources
+  differ, and is still not a finding.
+- Smaller wordings: two strong MC1R variants read "red hair likely" (in the cited study most
+  people with two variants are blond or light brown); a CYP1A2 A/C genotype read "intermediate"
+  (in the cited study it is close to C/C); the skill named bone density as the one score where a
+  low percentile is the unfavourable side (it is HDL cholesterol's); one X and no Y did not say
+  that depth cannot tell it from loss of Y in nearly all blood cells of a man.
+- A research association tied at the smallest p-value was kept by its place in the download, so
+  a refresh could change its study and effect size with no new evidence; the study accession
+  now decides.
+
+### Changes
+
 - The closest-groups statement can name the Ashkenazi reference group on people held out of the
   reference (of the same array cohort as most of the people added to it). `genokeeper
   build-fine-panel` builds a second reference beside the first, with part of a public array
