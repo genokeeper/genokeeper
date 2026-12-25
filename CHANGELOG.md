@@ -20,6 +20,22 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
     it a carrier finding, two copies or research; before, up to 5% was.
 - A copy-number event seen by both depth callers no longer depends on the order in which the first caller lists its
   events. It did in every version that has the depth screen; it matters only where two events compete for one.
+- **Established disease variants were hidden, in every version since 0.1.0. Run `genokeeper run` again to see them:**
+  results already stored keep the old answers.
+  - A pathogenic ClinVar variant more common than its gene's BS1 threshold was called "conflicting", which is hidden
+    by default, whatever its review. Now two review stars or more, without a conflict, keep their level, and the
+    statement says the variant is more common than expected. Among them: BRCA2 R2318Ter, TTR V142I, RET V804M and
+    two copies of MUTYH Y179C or G396D (BR-193).
+  - A variant in two overlapping genes could be shown under the wrong one: NTHL1 Q82Ter as TSC2, LPAR6's as RB1, some
+    of FBXO11's as MSH6. It is now filed under the gene whose disease its record names; 14 of FBXO11's still are not
+    (BR-200, BR-204).
+  - A variant whose record also names a disease ClinGen rates Limited was hidden, though the record names a
+    well-established disease of the same gene too: RAD51C's ovarian cancer, TRIM32's muscular dystrophy.
+  - Prothrombin G20210A was "limited" and hidden (BR-201). G6PD V68M, the common African A- variant, and CFTR's 5T were
+    "conflicting"; 5T says that one copy alone usually causes no disease, and `genokeeper genotype` no longer calls it
+    carrier status.
+- Truncating RYR1 and APOB variants are no longer marked actionable: they cause other diseases than malignant
+  hyperthermia and high cholesterol, for which ACMG lists the two genes. They are still shown (BR-195).
 - The closest-groups statement can name the Ashkenazi reference group on people held out of the
   reference (of the same array cohort as most of the people added to it). `genokeeper
   build-fine-panel` builds a second reference beside the first, with part of a public array

@@ -84,6 +84,8 @@ class RunContext:
     gene_calls: frozenset[str] = frozenset()
     # Gene -> who gave its validity when it is not ClinGen (`evidence.gencc.merge`).
     validity_source: Mapping[str, str] = field(default_factory=dict)
+    # Gene -> its diseases by ClinGen and GenCC both (`evidence.gencc.gene_diseases`).
+    diseases: Mapping[str, list[Curation]] = field(default_factory=dict)
 
 
 class Source(Protocol):

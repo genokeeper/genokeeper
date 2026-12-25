@@ -84,3 +84,40 @@ def test_limited_is_not_positive() -> None:
     assert found == CurationMatch("Disputed", matched=True)
     found = match_curation("GENE", _diseases("MONDO:0000004"), CURATIONS, "Definitive")
     assert found == CurationMatch("Limited", matched=True)
+
+
+# TRIM32 as ClinGen and GenCC curate it (exports of 2026-12-13). ClinVar 7350, D487N, names
+# Bardet-Biedl syndrome 11 and Hutterite muscular dystrophy
+# (https://www.ncbi.nlm.nih.gov/clinvar/variation/7350/).
+BBS11, DYSTROPHY, HUTTERITE = "MONDO:0014439", "MONDO:0015152", "MONDO:0009683"
+TRIM32 = [Curation(BBS11, "Limited"), Curation(DYSTROPHY, "Definitive")]
+BY_GENCC = [*TRIM32, Curation(HUTTERITE, "Definitive")]
+
+
+def _trim32(
+    named: list[str], curated: list[Curation], known: list[Curation], level: str
+) -> CurationMatch:
+    ids = [frozenset({m}) for m in named]
+    return match_curation("TRIM32", ids, {"TRIM32": curated}, level, known)
+
+
+def test_a_limited_match_does_not_speak_for_the_records_other_disease() -> None:
+    both = _trim32([BBS11, HUTTERITE], TRIM32, BY_GENCC, "Definitive")
+    assert both == CurationMatch("Definitive", matched=False)
+
+
+def test_a_limited_match_stands_without_another_curated_disease() -> None:
+    limited = CurationMatch("Limited", matched=True)
+    # The record names that disease alone, or beside one nobody curates for the gene.
+    assert _trim32([BBS11], TRIM32, BY_GENCC, "Definitive") == limited
+    assert _trim32([BBS11, "MONDO:0015356"], TRIM32, BY_GENCC, "Definitive") == limited
+    # The other disease is no better than Limited; or the gene is not.
+    weak = [*TRIM32, Curation(HUTTERITE, "Limited")]
+    assert _trim32([BBS11, HUTTERITE], TRIM32, weak, "Definitive") == limited
+    assert _trim32([BBS11, HUTTERITE], TRIM32[:1], BY_GENCC, "Limited") == limited
+
+
+def test_a_disputed_match_is_never_outweighed() -> None:
+    disputed = [Curation(BBS11, "Disputed"), TRIM32[1]]
+    found = _trim32([BBS11, HUTTERITE], disputed, BY_GENCC, "Definitive")
+    assert found == CurationMatch("Disputed", matched=True)
