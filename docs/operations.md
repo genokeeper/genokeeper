@@ -45,11 +45,15 @@ May be deleted once `genokeeper calibrate` says every table is current:
 
 On a Mac, Docker's virtual machine keeps the space of a deleted file that a container used. A run empties
 most of its large temporary files before it deletes them, so that their space comes back at once
-(measured on DeepVariant's step with a small sample, not on a whole genome). These still wait for a
-restart of Docker Desktop ([BR-120](bugs/BR-120.md)):
-- what `bootstrap.sh` unpacks and deletes while it builds its references, about 62 GB in all: 15.2 GB of
-  the panel in each of three builds, and 16.4 GB of frequencies in the last;
+(measured on DeepVariant's step with a small sample, not on a whole genome). `bootstrap.sh` does the same
+with the panel and the frequencies it unpacks for its references (not measured on a bootstrap). These
+still wait for a restart of Docker Desktop ([BR-120](bugs/BR-120.md)):
 - what a tool deletes inside its own container;
+- plink2's working files of `genokeeper build-fine-panel`, and its pruning lists in
+  `bootstrap.sh --with-typing`, of a size not measured;
+- the frequency files (`roh/.freq.*`, up to 16.4 GB) that a killed build of version 0.3.1 or earlier
+  left. The next finished build deletes them without emptying them first, because a build of that
+  version could still be reading them;
 - the old alignment that `clean` deletes, and what you delete by hand.
 
 A restart stops every container, so do it when none is at work.

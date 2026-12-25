@@ -56,7 +56,6 @@ import re
 import shutil
 import sys
 import tarfile
-import tempfile
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from compression import zstd
@@ -72,6 +71,7 @@ from genokeeper.containers import (
     container_user,
     docker_memory,
     run_container,
+    shared_folder,
 )
 from genokeeper.genotype.gvcf import Allele, Called
 from genokeeper.genotype.sites import site_genotype
@@ -231,8 +231,7 @@ def ancestry_positions(panel: Path, out_dir: Path) -> Path:
     pinned image; its GRCh38 variant file, every variant, is kept beside them
     (`PANEL_PVAR_NAME`). `ValueError` for a panel without exactly one of each GRCh38 member."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=out_dir, prefix=".panel-") as tmp:
-        work = Path(tmp)
+    with shared_folder(out_dir, ".panel-") as work:
         found = extract_panel_members(panel, work)
         prefix = found[".pgen"].removesuffix(".pgen")
         run_container(
