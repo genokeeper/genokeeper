@@ -11,8 +11,8 @@ expansions, SMN1 and research associations; each error is listed below with what
 what is said now. To get the corrected results, update and run `genokeeper run` again, or
 `genokeeper refresh`. No calibration table has to be built again, and the alignment, the variant
 calling and the annotation of new variants are not repeated. After 0.3.1 the polygenic scores are
-computed again, which took [MEASURED: hours] on a public genome on one Mac, and the other
-repeated steps took about a quarter of an hour there (the list is below). No result of
+computed again, which took just under three hours on a public genome on one Mac, and the
+other repeated steps took about a quarter of an hour there (the list is below). No result of
 Genokeeper is a diagnosis, before this version or after it.
 
 ### Errors of released versions, corrected
@@ -31,7 +31,8 @@ What the next run costs after 0.3.1 (an older version repeats more):
   SpliceAI), and the callers of deletions, copy number, insertions, repeats, SMN1 and the
   paralog loci.
 - Repeated, and the longest part: both polygenic-score steps, the chosen scores' and the research
-  scores', with the genotypes they read. They took [MEASURED: hours] on public HG002 on one Mac.
+  scores', with the genotypes they read. They took 2 hours 51 minutes on public HG002 on one
+  Mac with 16.7 GB of memory given to Docker.
 - Repeated from the calls the run already has, with the time each took in earlier runs of
   public HG002 on one Mac: the Neanderthal share (about 7 minutes), and the research
   associations and ClinVar's variants (a few minutes together). The ancestry panel's allele
@@ -119,10 +120,11 @@ What the next run costs after 0.3.1 (an older version repeats more):
   Three scoring files give a list of possible other alleles in place of one; we wrote every guessed allele beside
   the real one, and the scoring pipeline drops such a position, for every score that uses it. Now each allele has a
   row of its own, and a guessed one is written only where no score and no ancestry position names one. On public
-  HG002, [MEASURED: n] of the 45 scores are now below 0.75, not 31 (BR-196).
-  - The percentile and Z of every score can move, also of those shown before, because the ancestry comparison now
-    reads positions that were dropped too; the closest population could change with them. On HG002 the 14 scores
-    shown before moved by at most [MEASURED: percentile points] and [MEASURED: Z].
+  HG002 none of the 45 scores is below 0.75 now; the lowest overlap is 0.886 (BR-196).
+  - The percentile and Z of every score can move, also of those shown before: they were computed without up to a
+    quarter of their variants, and the ancestry comparison now reads positions that were dropped too. On HG002, 6
+    of the 14 scores shown before moved by more than 5 percentile points, the most by 29.8 points (0.74 in Z). The
+    closest population stayed the same there; on another genome it could change.
   - Where a person has two other alleles than the reference at a position, the scores could read a copy of the
     reference that the person does not have. It is now a no-call, which counts as the reference panel's average
     (BR-040; still open for the pharmacogenomics, homozygosity, blood group and ancestry steps).
