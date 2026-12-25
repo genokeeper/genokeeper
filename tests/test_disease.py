@@ -233,6 +233,16 @@ def test_the_files_order_does_not_choose_the_disease() -> None:
     named = [AMD2, CORD3, other.mondo]
     notes = {_rated("ABCA4", *named, gencc=g).note for g in (both, both[::-1])}
     assert len(notes) == 1 and "early-onset retinal dystrophy" in str(notes)
+    # Two bad ratings of one class: the same.
+    bad = [
+        _cur("MONDO:0000008", "Disputed", "disease b"),
+        _cur("MONDO:0000007", "Disputed", "disease a"),
+    ]
+    named_all = _diseases("MONDO:0000007", "MONDO:0000008", CORD3)
+    for rated in (bad, bad[::-1]):
+        known = [*rated, *BY_GENCC["ABCA4"]]
+        found = match_curation("G", named_all, {"G": rated}, "Disputed", known)
+        assert "Disputed for disease a;" in str(found.note)
     # The best supported one, not the first.
     weaker = replace(other, classification="Moderate")
     assert "cone-rod" in str(_rated("ABCA4", *named, gencc=[weaker, both[0]]).note)

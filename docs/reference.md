@@ -1115,8 +1115,17 @@ recessive; carrier status, with a note naming the dominant disease, when it name
 (nonsense, frameshift, splice site) is such a risk only in a gene whose loss of one copy
 ClinGen's dosage score calls sufficient (3): laboratories file recessive losses of function
 under a gene's dominant disease too (SCN4A, COL7A1). This is the cautious side, and it misses
-some true risks, such as HBB's truncating dominant beta-thalassemia, which stays carrier status with the note,
-and ALG9's kidney cysts, which are no finding at one copy. A woman's one X-linked copy
+true risks. In ClinVar's release of 2026-12-08, 310 records whose every rated disease a source
+calls dominant are not shown as that risk at one copy: 198
+are no finding and 112 carrier status, as before this rule. Many are real risks: PIK3R1's
+immunodeficiency 36 (15), DSG1's palmoplantar keratoderma (8), the cystic kidney or liver disease of
+IFT140 (13), ALG8 (6) and ALG9 (7), ROR2's brachydactyly B1 (5), KIDINS220's (16) and COCH's
+dominant deafness (4, all missense: a submitter lists that disease as recessive too) among the
+first; ALX4's parietal foramina (5) and HBB's truncating dominant beta-thalassemia (3) among the
+second. Twelve have three review stars, an expert panel's: 8 of PIK3R1's and COCH's 4. So "no finding"
+at one copy in such a gene does not rule its dominant disease out. In the other direction, a missense variant
+follows the disease its record names, also where that is wrong: WFS1 L804P (430096) names dominant
+deafness 6, though its submitters describe recessive Wolfram syndrome. A woman's one X-linked copy
 is carrier status with a note that it can affect her too, and a risk in GLA and OTC, where
 ACMG SF reports every heterozygous woman. A record is graded on ClinGen's curation of a disease
 it names. Where that is Disputed, Refuted or Limited and the record names another disease that

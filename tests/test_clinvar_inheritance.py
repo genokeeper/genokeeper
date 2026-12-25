@@ -167,6 +167,33 @@ def test_a_disease_called_recessive_is_not_dominant() -> None:
     assert dominance(ids, name, known) == Dominance()
 
 
+def test_a_general_name_is_not_dominant_where_a_form_of_it_is_recessive() -> None:
+    """TMC1 2735281, N467del, and 3895770 name "Non-syndromic genetic hearing loss" alone.
+    ClinGen curates TMC1 for it once, as dominant; GenCC holds TMC1's recessive deafness 7,
+    which is what the submissions describe."""
+    general = Curation(
+        "MONDO:0019497",
+        "Definitive",
+        frozenset({"AD"}),
+        "nonsyndromic genetic hearing loss",
+    )
+    form = "autosomal {} nonsyndromic hearing loss {}"
+    dominant = Curation(
+        "MONDO:0011708", "Strong", frozenset({"AD"}), form.format("dominant", 36)
+    )
+    seven = Curation(
+        "MONDO:0010967", "Definitive", frozenset({"AR"}), form.format("recessive", 7)
+    )
+    ids, known = [frozenset({"MONDO:0019497"})], [general, dominant, seven]
+    assert not dominance(ids, "x", known, [general]).only
+    # The dominant form by its own name; and the general one without a recessive form, or
+    # with one held as both (DEPDC5's focal epilepsies).
+    assert dominance([frozenset({"MONDO:0011708"})], "x", known, [general]).only
+    assert dominance(ids, "x", [general, dominant], [general]).only
+    both = replace(seven, modes=frozenset({"AD", "AR"}))
+    assert dominance(ids, "x", [general, both], [general]).only
+
+
 def test_the_note_names_two_diseases_at_most() -> None:
     names = ("c", "a", "b", "d")
     grade = _grade("GJB2", dominance=Dominance(names=names))
@@ -189,6 +216,32 @@ def test_a_lost_copy_is_a_dominant_risk_only_where_clingen_says_so(
     tmp_path: Path, gene: str, consequence: str, topic: str
 ) -> None:
     disease = Curation("MONDO:0008224", "Definitive", frozenset({"AD"}), "paralysis")
+    grade = _one_copy(tmp_path, gene, consequence, [disease], [disease])
+    assert (str(grade.kind), str(grade.topic)) == ("finding", topic)
+    assert ("also names a dominant" in str(grade.reason)) == (topic == "carrier")
+
+
+def test_clingens_bad_rating_reaches_the_claims_dominance(tmp_path: Path) -> None:
+    """HBA2's familial erythrocytosis 7: Limited by ClinGen, Strong and dominant by GenCC.
+    One copy stays carrier status, and no text calls the disease dominant."""
+    strong = Curation("MONDO:0008224", "Strong", frozenset({"AD"}), "erythrocytosis 7")
+    limited = replace(strong, classification="Limited")
+    grade = _one_copy(
+        tmp_path, "HBA2", "SO:0001583|missense_variant", [limited], [limited, strong]
+    )
+    assert str(grade.topic) == "carrier"
+    assert "dominant" not in str(grade.reason)
+
+
+def _one_copy(
+    tmp_path: Path,
+    gene: str,
+    consequence: str,
+    rated: list[Curation],
+    known: list[Curation],
+) -> ValidityGrade:
+    """One copy, in a woman, of a variant whose one named disease is MONDO:0008224, graded
+    as a run grades it: `rated` ClinGen's curations of the gene, `known` both sources'."""
     claim = Claim(
         variation_id=2133553,
         gene=gene,
@@ -208,7 +261,7 @@ def test_a_lost_copy_is_a_dominant_risk_only_where_clingen_says_so(
         run_id="20261020T000000Z-abcdef",
         lists=LISTS,
         grading=load_grading(),
-        curations={gene: [disease]},
+        curations={gene: rated},
         gene_level={gene: "Definitive"},
         faf=FafTable.open(write_faf_table(tmp_path / "faf")),
         ba1_exceptions=frozenset(),
@@ -216,13 +269,20 @@ def test_a_lost_copy_is_a_dominant_risk_only_where_clingen_says_so(
         male=False,
         haploid=lambda chrom, pos: False,
         source_version="20261208",
-        diseases={gene: [disease]},
+        diseases={gene: known},
         haploinsufficient=frozenset({"HNRNPU"}),
     )
     het = Called("0/1", "1", RowType.PASS, 50, 30, (15, 15, 0), 0.5, ())
-    grade = grade_claim(claim, het, ctx, None)
-    assert (str(grade.kind), str(grade.topic)) == ("finding", topic)
-    assert ("also names a dominant" in str(grade.reason)) == (topic == "carrier")
+    return grade_claim(claim, het, ctx, None)
+
+
+def test_a_single_copy_that_is_no_finding_carries_the_note_too() -> None:
+    """ALG9, on no carrier list: the skill explains the note there as well."""
+    grade = _grade("ALG9", inheritance="AR", dominance=Dominance(names=("cysts",)))
+    assert (str(grade.kind), grade.reason) == (
+        "non_finding",
+        DOMINANT_NOTE.format("cysts"),
+    )
 
 
 def test_a_recessive_sf_gene_keeps_the_lists_mode() -> None:

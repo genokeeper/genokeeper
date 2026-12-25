@@ -165,7 +165,16 @@ def dominance(
     for ids, name in zip(diseases, names.split("|"), strict=False):
         if not ids:
             continue
-        curated = [c.modes for c in supported if c.mondo in ids]
+        own = [c for c in supported if c.mondo in ids]
+        curated = [c.modes for c in own]
+        # A general name covers its recessive forms: ClinGen curates TMC1 for "nonsyndromic
+        # genetic hearing loss" as dominant alone, GenCC its recessive deafness 7 too.
+        if any(
+            c.modes == {"AR"} and _subtype(c.name, d.name)
+            for d in own
+            for c in supported
+        ):
+            curated.append(frozenset({"AR"}))
         if "recessive" in name.lower():
             curated = []
         modes.append(frozenset[str]().union(*curated))
