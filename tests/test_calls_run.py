@@ -1004,5 +1004,27 @@ def test_the_run_says_when_dragens_file_was_made_without_machine_learning(
         calls.OLDER_SCALE if older else None
     )
     assert (het["dosage"], het["level"]) == ("1", "medium")
-    given = pipeline.default_input(genome.lab.paths)
-    assert given.foreign is not None and given.sex == "male"
+
+
+@pytest.mark.parametrize("sex", ["male", "female"])
+def test_a_refresh_of_a_dragen_store_runs_on_the_sex_its_newest_run_was_given(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    sex: str,
+) -> None:
+    """`genokeeper refresh` has no `--sex` to be asked for. With no run that was given
+    one, nothing is guessed: the run is refused, naming the flag."""
+    raw = genome.lab.paths.raw
+    for fastq in raw.glob("*.fq.gz"):
+        fastq.unlink()
+    gvcf = _gvcf(genome, tmp_path / "in", _as_dragen, header=dragen.HEADER)
+    gvcf.replace(raw / "person.vcf")
+    assert pipeline.default_input(genome.lab.paths).sex is None
+    other = {"male": "female", "female": "male"}[sex]
+    for given in (other, sex):
+        assert cli.main([*_cli(genome, monkeypatch), "--sex", given]) == 0
+
+    found = pipeline.default_input(genome.lab.paths)
+
+    assert found.foreign is not None and found.sex == sex

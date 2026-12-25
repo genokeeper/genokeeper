@@ -1063,6 +1063,33 @@ def test_command_announces_each_fetch_and_a_refused_run(
     assert f"the run was refused: {type(refused.value).__name__}" in err
 
 
+def test_command_runs_on_the_input_and_the_sex_it_found(
+    lab: Lab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given = RunInput(sex="female")
+    ran: list[dict[str, Any]] = []
+
+    def fake(paths: Paths, **kw: Callable[..., Any]) -> RefreshRecord:
+        kw["run"]()
+        at = datetime(2026, 10, 1, tzinfo=UTC)
+        return RefreshRecord(at, at, "complete", (), None, None, None)
+
+    def run_genome(paths: Paths, **kw: Any) -> str:
+        ran.append(kw)
+        return "run"
+
+    monkeypatch.setattr(refresh, "refresh", fake)
+    monkeypatch.setattr(refresh, "load_paths", lambda: lab.paths)
+    monkeypatch.setattr(refresh, "default_input", lambda _: given)  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+    monkeypatch.setattr(refresh, "newest_clinvar38", lambda _: None)  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+    monkeypatch.setattr(refresh, "open_faf_table", lambda _: None)  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+    monkeypatch.setattr(refresh, "run_genome", run_genome)
+
+    cli.main(["refresh"])
+
+    assert [kw["sex"] for kw in ran] == ["female"]
+
+
 def test_an_unknown_tone_refuses_the_refresh_before_it_runs(
     lab: Lab, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
