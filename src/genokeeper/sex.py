@@ -36,6 +36,11 @@ from genokeeper.store.db import Kind, Topic, Validity
 type Sex = Literal["male", "female"]
 
 SCREENING = "screening result, needs a karyotype"
+# `y_absent_max` is a cut-off on a continuum: just above it the same depth reads "loss of Y".
+NO_Y_NOTE = (
+    "depth cannot tell this from loss of Y in nearly all blood cells of a man, which is"
+    " common with age"
+)
 
 
 class SexRefused(RuntimeError):
@@ -235,7 +240,7 @@ def karyotype(d: Dosage, t: DosageThresholds) -> Karyotype:
     ratios = f"X ratio {d.x_ratio:.2f}, Y ratio {d.y_ratio:.2f}"
     if x == 1 and d.y_ratio <= t.y_absent_max:
         return Karyotype(
-            "45,X", Kind.FINDING, risk, moderate, f"{SCREENING}: one X, no Y ({ratios})"
+            "45,X", Kind.FINDING, risk, moderate, f"{SCREENING}: one X, no Y ({ratios}); {NO_Y_NOTE}"
         )
     if x is None or y is None:
         return Karyotype(

@@ -1006,7 +1006,9 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   ancestry in the reference panel". It is a relative standing, never
   an absolute risk, a probability of the disease or a diagnosis; most people with a high
   score never get the disease and many with a low one do. A measurement's score reads as its
-  condition says: bone mineral density's is the one where a LOW percentile is the risk.
+  trait is named: HDL cholesterol's is the one where a LOW percentile is the unfavourable
+  side. The osteoporosis score (PGS002768) is built from bone density the other way round,
+  so its HIGH percentile means lower bone density, the higher osteoporosis risk.
 - `validity.level` `moderate` means the score was evaluated in the PGS Catalog in the
   user's closest population; `limited` means it was not (or the population was assigned
   with low confidence, `validity.reason`): say the percentile is less certain there.

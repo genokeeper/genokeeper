@@ -250,11 +250,14 @@ licence = "PGS obtained from the Catalog should be cited appropriately, and used
 # A heel bone-density score of a UK Biobank GWAS, evaluated for osteoporosis in FinnGen (OR
 # 1.31 per SD), as the hypertension score is evaluated for hypertension; the multi-ancestry
 # PGS005155 is evaluated only in a Korean cohort.
-# Its sign: LRP5 rs3736228's T (A1330V, lowers bone density) weighs -0.01032524 in the
-# GRCh38 harmonised file, so a high percentile is denser bone, a lower osteoporosis risk.
+# Its sign: the Catalog describes it as "PGS for bone mineral density (BMD), with high PRS
+# indicating low BMD" and evaluates it for osteoporosis at OR 1.31 per SD. In the GRCh38
+# harmonised file LRP5 rs3736228's effect allele is C (other allele T, A1330V, which lowers
+# bone density) at -0.01032524: the allele of denser bone lowers the score. So a high
+# percentile is less dense bone, a higher osteoporosis risk.
 [[score]]
 pgs_id = "PGS002768"  # BMD_prscs, 1,091,549 variants, PRS-CS
-condition = "bone mineral density (a low percentile means a higher osteoporosis risk)"
+condition = "osteoporosis (a bone-density score built so that a high percentile means lower bone mineral density, a higher osteoporosis risk)"
 trait_efo = "EFO_0009270"  # heel bone mineral density
 publication = "Mars N et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2022.10.009"
 development_ancestry = "GWAS EUR 100%"
