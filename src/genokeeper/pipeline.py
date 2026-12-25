@@ -317,7 +317,12 @@ from genokeeper.evidence.frequency import (
     faf_folder,
     load_ba1_exceptions,
 )
-from genokeeper.evidence.gencc import gencc_date, load_gencc, newest_gencc
+from genokeeper.evidence.gencc import (
+    gencc_date,
+    gene_diseases,
+    load_gencc,
+    newest_gencc,
+)
 from genokeeper.evidence.gencc import merge as merge_gencc
 from genokeeper.evidence.gwas import DOWNLOAD as GWAS_DOWNLOAD
 from genokeeper.evidence.gwas import (
@@ -4522,9 +4527,12 @@ def run_genome(
     gencc = newest_gencc(lab)
     validity_source: dict[str, str] = {}
     gencc_input: dict[str, object] = {"present": False, "reason": GENCC_MISSING}
+    diseases = curations
     if gencc is not None:
         try:
-            curations, validity_source = merge_gencc(curations, load_gencc(gencc))
+            submissions = load_gencc(gencc)
+            diseases = gene_diseases(curations, submissions)
+            curations, validity_source = merge_gencc(curations, submissions)
             gencc_input = {
                 **_file(gencc, sha256_file(gencc)),
                 "date": gencc_date(gencc),
@@ -4844,7 +4852,7 @@ def run_genome(
         "claims.json",
         build_claims_step,
     )
-    claims = own_genes(_claim_set(steps["claims"].path), curations)
+    claims = own_genes(_claim_set(steps["claims"].path), diseases)
 
     def build_genotypes(out: Path) -> None:
         # Its staging directory under reports/work: the deny rules cover it.

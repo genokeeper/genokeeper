@@ -17,6 +17,7 @@ from genokeeper.evidence.gencc import (
     GENCC_FILE,
     aggregate,
     gencc_date,
+    gene_diseases,
     load_gencc,
     merge,
     newest_gencc,
@@ -166,3 +167,21 @@ def test_newest_gencc(tmp_path: Path) -> None:
         (tmp_path / "gencc" / day).mkdir(parents=True)
     (tmp_path / "gencc" / "20261025" / GENCC_FILE).write_text("x")
     assert newest_gencc(tmp_path) == tmp_path / "gencc" / "20261025" / GENCC_FILE
+
+
+def test_both_sources_name_a_genes_diseases() -> None:
+    """The gene a ClinVar record is filed under is read from both sources: ClinGen curates
+    FAS for other diseases than the one GenCC's submitters give it."""
+    clingen = {"FAS": [Curation("MONDO:1", "Definitive")]}
+    gencc = {
+        "FAS": [Curation("MONDO:2", "Strong"), Curation("MONDO:3", "Strong")]
+        + [Curation("MONDO:3", "Refuted")],
+        "LPAR6": [Curation("MONDO:4", "Strong")],
+    }
+    found = gene_diseases(clingen, gencc)
+    assert found["FAS"] == [
+        Curation("MONDO:1", "Definitive"),
+        Curation("MONDO:2", "Strong"),
+        Curation("MONDO:3", "Disputed"),
+    ]
+    assert found["LPAR6"] == [Curation("MONDO:4", "Strong")]

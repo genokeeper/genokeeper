@@ -24,7 +24,7 @@ from typing import Any, Literal, NoReturn
 import duckdb
 import pysam
 import pytest
-from fixtures.clingen_mini import write_dosage
+from fixtures.clingen_mini import write_dosage, write_gene_validity
 from fixtures.clinvar_mini import write_clinvar
 from fixtures.contract import (
     CONTRACT,
@@ -316,7 +316,9 @@ def _accounting(g: Genome, run_id: str, tool: str) -> SimpleNamespace:
     )
 
 
-def _new_clinvar_release(g: Genome, date: str) -> Path:
+def _new_clinvar_release(
+    g: Genome, date: str, genes: str = "BRCA1:672", diseases: str = "."
+) -> Path:
     """A second ClinVar release of the mini lab: the first with its file date changed and
     one more record (a pathogenic BRCA1 claim where the sample has no call)."""
     with gzip.open(g.clinvar38, "rt") as handle:
@@ -330,7 +332,8 @@ def _new_clinvar_release(g: Genome, date: str) -> Path:
     ]
     records = [ln for ln in lines if not ln.startswith("#")]
     ref = genome_bases(g.lab.fasta, "chr1", 11000)
-    info = f"CLNSIG=Pathogenic;CLNREVSTAT={TWO_STARS};GENEINFO=BRCA1:672"
+    info = f"CLNSIG=Pathogenic;CLNREVSTAT={TWO_STARS};GENEINFO={genes}"
+    info += f";CLNDISDB={diseases}"
     records.append(f"1\t11000\t8099\t{ref}\t{_alt(ref)}\t.\t.\t{info}")
     # The mini ClinVar holds contigs 1 and MT only, in that order.
     records.sort(key=lambda ln: (ln.split("\t")[0] != "1", int(ln.split("\t")[1])))
@@ -1197,6 +1200,19 @@ def test_new_clinvar_release_reuses_vep(genome: Genome) -> None:
         _step(genome, first, "clinvar_vids")["key"]
         != (_step(genome, second, "clinvar_vids")["key"])
     )
+
+
+def test_a_claim_is_stored_under_the_gene_its_disease_names(genome: Genome) -> None:
+    """The record lies in BRCA1, on the ACMG list, and in NTHL1, whose disease it names."""
+    write_gene_validity(
+        genome.lab.gene_validity,
+        [("BRCA1", "Definitive"), ("NTHL1", "Definitive", "MONDO:0100502")],
+    )
+    release = _new_clinvar_release(
+        genome, "20261101", "BRCA1:672|NTHL1:4913", "MONDO:MONDO:0100502"
+    )
+    run_id = _run_genome(genome, clinvar38=release)
+    assert _statements(genome, run_id)["clinvar:8099"]["gene"] == "NTHL1"
 
 
 def test_clinvar_classified_allele_is_never_predicted(genome: Genome) -> None:
