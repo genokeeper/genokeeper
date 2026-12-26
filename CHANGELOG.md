@@ -10,6 +10,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   Codex 0.177.1 and Claude Code 2.1.354. In a folder you trust, `.codex/config.toml` turns
   Codex's web search off, and in the repository its sandbox refuses the raw files unless you
   start it with `-s`. A second `genokeeper demo` leaves an agent's file of your own as it is.
+- `genokeeper explain` and `refresh --explain` ask a `gpt-` model through Codex, on your own login
+  (`--model gpt-6.3-astra`, or `GENOKEEPER_MODEL`). Both now say which company the findings go to
+  before the first call, and refuse when the program is missing.
 - "Am I a carrier of anything?" now looks among the disease risks too. A pathogenic variant whose
   inheritance the sources do not give is filed there, and an answer from the carrier list alone
   could miss it: on HG002, one copy of a pathogenic *F11* variant.
