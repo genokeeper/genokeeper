@@ -393,6 +393,14 @@ def test_landing_numbers(tmp_path: Path) -> None:
     assert html.escape(QUESTIONS[0]) in index
 
 
+def test_landing_links_every_guide() -> None:
+    root = Path(__file__).parents[1]
+    page = (root / "src/genokeeper/resources/demo/index.html").read_text("utf-8")
+    [listed] = re.findall(r"<h2>Guides</h2>.*?</ul>", page, re.DOTALL)
+    guides = {p.name for p in (root / "docs/demo/site").glob("*.html")}
+    assert sorted(re.findall(r'href="([^"]+)"', listed)) == sorted(guides)
+
+
 def test_landing_matrix(tmp_path: Path) -> None:
     out = _package(tmp_path)
     cells = re.findall(
