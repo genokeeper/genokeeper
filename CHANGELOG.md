@@ -3,6 +3,14 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
+## [0.5.0] — unreleased
+
+- `genokeeper run --vcf FILE --sex male|female` reads one person's GRCh38 gVCF from DRAGEN too (its
+  `*.hard-filtered.gvcf.gz`), graded as a DeepVariant file is: no measured error rate, never above medium;
+  an insertion or deletion in a difficult region reads low below GQ 40. `--sex` is
+  required. A file made without DRAGEN's machine-learning step is read and says so. One public genome of DRAGEN 4.4.7 was
+  read whole and measured; files of 3.7.6, 4.0.3 and 4.2.7 were read in part, and no other version was tried ([A DRAGEN gVCF](docs/reference.md#a-dragen-gvcf)).
+
 ## [0.4.1] — unreleased
 
 - Codex answers questions about the genome with the same `genome-ask` skill as Claude Code, in
@@ -13,11 +21,6 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - "Am I a carrier of anything?" now looks among the disease risks too. A pathogenic variant whose
   inheritance the sources do not give is filed there, and an answer from the carrier list alone
   could miss it: on HG002, one copy of a pathogenic *F11* variant.
-- `genokeeper run --vcf FILE --sex male|female` reads one person's GRCh38 gVCF from DRAGEN too (its
-  `*.hard-filtered.gvcf.gz`), graded as a DeepVariant file is: no measured error rate, never above medium;
-  an insertion or deletion in a difficult region reads low below GQ 40. `--sex` is
-  required. A file made without DRAGEN's machine-learning step is read and says so. One public genome of DRAGEN 4.4.7 was
-  read whole and measured; files of 3.7.6, 4.0.3 and 4.2.7 were read in part, and no other version was tried ([A DRAGEN gVCF](docs/reference.md#a-dragen-gvcf)).
 
 ## [0.4.0] — 2026-12-26
 
