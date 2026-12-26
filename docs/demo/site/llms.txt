@@ -21,6 +21,7 @@ the repository, as Markdown.
 
 ## Guides
 
+- [Can I ask Claude Code or Codex about my own genome?](https://genokeeper.github.io/genokeeper/ask-claude-code-codex-genome.html): how to try it on a public genome, what both answered, what leaves the computer, what each agent can read
 - [What can I do with my tellmeGen FASTQ files?](https://genokeeper.github.io/genokeeper/tellmegen-fastq.html): what a typical delivery holds, how to tell its reference build, and how to analyse the reads
 - [How do I analyse a DNBSEQ-T7 genome on a Mac?](https://genokeeper.github.io/genokeeper/dnbseq-t7-mac.html): the read-name check, the bwa and DeepVariant commands with Google's T7 model, measured accuracy
 - [Can I run DeepVariant on a Mac with Apple silicon?](https://genokeeper.github.io/genokeeper/deepvariant-apple-silicon.html): Docker and Rosetta settings, the command, how many shards, native builds
