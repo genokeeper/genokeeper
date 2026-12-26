@@ -115,7 +115,8 @@ is read from the alignment is not assessed
 - several days of mostly unattended downloading and computing before the first graded result;
 - optional: [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex), for
   the `genome-ask` skill and `genokeeper explain`. Both use your own login, so they count against your
-  plan's usage, or are billed per token if the agent runs on an API key. Other agents are not tried.
+  plan's usage, or are billed per token if the agent runs on an API key. Cursor,
+  GitHub Copilot, Gemini CLI, Antigravity, OpenCode and other agents are not tried.
 
 [Quick start](#quick-start) takes a fresh Mac from nothing to the dashboard, step by step. The
 maintainers' detail (each tool, each calibration measurement, how a run and a refresh behave)

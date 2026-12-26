@@ -3,19 +3,31 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
-## [0.4.1] — unreleased
+## [0.4.1] — 2026-12-26
+
+Questions about the genome can now be asked through Codex as well as Claude Code. No result and no grade
+changes, so there is nothing to run again for this version. Your next `genokeeper refresh` does assess
+the stored calls again, because the program's code changed.
 
 - Codex answers questions about the genome with the same `genome-ask` skill as Claude Code, in
   the repository and in the folder `genokeeper demo` writes. Tried on the public HG002 demo with
   Codex 0.177.1 and Claude Code 2.1.354. In a folder you trust, `.codex/config.toml` turns
   Codex's web search off, and in the repository its sandbox refuses the raw files unless you
   start it with `-s`. A second `genokeeper demo` leaves an agent's file of your own as it is.
-- `genokeeper explain` and `refresh --explain` ask a `gpt-` model through Codex, on your own login
-  (`--model gpt-6.3-astra`, or `GENOKEEPER_MODEL`). Both now say which company the findings go to
-  before the first call, and refuse when the program is missing.
+- `genokeeper explain` and `refresh --explain` can ask a `gpt-` model through Codex, on your own login
+  (`--model gpt-6.3-astra`, or `GENOKEEPER_MODEL`). Codex runs there without a shell, web search, image
+  viewing, code mode or sub-agents. Its patch tool has no switch; the read-only sandbox refuses what it
+  writes. Codex reports no price, so the cost reads "not reported by Codex".
+- Both commands, with Claude too, now say which company the findings go to before the first call, and
+  refuse when the program is missing. With every answer already cached they make no call and need no program.
 - "Am I a carrier of anything?" now looks among the disease risks too. A pathogenic variant whose
   inheritance the sources do not give is filed there, and an answer from the carrier list alone
   could miss it: on HG002, one copy of a pathogenic *F11* variant.
+- Three new guides on the site: [asking Claude Code or Codex about your
+  genome](https://genokeeper.github.io/genokeeper/ask-claude-code-codex-genome.html), [eight open-source tools
+  compared](https://genokeeper.github.io/genokeeper/open-source-genome-tools.html), and [what to do with the files of
+  a genome test](https://genokeeper.github.io/genokeeper/genome-test-files.html).
+- The public HG002 demo is still the one built with 0.4.0. Run `genokeeper demo` again to add the files Codex reads.
 
 ## [0.4.0] — 2026-12-26
 
