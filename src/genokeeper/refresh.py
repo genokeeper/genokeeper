@@ -17,7 +17,8 @@ In this order, under `<work>/.refresh.lock` and umask 077:
 A run that raises fails the refresh, as does any other error, which is still recorded: its
 full text goes to `reports/refresh/<started>.error.txt`, and the log gets its class only.
 No fetch names anything of the user's: `fetch` gets a name from `REFRESHED`. Explaining
-sends each new finding's data to Anthropic (`genokeeper explain`), so it runs only when
+sends each new finding's data to Anthropic, or to OpenAI for a `gpt-` model
+(`genokeeper explain`), so it runs only when
 the user passes `--explain`.
 """
 
@@ -59,7 +60,8 @@ from genokeeper.evidence.publications import (
 )
 from genokeeper.explain import (
     ExplainError,
-    claude_ask,
+    announce,
+    ask_model,
     explain,
     newest_medlineplus,
     style,
@@ -624,6 +626,8 @@ def _command(args: argparse.Namespace) -> int:
         return 0
     try:
         model, tone = style()  # refused before the run, not at its explain step
+        if args.explain:
+            announce(model, "refresh")
     except ValueError as e:
         print(f"genokeeper refresh: {e}", file=sys.stderr)
         return 2
@@ -679,7 +683,7 @@ def _command(args: argparse.Namespace) -> int:
             findings,
             medlineplus,
             paths.reports / "explanations",
-            lambda text: claude_ask(text, model=model),
+            lambda text: ask_model(text, model=model),
             lang=language(),
             model=model,
             tone=tone,
@@ -720,7 +724,7 @@ def register(subparsers: Subparsers) -> None:
         "--explain",
         action="store_true",
         help="also explain new findings and stage-3 watch items: sends their data to"
-        " Anthropic, as `genokeeper explain` does",
+        " Anthropic, or to OpenAI for a gpt- model, as `genokeeper explain` does",
     )
     r.add_argument(
         "--plan",
