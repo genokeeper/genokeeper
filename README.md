@@ -618,6 +618,9 @@ accuracy, and no group listed there endorses its output.
 
 ## How Genokeeper compares
 
+[A longer comparison of eight open-source tools](https://genokeeper.github.io/genokeeper/open-source-genome-tools.html)
+lists what each takes, where it runs, what leaves the computer and how it states errors.
+
 - **Your sequencing company's report.** The company makes it with its own pipeline.
   Genokeeper calls the same raw reads on your machine, shows on each measured call how likely it
   is wrong, and grades the calls again whenever you run `genokeeper refresh`. For a result you
@@ -703,7 +706,9 @@ sample are T7's. With calls and no reads, one person's GRCh38 gVCF from DeepVari
 (`run --vcf`) gives a run whose genotypes carry no measured error rate and in which whatever
 needs reads is not assessed.
 
-Three guides go further:
+Five guides go further:
+[asking Claude Code or Codex about your genome](https://genokeeper.github.io/genokeeper/ask-claude-code-codex-genome.html),
+[what to do with the files of a genome test](https://genokeeper.github.io/genokeeper/genome-test-files.html),
 [what to do with tellmeGen FASTQ files](https://genokeeper.github.io/genokeeper/tellmegen-fastq.html),
 [analysing a DNBSEQ-T7 genome on a Mac](https://genokeeper.github.io/genokeeper/dnbseq-t7-mac.html) and
 [running DeepVariant on Apple silicon](https://genokeeper.github.io/genokeeper/deepvariant-apple-silicon.html).
