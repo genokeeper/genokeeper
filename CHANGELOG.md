@@ -133,6 +133,13 @@ What the next run costs after 0.3.1 (an older version repeats more):
   whatever that allele's frequency. Such a position is now left out for you and for the people you are compared
   with, and lowers the score's overlap. On public HG002 this alone moved the percentiles of the 45
   chosen scores by 0.45 points at the median, 10 of them by more than 1 point, and by 7.2 at most (BR-220).
+- **An insertion or deletion in a polygenic score could be read for one variant in you and another in the people you
+  are compared with.** A scoring file does not say which of its two alleles the reference genome has. For every deletion
+  the genome fits both; we guessed, and the scoring pipeline pairs variants without looking at the direction. The
+  score's overlap does not show it. Such a variant is now left out on both sides, and after each run the pipeline's own
+  table is checked for pairs of different variants. Four scores have such variants, two of the 45 and two of the 27
+  research scores. On public HG002 one research score was off by about 22 to 23 percentile points, one of the 45 by
+  1.2 to 1.35 (BR-221).
 
 #### SMN1 and repeat expansions
 

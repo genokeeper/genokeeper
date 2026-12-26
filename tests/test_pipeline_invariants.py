@@ -79,7 +79,7 @@ from fixtures.grch38_mini import CONTIGS as GRCH38_CONTIGS
 from fixtures.grch38_mini import READ
 from fixtures.gwas_mini import EFO, Assoc, write_gwas
 from fixtures.panelapp_mini import AR, write_panel
-from fixtures.pgsc_mini import PINNED
+from fixtures.pgsc_mini import PINNED, REVERSED, write_pairing
 from fixtures.pharmgkb_mini import Ann, write_annotations
 
 from genokeeper import (
@@ -3460,6 +3460,31 @@ def test_a_failed_research_run_leaves_the_chosen_run_intact(genome: Genome) -> N
     assert not (work / "pgsc-failed").exists()
     assert not [p for p in (work / "pgsc_research").iterdir()]
     assert [p for p in (work / "pgsc").iterdir() if not p.name.startswith(".")]
+
+
+def test_a_wrong_pairing_fails_a_score_step_as_nextflow_does(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The research scores' run is left unassessed and the chosen one's refuses the run, in
+    one line, with nothing of the step kept: as when pgsc_calc itself fails (BR-221)."""
+    work = genome.lab.paths.reports / "work"
+    real, wrong = pgsc.check_pairing, "pgsc_research"
+
+    def check(folder: Path) -> None:
+        if folder.parents[1].name == wrong:
+            write_pairing(folder, [REVERSED])
+        real(folder)
+
+    monkeypatch.setattr(pgsc, "check_pairing", check)
+    run_id = _run_genome(genome)
+    rows = _every_research_score_unassessed(genome, run_id)
+    assert all("another variant of its panel" in row[2] for row in rows.values())
+    shutil.rmtree(work / "pgsc")
+    wrong = "pgsc"
+    with pytest.raises(pipeline.RunRefused, match="1 of 1 variants") as refused:
+        _run_genome(genome)
+    assert len(str(refused.value).splitlines()) == 1
+    assert not [p for p in (work / "pgsc").iterdir()]
 
 
 def test_a_scored_step_keeps_its_results_and_not_nextflows_work_folder(

@@ -292,7 +292,9 @@ def target_positions(
     has at the position as REF; a score's SNV whose complement the FASTA has, at a position
     no pair matches as written, is on the reverse strand: written complemented, pgsc_calc's
     flip matching sees it. A pair the FASTA has neither of, or an allele of other letters
-    than ACGT, is no position: pgsc_calc counts it unmatched.
+    than ACGT, is no position: pgsc_calc counts it unmatched. So is a pair the FASTA has
+    both of, as it has a deletion's: the file does not say which one is REF, and pgsc_calc
+    would pair a deletion of ours with the panel's insertion (BR-221).
 
     An inferred list of several other alleles names none of them: an ALT from such a list
     is a position only where no score row and no ancestry position names an ALT. A row
@@ -320,6 +322,8 @@ def target_positions(
             flips: list[tuple[Allele, bool]] = []
             for pos, a, b, score, guessed in wanted[chrom]:
                 if not set(a + b) <= _BASES or not a or not b:
+                    continue
+                if all(sequence.startswith(x, pos - 1) for x in (a, b)):
                     continue
                 pairs = [(a, b), (b, a)]
                 # A palindrome flips onto itself.
@@ -454,11 +458,11 @@ def run_pgsc_calc(
     reference panel `ref`, in `out_dir` (its launch dir, with its work dir and results
     inside), behind the core gate as `LABEL`: one Nextflow run per batch of scores that fits
     Docker's memory (`score_batches`), its results in `results/batch-<n>`; the results'
-    directory, once `check_containment` passed after each. The batches share the work dir:
+    directory, once `check_containment` passed after each and `check_pairing` at the end. The batches share the work dir:
     what pgsc_calc stores there (its `storeDir`s: the panel, the target, their intersection
     and PCA) depends on no scoring file, so the first batch builds it for all. Warns on
     stderr when Docker's VM has less than `MIN_DOCKER_MEMORY`. Raises `ContainmentRefused`,
-    and what `run_tool` raises.
+    `PgscFailed`, and what `run_tool` raises.
 
     Multi-allelic matches keep pgsc_calc's default (dropped), the path its authors run
     with the HGDP+1kGP panel: with `--keep_multiallelic true` the panel's scoring lost
@@ -507,7 +511,40 @@ def run_pgsc_calc(
         ]  # fmt: skip
         run_tool(gated(LABEL, command), env=env, cwd=out_dir)
         check_containment(out_dir / "work")
+    check_pairing(out_dir / "work")
     return out_dir / "results"
+
+
+def check_pairing(work_dir: Path) -> None:
+    """Raise `PgscFailed` unless pgsc_calc paired our variants with the same ones of its
+    panel, by the table its INTERSECT_VARIANTS stores in Nextflow's `work_dir`: the same REF
+    in every pair, and no two alleles there in both directions, for a score's row matches
+    either (BR-221). It pairs by the two alleles alone, its SAME_REF is always true, and the
+    overlap counts a wrong pair as matched. No table, or an empty one, verifies nothing."""
+    pairs = wrong = 0
+    for table in (work_dir / "ancestry" / "intersected").glob("*_matched.txt.gz"):
+        with gzip.open(table, "rt", encoding="utf-8") as handle:
+            rows = csv.reader(handle, delimiter="\t")
+            header = next(rows, [])
+            names = ("CHR:POS:A0:A1", "REF_REF", "REF_TARGET")
+            if missing := [n for n in names if n not in header]:
+                raise PgscFailed(f"{table} has no column {', '.join(missing)}")
+            alleles, theirs, ours = (header.index(n) for n in names)
+            before = ["", ""]
+            for row in rows:  # sorted by the alleles' column
+                pair = [row[alleles], row[ours]]
+                pairs += 1
+                wrong += row[theirs] != pair[1] or (
+                    pair[0] == before[0] and pair[1] != before[1]
+                )
+                before = pair
+    if not pairs:
+        raise PgscFailed(f"pgsc_calc left no pair of variants to check in {work_dir}")
+    if wrong:
+        raise PgscFailed(
+            f"pgsc_calc compared {wrong} of {pairs} variants with another variant of its"
+            " panel (BR-221): its scores are refused"
+        )
 
 
 def check_containment(work_dir: Path, *, pinned: Collection[str] | None = None) -> None:

@@ -369,7 +369,10 @@ stated. The target of both runs, the chosen scores' and the research scores', wr
 its own: a person who carries another ALT of a position has a no-call for this one. A no-call
 has no row in the target: it counts as unmatched in the overlap, and neither you nor the panel's people are scored
 there (until 0.3.1 pgsc_calc scored it as one copy of the effect allele, BR-220). Where a scoring file only guesses the other allele and
-gives a list, an ALT from the list is written only if no score and no ancestry position names one there. Then the mitochondrial
+gives a list, an ALT from the list is written only if no score and no ancestry position names one there. An insertion or
+deletion is left out where the reference genome has both of its alleles, as it has for every deletion: the file does not
+say which one is the reference (BR-221). After pgsc_calc's runs its table of paired variants is read: a pair that is not
+the same variant on both sides, or no table, fails the step as pgsc_calc's own failure does. Then the mitochondrial
 haplogroup: Haplogrep3 3.3.2 (offline, in its image) on mutserve's homoplasmic chrM calls,
 on PhyloTree Build 17's rCRS tree (`phylotree-rcrs@17.3`); the chrM positions too few reads
 cover are named beside it, and with more than 1% of chrM uncovered it is unassessed. Then
