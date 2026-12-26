@@ -3,13 +3,16 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
-## [0.3.2] — unreleased
+## [0.4.0] — 2026-12-26
 
 Some statements of earlier versions were wrong, and some established findings were hidden.
 This concerns disease variants from ClinVar, drug annotations, polygenic scores, repeat
 expansions, SMN1 and research associations; each error is listed below with what was said and
-what is said now. To get the corrected results, update and run `genokeeper run` again, or
-`genokeeper refresh`. No calibration table has to be built again, and the alignment, the variant
+what is said now. **If you used 0.3.1 or an earlier version, update and run `genokeeper run` again**,
+or `genokeeper refresh`: your stored results stay as they were until you do. That includes the
+polygenic scores: a percentile could be wrong with nothing in the result to show it, for one because an
+insertion or deletion could be read for one variant in you and another in the people you are
+compared with (BR-221). No calibration table has to be built again, and the alignment, the variant
 calling and the annotation of new variants are not repeated. After 0.3.1 the polygenic scores are
 computed again, which took just under three hours on a public genome on one Mac, and the
 other repeated steps took about a quarter of an hour there (the list is below). No result of
@@ -33,6 +36,11 @@ What the next run costs after 0.3.1 (an older version repeats more):
 - Repeated, and the longest part: both polygenic-score steps, the chosen scores' and the research
   scores', with the genotypes they read. They took 2 hours 51 minutes on public HG002 on one
   Mac with 16.7 GB of memory given to Docker, a short wait behind another job included.
+  - A rare fault inside Nextflow, seen once, can fail either step by chance. In the chosen scores' step
+    the run stops; in the research scores' step it goes on, and every research score is unassessed,
+    "research run failed". Both messages end with the path of a `nextflow.stdout` file. If the hidden file
+    `.nextflow.log` beside it has `ArrayIndexOutOfBoundsException`, start `genokeeper run` again: the
+    failed step is computed anew, and the finished ones are kept (BR-223).
 - Repeated from the calls the run already has, with the time each took in earlier runs of
   public HG002 on one Mac: the Neanderthal share (about 7 minutes), and the research
   associations and ClinVar's variants (a few minutes together). The ancestry panel's allele
@@ -425,6 +433,9 @@ What the next run costs after 0.3.1 (an older version repeats more):
 - The README, the reference and the bootstrap name ClinPGx's licence as the licence file in its
   download of 2026-12-05 does, CC BY-SA 4.0; they said CC BY-NC-SA 4.0. The README and the PyPI
   page now count five non-commercial components, ClinPGx listed apart.
+- The public HG002 demo is rebuilt with 0.4.0 (`hg002-0.4.0`), so it shows the corrections above: 409 results, 83 of
+  them at the default thresholds (401 and 54 before). All 45 chosen polygenic scores are assessed there, 14 before, and
+  its ClinPGx drug results follow the source's text for HG002's own genotype (BR-218).
 - The demo's hosted dashboard has a title and a description of its own.
 - A release is refused in CI while the HG002 demo it pins has another store schema, which `genokeeper demo` would refuse
   after the release (BR-140).

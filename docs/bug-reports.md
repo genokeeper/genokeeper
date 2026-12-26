@@ -123,10 +123,10 @@ files, not this one. How to file, close and reference an entry:
 | [BR-215](bugs/BR-215.md) | medium | evidence | Records that name a badly rated disease beside a general name nobody rates stay hidden, 53 of them BRIP1's | 2026-12-25 |
 | [BR-216](bugs/BR-216.md) | medium | evidence | A record lifted over a badly rated disease is placed and paired by its gene, not by the disease that lifted it | 2026-12-25 |
 | [BR-217](bugs/BR-217.md) | medium | evidence | A ClinVar drug-response record without a ClinPGx annotation is a finding for whoever carries the variant | 2026-12-25 |
-| [BR-218](bugs/BR-218.md) | low | demo | The public HG002 demo still shows drug annotations by the carried allele | 2026-12-25 |
 | [BR-219](bugs/BR-219.md) | low | sources | A file called without the mask turns hundreds of CBS variants of uncertain significance into single watch items | 2026-12-25 |
 | [BR-222](bugs/BR-222.md) | low | prs | A score row that names no single other allele is matched by its effect allele alone, to whatever variant another score put there | 2026-12-26 |
 | [BR-223](bugs/BR-223.md) | low | prs | A thread race inside Nextflow can fail a polygenic-score step by chance | 2026-12-26 |
+| [BR-224](bugs/BR-224.md) | low | evidence | A disease is named as dominant when one GenCC submitter says so against five that say recessive | 2026-12-26 |
 
 ## Partially fixed (9)
 
@@ -153,7 +153,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (67)
+## Fixed (68)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -222,6 +222,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-201](bugs/BR-201.md) | Prothrombin G20210A and other pathogenic records beside a risk allele are unmapped and hidden | `fix/clinvar-record-disease` |
 | [BR-207](bugs/BR-207.md) | A GWAS beta whose text goes on after "increase" or "decrease" is read as an odds ratio | `fix/outside-truth-texts` |
 | [BR-214](bugs/BR-214.md) | A badly rated disease on a ClinVar record hides it although the record names a well-supported one | `fix/clinvar-inheritance` |
+| [BR-218](bugs/BR-218.md) | The public HG002 demo still shows drug annotations by the carried allele | `release/0.4.0` |
 | [BR-220](bugs/BR-220.md) | The polygenic scores count a no-call as one copy of the effect allele, not as the reference panel's average | `fix/score-no-call-rows` |
 | [BR-221](bugs/BR-221.md) | An insertion or deletion in a polygenic score could be read for one variant in the person and another in the reference panel | `fix/score-indel-direction` |
 

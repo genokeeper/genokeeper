@@ -1464,7 +1464,7 @@ How to answer:
   PMS2 exons 12-15, the F8 inversions, OTOA, GSTT1, GSTM1, UGT2B17, NCF1, SORD) is an
   unassessed `paralogs:<gene>` statement: answer "not covered: <reason>" with its
   `validity.reason`, never normal. HBA1 and HBA2's reason also speaks of deletions removing
-  both genes, and a run stored before 0.3.2 says they "are in the deletion screen" whether it
+  both genes, and a run stored before 0.4.0 says they "are in the deletion screen" whether it
   ran or not: say they were screened only where `gene.deletions` is not null, else that they
   were not. A locus the calibration withholds, or one the callers disagree on, is unassessed
   too; the first keeps its value (see Withheld values).

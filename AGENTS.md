@@ -11,7 +11,7 @@ documents it links to.
 
 ## Current status
 
-- Repository, guards and stayfixed adoption in place.
+- Repository, guards and stayfixed adoption in place. Roadmap: [docs/roadmap.md](docs/roadmap.md).
 - The findings track is delivered: `genokeeper run` goes from the user's FASTQ (or a BAM or CRAM
   read back into FASTQ, `--reads`; from a DeepVariant gVCF, `--vcf`, with no error rates) to GRCh38
   calls (bwa, a QC gate, DeepVariant, mutserve, phasing), error rates calibrated on HG003, ClinVar
@@ -21,8 +21,8 @@ documents it links to.
 - Stage 4 (refresh): `genokeeper refresh` fetches the newest releases and grades the calls on
   them again, and the Changes tab and `genokeeper changes` show what changed
   ([docs/reference.md](docs/reference.md#refreshing)); `genokeeper check-updates`, run daily by
-  `genokeeper schedule install`'s LaunchAgent, writes `~/genome-lab/refresh/check.json` and
-  notifies once per newer set.
+  `genokeeper schedule install`'s LaunchAgent (on Linux a systemd user timer), writes
+  `~/genome-lab/refresh/check.json` and notifies once per newer set.
 - Stage 3, slice 3a delivered (2026-10-28): SMN1/SMN2 copy number (SMNCopyNumberCaller and
   Parascopy), eleven repeat loci (ExpansionHunter on Illumina's catalog regions, STRchive's
   thresholds, REViewer images) and the Y haplogroup (Yleaf), each gated by a stage-3 table
@@ -40,7 +40,7 @@ documents it links to.
   thresholds.
 - Slice 3g (2026-10-30): 34 more polygenic scores by 1d's rule read strictly, 24 named not covered,
   a weak-power wording; six single-gene traits (2026-11-02: FUT2, ABCC11, MC1R, HERC2, AMPD1, CCR5Δ32).
-- 3g research layer (2026-11-08): 27 scores outside 1d's chosen set, labelled; no real run yet.
+  Its research layer: 27 scores outside the 45 chosen, labelled (72 in all).
 - Stage 3, slice 3d calibrated (2026-11-06): depth copy number (DELLY cnv, CNVpytor),
   insertions (INSurVeyor, Dysgu, Scramble), paralog loci (Parascopy, Gauchian for GBA1, KILDA for
   Lp(a)) and the Tier 4 carrier list. AMY1 is withheld and a mobile element only Scramble called
@@ -55,9 +55,10 @@ documents it links to.
   chrM variants, HHV-6, runs of homozygosity, blood groups, ancestry, traits. Withheld, so not graded,
   the value kept: ABO, C4A, C4B, CTL2, FUT3, MAM, PIGG, XG (measurable on no library) and chrM
   heteroplasmy. UGT1A1\*28 is trusted; PharmCAT's read-backed phase sets are not (BR-036).
+- Closest reference groups (`ancestry:closest`, 0.4.0): optional, on `genokeeper build-fine-panel`'s two
+  references (AADR Human Origins; a second for the Ashkenazi group) and the `ancestry_fine` table.
 - Research layer: rare predicted variants in PanelApp's Intellectual disability panel (`panelapp:`).
-  Roadmap: [docs/roadmap.md](docs/roadmap.md).
-- Public HG002 demo (0.3.0): `genokeeper demo` installs it; `python -m genokeeper.demo build|package`.
+- Public HG002 demo (0.4.0): `genokeeper demo` installs it; `python -m genokeeper.demo build|package`.
 - Questions about the user's genome: the `genome-ask` skill answers from `uv run genokeeper
   query --json` ([.claude/skills/genome-ask/SKILL.md](.claude/skills/genome-ask/SKILL.md)).
 
