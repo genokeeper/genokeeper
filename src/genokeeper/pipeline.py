@@ -3978,9 +3978,10 @@ def gba1_unassessed(
 # --- slice 3f: the typing steps -----------------------------------------------------------
 
 HHV6_STEP_VERSION = "1"
-ROH_SITES_STEP_VERSION = "1"  # single-letter sites, which BR-226 does not touch
+# BR-226 moves 46 of 64.9 million sites on HG002, and 6 of ADMIXTURE_STEP_VERSION's 417,469.
+ROH_SITES_STEP_VERSION = "1"
 ROH_STEP_VERSION = "1"
-BLOODGROUPS_STEP_VERSION = "1"
+BLOODGROUPS_STEP_VERSION = "2"  # 2: BR-226
 NO_FINE_REFERENCE = "not run: no fine reference; run genokeeper build-fine-panel"
 ADMIXTURE_STEP_VERSION = "2"  # 2: one row per pruned.bim row
 ARCHAIC_STEP_VERSION = "2"  # 2: a tool hmmix started that failed fails the step

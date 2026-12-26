@@ -9,14 +9,16 @@ writes as `CAA>CA` beside `CAA>C` is the claim's `CA>C`. Records come from pysam
 which honours a block's `END`. For each claim (track design, stage 2a, "The call layer"):
 
 - a variant record holding the claim's allele gives its genotype, GQ, DP, AD and VAF; the
-  dosage counts that allele's copies (`1/2` with the claim's ALT 2 is 1);
+  dosage counts that allele's copies (`1/2` with the claim's ALT 2 is 1). A copy count of 0
+  there stands whatever covers the allele's other bases: the caller judged this very allele;
 - a RefCall at the position, or one whose REF spans it, gives `0/0` with the network's GQ;
 - a reference block gives `0/0` with the block's GQ (binomial, capped at `BLOCK_GQ_CAP`) and
   its MIN_DP as depth, as its own row type (`RowType.REF_BLOCK`);
 - a no-call (`./.`, a record's or a block's; or DRAGEN's `1/2` whose second allele is the
   one it did not see) stays unknown (`NOCALL_REASON`), and so does no
-  coverage (a block with MIN_DP 0, which DeepVariant writes `0/0` with GQ 1, or a base of
-  the claim's REF with no record at all, as DRAGEN may leave; `NO_COVERAGE_REASON`);
+  coverage (a block with MIN_DP 0, which DeepVariant writes `0/0` with GQ 1, or without one,
+  a record with DP 0, or a base of the claim's REF with no record at all, as DRAGEN may
+  leave; `NO_COVERAGE_REASON`);
 - so does any base of the claim's REF nobody called, whatever decides its first base (BR-226);
 - another allele called at the position, and not the claim's, gives dosage 0 with
   `OTHER_ALLELE_WARNING`: DeepVariant writes every candidate at a position into one record;
@@ -119,6 +121,11 @@ class _Record:
         if not self.gt or None in self.gt or self.filt == "NoCall":
             return True
         return any(self.alts[i - 1] == NON_REF for i in self.called())
+
+    @property
+    def unread(self) -> bool:
+        """Whether no read covers it, or, of a block, its depth is not stated."""
+        return not self.min_dp if self.block else self.dp == 0
 
     def called(self) -> set[int]:
         """The ALT numbers its genotype calls (1-based)."""
@@ -321,7 +328,9 @@ def _call(
     # The claim's allele is in no record. "Not carried" holds only when every base its REF
     # covers was called (BR-226): the first by a record at the position, if there is one
     # (the first that calls something, or fails to), each other by all that cover it.
-    deciding = next((r for r in at if r.nocall or r.called()), at[0] if at else None)
+    deciding = next(
+        (r for r in at if r.nocall or r.unread or r.called()), at[0] if at else None
+    )
     start = pos if deciding is None else pos + 1
     over = [r for r in records if start <= last and r.pos <= last and start <= r.end]
     blocks = [r for r in over if r.block]
@@ -336,7 +345,7 @@ def _call(
             dp=min_dp if nocall.block else nocall.dp,
             ad=nocall.ad,
         )
-    if blocks and not min_dp:
+    if any(r.unread for r in [deciding, *over] if r):
         return _unknown(NO_COVERAGE_REASON, dp=min_dp)
     if deciding is not None:
         return _from_record(deciding, None, haploid=haploid)
