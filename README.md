@@ -707,9 +707,11 @@ sample are T7's. With calls and no reads, one person's GRCh38 gVCF from DeepVari
 (`run --vcf`) gives a run whose genotypes carry no measured error rate and in which whatever
 needs reads is not assessed.
 
-Five guides go further:
+Seven guides go further:
 [asking Claude Code or Codex about your genome](https://genokeeper.github.io/genokeeper/ask-claude-code-codex-genome.html),
 [what to do with the files of a genome test](https://genokeeper.github.io/genokeeper/genome-test-files.html),
+[finding out how you respond to drugs](https://genokeeper.github.io/genokeeper/drug-response-from-genome.html),
+[polygenic scores from your own genome](https://genokeeper.github.io/genokeeper/polygenic-scores-from-genome.html),
 [what to do with tellmeGen FASTQ files](https://genokeeper.github.io/genokeeper/tellmegen-fastq.html),
 [analysing a DNBSEQ-T7 genome on a Mac](https://genokeeper.github.io/genokeeper/dnbseq-t7-mac.html) and
 [running DeepVariant on Apple silicon](https://genokeeper.github.io/genokeeper/deepvariant-apple-silicon.html).

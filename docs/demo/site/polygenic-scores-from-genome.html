@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+<title>Can I calculate polygenic scores from my own whole genome?</title>
+<meta name="description" content="What a polygenic score from your own genome means, how unsure it is for one person, and four mistakes we made and fixed.">
+<link rel="canonical" href="https://genokeeper.github.io/genokeeper/polygenic-scores-from-genome.html">
+<meta property="og:title" content="Can I calculate polygenic scores from my own whole genome?">
+<meta property="og:description" content="What a polygenic score from your own genome means, how unsure it is for one person, and four mistakes we made and fixed.">
+<meta property="og:image" content="https://genokeeper.github.io/genokeeper/social.png">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<nav><a class="mark" href="index.html">genokeeper</a> <a href="dashboard.html">HG002 results</a>
+<a href="calibration.html">How often it is wrong</a>
+<a href="https://github.com/genokeeper/genokeeper">GitHub</a></nav>
+<main>
+<h1>Can I calculate polygenic scores from my own whole genome?</h1>
+<p>Yes, with free tools. A result is a rank among other people, not your chance of a disease. It can also be wrong, with nothing in the result to show it.</p>
+
+<h2>What does a score show?</h2>
+<p>A polygenic score adds up many variants, or differences in DNA, each with a small weight from a large study. The <a href="https://www.pgscatalog.org/">PGS Catalog</a> is an open database of published scores. Its own program for calculating them is <a href="https://github.com/PGScatalog/pgsc_calc/releases">pgsc_calc</a>; version 2.3.0 was released on 3 June 2026.</p>
+<p>The pipeline's documentation, read on 26 December 2026, says scores are <a href="https://pgsc-calc.readthedocs.io/en/latest/explanation/interpret.html">not absolute measures of risk and are not diagnostic tests</a>. People with high scores may never get the condition, and some with low scores will. A percentile is a rank among the people used for comparison. It <a href="https://pgsc-calc.readthedocs.io/en/latest/explanation/geneticancestry.html">depends on whom you are compared with</a>. The average score differs between ancestry groups, but that does not necessarily mean risk differs. Adjusting for ancestry does not make a score predict equally well for everyone.</p>
+
+<h2>Can the pipeline use my files?</h2>
+<p>According to its documentation, pgsc_calc was built for <a href="https://pgsc-calc.readthedocs.io/en/latest/explanation/match.html">array data filled in from a reference panel</a>, a set of data used to fill in positions. It does not support whole genomes natively. An ordinary VCF, a file of variants, leaves out positions where you match the reference genome. Its documentation says a compatible file can be made from whole-genome data by way of a gVCF.</p>
+<p>By default, the pipeline needs <a href="https://pgsc-calc.readthedocs.io/en/latest/explanation/match.html">75% of a score's variants to match</a>. Its documentation calls lowering that threshold a bad idea. It calls <a href="https://pgsc-calc.readthedocs.io/en/latest/explanation/interpret.html">more than 95% a high match rate</a>. A match rate alone does not reveal every error, as our experience with insertions and deletions shows below.</p>
+
+<h2>How sure is one person's score?</h2>
+<p>A score can have an uncertainty range: a range around the reported result. A <a href="https://doi.org/10.1038/s41588-021-00961-5">Nature Genetics study from December 2021</a> looked at 13 traits. Among people whose score fell in the top tenth, on average only 0.8% had a 95% uncertainty range that lay wholly inside that tenth.</p>
+<p>A <a href="https://doi.org/10.1001/jama.2024.23784">JAMA study from January 2025</a> examined 48 scores for coronary heart disease in 171,095 people. Of those scores, 46 performed about equally well for the group. Yet 20% of people had at least one score in the top 5% and at least one in the bottom 5%. A <a href="https://doi.org/10.64898/2026.05.11.26352897">May 2026 preprint</a>, which has not been peer reviewed, also reports limited agreement between scores for the same disease.</p>
+
+<h2>What does genokeeper do?</h2>
+<p>We run pgsc_calc 2.3.0 on <a href="https://github.com/genokeeper/genokeeper/blob/v0.4.1/docs/reference.md">45 chosen scores</a>, one for each condition. We looked for scores with at least 100,000 variants that were tested in people outside the study that built them. The score for Parkinson's disease is a named exception: it has 1,805 variants, because the catalogue had no larger one that fitted. For 24 more conditions, including migraine and coeliac disease, no score met our rule, and we say so. We keep 27 further scores apart and mark them as research.</p>
+<p>We leave a score unassessed if its match rate is below 75%. The dashboard shows a decile, or tenth, and the group used for comparison. We have not measured how often a score is wrong, so we give no error rate for scores.</p>
+<p>We take reads, the data from a sequencer, only from the DNBSEQ-T7, or a DeepVariant gVCF. For other files, see <a href="open-source-genome-tools.html">the comparison of open-source tools</a>.</p>
+
+<h2>What mistakes have we fixed?</h2>
+<p>Our <a href="https://github.com/genokeeper/genokeeper/blob/v0.4.1/CHANGELOG.md">changelog</a> describes mistakes fixed in 0.4.0, measured on the public HG002 genome:</p>
+<ul>
+<li><strong>Missing variants.</strong> The way we wrote our file made the pipeline drop variants the genome had. That left 31 of 45 scores unassessed, below 75%. Of the 14 we showed, 6 moved by more than 5 percentile points after two fixes made together. The largest move was 29.5 points. The other fix concerned positions where a person has two different alleles and neither is the reference.</li>
+<li><strong>Unread positions.</strong> We counted a position we could not read as one copy of the allele, the DNA letter or letters, that the score counts. Leaving these positions out moved the 45 percentiles by 0.45 points at the median and 7.2 points at most.</li>
+<li><strong>Insertions and deletions.</strong> A score file does not say which of its two alleles the reference genome has. A person could therefore be scored for one variant and the comparison group for another, without the match rate showing it. Fixing this moved one of the 27 research scores by 23.4 points, one of the 45 scores by 1.35, and no other by more than 0.15.</li>
+<li><strong>Direction.</strong> We described an osteoporosis score backwards. A high value means lower bone density; we had said the reverse.</li>
+</ul>
+
+<h2>What should I check before trusting a percentile?</h2>
+<ul>
+<li>Which score was used, identified by its PGS number.</li>
+<li>The match rate.</li>
+<li>The group you were compared with.</li>
+<li>What a high value means.</li>
+<li>How the tool treats a position it could not read.</li>
+<li>Whether another score for the same condition agrees.</li>
+</ul>
+<p>A score alone confirms nothing about your health. If one worries you, talk to a doctor.</p>
+</main>
+<footer>
+<p>Written on 26 December 2026 by the maintainer of
+<a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, the tool described here.
+Research and educational use only; not a medical device. Confirm any result in a clinical
+laboratory.</p>
+</footer>
+</body>
+</html>

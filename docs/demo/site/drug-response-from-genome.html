@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+<title>Can I find out how I respond to drugs from my whole genome?</title>
+<meta name="description" content="What a whole genome can and cannot say about drug response: the file you need, CYP2D6, HLA, and mistakes to check for.">
+<link rel="canonical" href="https://genokeeper.github.io/genokeeper/drug-response-from-genome.html">
+<meta property="og:title" content="Can I find out how I respond to drugs from my whole genome?">
+<meta property="og:description" content="What a whole genome can and cannot say about drug response: the file you need, CYP2D6, HLA, and mistakes to check for.">
+<meta property="og:image" content="https://genokeeper.github.io/genokeeper/social.png">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<nav><a class="mark" href="index.html">genokeeper</a> <a href="dashboard.html">HG002 results</a>
+<a href="calibration.html">How often it is wrong</a>
+<a href="https://github.com/genokeeper/genokeeper">GitHub</a></nav>
+<main>
+<h1>Can I find out how I respond to drugs from my whole genome?</h1>
+<p>Partly. Your genome can show variants, which are differences in DNA, in genes that affect how your body handles some drugs. Those variants are one factor among many. They do not say whether a drug will work for you. Never start, stop or change a medicine because of a result like this. Take it to a doctor or pharmacist and have it confirmed in a clinical laboratory.</p>
+<p>The <a href="https://www.fda.gov/medical-devices/precision-medicine/table-pharmacogenetic-associations">FDA table of gene-drug pairs</a> lists associations between genes and drugs. The FDA is the US regulator. It says that a pair's presence in the table does not necessarily mean it advocates testing before prescribing. It also says genetic makeup is only one of many factors that affect drug response.</p>
+<h2>How does a tool read the genome?</h2>
+<p>A tool reads your variants at fixed positions in your genome. It names the two versions of a gene that you carry. These versions are called star alleles, and a pair can look like <code>*1/*1</code>. The tool then looks up what guidelines say about that pair. The guidelines used most are <a href="https://cpicpgx.org/">CPIC</a> and the Dutch DPWG.</p>
+<p>Much of this rests on <a href="https://github.com/PharmGKB/PharmCAT/releases">PharmCAT</a>, an open-source tool. Version 3.5.1 was released on 18 December 2026. Its pages, which we read on 26 December 2026, describe both what it can do and where it cannot give an answer.</p>
+<h2>Which file do you need?</h2>
+<p>A VCF is a list of variants. GRCh38 and GRCh37 are genome builds, or versions of the reference used to mark positions. PharmCAT needs a VCF on GRCh38. It treats a missing position as a <a href="https://pharmcat.clinpgx.org/using/VCF-Requirements/">no call</a>, rather than guessing that it is normal.</p>
+<p>An ordinary VCF lists only differences from the reference. It cannot tell whether a position matches the reference or was not read. A gVCF also records the places that match, but PharmCAT's <a href="https://github.com/PharmGKB/PharmCAT/blob/v3.5.1/preprocessor/pharmcat_vcf_preprocessor">preparation tool</a> stops when it is given one, so it has to be converted first. With a BAM, the needed positions can be called again. PharmCAT warns that converting a file from GRCh37 to GRCh38 can easily introduce errors.</p>
+<div class="wrap">
+<table>
+<tr><th>File</th><th>What it can provide</th></tr>
+<tr><td>VCF on GRCh38</td><td>Genes read from small variants, with gaps wherever a needed position is missing.</td></tr>
+<tr><td>gVCF on GRCh38</td><td>The same genes, and it says which positions were read. It has to be converted for PharmCAT.</td></tr>
+<tr><td>BAM, CRAM or FASTQ</td><td>The above after calling variants, plus CYP2D6 and HLA with their own callers.</td></tr>
+</table>
+</div>
+<h2>What can the result miss?</h2>
+<p>PharmCAT says <a href="https://pharmcat.clinpgx.org/Disclaimers/"><code>*1</code> is a default</a>, often read as normal. It means none of the listed variants was seen. It does not prove that the gene is normal: the tool does not consider variants outside its list. Some deletions of all or part of a gene, such as CYP2C19*36 and *37, cannot be seen in a VCF. PharmCAT calls itself a research tool, used at your own risk.</p>
+<p>For <a href="https://pharmcat.clinpgx.org/using/Calling-CYP2D6/">CYP2D6</a>, PharmCAT advises against a call from a VCF. This gene is often deleted, duplicated or fused with a neighbour, and a VCF does not show that. It says to use a separate caller on the BAM or CRAM of a 30x whole genome. It strongly discourages exome or low-coverage data for this gene. A <a href="https://doi.org/10.1038/s41397-020-00205-5">paper published in January 2021</a> says CYP2D6 helps process about 21% of drugs in clinical use.</p>
+<p>PharmCAT also advises against guessing <a href="https://pharmcat.clinpgx.org/using/Calling-HLA/">HLA-A and HLA-B</a> from a VCF. These immune genes are tied to severe reactions to some drugs. It says to type them from the reads.</p>
+<h2>What does genokeeper do?</h2>
+<p>We run PharmCAT 3.4.0, not the newest version. If we grade your genotype at a position as low, it goes in as a no call. Our <a href="https://github.com/genokeeper/genokeeper/blob/v0.4.1/docs/reference.md">reference</a> describes how we handle these results. We store no dosing text.</p>
+<p>For CYP2D6, we run two callers, and a third can settle it when they disagree. They have to agree on the activity score, a number for how well the gene works. There is one exception: if one caller names the gene versions but gives no score, we use the other caller's score and grade it medium at most. We have not measured how often these rules are wrong, because we have no reference answer for our samples. For HLA-A and HLA-B, two callers must agree on the drug alleles. Both named the published type correctly for the public genome HG002. That is one person.</p>
+<p>With a VCF instead of reads, we leave CYP2D6, CYP2B6, HLA-A, HLA-B and MT-RNR1 unassessed. We take reads only from the DNBSEQ-T7 sequencer, or a DeepVariant gVCF. For other files, see <a href="open-source-genome-tools.html">the comparison of open-source tools</a>.</p>
+<h2>What does an example look like?</h2>
+<p>In our <a href="dashboard.html">HG002 results for version 0.4.0</a>, CYP2C19 is <code>*1/*1</code>, a normal metaboliser. The enzyme this gene makes activates clopidogrel. CYP2D6 is unassessed, because one of our two callers made no call. That is a gap, not a normal result. G6PD is read as normal, but a separate row says that the Mediterranean variant of that gene is not covered.</p>
+<h2>What have we got wrong?</h2>
+<p>Our <a href="https://github.com/genokeeper/genokeeper/blob/v0.4.1/CHANGELOG.md">changelog</a> records mistakes fixed in 0.4.0. For drug annotations from ClinPGx, we treated carrying a variant as the finding. But sometimes the common genotype has the higher risk. For ITPA rs1127354, the source gives CC the higher risk of anaemia on ribavirin. We estimate that about 83% of people worldwide have CC. Until 0.4.0, we showed that as nothing found.</p>
+<p>We also listed HLA-B*40:01 as a risk for severe skin reactions to carbamazepine. The source we cited says carriers have a decreased risk, though not none. With any tool, open the source and read the sentence for your own genotype.</p>
+<h2>What should you check before relying on a result?</h2>
+<ul>
+<li>Which genome build was used?</li>
+<li>Was the position read, or was it only absent from the file?</li>
+<li>Was CYP2D6 called from reads?</li>
+<li>Does the source's sentence name your genotype?</li>
+</ul>
+</main>
+<footer>
+<p>Written on 26 December 2026 by the maintainer of
+<a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, the tool described here.
+Research and educational use only; not a medical device. Confirm any result in a clinical
+laboratory.</p>
+</footer>
+</body>
+</html>
