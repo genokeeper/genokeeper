@@ -361,6 +361,11 @@ def test_guard_accepts_the_linked_skill_folder(tmp_path: Path) -> None:
     for mode in ("--staged", "--tracked"):
         done = subprocess.run(["bash", str(SCRIPT), mode], cwd=tmp_path, check=False)
         assert done.returncode == 0, mode
+    link.unlink()
+    link.symlink_to("/nowhere/TESTKIT123/reads")
+    _git(tmp_path, "add", "-A")
+    done = subprocess.run(["bash", str(SCRIPT), "--tracked"], cwd=tmp_path, check=False)
+    assert done.returncode == 1  # the path a link names is what git keeps
 
 
 def test_codex_settings_deny_genome_paths() -> None:

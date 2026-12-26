@@ -1204,9 +1204,13 @@ Open Claude Code or Codex in this repository and ask in plain words ("am I a car
 anything?", "what is in BRCA1?"). For Codex run `uv sync` first, because its sandbox has no
 network, and trust the folder when it asks: only then does it read `.codex/config.toml`, which
 turns its web search off and refuses `data/raw/`, `reports/work/` and
-`~/genome-lab/calibration/` to every command in its sandbox. A command you approve to run
-outside the sandbox is not held by this, and neither are other checkouts' folders on Linux
-beyond the depth the file sets. The `genome-ask` skill (one file, linked from `.claude/skills/`
+`~/genome-lab/calibration/` to every command in its sandbox. **Start
+Codex without `-s` (`--sandbox`):** `codex -s workspace-write` or `-s read-only`, like choosing
+other permissions, replaces these rules, and its commands can then read the raw files. Nor do the rules
+hold a command you approve to run outside the sandbox, other checkouts' folders on Linux beyond
+the depth the file sets, the names of the files in another checkout's folders, reads you keep
+anywhere but `data/raw/`, or a calibration folder that `$GENOKEEPER_HOME` moved. The answers the
+agent reads go to Anthropic with Claude Code, and to OpenAI, or the provider you set, with Codex. The `genome-ask` skill (one file, linked from `.claude/skills/`
 and `.agents/skills/`) reads the findings store and answers with each claim's genotype reliability, clinical validity, effect
 and sources, plus what the filters hid. A claim at a site whose genotype is unknown is never a
 finding: the query counts these `unassessed` claims per gene, with why the genotype is

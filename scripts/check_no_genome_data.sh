@@ -73,7 +73,7 @@ check_paths() {
       *.py|*.md|*.toml|*.yml|*.yaml|*.sh|*.lock|*.sql|*.js|*.css|.gitignore|*.gitkeep|.python-version) ;;
       *) echo "genome-data guard: a data file outside the data folders: $f" >&2; fail=1; continue ;;
     esac
-    if [ -n "$id_pattern" ] && [[ "$f" =~ $id_pattern ]]; then
+    if [ -n "$id_pattern" ] && [[ "$f $(readlink "$f")" =~ $id_pattern ]]; then
       echo "genome-data guard: path contains a private ID: $f" >&2; fail=1; continue
     fi
     if [ "$1" = - ] && [ -L "$f" ]; then

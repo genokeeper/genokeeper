@@ -56,6 +56,9 @@ _USER_AGENT = f"genokeeper/{__version__} (demo download)"
 _SAY = "genokeeper demo"
 FOLDER = "~/genokeeper-demo"  # the folder `genokeeper demo` writes by default
 
+# What the agents' files hold when this command wrote them: its own note, or the skill's name.
+_WRITTEN = (b"`genokeeper demo` rewrites this file", b"name: genome-ask")
+
 QUESTIONS = (
     "Is HG002 a carrier of anything their children could inherit?",
     "How would HG002 respond to clopidogrel, which CYP2C19 activates?",
@@ -218,7 +221,7 @@ def _agents_md() -> str:
     return f"""\
 # HG002 demo
 
-`genokeeper demo` rewrites this file and `CLAUDE.md`, which imports it; keep your own notes in
+`genokeeper demo` rewrites this file, `CLAUDE.md` and `.codex/config.toml`; keep your own notes in
 another file (Claude Code reads `CLAUDE.local.md`).
 
 {FRAME_SUMMARY}
@@ -244,6 +247,21 @@ own lab (`lab/`), with the genokeeper version `pyproject.toml` pins.
 
 {questions}
 """
+
+
+def _write(folder: Path, name: str, data: bytes) -> bool:
+    """Write `folder`/`name` and say so: False, with a line on stderr, for a file this command
+    did not write (it holds neither `_WRITTEN`) or a path with a link in it."""
+    path = folder / name
+    steps = [path, *path.parents[: len(Path(name).parts) - 1]]
+    if any(p.is_symlink() for p in steps) or (
+        path.exists() and not any(mark in path.read_bytes() for mark in _WRITTEN)
+    ):
+        print(f"{_SAY}: left your own {name} as it is", file=sys.stderr)
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return True
 
 
 def _ours(folder: Path) -> bool:
@@ -304,14 +322,13 @@ def install(folder: Path, *, base: str, manifest_sha256: str | None = None) -> P
         _PYPROJECT.format(version=__version__), encoding="utf-8"
     )
     for agent in (".claude", ".agents"):
-        skill = folder / agent / "skills" / "genome-ask" / "SKILL.md"
-        skill.parent.mkdir(parents=True, exist_ok=True)
-        skill.write_bytes(skill_resource().read_bytes())
-    (folder / "AGENTS.md").write_text(_agents_md(), encoding="utf-8")
-    (folder / "CLAUDE.md").write_text("@AGENTS.md\n", encoding="utf-8")
-    codex = folder / ".codex" / "config.toml"
-    codex.parent.mkdir(exist_ok=True)
-    codex.write_text('web_search = "disabled"\n', encoding="utf-8")
+        skill = f"{agent}/skills/genome-ask/SKILL.md"
+        _write(folder, skill, skill_resource().read_bytes())
+    text = _agents_md().encode()
+    note = _WRITTEN[0]
+    shared = _write(folder, "AGENTS.md", text)
+    _write(folder, "CLAUDE.md", b"<!-- %s -->\n@AGENTS.md\n" % note if shared else text)
+    _write(folder, ".codex/config.toml", b'# %s\nweb_search = "disabled"\n' % note)
     return folder
 
 
@@ -328,7 +345,9 @@ def _command(args: argparse.Namespace) -> int:
     # Codex's sandbox has no network, so genokeeper is installed there first.
     print("To ask Claude Code or Codex about HG002:")
     print(f"  cd {shlex.quote(str(folder))} && uv sync")
-    print("  claude    # or: codex")
+    print(
+        "  claude    # or: codex, and trust the folder: that turns its web search off"
+    )
     print("Questions to try:")
     for n, question in enumerate(QUESTIONS, 1):
         print(f"  {n}. {question}")
