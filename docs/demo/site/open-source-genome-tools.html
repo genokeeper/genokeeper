@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+<title>Which open-source tools can analyse my own whole genome?</title>
+<meta name="description" content="Compare eight tools by input file, computer, reports, privacy and how they describe errors.">
+<link rel="canonical" href="https://genokeeper.github.io/genokeeper/open-source-genome-tools.html">
+<meta property="og:title" content="Which open-source tools can analyse my own whole genome?">
+<meta property="og:description" content="Compare eight tools by input file, computer, reports, privacy and how they describe errors.">
+<meta property="og:image" content="https://genokeeper.github.io/genokeeper/social.png">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<nav><a class="mark" href="index.html">genokeeper</a> <a href="dashboard.html">HG002 results</a>
+<a href="calibration.html">How often it is wrong</a>
+<a href="https://github.com/genokeeper/genokeeper">GitHub</a></nav>
+<main>
+<h1>Which open-source tools can analyse my own whole genome?</h1>
+<p>If your reads are Illumina's, use <a href="https://github.com/GeiserX/OwnGenome">OwnGenome</a>: it goes from
+any vendor's reads to a health report on your own computer. We make
+<a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, which refuses Illumina reads. It takes the reads of an original
+DNBSEQ-T7, needs a large Mac, and shows how likely a genotype is to be wrong where that could be measured. If you only
+have a VCF, <a href="https://github.com/allelix/allelix">Allelix</a> makes one HTML report from it, and
+<a href="https://github.com/KarchinLab/open-cravat">OpenCRAVAT</a> lets you choose what to look up. For genealogy, look at
+<a href="https://github.com/WGSExtract/wgsextract-cli">WGS Extract CLI</a>, an independent recreation of WGS Extract, which its
+project says is not ready for general release yet.</p>
+<p>We read the facts below at each project's own pages on 26 December 2026. We did not run the tools side by side.</p>
+
+<h2>By the file you have</h2>
+<ul>
+<li><strong>FASTQ:</strong> OwnGenome takes reads from any vendor, Nanopore and PacBio HiFi too. genokeeper takes a DNBSEQ-T7's only. WGS Extract CLI can align them. <a href="https://nf-co.re/sarek">nf-core/sarek</a> suits readers who are comfortable choosing callers and working with output files.</li>
+<li><strong>BAM or CRAM:</strong> WGS Extract CLI and nf-core/sarek take either. OwnGenome takes a BAM aligned to one particular GRCh38 file; its guide shows how to turn any other BAM back into reads. genokeeper takes a BAM or CRAM of a whole DNBSEQ-T7 run, but no whole genome has yet been run through it from either.</li>
+<li><strong>VCF or gVCF:</strong> Allelix, OpenCRAVAT and OwnGenome take a VCF, OwnGenome on GRCh38 only. <a href="https://pharmcat.org">PharmCAT</a> focuses on drug response. <a href="https://github.com/PGP-UK/GenomeChronicler">GenomeChronicler</a> accepts a GATK gVCF on GRCh38. genokeeper accepts one person's DeepVariant GRCh38 gVCF, not a plain VCF.</li>
+</ul>
+<div class="wrap"><table>
+<tr><th>Tool</th><th>Takes</th><th>Runs on</th><th>What leaves the computer</th></tr>
+<tr><td><a href="https://github.com/genokeeper/genokeeper">genokeeper 0.4.1</a></td><td>a DNBSEQ-T7's FASTQ, BAM or CRAM; DeepVariant's GRCh38 gVCF</td><td>Apple silicon Mac, 48 GB of memory, 1 TB of free disk; part of the results on Linux</td><td>Nothing from the pipeline. Two optional features send findings to a language model's provider</td></tr>
+<tr><td><a href="https://github.com/GeiserX/OwnGenome">OwnGenome 1.0.1</a></td><td>FASTQ, BAM, VCF, Illumina ORA</td><td>Linux, Mac, Windows with WSL2, in Docker; 16 GB of memory at least, 32 GB recommended, 500 to 700 GB of free disk</td><td>No script uploads your data. An optional AI connection passes answers to that AI's provider</td></tr>
+<tr><td><a href="https://github.com/WGSExtract/wgsextract-cli">WGS Extract CLI 0.17.2</a></td><td>FASTQ, BAM, CRAM, VCF</td><td>Mac, Linux, Windows</td><td>Nothing by default. It downloads public data only when you allow it</td></tr>
+<tr><td><a href="https://github.com/allelix/allelix">Allelix 3.0.1</a></td><td>Chip files, VCF, gVCF</td><td>Python on Mac, Linux, Windows</td><td>Your genotypes never do. It downloads databases</td></tr>
+<tr><td><a href="https://github.com/PGP-UK/GenomeChronicler">GenomeChronicler</a></td><td>BAM already prepared the GATK way, GATK gVCF on GRCh38</td><td>Docker or Singularity</td><td>Its README does not say. It runs in a container on your computer</td></tr>
+<tr><td><a href="https://github.com/KarchinLab/open-cravat">OpenCRAVAT 3.2.4</a></td><td>VCF, supported chip files</td><td>Mac, Windows, Linux</td><td>Installed: usage figures with a lasting ID of your computer, never variants, unless you opt out. On its website: the file you upload</td></tr>
+<tr><td><a href="https://pharmcat.org">PharmCAT 3.5.1</a></td><td>GRCh38 VCF</td><td>Java or Docker</td><td>The pages we read do not say. It runs on your computer</td></tr>
+<tr><td><a href="https://nf-co.re/sarek">nf-core/sarek 3.12.0</a></td><td>FASTQ, BAM, CRAM; VCF for annotation</td><td>Computers, clusters or clouds</td><td>It depends on where you run it: on a cloud, your data is there</td></tr>
+</table></div>
+
+<h2>What each one reports</h2>
+<ul>
+<li><strong>genokeeper:</strong> ClinVar findings, carrier status, drug response, polygenic scores and haplogroups in a local dashboard.</li>
+<li><strong>OwnGenome:</strong> an HTML report including ClinVar, drug response, structural variants, cancer predisposition, polygenic scores, ancestry, repeats and HLA.</li>
+<li><strong>WGS Extract CLI:</strong> a 23andMe-style file for genealogy sites, and Y and mitochondrial haplogroups. It also calls variants, matches ClinVar, runs PharmCAT and writes a personal report.</li>
+<li><strong>Allelix:</strong> ClinVar, ClinPGx, GWAS Catalog and SNPedia matches in one HTML file.</li>
+<li><strong>GenomeChronicler:</strong> a PDF report from a LaTeX template.</li>
+<li><strong>OpenCRAVAT:</strong> variant annotations from a choice of more than 300 modules.</li>
+<li><strong>PharmCAT:</strong> drug response recommendations from CPIC, DPWG and the FDA.</li>
+<li><strong>nf-core/sarek:</strong> variant calls and annotations, output files and a quality report, not a personal health report.</li>
+</ul>
+
+<h2>How each one states errors</h2>
+<ul>
+<li><strong>genokeeper:</strong> shows the chance that a small variant's genotype is wrong, measured on calls of the same kind in public samples of Genome in a Bottle. Outside the regions those samples cover it says "not measured". A run from a gVCF has no measured rates.</li>
+<li><strong>OwnGenome:</strong> <a href="https://github.com/GeiserX/OwnGenome/blob/main/docs/accuracy.md">publishes its precision and recall</a> on the public sample HG002, difficult regions included. In the pages we read we found no error rate on a single result.</li>
+<li><strong>WGS Extract CLI:</strong> labels each small variant it reports as high, moderate or low confidence, and <a href="https://github.com/WGSExtract/wgsextract-cli/blob/main/docs/variant-confidence.md">publishes how often each label was wrong</a>: 0.29% of the high calls, 7.9% of the moderate and 34% of the low. That was measured on HG002's chromosome 20, with bcftools calls from Illumina reads, and only inside the regions where Genome in a Bottle is confident of the truth.</li>
+<li><strong>Allelix:</strong> skips calls filtered by the caller and treats genotype quality below 20 as no call. It also compares each call with how common the allele is in gnomAD, where gnomAD has it, and marks a doubtful one in the report, such as two copies of an allele almost nobody carries. In its README we found no measured error rate.</li>
+<li><strong>GenomeChronicler:</strong> its README names no error rates.</li>
+<li><strong>OpenCRAVAT:</strong> annotates the calls you give it. In the pages we read we found no estimate of whether a call is wrong.</li>
+<li><strong>PharmCAT:</strong> asks the user to remove low-quality genotypes first; a missing position is a no-call, not a reference call.</li>
+<li><strong>nf-core/sarek:</strong> publishes accuracy on exome samples with each release. In its README we found no error rate on a single result.</li>
+</ul>
+
+<h2>When genokeeper is the wrong choice</h2>
+<p>Choose another tool if your reads come from Illumina or any sequencer but the original
+DNBSEQ-T7, or if you have a plain VCF, another caller's VCF or a 23andMe-style file. Choose another one too if your computer is
+smaller: genokeeper needs an Apple silicon Mac with 48 GB of memory, 1 TB of free disk, about 1.5 TB of downloads and several
+days. It is alpha software with one maintainer. Its code is open source, but five components it fetches are for
+non-commercial use only.</p>
+<p>To find out which sequencer and which reference build your files come from, see
+<a href="genome-test-files.html">what to do with the files of a genome test</a>.</p>
+</main>
+<footer>
+<p>Written on 26 December 2026 by the maintainer of
+<a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, one of the tools named here.
+Research and educational use only; not a medical device. Confirm any result in a clinical
+laboratory.</p>
+</footer>
+</body>
+</html>

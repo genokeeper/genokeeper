@@ -21,6 +21,11 @@ the repository, as Markdown.
 
 ## Guides
 
+- [Can I ask Claude Code or Codex about my own genome?](https://genokeeper.github.io/genokeeper/ask-claude-code-codex-genome.html): how to try it on a public genome, what both answered, what leaves the computer, what each agent can read
+- [Which open-source tools can analyse my own whole genome?](https://genokeeper.github.io/genokeeper/open-source-genome-tools.html): eight tools by input file, computer, what leaves it, what they report and how they state errors
+- [What do I do with the FASTQ, BAM, CRAM or VCF from my genome test?](https://genokeeper.github.io/genokeeper/genome-test-files.html): which files to keep, how to find the sequencer and the reference build, which tool takes what
+- [Can I find out how I respond to drugs from my whole genome?](https://genokeeper.github.io/genokeeper/drug-response-from-genome.html): which file it takes, why CYP2D6 and HLA need the reads, what "*1" does not prove, mistakes to check for
+- [Can I calculate polygenic scores from my own whole genome?](https://genokeeper.github.io/genokeeper/polygenic-scores-from-genome.html): what a percentile means, how unsure one person's score is, four mistakes we made and fixed
 - [What can I do with my tellmeGen FASTQ files?](https://genokeeper.github.io/genokeeper/tellmegen-fastq.html): what a typical delivery holds, how to tell its reference build, and how to analyse the reads
 - [How do I analyse a DNBSEQ-T7 genome on a Mac?](https://genokeeper.github.io/genokeeper/dnbseq-t7-mac.html): the read-name check, the bwa and DeepVariant commands with Google's T7 model, measured accuracy
 - [Can I run DeepVariant on a Mac with Apple silicon?](https://genokeeper.github.io/genokeeper/deepvariant-apple-silicon.html): Docker and Rosetta settings, the command, how many shards, native builds

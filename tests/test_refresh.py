@@ -925,7 +925,10 @@ def test_command_exit_code_follows_the_outcome(
 
 @pytest.mark.parametrize(("argv", "asked"), [([], False), (["--explain"], True)])
 def test_command_explains_only_with_the_flag(
-    lab: Lab, monkeypatch: pytest.MonkeyPatch, argv: list[str], asked: bool
+    lab: Lab,
+    monkeypatch: pytest.MonkeyPatch,
+    argv: list[str],
+    asked: bool,
 ) -> None:
     seen: dict[str, Any] = {}
 

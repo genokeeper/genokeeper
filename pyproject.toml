@@ -1,6 +1,6 @@
 [project]
 name = "genokeeper"
-version = "0.4.0"
+version = "0.4.1"
 description = "Personal whole-genome sequencing (WGS) analysis on your own Mac: raw 30x FASTQ to GRCh38 calls with DeepVariant, genotypes graded by error rates measured on Genome in a Bottle. ClinVar findings, carrier status, pharmacogenomics, polygenic risk scores, haplogroups. Nothing leaves your machine unless you ask. Research use only."
 readme = "docs/pypi.md"
 authors = [{ name = "Nezhinskiy" }]
@@ -26,6 +26,8 @@ keywords = [
     "genome-in-a-bottle",
     "giab",
     "privacy",
+    "claude-code",
+    "codex",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
