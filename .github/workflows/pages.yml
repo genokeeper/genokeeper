@@ -3,7 +3,8 @@ name: Pages
 # The HG002 demo site: the pages `python -m genokeeper.demo package` wrote, uploaded to the
 # genokeeper/hg002-demo release that `release.pin` names, checked against the manifest whose
 # sha256 it pins and deployed as they are, but for the canonical address added to a page without
-# one. Then the search engines that take IndexNow are told the sitemap's addresses.
+# one, and the landing page's fixed text (title, first paragraph, how to open the demo, guides),
+# taken from the repository's template: a new guide needs no new demo release. Then the search engines that take IndexNow are told the sitemap's addresses.
 on:
   workflow_dispatch:
 
@@ -42,7 +43,7 @@ jobs:
             --pattern manifest.json
           echo "$pinned  site/manifest.json" | sha256sum --check --strict
           python3 -c '
-          import hashlib, json, os, subprocess, sys
+          import hashlib, json, os, re, subprocess, sys
           files = json.load(open("site/manifest.json"))["files"]
           pages = [name for name in files if name.endswith(".html")]
           if not pages:
@@ -64,6 +65,15 @@ jobs:
                   link += name.removesuffix("index.html") + "\">"
                   page = page.replace("</head>", link + "</head>", 1)
                   open("site/" + name, "w", encoding="utf-8").write(page)
+          ours = open("src/genokeeper/resources/demo/index.html", encoding="utf-8").read()
+          page = open("site/index.html", encoding="utf-8").read()
+          for block in ("<title>.*?</title>", "<p class=\"lede\">.*?</p>",
+                        "<li><span>Open it in .*?</li>", "<h2>Guides</h2>.*?</ul>"):
+              new, old = (re.findall(block, text, re.DOTALL) for text in (ours, page))
+              if len(new) != 1 or len(old) != 1:
+                  sys.exit("index.html: not exactly one " + block)
+              page = page.replace(old[0], new[0])
+          open("site/index.html", "w", encoding="utf-8").write(page)
           sys.exit(bad)
           '
           rm site/manifest.json
