@@ -15,7 +15,7 @@ plink2 in pgsc_calc's own image computes them once, at bootstrap (`ancestry_posi
 and our calls are written at these positions, not at every panel variant.
 
 pgsc_calc's input is a VCF of our calls at every score and ancestry position
-(`target_positions`, `write_target_vcf`): reference and no-call rows explicit, each
+(`target_positions`, `write_target_vcf`): reference rows explicit, no-calls left out, each
 position's genotype by the rule PharmCAT's input follows (`genotype.sites`), autosomes
 only. `run_pgsc_calc` runs it with `--run_ancestry` on the panel, `--scorefile` on the
 local scoring files (never `--pgs_id`, which downloads), its images' `profile` and our
@@ -56,6 +56,7 @@ import re
 import shutil
 import sys
 import tarfile
+import zlib
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from compression import zstd
@@ -292,11 +293,14 @@ def target_positions(
     has at the position as REF; a score's SNV whose complement the FASTA has, at a position
     no pair matches as written, is on the reverse strand: written complemented, pgsc_calc's
     flip matching sees it. A pair the FASTA has neither of, or an allele of other letters
-    than ACGT, is no position: pgsc_calc counts it unmatched.
+    than ACGT, is no position: pgsc_calc counts it unmatched. So is a pair the FASTA has
+    both of, as it has a deletion's: the file does not say which one is REF, and pgsc_calc
+    would pair a deletion of ours with the panel's insertion (BR-221).
 
     An inferred list of several other alleles names none of them: an ALT from such a list
     is a position only where no score row and no ancestry position names an ALT. A row
-    names its effect allele, and its other allele when it has one.
+    names its effect allele, and its other allele when it has one; an undecided pair names
+    none.
     pgsc_calc matches such a row to the first ALT it reads there, which the panel may lack,
     and leaves the score without the variant (BR-196)."""
     wanted: dict[str, set[tuple[int, str, str, bool, bool]]] = defaultdict(set)
@@ -320,6 +324,8 @@ def target_positions(
             flips: list[tuple[Allele, bool]] = []
             for pos, a, b, score, guessed in wanted[chrom]:
                 if not set(a + b) <= _BASES or not a or not b:
+                    continue
+                if all(sequence.startswith(x, pos - 1) for x in (a, b)):
                     continue
                 pairs = [(a, b), (b, a)]
                 # A palindrome flips onto itself.
@@ -348,6 +354,7 @@ def write_target_vcf(
     out: Path,
     *,
     one_row_per_alt: bool = False,
+    no_calls: bool = True,
 ) -> Path:
     """Write pgsc_calc's input to `out` (gzipped, byte for byte the same for the same
     calls): one row per position of `calls` (each allele with our call there and its grade,
@@ -355,6 +362,8 @@ def write_target_vcf(
     genotype by `genotype.sites.site_genotype` on an autosome. `one_row_per_alt` gives each
     allele of `calls` a row of its own, for a reader that takes one row per panel row:
     a person who carries another ALT of the position and none of this one reads `./.` here.
+    `no_calls=False` leaves a `./.` row out, for pgsc_calc: it scores one as a copy of the
+    effect allele, while a row that is not there leaves the panel's sums too (BR-220).
 
     The calls stream through: a genome's millions of positions are never held at once.
     `out` holds the user's genotypes: the caller puts it under the run's work directory."""
@@ -375,6 +384,8 @@ def write_target_vcf(
             alleles, called, levels = zip(*site, strict=True)
             chrom, pos, ref, _ = alleles[0]
             gt = site_genotype(called, levels, haploid=False)
+            if gt == "./." and not no_calls:
+                continue
             alts = ",".join(a[3] for a in alleles)
             handle.write(f"{chrom}\t{pos}\t.\t{ref}\t{alts}\t.\tPASS\t.\tGT\t{gt}\n")
     return out
@@ -449,11 +460,12 @@ def run_pgsc_calc(
     reference panel `ref`, in `out_dir` (its launch dir, with its work dir and results
     inside), behind the core gate as `LABEL`: one Nextflow run per batch of scores that fits
     Docker's memory (`score_batches`), its results in `results/batch-<n>`; the results'
-    directory, once `check_containment` passed after each. The batches share the work dir:
+    directory, once `check_containment` passed after each and `check_pairing` after the
+    first. The batches share the work dir:
     what pgsc_calc stores there (its `storeDir`s: the panel, the target, their intersection
     and PCA) depends on no scoring file, so the first batch builds it for all. Warns on
     stderr when Docker's VM has less than `MIN_DOCKER_MEMORY`. Raises `ContainmentRefused`,
-    and what `run_tool` raises.
+    `PgscFailed`, and what `run_tool` raises.
 
     Multi-allelic matches keep pgsc_calc's default (dropped), the path its authors run
     with the HGDP+1kGP panel: with `--keep_multiallelic true` the panel's scoring lost
@@ -502,7 +514,43 @@ def run_pgsc_calc(
         ]  # fmt: skip
         run_tool(gated(LABEL, command), env=env, cwd=out_dir)
         check_containment(out_dir / "work")
+        if n == 1:  # the table, like the rest stored there, is every batch's
+            check_pairing(out_dir / "work")
     return out_dir / "results"
+
+
+def check_pairing(work_dir: Path) -> None:
+    """Raise `PgscFailed` unless pgsc_calc paired our variants with the same ones of its
+    panel, by the table its INTERSECT_VARIANTS stores in Nextflow's `work_dir`: the same REF
+    in every pair, and no two alleles there in both directions, for a score's row matches
+    either (BR-221). It pairs by the two alleles alone, its SAME_REF is always true, and the
+    overlap counts a wrong pair as matched. No table, an empty or a damaged one verifies
+    nothing."""
+    pairs = wrong = 0
+    for table in (work_dir / "ancestry" / "intersected").glob("*_matched.txt.gz"):
+        try:
+            with gzip.open(table, "rt", encoding="utf-8") as handle:
+                rows = csv.reader(handle, delimiter="\t")
+                at = {name: i for i, name in enumerate(next(rows, []))}
+                names = ("CHR:POS:A0:A1", "REF_REF", "REF_TARGET")
+                alleles, theirs, ours = (at[n] for n in names)
+                before = ["", ""]
+                for row in rows:  # sorted by the alleles' column
+                    pair = [row[alleles], row[ours]]
+                    pairs += 1
+                    wrong += row[theirs] != pair[1] or (
+                        pair[0] == before[0] and pair[1] != before[1]
+                    )
+                    before = pair
+        except (OSError, EOFError, zlib.error, csv.Error, ValueError, LookupError) as e:
+            raise PgscFailed(f"unreadable {table.name} of pgsc_calc: {e}") from e
+    if not pairs:
+        raise PgscFailed(f"pgsc_calc left no pair of variants to check in {work_dir}")
+    if wrong:
+        raise PgscFailed(
+            f"in {wrong} of {pairs} pairs pgsc_calc compares another variant of its panel,"
+            " or one it holds in both directions (BR-221): its scores are refused"
+        )
 
 
 def check_containment(work_dir: Path, *, pinned: Collection[str] | None = None) -> None:

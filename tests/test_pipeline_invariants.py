@@ -79,7 +79,7 @@ from fixtures.grch38_mini import CONTIGS as GRCH38_CONTIGS
 from fixtures.grch38_mini import READ
 from fixtures.gwas_mini import EFO, Assoc, write_gwas
 from fixtures.panelapp_mini import AR, write_panel
-from fixtures.pgsc_mini import PINNED
+from fixtures.pgsc_mini import PINNED, REVERSED, write_pairing
 from fixtures.pharmgkb_mini import Ann, write_annotations
 
 from genokeeper import (
@@ -629,10 +629,11 @@ OUTSIDE_LINES = (
 
 # Slice 1d. The scores' variants (each chosen score's file holds both: the het BRCA1 site
 # and a position in the reference block) and the panel's ancestry positions (one where the
-# gVCF has no record, and the block's again): the target VCF holds each once, from our call.
+# gVCF has no record, and the block's again): the target VCF holds each we could read once,
+# from our call.
 PRS_SCORED = (BRCA1_HET[1], 20070)
 PRS_ANCESTRY = (NO_RECORD[1], 20070)
-PRS_GENOTYPES = ["0/1", "./.", "0/0"]
+PRS_GENOTYPES = ["0/1", "0/0"]
 # The GWAS Catalog's associations, located at those ancestry positions (the panel's
 # alleles there: the reference and `_alt`'s A). At the block's position a risk allele that
 # is the reference (two copies: a finding) and one that is the ALT (none); at the position
@@ -3168,7 +3169,7 @@ def test_run_phases_and_states_an_apoe_double_heterozygote(
 
 def test_run_writes_polygenic_scores(genome: Genome) -> None:
     """Every run scores the chosen PGS with pgsc_calc on our calls: its target VCF holds
-    each score and ancestry position once, reference and no-call rows explicit; each score
+    each score and ancestry position once, reference rows explicit, no-calls left out; each score
     is a finding with its percentile, one below 0.75 overlap unassessed with its rate; the
     APOE result needs ClinVar's claims at its two SNPs (the mini release has none)."""
     genome.nextflow.rates["PGS000903"] = 0.6
@@ -3276,12 +3277,14 @@ def _steps(genome: Genome, run_id: str) -> dict[str, Any]:
         return _inputs_json(con, run_id)["steps"]
 
 
-def test_score_genotypes_kept_with_guessed_alleles_are_not_used(
-    genome: Genome, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("version", ["1", "2"])
+def test_score_genotypes_kept_at_other_positions_are_not_used(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch, version: str
 ) -> None:
-    """Step version 1 kept genotypes at alleles that a scoring file only guessed (BR-196)."""
+    """Step version 1 kept genotypes at alleles that a scoring file only guessed (BR-196),
+    version 2 at pairs whose direction the reference does not settle (BR-221)."""
     with monkeypatch.context() as before:
-        before.setattr(pipeline, "PRS_GENOTYPES_STEP_VERSION", "1")
+        before.setattr(pipeline, "PRS_GENOTYPES_STEP_VERSION", version)
         old = _steps(genome, _run_genome(genome))
     new = _steps(genome, _run_genome(genome))
     for step in ("prs_genotypes", "prs_genotypes_research"):
@@ -3428,18 +3431,22 @@ def test_anything_wrong_in_the_research_layer_leaves_the_chosen_run(
 def test_both_score_runs_write_one_row_per_alt(
     genome: Genome, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """pgsc_calc drops a row of two ALTs, and plink2 refuses one past 254 (BR-039, BR-196)."""
+    """pgsc_calc drops a row of two ALTs, and plink2 refuses one past 254 (BR-039, BR-196);
+    a no-call would count as one copy of the effect allele (BR-220). The other steps that
+    write a target keep their no-calls."""
     real = pipeline.write_target_vcf
-    seen: list[bool] = []
+    seen: list[dict[str, bool]] = []
 
-    def spy(calls: Any, out: Path, *, one_row_per_alt: bool = False) -> Path:
+    def spy(calls: Any, out: Path, **how: bool) -> Path:
         if out.parent.name.startswith(".pgsc-input-"):
-            seen.append(one_row_per_alt)
-        return real(calls, out, one_row_per_alt=one_row_per_alt)
+            seen.append(how)
+        else:
+            assert "no_calls" not in how
+        return real(calls, out, **how)
 
     monkeypatch.setattr(pipeline, "write_target_vcf", spy)
     _run_genome(genome)
-    assert seen == [True, True]
+    assert seen == [{"one_row_per_alt": True, "no_calls": False}] * 2
 
 
 def test_a_failed_research_run_leaves_the_chosen_run_intact(genome: Genome) -> None:
@@ -3455,6 +3462,34 @@ def test_a_failed_research_run_leaves_the_chosen_run_intact(genome: Genome) -> N
     assert not (work / "pgsc-failed").exists()
     assert not [p for p in (work / "pgsc_research").iterdir()]
     assert [p for p in (work / "pgsc").iterdir() if not p.name.startswith(".")]
+
+
+def test_a_wrong_pairing_fails_a_score_step_as_nextflow_does(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The research scores' run is left unassessed and the chosen one's refuses the run, in
+    one line: as when pgsc_calc itself fails. Only the table is kept, under `-failed`."""
+    work = genome.lab.paths.reports / "work"
+    real, wrong = pgsc.check_pairing, "pgsc_research"
+
+    def check(folder: Path) -> None:
+        if folder.parents[1].name == wrong:
+            write_pairing(folder, [REVERSED])
+        real(folder)
+
+    monkeypatch.setattr(pgsc, "check_pairing", check)
+    run_id = _run_genome(genome)
+    rows = _every_research_score_unassessed(genome, run_id)
+    assert all("another variant of its panel" in row[2] for row in rows.values())
+    table = f"{pgsc.SAMPLESET}_ALL_matched.txt.gz"
+    assert [p.name for p in (work / "pgsc_research-failed").iterdir()] == [table]
+    shutil.rmtree(work / "pgsc")
+    wrong = "pgsc"
+    with pytest.raises(pipeline.RunRefused, match="1 of 1 pairs") as refused:
+        _run_genome(genome)
+    assert len(str(refused.value).splitlines()) == 1
+    assert str(refused.value).endswith(str(work / "pgsc-failed"))
+    assert not [p for p in (work / "pgsc").iterdir()]
 
 
 def test_a_scored_step_keeps_its_results_and_not_nextflows_work_folder(
