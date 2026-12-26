@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+<title>What do I do with the FASTQ, BAM, CRAM or VCF from my genome test?</title>
+<meta name="description" content="Which genome files to keep, how to check the sequencer and reference build, and which tools take each file.">
+<link rel="canonical" href="https://genokeeper.github.io/genokeeper/genome-test-files.html">
+<meta property="og:title" content="What do I do with the FASTQ, BAM, CRAM or VCF from my genome test?">
+<meta property="og:description" content="Which genome files to keep, how to check the sequencer and reference build, and which tools take each file.">
+<meta property="og:image" content="https://genokeeper.github.io/genokeeper/social.png">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<nav><a class="mark" href="index.html">genokeeper</a> <a href="dashboard.html">HG002 results</a>
+<a href="calibration.html">How often it is wrong</a>
+<a href="https://github.com/genokeeper/genokeeper">GitHub</a></nav>
+<main>
+<h1>What do I do with the FASTQ, BAM, CRAM or VCF from my genome test?</h1>
+<p>Keep the reads: the FASTQ pair, or the BAM or CRAM if you got no FASTQ. Then find out which sequencer made
+them and which reference build the other files use. Those two facts decide which tool can analyse your genome.</p>
+<p><a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, our tool, refuses Illumina reads today. If yours are Illumina's,
+<a href="https://github.com/GeiserX/OwnGenome">OwnGenome</a> takes them. genokeeper takes the reads of an original DNBSEQ-T7.</p>
+
+<h2>Which files to keep</h2>
+<p>Keep the FASTQ pair first. It holds the raw reads, and the other files can be made again from it. The two files belong
+together. Download everything before your access ends, keep the provider's checksums, and keep two copies.</p>
+<p>If there is no FASTQ, keep the BAM or CRAM. They hold the reads too, already aligned. A CRAM needs the exact reference FASTA it was made with. Keep a gVCF if offered: it also says where you match the reference. Keep the VCF as well. It is smaller and quick to use for looking up variants.</p>
+<p>A plain VCF lists only places where you differ. A place absent from it may match the reference or may never have been read. All these files can identify you and your relatives, so do not post them.</p>
+
+<h2>Which sequencer made the reads</h2>
+<p>The first read's name usually tells. The commands for BAM and CRAM need
+<a href="https://www.htslib.org/">samtools</a>. For a compressed FASTQ, print its first line:</p>
+<pre><code>gzip -dc genome_1.fq.gz | head -n 1</code></pre>
+<p>For a BAM, print the name of its first read:</p>
+<pre><code>samtools view genome.bam | head -n 1 | cut -f 1</code></pre>
+<p>For a CRAM, this prints the name without needing its reference:</p>
+<pre><code>samtools view --input-fmt-option required_fields=0x1 genome.cram | head -n 1 | cut -f 1</code></pre>
+<p>A DNBSEQ-T7 name has a shape like <code>E200012345L1C001R0010000001</code>: a flowcell starting with <code>E</code>, then <code>L</code>, <code>C</code> and <code>R</code>, each with a number. Other DNBSEQ machines can use the same shape with another first letter, such as <code>V</code>. An Illumina name has seven parts joined by colons, like <code>A00123:456:HXXXXXXX:1:1101:12345:67890</code>. In a FASTQ the name starts with <code>@</code> and may end in <code>/1</code>. Look at the
+whole shape: an <code>E</code> alone proves nothing, because an Illumina name can start with it too.</p>
+<p>A provider or an archive may have renamed the reads. Do not rely on the platform label in a BAM header: DNBSEQ data is often labelled ILLUMINA. If you cannot establish the machine, ask the provider.</p>
+
+<h2>Which reference build</h2>
+<p>GRCh37 and GRCh38 are different reference builds. Chromosome 1 has length <code>249250621</code> in GRCh37, also called hg19, and <code>248956422</code> in GRCh38. For a BAM, print the chromosome 1 header line. Use the same command with the CRAM file name for a CRAM:</p>
+<pre><code>samtools view -H genome.bam | grep -E 'SN:(chr)?1[[:space:]]'</code></pre>
+<p>For a compressed VCF, print its chromosome 1 contig line:</p>
+<pre><code>gzip -dc genome.vcf.gz | grep -m 1 -E '^##contig=&lt;ID=(chr)?1,'</code></pre>
+<p>Some VCFs have no such line. Ask the provider for the build if it is missing. Allelix and OpenCRAVAT take a VCF on
+either build. OwnGenome and PharmCAT take GRCh38 only. For those, start from the reads if your VCF is on GRCh37: a VCF
+moved from one build to the other can lose places.</p>
+
+<h2>Which tool takes what</h2>
+<div class="wrap"><table>
+<tr><th>File</th><th>Tools and limits</th></tr>
+<tr><td>FASTQ pair</td><td><a href="https://github.com/GeiserX/OwnGenome">OwnGenome</a> takes reads from any vendor. <a href="https://github.com/genokeeper/genokeeper">genokeeper</a> takes original DNBSEQ-T7 reads. <a href="https://nf-co.re/sarek">nf-core/sarek</a> calls and annotates variants, and <a href="https://github.com/WGSExtract/wgsextract-cli">WGS Extract CLI</a> can align the reads.</td></tr>
+<tr><td>BAM</td><td>WGS Extract CLI and nf-core/sarek take it. <a href="https://github.com/PGP-UK/GenomeChronicler">GenomeChronicler</a> takes one already prepared the GATK way (duplicates marked, qualities recalibrated), which a provider's may not be. OwnGenome takes one aligned to its own GRCh38 file; its <a href="https://geiserx.github.io/OwnGenome/vendor-guide/">guide</a> shows how to turn any other into FASTQ. genokeeper takes one from a DNBSEQ-T7, but no whole genome has been run from one yet.</td></tr>
+<tr><td>CRAM</td><td>WGS Extract CLI and nf-core/sarek take it. OwnGenome's guide shows how to convert it. genokeeper takes one from a DNBSEQ-T7 with its reference FASTA, but no whole genome has been run from one yet.</td></tr>
+<tr><td>VCF</td><td><a href="https://github.com/allelix/allelix">Allelix</a> and <a href="https://github.com/KarchinLab/open-cravat">OpenCRAVAT</a> take it, and OwnGenome takes one on GRCh38. <a href="https://pharmcat.org">PharmCAT</a> takes GRCh38 VCF for drug response. genokeeper refuses it.</td></tr>
+<tr><td>gVCF</td><td>Allelix takes gVCF. GenomeChronicler takes a GATK gVCF on GRCh38. genokeeper takes one person's DeepVariant gVCF on GRCh38, in a smaller run without measured error rates.</td></tr>
+</table></div>
+<p>We read these facts at each project's own pages on 26 December 2026. <a href="open-source-genome-tools.html">The comparison of these tools</a> says what each reports, what
+leaves your computer and how each states its errors.</p>
+
+<h2>What the providers say</h2>
+<p><a href="https://dnacomplete.com/whole-genome-sequencing">DNA Complete</a> (formerly Nebula Genomics) says you can download CRAM and VCF files. That page lists no FASTQ and names no sequencer or build. Its shop says that
+new kits are paused. If you were tested there, download your files now. Separately, <a href="https://geiserx.github.io/OwnGenome/vendor-guide/">OwnGenome's guide</a> says that the reads come from MGI's DNBSEQ machines, that a FASTQ is available and that downloads need an active subscription.</p>
+<p><a href="https://dantelabs.com/faq">Dante Labs</a> says FASTQ, BAM and VCF are always free to download. OwnGenome's guide warns that downloads expire 30 days after the results are ready. We cannot tell which holds for you, so download them at once. Dante's <a href="https://dantelabs.com">product page</a> says alignment uses GRCh38. The pages we read name no sequencer. OwnGenome's guide says that they come from an Illumina NovaSeq, that some older samples were read on BGI machines, and that older deliveries are often on GRCh37.</p>
+<p><a href="https://www.tellmegen.com/en">tellmeGen Ultra</a> lists CRAM, CSV, FASTQ and VCF, with three downloads a year without charge and a fee of 4.99 euros for each further download. Our own <a href="tellmegen-fastq.html">guide to a typical delivery</a> lists an aligned file and VCF on GRCh37. It is our list, and your delivery may differ.</p>
+<p>We read the providers' pages on 26 December 2026. genokeeper has no connection with these providers.</p>
+</main>
+<footer>
+<p>Written on 26 December 2026 by the maintainer of
+<a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, one of the tools named here.
+Research and educational use only; not a medical device. Confirm any result in a clinical
+laboratory.</p>
+</footer>
+</body>
+</html>
