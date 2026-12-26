@@ -18,7 +18,18 @@ import duckdb
 import pysam
 import pytest
 from fixtures.faf_mini import write_faf_table
-from fixtures.pgsc_mini import CONTAINED, PINNED, write_results, write_task
+from fixtures.pgsc_mini import (
+    CONTAINED,
+    DELETION,
+    INSERTION,
+    PAIRING_HEAD,
+    PINNED,
+    REVERSED,
+    SNV,
+    write_pairing,
+    write_results,
+    write_task,
+)
 
 from genokeeper import pipeline, tools
 from genokeeper.config import load_grading
@@ -358,8 +369,8 @@ def test_an_inferred_allele_is_a_target_only_where_nothing_names_one(
     """A harmonised file that lists several possible other alleles names none of them. Beside
     an allele a score or the panel names at the position, the rest of such a list is no
     target (BR-196); where nothing names one, the whole list stays. One inferred allele is
-    a named one, a name on the reverse strand is one too, and a named deletion says nothing
-    of the SNV at its first base."""
+    a named one, a name on the reverse strand is one too, and a pair the reference has both
+    alleles of (BR-221) says nothing of the SNV at its first base."""
     sequence = "A" * 100
     fasta = tmp_path / "ref.fa"
     fasta.write_text(f">chr1\n{sequence}\n>chr2\n{sequence}\n")
@@ -397,9 +408,8 @@ def test_an_inferred_allele_is_a_target_only_where_nothing_names_one(
         ("chr1", 30, "A", "G"),
         ("chr1", 40, "A", "T"),  # a score names one outside the list
         ("chr1", 50, "A", "T"),  # a list of one is a name
-        ("chr1", 60, "A", "C"),  # the name is a deletion's: the list stays
+        ("chr1", 60, "A", "C"),  # the named pair is undecided: the list stays
         ("chr1", 60, "A", "G"),
-        ("chr1", 60, "AA", "A"),
         (
             "chr1",
             70,
@@ -410,6 +420,43 @@ def test_an_inferred_allele_is_a_target_only_where_nothing_names_one(
     ]
     files = [single, named, inferred]  # their order decides nothing
     assert pgsc.target_positions(files, pvar, fasta=fasta) == positions
+
+
+def test_a_pair_the_reference_has_both_alleles_of_is_no_target(tmp_path: Path) -> None:
+    """A scoring file does not say which of its two alleles is the reference. At `TACG`,
+    `T` and `TACG` are a deletion or a second copy of `ACG`: whichever allele is the
+    effect, and whoever names the pair the other way round, it is left out (BR-221)."""
+    fasta = tmp_path / "ref.fa"
+    fasta.write_text(">chr1\nGGGTACGCCAAAAGG\n")
+    pysam.faidx(str(fasta))
+
+    def scoring(name: str, rows: Sequence[tuple[int, str, str]]) -> Path:
+        path = tmp_path / f"{name}_hmPOS_GRCh38.txt.gz"
+        lines = ["effect_allele\tother_allele\thm_chr\thm_pos"]
+        lines += [f"{effect}\t{other}\t1\t{pos}" for pos, effect, other in rows]
+        path.write_bytes(gzip.compress(("\n".join(lines) + "\n").encode()))
+        return path
+
+    first = scoring(
+        "PGS000001",
+        [
+            (4, "T", "TACG"),  # a deletion, or a copy
+            (10, "AA", "A"),  # in a repeat
+            (4, "TGG", "T"),  # only T is here: an insertion
+            (8, "C", "CT"),  # the same, its reference the effect
+            (6, "CG", "CA"),  # one length: one of them is here
+        ],
+    )
+    second = scoring("PGS000002", [(4, "TACG", "T"), (10, "A", "AA")])
+    pvar = tmp_path / "ancestry.pvar.zst"
+    pvar.write_bytes(zstd.compress(b"#CHROM\tPOS\tID\tREF\tALT\n1\t1\tv1\tG\tC\n"))
+    for files in ([first], [first, second], [second, first]):
+        assert pgsc.target_positions(files, pvar, fasta=fasta) == [
+            ("chr1", 1, "G", "C"),
+            ("chr1", 4, "T", "TGG"),
+            ("chr1", 6, "CG", "CA"),
+            ("chr1", 8, "C", "CT"),
+        ]
 
 
 def test_a_scores_effect_allele_is_a_target_whoever_names_the_others(
@@ -567,6 +614,53 @@ def test_low_confidence_read_as_pandas_writes_it(
         pgsc.parse_results(tmp_path / "other")
 
 
+def test_a_pairing_of_the_same_variants_passes(tmp_path: Path) -> None:
+    write_pairing(tmp_path, [SNV, INSERTION])
+    pgsc.check_pairing(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("rows", "said"),
+    [
+        ([SNV, REVERSED, INSERTION], "1:200:T:TA"),  # an insertion against a deletion
+        ([SNV, INSERTION, DELETION], "1:300:C:CG"),  # a score row fits either
+        ([], "no pair"),
+    ],
+)
+def test_a_pairing_of_other_variants_is_refused(
+    tmp_path: Path, rows: list[str], said: str
+) -> None:
+    """pgsc_calc pairs our variants with the panel's by their two alleles, whatever their
+    direction, and its own SAME_REF is always true: its table is read again (BR-221). The
+    refusal does not name the variant: it is the user's."""
+    write_pairing(tmp_path, rows)
+    with pytest.raises(pgsc.PgscFailed) as refused:
+        pgsc.check_pairing(tmp_path)
+    if rows:
+        assert "BR-221" in str(refused.value) and said not in str(refused.value)
+    else:
+        assert said in str(refused.value)
+
+
+def test_a_pairing_table_that_verifies_nothing_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(pgsc.PgscFailed, match="no pair"):
+        pgsc.check_pairing(tmp_path)
+    write_pairing(tmp_path, [SNV], head=PAIRING_HEAD.replace("REF_TARGET", "TARGET"))
+    with pytest.raises(pgsc.PgscFailed, match="REF_TARGET"):
+        pgsc.check_pairing(tmp_path)
+
+
+@pytest.mark.parametrize("damage", ["cut", "short row", "not gzip"])
+def test_a_damaged_pairing_table_is_refused(tmp_path: Path, damage: str) -> None:
+    table = write_pairing(
+        tmp_path, [SNV, "1:100:A:G"] if damage == "short row" else [SNV]
+    )
+    if damage != "short row":
+        table.write_bytes(table.read_bytes()[:-9] if damage == "cut" else b"not gzip")
+    with pytest.raises(pgsc.PgscFailed, match="unreadable"):
+        pgsc.check_pairing(tmp_path)
+
+
 def _scoring_file(path: Path, variants: int) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = "".join(f"rs{n}\tA\n" for n in range(variants))
@@ -687,6 +781,22 @@ def test_a_docker_that_damages_appends_is_refused_before_pgsc_calc(
     monkeypatch.setattr(pgsc, "check_appends", refuse)
     with pytest.raises(DockerUnavailable, match="damages"):
         _batched_run(tmp_path, monkeypatch, [])  # no image: a run would fail on it
+
+
+def test_a_wrong_pairing_is_refused_after_the_first_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The table holds no score, so the first batch's is every batch's: the next ones, an
+    hour each, are not run (`image` has one: a second run would fail on it)."""
+    real = pgsc.check_containment
+
+    def check(work: Path) -> None:
+        real(work)
+        write_pairing(work, [REVERSED])
+
+    monkeypatch.setattr(pgsc, "check_containment", check)
+    with pytest.raises(pgsc.PgscFailed, match="BR-221"):
+        _batched_run(tmp_path, monkeypatch, [PINNED["plink2"]])
 
 
 @pytest.mark.parametrize("read", [pgsc.parse_results, pgsc.parse_similarity])

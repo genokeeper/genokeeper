@@ -3,6 +3,7 @@ launcher (`.command.run`, as Nextflow 25.10 writes it for the docker executor) a
 results of a sampleset (its match summary, scores and population similarity)."""
 
 import gzip
+from collections.abc import Sequence
 from pathlib import Path
 
 from genokeeper.containers import IMAGES
@@ -36,7 +37,38 @@ def write_task(
     (task / ".command.run").write_text(
         COMMAND_RUN.format(wd=task, options=options, image=image)
     )
+    write_pairing(work)
     return task
+
+
+# As pgscatalog-intersect (the pinned image) wrote it for four invented variants: CRLF, an
+# insertion paired with a deletion at 200, and SAME_REF true there too.
+PAIRING_HEAD = (
+    "CHR:POS:A0:A1\tID_REF\tREF_REF\tIS_INDEL\tSTRANDAMB\tIS_MA_REF\tID_TARGET\tREF_TARGET"
+    "\tIS_MA_TARGET\tAAF\tF_MISS_DOSAGE\tSAME_REF\tPCA_ELIGIBLE"
+)
+SNV, REVERSED, INSERTION, DELETION = (
+    f"1:{key}\t1:{ref}\t{ref.split(':')[1]}\t{indel}\tFalse\tFalse\t1:{ours}"
+    f"\t{ours.split(':')[1]}\tFalse\t0.5\t0\tTrue\t{not indel}"
+    for key, ref, ours, indel in (
+        ("100:A:G", "100:A:G", "100:A:G", False),
+        ("200:T:TA", "200:T:TA", "200:TA:T", True),
+        ("300:C:CG", "300:C:CG", "300:C:CG", True),
+        ("300:C:CG", "300:CG:C", "300:CG:C", True),
+    )
+)
+
+
+def write_pairing(
+    work: Path, rows: Sequence[str] = (SNV, INSERTION), head: str = PAIRING_HEAD
+) -> Path:
+    """pgsc_calc's table of the target's variants paired with the panel's, where its
+    INTERSECT_VARIANTS keeps it in Nextflow's work dir."""
+    table = work / "ancestry" / "intersected" / f"{pgsc.SAMPLESET}_ALL_matched.txt.gz"
+    table.parent.mkdir(parents=True, exist_ok=True)
+    text = "".join(f"{line}\r\n" for line in (head, *rows))
+    table.write_bytes(gzip.compress(text.encode()))
+    return table
 
 
 def write_results(

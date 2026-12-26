@@ -709,7 +709,8 @@ HLA_READS_STEP_VERSION = "1"
 OPTITYPE_STEP_VERSION = "1"
 T1K_STEP_VERSION = "1"
 PHARMCAT_STEP_VERSION = "2"  # 2: phase sets and trusted alleles (slice 3f)
-PRS_GENOTYPES_STEP_VERSION = "2"  # 2: no guessed allele beside a named one (BR-196)
+# 2: no guessed allele beside a named one (BR-196); 3: no undecided pair (BR-221)
+PRS_GENOTYPES_STEP_VERSION = "3"
 # 2: --min_overlap 0; 3: no --keep_multiallelic; 4: no row for a no-call (BR-220)
 PGSC_STEP_VERSION = "4"
 GWAS_ALLELES_STEP_VERSION = "2"  # 2: a beta by its word anywhere; ties by accession
@@ -2182,7 +2183,8 @@ def pgsc_step(
     point, which `history` reads as no change. Docker not running, pgsc_calc failing, or a
     task the containment check cannot verify refuses the run (`RunRefused`), and nothing of
     the step is kept: a failed Nextflow's stdout and `.nextflow.log` go to
-    `<work>/<step>-failed/`, which the next failure replaces and the refusal names. The
+    `<work>/<step>-failed/`, which the next failure replaces and the refusal names, and so
+    does the pairing table that `check_pairing` refused. The
     caller deletes a complete one's Nextflow work folder (`_free_nextflow_work`).
     Each ALT has a row of its own: pgsc_calc drops a row of two, and plink2 refuses one of
     more than 254 (BR-039, BR-196)."""
@@ -2201,10 +2203,14 @@ def pgsc_step(
             scores = [prs.files[s.pgs_id] for s in prs.scores]
             try:
                 run_pgsc_calc(given / target.name, scores, prs.panel, out, lab=lab)
-            except ToolFailed as e:
+            except (ToolFailed, PgscFailed) as e:
                 kept = work / f"{step}-failed"
                 shutil.rmtree(kept, ignore_errors=True)
                 kept.mkdir()
+                if isinstance(e, PgscFailed):
+                    for table in out.glob("work/ancestry/intersected/*_matched.txt.gz"):
+                        shutil.copy(table, kept)
+                    raise RunRefused(f"{_one_line(e)}; see {kept}") from e
                 (kept / "nextflow.stdout").write_text(e.stdout or "")
                 if (out / ".nextflow.log").is_file():
                     shutil.copy(out / ".nextflow.log", kept)
