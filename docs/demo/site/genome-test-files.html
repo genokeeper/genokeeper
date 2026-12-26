@@ -46,15 +46,16 @@ whole shape: an <code>E</code> alone proves nothing, because an Illumina name ca
 <pre><code>samtools view -H genome.bam | grep -E 'SN:(chr)?1[[:space:]]'</code></pre>
 <p>For a compressed VCF, print its chromosome 1 contig line:</p>
 <pre><code>gzip -dc genome.vcf.gz | grep -m 1 -E '^##contig=&lt;ID=(chr)?1,'</code></pre>
-<p>Some VCFs have no such line. Ask the provider for the build if it is missing. Many tools take GRCh38 only. If your
-VCF is on GRCh37, start from the reads instead: a VCF moved from one build to the other loses places.</p>
+<p>Some VCFs have no such line. Ask the provider for the build if it is missing. Allelix and OpenCRAVAT take a VCF on
+either build. OwnGenome and PharmCAT take GRCh38 only. For those, start from the reads if your VCF is on GRCh37: a VCF
+moved from one build to the other can lose places.</p>
 
 <h2>Which tool takes what</h2>
 <div class="wrap"><table>
 <tr><th>File</th><th>Tools and limits</th></tr>
-<tr><td>FASTQ pair</td><td><a href="https://github.com/GeiserX/OwnGenome">OwnGenome</a> takes reads from any vendor. <a href="https://github.com/genokeeper/genokeeper">genokeeper</a> takes original DNBSEQ-T7 reads. <a href="https://nf-co.re/sarek">nf-core/sarek</a> calls and annotates variants, and <a href="https://github.com/WGSExtract/wgsextract-cli">WGS Extract</a> can align the reads.</td></tr>
-<tr><td>BAM</td><td>WGS Extract, nf-core/sarek and <a href="https://github.com/PGP-UK/GenomeChronicler">GenomeChronicler</a> take it. OwnGenome takes one aligned to its own GRCh38 file; its <a href="https://geiserx.github.io/OwnGenome/vendor-guide/">guide</a> shows how to turn any other into FASTQ. genokeeper takes one from a DNBSEQ-T7, but no whole genome has been run from one yet.</td></tr>
-<tr><td>CRAM</td><td>WGS Extract and nf-core/sarek take it. OwnGenome's guide shows how to convert it. genokeeper takes one from a DNBSEQ-T7 with its reference FASTA, but no whole genome has been run from one yet.</td></tr>
+<tr><td>FASTQ pair</td><td><a href="https://github.com/GeiserX/OwnGenome">OwnGenome</a> takes reads from any vendor. <a href="https://github.com/genokeeper/genokeeper">genokeeper</a> takes original DNBSEQ-T7 reads. <a href="https://nf-co.re/sarek">nf-core/sarek</a> calls and annotates variants, and <a href="https://github.com/WGSExtract/wgsextract-cli">WGS Extract CLI</a> can align the reads.</td></tr>
+<tr><td>BAM</td><td>WGS Extract CLI and nf-core/sarek take it. <a href="https://github.com/PGP-UK/GenomeChronicler">GenomeChronicler</a> takes one already prepared the GATK way (duplicates marked, qualities recalibrated), which a provider's may not be. OwnGenome takes one aligned to its own GRCh38 file; its <a href="https://geiserx.github.io/OwnGenome/vendor-guide/">guide</a> shows how to turn any other into FASTQ. genokeeper takes one from a DNBSEQ-T7, but no whole genome has been run from one yet.</td></tr>
+<tr><td>CRAM</td><td>WGS Extract CLI and nf-core/sarek take it. OwnGenome's guide shows how to convert it. genokeeper takes one from a DNBSEQ-T7 with its reference FASTA, but no whole genome has been run from one yet.</td></tr>
 <tr><td>VCF</td><td><a href="https://github.com/allelix/allelix">Allelix</a> and <a href="https://github.com/KarchinLab/open-cravat">OpenCRAVAT</a> take it, and OwnGenome takes one on GRCh38. <a href="https://pharmcat.org">PharmCAT</a> takes GRCh38 VCF for drug response. genokeeper refuses it.</td></tr>
 <tr><td>gVCF</td><td>Allelix takes gVCF. GenomeChronicler takes a GATK gVCF on GRCh38. genokeeper takes one person's DeepVariant gVCF on GRCh38, in a smaller run without measured error rates.</td></tr>
 </table></div>
@@ -64,7 +65,7 @@ leaves your computer and how each states its errors.</p>
 <h2>What the providers say</h2>
 <p><a href="https://dnacomplete.com/whole-genome-sequencing">DNA Complete</a> (formerly Nebula Genomics) says you can download CRAM and VCF files. That page lists no FASTQ and names no sequencer or build. Its shop says that
 new kits are paused. If you were tested there, download your files now. Separately, <a href="https://geiserx.github.io/OwnGenome/vendor-guide/">OwnGenome's guide</a> says that the reads come from MGI's DNBSEQ machines, that a FASTQ is available and that downloads need an active subscription.</p>
-<p><a href="https://dantelabs.com/faq">Dante Labs</a> says FASTQ, BAM and VCF are free to download. Its <a href="https://dantelabs.com">product page</a> says alignment uses GRCh38. The pages we read name no sequencer. OwnGenome's guide says that they come from an Illumina NovaSeq, that some older samples were read on BGI machines, and that older deliveries are often on GRCh37.</p>
+<p><a href="https://dantelabs.com/faq">Dante Labs</a> says FASTQ, BAM and VCF are always free to download. OwnGenome's guide warns that downloads expire 30 days after the results are ready. We cannot tell which holds for you, so download them at once. Dante's <a href="https://dantelabs.com">product page</a> says alignment uses GRCh38. The pages we read name no sequencer. OwnGenome's guide says that they come from an Illumina NovaSeq, that some older samples were read on BGI machines, and that older deliveries are often on GRCh37.</p>
 <p><a href="https://www.tellmegen.com/en">tellmeGen Ultra</a> lists CRAM, CSV, FASTQ and VCF, with three downloads a year without charge and a fee of 4.99 euros for each further download. Our own <a href="tellmegen-fastq.html">guide to a typical delivery</a> lists an aligned file and VCF on GRCh37. It is our list, and your delivery may differ.</p>
 <p>We read the providers' pages on 26 December 2026. genokeeper has no connection with these providers.</p>
 </main>
