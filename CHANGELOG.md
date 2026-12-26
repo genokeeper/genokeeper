@@ -88,7 +88,7 @@ What the next run costs after 0.3.1 (an older version repeats more):
     own genotype decides, so a common genotype can be a finding. Its text and how common the genotype is worldwide
     are shown beside it.
   - Where a strict rule cannot read the text, no conclusion is drawn, and the reason and the page's link are given
-    ([how](docs/reference.md#clinpgx-direction)).
+    ([how](https://github.com/genokeeper/genokeeper/blob/v0.4.0/docs/reference.md#clinpgx-direction)).
   - ClinVar's drug-response record of such a variant is no longer a finding: it names no genotype, so it draws no
     conclusion and points to ClinPGx's annotations with their drugs. Where ClinPGx has none, the record stays a limited
     finding, and its reason now says that it gives no genotype and no direction.
@@ -120,15 +120,19 @@ What the next run costs after 0.3.1 (an older version repeats more):
   Three scoring files give a list of possible other alleles in place of one; we wrote every guessed allele beside
   the real one, and the scoring pipeline drops such a position, for every score that uses it. Now each allele has a
   row of its own, and a guessed one is written only where no score and no ancestry position names one. On public
-  HG002 none of the 45 scores is below 0.75 now; the lowest overlap is 0.886 (BR-196).
+  HG002 none of the 45 scores is below 0.75 now; the lowest overlap is 0.873 (BR-196).
   - The percentile and Z of every score can move, also of those shown before: they were computed without up to a
-    quarter of their variants. On HG002, 6 of the 14 scores shown before moved by more than 5 percentile points, the
-    most by 29.8 points (0.74 in Z). The ancestry comparison now reads positions that were dropped too: the closest
-    population stayed the same on HG002, and on another genome it could change.
+    quarter of their variants. On HG002, this change and the next entry's together moved 6 of the 14
+    scores shown before by more than 5 percentile points, the most by 29.5 points (0.72 in Z). The ancestry
+    comparison now reads positions that were dropped too: the closest population stayed the same on HG002, and on
+    another genome it could change.
   - Where a person has two other alleles than the reference at a position, the scores could read a copy of the
-    reference that the person does not have. It is now a no-call. This moves no score by itself: the
-    scoring pipeline counts every no-call as one copy of the score's allele, as it did before too (BR-220, open).
+    reference that the person does not have. It is now a no-call.
     The false copy (BR-040) is still open for the pharmacogenomics, homozygosity, blood group and ancestry steps.
+- **A position that could not be read counted as one copy of the score's allele**, in every polygenic score and
+  whatever that allele's frequency. Such a position is now left out for you and for the people you are compared
+  with, and lowers the score's overlap. On public HG002 this alone moved the percentiles of the 45
+  chosen scores by 0.45 points at the median, 10 of them by more than 1 point, and by 7.2 at most (BR-220).
 
 #### SMN1 and repeat expansions
 
@@ -223,7 +227,7 @@ What the next run costs after 0.3.1 (an older version repeats more):
   statement is unassessed. There and in `genokeeper query --gene …
   --json`, `coverage.owner` is null and `coverage.note` speaks of the gene's own coverage where the
   tool that would state the gene assessed nothing in that run. No key is added or removed
-  ([the fields](docs/reference.md#asking-about-the-genome)).
+  ([the fields](https://github.com/genokeeper/genokeeper/blob/v0.4.0/docs/reference.md#asking-about-the-genome)).
 - The platform gate's refusals say what the reads are: Illumina read names (a UMI field
   included), names in neither DNBSEQ's shape nor Illumina's, or a file that mixes kinds. An
   Illumina read whose instrument ID starts with E no longer reads as "flowcell prefix E".
@@ -261,7 +265,7 @@ What the next run costs after 0.3.1 (an older version repeats more):
   second does not confirm it, the group stays listed and is marked "not confirmed". This group is
   then never called "clearly closest", and no percentage is given. Everything else in the
   statement is unchanged, and without the second reference so is the whole statement
-  ([how it works and its limits](docs/reference.md#the-second-reference-for-the-ashkenazi-group)).
+  ([how it works and its limits](https://github.com/genokeeper/genokeeper/blob/v0.4.0/docs/reference.md#the-second-reference-for-the-ashkenazi-group)).
   `build-fine-panel` downloads 222 MB more (214.1 MB genotypes, 7.4 MB map, 0.3 MB chain). It
   contacts one more host, `ftp.ncbi.nlm.nih.gov`, and the whole command, both references and the
   second one's gate, took under five minutes (4 min 51 s) on one Mac with nothing else in
@@ -328,7 +332,7 @@ What the next run costs after 0.3.1 (an older version repeats more):
   no genome has gone from FASTQ to results there in one run. Whatever needs a calibration table other than the small
   variants' was not assessed, and the 27 research scores failed for lack of memory. The bootstrap has not been
   run there from start to end
-  ([the record](docs/reference.md#what-has-been-run-on-linux-x86_64)).
+  ([the record](https://github.com/genokeeper/genokeeper/blob/v0.4.0/docs/reference.md#what-has-been-run-on-linux-x86_64)).
 - On Linux x86_64 the bootstrap installs the polygenic-score tools: the Nextflow plugin's release zip,
   which the pinned unzip refuses as a zip bomb, is unpacked by the pinned JDK's `jar` (BR-086).
 

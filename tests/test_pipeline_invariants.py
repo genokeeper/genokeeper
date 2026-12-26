@@ -629,10 +629,11 @@ OUTSIDE_LINES = (
 
 # Slice 1d. The scores' variants (each chosen score's file holds both: the het BRCA1 site
 # and a position in the reference block) and the panel's ancestry positions (one where the
-# gVCF has no record, and the block's again): the target VCF holds each once, from our call.
+# gVCF has no record, and the block's again): the target VCF holds each we could read once,
+# from our call.
 PRS_SCORED = (BRCA1_HET[1], 20070)
 PRS_ANCESTRY = (NO_RECORD[1], 20070)
-PRS_GENOTYPES = ["0/1", "./.", "0/0"]
+PRS_GENOTYPES = ["0/1", "0/0"]
 # The GWAS Catalog's associations, located at those ancestry positions (the panel's
 # alleles there: the reference and `_alt`'s A). At the block's position a risk allele that
 # is the reference (two copies: a finding) and one that is the ALT (none); at the position
@@ -3168,7 +3169,7 @@ def test_run_phases_and_states_an_apoe_double_heterozygote(
 
 def test_run_writes_polygenic_scores(genome: Genome) -> None:
     """Every run scores the chosen PGS with pgsc_calc on our calls: its target VCF holds
-    each score and ancestry position once, reference and no-call rows explicit; each score
+    each score and ancestry position once, reference rows explicit, no-calls left out; each score
     is a finding with its percentile, one below 0.75 overlap unassessed with its rate; the
     APOE result needs ClinVar's claims at its two SNPs (the mini release has none)."""
     genome.nextflow.rates["PGS000903"] = 0.6
@@ -3428,18 +3429,22 @@ def test_anything_wrong_in_the_research_layer_leaves_the_chosen_run(
 def test_both_score_runs_write_one_row_per_alt(
     genome: Genome, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """pgsc_calc drops a row of two ALTs, and plink2 refuses one past 254 (BR-039, BR-196)."""
+    """pgsc_calc drops a row of two ALTs, and plink2 refuses one past 254 (BR-039, BR-196);
+    a no-call would count as one copy of the effect allele (BR-220). The other steps that
+    write a target keep their no-calls."""
     real = pipeline.write_target_vcf
-    seen: list[bool] = []
+    seen: list[dict[str, bool]] = []
 
-    def spy(calls: Any, out: Path, *, one_row_per_alt: bool = False) -> Path:
+    def spy(calls: Any, out: Path, **how: bool) -> Path:
         if out.parent.name.startswith(".pgsc-input-"):
-            seen.append(one_row_per_alt)
-        return real(calls, out, one_row_per_alt=one_row_per_alt)
+            seen.append(how)
+        else:
+            assert "no_calls" not in how
+        return real(calls, out, **how)
 
     monkeypatch.setattr(pipeline, "write_target_vcf", spy)
     _run_genome(genome)
-    assert seen == [True, True]
+    assert seen == [{"one_row_per_alt": True, "no_calls": False}] * 2
 
 
 def test_a_failed_research_run_leaves_the_chosen_run_intact(genome: Genome) -> None:
