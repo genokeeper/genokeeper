@@ -66,7 +66,7 @@ NEEDS_READS = "needs the reads: this run was built from a VCF"
 UNMASKED_REASON = (
     "genotype unknown: this file was called on a reference without the mask of GRCh38's"
     " false duplications, where this region's reads are shared with a false copy; a run"
-    " from the reads reads it"
+    " from DNBSEQ-T7 reads reads it"
 )
 # DRAGEN writes a man's chrX with one allele, so `X_SHARE_MALE_MAX` says nothing of it.
 DRAGEN_NEEDS_SEX = (
@@ -120,8 +120,9 @@ _KEPT = "^INFO/END," + ",".join(f"^FORMAT/{f}" for f in _READ)
 # without it 1 and 0.60.
 MASK_COVERED_MAX = 0.01
 COPY_DEPTH_MIN = 0.85
-# Bumped when `import_calls` writes other files from the same input.
-IMPORT_VERSION = "5"
+# Bumped when `import_calls` writes other files from a file an earlier release took. A
+# caller it took none from (DRAGEN) needs no bump, which would run every step again.
+IMPORT_VERSION = "4"
 # The least share of the autosomes a whole genome's calls cover at 10 reads or more.
 # Measured on public GIAB gVCFs of Google's DeepVariant case studies: three whole genomes
 # cover 0.945 (DNBSEQ-T7+, HG002, DeepVariant 1.10.0, 40x), 0.929 and 0.929 (Illumina,
@@ -145,7 +146,8 @@ _PRIMARY = _AUTOSOMES | {"chrX", "chrY"}
 _CHR1_BUILDS = {249_250_621: "a GRCh37 file", 248_387_328: "a T2T-CHM13 file"}
 _GRCH38_CHR1 = 248_956_422
 _FROM_READS = (
-    "genokeeper reads GRCh38. With the BAM, CRAM or FASTQ, run from the reads (--reads)"
+    "genokeeper reads GRCh38. With the BAM, CRAM or FASTQ of a DNBSEQ-T7 run, run from"
+    " the reads (--reads)"
 )
 _READS_FROM = f"genokeeper reads gVCFs from: {', '.join(BLOCKS)}"
 _FORMAT = re.compile(r"##FORMAT=<ID=([^,>]+)")
@@ -409,8 +411,7 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
     In this order: no such file, or a directory or a pipe; a file that cannot be read;
     not a VCF (a BCF is named); a line longer than `LINE`; no sample, or several; in a
     file of one sample, a line that is no record; imputed genotypes
-    (`DS` declared; or `GP`, where neither a block's `MIN_DP` nor DRAGEN's header says the
-    caller wrote it); a primary contig whose declared length is not the FASTA's
+    (`DS` declared; or `GP`, unless the header names DRAGEN, which writes it itself); a primary contig whose declared length is not the FASTA's
     (GRCh37 and T2T-CHM13 named by chr1's); no record; a REF base that is not the FASTA's,
     a record past its contig's end, or no record on a contig of the FASTA to compare; a
     caller that is neither DeepVariant nor DRAGEN by its header, or records that are not
@@ -449,8 +450,8 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
             f"{path}: holds {len(header.samples)} samples; a run reads one person's"
             " sample"
         )
-    called = header.dragen is not None or "MIN_DP" in header.formats
-    for field in ("DS",) if called else ("DS", "GP"):
+    by_dragen = header.dragen is not None or header.source == DRAGEN
+    for field in ("DS",) if by_dragen else ("DS", "GP"):
         if field in header.formats:
             raise CallsRefused(
                 f"{path}: imputed genotypes (FORMAT {field}), not sequencing calls"
@@ -504,7 +505,8 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
     if not blocks:
         raise CallsRefused(
             f"{path}: lists only variant sites, so a site it does not list could be"
-            " reference or unread; pass the gVCF, or the BAM or CRAM as --reads"
+            " reference or unread; pass the gVCF, or a DNBSEQ-T7 run's BAM or CRAM"
+            " as --reads"
             + (". DRAGEN names its gVCF *.hard-filtered.gvcf.gz" * (caller == DRAGEN))
         )
     if fasta is None:

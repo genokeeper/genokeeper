@@ -6394,16 +6394,20 @@ class RunInput:
     sex: Sex | None = None
 
 
-def _sex_given(store: Path) -> Sex | None:
-    """The sex the newest run in `store` was given, if it was given one."""
+def _sex_given(store: Path, sha: str) -> Sex | None:
+    """The sex the newest run in `store` was given, if it was given one and read the file
+    of sha256 `sha`: another file can be another person's."""
     if not store.is_file():
         return None
     with duckdb.connect(str(store), read_only=True) as con:
         row = con.execute(
             "SELECT inputs FROM run ORDER BY started_at DESC, run_id DESC LIMIT 1"
         ).fetchone()
-    said = {} if row is None else json.loads(row[0]).get("sex", {})
-    return cast(Sex, said["value"]) if said.get("decided_by") == "given" else None
+    inputs = {} if row is None else json.loads(row[0])
+    if inputs.get("vcf", {}).get("sha256") != sha:
+        return None
+    said = inputs["sex"]
+    return cast(Sex, said["value"]) if said["decided_by"] == "given" else None
 
 
 def default_input(paths: Paths) -> RunInput:
@@ -6412,14 +6416,16 @@ def default_input(paths: Paths) -> RunInput:
     cached pair, there being no `--reference`); or the VCF there through `checked_calls`.
     `genokeeper refresh` runs on it, so a store built from a VCF is refreshed from that
     file alone. A refresh takes no `--sex`, and a DRAGEN file needs one: it is the one the
-    store's newest run was given."""
+    store's newest run was given with this same file."""
     found = delivered(paths.raw)
     if isinstance(found, tuple):
         return RunInput(*found)
     if found.name.endswith(_VCF_NAMES):
         accepted = checked_calls(paths, found)
-        dragen = accepted.caller == calls.DRAGEN
-        sex = _sex_given(paths.reports / STORE_NAME) if dragen else None
+        sex = None
+        if accepted.caller == calls.DRAGEN:
+            sha = sha256_cached(found, paths.reports / "work" / IDENTITIES)
+            sex = _sex_given(paths.reports / STORE_NAME, sha)
         return RunInput(foreign=accepted, sex=sex)
     checked_reads(paths, found, None)
     return RunInput(*reads_step(paths, found, None))
@@ -6561,7 +6567,7 @@ def _genome(args: argparse.Namespace) -> int:
                 "the file was called on a reference without that mask: genotypes in"
                 f" the {len(load_correct_copies())} regions whose reads it shares with"
                 f" a false copy ({', '.join(calls.SHARED_GENES)} among their genes) are"
-                " not assessed from this file; a run from the reads assesses them"
+                " not assessed from this file; a run from DNBSEQ-T7 reads assesses them"
             )
     print(table)
     print("QC: " + ", ".join(f"{k} {v:.4g}" for k, v in sorted(metrics.items())))

@@ -31,7 +31,8 @@ from genokeeper.config import grch38_fasta
 IMPUTED = '##FORMAT=<ID={},Number=1,Type=Float,Description="x">\n'
 COLUMNS = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT"
 FROM_READS = (
-    "genokeeper reads GRCh38. With the BAM, CRAM or FASTQ, run from the reads (--reads)"
+    "genokeeper reads GRCh38. With the BAM, CRAM or FASTQ of a DNBSEQ-T7 run, run from"
+    " the reads (--reads)"
 )
 RECORDS = [
     block("chr1", 1, 99),
@@ -227,11 +228,9 @@ def test_several_samples_are_refused_before_any_record_is_read(
     assert read[-1].startswith("#CHROM")
 
 
-@pytest.mark.parametrize(("field", "undeclared"), [("DS", "none"), ("GP", "MIN_DP")])
-def test_imputed_genotypes(
-    tmp_path: Path, fasta: Path, field: str, undeclared: str
-) -> None:
-    header = _without(HEADER, f"##FORMAT=<ID={undeclared}") + IMPUTED.format(field)
+@pytest.mark.parametrize("field", ["DS", "GP"])
+def test_imputed_genotypes(tmp_path: Path, fasta: Path, field: str) -> None:
+    header = HEADER + IMPUTED.format(field)
     path = _write(tmp_path / "imputed.vcf", RECORDS, header=header)
 
     assert _refusal(path, fasta) == (
@@ -377,7 +376,7 @@ def test_a_plain_vcf_lists_only_variant_sites(tmp_path: Path, fasta: Path) -> No
 
     assert _refusal(path, fasta) == (
         f"{path}: lists only variant sites, so a site it does not list could be"
-        " reference or unread; pass the gVCF, or the BAM or CRAM as --reads"
+        " reference or unread; pass the gVCF, or a DNBSEQ-T7 run's BAM or CRAM as --reads"
     )
 
 
@@ -747,14 +746,6 @@ def test_dosage_from_imputation_is_refused_under_a_dragen_header(
     )
 
 
-def test_gp_beside_the_depth_of_a_block_is_the_callers_own(
-    tmp_path: Path, fasta: Path
-) -> None:
-    path = _write(tmp_path / "p.vcf", RECORDS, header=HEADER + IMPUTED.format("GP"))
-
-    assert _accepted(path, fasta).caller == "DeepVariant"
-
-
 def test_dragens_plain_vcf_is_sent_to_the_gvcf(tmp_path: Path, fasta: Path) -> None:
     """Its GP is the caller's own, so the file is not called imputed."""
     header = _without(dragen.HEADER, "##FORMAT=<ID=MIN_DP")
@@ -763,7 +754,7 @@ def test_dragens_plain_vcf_is_sent_to_the_gvcf(tmp_path: Path, fasta: Path) -> N
 
     assert _refusal(path, fasta) == (
         f"{path}: lists only variant sites, so a site it does not list could be"
-        " reference or unread; pass the gVCF, or the BAM or CRAM as --reads. DRAGEN"
+        " reference or unread; pass the gVCF, or a DNBSEQ-T7 run's BAM or CRAM as --reads. DRAGEN"
         " names its gVCF *.hard-filtered.gvcf.gz"
     )
 
@@ -800,7 +791,6 @@ def test_a_header_that_names_dragen_by_its_source_alone(
     tmp_path: Path, fasta: Path
 ) -> None:
     header = _without(dragen.HEADER, "##DRAGENCommandLine")
-    header = _without(header, "##FORMAT=<ID=GP")
     path = _write(tmp_path / "p.gvcf", DRAGEN_RECORDS, header=header)
 
     assert _refusal(path, fasta) == (

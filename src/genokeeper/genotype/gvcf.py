@@ -15,8 +15,8 @@ which honours a block's `END`. For each claim (track design, stage 2a, "The call
   its MIN_DP as depth, as its own row type (`RowType.REF_BLOCK`);
 - a no-call (`./.`, a record's or a block's; or DRAGEN's `1/2` whose second allele is the
   one it did not see) stays unknown (`NOCALL_REASON`), and so does no
-  coverage (a block with MIN_DP 0, which DeepVariant writes `0/0` with GQ 1, or no record at
-  all; `NO_COVERAGE_REASON`);
+  coverage (a block with MIN_DP 0, which DeepVariant writes `0/0` with GQ 1, or a base of
+  the claim's REF with no record at all, as DRAGEN may leave; `NO_COVERAGE_REASON`);
 - another allele called at the position, and not the claim's, gives dosage 0 with
   `OTHER_ALLELE_WARNING`: DeepVariant writes every candidate at a position into one record;
 - a position inside a called deletion with no record of its own, or a called `*` allele where
@@ -282,6 +282,15 @@ def _deletes(rec: _Record) -> bool:
     return any(a == _STAR or len(a) < len(rec.ref) for a in alleles)
 
 
+def _read_through(records: list[_Record], pos: int, last: int) -> bool:
+    """Whether every base of `pos..last` lies in a record."""
+    for r in sorted(records, key=lambda r: r.pos):
+        if r.pos > pos:
+            break
+        pos = max(pos, r.end + 1)
+    return pos > last
+
+
 def _call(
     claim: Allele,
     records: list[_Record],
@@ -305,6 +314,9 @@ def _call(
         for i in range(1, len(rec.alts) + 1):
             if normal.get((rec, i)) == claim:
                 return _from_record(rec, i, haploid=haploid)
+    last = pos + max(len(ref), 1) - 1
+    if not _read_through(records, pos, last):
+        return _unknown(NO_COVERAGE_REASON)
     if at:
         # The claim's allele is in no record at its position: the first that calls
         # something (or fails to call) is the verdict on the locus.
@@ -319,10 +331,7 @@ def _call(
             reason = NOCALL_REASON if rec.nocall else MULTI_BASE_REASON
             return _unknown(reason, rec.row_type(), gt=rec.gt_text(haploid=haploid))
         return _from_record(rec, None, haploid=haploid)  # a RefCall's span
-    last = pos + max(len(ref), 1) - 1
     blocks = [r for r in records if r.block and r.pos <= last and pos <= r.end]
-    if not any(b.pos <= pos <= b.end for b in blocks):
-        return _unknown(NO_COVERAGE_REASON)
     min_dp = min((b.min_dp for b in blocks if b.min_dp is not None), default=None)
     # A no-call record on a base the claim deletes leaves it unknown, as a no-call block does.
     deleted = [r for r in variants if pos < r.pos <= last]

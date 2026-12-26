@@ -316,6 +316,47 @@ def test_no_coverage_unknown(tmp_path: Path) -> None:
         assert calls[claim].warnings == (NO_COVERAGE_REASON,)
 
 
+# Ten bases of chr1 from 3001 on: as a deletion of nine, and as one replaced whole.
+_TEN = ref("chr1", 3001, 10)
+_LONG = {
+    "deletion": ("chr1", 3001, _TEN, _TEN[0]),
+    "replaced": ("chr1", 3001, _TEN, _TEN.translate(str.maketrans("ACGT", "CATG"))),
+}
+
+
+@pytest.mark.parametrize("claim", _LONG.values(), ids=_LONG)
+@pytest.mark.parametrize("beside", [False, True], ids=["blocks", "a call beside it"])
+@pytest.mark.parametrize(
+    ("spans", "read"),
+    [
+        ([(3003, 3400)], False),
+        ([(2900, 3003), (3006, 3400)], False),
+        ([(2900, 3003), (3005, 3007), (3009, 3400)], False),
+        ([(2900, 3009)], False),
+        ([(2900, 3010)], True),
+        ([(2900, 3004), (3005, 3400)], True),
+    ],
+    ids=["start", "middle", "two gaps", "last base", "to the end", "adjacent"],
+)
+def test_a_base_without_a_record_leaves_a_long_allele_unknown(
+    tmp_path: Path, claim: Claim, beside: bool, spans: list[tuple[int, int]], read: bool
+) -> None:
+    records = [block("chr1", start, end) for start, end in spans]
+    if beside:  # another allele's record at the claim's first base
+        alt = other_base(ref("chr1", 3001))
+        first = variant("chr1", 3001, 1, [alt], gt="0/1", gq=40, ad=[9, 9])
+        before = [block("chr1", 2900, 3000)]
+        after = [block("chr1", max(a, 3002), b) for a, b in spans]
+        records = [*before, first, *after]
+
+    called = _calls(tmp_path, records, [claim])[claim]
+
+    if read:
+        assert called.dosage == "0"
+    else:
+        assert (called.dosage, called.warnings) == ("unknown", (NO_COVERAGE_REASON,))
+
+
 @pytest.fixture
 def masked_fasta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """The mini reference with chr1's bases 3001-3100 masked (N, and listed in the mask) and

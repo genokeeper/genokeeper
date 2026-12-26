@@ -799,8 +799,8 @@ def test_a_file_called_without_the_mask_states_no_genotype_where_reads_were_shar
     not_assessed = (
         "the file was called on a reference without that mask: genotypes in the 2"
         " regions whose reads it shares with a false copy (CBS, KCNE1, SIK1, PRODH"
-        " among their genes) are not assessed from this file; a run from the reads"
-        " assesses them\n"
+        " among their genes) are not assessed from this file; a run from DNBSEQ-T7"
+        " reads assesses them\n"
     )
     assert inputs["vcf"]["reference"] == reference
     assert drug["dosage"] == "2"  # outside the two regions, in either file
@@ -1048,3 +1048,7 @@ def test_a_refresh_of_a_dragen_store_runs_on_the_sex_its_newest_run_was_given(
     found = pipeline.default_input(genome.lab.paths)
 
     assert found.foreign is not None and found.sex == sex
+    # Another file can be another person's: its sex is not known from that run.
+    with (raw / "person.vcf").open("a") as f:
+        f.write((raw / "person.vcf").read_text().splitlines()[-1] + "\n")
+    assert pipeline.default_input(genome.lab.paths).sex is None

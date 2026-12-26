@@ -525,8 +525,8 @@ def test_a_ref_base_that_is_not_the_references_stops_the_import(
     assert str(refused.value) == (
         f"{tmp_path / 'person.g.vcf'}: a REF base past its first records is not the"
         " reference's, so not a GRCh38 file as its caller wrote it (lifted over, or"
-        " edited); genokeeper reads GRCh38. With the BAM, CRAM or FASTQ, run from the"
-        " reads (--reads)"
+        " edited); genokeeper reads GRCh38. With the BAM, CRAM or FASTQ of a"
+        " DNBSEQ-T7 run, run from the reads (--reads)"
     )
     assert list((tmp_path / "out").iterdir()) == []
 

@@ -786,7 +786,7 @@ be either reference or never looked at, and no negative could be stated from it.
 
 - **Refused in seconds, in one line, before any table is looked for:** a file that is not a VCF
   (a BCF is named), a directory, a file that cannot be read; no sample, or several; imputed
-  genotypes (`DS`; or `GP`, unless `MIN_DP` or DRAGEN's header says the caller wrote it); another build (GRCh37 and T2T-CHM13 are named by chr1's length;
+  genotypes (`DS`; or `GP`, which only DRAGEN writes itself); another build (GRCh37 and T2T-CHM13 are named by chr1's length;
   otherwise the first REF base that is not the lab's reference's); another caller by its
   header; records that are not that caller's gVCF (a symbolic ALT other than its own,
   `<*>` for DeepVariant and `<NON_REF>` for DRAGEN; a block
@@ -819,7 +819,7 @@ be either reference or never looked at, and no negative could be stated from it.
   When a record left out above has a real base, the file was called without the mask, and
   every genotype in those twelve regions, reference included, is `genotype unknown: this
   file was called on a reference without the mask of GRCh38's false duplications, where
-  this region's reads are shared with a false copy; a run from the reads reads it`. That
+  this region's reads are shared with a false copy; a run from DNBSEQ-T7 reads reads it`. That
   holds for every statement and for what PharmCAT, the scores, runs of homozygosity, blood
   groups and genetic similarity are given. The run prints one line naming the regions'
   count and those four genes. A file called on the masked reference is graded there as anywhere.
@@ -903,9 +903,12 @@ Another caller version, and a file of another person, have not been run to the e
 with these differences:
 
 - **`--sex` is required.** DRAGEN writes a man's chrX with one allele, and the limits that read
-  the sex from the calls were measured on DeepVariant files. `genokeeper refresh` uses the sex
-  the store's newest run was given.
-- **Read as unknown:** a block with GQ 0, which DRAGEN's manual calls no evidence; a block or
+  the sex from the calls were measured on DeepVariant files. A wrong word is not noticed: a
+  man's file run as `female` reads a variant on his only X as one copy of two, `medium`, with no
+  warning. `genokeeper refresh` uses the sex the store's newest run was given with the same file;
+  with another file in `data/raw/` it stops, and you run `genokeeper run` with `--sex`.
+- **Read as unknown:** a base with no record, and an allele whose reference bases reach one; a
+  block with GQ 0, which DRAGEN's manual calls no evidence; a block or
   a variant under any filter of DRAGEN's; and a genotype that calls an allele the caller did
   not name. DRAGEN's own filters cover most of the coding bases of a few genes that have a
   near copy elsewhere, so such a file says little of them: in one public genome of DRAGEN 4.4.7
@@ -935,7 +938,9 @@ with these differences:
 - **Only the fields a run reads are copied** (GT, GQ, DP, MIN_DP, AD). The allele fraction is
   taken from AD, as DRAGEN writes no VAF.
 
-Files of DRAGEN 3.7.6, 4.0.3, 4.2.7 and 4.4.7 were read, the first three in part; 4.5 and 4.6
+No DRAGEN file has been run to a finished store yet: the checks, the import and the genotypes
+were tried on public files, the steps after them (PharmCAT, scores, predicted variants, blood
+groups, ancestry) on none. Files of DRAGEN 3.7.6, 4.0.3, 4.2.7 and 4.4.7 were read, the first three in part; 4.5 and 4.6
 were not. A GATK gVCF whose header was changed to say DRAGEN would pass, since both write
 `<NON_REF>`.
 
