@@ -82,8 +82,9 @@ aligner and its helpers (bwa, samtools, bcftools, mosdepth) run on your machine 
 we know, open no connection of their own; no test checks this. Every other tool that reads your
 data runs in a container with no network, and a test checks that a run's own Python process
 opens no connection.
-Two optional features send finding data to Anthropic, and only when you use them: the
-`genome-ask` skill in your own Claude Code session, and `genokeeper explain`.
+Two optional features send finding data out, and only when you use them: the `genome-ask` skill,
+to the company behind the agent you ask (Anthropic with Claude Code; OpenAI, or the provider you
+set, with Codex), and `genokeeper explain`, to Anthropic.
 [Privacy and network](#privacy-and-network) lists every connection the tool makes and how to
 check the claim yourself.
 
@@ -388,8 +389,9 @@ uv run genokeeper query       # the findings at the default thresholds
 
 For the agent skill, start Claude Code in the checkout (`claude`) and ask in plain words, for
 example: "Which carrier findings does the store hold, and how reliable is each?" The skill
-sends the `genokeeper query` answers it reads to Anthropic through your Claude Code session.
-The optional `genokeeper explain` sends findings to Anthropic as well. No other step sends your
+sends the `genokeeper query` answers it reads to Anthropic through your Claude Code session, or, if you ask through
+Codex, to OpenAI or the provider you set in it.
+The optional `genokeeper explain` sends findings to Anthropic. No other step sends your
 data off the machine.
 
 **11. The daily update check (optional).** It notifies you when a source has a newer release,
@@ -564,7 +566,7 @@ network off: `genokeeper run`, `query`, `show`, `genotype`, `changes` and `dashb
 | `genokeeper demo` | GitHub: the release of `genokeeper/hg002-demo` the package pins | requests for the demo's manifest (checked against the sha256 the package pins), store and refresh-log record (each against the manifest) |
 | `python -m genokeeper.demo build` (maintainer only) | NCBI's ClinVar archive | requests for ClinVar 20260503, its `.md5` and its `.tbi` |
 | `genokeeper explain` or `genokeeper refresh --explain` (opt-in) | Anthropic, through your own Claude Code login | for each finding and watch item (a borderline repeat, an SMN1 silent-carrier marker) not yet explained: its gene, variant, your genotype and the claim (`--dry-run` prints every prompt first) |
-| the `genome-ask` skill, if you ask questions through Claude Code (opt-in) | Anthropic, through your own Claude Code session | the `genokeeper query`, `show`, `genotype` and `changes` answers the agent reads in order to answer you |
+| the `genome-ask` skill, if you ask questions through Claude Code or Codex (opt-in) | Anthropic, through your own Claude Code session; OpenAI, or the provider you set, through your own Codex session | the `genokeeper query`, `show`, `genotype` and `changes` answers the agent reads in order to answer you |
 
 Nothing in the table runs on its own except the daily check, which you install yourself. The
 last two rows are the only ones that send finding data, and only when you ask a question or run
@@ -714,7 +716,7 @@ identity.
 
 Yes, if you choose to: the `genome-ask` skill answers questions in your own Claude Code session
 from the findings store, with each claim's genotype reliability and strength of evidence. It sends
-the answers it reads to Anthropic. Nothing in Genokeeper needs a language model
+the answers it reads to Anthropic, or, through Codex, to OpenAI or the provider you set. Nothing in Genokeeper needs a language model
 ([Privacy and network](#privacy-and-network)).
 
 ### Was it written with AI, and how is it checked?

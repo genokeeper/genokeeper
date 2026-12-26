@@ -1,0 +1,21 @@
+# Read by Codex once you trust this folder. No command Codex runs in its sandbox can read these
+# paths, unless you start it with `-s` (`--sandbox`) or choose other permissions: that replaces
+# this profile, and then they can be read. The findings store stays readable, because `genokeeper query` runs in the same sandbox.
+web_search = "disabled"
+default_permissions = "genokeeper"
+
+[permissions.genokeeper]
+extends = ":workspace"
+
+[permissions.genokeeper.filesystem]
+"~/genome-lab/calibration" = "deny"
+# Any checkout's: a session in a worktree could otherwise read the main checkout's files. On
+# Linux Codex lists these matches when a command starts, only to the depth below, so there a
+# worktree is covered in part; the exact paths at the end hold everywhere for the open checkout.
+glob_scan_max_depth = 8
+"/**/data/raw/**" = "deny"
+"/**/reports/work/**" = "deny"
+
+[permissions.genokeeper.filesystem.":workspace_roots"]
+"data/raw" = "deny"
+"reports/work" = "deny"

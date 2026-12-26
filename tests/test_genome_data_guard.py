@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -347,6 +348,35 @@ def test_other_settings_keep_the_deny_check() -> None:
     assert _denies_genome_reads(settings)
     deny.remove("Read(reports/**)")
     assert not _denies_genome_reads(settings)
+
+
+def test_guard_accepts_the_linked_skill_folder(tmp_path: Path) -> None:
+    """A link to a folder: git keeps its path, so there is no file to measure."""
+    _init(tmp_path)
+    link = tmp_path / ".agents" / "skills" / "genome-ask"
+    link.parent.mkdir(parents=True)
+    (tmp_path / "docs").mkdir()
+    link.symlink_to("../../docs")
+    _git(tmp_path, "add", "-A")
+    for mode in ("--staged", "--tracked"):
+        done = subprocess.run(["bash", str(SCRIPT), mode], cwd=tmp_path, check=False)
+        assert done.returncode == 0, mode
+    link.unlink()
+    link.symlink_to("/nowhere/TESTKIT123/reads")
+    _git(tmp_path, "add", "-A")
+    done = subprocess.run(["bash", str(SCRIPT), "--tracked"], cwd=tmp_path, check=False)
+    assert done.returncode == 1  # the path a link names is what git keeps
+
+
+def test_codex_settings_deny_genome_paths() -> None:
+    """Codex's sandbox refuses the raw files to every command; the store stays readable,
+    because `genokeeper query` runs in the same sandbox."""
+    config = tomllib.loads((SETTINGS.parents[1] / ".codex" / "config.toml").read_text())
+    assert config["web_search"] == "disabled"
+    files = config["permissions"][config["default_permissions"]]["filesystem"]
+    anywhere = ("~/genome-lab/calibration", "/**/data/raw/**", "/**/reports/work/**")
+    assert {files[path] for path in anywhere} == {"deny"}
+    assert files[":workspace_roots"] == {"data/raw": "deny", "reports/work": "deny"}
 
 
 PRE_PUSH = SCRIPT.parents[1] / ".githooks" / "pre-push"
