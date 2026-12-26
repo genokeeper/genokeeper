@@ -271,8 +271,9 @@ def install(folder: Path, *, base: str, manifest_sha256: str | None = None) -> P
     `DEMO_MARKER` (the manifest), `reports/` (the store and its snapshots), `lab/` (the
     refresh-log record), `dashboard.html` with the frame, `pyproject.toml`
     (this genokeeper, for the skill's `uv run`), the skill where Claude Code (`.claude/`) and
-    Codex (`.agents/`) look for it, `AGENTS.md`, `CLAUDE.md` importing it, and Codex's settings. Raises `DemoRefused`; nothing is written before the manifest's check, and
-    no file is under its final name unless its sha256 matched."""
+    Codex (`.agents/`) look for it, `AGENTS.md`, `CLAUDE.md` importing it, and Codex's
+    settings. Raises `DemoRefused`; nothing is written before the manifest's check, and no
+    file is under its final name unless its sha256 matched."""
     holds = folder.is_dir() and _foreign(folder)
     if (folder.exists() and not folder.is_dir()) or (holds and not _ours(folder)):
         raise DemoRefused(

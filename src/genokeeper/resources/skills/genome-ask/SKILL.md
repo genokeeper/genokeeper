@@ -109,7 +109,7 @@ Fit the filters to the question:
 | "Anything in BRCA1?" | `--gene BRCA1` (case-insensitive, exact symbol) |
 | "Do I have rs80357906 (BRCA1 5382insC)?" | `genotype --marker rs80357906`, or its GRCh38 vid (`chr:pos:ref:alt`) |
 | "Am I a carrier of cystic fibrosis / of CFTR?" | `genotype --gene CFTR` |
-| "Am I a carrier of anything?" | `--topic carrier` |
+| "Am I a carrier of anything? What could my children inherit?" | `--topic carrier` and `--topic risks`: one copy of a variant whose inheritance is unknown is under `risks`, and children can inherit it too |
 | "What about cancer / cardiomyopathy?" | `--text cancer` (gene, condition, classification, id, drug) |
 | "Anything on clopidogrel? My CYP2D6?" | `--topic drugs --text clopidogrel`, `--topic drugs --gene CYP2D6` (see Drugs) |
 | "My genetic risk of diabetes? My APOE?" | `--text diabetes --min-validity limited`, `--gene APOE` (see Polygenic scores and APOE) |

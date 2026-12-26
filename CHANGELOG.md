@@ -3,6 +3,16 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
+## [0.4.1] — unreleased
+
+- Codex answers questions about the genome with the same `genome-ask` skill as Claude Code, in
+  the repository and in the folder `genokeeper demo` writes. Tried on the public HG002 demo with
+  Codex 0.177.1 and Claude Code 2.1.354. In a folder you trust, `.codex/config.toml` turns
+  Codex's web search off, and in the repository its sandbox refuses the raw files.
+- "Am I a carrier of anything?" now looks among the disease risks too. A pathogenic variant whose
+  inheritance the sources do not give is filed there, and an answer from the carrier list alone
+  could miss it: on HG002, one copy of a pathogenic *F11* variant.
+
 ## [0.4.0] — 2026-12-26
 
 Some statements of earlier versions were wrong, and some established findings were hidden.

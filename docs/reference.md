@@ -1200,9 +1200,14 @@ it blind.
 
 ## Asking about the genome
 
-Open Claude Code in this repository and ask in plain words ("am I a carrier of anything?",
-"what is in BRCA1?"). The `genome-ask` skill (`.claude/skills/genome-ask/SKILL.md`) reads the
-findings store and answers with each claim's genotype reliability, clinical validity, effect
+Open Claude Code or Codex in this repository and ask in plain words ("am I a carrier of
+anything?", "what is in BRCA1?"). For Codex run `uv sync` first, because its sandbox has no
+network, and trust the folder when it asks: only then does it read `.codex/config.toml`, which
+turns its web search off and refuses `data/raw/`, `reports/work/` and
+`~/genome-lab/calibration/` to every command in its sandbox. A command you approve to run
+outside the sandbox is not held by this, and neither are other checkouts' folders on Linux
+beyond the depth the file sets. The `genome-ask` skill (one file, linked from `.claude/skills/`
+and `.agents/skills/`) reads the findings store and answers with each claim's genotype reliability, clinical validity, effect
 and sources, plus what the filters hid. A claim at a site whose genotype is unknown is never a
 finding: the query counts these `unassessed` claims per gene, with why the genotype is
 unknown, and lists them on request. What a calibration table withholds stays one of those
