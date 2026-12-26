@@ -357,6 +357,76 @@ def test_a_base_without_a_record_leaves_a_long_allele_unknown(
         assert (called.dosage, called.warnings) == ("unknown", (NO_COVERAGE_REASON,))
 
 
+# What a base of the allele can be when nobody called it.
+_UNCALLED = {
+    "no-call record": lambda: variant(
+        "chr1",
+        3005,
+        1,
+        [other_base(ref("chr1", 3005))],
+        gt="./.",
+        gq=3,
+        ad=[4, 4],
+        filt="NoCall",
+        qual=0.2,
+    ),
+    "no-call block": lambda: block("chr1", 3005, 3005, gq=0, gt="./."),
+    "depth 0": lambda: block("chr1", 3005, 3005, gq=1, min_dp=0),
+}
+
+
+@pytest.mark.parametrize("claim", _LONG.values(), ids=_LONG)
+@pytest.mark.parametrize("uncalled", [*_UNCALLED, None])
+@pytest.mark.parametrize("beside", ["block", "RefCall", "call", "spanning RefCall"])
+def test_not_carried_needs_every_base_of_the_allele_called(
+    tmp_path: Path, claim: Claim, uncalled: str | None, beside: str
+) -> None:
+    """Whatever record decides the first base, another base the allele covers can be one
+    nobody called."""
+    alt = other_base(ref("chr1", 3001))
+    first = {
+        "block": block("chr1", 3001, 3001),
+        "RefCall": variant(
+            "chr1", 3001, 1, [alt], gt="0/0", gq=40, ad=[30, 1], filt="RefCall"
+        ),
+        "call": variant("chr1", 3001, 1, [alt], gt="0/1", gq=40, ad=[9, 9]),
+        "spanning RefCall": variant(
+            "chr1", 3000, 2, [ref("chr1", 3000)], gt="0/0", gq=40, ad=[30, 1],
+            filt="RefCall",
+        ),
+    }[beside]  # fmt: skip
+    fifth = _UNCALLED[uncalled]() if uncalled else block("chr1", 3005, 3005)
+    records = [
+        block("chr1", 2900, 2999 if beside == "spanning RefCall" else 3000),
+        first, block("chr1", 3002, 3004), fifth, block("chr1", 3006, 3400),
+    ]  # fmt: skip
+
+    called = _calls(tmp_path, records, [claim])[claim]
+
+    assert called.dosage == ("unknown" if uncalled else "0")
+    if uncalled:
+        reason = NO_COVERAGE_REASON if uncalled == "depth 0" else NOCALL_REASON
+        assert called.warnings == (reason,)
+
+
+def test_a_called_site_stays_called_under_a_no_call_that_spans_it(
+    tmp_path: Path,
+) -> None:
+    claim = _snv("chr1", 3001)
+    records = [
+        variant(
+            "chr1", 2999, 4, [ref("chr1", 2999)], gt="./.", gq=3, ad=[4, 4],
+            filt="NoCall", qual=0.2,
+        ),
+        variant(
+            "chr1", 3001, 1, [other_base(ref("chr1", 3001), 1)], gt="0/0", gq=40,
+            ad=[30, 1], filt="RefCall",
+        ),
+    ]  # fmt: skip
+
+    assert _calls(tmp_path, records, [claim])[claim].dosage == "0"
+
+
 @pytest.fixture
 def masked_fasta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """The mini reference with chr1's bases 3001-3100 masked (N, and listed in the mask) and

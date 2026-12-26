@@ -10,6 +10,12 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   an insertion or deletion in a difficult region reads low below GQ 40. `--sex` is
   required. A file made without DRAGEN's machine-learning step is read and says so. One public genome of DRAGEN 4.4.7 was
   read whole and measured; files of 3.7.6, 4.0.3 and 4.2.7 were read in part, and no other version was tried ([A DRAGEN gVCF](docs/reference.md#a-dragen-gvcf)).
+- A deletion, or another allele that replaces several letters, could read "not carried" although one of
+  the letters it covers was not called. Only the first was looked at when another variant is written at
+  that place. It now reads unknown. On public HG002 this changes 5 of 740,507 ClinVar sites called by
+  DeepVariant and 49 called by DRAGEN; none becomes "not carried". Every version to 0.4.0 has the error.
+  Run `genokeeper run` or `genokeeper refresh` again: the genotypes are read again, which took about 37 minutes
+  for one public genome on a busy Mac, and the scores are computed again only if their input changed (BR-226).
 
 ## [0.4.1] — unreleased
 

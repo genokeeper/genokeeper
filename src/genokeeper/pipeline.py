@@ -693,14 +693,14 @@ CALL_STEP_VERSION = "1"
 CALL_QC_STEP_VERSION = "1"
 GENOME_DEPTH_STEP_VERSION = "1"
 CLAIMS_STEP_VERSION = "4"  # 2: structural_variant; 3: consequence (MC); 4: genes
-GENOTYPES_STEP_VERSION = "1"
+GENOTYPES_STEP_VERSION = "2"  # 2: an uncalled base under an allele (BR-226)
 MITO_STEP_VERSION = "2"  # 2: mutserve's VCF too, for haplocheck (slice 3f)
 HAPLOCHECK_STEP_VERSION = "1"
 HAPLOGROUP_STEP_VERSION = "1"
 PHASES_STEP_VERSION = "2"  # 2: the run's het SNVs between a pair's sites
 PGX_ALLELES_STEP_VERSION = "2"  # 2: the level-3 annotations' rsIDs (slice 3f)
 PGX_FREQUENCIES_STEP_VERSION = "1"
-PGX_GENOTYPES_STEP_VERSION = "2"  # 2: the level-3 annotations' alleles (slice 3f)
+PGX_GENOTYPES_STEP_VERSION = "3"  # 2: level 3 alleles (slice 3f); 3: BR-226
 PGX_PHASES_STEP_VERSION = "1"
 BCYRIUS_STEP_VERSION = "1"
 STELLARPGX_STEP_VERSION = "1"
@@ -709,16 +709,16 @@ HLA_READS_STEP_VERSION = "1"
 OPTITYPE_STEP_VERSION = "1"
 T1K_STEP_VERSION = "1"
 PHARMCAT_STEP_VERSION = "2"  # 2: phase sets and trusted alleles (slice 3f)
-# 2: no guessed allele beside a named one (BR-196); 3: no undecided pair (BR-221)
-PRS_GENOTYPES_STEP_VERSION = "3"
+# 2: no guessed allele beside a named one (BR-196); 3: no undecided pair (BR-221); 4: BR-226
+PRS_GENOTYPES_STEP_VERSION = "4"
 # 2: --min_overlap 0; 3: no --keep_multiallelic; 4: no row for a no-call (BR-220)
 PGSC_STEP_VERSION = "4"
 GWAS_ALLELES_STEP_VERSION = "2"  # 2: a beta by its word anywhere; ties by accession
-GWAS_GENOTYPES_STEP_VERSION = "1"
+GWAS_GENOTYPES_STEP_VERSION = "2"  # 2: BR-226
 CLINVAR_VIDS_STEP_VERSION = "3"  # 3: every germline-classified record, any shape
 VEP_STEP_VERSION = "8"  # 8: gene_mane, MANE of the gene at the site (BR-027)
-PREDICTED_GENOTYPES_STEP_VERSION = "1"
-TYPING_GENOTYPES_STEP_VERSION = "1"
+PREDICTED_GENOTYPES_STEP_VERSION = "2"  # 2: BR-226
+TYPING_GENOTYPES_STEP_VERSION = "2"  # 2: BR-226
 REPEATS_STEP_VERSION = "1"
 SMN_STEP_VERSION = "2"  # 2: Parascopy's depth from the shared `parascopy_depth` step
 YLEAF_STEP_VERSION = "2"  # 2: a sample Yleaf did not finish fails the step
@@ -3978,7 +3978,7 @@ def gba1_unassessed(
 # --- slice 3f: the typing steps -----------------------------------------------------------
 
 HHV6_STEP_VERSION = "1"
-ROH_SITES_STEP_VERSION = "1"
+ROH_SITES_STEP_VERSION = "1"  # single-letter sites, which BR-226 does not touch
 ROH_STEP_VERSION = "1"
 BLOODGROUPS_STEP_VERSION = "1"
 NO_FINE_REFERENCE = "not run: no fine reference; run genokeeper build-fine-panel"
