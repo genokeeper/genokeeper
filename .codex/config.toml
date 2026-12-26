@@ -7,7 +7,11 @@ default_permissions = "genokeeper"
 extends = ":workspace"
 
 [permissions.genokeeper.filesystem]
+glob_scan_max_depth = 8 # Linux lists a glob's matches at each start; macOS needs no scan
 "~/genome-lab/calibration" = "deny"
+# Any checkout's: a session in a worktree could otherwise read the main checkout's files.
+"/**/data/raw/**" = "deny"
+"/**/reports/work/**" = "deny"
 
 [permissions.genokeeper.filesystem.":workspace_roots"]
 "data/raw" = "deny"

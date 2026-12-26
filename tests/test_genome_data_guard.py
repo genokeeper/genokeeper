@@ -356,7 +356,8 @@ def test_codex_settings_deny_genome_paths() -> None:
     config = tomllib.loads((SETTINGS.parents[1] / ".codex" / "config.toml").read_text())
     assert config["web_search"] == "disabled"
     files = config["permissions"][config["default_permissions"]]["filesystem"]
-    assert files["~/genome-lab/calibration"] == "deny"
+    anywhere = ("~/genome-lab/calibration", "/**/data/raw/**", "/**/reports/work/**")
+    assert {files[path] for path in anywhere} == {"deny"}
     assert files[":workspace_roots"] == {"data/raw": "deny", "reports/work": "deny"}
 
 
