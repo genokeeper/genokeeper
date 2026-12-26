@@ -8,8 +8,11 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 Some statements of earlier versions were wrong, and some established findings were hidden.
 This concerns disease variants from ClinVar, drug annotations, polygenic scores, repeat
 expansions, SMN1 and research associations; each error is listed below with what was said and
-what is said now. To get the corrected results, update and run `genokeeper run` again, or
-`genokeeper refresh`. No calibration table has to be built again, and the alignment, the variant
+what is said now. **If you used 0.3.1 or an earlier version, update and run `genokeeper run` again**,
+or `genokeeper refresh`: your stored results stay as they were until you do. That includes the
+polygenic scores: a percentile could be wrong with nothing in the result to show it, for one because an
+insertion or deletion could be read for one variant in you and another in the people you are
+compared with (BR-221). No calibration table has to be built again, and the alignment, the variant
 calling and the annotation of new variants are not repeated. After 0.3.1 the polygenic scores are
 computed again, which took just under three hours on a public genome on one Mac, and the
 other repeated steps took about a quarter of an hour there (the list is below). No result of
