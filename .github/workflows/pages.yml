@@ -2,7 +2,8 @@ name: Pages
 
 # The HG002 demo site: the pages `python -m genokeeper.demo package` wrote, uploaded to the
 # genokeeper/hg002-demo release that `release.pin` names, checked against the manifest whose
-# sha256 it pins and deployed as they are.
+# sha256 it pins and deployed as they are, but for the canonical address added to a page without
+# one. Then the search engines that take IndexNow are told the sitemap's addresses.
 on:
   workflow_dispatch:
 
@@ -57,6 +58,12 @@ jobs:
               if files.get(name) != got:
                   print(name + ": sha256 differs from the manifest", file=sys.stderr)
                   bad = 1
+              page = open("site/" + name, encoding="utf-8").read()
+              if "rel=\"canonical\"" not in page:
+                  link = "<link rel=\"canonical\" href=\"https://genokeeper.github.io/genokeeper/"
+                  link += name.removesuffix("index.html") + "\">"
+                  page = page.replace("</head>", link + "</head>", 1)
+                  open("site/" + name, "w", encoding="utf-8").write(page)
           sys.exit(bad)
           '
           rm site/manifest.json
@@ -81,3 +88,32 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # https://www.indexnow.org/documentation: no account; the key is public, a file of the site.
+  # Bing and others take it; Google and Brave do not. A refusal is a warning: the site is up.
+  indexnow:
+    needs: deploy
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/demo/site
+      - name: Submit the sitemap's addresses
+        env:
+          KEY: 9ca6c119dad6ed58fc5115c4d385d1d2
+        run: |
+          site=https://genokeeper.github.io/genokeeper
+          curl -sSf -o /dev/null --retry 8 --retry-delay 15 --retry-all-errors "$site/$KEY.txt" \
+            || echo "::warning::IndexNow: the key file is not served yet"
+          grep -o '<loc>[^<]*' docs/demo/site/sitemap.xml | cut -c6- \
+            | jq -Rn --arg key "$KEY" --arg at "$site/$KEY.txt" \
+              '{host: "genokeeper.github.io", key: $key, keyLocation: $at, urlList: [inputs]}' > body.json
+          code=$(curl -sS -o answer.txt -w '%{http_code}' --max-time 60 https://api.indexnow.org/indexnow \
+            -H 'Content-Type: application/json; charset=utf-8' --data @body.json) || true
+          case "$code" in
+            200|202) echo "IndexNow took $(jq '.urlList | length' body.json) addresses ($code)" ;;
+            *) echo "::warning::IndexNow refused the addresses ($code): $(head -c 300 answer.txt 2>/dev/null)" ;;
+          esac
