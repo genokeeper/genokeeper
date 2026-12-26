@@ -24,10 +24,11 @@ from fixtures.store_mini import seed
 
 from genokeeper.annotate.vep import VepRecord, vep_input
 from genokeeper.config import load_grading
-from genokeeper.evidence.clinvar import ValidityGrade
+from genokeeper.evidence.clinvar import BS1_REASON, ValidityGrade
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.evidence.predicted import (
     BOTH_COPIES,
+    BOTH_COPIES_UNSETTLED,
     GATE_HOMOPOLYMER,
     GATE_MAPPABILITY,
     GATE_NMD,
@@ -42,11 +43,13 @@ from genokeeper.evidence.predicted import (
     GATE_TRANSCRIPT,
     GENETICIST_NOTE,
     NOT_CARRIED,
+    ONE_COPY_UNSETTLED,
     ONE_RECESSIVE_COPY,
     PREDICTED_REASON,
     START_PROXIMAL,
     STOP_CONSEQUENCES,
     TRACK,
+    TRUNCATING_ONLY,
     Escape,
     EscapeRegion,
     Site,
@@ -156,6 +159,68 @@ def test_lof_in_tolerant_gene_not_finding() -> None:
         grade = _grade(_site(_record(gene=gene)))
         assert grade.kind is Kind.NON_FINDING, gene
         assert grade.topic is None
+
+
+def test_ttn_reports_its_truncations_alone() -> None:
+    """ACMG SF v3.3 (https://pmc.ncbi.nlm.nih.gov/articles/PMC12318660/), Table 1: "Only
+    truncating variants in the Titin gene (TTN tv) should be reported as a secondary
+    finding". ClinGen's dosage score there is 2, so the haploinsufficiency gate alone
+    dropped them. A missense or a splice prediction goes under research."""
+    for consequence in (
+        "stop_gained",
+        "frameshift_variant",
+        "splice_donor_variant",
+        "splice_acceptor_variant",
+    ):
+        lost = _record(gene="TTN", consequence=consequence, splicevault_in_frame=False)
+        grade = _grade(_site(lost))
+        assert (grade.kind, grade.topic) == (Kind.FINDING, Topic.RISKS), consequence
+    for score in ({"revel": 0.8}, {"spliceai": 0.2}):
+        other = _grade(_site(_missense(gene="TTN", **score)))
+        assert (other.kind, other.topic) == (Kind.FINDING, Topic.RESEARCH)
+        assert other.reason is not None and TRUNCATING_ONLY in other.reason
+    gated = _grade(_site(_record(gene="TTN", pext=0.3)))
+    assert (gated.kind, gated.topic) == (Kind.FINDING, Topic.RESEARCH)
+
+
+def test_a_loss_in_dsc2_or_dsg2_is_research() -> None:
+    """Most of their classified variants are losses of function, but ClinGen scores the
+    evidence that one lost copy causes disease "little" (DSC2) and "some" (DSG2): neither
+    a finding nor dropped unsaid."""
+    for gene in ("DSC2", "DSG2"):
+        grade = _grade(_site(_record(gene=gene)))
+        assert (grade.kind, grade.topic) == (Kind.FINDING, Topic.RESEARCH), gene
+        assert grade.reason is not None and ONE_COPY_UNSETTLED in grade.reason
+        both = _grade(_site(_record(gene=gene, pext=0.3), dosage="2"))
+        assert both.topic == Topic.RESEARCH and both.reason is not None
+        assert BOTH_COPIES_UNSETTLED in both.reason and GATE_PEXT in both.reason
+        assert ONE_COPY_UNSETTLED not in both.reason
+        unknown = _grade(_site(_record(gene=gene), dosage="unknown"))
+        assert unknown.kind is Kind.UNASSESSED and unknown.reason is not None
+        assert ONE_COPY_UNSETTLED in unknown.reason
+
+
+def test_a_stop_with_a_splice_term_keeps_the_stops_decay_test() -> None:
+    """VEP may give an indel at an exon's edge both terms: a new stop that escapes decay
+    fails the gate then too."""
+    both = "frameshift_variant&splice_donor_variant"
+    for hgvsp, rule in (
+        ("ENSP01.1:p.Gln20HisfsTer5", START_PROXIMAL),
+        ("ENSP01.1:p.Gln300HisfsTer120", TRACK),
+    ):
+        lost = _record(consequence=both, hgvsp=hgvsp, splicevault_in_frame=False)
+        grade = _grade(_site(lost))
+        assert grade.topic == Topic.RESEARCH
+        assert f"{GATE_NMD} ({rule})" in (grade.reason or "")
+
+
+def test_both_kinds_of_splice_site_need_splicevaults_prediction() -> None:
+    """A lost donor or acceptor whose predicted event keeps the frame is no finding."""
+    for consequence in ("splice_donor_variant", "splice_acceptor_variant"):
+        lost = _record(consequence=consequence, splicevault_in_frame=True)
+        grade = _grade(_site(lost))
+        assert grade.topic == Topic.RESEARCH, consequence
+        assert GATE_SPLICEVAULT in (grade.reason or "")
 
 
 def test_homozygous_lof_in_recessive_gene_is_research() -> None:
@@ -387,6 +452,25 @@ def test_collect_rescues_on_the_stop_transcripts_regions(
     assert row.statement["topic"] == topic
 
 
+def test_collect_reads_the_decay_of_a_stop_with_a_splice_term(tmp_path: Path) -> None:
+    """The same through `collect`, which decides whose escape is read."""
+    record = _record(
+        consequence="frameshift_variant&splice_donor_variant",
+        hgvsp="ENSP01.1:p.Gln300HisfsTer120",
+        splicevault_in_frame=False,
+    )
+    source = PredictedSource(
+        sites=[(record, CALLED, RELIABLE, 0)],
+        input_rows=1,
+        escapes={"ENST01": REGIONS},
+        truncations=[],
+        haploinsufficient=HAPLOINSUFFICIENT,
+    )
+    (row,) = source.collect(_context(tmp_path)).rows
+    assert row.statement["topic"] == Topic.RESEARCH
+    assert GATE_NMD in str(row.statement["reason"])
+
+
 def test_escape_regions_read_in_the_track_layout(tmp_path: Path) -> None:
     """UCSC's nmdEscMane rows as bigBedToBed writes them (BRCA1's, read 2026-10-23 through
     the pinned image): the rule in the mouseover column, one versioned transcript in the
@@ -494,10 +578,14 @@ def test_research_honours_the_dosage() -> None:
 
 def test_common_variant_excluded() -> None:
     """A prediction must be absent from gnomAD or at or below its gene's BS1 (BRCA1's
-    0.0001) and BA1; a recessive gene outside [bs1_by_gene] has only BA1."""
+    0.0001) and BA1. A recessive gene outside [bs1_by_gene] has the fallback BS1, 1%: the
+    exemption of healthy carriers' common alleles is for alleles ClinVar classifies.
+    ClinGen SVI on PM2 asks a prediction to be absent "or at extremely low frequency if
+    recessive" (https://clinicalgenome.org/site/assets/files/5182/pm2_-_svi_recommendation_-_approved_sept2020.pdf)."""
     assert _grade(_site(_record(), faf=0.00005)).kind is Kind.FINDING
     assert _grade(_site(_record(), faf=0.0002)).kind is Kind.NON_FINDING
-    assert _grade(_site(_record(gene="CFTR"), faf=0.02)).kind is Kind.FINDING
+    assert _grade(_site(_record(gene="CFTR"), faf=0.01)).kind is Kind.FINDING
+    assert _grade(_site(_record(gene="CFTR"), faf=0.04)).reason == BS1_REASON
     assert _grade(_site(_record(gene="CFTR"), faf=0.06)).kind is Kind.NON_FINDING
 
 

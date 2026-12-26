@@ -4,9 +4,10 @@ target VCF, the config, the run and its containment check, and its results."""
 import gzip
 import io
 import json
+import os
 import shutil
 import tarfile
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from compression import zstd
 from dataclasses import replace
 from pathlib import Path
@@ -17,7 +18,18 @@ import duckdb
 import pysam
 import pytest
 from fixtures.faf_mini import write_faf_table
-from fixtures.pgsc_mini import CONTAINED, PINNED, write_results, write_task
+from fixtures.pgsc_mini import (
+    CONTAINED,
+    DELETION,
+    INSERTION,
+    PAIRING_HEAD,
+    PINNED,
+    REVERSED,
+    SNV,
+    write_pairing,
+    write_results,
+    write_task,
+)
 
 from genokeeper import pipeline, tools
 from genokeeper.config import load_grading
@@ -25,7 +37,7 @@ from genokeeper.containers import IMAGES, PLATFORMS, DockerUnavailable
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.genelists import load_gene_lists
 from genokeeper.genotype.gvcf import OTHER_ALLELE_WARNING as OTHER
-from genokeeper.genotype.gvcf import Called
+from genokeeper.genotype.gvcf import Allele, Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim
 from genokeeper.phasing import Phase
@@ -93,6 +105,7 @@ def test_ancestry_positions_filtered_from_the_panels_grch38_members(
         },
     )
     seen: dict[str, Any] = {}
+    fds: list[int] = []
 
     def fake(
         name: str,
@@ -103,6 +116,7 @@ def test_ancestry_positions_filtered_from_the_panels_grch38_members(
         label: str | None = None,
     ) -> None:
         (work, _, read_only), (out, _, _) = mounts
+        fds.extend(os.open(p, os.O_RDONLY) for p in sorted(work.iterdir()))
         seen.update(
             name=name,
             args=list(args),
@@ -143,6 +157,11 @@ def test_ancestry_positions_filtered_from_the_panels_grch38_members(
     assert sorted(p.name for p in out.parent.iterdir()) == sorted(
         [out.name, pgsc.PANEL_PVAR_NAME]
     )
+    # Held open, as Docker's virtual machine does: the panel's space is given back, and the
+    # variant file that is kept is whole. In name order: king, pgen, psam, pvar.
+    assert [os.fstat(fd).st_size for fd in fds] == [0, 0, 0, len(b"pvar")]
+    for fd in fds:
+        os.close(fd)
 
 
 # --- the target VCF --------------------------------------------------------------------------
@@ -214,30 +233,74 @@ def test_write_target_vcf_one_row_per_alt(tmp_path: Path) -> None:
     ]
 
 
-def test_a_two_alt_heterozygote_is_a_no_call_on_each_research_row(
-    tmp_path: Path,
-) -> None:
-    """`1/2` on a row of one ALT is no REF copy: `0/1` would say it is. Only the research
-    run reads it so: the other targets' cached steps keep their bytes (BR-040)."""
+def test_a_no_call_has_no_row_in_the_scores_target(tmp_path: Path) -> None:
+    """pgsc_calc scores a no-call as one copy of the effect allele (BR-220): an unknown call,
+    a low one, and both rows of a person with two ALTs are left out, while a carrier of one
+    ALT keeps that ALT's row and a reference call its `0/0`. Other writers keep the rows."""
+    other = _called("0", "0/1", RowType.PASS, OTHER)
+    sites = [
+        (("chr1", 100, "A", "G"), _called("unknown", "./.", RowType.NOCALL), None),
+        (("chr1", 200, "C", "T"), _called("1", "0/1"), Level.LOW),
+        (("chr1", 300, "A", "G"), _called("1", "1/2"), None),
+        (("chr1", 300, "A", "T"), _called("1", "1/2"), None),
+        (("chr1", 400, "A", "G"), _called("1", "0/1"), Level.HIGH),
+        (("chr1", 400, "A", "T"), other, Level.HIGH),
+        (("chr1", 500, "C", "T"), _called("0", "0/0", RowType.REF_BLOCK), Level.HIGH),
+    ]
+
+    def written(**kept: bool) -> list[tuple[str, str, str]]:
+        out = pgsc.write_target_vcf(
+            sites, tmp_path / "t.vcf.gz", one_row_per_alt=True, **kept
+        )
+        with gzip.open(out, "rt") as handle:
+            rows = [r.split("\t") for r in handle.read().splitlines() if r[0] != "#"]
+        return [(r[1], r[4], r[9]) for r in rows]
+
+    assert written(no_calls=False) == [("400", "G", "0/1"), ("500", "T", "0/0")]
+    assert len(written()) == len(sites)
+
+
+def test_a_two_alt_heterozygote_is_a_no_call_on_each_score_row(tmp_path: Path) -> None:
+    """`1/2` on a row of one ALT is no REF copy: `0/1` would say it is. Only the score
+    runs read it so: the other targets' cached steps keep their bytes (BR-040)."""
     genotypes = tmp_path / "genotypes.json.gz"
     with gzip.open(genotypes, "wt", encoding="utf-8") as handle:
         for alt in "GT":
             handle.write(json.dumps(["chr1", 300, "A", alt, {}]) + "\n")
+    called = _called("1", "1/2")
 
     def grade(allele: object, data: object) -> tuple[Called, SimpleNamespace]:
-        return _called("1", "1/2"), SimpleNamespace(level=Level.HIGH)
+        return called, SimpleNamespace(level=Level.HIGH)
 
-    def written(*, research: bool) -> list[str]:
-        out = pgsc.write_target_vcf(
-            pipeline._prs_sites(genotypes, grade, one_row_per_alt=research),  # type: ignore[arg-type]
-            tmp_path / "t.vcf.gz",
-            one_row_per_alt=True,
-        )
+    def written(sites: Iterable[tuple[Allele, Called, Level | None]]) -> list[str]:
+        out = pgsc.write_target_vcf(sites, tmp_path / "t.vcf.gz", one_row_per_alt=True)
         with gzip.open(out, "rt") as handle:
             return [r.split("\t")[9] for r in handle.read().splitlines() if r[0] != "#"]
 
-    assert written(research=True) == ["./.", "./."]
-    assert written(research=False) == ["0/1", "0/1"]
+    assert written(pipeline._prs_sites(genotypes, grade)) == ["./.", "./."]  # type: ignore[arg-type]
+    others = [(("chr1", 300, "A", alt), called, Level.HIGH) for alt in "GT"]
+    assert written(others) == ["0/1", "0/1"]
+
+
+@pytest.mark.parametrize("gt", ["0/1", "1/1", "1/2"])
+def test_an_allele_no_score_names_is_never_a_reference_copy(
+    tmp_path: Path, gt: str
+) -> None:
+    """The person carries an ALT that has no row: the row of the ALT a score names is a
+    no-call there, not `0/0`."""
+    genotypes = tmp_path / "genotypes.json.gz"
+    with gzip.open(genotypes, "wt", encoding="utf-8") as handle:
+        handle.write(json.dumps(["chr1", 300, "A", "G", {}]) + "\n")
+    called = _called("0", gt, RowType.PASS, OTHER)
+
+    def grade(allele: object, data: object) -> tuple[Called, SimpleNamespace]:
+        return called, SimpleNamespace(level=Level.HIGH)
+
+    sites = pipeline._prs_sites(genotypes, grade)  # type: ignore[arg-type]
+    out = pgsc.write_target_vcf(sites, tmp_path / "t.vcf.gz", one_row_per_alt=True)
+    with gzip.open(out, "rt") as handle:
+        rows = [r.split("\t") for r in handle.read().splitlines() if r[0] != "#"]
+    assert [(r[4], r[9]) for r in rows] == [("G", "./.")]
 
 
 def test_target_positions_take_their_reference_from_the_fasta(tmp_path: Path) -> None:
@@ -297,6 +360,124 @@ def test_target_positions_take_their_reference_from_the_fasta(tmp_path: Path) ->
         ("chr1", 60, base(60), other(60)),
         ("chr1", 70, base(70), other(70, 2)),
         ("chr1", 80, base(80), other(80)),
+    ]
+
+
+def test_an_inferred_allele_is_a_target_only_where_nothing_names_one(
+    tmp_path: Path,
+) -> None:
+    """A harmonised file that lists several possible other alleles names none of them. Beside
+    an allele a score or the panel names at the position, the rest of such a list is no
+    target (BR-196); where nothing names one, the whole list stays. One inferred allele is
+    a named one, a name on the reverse strand is one too, and a pair the reference has both
+    alleles of (BR-221) says nothing of the SNV at its first base."""
+    sequence = "A" * 100
+    fasta = tmp_path / "ref.fa"
+    fasta.write_text(f">chr1\n{sequence}\n>chr2\n{sequence}\n")
+    pysam.faidx(str(fasta))
+
+    def scoring(name: str, column: str, rows: Sequence[tuple[int, str, str]]) -> Path:
+        path = tmp_path / f"{name}_hmPOS_GRCh38.txt.gz"
+        lines = [f"effect_allele\thm_chr\thm_pos\t{column}"]
+        lines += [f"{effect}\t1\t{pos}\t{other}" for pos, effect, other in rows]
+        path.write_bytes(gzip.compress(("\n".join(lines) + "\n").encode()))
+        return path
+
+    guessed = [
+        (10, "A", "C/G/T"),
+        (20, "A", "C/G/T"),
+        (30, "A", "C/G"),
+        (40, "A", "C/G"),
+        (50, "A", "C/G"),
+        (60, "A", "C/G"),
+        (70, "T", "C/G"),  # on the reverse strand: A against G/C
+    ]
+    inferred = scoring("PGS000001", "hm_inferOtherAllele", guessed)
+    names = [(20, "G", "A"), (40, "T", "A"), (60, "AA", "A"), (70, "G", "T")]
+    named = scoring("PGS000002", "other_allele", names)
+    single = scoring("PGS000003", "hm_inferOtherAllele", [(50, "A", "T")])
+    pvar = tmp_path / "ancestry.pvar.zst"
+    pvar.write_bytes(
+        zstd.compress(b"#CHROM\tPOS\tID\tREF\tALT\n1\t10\tv1\tA\tC\n2\t10\tv2\tA\tG\n")
+    )
+    positions = pgsc.target_positions([inferred, named, single], pvar, fasta=fasta)
+    assert positions == [
+        ("chr1", 10, "A", "C"),  # the panel names it
+        ("chr1", 20, "A", "G"),  # a score names it
+        ("chr1", 30, "A", "C"),  # nothing does: the list stays
+        ("chr1", 30, "A", "G"),
+        ("chr1", 40, "A", "T"),  # a score names one outside the list
+        ("chr1", 50, "A", "T"),  # a list of one is a name
+        ("chr1", 60, "A", "C"),  # the named pair is undecided: the list stays
+        ("chr1", 60, "A", "G"),
+        (
+            "chr1",
+            70,
+            "A",
+            "C",
+        ),  # a score names it, on the reverse strand as the list is
+        ("chr2", 10, "A", "G"),  # every chromosome's
+    ]
+    files = [single, named, inferred]  # their order decides nothing
+    assert pgsc.target_positions(files, pvar, fasta=fasta) == positions
+
+
+def test_a_pair_the_reference_has_both_alleles_of_is_no_target(tmp_path: Path) -> None:
+    """A scoring file does not say which of its two alleles is the reference. At `TACG`,
+    `T` and `TACG` are a deletion or a second copy of `ACG`: whichever allele is the
+    effect, and whoever names the pair the other way round, it is left out (BR-221)."""
+    fasta = tmp_path / "ref.fa"
+    fasta.write_text(">chr1\nGGGTACGCCAAAAGG\n")
+    pysam.faidx(str(fasta))
+
+    def scoring(name: str, rows: Sequence[tuple[int, str, str]]) -> Path:
+        path = tmp_path / f"{name}_hmPOS_GRCh38.txt.gz"
+        lines = ["effect_allele\tother_allele\thm_chr\thm_pos"]
+        lines += [f"{effect}\t{other}\t1\t{pos}" for pos, effect, other in rows]
+        path.write_bytes(gzip.compress(("\n".join(lines) + "\n").encode()))
+        return path
+
+    first = scoring(
+        "PGS000001",
+        [
+            (4, "T", "TACG"),  # a deletion, or a copy
+            (10, "AA", "A"),  # in a repeat
+            (4, "TGG", "T"),  # only T is here: an insertion
+            (8, "C", "CT"),  # the same, its reference the effect
+            (6, "CG", "CA"),  # one length: one of them is here
+        ],
+    )
+    second = scoring("PGS000002", [(4, "TACG", "T"), (10, "A", "AA")])
+    pvar = tmp_path / "ancestry.pvar.zst"
+    pvar.write_bytes(zstd.compress(b"#CHROM\tPOS\tID\tREF\tALT\n1\t1\tv1\tG\tC\n"))
+    for files in ([first], [first, second], [second, first]):
+        assert pgsc.target_positions(files, pvar, fasta=fasta) == [
+            ("chr1", 1, "G", "C"),
+            ("chr1", 4, "T", "TGG"),
+            ("chr1", 6, "CG", "CA"),
+            ("chr1", 8, "C", "CT"),
+        ]
+
+
+def test_a_scores_effect_allele_is_a_target_whoever_names_the_others(
+    tmp_path: Path,
+) -> None:
+    """The effect allele is no guess: where the reference is among the guessed others, it is
+    written beside the ALT the panel names, and only the guesses are left out."""
+    fasta = tmp_path / "ref.fa"
+    fasta.write_text(">chr1\n" + "A" * 60 + "\n")
+    pysam.faidx(str(fasta))
+    scoring = tmp_path / "PGS000001_hmPOS_GRCh38.txt.gz"
+    scoring.write_bytes(
+        gzip.compress(
+            b"effect_allele\thm_chr\thm_pos\thm_inferOtherAllele\nG\t1\t10\tA/C/T\n"
+        )
+    )
+    pvar = tmp_path / "ancestry.pvar.zst"
+    pvar.write_bytes(zstd.compress(b"#CHROM\tPOS\tID\tREF\tALT\n1\t10\tv1\tA\tC\n"))
+    assert pgsc.target_positions([scoring], pvar, fasta=fasta) == [
+        ("chr1", 10, "A", "C"),
+        ("chr1", 10, "A", "G"),
     ]
 
 
@@ -433,6 +614,53 @@ def test_low_confidence_read_as_pandas_writes_it(
         pgsc.parse_results(tmp_path / "other")
 
 
+def test_a_pairing_of_the_same_variants_passes(tmp_path: Path) -> None:
+    write_pairing(tmp_path, [SNV, INSERTION])
+    pgsc.check_pairing(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("rows", "said"),
+    [
+        ([SNV, REVERSED, INSERTION], "1:200:T:TA"),  # an insertion against a deletion
+        ([SNV, INSERTION, DELETION], "1:300:C:CG"),  # a score row fits either
+        ([], "no pair"),
+    ],
+)
+def test_a_pairing_of_other_variants_is_refused(
+    tmp_path: Path, rows: list[str], said: str
+) -> None:
+    """pgsc_calc pairs our variants with the panel's by their two alleles, whatever their
+    direction, and its own SAME_REF is always true: its table is read again (BR-221). The
+    refusal does not name the variant: it is the user's."""
+    write_pairing(tmp_path, rows)
+    with pytest.raises(pgsc.PgscFailed) as refused:
+        pgsc.check_pairing(tmp_path)
+    if rows:
+        assert "BR-221" in str(refused.value) and said not in str(refused.value)
+    else:
+        assert said in str(refused.value)
+
+
+def test_a_pairing_table_that_verifies_nothing_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(pgsc.PgscFailed, match="no pair"):
+        pgsc.check_pairing(tmp_path)
+    write_pairing(tmp_path, [SNV], head=PAIRING_HEAD.replace("REF_TARGET", "TARGET"))
+    with pytest.raises(pgsc.PgscFailed, match="REF_TARGET"):
+        pgsc.check_pairing(tmp_path)
+
+
+@pytest.mark.parametrize("damage", ["cut", "short row", "not gzip"])
+def test_a_damaged_pairing_table_is_refused(tmp_path: Path, damage: str) -> None:
+    table = write_pairing(
+        tmp_path, [SNV, "1:100:A:G"] if damage == "short row" else [SNV]
+    )
+    if damage != "short row":
+        table.write_bytes(table.read_bytes()[:-9] if damage == "cut" else b"not gzip")
+    with pytest.raises(pgsc.PgscFailed, match="unreadable"):
+        pgsc.check_pairing(tmp_path)
+
+
 def _scoring_file(path: Path, variants: int) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = "".join(f"rs{n}\tA\n" for n in range(variants))
@@ -553,6 +781,22 @@ def test_a_docker_that_damages_appends_is_refused_before_pgsc_calc(
     monkeypatch.setattr(pgsc, "check_appends", refuse)
     with pytest.raises(DockerUnavailable, match="damages"):
         _batched_run(tmp_path, monkeypatch, [])  # no image: a run would fail on it
+
+
+def test_a_wrong_pairing_is_refused_after_the_first_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The table holds no score, so the first batch's is every batch's: the next ones, an
+    hour each, are not run (`image` has one: a second run would fail on it)."""
+    real = pgsc.check_containment
+
+    def check(work: Path) -> None:
+        real(work)
+        write_pairing(work, [REVERSED])
+
+    monkeypatch.setattr(pgsc, "check_containment", check)
+    with pytest.raises(pgsc.PgscFailed, match="BR-221"):
+        _batched_run(tmp_path, monkeypatch, [PINNED["plink2"]])
 
 
 @pytest.mark.parametrize("read", [pgsc.parse_results, pgsc.parse_similarity])
@@ -768,7 +1012,15 @@ def test_validity_by_ancestry_match(
         "coronary artery disease",
     )
     assert claim["evaluations"] == [list(e) for e in CAD.evaluations]
-    assert claim["weak"] is False
+    assert (claim["weak"], claim["unfavourable"]) == (False, None)
+    # https://medlineplus.gov/hdlthegoodcholesterol.html : "With HDL cholesterol, higher
+    # numbers are better", so the claim of a score flagged so says its low end is the
+    # unfavourable one.
+    hdl = replace(CAD, low_unfavourable=True)
+    source = PrsSource(scores=[hdl], results={CAD.pgs_id: _result(0.9)}, apoe=())
+    con, _ = _store(tmp_path / "hdl", source)
+    row = _statement(con, f"pgsc_calc:{CAD.pgs_id}")
+    assert json.loads(row["claim"])["unfavourable"] == "low"
 
 
 def test_weak_score_carries_the_reason(tmp_path: Path) -> None:

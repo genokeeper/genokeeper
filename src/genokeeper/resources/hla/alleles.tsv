@@ -6,7 +6,10 @@
 # (";"-separated); level (the statement's source level); source (the citation).
 # Sources, all read 2026-10-30:
 # - drugs: PharmGKB/ClinPGx clinical annotations frozen 2025-07-05 (clinical_annotations.tsv,
-#   clinical_ann_alleles.tsv), levels 2A and 2B, category Toxicity;
+#   clinical_ann_alleles.tsv), levels 2A and 2B, category Toxicity, and only an allele
+#   whose annotation gives its carriers an increased risk: the category does not say the
+#   direction, and HLA-B*40:01 with carbamazepine (1183693378) is a decreased one, so it
+#   is not listed;
 # - HLA-B*27, ankylosing spondylitis: carried by about 8% of Europeans (Reveille et al.
 #   2012, doi:10.1002/art.33503; Braun et al., Z Rheumatol 2024, doi:10.1007/s00393-023-01460-0);
 # - HLA-C*06:02 with psoriasis: carriers OR 5.05 (95% CI 3.67–6.97) in Caucasians (Wu et
@@ -18,7 +21,6 @@
 gene	allele	topic	validity	condition	drugs	level	source
 HLA-B	*13:01	drugs	limited	severe drug hypersensitivity (DRESS, SJS/TEN)	dapsone;co-trimoxazole	PharmGKB 2A	PharmGKB 20250705: 1183681792, 1451704000
 HLA-B	*38:02	drugs	limited	severe cutaneous adverse reactions (SJS/TEN)	co-trimoxazole	PharmGKB 2A	PharmGKB 20250705: 1451704000
-HLA-B	*40:01	drugs	limited	severe cutaneous adverse reactions (DRESS, SJS/TEN)	carbamazepine	PharmGKB 2A	PharmGKB 20250705: 1183693378
 HLA-B	*59:01	drugs	limited	severe cutaneous adverse reactions (SJS/TEN)	methazolamide	PharmGKB 2A	PharmGKB 20250705: 1184997207
 HLA-A	*33:03	drugs	limited	drug hypersensitivity (SJS)	allopurinol	PharmGKB 2B	PharmGKB 20250705: 1183701210
 HLA-C	*03:02	drugs	limited	severe cutaneous adverse reactions (SJS/TEN)	allopurinol	PharmGKB 2B	PharmGKB 20250705: 1184654139

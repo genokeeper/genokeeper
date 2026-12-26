@@ -58,6 +58,7 @@ is in its steps' cache keys and in the versions of the tables measured with it, 
 names an image with two builds is stale on the other platform. `small_variants`,
 `hg002_cells` and `foundation` name no such image (DeepVariant's is the same on both), so nothing
 marks one copied from a Mac as stale. Calibrate on each platform.
+[What has been run there](#what-has-been-run-on-linux-x86_64) is listed below.
 
 The bootstrap fills `~/genome-lab/`: the ClinVar GRCh38 weekly VCF, ClinGen's gene-disease
 validity export, the CGD gene table, NCBI's GRCh38 no-alt FASTA (0.87 GB download, about
@@ -247,6 +248,28 @@ the store. PCR-free and PCR are HG002's two libraries.
 While FMR1 and AFF2 are withheld as genes, a two-X sample's statement carries the gene's reason
 rather than its branch's.
 
+The size thresholds are STRchive's, and other sources draw some lines elsewhere: MedlinePlus
+puts spinocerebellar ataxia type 3 (ATXN3) above 50 repeats where the table's minimum is 60,
+says people with 29 to about 39 JPH3 repeats "may or may not" develop symptoms, and gives 66
+or more for Friedreich ataxia (FXN) where the table has 56. So a size between the normal
+range and the table's minimum is never worded as below the disease range: it is a watch or
+unassessed. ATXN3's watch names MedlinePlus's line, and an unassessed size at a locus graded
+by exclusion says that other sources place the start of disease lower at some loci. A finding also says how many copies
+are expanded where that changes its meaning: on the X (AR), one expanded copy of a two-X
+sample's two is filed under carrier status, since women with one are typically unaffected;
+at a recessive locus (FXN), one expanded allele is carrier status and both are the
+condition's own genotype, filed under risks. "One" is said only when the other allele has
+enough reads and its whole interval lies under the disease minimum. Otherwise the reason
+says that the second allele is not settled, the finding is under risks when that allele's
+own estimate is in the disease range, and `genotype` answers `needs_confirmation`.
+
+SMN1: one copy from both callers is a carrier finding. No copy from both is a finding
+under risks, worded as possible zero copies to confirm by MLPA and never as a diagnosis: it
+is the genotype of spinal muscular atrophy, which can begin in adulthood. The default view
+shows it, and its reason says that a false zero is possible and its rate is not measured.
+`genotype` answers it, and both FXN alleles expanded, `needs_confirmation`, never a word
+about carrying. The callers disagreeing, or one giving nothing, is unassessed.
+
 `uv run genokeeper calibrate [--only NAME] [--report] [--threads N]` is the one calibration
 command: it rebuilds every stale table (one whose recorded versions differ from this
 pipeline's) in dependency order, each swapped in whole, and says "current" for the rest. A table no run can
@@ -313,14 +336,17 @@ calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where Stell
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
 stored as a gene call under drugs; and PharmGKB's level 1B, 2A and 2B clinical annotations
 in genes PharmCAT's report gives no drug (F2 and F5 among them), located at their rsID's ClinVar allele and graded on our call
-there. Then the polygenic scores, 45 scores (11 from slice 1d, 34 from slice 3g) beside 24
+there ([how](#clinpgx-direction)). Then the polygenic scores, 45 scores (11 from slice 1d, 34 from slice 3g) beside 24
 further conditions named not covered with the reason: pgsc_calc v2.3.0 (Nextflow, offline;
 every process in its pinned image with `--network none`, checked task by task after the run,
 which refuses results it cannot verify) on a VCF of our calls at every chosen score's and the
-panel's ancestry positions (an unknown or low call goes in as a no-call), each score a finding with
+panel's ancestry positions (an unknown or low call has no row there), each score a finding with
 its percentile against the population you are closest to (one below 0.75 overlap is
 unassessed, what pgsc_calc computed kept under `claim.withheld`), and APOE's diplotype from our
-calls at rs429358 and rs7412. pgsc_calc runs once per batch of scoring files, each batch as many
+calls at rs429358 and rs7412. A score counts upwards in its trait; where the low end is the
+unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity)
+its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
+percentile. pgsc_calc runs once per batch of scoring files, each batch as many
 variants as Docker's memory holds (1 kB for each), up to 16 GB: from there on three batches, for these scores and
 for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
 results are refused. Which scores share a batch moves Z in the fourth decimal and can move a
@@ -339,8 +365,15 @@ their own, so the chosen scores' cache stays as it was, and are stored as resear
 limited, topic research, never actionable, returned only to `--gene`, `--marker` or `--text`
 and never on the dashboard's feed. A research score says little about one person, and one
 below the 0.75 overlap is still shown with its overlap: nothing is hidden, its reliability is
-stated. Their target writes each allele on a row of its own: a person who carries another ALT
-of a position reads as a no-call on this one's row. Then the mitochondrial
+stated. The target of both runs, the chosen scores' and the research scores', writes each allele on a row of
+its own: a person who carries another ALT of a position has a no-call for this one. A no-call
+has no row in the target: it counts as unmatched in the overlap, and neither you nor the panel's people are scored
+there (until 0.3.1 pgsc_calc scored it as one copy of the effect allele, BR-220). Where a scoring file only guesses the other allele and
+gives a list, an ALT from the list is written only if no score and no ancestry position names one there. An insertion or
+deletion is left out where the reference genome has both of its alleles, as it has for every deletion: the file does not
+say which one is the reference, and such a pair names no ALT either (BR-221). After pgsc_calc's first run its table of
+paired variants is read: a pair that is not the same variant on both sides, or no readable table, fails the step as
+pgsc_calc's own failure does, and the table is kept in `reports/work/<step>-failed/`. Then the mitochondrial
 haplogroup: Haplogrep3 3.3.2 (offline, in its image) on mutserve's homoplasmic chrM calls,
 on PhyloTree Build 17's rCRS tree (`phylotree-rcrs@17.3`); the chrM positions too few reads
 cover are named beside it, and with more than 1% of chrM uncovered it is unassessed. Then
@@ -348,9 +381,13 @@ the research associations: the GWAS Catalog's single-SNP associations at p ≤ 5
 SNP, risk allele and trait set, the strongest study's), each located on the HGDP+1kGP
 panel's variants (their alleles give the SNP's REF and ALTs; a risk allele that is none of
 them or could be read on either strand is skipped, and so is a trait that speaks of a
-dose) and graded on our call there: carrying the risk allele, also
+dose) and graded on our call there: carrying the allele the study reports, also
 when it is the reference, is a finding, at validity limited, with the study's odds ratio
-or beta and never an absolute risk. Then the variants ClinVar has not classified: VEP 116
+or beta and never an absolute risk. The catalog calls that allele the "risk allele", but
+since 2021 it keeps an odds ratio under 1 as reported, so the allele can be the one with
+lower odds; the claim says which way (`effect_direction`: `higher`, `lower`, or none where
+no effect is given or the odds ratio is exactly 1), and a tie at the smallest p-value goes to the study accession that
+sorts first. Then the variants ClinVar has not classified: VEP 116
 (offline, in Ensembl's image) on every PASS allele of ours that no ClinVar record
 classifies germline, whatever its shape, SpliceAI on those in the listed genes; a predicted
 loss of function in a gene ClinGen rates haploinsufficient, or in a carrier Tier 3 gene,
@@ -360,7 +397,13 @@ calibrated REVEL or AlphaMissense score (REVEL read from another transcript of t
 change where REVEL v1.3 does not name the transcript and its rows agree), or a splice change at SpliceAI 0.2, is a finding
 at validity limited, "predicted, not classified", with a note to discuss it with a
 geneticist (`config/grading.toml` [predicted]); outside the listed genes, or failing a
-gate, it is research. A predicted finding never outranks a ClinVar-classified one in the
+gate, it is research. The NMD gate reads new stops alone: a canonical splice change at the last
+intron, after which decay is not expected, still passes it (BR-197). In TTN, of which ACMG's list reports truncating
+variants alone, a loss of function that passes the gates is a finding although ClinGen does not
+rate the gene haploinsufficient, and a missense or a splice prediction is research; a loss in
+DSC2 or DSG2 is research, because ClinGen finds the evidence for one lost copy insufficient. A
+deleted exon in TTN, DSC2 or DSG2 is not read by these rules (BR-210). A predicted allele above 1% (gnomAD's filtering frequency) is never a finding, in a recessive
+gene either, unless the gene has its own limit. A predicted finding never outranks a ClinVar-classified one in the
 feed. Rare, probably damaging variants in the genes of Genomics England PanelApp's
 Intellectual disability panel (panel 285, version 11.93, 2,867 genes, one pinned file from
 the bootstrap) are stated from the same VEP records when gnomAD's filtering allele frequency is under
@@ -602,9 +645,72 @@ other limited), and the reason says so. A ClinVar drug-response record in such a
 limited, graded on the gene's call. In any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
 the research layer); the ClinVar record of that variant stays a limited row whose reason names
-the annotation, so the variant is never stronger through ClinVar. A ClinVar drug-response record with no
-ClinPGx annotation at 1B-2B is limited, with the reason in words. A refresh grades the same
+the annotations. ClinVar's record does not say which genotype it means or in which direction, so
+beside ClinPGx annotations it draws no conclusion, whether you carry the variant or not: it is
+unassessed and names them with their drugs, and the verdicts are theirs alone. A ClinVar
+drug-response record with no ClinPGx annotation is a limited finding when carried, and its reason
+says the same of its direction (BR-217). A refresh grades the same
 calls by this rule, so a drug result can change grade at it.
+
+<a id="clinpgx-direction"></a>**Which genotype a ClinPGx annotation is about.** ClinPGx writes one text for each genotype, and
+the one at more risk is often the common one without the variant: for ITPA rs1127354 and
+ribavirin it is CC that "may have an increased risk of anemia". So a finding is the genotype
+its own text calls worse than another, two reference copies included, and a non-finding the
+one it calls better. The words "less favourable" and "more favourable" are Genokeeper's reading
+of the comparison, not ClinPGx's; a genotype between the other two is "less favourable" when it is
+worse than either. The text is read by a strict rule, on its first sentence: one outcome (risk,
+likelihood or response), named genotypes to compare each direction with, no condition or denial,
+and three texts that agree. More risk is worse. More response is better only to a treatment: the
+annotation names a condition, and no drug in it is a substance whose use ICD-10 classes as a
+disorder of its own (F10 to F19: alcohol, opioids, sedatives, stimulants, tobacco and others; a
+medicine among them is left out too, since the file does not say which use is meant) or a
+diagnostic agent (ATC group V04, as methacholine in asthma). A sentence about some people alone
+(men, children, one ancestry, carriers of another variant) or about a donor's genotype is not
+read. A disease is: it is the statement's condition. Of the 28 annotations at levels 1B to 2B a
+run places (download of 2026-12-05) it reads 21, and of the 1,437 at level 3 it reads 479. A first
+version read 60 more, among them opposite statements by disease and "more response" to nicotine as
+good; each such shape was then searched for in all 1,694 annotations it had read. Where the rule
+does not read a text the statement is unassessed and says why, with the text, unless it is about
+an amount of the drug, and the page's link. Two annotations of a tumour's variant (EGFR T790M) are left out. The dashboard and
+`query` give ClinPGx's text for your genotype, never one that speaks of a dose, and how common
+that genotype is worldwide: expected from the allele's frequency in the HGDP+1kGP panel, a
+mixture of 3,380 people (6,760 alleles) from everywhere, so your own population can differ a lot. Where
+the panel lacks the allele, and on chrX, nothing is said of it (36 of the 605 sites of level 3, 18
+of them on chrX).
+
+### What has been run on Linux x86_64
+
+As of 2026-12-25, on one PC: WSL2, Ubuntu 24.04, rootless Docker, public GIAB data only. One 16 GiB memory
+limit held `genokeeper` and its containers together, and a test wrapper told `genokeeper` that Docker had 16 GiB:
+without it the score steps would have planned for the whole machine's memory, about 62 GiB (BR-181).
+A whole genome has been run and calibrated in full on Macs with Apple silicon only.
+
+| What | How far |
+|---|---|
+| Test suite | passes: 3,605 passed, 40 skipped, 35 of them the dashboard's for want of Node |
+| Bootstrap | never from start to end. Its steps ran one at a time, and some reference files were copied from another lab after downloads failed. Two were never complete: `--with-typing` was killed for memory (fixed since, not run again there: BR-159), and `--with-sv` was not run. The Scramble image was missing |
+| `calibrate --only small_variants` | built its table on HG003 (27x) from the FASTQ: alignment, QC, DeepVariant, grading; SNP F1 0.9956, indel F1 0.9933. The grading was killed for memory until its Java heap was limited by hand; the product now sets a limit itself (BR-121), which has not been run there |
+| Every other table | not built. They need HG002's two libraries, some also HG004 |
+| `genokeeper run` on HG003 | ended with exit code 0, with the alignment and the calls reused from the calibration. No genome has gone from FASTQ to results in one job |
+| `run --vcf` | not run |
+| The daily check's timer | not run |
+
+**What the run's results hold:** genotypes with the error rates of that small-variant table, ClinVar findings,
+drug response (PharmCAT and ClinPGx), the mitochondrial haplogroup, the single-gene traits, research associations,
+VEP's predicted findings, and 14 of the 45 chosen polygenic scores; the other 31 had too few matching
+variants, as many as on public HG002 on a Mac. A fault of ours caused that (BR-196). It is fixed in this version, and
+the scores were not run again on Linux.
+
+**What was not assessed, for want of a table:** repeats, SMN1 and SMN2, the Y haplogroup, deletions, copy number,
+insertions, paralogs, Lp(a), HLA, HHV-6, runs of homozygosity, blood groups and ancestry; the sex-dosage and
+allele-fraction checks had no bounds. Separately, several of these callers were started once on the same alignment to
+see that they run (DELLY, Dysgu, CNVpytor, the stage 3 and paralog tools, INSurVeyor); nothing they found was
+graded, and Scramble was not among them.
+
+**The 27 research scores failed:** a step of their pipeline was killed at the memory limit, and the run went on
+without them. In the chosen scores' step tasks were killed too and passed on a retry. Under one limit
+`genokeeper` itself takes about 4 GB that the containers then lack. How much memory a Linux machine needs is not
+established.
 
 ### Reads from a BAM or CRAM
 
@@ -661,6 +767,133 @@ is not looked for. Recalibrated qualities are seen only when the header names th
 read with no qualities past the first records is written with a constant one (BR-064). The
 tests run invented reads, where the pair, the alignment and the stored rows equal the FASTQ
 run's; a whole genome has not been run from a BAM or CRAM yet.
+
+### Calls from a gVCF
+
+`genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant, for
+someone who has the calls and not the reads. With no reads in `data/raw/`, the one `*.vcf.gz`
+or `*.vcf` there is taken without the flag. With the reads of an original DNBSEQ-T7 run (the
+one platform accepted), use them instead, `--reads` for a BAM or CRAM and `--fastq1` with
+`--fastq2` for a FASTQ pair: a run from reads gives everything below, with measured error
+rates, and what a file of calls cannot. If you already have a run from a gVCF, start it in
+another working folder: one folder holds runs of one kind, and today a BAM or CRAM is
+converted, for hours, before the folder is refused (BR-184).
+
+A gVCF and not a plain VCF, because only a gVCF says at each site whether the person is
+reference, variant or unread. A plain VCF lists variant sites, so a site it does not list could
+be either reference or never looked at, and no negative could be stated from it.
+
+- **Refused in seconds, in one line, before any table is looked for:** a file that is not a VCF
+  (a BCF is named), a directory, a file that cannot be read; no sample, or several; imputed
+  genotypes (`DS` or `GP`); another build (GRCh37 and T2T-CHM13 are named by chr1's length;
+  otherwise the first REF base that is not the lab's reference's); another caller by its
+  header; records that are not DeepVariant's gVCF (a symbolic ALT other than `<*>`, a block
+  without `MIN_DP`, a variant record whose FILTER is `.`); and a file with no reference block,
+  which is a plain VCF. The header and the first 100,000 records are read.
+- **Refused after the import:** a file that is not one whole germline genome. Its calls must
+  cover at least 80% of the autosomes at 10 reads or more (a public whole genome covers 94%,
+  an exome 1%), and their Ti/Tv and het/hom must sit inside `[qc]`'s bounds. And a file with
+  a variant record whose REF base is not the lab's reference's (lifted over, or edited),
+  found by `bcftools norm` on every variant record.
+- **The import** writes the file bgzipped and indexed under `reports/work/calls/`, with
+  `1`-style contig names as `chr1`, records on contigs the lab's reference lacks left out, and
+  the sample under the run's own name; and beside it the variant records alone. Genotypes,
+  qualities and depths are copied as written, with one rule: a record under another filter
+  than `PASS`, `RefCall` and `NoCall`, a reference block among them, is written as a no-call,
+  so its site, every base it spans and an allele that deletes it are `genotype unknown:
+  no call`. The run prints how many records it read so, and nothing of their filters' names.
+- **The bases the reference masks.** The lab's GRCh38 has N where the assembly falsely
+  duplicates a region (ten intervals, 972,401 bases, on chr9, chr13, chr16, chr21 and chrX).
+  A file called by someone else was most likely called on GRCh38 without that mask and holds
+  records there: one public whole genome has 77,339. The import leaves out every record that
+  starts on a masked base or whose REF reaches one, and the run prints how many. A run from
+  reads reads nothing there either. A reference block that starts before a masked interval
+  is kept whole; one that starts inside it is left out whole, so the few bases it covered
+  past the interval read as `genotype unknown: no coverage`.
+- **A file called without the mask states no genotype in twelve regions.** Each masked
+  region is a false copy of a true one (1,237,625 bases in all; CBS, KCNE1 and SIK1 are in
+  chr21's, PRODH in chr22's). A caller on the reference without the mask saw the reads of each true
+  copy shared with its false one, so it can write a variant there as confident reference.
+  When a record left out above has a real base, the file was called without the mask, and
+  every genotype in those twelve regions, reference included, is `genotype unknown: this
+  file was called on a reference without the mask of GRCh38's false duplications, where
+  this region's reads are shared with a false copy; a run from the reads reads it`. That
+  holds for every statement and for what PharmCAT, the scores, runs of homozygosity, blood
+  groups and genetic similarity are given. The run prints one line naming the regions'
+  count and those four genes. A file called on the masked reference is graded there as anywhere.
+- **Sex** is `--sex`, or read from chrX: the share of SNVs on the mappable non-PAR chrX whose
+  allele depths are balanced (at most 0.42 is male, at least 0.54 female; six male and five
+  female public files give 0.05 to 0.32 and 0.59 to 0.65). A share between the two, or a file
+  without allele depths, refuses and names `--sex`.
+- **Every genotype is graded without a measured error rate.** The calibration tables were
+  measured on this pipeline's own calls from DNBSEQ-T7 reads; they say nothing of another
+  caller's version, model, reads or reference. So `p_wrong` is null, the level comes from the
+  caller's own GQ and is never above medium, and each known genotype carries the warning `not
+  calibrated: called by <caller> <version> outside this pipeline`. The caller and version are
+  what the header declares; nothing checks them. A genotype is stored unphased.
+  A `medium` here is therefore the caller's opinion and not a measurement, and it can be too
+  kind: on one public whole genome run both ways, 2,088 of 947,908 genotypes (0.22%) read
+  `medium` from the file and `low` from the reads, where the calibration measured an error of
+  1.0% to 7.2% for their kind; about 3,840 statements, nearly all GWAS associations, rest on
+  them (BR-179). Confirm in a clinical laboratory whatever matters.
+- **Not assessed, with the reason `needs the reads: this run was built from a VCF`:** chrM
+  (ClinVar's chrM claims, MITOMAP, the mitochondrial haplogroup), CYP2D6, CYP2B6, HLA-A, HLA-B
+  and MT-RNR1 for PharmCAT, read-backed phase, repeats, SMN1 and SMN2, the Y haplogroup, the
+  deletion screen, copy number, insertions, paralog loci, Lp(a), per-gene coverage, the
+  sex-chromosome dosage check, HLA typing and HHV-6. None of these is a negative: `genotype
+  --gene` and the dashboard's carrier topic say that deletions, depth changes, insertions,
+  repeats and paralog loci were not screened, and the gene's counts of the first three are
+  null, as for a run from reads whose screen did not run.
+- **Assessed as in a run from reads:** ClinVar's claims, PharmCAT on its positions, ClinPGx,
+  polygenic scores, GWAS associations, VEP-predicted findings, traits and, with a current
+  slice 3f table, blood groups, runs of homozygosity and genetic similarity.
+- **One kind of run per working folder.** A store that holds runs from reads refuses a VCF,
+  and the reverse, naming another working folder (which may share the lab), so `changes`
+  never compares calls from reads with a file's. `genokeeper refresh` on a store built from
+  a VCF runs on the VCF in `data/raw/`.
+- **Where it says so:** `genokeeper run` prints one line after the run's id; the dashboard
+  shows one under its intended use; `query` prints it under the run's id, and `query --json` names the
+  caller under `versions.calls_from`, which the `genome-ask` skill reads. `show`, `genotype`
+  and `changes` do not say it (BR-185).
+
+What this does not check. Whether the file was merged, normalised, filtered by position or
+lifted over from another build after its caller wrote it: a lifted file has GRCh38's REF bases
+and may have lost records on the way. Whether a file with no record on the masked bases was
+called on the masked reference: one called without the mask and then cut to a set of regions
+looks the same, is recorded as `masked`, and has its genotypes in the twelve regions stated.
+The Neanderthal share and the run's own measures of the file (Ti/Tv, het/hom, the depth
+medians) read the variant records as written, the twelve regions included. On one public
+whole genome called without the mask the regions hold 4,048 of 6,538,964 variant records
+(0.06%), with a het/hom of 1.43 against the file's 1.45, and seven `PASS` records on the
+2,031 of their bases the Neanderthal step counts as callable. None of the regions is on
+chrX, which the sex is read from. Whether the caller's GQ means for that caller's version
+and reads what it means here. Past the first 100,000 records, a
+variant record's REF is checked against the reference, and nothing else is but by bcftools
+reading the file through and by the whole-genome bounds; a reference block's REF is not
+checked there. The file is read where it lies,
+read-only; the import's copy stays under the working folder's `reports/`, and no part of it is
+sent anywhere. The lab needs the same bootstrap as for a run from reads, though the aligner
+and DeepVariant are not started. The tests run invented files, where each rule above is
+asserted. One public sample's whole genome (HG002) has been run from two gVCFs, both on a Mac:
+no whole genome has been run from a VCF on Linux or Windows yet.
+
+- **The gVCF this pipeline's own DeepVariant wrote**, compared with the run from its reads: every
+  difference was one this section names or follows from it. A `low` genotype is given to the
+  scores and to the blood-group caller as missing, so a score can move (by at most 5.8 percentile
+  points there) and a blood group can be unassessed (four there).
+- **A gVCF made elsewhere**: DeepVariant 1.10.0 on reads of the same sample from another sequencer
+  (DNBSEQ-T7+, not the DNBSEQ-T7 this pipeline accepts), called without the mask. The import left
+  out 77,337 records on masked bases. All 956 genotypes the run looks up in the twelve regions are
+  unknown with the reason, and none outside them is by that rule. Of the 960 statements the run
+  from reads makes there, 616 are unassessed and 344 are watch items: ClinVar variants of
+  uncertain significance in CBS, a gene on the carrier list, where such a variant is a watch item
+  unless the person is known not to carry it. Against the run from this
+  pipeline's reads, 209 known genotypes differ and 944,824 are equal, as two sequencing runs of one
+  person can; no statement changed between finding, watch item, non-finding and unassessed unless
+  its genotype did or it needs the reads. Scores moved by at most 6.1 percentile points. The run
+  took 9 hours 28 minutes; its largest container used 11.45 GiB of the 15.6 GiB Docker had.
+
+Another caller version, and a file of another person, have not been run to the end.
 
 ## The fine-scale reference
 
@@ -979,8 +1212,10 @@ do not change; where the tool measured a value, the claim keeps it for the skill
 true and the test that would confirm it. Carrier and "do I have" questions go through `genokeeper
 genotype`: an answer per site from its dosage and reliability (`carrier`, `not_a_carrier`,
 `probably_not_a_carrier`, `unknown`; `possible_carrier` for a screening result that needs
-confirmation, every stage-3 finding among them; `needs_confirmation` for another deletion,
-depth event or insertion; `information` for a copy number or Lp(a); "not assessed" when the
+confirmation, a stage-3 carrier finding among them; `needs_confirmation` for another
+deletion, depth event or insertion, for every stage-3 finding under risks, which is about
+the person's own condition (an expanded HTT, a man's AR, no SMN1 copy, both FXN alleles
+expanded), and for a repeat whose second allele is not settled; `information` for a copy number or Lp(a); "not assessed" when the
 store holds no site), and for a
 gene counts, what was not looked at, and the gene's main mechanism when SNV calls cannot
 see it (SMN1, HBA1/HBA2, CYP21A2, GBA1, F8, DMD, FMR1), and what the deletion screens
@@ -990,8 +1225,42 @@ the gene's stage-3 statement leads the sites with its own answer (the copy numbe
 repeat count against its thresholds), and the mechanism flag is cleared when that statement
 is assessed. CFTR's poly-T/TG (stage 3e) is printed as its own line, never as
 cystic-fibrosis carrier status. Population frequency is assessed
-for a run whose versions list `gnomad_faf`: there a pathogenic claim common in gnomAD v4.1
-(BA1, or its gene's BS1) is graded `conflicting`. Drug questions read `--topic drugs`
+for a run whose versions list `gnomad_faf`: there a pathogenic claim above BA1 (5%, outside
+ClinGen's exception list and two alleles we add to it, G6PD V68M and CFTR's 5T), or above its gene's BS1 with under two review stars, is graded
+`conflicting`; with two stars or more and no conflict its stars outrank BS1, and the reason
+says that it is more common than expected for the gene, which does not say how often it causes
+the disease. A claim is filed under the gene whose curated disease its record names, when
+several genes overlap the variant. One copy is placed by the record's own diseases before the
+gene's inheritance: a risk when each of them is curated dominant, though the gene is listed
+recessive; carrier status, with a note naming the dominant disease, when it names both kinds
+(GJB2's 35delG and R75W do, so the record cannot tell them apart). A truncating variant
+(nonsense, frameshift, splice site) is such a risk only in a gene whose loss of one copy
+ClinGen's dosage score calls sufficient (3): laboratories file recessive losses of function
+under a gene's dominant disease too (SCN4A, COL7A1). This is the cautious side, and it misses
+true risks. In ClinVar's release of 2026-12-08, 310 records whose every rated disease a source
+calls dominant are not shown as that risk at one copy: 198
+are no finding and 112 carrier status, as before this rule. Many are real risks: PIK3R1's
+immunodeficiency 36 (15), DSG1's palmoplantar keratoderma (8), the cystic kidney or liver disease of
+IFT140 (13), ALG8 (6) and ALG9 (7), ROR2's brachydactyly B1 (5), KIDINS220's (16) and COCH's
+dominant deafness (4, all missense: a submitter lists that disease as recessive too) among the
+first; ALX4's parietal foramina (5) and HBB's truncating dominant beta-thalassemia (3) among the
+second. Twelve have three review stars, an expert panel's: 8 of PIK3R1's and COCH's 4. So "no finding"
+at one copy in such a gene does not rule its dominant disease out. In the other direction, a missense variant
+follows the disease its record names, also where that is wrong: WFS1 L804P (430096) names dominant
+deafness 6, though its submitters describe recessive Wolfram syndrome. A woman's one X-linked copy
+is carrier status with a note that it can affect her too, and a risk in GLA and OTC, where
+ACMG SF reports every heterozygous woman. A record is graded on ClinGen's curation of a disease
+it names. Where that is Disputed, Refuted or Limited and the record names another disease that
+GenCC rates Definitive, Strong or Moderate for the gene, the better one decides, the reason
+names both ratings, and one copy is placed as recessive when that disease is, unless ClinGen
+supports a dominant disease of the gene.
+ClinGen's word outranks GenCC's on the same disease, a subtype of the badly rated disease (by
+its name) is no other disease, and GenCC's bad ratings hide nothing. Two such genes, PIK3CA and
+AKT1, cause overgrowth conditions that are usually mosaic, arising after conception, so an
+inherited copy may mean something else. `actionable` in an ACMG SF gene leaves
+out truncating RYR1 and APOB variants, whose diseases (recessive muscle disease, low
+cholesterol) are not the ones the list names; for APOB this is our reading of ClinGen's
+dosage curation, as the list itself prints "All P and LP". Drug questions read `--topic drugs`
 (PharmCAT's gene results, PharmGKB's annotations, ClinVar's drug responses); the skill
 never gives a dose or a drug choice and sends you to a prescriber.
 The same data from the command line:
@@ -1005,6 +1274,21 @@ uv run genokeeper show clinvar:<variation_id>  # one statement, whatever its kin
 uv run genokeeper genotype --gene CFTR       # per-site answers and the gene's counts
 uv run genokeeper genotype --marker rs80357906 --json
 ```
+
+Two groups of JSON fields follow what the run's own screens did:
+
+- `gene.deletions`, `gene.copy_number` and `gene.insertions` (`genotype --gene … --json`) count
+  what each screen shows in the gene. Null means the screen did not run (a run built from a VCF,
+  no calibration table, a failed tool); 0 means it ran and shows none, which is not "no
+  deletion". `gene.deletion_screen_limit` is null where neither the deletion nor the depth screen ran.
+  `gene.possible_carriers` is any number found, also when only some screens ran; with none found it
+  is 0 only where all three ran and no statement of the gene's own (a repeat locus, SMN1, a paralog
+  locus) is unassessed, else null.
+- `coverage.owner` and `coverage.note` (`query --gene … --json`, and `gene.coverage` in
+  `genotype`): `owner` names the stage-3 tool that states the gene (`smn`, `expansionhunter`), and
+  the note then reads `assessed by <owner>`, only where that tool assessed something there in this
+  run. Where it did not (a withheld locus, no call, a failed tool), `owner` is null and the note
+  is the gene's own: `not reliably assessed: 93% callable`, or null where coverage is good.
 
 The store is `reports/genomelab.duckdb` by default (`--db` moves it; `--run` picks a run
 other than the latest).

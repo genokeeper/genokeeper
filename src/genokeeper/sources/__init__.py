@@ -9,7 +9,7 @@ then `write_collected` writes them all with one accounting row per tool, counted
 rows' kinds after those steps. So a new source is one more `Source` in the run's list.
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -76,14 +76,18 @@ class RunContext:
     source_version: str  # the ClinVar release date
     # CPIC's level of each (gene, drug) pair (`evidence.pgx.load_cpic_levels`).
     cpic_levels: Mapping[tuple[str, str], str] = field(default_factory=dict)
-    # vid -> the ClinPGx annotation the run stores at that allele, its id and level
-    # (`evidence.pharmgkb.by_vid`), which grades a ClinVar drug_response claim at it.
-    clinpgx: Mapping[str, tuple[str, str]] = field(default_factory=dict)
+    # vid -> the ClinPGx annotations the run states at that allele, in words
+    # (`evidence.pharmgkb.by_vid`), which a ClinVar drug_response claim there points to.
+    clinpgx: Mapping[str, str] = field(default_factory=dict)
     # The genes this run's PharmCAT report calls, unresolved ones left out
     # (`evidence.pgx.unresolved`): a drug_response claim there is graded on the gene's call.
     gene_calls: frozenset[str] = frozenset()
     # Gene -> who gave its validity when it is not ClinGen (`evidence.gencc.merge`).
     validity_source: Mapping[str, str] = field(default_factory=dict)
+    # Gene -> its diseases by ClinGen and GenCC both (`evidence.gencc.gene_diseases`).
+    diseases: Mapping[str, list[Curation]] = field(default_factory=dict)
+    # The genes ClinGen's dosage score says one lost copy of is enough (score 3).
+    haploinsufficient: Collection[str] = frozenset()
 
 
 class Source(Protocol):

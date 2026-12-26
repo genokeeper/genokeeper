@@ -39,13 +39,16 @@ from typing import TYPE_CHECKING, Any
 
 import duckdb
 
+from genokeeper.calls import NEEDS_READS, built_from
 from genokeeper.config import load_paths
+from genokeeper.evidence.clinvar import NO_CONCLUSION
 from genokeeper.evidence.pgx import GENE_UNRESOLVED
 from genokeeper.insertions import INSERTIONS_TOOL
 from genokeeper.sources.cnv import CNV_TOOL
 from genokeeper.sources.deletions import DELETIONS_TOOL
 from genokeeper.sources.panel import WITHHELD
 from genokeeper.sources.paralogs import LPA_TOOL, PARALOGS_TOOL
+from genokeeper.sources.pharmgkb import NOT_CONCLUDED
 from genokeeper.sources.predicted import PREDICTED_TOOL
 from genokeeper.sources.repeats import REPEATS_TOOL
 from genokeeper.sources.research import is_research_layer
@@ -97,6 +100,9 @@ UNASSESSED_PREFIX = "unassessed:"
 # Why an unassessed claim's genotype is unknown: its call's first warning that starts with
 # this, else `NO_CALL_REASON` when it has no call row.
 GENOTYPE_UNKNOWN = "genotype unknown"
+# How a warning that says why a genotype is unknown starts: chrM in a run built from a VCF
+# has the second alone.
+_UNKNOWN_BECAUSE = (GENOTYPE_UNKNOWN, NEEDS_READS)
 NO_CALL_REASON = "no call row"
 # A gene-level unassessed claim's reason: its gene call's first warning that starts with
 # `GENE_UNRESOLVED`; without a gene call, the reason it carries, else `NO_GENE_CALL`.
@@ -205,7 +211,9 @@ def gene_coverage(
     con: duckdb.DuckDBPyConnection, run_id: str, gene: str
 ) -> dict[str, Any]:
     """The run's `coverage` row of `gene` (case-insensitive) with its `note`
-    (`coverage_note`); every column null and the note "not measured" without a row."""
+    (`coverage_note`); every column null and the note "not measured" without a row. A
+    stage-3 source that assessed nothing there in this run (withheld, no call, a failed
+    tool) is not its owner: the gene's own callable share speaks (SMN2's is SMN1's)."""
     row = con.execute(
         f"SELECT {', '.join(COVERAGE_COLUMNS)} FROM coverage"
         " WHERE run_id = ? AND lower(gene) = lower(?)",
@@ -214,6 +222,13 @@ def gene_coverage(
     if row is None:
         return dict.fromkeys(COVERAGE_COLUMNS) | {"note": NOT_MEASURED}
     found = dict(zip(COVERAGE_COLUMNS, row, strict=True))
+    stated = con.execute(
+        "SELECT 1 FROM statement WHERE run_id = ? AND source = ? AND kind <> ?"
+        " AND (lower(gene) = lower(?) OR source = ?) LIMIT 1",
+        [run_id, found["owner"], str(Kind.UNASSESSED), gene, SMN_TOOL],
+    ).fetchone()
+    if stated is None:
+        found["owner"] = None
     return found | {"note": coverage_note(found)}
 
 
@@ -446,8 +461,8 @@ def _order(finding: dict[str, Any]) -> tuple[Any, ...]:
 
 
 def unassessed_reason(site: dict[str, Any]) -> str:
-    """Why an unassessed claim's genotype is unknown: its call's first warning starting with
-    `GENOTYPE_UNKNOWN`, or `NO_CALL_REASON` without a call row.
+    """Why an unassessed claim's genotype is unknown: its call's first warning starting as
+    one of `_UNKNOWN_BECAUSE`, or `NO_CALL_REASON` without a call row.
 
     A run stores an unassessed claim only beside an unknown call (`pipeline.check_calls`),
     and every unknown call carries such a warning (`genotype.gvcf`, `genokeeper.mito`); a call
@@ -456,7 +471,8 @@ def unassessed_reason(site: dict[str, Any]) -> str:
 
     A gene-level claim (no marker) waits on its gene call instead: its first warning
     starting with `GENE_UNRESOLVED` (`ValueError` for a gene call without one, as for a
-    call). Without a gene call, it says itself why it is unassessed (a polygenic score below
+    call). A ClinPGx annotation without a verdict on this genotype, and a ClinVar
+    drug-response record beside one, say why on a known call. Without a gene call, it says itself why it is unassessed (a polygenic score below
     its overlap, an APOE double heterozygote unphased): its stored reason, else
     `NO_GENE_CALL`."""
     if site["marker"]["grch38"] is None:
@@ -472,10 +488,16 @@ def unassessed_reason(site: dict[str, Any]) -> str:
                 f" {GENE_UNRESOLVED!r} warning: the store is inconsistent"
             )
         return unresolved
+    stored = site["validity"]["reason"] or ""
+    if NO_CONCLUSION in stored:
+        return stored
+    for why in NOT_CONCLUDED:
+        if why in stored:
+            return why
     warnings = site["reliability"]["warnings"]
     if warnings is None:
         return NO_CALL_REASON
-    found = next((w for w in warnings if w.startswith(GENOTYPE_UNKNOWN)), None)
+    found = next((w for w in warnings if w.startswith(_UNKNOWN_BECAUSE)), None)
     if found is None:
         raise ValueError(
             f"unassessed claim {site['id']} has a call without a"
@@ -756,6 +778,8 @@ def _query_command(args: argparse.Namespace) -> int:
         print(json.dumps(result.to_json(), indent=2, ensure_ascii=False))
         return 0
     print(f"run {result.run_id}: {len(result.findings)} findings")
+    if (calls_from := result.versions.get("calls_from")) is not None:
+        print(built_from(calls_from))
     for finding in result.findings:
         print()
         print(_text_block(finding))

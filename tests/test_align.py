@@ -70,8 +70,12 @@ def test_vcf_refused_naming_the_format(tmp_path: Path, gzipped: bool) -> None:
             f.write(text)
     else:
         vcf.write_text(text)
-    with pytest.raises(PlatformRefused, match="a VCF file; genokeeper run takes"):
+    with pytest.raises(PlatformRefused) as refused:
         check_platform(vcf)
+    assert str(refused.value) == (
+        f"{vcf}: a VCF file, not FASTQ; pass a GRCh38 gVCF from DeepVariant to"
+        " genokeeper run as --vcf"
+    )
 
 
 def test_not_fastq_refused(tmp_path: Path) -> None:

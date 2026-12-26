@@ -36,7 +36,7 @@ import stat
 import subprocess
 import sys
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from genokeeper.tools import ToolFailed, gated, run_tool
@@ -558,6 +558,16 @@ def delete_shared(folder: Path, *, ignore_errors: bool = False) -> None:
             for name in names:
                 empty(name, opened)
     shutil.rmtree(folder, ignore_errors=ignore_errors)
+
+
+@contextlib.contextmanager
+def shared_folder(parent: Path, prefix: str) -> Iterator[Path]:
+    """A temporary folder in `parent` for a container's files, deleted by `delete_shared`."""
+    folder = Path(tempfile.mkdtemp(dir=parent, prefix=prefix))
+    try:
+        yield folder
+    finally:
+        delete_shared(folder)
 
 
 def _mount(host: Path, target: str, *, read_only: bool) -> str:

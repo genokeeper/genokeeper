@@ -27,7 +27,9 @@ when a newer release is out. It never runs the refresh for you.
 **Will it work for you today?**
 - **Your files:** the reads of an original DNBSEQ-T7 run of about 30x, as a FASTQ pair. One BAM or
   CRAM of the whole run is taken too (a CRAM with its reference FASTA), but no whole genome has been
-  run that way yet. Not Illumina reads, not a VCF, not a 23andMe-style file.
+  run that way yet. Without reads, one person's GRCh38 gVCF from DeepVariant gives a smaller run
+  ([what it leaves out](docs/reference.md#calls-from-a-gvcf)). Not Illumina reads, not a plain VCF
+  or another caller's, not a 23andMe-style file.
 - **Your machine:** a Mac with Apple silicon and 48 GB of memory, 1 TB of free disk, about 1.5 TB of
   downloads and several days.
 - **No match?** [How Genokeeper compares](#how-genokeeper-compares) names tools that take other
@@ -35,7 +37,7 @@ when a newer release is out. It never runs the refresh for you.
 - **No genome?** [Open the HG002 dashboard](https://genokeeper.github.io/genokeeper/dashboard.html):
   the results of a public reference genome, in your browser, with nothing to install.
 
-**Status:** alpha (0.3.x), one maintainer, tested only on Apple-silicon Macs; until 1.0 a minor
+**Status:** alpha (0.4.x), one maintainer, tested only on Apple-silicon Macs; until 1.0 a minor
 version may change commands and outputs ([CHANGELOG](CHANGELOG.md)). **Use:** the code is
 AGPL-3.0-or-later, but five components the bootstrap fetches are non-commercial only, so the
 pipeline as a whole is for non-commercial use ([Licence](#licence)).
@@ -55,7 +57,7 @@ uvx genokeeper demo
 ```
 
 It downloads the published HG002 demo, the findings store of a GIAB reference sample (about
-680 MB), into `~/genokeeper-demo`. The manifest is checked against the sha256 the package pins
+690 MB), into `~/genokeeper-demo`. The manifest is checked against the sha256 the package pins
 and each file against the manifest. It then writes the dashboard there, which takes a few
 minutes, and ends with where the dashboard is, how to ask Claude Code about it, and questions to
 try:
@@ -90,15 +92,18 @@ tellmeGen delivers it, for example: one pair of FASTQ files (`*.fq.gz` or `*.fas
 BAM or CRAM that holds every read of the run, whose reads are written back as a FASTQ pair and
 aligned again ([Reads from a BAM or CRAM](docs/reference.md#reads-from-a-bam-or-cram)). Reads
 from another sequencer, Illumina included, are refused with the reason, because the variant
-caller's model and every calibration sample are T7's. VCF input is not supported yet.
+caller's model and every calibration sample are T7's. Without reads, one person's GRCh38 gVCF
+from DeepVariant gives a smaller run: its genotypes carry no measured error rate, and whatever
+is read from the alignment is not assessed
+([Calls from a gVCF](docs/reference.md#calls-from-a-gvcf)).
 
 **Requirements:**
 - a Mac with Apple silicon and 48 GB of memory or more: give Docker 16 GB of it. Each heavy step
   has run within that on a public genome, on a Mac or a Linux PC, but not all in one run. The
   search for insertions comes closest, with about 2.6 GB to spare. If it runs out of memory, the
   report says that insertions were not assessed: give Docker more memory and run again. A Mac
-  with Apple silicon is the only platform a whole genome has been run and calibrated on. On
-  Linux x86_64 a genome cannot be run to its results yet
+  with Apple silicon is the only platform a whole genome has been run and calibrated on in full. On
+  Linux x86_64 one public genome has been run to a part of the results, under WSL2
   ([On Linux x86_64](#on-linux-x86_64)); Intel Macs and Linux on arm64 are tracked in
   [#48](https://github.com/genokeeper/genokeeper/issues/48);
 - about 1.5 TB of downloads, and 1 TB of free disk at the peak; about 0.85 TB stays after
@@ -150,8 +155,8 @@ weak evidence. Each finding carries two measures:
 
 **The HG002 demo.** The same pipeline run on GIAB's HG002, a public reference genome, is at
 [genokeeper.github.io/genokeeper](https://genokeeper.github.io/genokeeper/). In the matrix's
-loosest cell, any genotype and any evidence, HG002 has 401 results; at the default thresholds,
-54 remain, and 5 at high reliability and strong evidence. The site shows what a newer ClinVar
+loosest cell, any genotype and any evidence, HG002 has 409 results; at the default thresholds,
+83 remain, and 5 at high reliability and strong evidence. The site shows what a newer ClinVar
 release changed and how often each kind of call is wrong, with the samples it was measured on.
 `uvx genokeeper demo`, at the top of this page, puts the same store in a folder you can ask
 questions about.
@@ -199,11 +204,21 @@ Read [Terms you accept](#terms-you-accept) before step 5.
 
 #### On Linux x86_64
 
-Not ready for a genome yet: the polygenic scores' pipeline has not been run there, and when it
-fails `genokeeper run` stops with exit code 2 and writes no results (step 9). What has been run,
-on Ubuntu 24.04: the test suite, the bootstrap's host tools, and the build of the 21 images made
-here. What has not: the rest of the bootstrap, any genome or calibration table, WSL2, rootless
-Docker, and the daily check's timer on a real machine. In place of step 1:
+For trying out, not yet for a whole result. One public genome (HG003) has been run, under WSL2 on
+Ubuntu 24.04 with rootless Docker, everything held to 16 GB of memory. The run ended normally and
+wrote its results, but it reused the alignment and the calls made earlier on that PC: no
+genome has gone from FASTQ to results there in one run.
+- **What you can expect today:** the alignment and calls, the error rates of small variants (after
+  `genokeeper calibrate --only small_variants`, which has been run there), ClinVar findings,
+  drug response, part of the polygenic scores, the mitochondrial haplogroup, single-gene traits, research
+  associations and predicted variants.
+- **What you cannot:** repeats, SMN1, the Y haplogroup, deletions, copy number, insertions, paralogs, Lp(a), HLA,
+  blood groups and ancestry were "not assessed". They need calibration tables that nobody has built on Linux; whether
+  `genokeeper calibrate` builds them there is untested. The 27 research scores failed for lack of memory.
+- **Not tried there:** the bootstrap from start to end, a run from a gVCF, and the daily check's timer on a real
+  machine. How much memory is enough is not known: 16 GB for the whole run was not.
+
+[The full record](docs/reference.md#what-has-been-run-on-linux-x86_64) names each step. In place of step 1:
 - `curl`, `git`, `tar` and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 - [Docker Engine](https://docs.docker.com/engine/install/), usable without `sudo`: `docker info`
   must answer as your user. Membership of the `docker` group does that and gives root on the
@@ -259,6 +274,12 @@ Without FASTQ, one BAM or CRAM that holds every read of the run works too: put i
 aligned to, for the check below too: without it the run asks for the flag and judges no read.
 [Reads from a BAM or CRAM](docs/reference.md#reads-from-a-bam-or-cram) says what is
 checked, how long it takes and how much disk it needs.
+
+With calls and no reads, `genokeeper run --vcf FILE` builds a run from one person's GRCh38
+gVCF from DeepVariant (or put the file alone in `data/raw/`). A plain VCF, another caller's
+file or another build is refused in one line. With a BAM or CRAM, use `--reads`: reads give
+everything a gVCF gives, measured error rates, and what a gVCF cannot.
+[Calls from a gVCF](docs/reference.md#calls-from-a-gvcf) lists what such a run leaves out.
 
 Then check, in seconds and before any download, that the reads come from the platform this
 version supports. With nothing else installed yet, the first run checks read 1's first 100,000
@@ -390,7 +411,7 @@ Each command prints its options with `--help`. The ones a new user meets:
 
 | Command | Does |
 |---|---|
-| `run` | aligns, calls and grades `data/raw/`'s FASTQ pair into the store. `--fastq1` and `--fastq2` name other files (both or neither); `--reads FILE` takes a BAM or CRAM of the whole run in their place, and `--reference FASTA` the FASTA a CRAM was compressed against; `--clinvar38 PATH` grades on that ClinVar GRCh38 VCF instead of the newest in the lab; `--genotypes PATH` names the 23andMe-format file; `--sex male\|female` overrides the sex read from chrX depth; `--threads N` |
+| `run` | aligns, calls and grades `data/raw/`'s FASTQ pair into the store. `--fastq1` and `--fastq2` name other files (both or neither); `--reads FILE` takes a BAM or CRAM of the whole run in their place, and `--reference FASTA` the FASTA a CRAM was compressed against; `--vcf FILE` takes one person's GRCh38 gVCF from DeepVariant in place of the reads, for a run without measured error rates or anything read from the alignment; `--clinvar38 PATH` grades on that ClinVar GRCh38 VCF instead of the newest in the lab; `--genotypes PATH` names the 23andMe-format file; `--sex male\|female` overrides the sex read from chrX depth; `--threads N` |
 | `query`, `show`, `genotype` | read the store: the findings at the filters, one statement in full, the answer at a gene's or marker's sites; `--json` prints what the skill reads |
 | `dashboard` | writes `reports/dashboard.html` |
 | `explain` | asks Claude Code for a plain explanation of each finding not explained yet; `--dry-run` prints every prompt and the call count and sends nothing |
@@ -613,8 +634,10 @@ accuracy, and no group listed there endorses its output.
   has less than 48 GB but meets those needs, OwnGenome fits and Genokeeper does not.
 - **Open-source tools that start from a VCF**, such as OpenCRAVAT or PharmCAT on its own. They
   annotate calls that some other pipeline made. Genokeeper makes the calls itself and measures
-  the error rate of each kind; PharmCAT is one of the tools it runs. If you only have a VCF, those
-  tools fit better.
+  the error rate of each kind; PharmCAT is one of the tools it runs. If your reads are not from a
+  DNBSEQ-T7, or you only have a plain VCF or one from another caller or build, those tools fit
+  better: Genokeeper refuses other sequencers' reads, and of calls it reads only a GRCh38 gVCF from
+  DeepVariant, without an error rate.
 - **General pipelines**, such as nf-core/sarek. They take many sequencers and run on clusters
   and clouds. Genokeeper is one fixed pipeline for one person's genome on one Mac, with the
   grading, the findings store, the dashboard and the refresh built in.
@@ -650,7 +673,7 @@ connection.
 ### Can I try it without sequencing my genome?
 
 Yes. The [HG002 dashboard](https://genokeeper.github.io/genokeeper/dashboard.html) opens in your
-browser. `uvx genokeeper demo` downloads the same results (about 680 MB) on macOS or Linux, into a
+browser. `uvx genokeeper demo` downloads the same results (about 690 MB) on macOS or Linux, into a
 folder you can ask questions about.
 
 ### What hardware, time and disk space does it need?
@@ -660,11 +683,11 @@ downloads, 1 TB of free disk at the peak, and several days before the first grad
 
 ### Does it run on Linux or Windows?
 
-Not for a whole genome yet. On Linux x86_64 the test suite passes and the bootstrap's host tools
-install, but the whole bootstrap has not been run and a genome cannot be run to its results
-([On Linux x86_64](#on-linux-x86_64)). Progress, WSL2 included, is
-tracked in [#48](https://github.com/genokeeper/genokeeper/issues/48). The HG002 demo already
-runs on macOS or Linux.
+In part. On Linux x86_64, under WSL2, one public genome has been run to a part of the results: whatever
+needs a calibration table other than the small variants' was not assessed, and no genome has gone from FASTQ
+to results there in one run ([On Linux x86_64](#on-linux-x86_64)). A Mac with Apple silicon is the only
+platform where all of it has been run. Progress is tracked in
+[#48](https://github.com/genokeeper/genokeeper/issues/48). The HG002 demo already runs on macOS or Linux.
 
 ### Which sequencing data does it take?
 
@@ -672,7 +695,9 @@ The reads of an original DNBSEQ-T7 run of about 30x, as tellmeGen delivers it, f
 one pair of FASTQ files, or one BAM or CRAM that holds every read of the run, whose reads are
 written back as a FASTQ pair and aligned again. Reads from another sequencer, Illumina
 included, are refused with the reason, because the variant caller's model and every calibration
-sample are T7's. VCF input is not supported yet.
+sample are T7's. With calls and no reads, one person's GRCh38 gVCF from DeepVariant
+(`run --vcf`) gives a run whose genotypes carry no measured error rate and in which whatever
+needs reads is not assessed.
 
 Three guides go further:
 [what to do with tellmeGen FASTQ files](https://genokeeper.github.io/genokeeper/tellmegen-fastq.html),

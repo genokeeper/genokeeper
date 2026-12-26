@@ -58,8 +58,35 @@ POSSIBLE_ABOVE = (
     " repeat-primed PCR"
 )
 BETWEEN = (
-    "not assessed: an allele estimated above the normal range but below the disease"
-    " range; needs repeat-primed PCR"
+    "not assessed: an allele estimated above the normal range and under the disease"
+    " minimum used here; other sources place the start of disease lower at some loci;"
+    " needs repeat-primed PCR"
+)
+# What a size between the normal range and the minimum says where another source puts
+# disease inside it, by locus. Here, not in `[repeat_loci]`'s `note`: the run keys its typing
+# steps by every grading value, so a wording there makes each person's next run repeat them.
+SOURCES_DIFFER = {
+    "ATXN3": (
+        "sources differ on where disease begins: MedlinePlus puts spinocerebellar ataxia"
+        " type 3 above 50 repeats"
+    ),
+}
+# A finding under the standard rule says how many copies are expanded where that changes
+# what it means: on the X of a two-X sample, and at a recessive locus (topic carrier).
+ONE_OF_TWO_X = (
+    "one of two X copies is expanded: women with one expanded copy are typically"
+    " unaffected carriers"
+)
+ONE_RECESSIVE = "one allele is expanded: a carrier of a recessive condition"
+BOTH_RECESSIVE = (
+    "both alleles are expanded: the genotype of the recessive condition itself, not"
+    " carrier status; it can begin in adulthood"
+)
+# The other allele is not reported, has too few reads, or its interval reaches the disease
+# minimum: nothing reassuring is said of it.
+SECOND_UNSETTLED = (
+    "the second allele is not settled: this may be one expanded copy or the condition's"
+    " own genotype, and only a confirmed size of both alleles tells them apart"
 )
 FEW_READS = (
     "not assessed: an allele estimated in the disease range on too few reads; needs"
@@ -247,7 +274,7 @@ class Graded:
     """One call's grade: the statement's kind and reason, the gene call's phenotype, the
     level before the calibration's cap (None: `_level` decides from the reads), whether it
     is a normal flagged `exclusion` and the test that would confirm it, and the validity
-    (None: the locus's)."""
+    and topic (None: the locus's)."""
 
     kind: Kind
     reason: str | None
@@ -256,6 +283,7 @@ class Graded:
     exclusion: bool = False
     confirm: str | None = None
     validity: Validity | None = None
+    topic: Topic | None = None
 
 
 def _unassessed(reason: str) -> Graded:
@@ -339,17 +367,39 @@ def _x_dosage(locus: RepeatLocus, *, male: bool, x: XDosage | None) -> Graded | 
     return _unassessed(X_DOSAGE.format(copies=copies))
 
 
-def _standard(locus: RepeatLocus, call: RepeatCall, min_allele_reads: int) -> Graded:
+def _standard(
+    locus: RepeatLocus, call: RepeatCall, min_allele_reads: int, male: bool = True
+) -> Graded:
     """Slice 3a's grade: a finding from an allele reaching the disease minimum with enough
     reads, a possible recessive finding from both alleles at `recessive_at` or above, a
     normal, or a watch."""
     alleles = call.alleles
-    if any(
-        a.ci[0] >= locus.pathogenic_min and _support(a) >= min_allele_reads
-        for a in alleles
-    ):
+    minimum = locus.pathogenic_min
+    rest = [a for a in alleles if a.ci[0] < minimum or _support(a) < min_allele_reads]
+    if len(rest) < len(alleles):
         reason = FINDING_REASONS.get(locus.gene, FINDING_REASON)
-        return Graded(Kind.FINDING, reason, "expanded (screening)")
+        copies, topic = None, None
+        two_x = locus.chrom == "chrX" and not male
+        recessive = locus.chrom != "chrX" and locus.topic is Topic.CARRIER
+        # One copy is said to be the only expanded one when the other is settled: enough
+        # reads and its whole interval under the disease minimum.
+        settled = len(alleles) == 2 and all(
+            a.ci[1] < minimum and _support(a) >= min_allele_reads for a in rest
+        )
+        if (two_x or recessive) and (rest or len(alleles) < 2):
+            if settled:
+                copies = ONE_OF_TWO_X if two_x else ONE_RECESSIVE
+            else:
+                copies = SECOND_UNSETTLED
+            if not settled and any(a.repeats >= minimum for a in rest):
+                topic = Topic.RISKS
+            else:
+                topic = Topic.CARRIER
+        elif recessive:
+            copies, topic = BOTH_RECESSIVE, Topic.RISKS
+        if copies is not None:
+            reason = f"{reason}; {copies}"
+        return Graded(Kind.FINDING, reason, "expanded (screening)", topic=topic)
     low = locus.recessive_at
     if (
         low is not None
@@ -372,9 +422,8 @@ def _standard(locus: RepeatLocus, call: RepeatCall, min_allele_reads: int) -> Gr
         return Graded(Kind.NON_FINDING, None, "normal")
     phenotype, words = _watch(locus, _worst(locus, alleles), min_allele_reads)
     reason = f"{CONFIRM}: {words}"
-    return Graded(
-        Kind.WATCH, f"{reason}; {locus.note}" if locus.note else reason, phenotype
-    )
+    notes = [locus.note, SOURCES_DIFFER.get(locus.variant_id, "")]
+    return Graded(Kind.WATCH, "; ".join([reason, *filter(None, notes)]), phenotype)
 
 
 def grade(
@@ -392,7 +441,7 @@ def grade(
     if dosage is not None:
         return dosage
     if locus.rule is Rule.STANDARD:
-        return _standard(locus, call, min_allele_reads)
+        return _standard(locus, call, min_allele_reads, male)
     if min_spanning is None:
         return _unassessed(NOT_SET)
     normal = Graded(
@@ -658,7 +707,7 @@ class RepeatSource:
             graded=graded,
             claim=claim,
             validity=validity,
-            topic=locus.topic,
+            topic=graded.topic or locus.topic,
             source_level=locus.evidence,
             source_id=locus.locus_id,
         )

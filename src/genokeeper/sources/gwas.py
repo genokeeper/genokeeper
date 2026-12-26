@@ -6,8 +6,10 @@ graded on the user's call there by its risk allele's copies (`graded`, from
 `genotype.sites.risk_copies`): one or two a finding, none a non-finding, unknown (only on
 an unknown genotype) unassessed; not countable on a known call (another allele beside a
 reference risk allele; ruling R26) no statement, counted as `other_allele_at_site`. The
-claim names the risk allele and its copies, so an answer can say "two copies of risk
-allele C" whichever allele the vid counts; `check_calls` recounts both from the stored
+claim names that allele, its copies and which way the study's effect goes
+(`effect_direction`: the catalog's "risk allele" is an effect allele, and one with an odds
+ratio under 1 goes with lower odds), so an answer can say "two copies of allele C, which
+the study associates with lower odds" whichever allele the vid counts; `check_calls` recounts both from the stored
 call with the same function.
 
 Validity is limited for every one, whatever its p-value: the GWAS Catalog has no
@@ -21,7 +23,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from genokeeper.evidence.gwas import Association
+from genokeeper.evidence.gwas import Association, direction
 from genokeeper.genotype.gvcf import Allele, Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.genotype.sites import NOT_COUNTABLE, risk_copies
@@ -94,6 +96,7 @@ class GwasSource:
                 "trait_efo": ", ".join(a.efo_ids),
                 "risk_allele": a.risk_allele,
                 "risk_allele_copies": copies,
+                "effect_direction": direction(a.measure, a.value),
                 "p_value": a.p_value,
                 "pubmed_id": a.pubmed_id,
                 "study_accession": a.study,

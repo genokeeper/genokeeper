@@ -45,6 +45,7 @@
     <li><span>Ask.<span class="say">{{question}}</span></span></li>
   </ol>
 {{transcript}}
+  <p class="sub">Note of 2026-12-26: from version 0.4.0 the same question finds two such results, not three. The predicted NEB splice change is no longer a finding: the variant is too common. Its frequency in gnomAD is 3.8%, and since 0.4.0 a predicted variant above 1% is not reported in a recessive gene either; before, the limit there was 5%. The recorded answer is left as it was given.</p>
   <p class="sub">Asking is optional and goes through the agent and model you choose: what a question needs is sent to that model's provider, and with a local model nothing leaves the machine. The skill reads a local command's JSON (<code>genokeeper query --json</code>), so any agent can use it.</p>
 
   <h2 id="wrong">How often it is wrong</h2>
@@ -54,8 +55,8 @@
 
   <h2>What it cannot do</h2>
   <ul class="plain">
-    <li>It reads only paired FASTQ from a DNBSEQ-T7 run of about 30x. Illumina reads are refused.</li>
-    <li>Your own run needs an Apple silicon Mac with 48 GB, about 1 TB of free disk and several days.</li>
+    <li>It takes the reads of a DNBSEQ-T7 run of about 30x: a FASTQ pair, or one BAM or CRAM of the whole run, though no whole genome has been run from a BAM or CRAM yet. Without reads it takes one person's GRCh38 gVCF from DeepVariant, for a <a href="https://github.com/genokeeper/genokeeper/blob/main/docs/reference.md#calls-from-a-gvcf">smaller run</a>. It refuses Illumina reads, a plain VCF and another caller's file.</li>
+    <li>Your own run needs an Apple silicon Mac with 48 GB of memory, 16 GB of it for Docker, about 1 TB of free disk and several days. Linux x86_64 is for trying out: one public genome was run there, from an alignment and calls made earlier on the same PC, and much of the result was not assessed (<a href="https://github.com/genokeeper/genokeeper#on-linux-x86_64">what was run and what was not</a>).</li>
     <li>It is not a medical device. A finding is a reason to repeat the test in a clinical lab. No finding is not an all-clear. Results belong with a genetic counsellor or a clinician.</li>
   </ul>
 

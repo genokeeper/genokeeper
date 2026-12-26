@@ -176,10 +176,12 @@ other sections.
   of the file this run read, which we follow; the project's page now names CC BY 4.0. Cheng et
   al., Science 2023.
 - ClinPGx (PharmGKB) annotations (https://www.clinpgx.org). Gene, drugs, category, condition
-  and level of each annotation, and the HLA alleles with a drug reaction. CC BY-SA 4.0
+  and level of each annotation, its text for HG002's genotype, and the HLA alleles with a drug
+  reaction. CC BY-SA 4.0
   (https://creativecommons.org/licenses/by-sa/4.0/) by the licence file in the download this
   demo read (2026-12-05), which also says the data may not be sold. Changed: fields selected,
-  and joined to HG002's genotypes. These rows stay under CC BY-SA 4.0. Whirl-Carrillo et al.,
+  joined to HG002's genotypes, and each text read as less or more favourable by Genokeeper.
+  These rows stay under CC BY-SA 4.0. Whirl-Carrillo et al.,
   Clin Pharmacol Ther 2021.
 - Aldy 4.8.3 results (https://github.com/0xTCG/aldy). The CYP2B6 call, one of the three calls
   behind CYP2D6, and the check on CYP2A6's copy number: made with Aldy, whose licence permits
@@ -213,6 +215,12 @@ other sections.
 - AADR v62, Human Origins (https://doi.org/10.7910/DVN/FFIDCW). The names and sizes of the
   nearest reference groups; no individual's data. CC0 1.0. Mallick et al., Sci Data 2024
   (11:182); the groups' original studies are listed in AADR's annotation file.
+- GSE23636, Ashkenazi Jewish controls
+  (https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE23636). Where the demo says that a
+  nearest reference group was checked on a second reference, part of this cohort is in that
+  reference. The demo then carries the answer for HG002 and counts of people and sites; no
+  individual's data or ID. The series' summary record, read on 2026-12-25, states no terms
+  of use, and we have not established any. Bray et al., PNAS 2010.
 - ClinGen, GenCC and gnomAD (https://creativecommons.org/publicdomain/zero/1.0/). Gene
   validity, population frequency, and the populations of gnomAD's HGDP and 1000 Genomes panel.
   CC0 1.0.

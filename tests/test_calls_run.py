@@ -6,6 +6,7 @@ The gVCF is the mini lab's invented person as another DeepVariant wrote it; no p
 
 import json
 import re
+import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -19,6 +20,8 @@ from fixtures.genome_mini import variant as genome_variant
 from fixtures.genome_mini import write_slice3f
 from fixtures.grch38_mini import CONTIGS as GRCH38_CONTIGS
 from fixtures.gvcf_mini import HEADER
+from fixtures.medlineplus_mini import gene as summary
+from fixtures.medlineplus_mini import write_medlineplus
 from test_pipeline_invariants import (
     BLOCK,
     BRCA1_HET,
@@ -41,8 +44,22 @@ from test_pipeline_invariants import (
     genome,  # noqa: F401  (the fixture)
 )
 
-from genokeeper import calls, cli, pipeline
+from genokeeper import (
+    calls,
+    carrier,
+    changes,
+    cli,
+    coverage,
+    dashboard,
+    explain,
+    pipeline,
+)
+from genokeeper.calibrate import tables
+from genokeeper.calibrate.deletions import deletions_dir
+from genokeeper.calibrate.stage3 import stage3_dir
 from genokeeper.calls import NEEDS_READS
+from genokeeper.deletions.exons import Exon
+from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE
 from genokeeper.pipeline import SEX_FROM_CALLS, STORE_NAME, RunRefused
 from genokeeper.store.db import connect
 
@@ -50,6 +67,7 @@ pytestmark = pytest.mark.tools
 
 WARNING = "not calibrated: called by DeepVariant 1.10.0 outside this pipeline"
 COLUMNS = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tNA00000"
+LOOSEST = ("--min-reliability", "low", "--min-validity", "conflicting")
 # The sources whose every statement needs reads.
 READS_ONLY = {
     "haplogrep3",
@@ -198,6 +216,190 @@ def test_what_needs_reads_is_unassessed_and_says_so(
         assert statements[f"pharmcat:{gene}"]["reason"].endswith(
             f"gene call unresolved: {NEEDS_READS}"
         ), gene
+
+
+SURFACES = (
+    ("dashboard",),
+    ("dashboard", "--lang", "ru"),
+    ("query",),
+    ("query", *LOOSEST),
+    ("query", *LOOSEST, "--json"),
+    ("query", *LOOSEST, "--list-unassessed"),
+    ("query", *LOOSEST, "--list-unassessed", "--json"),
+    ("genotype", "--gene", "BRCA1"),
+    ("genotype", "--gene", "BRCA1", "--json"),
+    ("genotype", "--gene", "MT-TL1"),
+    ("show", "pharmcat:CYP2D6"),
+    ("show", "pharmcat:CYP2D6", "--json"),
+    ("explain", "--dry-run"),
+    ("changes", "--all", *LOOSEST),
+    ("changes", "--all", *LOOSEST, "--json"),
+)
+
+
+@pytest.mark.parametrize("masked", [True, False], ids=["masked", "unmasked"])
+def test_every_command_that_reads_a_store_opens_one_built_from_a_file(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    masked: bool,
+) -> None:
+    """Two runs, so that `changes` compares; chrM claims have validity limited in the mini
+    ClinVar and strong here, so the default filters meet one too."""
+    gvcf = _gvcf(genome, tmp_path / "in")
+    if not masked:
+        mask = [("chr1", REFCALL[1] - 1, REFCALL[1])]
+        monkeypatch.setattr(calls, "load_mask", lambda: mask)
+        shared = [("chr1", BRCA1_HET[1] - 100, BRCA1_HET[1] + 100)]
+        monkeypatch.setattr(pipeline, "load_correct_copies", lambda: shared)
+    for _ in range(2):
+        _run_calls(genome, gvcf)
+    with connect(genome.store) as con:
+        con.execute(
+            "UPDATE statement SET validity = 'strong' WHERE vid LIKE 'GRCh38:chrM:%'"
+        )
+    for module in (changes, dashboard, explain):
+        monkeypatch.setattr(module, "load_paths", lambda: genome.lab.paths)
+    summaries = genome.lab.paths.lab / "medlineplus" / "20261020" / MEDLINEPLUS_FILE
+    write_medlineplus(summaries, summary("HFE", "x"))
+    for command in SURFACES:
+        args = [*command]
+        if command[0] != "changes":
+            args += ["--db", str(genome.store)]
+        if command[0] == "dashboard":
+            args += ["--out", str(tmp_path / "page.html")]
+        assert cli.main(args) == 0, (command, capsys.readouterr().err)
+
+
+# A sentence that speaks of a screen, or of who assessed something, and what makes it say
+# that nobody looked. A new sentence about a screen that denies nothing fails below.
+SPEAKS = re.compile(
+    r"screen|assessed by|a Parascopy model|24 loci|скрин|провер|модели Parascopy|24 локус"
+)
+DENIES = re.compile(r"\b(not|no|none|whether|не|ни)\b")
+NAMES = {"id", "type", "schema", "source", "source_id", "statement_id", "versions"}
+GENES = ("BRCA1", "HBA1", "SLC37A4", "SMN1", "HTT", "STRC", "GBA1")
+
+
+def _claims(value: Any, skip: set[str] = NAMES) -> list[str]:
+    """Each sentence `value` holds that speaks of a screen and denies nothing."""
+    if isinstance(value, dict):
+        return [x for k, v in value.items() if k not in skip for x in _claims(v, skip)]
+    if isinstance(value, list | tuple):
+        return [x for v in value for x in _claims(v, skip)]
+    parts = re.split(r"; |\n", value) if isinstance(value, str) else []
+    return [x for x in parts if SPEAKS.search(x) and not DENIES.search(x)]
+
+
+def _said(g: Genome, run_id: str, capsys: pytest.CaptureFixture[str]) -> list[str]:
+    """What the statements of `run_id` and the commands that print them claim to have
+    looked at. A `<tool>:screen` claim's `not_covered` is the method's own scope, beside
+    its reason."""
+    said: list[str] = []
+    for row in _statements(g, run_id).values():
+        said += _claims(
+            [row["reason"], json.loads(row["claim"])], {*NAMES, "not_covered"}
+        )
+    here = ["--run", run_id, "--db", str(g.store)]
+    for gene in GENES:
+        for command in (
+            ["genotype", "--gene", gene],
+            ["genotype", "--gene", gene, "--json"],
+            ["query", "--gene", gene, *LOOSEST, "--list-unassessed", "--json"],
+        ):
+            capsys.readouterr()
+            assert cli.main([*command, *here]) == 0
+            out = capsys.readouterr().out
+            said += _claims(
+                json.loads(out) if "--json" in command else out,
+                {*NAMES, "claim"},
+            )
+    with connect(g.store) as con:
+        for lang in ("en", "ru"):
+            page = dashboard.payload(con, run_id, g.store.parent / "none", lang=lang)
+            said += _claims([page[k] for k in ("not_covered", "excluded", "screened")])
+            lines = page["not_covered"]["all"]
+            russian = [bool(re.search("[а-я]{3}", line)) for line in lines]
+            assert russian == [lang == "ru"] * len(lines)
+            for key in ("none_in_run", "no_exclusions"):
+                assert re.search("assessed|оцен", page["messages"][key]), (key, lang)
+    return said
+
+
+def _gene(g: Genome, run_id: str, gene: str) -> dict[str, Any]:
+    with connect(g.store) as con:
+        found = carrier.genotype(con, run_id, gene=gene).gene
+    assert found is not None
+    return found
+
+
+COUNTS = ("deletions", "copy_number", "insertions", "possible_carriers")
+
+
+def test_a_run_from_a_file_never_says_a_screen_looked(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Deletions, depth, insertions, repeats and paralogs need reads: no statement, count
+    or list of a run built from a file says that any was looked for."""
+    run_id = _run_calls(genome, _gvcf(genome, tmp_path / "in"))
+
+    assert _said(genome, run_id, capsys) == []
+    summary = _gene(genome, run_id, "BRCA1")
+    assert [summary[k] for k in COUNTS] == [None] * 4
+    text = "\n".join(carrier._gene_lines("BRCA1", summary))
+    assert "None" not in text and "each needing" not in text
+    missing = {text for _, text in carrier.SCREENS.values()}
+    assert missing <= set(summary["not_covered"])
+
+
+def test_a_run_from_reads_says_only_what_its_own_screens_did(
+    genome: Genome,  # noqa: F811
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two runs of one store: the screens of the first ran, the second has no table for
+    any of them. Each run's answers follow its own record."""
+    cds = {
+        gene: [Exon(gene, "NM_000001.1", 1, "chr1", 1000, 2000)]
+        for gene in ("SMN1", "HTT", "AR")
+    }
+    monkeypatch.setattr(coverage, "load_cds", lambda: cds)
+    lab = genome.lab.paths.lab
+    ran = _run_genome(genome)
+    for folder in (stage3_dir(lab), deletions_dir(lab)):
+        shutil.rmtree(folder)
+    for name in ("cnv", "insertions", "paralogs"):
+        shutil.rmtree(tables.folder(lab, name))
+    failed = _run_genome(genome)
+
+    assert _said(genome, failed, capsys) == []
+    for gene in ("SMN1", "HTT"):
+        note = _gene(genome, failed, gene)["coverage"]["note"]
+        assert note.startswith("not reliably assessed"), gene
+    assert [_gene(genome, failed, "BRCA1")[k] for k in COUNTS] == [None] * 4
+    # The first run's own answers still say what it looked at, and where it could not.
+    summary = _gene(genome, ran, "SLC37A4")
+    assert all(isinstance(summary[k], int) for k in COUNTS)
+    assert [text for text, _ in carrier.SCREENS.values()] == [
+        x for x in summary["not_covered"] if x not in carrier.NOT_COVERED
+    ]
+    for tool in ("deletions", "cnv", "insertions"):
+        assert "SLC37A4" in carrier.SCREENS[tool][0], tool
+    # The table withholds AR's locus: its tool ran and states HTT, but nothing of AR.
+    notes = {
+        g: _gene(genome, ran, g)["coverage"]["note"] for g in ("SMN1", "HTT", "AR")
+    }
+    assert notes.pop("AR").startswith("not reliably assessed: ")
+    assert notes == {"SMN1": "assessed by smn", "HTT": "assessed by expansionhunter"}
+    for command in ("query", "genotype"):
+        capsys.readouterr()
+        args = [command, "--gene", "AR", "--run", ran, "--db", str(genome.store)]
+        assert cli.main(args) == 0
+        out = capsys.readouterr().out
+        assert "not reliably assessed: " in out and "assessed by" not in out
 
 
 def test_no_step_that_reads_a_cram_starts(
@@ -431,15 +633,61 @@ def test_calls_that_are_not_a_whole_genome_are_refused(
     assert not genome.store.exists()
 
 
+def _only_a_gvcf_in_raw(g: Genome) -> Path:
+    """The lab's delivery folder holding the person's gVCF and no reads."""
+    raw = g.lab.paths.raw
+    for reads in [*raw.glob("*.fq.gz"), *raw.glob("*.fastq.gz")]:
+        reads.unlink()
+    return _gvcf(g, raw)
+
+
+def test_the_gvcf_in_raw_is_what_a_run_with_no_flag_and_a_refresh_read(
+    genome: Genome,  # noqa: F811
+) -> None:
+    """`default_input` is what `genokeeper refresh` runs on: a store built from a VCF
+    is refreshed from the same file, with no reads."""
+    gvcf = _only_a_gvcf_in_raw(genome)
+
+    given = pipeline.default_input(genome.lab.paths)
+
+    assert (given.fastq1, given.fastq2) == (None, None)
+    assert given.foreign is not None and given.foreign.path == gvcf
+
+
+def test_a_plain_vcf_in_raw_is_refused_by_the_gate(
+    genome: Genome,  # noqa: F811
+) -> None:
+    gvcf = _only_a_gvcf_in_raw(genome)
+    plain = gvcf.with_name("person.vcf")
+    plain.write_text(
+        "".join(
+            line
+            for line in gvcf.read_text().splitlines(keepends=True)
+            if "<*>\t0\t" not in line
+        )
+    )
+    gvcf.unlink()
+
+    with pytest.raises(RunRefused, match="lists only variant sites"):
+        pipeline.default_input(genome.lab.paths)
+
+
+@pytest.mark.parametrize("named", [True, False])
 def test_the_run_command_builds_a_run_from_a_gvcf(
     genome: Genome,  # noqa: F811
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    named: bool,
 ) -> None:
-    gvcf = _gvcf(genome, tmp_path / "in")
+    """Named with `--vcf`, or the one VCF in the delivery folder with no reads there."""
+    if named:
+        flags = ["--vcf", str(_gvcf(genome, tmp_path / "in"))]
+    else:
+        _only_a_gvcf_in_raw(genome)
+        flags = []
 
-    assert cli.main([*_cli(genome, monkeypatch), "--vcf", str(gvcf)]) == 0
+    assert cli.main([*_cli(genome, monkeypatch), *flags]) == 0
 
     out = capsys.readouterr().out
     with connect(genome.store) as con:
@@ -533,7 +781,7 @@ def test_a_file_called_without_the_mask_states_no_genotype_where_reads_were_shar
     left_out = "records on bases the reference masks as GRCh38's false duplications,"
     not_assessed = (
         "the file was called on a reference without that mask: genotypes in the 2"
-        " regions whose reads it shares with a false copy (CBS, KCNE1, CRYAA, U2AF1"
+        " regions whose reads it shares with a false copy (CBS, KCNE1, SIK1, PRODH"
         " among their genes) are not assessed from this file; a run from the reads"
         " assesses them\n"
     )

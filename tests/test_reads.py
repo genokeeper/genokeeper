@@ -318,6 +318,7 @@ def test_a_whole_t7_file_passes_the_checks(
     check_reads(source, _reference(suffix, fasta))
 
 
+@pytest.mark.tools
 def test_a_file_name_that_begins_with_a_dash_is_read_as_a_file(
     tmp_path: Path, fasta: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -335,6 +336,7 @@ def test_a_file_name_that_begins_with_a_dash_is_read_as_a_file(
     assert not Path("x.bam").exists()
 
 
+@pytest.mark.tools
 def test_a_reference_name_that_begins_with_a_dash_is_read_as_a_file(
     tmp_path: Path, fasta: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -360,6 +362,17 @@ def test_a_file_that_is_neither_bam_nor_cram_is_refused(tmp_path: Path) -> None:
     text.write_text("@HD\tVN:1.6\n")
     with pytest.raises(ReadsRefused, match="neither a BAM nor a CRAM"):
         check_reads(text)
+
+
+def test_a_vcf_given_as_reads_is_sent_to_its_flag(tmp_path: Path) -> None:
+    vcf = tmp_path / "calls.g.vcf"
+    vcf.write_text("##fileformat=VCFv4.2\n")
+    with pytest.raises(ReadsRefused) as refused:
+        check_reads(vcf)
+    assert str(refused.value) == (
+        f"{vcf}: a VCF file, not a BAM or CRAM; pass a GRCh38 gVCF from DeepVariant to"
+        " genokeeper run as --vcf"
+    )
 
 
 @pytest.mark.tools
@@ -738,17 +751,47 @@ def test_two_alignment_files_in_raw_are_refused(tmp_path: Path) -> None:
         pipeline.delivered(tmp_path)
 
 
-def test_an_empty_raw_names_both_inputs(tmp_path: Path) -> None:
+def test_an_empty_raw_names_every_input(tmp_path: Path) -> None:
     tmp_path.mkdir(exist_ok=True)
-    with pytest.raises(RunRefused, match="two FASTQ files.*or one BAM or CRAM"):
+    with pytest.raises(RunRefused) as refused:
         pipeline.delivered(tmp_path)
+    assert str(refused.value) == (
+        "missing input: expected two FASTQ files (*.fq.gz, *.fastq.gz), one BAM or"
+        f" CRAM, or one gVCF (*.g.vcf.gz) in {tmp_path}, found none; name them with"
+        " --fastq1 and --fastq2, --reads or --vcf"
+    )
+
+
+@pytest.mark.parametrize("name", ["a.g.vcf.gz", "a.g.vcf", "a.vcf.gz", "a.vcf"])
+def test_the_one_vcf_in_raw_is_taken_without_reads(tmp_path: Path, name: str) -> None:
+    """Any VCF, so that the gate says why a plain one is not read."""
+    (source,) = _touch(tmp_path, name)
+    assert pipeline.delivered(tmp_path) == source
+
+
+def test_reads_in_raw_are_taken_before_a_vcf(tmp_path: Path) -> None:
+    """Reads give everything a VCF gives and more."""
+    fq1, fq2, _ = _touch(tmp_path, "a_1.fq.gz", "a_2.fq.gz", "a.g.vcf.gz")
+    assert pipeline.delivered(tmp_path) == (fq1, fq2)
+    other = tmp_path / "other"
+    bam, _ = _touch(other, "a.bam", "a.g.vcf.gz")
+    assert pipeline.delivered(other) == bam
+
+
+def test_two_vcfs_in_raw_are_refused(tmp_path: Path) -> None:
+    _touch(tmp_path, "a.g.vcf.gz", "a.vcf.gz")
+    with pytest.raises(RunRefused) as refused:
+        pipeline.delivered(tmp_path)
+    assert str(refused.value) == (
+        f"2 VCF files in {tmp_path}; name the gVCF to read with --vcf"
+    )
 
 
 @pytest.mark.tools
 def test_a_run_with_no_flag_reuses_the_pair_of_the_cram_in_raw(
     tmp_path: Path, fasta: Path
 ) -> None:
-    """`default_pair`, which `genokeeper refresh` runs on: the CRAM in `data/raw` cannot be
+    """`default_input`, which `genokeeper refresh` runs on: the CRAM in `data/raw` cannot be
     read back without its reference, and after a run that named it the cached pair is taken."""
     paths = _paths(tmp_path)
     made = Reads()
@@ -756,9 +799,9 @@ def test_a_run_with_no_flag_reuses_the_pair_of_the_cram_in_raw(
         made.pair(i)
     source = made.write(paths.raw / "reads.cram", fasta)
     with pytest.raises(RunRefused, match="--reference"):
-        pipeline.default_pair(paths)
+        pipeline.default_input(paths)
     pair = pipeline.reads_step(paths, source, fasta, threads=2)
-    assert pipeline.default_pair(paths) == pair
+    assert pipeline.default_input(paths) == pipeline.RunInput(*pair)
 
 
 @pytest.mark.tools

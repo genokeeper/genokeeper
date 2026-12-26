@@ -49,7 +49,7 @@ from typing import Literal
 
 import pysam
 
-from genokeeper.align import PlatformRefused, head
+from genokeeper.align import VCF_START, PlatformRefused, head
 from genokeeper.config import QcThresholds
 from genokeeper.masking import load_correct_copies, load_mask
 from genokeeper.qc import judge
@@ -73,6 +73,11 @@ DRAGEN_NEEDS_SEX = (
     "a DRAGEN gVCF needs --sex male or --sex female: the check that reads the sex from"
     " the calls was measured on DeepVariant files only"
 )
+# The genes of those regions the run names, for a person deciding whether the limit
+# touches them: CBS, which holds most of the statements there, KCNE1, which is on the ACMG
+# secondary-findings list, then the next two by statements (a run from reads of HG002 on
+# ClinVar 20261108 holds 959 there: CBS 736, SIK1 67, KCNE1 66, PRODH 46).
+SHARED_GENES = ("CBS", "KCNE1", "SIK1", "PRODH")
 # The records `check_calls` reads: as many as the reads gate takes from a BAM.
 SAMPLE = 100_000
 CALLER = "DeepVariant"
@@ -139,6 +144,15 @@ _FROM_READS = (
 )
 _READS_FROM = f"genokeeper reads gVCFs from: {', '.join(BLOCKS)}"
 _FORMAT = re.compile(r"##FORMAT=<ID=([^,>]+)")
+
+
+def built_from(calls_from: str) -> str:
+    """What a text surface says first of a run built from a VCF; `calls_from` is the
+    caller's label as the run's tools record it."""
+    return (
+        f"built from a VCF called by {calls_from}: genotypes carry no measured error"
+        " rate, and results that need reads are not assessed"
+    )
 
 
 class CallsRefused(RuntimeError):
@@ -402,7 +416,7 @@ def check_calls(path: Path, fasta: Path | None) -> Accepted | None:
             raise CallsRefused(
                 f"{path}: a BCF file; write it as VCF first (bcftools view -Oz)"
             )
-        if not start.startswith(b"##fileformat=VCF"):
+        if not start.startswith(VCF_START):
             raise CallsRefused(f"{path}: not a VCF file")
         header, records = _read(path)
     except (PlatformRefused, *DAMAGED) as e:

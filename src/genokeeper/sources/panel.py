@@ -3,15 +3,19 @@
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from genokeeper.evidence.clinvar import (
+    CFTR_5T,
+    CFTR_5T_NOTE,
     ValidityGrade,
     clnsig_class,
     grade_clinvar,
     sf_actionable,
+    sf_loss_note,
+    truncates,
 )
-from genokeeper.evidence.disease import match_curation, parse_clndisdb
+from genokeeper.evidence.disease import dominance, match_curation, parse_clndisdb
 from genokeeper.evidence.pgx import cpic_actionable
 from genokeeper.genelists import GeneList
 from genokeeper.genotype.gvcf import Called
@@ -81,11 +85,17 @@ def clinvar_statement(
     cpic_levels: Mapping[tuple[str, str], str] | None = None,
 ) -> Fields:
     """One ClinVar statement row, `clinvar:<variation_id>`; an unmapped CLNSIG's alert
-    joins the reason. `actionable` is a finding ACMG SF v3.3 would report
+    joins the reason, and so does why a loss of function is not ACMG SF's
+    (`sf_loss_note`) and what CFTR's 5T means (`CFTR_5T_NOTE`). `actionable` is a finding ACMG SF v3.3 would report
     (`evidence.clinvar.sf_actionable`, from the grade's kind and topic and the claim's
     molecular `consequence`), or a drug_response claim whose gene a drug its condition names
     pairs with at CPIC level A or B (`cpic_levels`, `evidence.pgx.cpic_actionable`)."""
-    reason = "; ".join(r for r in (grade.reason, grade.alert) if r) or None
+    loss = sf_loss_note(
+        clnsig=clnsig, gene=gene, kind=grade.kind, consequence=consequence
+    )
+    carried_5t = variation_id == CFTR_5T and grade.kind is Kind.FINDING
+    notes = (grade.reason, grade.alert, loss, CFTR_5T_NOTE if carried_5t else None)
+    reason = "; ".join(r for r in notes if r) or None
     actionable = sf_actionable(
         clnsig=clnsig,
         gene=gene,
@@ -157,12 +167,23 @@ def grade_claim(
     frequency at its vid; `ctx.haploid` takes the claim's GRCh38 locus. A validity GenCC
     gave is named so in the reasons (`ctx.validity_source`); a drug_response claim names
     the ClinPGx annotation at its own allele (`ctx.clinpgx`) or its gene's call
-    (`ctx.gene_calls`)."""
+    (`ctx.gene_calls`). One copy is placed by the inheritance of the claim's own diseases
+    (`disease.dominance`, on `ctx.diseases`; a recessive one that outweighs a bad rating)
+    before its gene's: a truncating variant is a dominant disease's risk only where ClinGen
+    scores one lost copy as enough. SCN4A's periodic paralysis is a gain of function, and a
+    submitter files a recessive loss of function under it (ClinVar 2133553)."""
+    named = parse_clndisdb(claim.disease_ids)
+    known = ctx.diseases.get(claim.gene, [])
+    rated = ctx.curations.get(claim.gene, [])
+    dominant = dominance(named, claim.condition, known, rated)
+    if truncates(claim.consequence) and claim.gene not in ctx.haploinsufficient:
+        dominant = replace(dominant, only=False)
     curation = match_curation(
         claim.gene,
-        parse_clndisdb(claim.disease_ids),
+        named,
         ctx.curations,
         ctx.gene_level.get(claim.gene),
+        known,
     )
     return grade_clinvar(
         clnsig=claim.clnsig,
@@ -171,17 +192,19 @@ def grade_claim(
         gene_validity=curation.classification,
         validity_matched=curation.matched,
         validity_source=ctx.validity_source.get(claim.gene),
+        validity_note=curation.note,
         lists=dict(ctx.lists),
         faf_grpmax=faf_grpmax,
         vid=claim.vid,
         ba1_exceptions=ctx.ba1_exceptions,
         dosage=called.dosage,
         grading=ctx.grading,
-        inheritance=ctx.inheritance.get(claim.gene),
+        inheritance="AR" if curation.recessive else ctx.inheritance.get(claim.gene),
         male=ctx.male,
         haploid=ctx.haploid(claim.chrom, claim.pos),
         clinpgx=ctx.clinpgx,
         gene_calls=ctx.gene_calls,
+        dominance=dominant,
     )
 
 

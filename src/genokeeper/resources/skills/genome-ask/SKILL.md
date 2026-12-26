@@ -30,6 +30,22 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   `not covered:` means no method or score qualifies, so say "not covered" and the reason,
   never "genotype unknown", and where the claim holds `withheld`, what it holds too (see
   Withheld values).
+- **A run built from a VCF says so first.** When `versions` holds `calls_from` (for
+  example `DeepVariant 1.10.0`), the run was built from a file of calls somebody else made,
+  not from reads. Open every answer with it: "this run was built from a VCF called by
+  DeepVariant 1.10.0; its genotypes carry no measured error rate, and results that need
+  reads are not assessed". Then, for each genotype: `reliability.p_wrong` is null, `level`
+  is never `high`, and `warnings` holds `not calibrated: called by … outside this pipeline`.
+  For a carried variant say "not calibrated: called by that caller, not checked by
+  genokeeper; confirm in a clinical laboratory". For a reference genotype say "reference
+  according to the caller's reference block (GQ n); not calibrated". A claim whose reason
+  is `needs the reads: this run was built from a VCF` is not assessed and never a
+  negative: chrM and the haplogroups, CYP2D6, CYP2B6, HLA and MT-RNR1, repeats, SMN1,
+  deletions, copy number, insertions, paralog loci, Lp(a), per-gene coverage and phase.
+  A run from the person's reads gives them, and only from an original DNBSEQ-T7 run: another
+  sequencer's reads are refused, so say that before advising it. It needs a working folder of
+  its own (one folder holds runs of one kind; the lab may be shared): `genokeeper run --reads
+  FILE` there for a BAM or CRAM, `--fastq1 FILE --fastq2 FILE` for a FASTQ pair.
 - **A withheld value is never a result.** Where a calibration table withheld what a tool
   measured, the statement stays unassessed and its claim keeps the value under `withheld`.
   Report it with its reliability, the reason and its significance, never as the user's
@@ -45,10 +61,10 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   `probably_not_a_carrier` for that allele. For a gene, say how many of its known pathogenic
   sites were looked at, at what reliability, how many are unknown, and what was not looked
   at (`gene.not_covered`). ClinVar's deletions and insertions longer than 50 bp are not
-  among the sites: the run cannot genotype them, and they are part of `not_covered`; the
-  run's own deletions of 50 bp or more are screened apart (see Stage 3b screening:
-  deletions), and so are its depth losses and gains and its insertions (see Stage 3d
-  screening); a screen that found none is never "no deletion". When `gene.dominant_mechanism_not_assessed` is set, say first that
+  among the sites: the run cannot genotype them, and they are part of `not_covered`.
+  Deletions of 50 bp or more, depth losses and gains, and insertions have screens of their
+  own (see Stage 3b screening: deletions, and Stage 3d screening), which a run may not have
+  run (`gene.not_covered` says so); a screen that found none is never "no deletion". When `gene.dominant_mechanism_not_assessed` is set, say first that
   the gene's main mechanism is not assessed, so the counts are no reassurance.
 - **Privacy.** Answer only through `genokeeper query`, `genokeeper show`,
   `genokeeper genotype` and `genokeeper changes`. Never read,
@@ -152,6 +168,8 @@ Fit the filters to the question:
   it no germline classification, as a prediction: see Predicted findings): say so, never
   that it is absent. Without a `gnomad_faf` key the run was
   graded before the gnomAD frequency table: say population frequency was not checked.
+  With a `calls_from` key (the caller and version a VCF's header declares; `deepvariant`
+  is then absent) the run was built from a VCF: see the ground rule above.
   `show` and `genotype` print no `versions`: read them from `query --json --run <run_id>`.
 - `findings` — the kept findings, already in order: by source first (every source but the
   stage-3 ones and `vep`, then the stage-3 screens `smn`, `expansionhunter`, `yleaf`,
@@ -180,8 +198,10 @@ Fit the filters to the question:
     - `topics`: a map of topic to count;
     - `reasons`: a map of why the genotype is unknown to count, largest first — each claim
       once, under its call's first warning that starts with `genotype unknown` (e.g.
-      `genotype unknown: no-call`, `genotype unknown: no coverage`), or `no call row` when the
-      site has no call at all; a gene result (no marker) under its gene call's first
+      `genotype unknown: no-call`, `genotype unknown: no coverage`) or, for chrM in a run
+      built from a VCF, `needs the reads`; or `no call row` when the
+      site has no call at all; a ClinPGx annotation, or ClinVar's drug-response record beside
+      one, that gives no conclusion under its own reason, on a known call; a gene result (no marker) under its gene call's first
       warning that starts with `gene call unresolved`; a claim with no marker and no gene
       call under the reason it carries (a polygenic score's `score overlap …`, below 0.75,
       with a weak score's `weak predictive power: …` after it; a condition no score covers,
@@ -205,7 +225,8 @@ Fit the filters to the question:
   - `difficult`: the share inside GIAB's low-mappability or segmental-duplication strata;
   - `outside_benchmark`: the share outside the benchmark the error rates were measured in;
   - `owner`: the stage-3 source that states the gene itself (`smn` for SMN1 and SMN2,
-    `expansionhunter` for the repeat loci), or null;
+    `expansionhunter` for the repeat loci), or null, also where that source assessed
+    nothing there in this run (a withheld locus, no call, a failed tool);
   - `reliable`: whether `callable` reaches `[coverage] min_callable` (0.95);
   - `note`: `not reliably assessed: 82% callable` (the share varies) when it does not and
     no source owns the gene; `assessed by <owner>` when a stage-3 source does, whatever
@@ -230,18 +251,24 @@ Each finding has these keys:
   - `by_answer`: a map of `answer` to count over those sites;
   - `by_level`: a map of reliability level to count over those whose genotype is known;
   - `possible_carriers`: how many of the gene's sites, its gene-level statement included,
-    answer `possible_carrier` (see Stage 3d screening); never counted in `carried`;
+    answer `possible_carrier` (see Stage 3d screening); never counted in `carried`. Null, not
+    0, when none was found but the deletion, depth or insertion screen did not run or the
+    gene's own statement is unassessed: say it is not known;
   - `deletions`: how many of the gene's sites are deletions of 50 bp or more from the
     screen (source `deletions`, any kind), each `needs_confirmation` or `possible_carrier`;
     never among the pathogenic sites, so `carried` never counts one;
   - `copy_number`: how many are depth losses or gains (source `cnv`, any kind), counted as
     `deletions` is;
   - `insertions`: how many are insertions of 50 bp or more (source `insertions`, any kind),
-    counted as `deletions` is;
-  - `not_covered`: what no run looked at in any gene (copy-number changes under about 1 kb
-    and where an extra copy lies, inversions and translocations, repeat expansions, paralog
-    regions, variants ClinVar does not classify as pathogenic); say it in every gene
-    answer;
+    counted as `deletions` is. Each of these three is null, not 0, where its screen did not
+    run: say it was not screened, never that none was found;
+  - `not_covered`: what this run did not look at in any gene (copy-number changes under about
+    1 kb and where an extra copy lies, inversions and translocations, paralog regions,
+    variants ClinVar does not classify as pathogenic), then a line each for deletions, depth
+    losses and gains, insertions, the paralog loci and repeat expansions. Where a screen did
+    not run (every run built from a VCF, or one whose screen failed), its line says `not
+    screened` or `none assessed`: never say that it was checked then. Say the list in every
+    gene answer;
   - `dominant_mechanism_not_assessed`: null, or the gene's main pathogenic mechanism that
     SNV calling cannot see (e.g. SMN1's exon 7 deletion, F8's intron 22 inversion), from
     GeneReviews. When set, the counts say nothing about that mechanism: lead with it. Null
@@ -282,7 +309,8 @@ Each finding has these keys:
     never as a number of copies;
   - `allele`: the allele `dosage` counts — the ALT of `marker.grch38`. Always state the
     genotype as copies of `allele`; for a research association, as copies of its
-    `claim.risk_allele` (`claim.risk_allele_copies`), which may be the reference.
+    `claim.risk_allele` (`claim.risk_allele_copies`), the study's reported allele, which
+    may be the reference.
 - `reliability` — how likely the user really has this genotype; all its keys are null for a
   gene-level finding and for an unassessed claim with no call row:
   - `level`: `high`, `medium` or `low`, judged on `p_wrong` (on DeepVariant's own GQ
@@ -310,7 +338,10 @@ Each finding has these keys:
     without the correct copies of GRCh38's false duplications) and outside HG002's cells
     (v5.0q's benchmark, which holds none of some copies, such as chr22:18.8–18.9 Mb; with
     HG002's cells not current, every call outside HG003's regions): its `p_wrong` is null and its `level` rests
-    on DeepVariant's own estimate; say so. Two warnings mark a reference inferred rather
+    on DeepVariant's own estimate; say so. `not calibrated: called by … outside this pipeline` (the
+    caller and its version in between) marks every known genotype of a run built from a VCF: no error rate was
+    measured for that caller's calls, and its `level` is the caller's own GQ estimate,
+    never above `medium`. Two warnings mark a reference inferred rather
     than called: `another allele called at this position` (`dosage` `0` because a
     different ALT was called there) and `indel site in a reference block; reference
     inferred`; for an insertion or deletion outside the calibrated regions they keep the
@@ -336,11 +367,20 @@ Each finding has these keys:
     frequency, no curation …), or null. `hemizygous (haploid locus)` marks one copy on a
     male's chrX/chrY outside the PARs: a finding under risks whatever the gene's inheritance
     (even a recessive gene's), never carrier status.
+    `ClinVar's record also names a dominant condition (…)` on a carrier finding, or on one
+    copy that is no finding (`non_finding`, among `genotype`'s sites): say that
+    one copy may matter for the user, not only for children, that the record does not say
+    which condition the variant causes, and that a geneticist can. `X-linked: one copy can
+    affect a woman too …`: never tell a woman that she is only a carrier. `maternal
+    inheritance (mitochondrial DNA)` marks a chrM claim. `ClinGen rates the gene … for A;
+    graded by another disease the record names, B (…)`: speak of B, and say that the
+    gene's link to A is not established.
 - `effect` — null when the source gives none (ClinVar findings); any part may
   be null. Never derive an absolute risk from a relative one, or from a score:
   - `relative`: the effect as the source gives it:
-    - `measure`: `OR`, `RR` or `beta` (a research association's beta is per copy of its
-      risk allele, negative for a decrease, in the study's own unit, which is not stored);
+    - `measure`: `OR`, `RR` or `beta` (a research association's is per copy of its
+      reported allele: an odds ratio under 1 means lower odds with it, and a beta is
+      negative for a decrease, in the study's own unit, which is not stored);
     - `value`: the point estimate;
     - `ci`: the confidence interval as `[lo, hi]`;
   - `absolute`: an absolute risk, only where honestly computable:
@@ -359,7 +399,8 @@ Each finding has these keys:
     - `decile`: the decile 1–10 the percentile falls in, or null; what the user is shown,
       since one genome's score is less precise than its percentile.
 - `actionable` — true when a guideline-level action exists (e.g. a finding ACMG SF v3.3
-  would report: in a recessive SF gene only two copies, TTN truncating variants only, HFE
+  would report: in a recessive SF gene only two copies, TTN truncating variants only, RYR1 and APOB
+  truncating variants never, HFE
   p.C282Y homozygotes only). It is a reason to talk to a doctor, not an instruction.
 - `claim` — the claim itself, as JSON; for ClinVar (`clinvar_germline`):
   - `schema`: the claim schema id, `genomelab.claim/1`;
@@ -403,6 +444,8 @@ Each finding has these keys:
   - `licence`: the scoring file's licence as the PGS Catalog gives it;
   - `weak`: true when the score's predictive power is weak (its `validity.reason` then
     says so); absent in a run before slice 3g;
+  - `unfavourable`: `low` for a score whose low end is the unfavourable one (HDL
+    cholesterol, vitamin D), else null; absent in a run before this key;
 
   for APOE (`apoe_diplotype`, id `apoe:APOE`, topic `risks`), its `gene` and `diplotype`
   (e.g. `ε3/ε4`, null when unassessed) as for a gene result;
@@ -419,10 +462,17 @@ Each finding has these keys:
   for a research association (`gwas_association`, id `gwas:<rsid>-<risk allele>:<EFO
   IDs>`, at a marker), with its `condition` (the GWAS Catalog's mapped trait) and
   `trait_efo` (its EFO ids, joined by `, `) as above:
-  - `risk_allele`: the allele the study associates with the trait — the ALT of
-    `marker.grch38` or its reference;
+  - `risk_allele`: the allele the study reports its effect for (an effect allele; the
+    key keeps the catalog's column name) — the ALT of `marker.grch38` or its reference;
   - `risk_allele_copies`: how many copies of `risk_allele` the user carries, `0`–`2`;
     null when unassessed;
+  - `effect_direction`: which way that allele goes with the trait: `higher` (an odds
+    ratio above 1, or a beta that is an increase), `lower` (an odds ratio under 1, which
+    the catalog has kept as reported since 2021, or a decrease), or null where the catalog
+    gives no effect or an odds ratio of exactly 1. Absent in a run before this key: read
+    the direction from `effect.relative` then (an odds ratio above or under 1, a beta's
+    increase or decrease). An allele with `lower` is not a risk allele: it goes with lower odds
+    of the condition, or a lower value of the measurement;
   - `p_value`: the association's p-value as the GWAS Catalog writes it, e.g. `2E-12`;
   - `pubmed_id`: the study's PubMed id (`https://pubmed.ncbi.nlm.nih.gov/<id>`);
   - `study_accession`: the GWAS Catalog study (`https://www.ebi.ac.uk/gwas/studies/<id>`);
@@ -434,6 +484,13 @@ Each finding has these keys:
     (`https://www.clinpgx.org/clinicalAnnotation/<id>`);
   - `category`: what the evidence is about — `Efficacy`, `Toxicity`, `Metabolism/PK`,
     `Other`, joined by `; ` — or null (a category naming a dose is never kept);
+  - `genotype_label`: the user's genotype as the source writes it (`CC`), or null (unknown, one X in
+    a man, or another allele);
+  - `direction`: `less favourable` (worse than at least one other genotype) or `more
+    favourable`: genokeeper's reading of the source's comparison, not the source's words; null
+    when it reads none;
+  - `text`: ClinPGx's own text for that genotype; null when it speaks of a dose, never kept;
+  - `genotype_share`: the share of people worldwide expected to have that genotype, or null;
 
   for a predicted finding (`predicted_variant`, id `predicted:<vid>:<transcript>`, source
   `vep`, at a marker), a variant ClinVar has not classified, with its `classification` always
@@ -488,7 +545,8 @@ Each finding has these keys:
     the HHV-6 claim;
   - `rfc1`: RFC1's motif call, `call` and `description`; null for every other locus;
 
-  for SMN1 copy number (`smn_copy_number`, id `smn:SMN1`, topic `carrier`), with its `gene`
+  for SMN1 copy number (`smn_copy_number`, id `smn:SMN1`, topic `carrier`, or `risks`
+  for no copy at all), with its `gene`
   and `condition` as above:
   - `smn1`: SMN1's copy number, null when unassessed;
   - `smn2`: SMN2's copy number from SMNCopyNumberCaller, or null;
@@ -729,11 +787,14 @@ Each finding has these keys:
   (`dosage` `0` at `low`) or `unknown` (the genotype could not be determined); for a
   research association, from `claim.risk_allele_copies` in place of `dosage`; for a carrier
   finding at validity `limited` from a screen (`deletions`, `cnv`, `insertions`,
-  `paralogs`, `expansionhunter`), and for a stage-3 gene-level finding at any validity
-  (SMN1's one copy, an expanded repeat), `possible_carrier` (possibly a carrier: a screening
+  `paralogs`, `expansionhunter`), and for a stage-3 gene-level finding under `carrier`
+  at any validity (SMN1's one copy, one expanded FXN allele), `possible_carrier` (possibly a carrier: a screening
   result that needs confirmation; see its reason); for any other deletion, depth event or insertion,
   `needs_confirmation`; for a PanelApp panel statement (source `panelapp`) `needs_confirmation`
-  too, whatever its dosage; for a gene-level finding under traits, drugs or wellness (a 3d copy
+  too, whatever its dosage, and so for every stage-3 finding under `risks`, which is
+  about the user's own condition (an expanded HTT or a man's AR, no SMN1 copy, both FXN
+  alleles expanded, a "possible" expansion or RFC1 call), and for a repeat whose second
+  allele is not settled; for a gene-level finding under traits, drugs or wellness (a 3d copy
   number, Lp(a)), `information`; none is ever `carrier`. It is about this allele only, never the
   gene.
 - `classification` — in `sites` only: the claim's classification, e.g. ClinVar's CLNSIG.
@@ -932,14 +993,25 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   called and why (its `gene call unresolved: …` warning), never a phenotype for it.
 - `pharmgkb:<annotation_id>` — a PharmGKB (ClinPGx) clinical annotation of level 1B
   (strong) or 2A/2B (moderate) at a marker, in a gene PharmCAT's report gives no drug
-  (outside PharmCAT's genes, or F2, F5 and IFNL3): a finding where the user carries the
-  allele. It is research-grade evidence, not a guideline; say so. For F2 and F5, PharmCAT's
+  (outside PharmCAT's genes, or F2, F5 and IFNL3): a finding where the source's text gives
+  the user's genotype more risk or less response than another, which is often the common
+  genotype without the variant; a non-finding where it gives it less risk or more response.
+  Give `text` in short with what it compares, and beside it how common the genotype is
+  (`genotype_share`, "about 8 in 10 people worldwide"; "under 1%" below 0.01, "over 99%"
+  above 0.99), so a usual genotype does not sound special; without a share say nothing of
+  how common it is. Never say that ClinPGx calls a genotype favourable. With `direction`
+  null it is unassessed: give its reason, the genotype, and `text` or the page, and draw no
+  conclusion. It
+  is research-grade evidence, not a guideline; say so. For F2 and F5, PharmCAT's
   `pharmcat:<gene>` holds the gene call with no drugs (`claim.drugs` empty): name the call,
   and take the drugs from the PharmGKB annotations.
 - ClinVar's `drug_response` — a `clinvar:<variation_id>` claim with that classification,
   always limited (its stars are the submitter's review status); its reason names what
-  grades the variant instead: the `pharmgkb:` annotation at its allele or the gene's
-  `pharmcat:` call. Answer from that row.
+  grades the variant instead: the `pharmgkb:` (or, at level 3, `pharmgkb_research:`)
+  annotation at its allele or the gene's `pharmcat:` call. Answer from that row. Beside
+  annotations the record is always unassessed (`no conclusion: …`, naming them with their
+  drugs), never "not a finding". Without them a carried one is a finding that says only that
+  the variant bears on a drug: add that ClinVar gives no genotype and no direction.
 
 The store holds no dosing text, and the answer gives none:
 
@@ -976,8 +1048,14 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   3f) and the population it is against: "in the Nth tenth of people of that genetic
   ancestry in the reference panel". It is a relative standing, never
   an absolute risk, a probability of the disease or a diagnosis; most people with a high
-  score never get the disease and many with a low one do. A measurement's score reads as its
-  condition says: bone mineral density's is the one where a LOW percentile is the risk.
+  score never get the disease and many with a low one do. A score counts upwards
+  in its trait: a high percentile is more of the condition, and for a disease that is the
+  unfavourable end. Where `claim.unfavourable` is `low` (HDL cholesterol, vitamin D, grip
+  strength, fat-free mass, physical activity) the LOW percentile is the unfavourable end:
+  say so. A trait that is neither good nor bad (height, chronotype) has no such end; its
+  condition says which way it counts where the name does not. The osteoporosis score
+  (PGS002768) is built from bone density the other way round, so its HIGH percentile means
+  lower bone density, the higher osteoporosis risk, as its condition says.
 - `validity.level` `moderate` means the score was evaluated in the PGS Catalog in the
   user's closest population; `limited` means it was not (or the population was assigned
   with low confidence, `validity.reason`): say the percentile is less certain there.
@@ -1038,10 +1116,19 @@ panel (HGDP+1kGP), on the user's call there. Every one is `limited`, so add `--m
 under `research_association` in `hidden`. They are not on the dashboard's feed for the same
 reason; say so when the user asks why a trait's associations are not there.
 
-- Answer directly with the copies of the risk allele: "you carry 2 copies of risk allele
-  C" (`claim.risk_allele_copies`, `claim.risk_allele`), whether that allele is the ALT or
-  the reference. `genotype --marker` answers such a site by the risk allele's copies too
-  (`carrier`, `not_a_carrier`, …).
+- Answer directly with the copies of the study's allele and which way it goes
+  (`claim.risk_allele_copies`, `claim.risk_allele`, `claim.effect_direction`), whether
+  that allele is the ALT or the reference: for `higher`, "you carry 2 copies of allele C,
+  which the study associates with higher odds of …"; for `lower`, "… with LOWER odds of
+  …" (or a lower value of a measurement), never "risk allele"; for null, name the allele
+  and say what `effect.relative` holds: no effect size, or an odds ratio of 1, no
+  difference either way. Whether a higher value of a measurement is
+  good or bad is not in the store: do not call it a risk. A user with no copy of a `lower`
+  allele carries only the other allele (on both copies, or on a man's one X), the one
+  with relatively higher odds:
+  say that, never "you do not carry the risk variant". `genotype --marker` answers such a
+  site by that allele's copies too (`carrier`, `not_a_carrier`, …): read those words as
+  "carries the study's allele", in the direction above.
 - Give the effect as the study gives it (`effect.relative`: an odds ratio per copy, or a
   beta) with its p-value and PubMed id; never an absolute risk, and never call it
   replicated: the catalog records no replication, and one SNP explains little of a common
@@ -1179,13 +1266,22 @@ sample only). Ask for them with `--gene SMN1`, `--gene <gene>` or `--topic ances
   or qPCR for SMN1, a repeat-primed PCR for a repeat): never "you carry" and never a
   diagnosis. None is actionable.
 - An expanded repeat is a finding; an intermediate, reduced-penetrance or uncertain size
-  is a watch item (its `reason` says what it is), not a finding; a normal one is a
-  non-finding. When the library looks PCR-amplified (a warning), a miss is possible.
+  is a watch item (its `reason` says what it is, and where sources differ on the size at
+  which disease begins), not a finding; a normal one is a non-finding. The finding's
+  `reason` and `topic` say how many copies are expanded where that changes the meaning: on
+  the X (AR), a woman's one expanded copy of two is under `carrier` (typically unaffected);
+  at a recessive locus (FXN), one expanded allele is `carrier` and both are under `risks`,
+  the condition's own genotype, which `genotype` answers `needs_confirmation`. "One" is
+  said only when the other allele is settled (enough reads, its whole interval under the
+  disease minimum); otherwise the `reason` says the second allele is not settled: say that
+  it may be one expanded copy or the condition's own genotype, never "a carrier" or
+  "typically unaffected"; `genotype` answers `needs_confirmation` there too. When the library looks PCR-amplified (a warning), a miss is possible.
 - To answer "how many SMN1 copies do I have" or "is my HTT normal", run `genotype --gene
   SMN1` (or `HTT`, …): the gene's stage-3 statement leads `sites`, whatever its kind. Read
-  its `kind` and `answer` (`possible_carrier` for a finding, SMN1's one copy or an expanded
-  repeat, even at validity `strong`, which is the gene's link to the disease and not the
-  call; `not_a_carrier` for a repeat in its normal range;
+  its `kind` and `answer` (`possible_carrier` for a finding under `carrier`, SMN1's one
+  copy or one expanded FXN allele, even at validity `strong`, which is the gene's link to
+  the disease and not the call; `needs_confirmation` for a finding under `risks`, an
+  expanded HTT among them: never say "carrier" of it; `not_a_carrier` for a repeat in its normal range;
   `probably_not_a_carrier` for SMN1 at two or more copies, where a 2+0 carrier is not
   excluded, and for a non-finding at low reliability; `unknown` for a watch item or an
   unassessed one), the copies
@@ -1193,6 +1289,12 @@ sample only). Ask for them with `--gene SMN1`, `--gene <gene>` or `--topic ances
   against `claim.thresholds`, and `not_a_finding_because` (its reason, e.g. a 2+0 carrier
   not excluded, "borderline, indeterminate"). A watch item is neither normal nor a finding:
   say what its reason says. `show smn:SMN1` gives the same statement.
+- No SMN1 copy from both callers (`claim.smn1` `0`, topic `risks`) is a finding and never
+  a calling error: it is the genotype of spinal muscular atrophy itself, which can begin in
+  adulthood and is treatable. Say what its `reason` says, in full: possible zero copies, to
+  be confirmed by MLPA, a false zero is possible and its rate is not measured, not a
+  diagnosis. `genotype` answers it `needs_confirmation`, never a word about carrying: the
+  user would possibly have the condition, not carry it.
 - A locus the calibration withholds, a disagreement between the two SMN callers or a Y
   haplogroup Yleaf did not state is unassessed with its `reason`: never read it as normal.
   What the calibration withheld keeps its value (see Withheld values).
@@ -1361,13 +1463,17 @@ How to answer:
 - A gene the slice names as not covered (HBA1 and HBA2's -α3.7 and -α4.2, CYP21A2, TNXB,
   PMS2 exons 12-15, the F8 inversions, OTOA, GSTT1, GSTM1, UGT2B17, NCF1, SORD) is an
   unassessed `paralogs:<gene>` statement: answer "not covered: <reason>" with its
-  `validity.reason`, never normal. So is a locus the calibration withholds, or one the
-  callers disagree on; the first keeps its value (see Withheld values).
+  `validity.reason`, never normal. HBA1 and HBA2's reason also speaks of deletions removing
+  both genes, and a run stored before 0.4.0 says they "are in the deletion screen" whether it
+  ran or not: say they were screened only where `gene.deletions` is not null, else that they
+  were not. A locus the calibration withholds, or one the callers disagree on, is unassessed
+  too; the first keeps its value (see Withheld values).
 - When none is shown, read the run's `versions` (`query --json`): with `delly cnv` among
-  them the screen ran, so say "the screen found none; a miss is possible" (the `cnv:screen`
-  and `insertions:screen` statements' reasons give the counts), never "no copy-number
-  change" and never "no insertion"; without it, say copy number was not screened in this
-  run and give the unassessed `cnv:screen` statement's reason.
+  them the depth screen ran, and with `insurveyor` the insertion screen, so say of that one
+  "the screen found none; a miss is possible" (the `cnv:screen` and `insertions:screen`
+  statements' reasons give the counts), never "no copy-number change" and never "no
+  insertion"; without its name, say copy number, or insertions, were not screened in this
+  run and give the unassessed `cnv:screen` or `insertions:screen` statement's reason.
 - Not covered: depth events under about 1 kb (most single-exon events), target exons in
   segmental duplications without a Parascopy model, GSTT1 (off the primary assembly), where
   an extra whole-gene copy lies, and inversions and translocations (short-read inversion
@@ -1388,8 +1494,8 @@ actionable and none of the new ones is a watch item (TCF4's intermediate and PAB
   normals, FMR1's and AFF2's normals and RFC1's "not biallelic" are non-findings flagged
   `exclusion` (the statement's `confirm` names the test that would confirm it): read them
   through `genotype --gene`, as `query` lists no non-finding. Its `answer` is `unknown` for
-  these normals and for every "possible" finding: a screening result, never "not a carrier"
-  or "carrier". The
+  these normals and `needs_confirmation` for a "possible" finding (each is under `risks`):
+  a screening result, never "not a carrier" or "carrier". The
   dashboard's "Excluded by screening" block comes with 3f.
 - **Abnormal ones** are "possible" findings at validity limited (reliability low), hidden by
   the default view: for a question about a gene or "everything", lower the filters yourself
@@ -1397,7 +1503,9 @@ actionable and none of the new ones is a watch item (TCF4's intermediate and PAB
   fact. That covers an abnormal at an exclusion-only autosomal locus, an RFC1 carrier,
   potential carrier or biallelic call, and PABPN1 11/11 (recessive OPMD). FMR1, AFF2 and
   FGF14 are never a finding: an abnormal there is unassessed. A size above the normal range
-  but below the disease range is unassessed with that reason, not a finding.
+  and under the disease minimum used here is unassessed with that reason, not a finding
+  and not reassurance: other sources place the start of disease lower at some loci (JPH3's
+  29 to 39, for one), so never say it is below the disease range.
 - **FMR1 and AFF2** (X-linked) follow the run's X dosage, not the sex flag alone: a normal
   needs one allele at one X copy, or two distinct spanned alleles at two X copies with no Y.
   Any other pairing (XXY, a ratio between copies) is unassessed, "needs a targeted PCR
@@ -1416,7 +1524,9 @@ actionable and none of the new ones is a watch item (TCF4's intermediate and PAB
   disorder, and 5T on both copies beside a long TG can itself cause one.
   It is never "a cystic fibrosis carrier": `genotype --gene CFTR` prints it as its own line
   beside the cystic-fibrosis answer from the ClinVar sites, its `answer` is `unknown`
-  whatever its kind, and "no 5T allele" is no negative cystic-fibrosis test. TG and T are
+  whatever its kind, and "no 5T allele" is no negative cystic-fibrosis test. ClinVar's own 5T claim
+  (`clinvar:242535`) answers `information` when carried, never `carrier`, and its reason says
+  the same. TG and T are
   typed apart, so the phase of the two tracts is not determined; say so.
 - **TCF4** (Fuchs endothelial corneal dystrophy) may be a finding at validity limited,
   confirmed by repeat-primed PCR and an eye examination: not a diagnosis.
@@ -1541,7 +1651,8 @@ unassessed "not calibrated", never normal; a tool that failed leaves it unassess
   give the blood group's and name the trait's.
 - **Pharmacogenomics.** `pharmcat:G6PD-gap` is always unassessed: `not covered: PharmCAT
   does not call the G6PD Mediterranean haplotype or Villeurbanne`, so a normal G6PD result
-  does not exclude them. UGT1A1\*28 is read only when the calibration trusts it; otherwise
+  does not exclude them. ClinVar's own claims do name Mediterranean (`clinvar:100057`): when
+  one is carried, say so beside PharmCAT's result, which does not count it. UGT1A1\*28 is read only when the calibration trusts it; otherwise
   UGT1A1's gene call warns `UGT1A1*28 (rs3064744, TA repeat) not read: graded low, not
   calibrated`. IFNL3's result is a non-finding, `retired by CPIC (peginterferon pairs)`.
   PharmCAT gets read-backed phase only when the calibration trusts it; without it its
@@ -1648,9 +1759,12 @@ against the primary sequence, which carries an extra base in its exon; see Predi
 findings), nor are inversions and translocations, and each screen can miss one.
 **Population frequency is assessed only for a run whose `versions` has a `gnomad_faf` key**:
 there, a pathogenic-class claim whose gnomAD v4.1 filtering allele frequency (grpmax FAF95)
-is above ACMG BA1, or above its gene's BS1, is `conflicting`, and `validity.reason` names
-the frequency; an allele on ClinGen's BA1 exception list is exempt. A site absent from the
-frequency table is rare in gnomAD or absent from it, and gets no frequency reason. For any
+is above ACMG BA1, or above its gene's BS1 with under two review stars, is `conflicting`, and
+`validity.reason` names the frequency. With two stars or more and no conflict a claim above
+BS1 keeps its level, and the reason says it is more common than expected for the gene: never
+read that as a lower chance of illness. An allele on
+ClinGen's BA1 exception list is exempt, and so are two we add: G6PD V68M (the African A-
+allele) and CFTR's 5T. A site absent from the frequency table is rare in gnomAD or absent from it, and gets no frequency reason. For any
 other run, say population frequency was not checked.
 Questions about other topics get a plain answer that the store does not cover them yet.
 

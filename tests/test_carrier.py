@@ -13,30 +13,40 @@ from fixtures.store_mini import RUN, Row, seed, seed_coverage
 
 from genokeeper.carrier import (
     NOT_COVERED,
+    SCREENS,
     Answer,
     _gene_level_site,
     _gene_lines,
     _site_block,
+    assessed_sources,
     genotype,
     load_mechanisms,
+    not_a_finding_because,
+    not_covered,
     possible_carrier,
 )
 from genokeeper.cli import main
+from genokeeper.config import load_grading
 from genokeeper.deletions.screen import DELETION_SCREEN_LIMITS
 from genokeeper.evidence.predicted import NOT_HAPLOINSUFFICIENT
 from genokeeper.insertions import INSERTIONS_TOOL
 from genokeeper.paralogs import LOCI, GauchianCall, PsCall
-from genokeeper.query import show
+from genokeeper.query import Filters, query, show
+from genokeeper.repeats.loci import Allele, RepeatCall
+from genokeeper.smn import ParascopyCall, SmnCaller
 from genokeeper.sources import write_collected
 from genokeeper.sources.cnv import CNV_TOOL, WHOLE_GAIN
 from genokeeper.sources.deletions import CONFIRM_BY
 from genokeeper.sources.paralogs import LpaSource, ParalogSource
-from genokeeper.sources.repeats import REPEATS_TOOL
-from genokeeper.sources.smn import SMN_TOOL
+from genokeeper.sources.repeats import REPEATS_TOOL, RepeatSource
+from genokeeper.sources.smn import SMN_TOOL, SmnSource
 from genokeeper.store.db import SCHEMA_VERSION, connect, start_run, transaction
 from genokeeper.store.writer import StoreWriter
 
 NOCALL = "genotype unknown: nocall"
+
+
+OLDER = "20260901T120000Z-bbbbbb"
 
 
 @pytest.fixture
@@ -45,12 +55,15 @@ def con(tmp_path: Path) -> duckdb.DuckDBPyConnection:
 
 
 def test_not_covered_names_the_repeat_loci_of_3a_and_3e() -> None:
-    assert (
+    ran, missing = SCREENS["expansionhunter"]
+    assert ran.startswith(
         "repeat expansions outside the 24 loci, RFC1 and CFTR's poly-T/TG of stages 3a"
         " and 3e (FMR1 and AFF2 follow the X dosage; the loci short reads cannot assess"
         " are stated as not covered, with the reason)"
-    ) in NOT_COVERED
-    assert "repeat expansions" not in NOT_COVERED
+    )
+    # One graded locus does not speak for the others.
+    assert ran.endswith("a locus this run left unassessed says so in its own statement")
+    assert missing == "repeat expansions, at any locus: none assessed"
 
 
 @pytest.mark.parametrize("kind", ["finding", "non_finding", "unassessed"])
@@ -113,6 +126,24 @@ def test_cftr_5t_is_not_cf_carrier(
     assert "answer: not a carrier of the allele" in out  # the CF site's own answer
 
 
+@pytest.mark.parametrize(
+    ("dosage", "answer"),
+    [("1", Answer.INFORMATION), ("2", Answer.INFORMATION), ("0", Answer.NOT_A_CARRIER)],
+)
+def test_clinvars_cftr_5t_is_not_cf_carrier(
+    con: duckdb.DuckDBPyConnection, dosage: str, answer: Answer
+) -> None:
+    """ClinVar's own 5T record (242535) says no more than the poly-T/TG statement: a carried
+    5T is information, never "carrier", and is not counted as carried."""
+    row = Row(
+        "clinvar:242535", gene="CFTR", topic="carrier", dosage=dosage, level="high"
+    )
+    seed(con, [row])
+    result = genotype(con, None, gene="CFTR").to_json()
+    assert [s["answer"] for s in result["sites"]] == [answer]
+    assert result["gene"]["carried"] == 0
+
+
 @pytest.mark.parametrize("other_site", [False, True])
 def test_a_panel_statement_needs_confirmation_never_carrier(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], other_site: bool
@@ -151,10 +182,10 @@ def test_a_panel_statement_needs_confirmation_never_carrier(
 @pytest.mark.parametrize(
     ("kind", "reason", "confirm", "expected"),
     [
-        ("finding", "possible carrier; needs confirmation", None, "unknown"),
+        ("finding", "possible carrier; needs confirmation", None, "needs_confirmation"),
         ("non_finding", "an expansion is not seen", "PCR", "unknown"),
         ("non_finding", None, None, "not_a_carrier"),
-        ("finding", "screening result, needs confirmation", None, "possible_carrier"),
+        ("finding", "screening result, needs confirmation", None, "needs_confirmation"),
     ],
 )
 def test_screening_repeat_statements_answer_unknown(
@@ -165,8 +196,9 @@ def test_screening_repeat_statements_answer_unknown(
     expected: str,
 ) -> None:
     """A slice-3e "possible" finding never answers `carrier`, nor an exclusion-flagged normal
-    (its claim names a confirming test) `not_a_carrier`; 3a's finding is a possible carrier
-    (BR-009), its normal not a carrier."""
+    (its claim names a confirming test) `not_a_carrier`; under risks, where RFC1's are, it
+    needs confirmation, as 3a's finding there does (a carrier-topic one is a possible
+    carrier, BR-009, in the tests below); a normal is not a carrier."""
     repeat = Row(
         "expansionhunter:RFC1",
         kind=kind,
@@ -190,18 +222,85 @@ def test_screening_repeat_statements_answer_unknown(
 
 
 def test_not_covered_names_depth_limits() -> None:
-    """Slice 3d screens copy number and insertions: what stays out is named."""
-    assert NOT_COVERED[0] == (
-        "copy-number variants under about 1 kb (most single-exon events), target exons in"
-        " segmental duplications without a Parascopy model, and where an extra whole-gene"
-        " copy lies (deletions of 50 bp or more, and depth losses and gains of 1 kb or"
-        " more, in the screen genes are screened and can miss one; SLC37A4 is not"
-        " covered)"
+    """What no screen sees is named; each screen's own line keeps the gene it cannot read."""
+    assert NOT_COVERED[:2] == (
+        (
+            "copy-number variants under about 1 kb (most single-exon events), and where an"
+            " extra whole-gene copy lies"
+        ),
+        (
+            "structural variants: inversions and translocations (short-read inversion"
+            " recall 0.12-0.17 at 30x)"
+        ),
     )
-    assert NOT_COVERED[1] == (
-        "structural variants: inversions and translocations (short-read inversion recall"
-        " 0.12-0.17 at 30x)"
+    for tool in ("deletions", "cnv", "insertions"):
+        assert "outside the screen genes, and in SLC37A4;" in SCREENS[tool][0]
+
+
+@pytest.mark.parametrize("source", [None, *SCREENS])
+def test_a_screen_is_said_to_have_run_only_where_it_assessed_something(
+    con: duckdb.DuckDBPyConnection, source: str | None
+) -> None:
+    """Each screen's line follows its own statements in the run: an unassessed one, or
+    none, is a screen that did not run, whatever another run of the store did."""
+    seed(con, [Row(f"{s}:1", "non_finding", level=None) for s in SCREENS], OLDER)
+    seed(con, [Row(f"{s}:1", "unassessed", level=None) for s in SCREENS])
+    con.execute("UPDATE statement SET source = split_part(statement_id, ':', 1)")
+    con.execute(
+        "UPDATE statement SET kind = 'non_finding' WHERE source = ? AND run_id = ?",
+        [source, RUN],
     )
+    assert not_covered(assessed_sources(con, OLDER)) == [
+        *NOT_COVERED,
+        *(ran for ran, _ in SCREENS.values()),
+    ]
+    assert not_covered(assessed_sources(con, RUN)) == [
+        *NOT_COVERED,
+        *(ran if s == source else no for s, (ran, no) in SCREENS.items()),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("silent", "found", "own", "expected"),
+    [
+        (None, False, "non_finding", 0),
+        ("deletions", False, "non_finding", None),
+        ("cnv", False, "non_finding", None),
+        ("insertions", False, "non_finding", None),
+        (None, False, "unassessed", None),
+        ("cnv", True, "non_finding", 1),
+        (None, True, "unassessed", 1),
+    ],
+)
+def test_no_possible_carrier_is_a_zero_only_where_every_screen_spoke(
+    con: duckdb.DuckDBPyConnection,
+    silent: str | None,
+    found: bool,
+    own: str,
+    expected: int | None,
+) -> None:
+    """A possible carrier found is counted whatever else failed; none found is 0 only when
+    the three screens ran and the gene's own statement is assessed."""
+    claim = {"type": "copy_number"}
+    rows = [
+        Row(f"{s}:1", "unassessed" if s == silent else "non_finding", level=None)
+        for s in ("deletions", "cnv", "insertions")
+    ]
+    rows += [Row("paralogs:2", own, "STRC", level=None, claim=claim)]
+    # A site without a genotype is counted as unknown elsewhere: it silences nothing here.
+    no_call = ["genotype unknown: no-call"]
+    rows += [
+        Row(
+            "clinvar:4", "unassessed", "STRC", "low", dosage="unknown", warnings=no_call
+        )
+    ]
+    if found:
+        rows += [Row("paralogs:3", "finding", "STRC", level=None, claim=claim)]
+        rows[-1] = replace(rows[-1], topic="carrier", validity="limited")
+    seed(con, rows)
+    con.execute("UPDATE statement SET source = split_part(statement_id, ':', 1)")
+    summary = genotype(con, None, gene="STRC").gene
+    assert summary is not None and summary["possible_carriers"] == expected
 
 
 def _deletion(
@@ -407,10 +506,11 @@ def test_cnv_and_insertion_answers(con: duckdb.DuckDBPyConnection) -> None:
         WHOLE_GAIN,
     )
     gene = result["gene"]
-    assert (gene["copy_number"], gene["insertions"], gene["deletions"]) == (2, 1, 0)
-    assert (gene["carried"], gene["possible_carriers"]) == (0, 0)
-    assert "a structural variant that needs confirmation; see its reason" in (
-        _site_block(loss)
+    assert (gene["copy_number"], gene["insertions"], gene["deletions"]) == (2, 1, None)
+    assert (gene["carried"], gene["possible_carriers"]) == (0, None)
+    assert (
+        "a structural variant or a screening result that needs confirmation; see its reason"
+        in (_site_block(loss))
     )
     gated = f"possible; {NOT_HAPLOINSUFFICIENT}; predicted, not classified"
     other = _sv_sites(
@@ -577,11 +677,12 @@ def test_gene_summary_has_no_gene_level_answer(
             "information": 0,
         },
         "by_level": {"high": 2, "medium": 0, "low": 1},
-        "possible_carriers": 0,
-        "deletions": 0,
-        "copy_number": 0,
-        "insertions": 0,
-        "not_covered": list(NOT_COVERED),
+        "possible_carriers": None,
+        # No screen ran in this store: a zero would read as a result.
+        "deletions": None,
+        "copy_number": None,
+        "insertions": None,
+        "not_covered": not_covered(set()),
         "dominant_mechanism_not_assessed": None,
         "deletion_screen_limit": None,
         "coverage": summary["coverage"],
@@ -613,9 +714,14 @@ def test_smn1_flagged(con: duckdb.DuckDBPyConnection) -> None:
 
 def test_cbs_names_its_deletion_screen_limit(con: duckdb.DuckDBPyConnection) -> None:
     """CBS's two common depth-only gnomAD-SV records would drop a true deletion over them as
-    common: `genotype --gene CBS` says so, in its JSON and its text, and in no other gene.
+    common: `genotype --gene CBS` says so once a screen ran, in its JSON and its text, and
+    in no other gene.
     It is not the main mechanism, which the run does assess."""
     seed(con, [Row("clinvar:30", gene="CBS", kind="non_finding", dosage="0")])
+    unscreened = genotype(con, None, gene="cbs").to_json()["gene"]
+    assert unscreened["deletion_screen_limit"] is None  # no screen to limit
+    seed(con, [Row("cnv:1", "non_finding", None, level=None)])
+    con.execute("UPDATE statement SET source = 'cnv' WHERE statement_id = 'cnv:1'")
     summary = genotype(con, None, gene="cbs").to_json()["gene"]
     assert summary["deletion_screen_limit"] == DELETION_SCREEN_LIMITS["CBS"]
     assert "depth-only" in summary["deletion_screen_limit"]
@@ -679,3 +785,127 @@ def test_gene_summary_says_not_reliably_assessed(
     db = str(tmp_path / "genomelab.duckdb")
     assert main(["genotype", "--gene", "PMS2", "--db", db]) == 0
     assert "not reliably assessed: 82% callable; PMS2:" in capsys.readouterr().out
+
+
+def test_a_drug_statement_that_is_no_finding_says_whose_reading_it_is() -> None:
+    """ClinPGx compares genotypes and calls none favourable: that is this tool's reading."""
+    read = {"kind": "non_finding", "claim": {"direction": "more favourable"}}
+    said = not_a_finding_because({**read, "validity": {"reason": None}})
+    assert said is not None and said.startswith("genokeeper reads ClinPGx's text")
+
+
+def _fxn_store(
+    tmp_path: Path, *alleles: Allele, gene: str = "FXN"
+) -> duckdb.DuckDBPyConnection:
+    """A store holding the statement a real `RepeatSource` writes for `alleles` at
+    `gene`'s locus (FXN's by default), called as a male sample."""
+    loci = load_grading().repeats.loci
+    fxn = RepeatCall(loci[gene].variant_id, alleles, 30.0, False, 150, 0)
+    repeats = RepeatSource(
+        calls={fxn.variant_id: fxn},
+        not_run=None,
+        loci={gene: loci[gene]},
+        withheld={},
+        caps={},
+        images={},
+        pcr_like=False,
+        insert=400.0,
+        male=True,
+        min_allele_reads=5,
+    )
+    con = connect(tmp_path / "genomelab.duckdb")
+    run_id = start_run(con, {}, {})
+    ctx = replace(run_context(tmp_path), run_id=run_id)
+    with transaction(con):
+        write_collected(
+            StoreWriter(con, tmp_path / "work"), con, run_id, [repeats.collect(ctx)]
+        )
+    return con
+
+
+def test_a_finding_under_risks_is_never_answered_as_carrying(tmp_path: Path) -> None:
+    """Huntington disease is autosomal dominant: one expanded HTT copy is the condition's
+    own genotype (https://medlineplus.gov/genetics/condition/huntingtons-disease/ :
+    "inherited in an autosomal dominant pattern, which means one copy of the altered gene
+    in each cell is sufficient to cause the disorder"); a man has one X, so his expanded
+    AR copy is his only one
+    (https://medlineplus.gov/genetics/condition/spinal-and-bulbar-muscular-atrophy/ :
+    "X-linked ... In males (who have only one X chromosome), one altered copy of the gene
+    in each cell is sufficient to cause the condition")."""
+    htt = _fxn_store(
+        tmp_path / "htt",
+        Allele(17, (17, 17), 20, 0, 0),
+        Allele(45, (43, 47), 0, 20, 20),
+        gene="HTT",
+    )
+    ar = _fxn_store(tmp_path / "ar", Allele(45, (44, 47), 0, 20, 20), gene="AR")
+    for con, gene in ((htt, "HTT"), (ar, "AR")):
+        result = genotype(con, None, gene=gene).to_json()
+        site = result["sites"][0]
+        assert (site["kind"], site["topic"]) == ("finding", "risks"), gene
+        assert site["answer"] == Answer.NEEDS_CONFIRMATION, gene
+        assert not result["gene"]["possible_carriers"], gene
+
+
+def test_an_unsettled_second_fxn_allele_is_no_carrier_answer(tmp_path: Path) -> None:
+    """One FXN allele expanded and the other in the disease range on three reads may be
+    Friedreich ataxia's own genotype (both copies:
+    https://medlineplus.gov/genetics/condition/friedreich-ataxia/), so `genotype` answers
+    `needs_confirmation`; with the other allele settled as normal it is a possible carrier."""
+    big = Allele(250, (230, 270), 0, 20, 20)
+    unsettled = _fxn_store(tmp_path / "a", Allele(220, (200, 240), 0, 3, 0), big)
+    site = genotype(unsettled, None, gene="FXN").to_json()["sites"][0]
+    assert site["answer"] == Answer.NEEDS_CONFIRMATION
+    settled = _fxn_store(tmp_path / "b", Allele(9, (9, 9), 20, 0, 0), big)
+    site = genotype(settled, None, gene="FXN").to_json()["sites"][0]
+    assert site["answer"] == Answer.POSSIBLE_CARRIER
+
+
+def test_a_conditions_own_genotype_is_shown_by_default_and_is_no_carrier_answer(
+    tmp_path: Path,
+) -> None:
+    """No SMN1 copy from both callers, and both FXN alleles expanded, are the genotype of
+    the condition itself (https://medlineplus.gov/genetics/condition/spinal-muscular-atrophy/
+    and https://medlineplus.gov/genetics/condition/friedreich-ataxia/ : each recessive, both
+    copies). The default filters, which are the dashboard's opening view, show each, and
+    `genotype` never answers it with a word about carrying."""
+    smn = SmnSource(
+        SmnCaller(0, 4, 0, "high"), ParascopyCall(0, 4, 40.0, True), None, None, 20.0
+    )
+    loci = load_grading().repeats.loci
+    fxn = RepeatCall(
+        loci["FXN"].variant_id,
+        (Allele(220, (200, 240), 0, 20, 20), Allele(250, (230, 270), 0, 20, 20)),
+        30.0,
+        False,
+        150,
+        0,
+    )
+    repeats = RepeatSource(
+        calls={fxn.variant_id: fxn},
+        not_run=None,
+        loci={"FXN": loci["FXN"]},
+        withheld={},
+        caps={},
+        images={},
+        pcr_like=False,
+        insert=400.0,
+        male=True,
+        min_allele_reads=5,
+    )
+    con = connect(tmp_path / "genomelab.duckdb")
+    run_id = start_run(con, {}, {})
+    ctx = replace(run_context(tmp_path), run_id=run_id)
+    with transaction(con):
+        collected = [smn.collect(ctx), repeats.collect(ctx)]
+        write_collected(StoreWriter(con, tmp_path / "work"), con, run_id, collected)
+    shown = {f["id"]: f for f in query(con, None, Filters()).findings}
+    assert {"smn:SMN1", "expansionhunter:FXN"} <= set(shown)
+    assert {shown[i]["topic"] for i in ("smn:SMN1", "expansionhunter:FXN")} == {"risks"}
+    for gene in ("SMN1", "FXN"):
+        site = genotype(con, None, gene=gene).to_json()["sites"][0]
+        assert site["answer"] == Answer.NEEDS_CONFIRMATION, gene
+    assert genotype(con, None, gene="SMN1").to_json()["gene"]["possible_carriers"] in (
+        None,
+        0,
+    )
