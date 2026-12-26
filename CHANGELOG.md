@@ -3,13 +3,21 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
-## [0.5.0] — unreleased
+## [0.4.1] — unreleased
 
+- Codex answers questions about the genome with the same `genome-ask` skill as Claude Code, in
+  the repository and in the folder `genokeeper demo` writes. Tried on the public HG002 demo with
+  Codex 0.177.1 and Claude Code 2.1.354. In a folder you trust, `.codex/config.toml` turns
+  Codex's web search off, and in the repository its sandbox refuses the raw files unless you
+  start it with `-s`. A second `genokeeper demo` leaves an agent's file of your own as it is.
+- "Am I a carrier of anything?" now looks among the disease risks too. A pathogenic variant whose
+  inheritance the sources do not give is filed there, and an answer from the carrier list alone
+  could miss it: on HG002, one copy of a pathogenic *F11* variant.
 - `genokeeper run --vcf FILE --sex male|female` reads one person's GRCh38 gVCF from DRAGEN too (its
   `*.hard-filtered.gvcf.gz`), graded as a DeepVariant file is: no measured error rate, never above medium;
   an insertion or deletion in a difficult region reads low below GQ 40. `--sex` is
-  required. A file made without DRAGEN's machine-learning step is read and says so. Public GIAB files of DRAGEN 3.7.6
-  to 4.4.7 were read ([A DRAGEN gVCF](docs/reference.md#a-dragen-gvcf)).
+  required. A file made without DRAGEN's machine-learning step is read and says so. One public genome of DRAGEN 4.4.7 was
+  read whole and measured; files of 3.7.6, 4.0.3 and 4.2.7 were read in part, and no other version was tried ([A DRAGEN gVCF](docs/reference.md#a-dragen-gvcf)).
 
 ## [0.4.0] — 2026-12-26
 

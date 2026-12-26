@@ -69,14 +69,16 @@ check_paths() {
     # Data files (anything but source, docs and config) sit only where public data is kept.
     case "$f" in
       tests/fixtures/*|src/genokeeper/resources/*|docker/*|docs/demo/*|.github/*|.stayfixed/*) ;;
-      .claude/settings.json|.githooks/*|Dockerfile|*/Dockerfile|LICENSE|NOTICE|CITATION.cff|.zenodo.json) ;;
+      .claude/settings.json|.agents/skills/genome-ask|.githooks/*|Dockerfile|*/Dockerfile|LICENSE|NOTICE|CITATION.cff|.zenodo.json) ;;
       *.py|*.md|*.toml|*.yml|*.yaml|*.sh|*.lock|*.sql|*.js|*.css|.gitignore|*.gitkeep|.python-version) ;;
       *) echo "genome-data guard: a data file outside the data folders: $f" >&2; fail=1; continue ;;
     esac
-    if [ -n "$id_pattern" ] && [[ "$f" =~ $id_pattern ]]; then
+    if [ -n "$id_pattern" ] && [[ "$f $(readlink "$f")" =~ $id_pattern ]]; then
       echo "genome-data guard: path contains a private ID: $f" >&2; fail=1; continue
     fi
-    if [ "$1" = - ]; then
+    if [ "$1" = - ] && [ -L "$f" ]; then
+      size=$(readlink "$f" | wc -c | tr -d ' ') # git keeps a link's path, not its target
+    elif [ "$1" = - ]; then
       size=$(wc -c < "$f" 2>/dev/null | tr -d ' ') || size=
     else
       size=$(git cat-file -s "$1:$f" 2>/dev/null) || size=

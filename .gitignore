@@ -63,4 +63,5 @@ node_modules/
 
 # Local notes and tool config that are not the project's.
 docs/memory/
-.codex/
+.codex/*
+!.codex/config.toml

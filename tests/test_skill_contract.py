@@ -1323,6 +1323,12 @@ def test_privacy_rule_names_every_channel() -> None:
         assert channel in rule, channel
 
 
+def test_skill_says_first_to_read_it_whole() -> None:
+    """Codex cuts one long output in the middle, keeping its start and its end."""
+    head = " ".join(SKILL.read_text().split("## Ground rules")[0].split())
+    assert "in parts of 250 lines" in head and ".venv/bin/genokeeper" in head
+
+
 # --- slice 3c ---------------------------------------------------------------------------------
 
 
