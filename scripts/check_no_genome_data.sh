@@ -76,7 +76,9 @@ check_paths() {
     if [ -n "$id_pattern" ] && [[ "$f" =~ $id_pattern ]]; then
       echo "genome-data guard: path contains a private ID: $f" >&2; fail=1; continue
     fi
-    if [ "$1" = - ]; then
+    if [ "$1" = - ] && [ -L "$f" ]; then
+      size=$(readlink "$f" | wc -c | tr -d ' ') # git keeps a link's path, not its target
+    elif [ "$1" = - ]; then
       size=$(wc -c < "$f" 2>/dev/null | tr -d ' ') || size=
     else
       size=$(git cat-file -s "$1:$f" 2>/dev/null) || size=
