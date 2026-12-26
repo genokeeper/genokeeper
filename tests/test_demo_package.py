@@ -397,7 +397,9 @@ def test_landing_links_every_guide() -> None:
     root = Path(__file__).parents[1]
     page = (root / "src/genokeeper/resources/demo/index.html").read_text("utf-8")
     [listed] = re.findall(r"<h2>Guides</h2>.*?</ul>", page, re.DOTALL)
-    guides = {p.name for p in (root / "docs/demo/site").glob("*.html")}
+    pages = {p.name for p in (root / "docs/demo/site").glob("*.html")}
+    # Search Console's file proves the site's owner to Google; it is no page to read.
+    guides = {name for name in pages if not re.fullmatch(r"google\w+\.html", name)}
     assert sorted(re.findall(r'href="([^"]+)"', listed)) == sorted(guides)
 
 
