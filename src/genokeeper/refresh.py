@@ -60,7 +60,6 @@ from genokeeper.evidence.publications import (
 )
 from genokeeper.explain import (
     ExplainError,
-    announce,
     ask_model,
     explain,
     newest_medlineplus,
@@ -626,8 +625,6 @@ def _command(args: argparse.Namespace) -> int:
         return 0
     try:
         model, tone = style()  # refused before the run, not at its explain step
-        if args.explain:
-            announce(model, "refresh")
     except ValueError as e:
         print(f"genokeeper refresh: {e}", file=sys.stderr)
         return 2

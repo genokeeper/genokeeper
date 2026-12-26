@@ -927,12 +927,10 @@ def test_command_exit_code_follows_the_outcome(
 def test_command_explains_only_with_the_flag(
     lab: Lab,
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
     argv: list[str],
     asked: bool,
 ) -> None:
     seen: dict[str, Any] = {}
-    monkeypatch.setenv("GENOKEEPER_MODEL", "gpt-x")
 
     def fake(paths: Paths, **kw: Callable[..., Any]) -> RefreshRecord:
         seen.update(kw)
@@ -943,7 +941,6 @@ def test_command_explains_only_with_the_flag(
     monkeypatch.setattr(refresh, "load_paths", lambda: lab.paths)
     cli.main(["refresh", *argv])
     assert (seen["explain"] is not None) is asked
-    assert ("go to OpenAI (gpt-x" in capsys.readouterr().err) is asked
 
 
 def test_the_run_is_given_the_file_the_default_input_accepts(

@@ -16,7 +16,8 @@ The call is headless Claude Code (`claude_command`): no tools, no MCP servers (s
 an empty config), no setting sources, in a fresh empty directory, with the environment of
 an allowlist (`_ENV`), and never `--bare`, which needs an API key. The prompt reaches it on
 stdin after the process started, so no text in it can change the argv or the environment.
-A `gpt-` model is asked through headless Codex instead (`codex_command`), the same way.
+A `gpt-` model is asked through headless Codex instead (`codex_command`), from the same kind of
+directory and environment, with every tool we know a switch for off.
 `parse` keeps an answer only when it is the JSON object asked for and cites at least one
 id, each among the prompt's sources: it stops an answer citing nothing or an id it was not
 given, not an ungrounded one, as the finding's own id is always among them.
@@ -78,7 +79,7 @@ _TIMEOUT = 300  # seconds for one answer
 # Calls at once: each is one `claude -p` or `codex exec` process, which waits on the model, not the CPU.
 JOBS = 4
 # The parent's variables the call keeps: no API key, no parent session's routing.
-_ENV = ("HOME", "USER", "LOGNAME", "PATH", "LANG", "TERM", "TMPDIR")
+_ENV = ("HOME", "USER", "LOGNAME", "PATH", "LANG", "TERM", "TMPDIR", "CODEX_HOME")
 # What dosage means where it does not count copies of an autosome (the genome-ask skill's).
 # The Russian prompt's wording is kept byte for byte: its cached answers are keyed on it.
 _DOSAGE_NOTES: dict[Language, dict[str, str]] = {
@@ -444,15 +445,20 @@ def claude_ask(
 
 
 def codex_command(model: str) -> list[str]:
-    """Headless Codex with `model`, no shell, apps, plugins, hooks, skills or web search, no
-    user settings and no saved session, answering in JSON lines. The user's own
+    """Headless Codex with `model`, no shell, apps, plugins, hooks, skills, web search, image
+    viewing or generation, code mode, sub-agents, goals or questions to the user, no user settings
+    and no saved session, answering in JSON lines. Codex has no switch for `apply_patch`, which
+    a model may get outside code mode; the read-only sandbox refuses its writes. The user's own
     `~/.codex/AGENTS.md` still reaches the model: Codex has no option against it."""
-    off = ("apps", "plugins", "hooks", "shell_tool", "unified_exec")
+    off = ("apps", "plugins", "hooks", "shell_tool", "unified_exec", "view_image")
+    off += ("image_generation", "goals", "sleep_tool", "code_mode_host")
     return [
         *("codex", "exec", "--ephemeral", "--skip-git-repo-check"),
         *("--ignore-user-config", "--ignore-rules", "--sandbox", "read-only"),
         *(arg for feature in off for arg in ("--disable", feature)),
         *("-c", 'web_search="disabled"', "-c", "skills.include_instructions=false"),
+        *("-c", "agents.enabled=false"),
+        *("-c", "tools.experimental_request_user_input.enabled=false"),
         *("--json", "--model", model, "-"),
     ]
 
@@ -465,7 +471,8 @@ def codex_ask(
     done = _run(codex_command(model), prompt)
     answer, usage, reason = None, None, done.stderr.strip()
     try:
-        for event in map(json.loads, done.stdout.splitlines()):
+        # Not `splitlines`: JSON allows a raw U+2028 inside a string.
+        for event in map(json.loads, filter(None, done.stdout.split("\n"))):
             if event["type"] == "turn.completed":
                 usage = event["usage"]
             elif event["type"] == "turn.failed":
@@ -494,14 +501,16 @@ def provider(model: str) -> tuple[str, str]:
     return ("codex", "OpenAI") if model.startswith("gpt-") else ("claude", "Anthropic")
 
 
-def announce(model: str, command: str) -> None:
-    """Say on stderr which company `command` sends findings to, before any is sent; raises
-    `ValueError` when `model`'s program is missing."""
+def announce(model: str) -> None:
+    """Say on stderr which company the prompts go to, before any is sent; raises
+    `ExplainError` when `model`'s program is missing."""
     program, company = provider(model)
     if which(program) is None:
-        raise ValueError(f"{model} is asked through `{program}`, which is not on PATH")
+        raise ExplainError(
+            f"{model} is asked through `{program}`, which is not on PATH"
+        )
     print(
-        f"genokeeper {command}: findings without a cached answer go to {company}"
+        f"genokeeper explain: findings and watch items without a cached answer go to {company}"
         f" ({model}, through {program})",
         file=sys.stderr,
     )
@@ -596,13 +605,16 @@ def explain(
     asked gets one stderr line, in the order the answers arrive, numbered by that order and
     tagged with the finding's id: its outcome, a failure's reason or a rejected answer's
     text repr'd onto it. Returns the counts: `cached`, `written`, `failed` and
-    `rejected:<reason>`. Any other error is raised once the running calls finish, with
+    `rejected:<reason>`. Before the first call it says which company they go to (`announce`), and
+    raises `ExplainError` when the program is missing. Any other error is raised once the running calls finish, with
     their answers cached; the calls not started by then are not made."""
     planned = [
         (f["id"], *_planned(f, medlineplus, cache_dir, lang, model, tone))
         for f in findings
     ]
     asked = [plan for plan in planned if not plan[3].is_file()]
+    if asked:
+        announce(model)
     counts = {"cached": len(planned) - len(asked), "written": 0, "failed": 0}
     lock = threading.Lock()  # guards `counts` and keeps each stderr line whole
 
@@ -637,18 +649,20 @@ def explain(
     return counts
 
 
-def cost(results: list[dict[str, Any]], counts: dict[str, int]) -> list[str]:
+def cost(
+    results: list[dict[str, Any]], counts: dict[str, int], model: str = MODEL
+) -> list[str]:
     """The calls made and served from the cache (`counts`), and what the made ones cost:
-    the sum of their JSON results' `total_cost_usd` and `usage` tokens."""
+    the sum of their JSON results' `total_cost_usd` and `usage` tokens. Codex gives no price."""
     usd = f"${sum(float(r.get('total_cost_usd') or 0) for r in results):.4f}"
-    if any(r.get("total_cost_usd", 0) is None for r in results):
+    made = sum(counts.values()) - counts["cached"]
+    if made and provider(model)[0] == "codex":
         usd = "not reported by Codex"
     tokens = ", ".join(
         f"{sum(int((r.get('usage') or {}).get(f'{k}_tokens') or 0) for r in results)}"
         f" {k.removesuffix('_input').replace('_', ' ')}"
         for k in _TOKENS
     )
-    made = sum(counts.values()) - counts["cached"]
     return [
         f"calls: {made} made, {counts['cached']} from the cache",
         f"cost: {usd}\ntokens: {tokens}",
@@ -690,25 +704,26 @@ def _explain_command(args: argparse.Namespace) -> int:
         )
     try:
         lang, (model, tone) = language(args.lang), style(args.model, args.tone)
-        if not args.dry_run:
-            announce(model, "explain")
-    except ValueError as e:  # an unknown language or tone, or no program for the model
+    except ValueError as e:  # an unknown language or tone
         return _refuse(str(e))
     if not args.dry_run:
         results: list[dict[str, Any]] = []
-        counts = explain(
-            findings,
-            medlineplus,
-            args.cache,
-            lambda text: ask_model(text, model=model, results=results),
-            jobs=args.jobs,
-            lang=lang,
-            model=model,
-            tone=tone,
-        )
+        try:
+            counts = explain(
+                findings,
+                medlineplus,
+                args.cache,
+                lambda text: ask_model(text, model=model, results=results),
+                jobs=args.jobs,
+                lang=lang,
+                model=model,
+                tone=tone,
+            )
+        except ExplainError as e:  # no program for the model
+            return _refuse(str(e))
         for name, count in counts.items():
             print(f"{name}: {count}")
-        print("\n".join(cost(results, counts)))
+        print("\n".join(cost(results, counts, model)))
         if (model, tone) != style():
             print(
                 "the dashboard and refresh --explain use these only with"

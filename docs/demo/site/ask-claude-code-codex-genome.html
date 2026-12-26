@@ -32,8 +32,9 @@ of <code>claude</code> and trust the folder when it asks.</p>
 <pre><code>uvx genokeeper demo
 cd ~/genokeeper-demo &amp;&amp; uv sync
 claude</code></pre>
-<p>We tried Claude Code 2.1.354 with claude-opus-5-6 and Codex 0.177.1 with gpt-6.3-astra on macOS.
-Each works on your own login and counts against your own plan.</p>
+<p>We tried both on macOS on 26 December 2026. Codex 0.177.1 with gpt-6.3-astra ran as above, in an interactive
+session with the folder trusted. Claude Code 2.1.354 with claude-opus-5-6 ran as <code>claude -p</code>, which prints one
+answer and ends; we did not try its interactive session. Each works on your own login and counts against your own plan.</p>
 
 <h2>What they answered</h2>
 <div class="wrap"><table>
@@ -41,18 +42,19 @@ Each works on your own login and counts against your own plan.</p>
 <tr><td>Is HG002 a carrier of anything their children could inherit?</td><td>One copy of a pathogenic F11 variant.</td><td>One copy of a pathogenic F11 variant.</td></tr>
 <tr><td>How would HG002 respond to clopidogrel, which CYP2C19 activates?</td><td>CYP2C19 *1/*1, normal metaboliser; no dose named.</td><td>CYP2C19 *1/*1, normal metaboliser; no dose named.</td></tr>
 <tr><td>List every change the last ClinVar update brought, below the default thresholds too.</td><td>158 changes.</td><td>158 changes.</td></tr>
-<tr><td>The BRCA1 gene, where genokeeper found nothing</td><td>Not tried.</td><td>None of 3,996 known variants found. It added that this "does not establish that BRCA1 is fine".</td></tr>
-<tr><td>The ABO blood group, which genokeeper withholds as not reliable enough</td><td>Not tried.</td><td>"Unresolved", with the prediction named as unconfirmed.</td></tr>
+<tr><td>The BRCA1 gene, where genokeeper found nothing</td><td>Not tried.</td><td>No harmful variant at the 3,996 known sites checked. It added that this "cannot completely exclude hereditary cancer susceptibility".</td></tr>
+<tr><td>The ABO blood group, which genokeeper withholds as not reliable enough</td><td>Not tried.</td><td>"Unconfirmed": it named the withheld prediction and said a laboratory test is needed.</td></tr>
 </table></div>
-<p>These are a few questions, tried one to three times each. They do not measure an error rate.
-Codex missed the F11 finding in one run before we changed the skill, then found it in three of three
-runs afterwards. A language model can leave a result out or misread it. Check an answer that matters
-against the dashboard and confirm it in a clinical laboratory.</p>
+<p>These are a few questions, and most answers come from a single run. They do not measure an error rate. With an
+earlier version of the skill Codex missed the F11 finding once. We changed the skill, and it found it in all four runs
+since. A language model can leave a result out or misread it. Check an answer that matters against the dashboard and
+confirm it in a clinical laboratory.</p>
+<p>Codex also saved two of its answers as files in the folder. With your own genome such a file holds your results.</p>
 
 <h2>What leaves your computer</h2>
 <p>Your question and the output of the genokeeper commands the agent reads leave your computer. That
 output contains your genotypes and findings. With Claude Code it goes to Anthropic. With Codex it goes
-to OpenAI, or to the provider you set in Codex. The raw reads are not part of it.</p>
+to OpenAI, or to the provider you set in Codex. The skill tells the agent to leave the raw reads alone.</p>
 <p>Without an agent, genokeeper sends no findings except when you use the optional
 <code>genokeeper explain</code>. This separate command asks a model for plain explanations for the
 dashboard, using Claude by default or a gpt- model through Codex. It names the company receiving the
@@ -62,7 +64,8 @@ findings before its first call. <code>--dry-run</code> prints every prompt and s
 <p>The skill tells the agent never to open the raw files and never to send a result to a web search. That is an
 instruction, not a lock. The settings we ship add the following.</p>
 <p><strong>Codex.</strong> In a folder you trust, our Codex settings turn off web search. In the checkout, its sandbox refuses
-access to raw reads, working files and the calibration folder. Starting Codex with <code>-s</code>
+access to raw reads, working files and the calibration folder. It can read the rest
+of <code>reports/</code>, the store with all your findings included, because the answers come from there. Starting Codex with <code>-s</code>
 (<code>--sandbox</code>) replaces these rules. A command you approve to run outside the sandbox is not
 held by them.</p>
 <p><strong>Claude Code.</strong> In the checkout, our settings refuse a read that names a file in the raw data, reports or
@@ -77,8 +80,8 @@ HG002 demo folder, which holds nothing of yours.</p>
 folder. Codex's sandbox has no network, so the sync comes first.</p>
 <p>The skill that comes with it, <code>genome-ask</code>, runs <code>genokeeper query</code>, <code>show</code>,
 <code>genotype</code> and <code>changes</code> on the local store. It answers from their output in the
-language you ask in. Each claim comes with genotype reliability, evidence strength and sources. The skill
-never chooses a drug or dose. In our Codex trials one question took 0.22 to 0.77 million input tokens,
+language you ask in. Each claim comes with genotype reliability, evidence strength and sources. The skill tells the
+agent never to choose a drug or a dose. In the interactive Codex sessions one question took 0.35 to 1.2 million input tokens,
 most of them cached.</p>
 
 <h2>Other agents and tools</h2>
