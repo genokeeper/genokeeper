@@ -120,10 +120,10 @@ What the next run costs after 0.3.1 (an older version repeats more):
   Three scoring files give a list of possible other alleles in place of one; we wrote every guessed allele beside
   the real one, and the scoring pipeline drops such a position, for every score that uses it. Now each allele has a
   row of its own, and a guessed one is written only where no score and no ancestry position names one. On public
-  HG002 none of the 45 scores is below 0.75 now; the lowest overlap is 0.886 (BR-196).
+  HG002 none of the 45 scores is below 0.75 now; the lowest overlap is 0.873 (BR-196).
   - The percentile and Z of every score can move, also of those shown before: they were computed without up to a
-    quarter of their variants. On HG002, 6 of the 14 scores shown before moved by more than 5 percentile points, the
-    most by 29.8 points (0.74 in Z). The ancestry comparison now reads positions that were dropped too: the closest
+    quarter of their variants. On HG002, from 0.3.1 to this version and with the next entry's change included, 6 of
+    the 14 scores shown before moved by more than 5 percentile points, the most by 29.5 points (0.72 in Z). The ancestry comparison now reads positions that were dropped too: the closest
     population stayed the same on HG002, and on another genome it could change.
   - Where a person has two other alleles than the reference at a position, the scores could read a copy of the
     reference that the person does not have. It is now a no-call.
