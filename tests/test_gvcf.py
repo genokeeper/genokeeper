@@ -4,6 +4,7 @@ Records are DeepVariant 1.10's real shapes (`fixtures.gvcf_mini`); `bcftools nor
 real, so these tests need bcftools.
 """
 
+import ast
 import tempfile
 from collections.abc import Callable
 from dataclasses import replace
@@ -357,6 +358,109 @@ def test_a_base_without_a_record_leaves_a_long_allele_unknown(
         assert (called.dosage, called.warnings) == ("unknown", (NO_COVERAGE_REASON,))
 
 
+# What a base of the allele can be when nobody called it.
+_UNCALLED = {
+    "no-call record": lambda: variant(
+        "chr1",
+        3005,
+        1,
+        [other_base(ref("chr1", 3005))],
+        gt="./.",
+        gq=3,
+        ad=[4, 4],
+        filt="NoCall",
+        qual=0.2,
+    ),
+    "no-call block": lambda: block("chr1", 3005, 3005, gq=0, gt="./."),
+    "depth 0": lambda: block("chr1", 3005, 3005, gq=1, min_dp=0),
+    "depth unknown": lambda: block("chr1", 3005, 3005).replace(":17:", ":.:"),
+    "record of depth 0": lambda: variant(
+        "chr1", 3005, 1, [other_base(ref("chr1", 3005))], gt="0/0", gq=20, ad=[0, 0],
+        filt="RefCall",
+    ),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("claim", _LONG.values(), ids=_LONG)
+@pytest.mark.parametrize("uncalled", [*_UNCALLED, None])
+@pytest.mark.parametrize("beside", ["block", "RefCall", "call", "spanning RefCall"])
+def test_not_carried_needs_every_base_of_the_allele_called(
+    tmp_path: Path, claim: Claim, uncalled: str | None, beside: str
+) -> None:
+    """Whatever record decides the first base, another base the allele covers can be one
+    nobody called."""
+    alt = other_base(ref("chr1", 3001))
+    first = {
+        "block": block("chr1", 3001, 3001),
+        "RefCall": variant(
+            "chr1", 3001, 1, [alt], gt="0/0", gq=40, ad=[30, 1], filt="RefCall"
+        ),
+        "call": variant("chr1", 3001, 1, [alt], gt="0/1", gq=40, ad=[9, 9]),
+        "spanning RefCall": variant(
+            "chr1", 3000, 2, [ref("chr1", 3000)], gt="0/0", gq=40, ad=[30, 1],
+            filt="RefCall",
+        ),
+    }[beside]  # fmt: skip
+    fifth = _UNCALLED[uncalled]() if uncalled else block("chr1", 3005, 3005)
+    records = [
+        block("chr1", 2900, 2999 if beside == "spanning RefCall" else 3000),
+        first, block("chr1", 3002, 3004), fifth, block("chr1", 3006, 3400),
+    ]  # fmt: skip
+
+    called = _calls(tmp_path, records, [claim])[claim]
+
+    assert called.dosage == ("unknown" if uncalled else "0")
+    if uncalled:
+        reason = NO_COVERAGE_REASON if "depth" in uncalled else NOCALL_REASON
+        assert called.warnings == (reason,)
+
+
+def test_a_site_whose_own_record_has_depth_0_is_unknown(tmp_path: Path) -> None:
+    claim = _snv("chr1", 3001)
+    other = [other_base(ref("chr1", 3001), 1)]
+    record = variant("chr1", 3001, 1, other, gt="0/0", gq=20, ad=[0, 0], filt="RefCall")
+
+    called = _calls(tmp_path, [record], [claim])[claim]
+
+    assert (called.dosage, called.warnings) == ("unknown", (NO_COVERAGE_REASON,))
+
+
+def test_the_callers_own_answer_on_the_allele_stands_over_an_uncalled_base(
+    tmp_path: Path,
+) -> None:
+    """A RefCall that lists the claim's very allele is the caller's judgement of it."""
+    claim = _LONG["deletion"]
+    records = [
+        variant(
+            "chr1", claim[1], len(claim[2]), [claim[3]], gt="0/0", gq=20, ad=[30, 1],
+            filt="RefCall",
+        ),
+        _UNCALLED["no-call record"](),
+    ]  # fmt: skip
+
+    called = _calls(tmp_path, records, [claim])[claim]
+
+    assert (called.dosage, called.gq, called.warnings) == ("0", 20, ())
+
+
+def test_a_called_site_stays_called_under_a_no_call_that_spans_it(
+    tmp_path: Path,
+) -> None:
+    claim = _snv("chr1", 3001)
+    records = [
+        variant(
+            "chr1", 2999, 4, [ref("chr1", 2999)], gt="./.", gq=3, ad=[4, 4],
+            filt="NoCall", qual=0.2,
+        ),
+        variant(
+            "chr1", 3001, 1, [other_base(ref("chr1", 3001), 1)], gt="0/0", gq=40,
+            ad=[30, 1], filt="RefCall",
+        ),
+    ]  # fmt: skip
+
+    assert _calls(tmp_path, records, [claim])[claim].dosage == "0"
+
+
 @pytest.fixture
 def masked_fasta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """The mini reference with chr1's bases 3001-3100 masked (N, and listed in the mask) and
@@ -643,3 +747,47 @@ def test_a_genotype_that_calls_the_unseen_allele_is_unknown(tmp_path: Path) -> N
     for claim in claims:
         assert found[claim].dosage == "unknown"
         assert found[claim].warnings == (NOCALL_REASON,)
+
+
+# Every caller of the call reader in `src`, and the version to bump when an answer of the
+# reader changes. A step missing here would keep the old answer in an updated store.
+_READER = {"calls_at", "genome_calls", "sites_vcf", "genotypes_step"}
+_STEPS_ON_THE_READER = {
+    "pipeline.run_genome.build_genotypes": "GENOTYPES_STEP_VERSION",
+    "pipeline.run_genome.build_pgx_genotypes": "PGX_GENOTYPES_STEP_VERSION",
+    "pipeline.run_genome": "GWAS_, TYPING_ and PREDICTED_GENOTYPES_STEP_VERSION",
+    "pipeline.prs_genotypes_step.build": "PRS_GENOTYPES_STEP_VERSION",
+    "pipeline.typing_steps.build_sites": "ROH_SITES_STEP_VERSION",
+    "pipeline.typing_steps.build_bloodgroups": "BLOODGROUPS_STEP_VERSION",
+    "pipeline.typing_steps.build_admixture": "ADMIXTURE_STEP_VERSION",
+    "pipeline.typing_steps.placed.build": "CLOSEST_STEP_VERSION",
+    "pipeline.genome_calls": "its callers'",
+    "pipeline.genotypes_step.build": "its callers'",
+    "pipeline.typing_steps.graded": "its callers'",
+    "roh.sites_vcf.graded": "its caller's",
+    "calibrate.build._measure_library": "slice 3f's table: calibrate.slice3f.MEASURE_VERSION",
+}
+
+
+def test_every_step_on_the_call_reader_is_listed() -> None:
+    source = Path(gvcf_module.__file__).parents[1]
+    found: set[str] = set()
+
+    def walk(node: ast.AST, where: str, names: set[str]) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.Call):
+                called = child.func
+                if (isinstance(called, ast.Name) and called.id in names) or (
+                    isinstance(called, ast.Attribute) and called.attr in _READER
+                ):
+                    found.add(where)
+            inside = isinstance(child, ast.FunctionDef | ast.ClassDef)
+            walk(child, f"{where}.{child.name}" if inside else where, names)
+
+    for path in source.rglob("*.py"):
+        module = ".".join(path.relative_to(source).with_suffix("").parts)
+        # `typing_steps` reaches the reader through its own `graded`.
+        names = _READER | ({"graded"} if module == "pipeline" else set())
+        walk(ast.parse(path.read_text(encoding="utf-8")), module, names)
+
+    assert found == set(_STEPS_ON_THE_READER)

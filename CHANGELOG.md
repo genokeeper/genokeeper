@@ -15,6 +15,12 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
   looser than the rule written before the measurement, which gave 50, and was chosen after the numbers were seen.
   One public genome each of DRAGEN 4.4.7 and 3.7.6 was read whole and measured; files of 4.0.3 and 4.2.7 were
   read in part, and no other version was tried ([A DRAGEN gVCF](docs/reference.md#a-dragen-gvcf)).
+- A deletion, or another allele that replaces several letters, could read "not carried" although one of
+  the letters it covers was not called. Only the first was looked at when another variant is written at
+  that place. It now reads unknown. On public HG002 this changes 5 of 740,507 ClinVar sites called by
+  DeepVariant and 49 called by DRAGEN; none becomes "not carried". Every version to 0.4.1 has the error.
+  Run `genokeeper run` or `genokeeper refresh` again: the genotypes and blood groups are read again, which took about 37 minutes
+  for one public genome on a busy Mac, and the scores are computed again only if their input changed (BR-226).
 
 ## [0.4.1] — 2026-12-26
 

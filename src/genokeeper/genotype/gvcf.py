@@ -9,14 +9,17 @@ writes as `CAA>CA` beside `CAA>C` is the claim's `CA>C`. Records come from pysam
 which honours a block's `END`. For each claim (track design, stage 2a, "The call layer"):
 
 - a variant record holding the claim's allele gives its genotype, GQ, DP, AD and VAF; the
-  dosage counts that allele's copies (`1/2` with the claim's ALT 2 is 1);
+  dosage counts that allele's copies (`1/2` with the claim's ALT 2 is 1). A copy count of 0
+  there stands whatever covers the allele's other bases: the caller judged this very allele;
 - a RefCall at the position, or one whose REF spans it, gives `0/0` with the network's GQ;
 - a reference block gives `0/0` with the block's GQ (binomial, capped at `BLOCK_GQ_CAP`) and
   its MIN_DP as depth, as its own row type (`RowType.REF_BLOCK`);
 - a no-call (`./.`, a record's or a block's; or DRAGEN's `1/2` whose second allele is the
   one it did not see) stays unknown (`NOCALL_REASON`), and so does no
-  coverage (a block with MIN_DP 0, which DeepVariant writes `0/0` with GQ 1, or a base of
-  the claim's REF with no record at all, as DRAGEN may leave; `NO_COVERAGE_REASON`);
+  coverage (a block with MIN_DP 0, which DeepVariant writes `0/0` with GQ 1, or without one,
+  a record with DP 0, or a base of the claim's REF with no record at all, as DRAGEN may
+  leave; `NO_COVERAGE_REASON`);
+- so does any base of the claim's REF nobody called, whatever decides its first base (BR-226);
 - another allele called at the position, and not the claim's, gives dosage 0 with
   `OTHER_ALLELE_WARNING`: DeepVariant writes every candidate at a position into one record;
 - a position inside a called deletion with no record of its own, or a called `*` allele where
@@ -118,6 +121,11 @@ class _Record:
         if not self.gt or None in self.gt or self.filt == "NoCall":
             return True
         return any(self.alts[i - 1] == NON_REF for i in self.called())
+
+    @property
+    def unread(self) -> bool:
+        """Whether no read covers it, or, of a block, its depth is not stated."""
+        return not self.min_dp if self.block else self.dp == 0
 
     def called(self) -> set[int]:
         """The ALT numbers its genotype calls (1-based)."""
@@ -317,35 +325,40 @@ def _call(
     last = pos + max(len(ref), 1) - 1
     if not _read_through(records, pos, last):
         return _unknown(NO_COVERAGE_REASON)
-    if at:
-        # The claim's allele is in no record at its position: the first that calls
-        # something (or fails to call) is the verdict on the locus.
-        deciding = next((r for r in at if r.nocall or r.called()), at[0])
-        return _from_record(deciding, None, haploid=haploid)
-    spanning = [r for r in variants if r.pos < pos <= r.end]
-    if any(_deletes(r) for r in spanning if not r.nocall):
-        return _unknown(INSIDE_DELETION_REASON)
-    if spanning:
-        rec = spanning[0]
-        if rec.nocall or rec.called():
-            reason = NOCALL_REASON if rec.nocall else MULTI_BASE_REASON
-            return _unknown(reason, rec.row_type(), gt=rec.gt_text(haploid=haploid))
-        return _from_record(rec, None, haploid=haploid)  # a RefCall's span
-    blocks = [r for r in records if r.block and r.pos <= last and pos <= r.end]
+    # The claim's allele is in no record. "Not carried" holds only when every base its REF
+    # covers was called (BR-226): the first by a record at the position, if there is one
+    # (the first that calls something, or fails to), each other by all that cover it.
+    deciding = next(
+        (r for r in at if r.nocall or r.unread or r.called()), at[0] if at else None
+    )
+    start = pos if deciding is None else pos + 1
+    over = [r for r in records if start <= last and r.pos <= last and start <= r.end]
+    blocks = [r for r in over if r.block]
     min_dp = min((b.min_dp for b in blocks if b.min_dp is not None), default=None)
-    # A no-call record on a base the claim deletes leaves it unknown, as a no-call block does.
-    deleted = [r for r in variants if pos < r.pos <= last]
-    nocall = next((r for r in blocks + deleted if r.nocall), None)
+    nocall = next((r for r in [deciding, *over] if r and r.nocall), None)
     if nocall is not None:
         return _unknown(
             NOCALL_REASON,
             RowType.NOCALL,
             gt=nocall.gt_text(haploid=haploid),
             gq=nocall.gq,
-            dp=min_dp,
+            dp=min_dp if nocall.block else nocall.dp,
+            ad=nocall.ad,
         )
-    if min_dp is None or min_dp == 0:
+    if any(r.unread for r in [deciding, *over] if r):
         return _unknown(NO_COVERAGE_REASON, dp=min_dp)
+    if deciding is not None:
+        return _from_record(deciding, None, haploid=haploid)
+    spanning = [r for r in over if not r.block and r.pos < pos]
+    if any(_deletes(r) for r in spanning):
+        return _unknown(INSIDE_DELETION_REASON)
+    if spanning:
+        rec = spanning[0]
+        if rec.called():
+            return _unknown(
+                MULTI_BASE_REASON, rec.row_type(), gt=rec.gt_text(haploid=haploid)
+            )
+        return _from_record(rec, None, haploid=haploid)  # a RefCall's span
     gqs = [b.gq for b in blocks if b.gq is not None]
     return Called(
         gt=blocks[0].gt_text(haploid=haploid),
