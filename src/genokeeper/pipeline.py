@@ -5031,6 +5031,7 @@ def run_genome(
     )
     index = StrataIndex.from_beds(beds)
     calls_from = "" if foreign is None else f"{foreign.caller} {foreign.version}"
+    older_scale = foreign is not None and foreign.older_scale
 
     def grade(
         allele: Allele, data: dict[str, Any] | None
@@ -5078,9 +5079,7 @@ def run_genome(
                 indel=len(ref) != len(alt),
                 haploid=haploid(chrom, pos),
                 caller=calls_from,
-                hard_indel_gq=(
-                    calls.DRAGEN_HARD_INDEL_GQ if foreign.caller == calls.DRAGEN else 0
-                ),
+                hard_gq=foreign.hard_gq(indel=len(ref) != len(alt)),
             )
         else:
             assert calibration is not None  # refused above, after the QC step
@@ -5691,6 +5690,8 @@ def run_genome(
                 steps["call"].key,
                 json.dumps(calibration_record, sort_keys=True),
                 _grading_key(grading),
+                # A file made without machine learning is graded by a bound of its own.
+                *([f"hard GQ {calls.DRAGEN_HARD_GQ}"] if older_scale else []),
             ),
             mean_depth=metrics.get("mean_depth", math.nan),
             population=None if similarity is None else similarity.population,

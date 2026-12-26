@@ -922,26 +922,43 @@ with these differences:
   4.4.7 gives 0.0007% and 1.10; 3.7.6, called without the mask, 35% and 0.
 - **An insertion or deletion in a difficult region** (a tandem repeat, a homopolymer, a
   segmental duplication or a stretch of low mappability) is `medium` only from GQ 40 and `low`
-  below it, with a warning that says so. Every other call is `medium` from GQ 20. This rests on one
+  below it, with a warning that says so. Every other call is `medium` from GQ 20, except in a file made
+  without machine learning (below). This rests on one
   public genome, HG002 called by DRAGEN 4.4.7, against GIAB's v5.0q truth. From GQ 20, 1.83% of
   those calls were wrong (10,897 of 595,424), over the 1% `medium` allows; from GQ 40, 0.21%
-  (591 of 282,974). The bound was chosen on the same genome and tried on no other person or
-  version: it is unmeasured for older ones such as 3.7.6, whose GQ is on another scale, and
-  so are the rates below. The polygenic scores and the blood-group caller take a call held at
+  (591 of 282,974). The bound was chosen on the same genome; the only other
+  file it was tried on is the one below. The polygenic scores and the blood-group caller take a call held at
   `low` as missing. From GQ 20, the other kinds of variant were wrong in 0.67% (single letters in
   difficult regions), 0.53% (insertions and deletions elsewhere) and 0.02% (single letters
   elsewhere) of calls, and reference blocks in under 0.003% of bases. Near GQ 20 each kind is
   worse than its average.
 - **Files made without DRAGEN's machine-learning step** (no `##ML=` line, as in 3.7.6) are
-  read and graded the same. The run, the dashboard and `query` say that the file's confidence
-  numbers are on an older scale that genokeeper has not checked.
+  read the same, and the GQ 40 bound in difficult regions holds single-letter changes too. The run,
+  the dashboard and `query` say that the file's confidence numbers are on an older scale. Measured on
+  one file, public HG001 by DRAGEN 3.7.6, against GIAB's v4.2.1 truth. That truth leaves out hard
+  regions v5.0q has, so each rate was also corrected: multiplied by how much higher 4.4.7's error rate
+  on HG002 is on all of v5.0q than where both truths reach.
+
+  | Variants in difficult regions | From GQ | Wrong | Of | Rate | Corrected |
+  |---|---|---|---|---|---|
+  | single letters | 20 | 2,547 | 571,297 | 0.446% | 1.409% |
+  | single letters | 40 | 874 | 539,230 | 0.162% | 0.512% |
+  | insertions and deletions | 20 | 1,097 | 313,628 | 0.350% | 0.930% |
+  | insertions and deletions | 40 | 679 | 303,050 | 0.224% | 0.596% |
+
+  **For single letters the bound is looser than the rule written before the measurement.** That rule
+  asked for at most 0.5% corrected and gave GQ 50; GQ 40 misses it with 0.512%, and was chosen
+  after the numbers were seen. In the other six groups GQ 20 met the rule. One person and one version stand
+  for every such file. The mark is the missing `##ML=` line, not the version: a newer file whose
+  header lost that line is treated as an older one, and no 4.x file made without machine learning was
+  seen.
 - **Only the fields a run reads are copied** (GT, GQ, DP, MIN_DP, AD). The allele fraction is
   taken from AD, as DRAGEN writes no VAF.
 
 No DRAGEN file has been run to a finished store yet: the checks, the import and the genotypes
 were tried on public files, the steps after them (PharmCAT, scores, predicted variants, blood
-groups, ancestry) on none. Files of DRAGEN 3.7.6, 4.0.3, 4.2.7 and 4.4.7 were read, the first three in part; 4.5 and 4.6
-were not. A GATK gVCF whose header was changed to say DRAGEN would pass, since both write
+groups, ancestry) on none. Files of DRAGEN 3.7.6 and 4.4.7 were read whole, 4.0.3 and 4.2.7 in part, 4.5 and 4.6
+not at all. A GATK gVCF whose header was changed to say DRAGEN would pass, since both write
 `<NON_REF>`.
 
 **Sequencing.com.** Two other open-source projects,

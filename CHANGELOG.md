@@ -8,8 +8,13 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 - `genokeeper run --vcf FILE --sex male|female` reads one person's GRCh38 gVCF from DRAGEN too (its
   `*.hard-filtered.gvcf.gz`), graded as a DeepVariant file is: no measured error rate, never above medium;
   an insertion or deletion in a difficult region reads low below GQ 40. `--sex` is
-  required. A file made without DRAGEN's machine-learning step is read and says so. One public genome of DRAGEN 4.4.7 was
-  read whole and measured; files of 3.7.6, 4.0.3 and 4.2.7 were read in part, and no other version was tried ([A DRAGEN gVCF](docs/reference.md#a-dragen-gvcf)).
+  required. A file made without DRAGEN's machine-learning step (no `##ML=` line in its header, as in 3.7.6) says
+  so, and there a single-letter change in a difficult region reads low below GQ 40 too. That was measured on one
+  file, HG001 by 3.7.6: from GQ 20 to GQ 40 the error rate falls from 0.45% to 0.16% for single letters (1.41% to 0.51% corrected
+  for the easier truth set) and from 0.35% to 0.22% for insertions and deletions (0.93% to 0.60%). For single letters GQ 40 is
+  looser than the rule written before the measurement, which gave 50, and was chosen after the numbers were seen.
+  One public genome each of DRAGEN 4.4.7 and 3.7.6 was read whole and measured; files of 4.0.3 and 4.2.7 were
+  read in part, and no other version was tried ([A DRAGEN gVCF](docs/reference.md#a-dragen-gvcf)).
 - A deletion, or another allele that replaces several letters, could read "not carried" although one of
   the letters it covers was not called. Only the first was looked at when another variant is written at
   that place. It now reads unknown. On public HG002 this changes 5 of 740,507 ClinVar sites called by
