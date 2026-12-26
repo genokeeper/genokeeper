@@ -131,8 +131,8 @@ What the next run costs after 0.3.1 (an older version repeats more):
     The false copy (BR-040) is still open for the pharmacogenomics, homozygosity, blood group and ancestry steps.
 - **A position that could not be read counted as one copy of the score's allele**, in every polygenic score and
   whatever that allele's frequency. Such a position is now left out for you and for the people you are compared
-  with, and lowers the score's overlap. For the 45 chosen scores on public HG002, by calculation, the counted
-  copies had moved a percentile by 0.6 points at the median and by 7.1 at most (BR-220).
+  with, and lowers the score's overlap. On public HG002 this alone moved the percentiles of the 45
+  chosen scores by 0.45 points at the median, 10 of them by more than 1 point, and by 7.2 at most (BR-220).
 
 #### SMN1 and repeat expansions
 
