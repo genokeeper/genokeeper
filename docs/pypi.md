@@ -35,8 +35,8 @@ uv sync --locked
 
 To look at what it reports before you sequence anything, `uvx genokeeper demo` (macOS or
 Linux) downloads a public demo on GIAB's HG002 (a store of about 690 MB) into
-`~/genokeeper-demo`, a folder Claude Code can answer questions about, and writes its dashboard
-there. The same results are at
+`~/genokeeper-demo`, a folder Claude Code or Codex can answer questions about, and writes its
+dashboard there. The same results are at
 [genokeeper.github.io/genokeeper](https://genokeeper.github.io/genokeeper/).
 
 Requirements, supported input (DNBSEQ-T7 reads as FASTQ, BAM or CRAM in this version), privacy and every network

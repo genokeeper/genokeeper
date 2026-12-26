@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+<title>Can I ask Claude Code or Codex about my own genome?</title>
+<meta name="description" content="How Claude Code and Codex can answer questions from local genokeeper results, and what they send to their providers.">
+<link rel="canonical" href="https://genokeeper.github.io/genokeeper/ask-claude-code-codex-genome.html">
+<meta property="og:title" content="Can I ask Claude Code or Codex about my own genome?">
+<meta property="og:description" content="How Claude Code and Codex can answer questions from local genokeeper results, and what they send to their providers.">
+<meta property="og:image" content="https://genokeeper.github.io/genokeeper/social.png">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<nav><a class="mark" href="index.html">genokeeper</a> <a href="dashboard.html">HG002 results</a>
+<a href="calibration.html">How often it is wrong</a>
+<a href="https://github.com/genokeeper/genokeeper">GitHub</a></nav>
+<main>
+<h1>Can I ask Claude Code or Codex about my own genome?</h1>
+<p>Yes, once a tool on your computer has turned the raw data into results. The agent then looks your
+question up in those results. Your question and every result it reads go to the company behind the agent:
+Anthropic for Claude Code, OpenAI for Codex. This page shows it with
+<a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, which we make.</p>
+<p>genokeeper is open source and alpha. It analyses the reads of a DNBSEQ-T7 on an Apple silicon
+Mac and keeps the results there. It refuses Illumina reads. <a href="https://github.com/GeiserX/OwnGenome/blob/main/docs/mcp.md">OwnGenome</a> takes them and can also connect to an agent; we have not tried it.</p>
+
+<h2>Try it on a public genome first</h2>
+<p>HG002 is a public reference sample. The demo needs macOS or Linux and <code>uv</code>; its download
+is about 690 MB. Run these commands, then ask a question. For Codex, type <code>codex</code> in place
+of <code>claude</code> and trust the folder when it asks.</p>
+<pre><code>uvx genokeeper demo
+cd ~/genokeeper-demo &amp;&amp; uv sync
+claude</code></pre>
+<p>We tried both on macOS on 26 December 2026. Codex 0.177.1 with gpt-6.3-astra ran as above, in an interactive
+session with the folder trusted. Claude Code 2.1.354 with claude-opus-5-6 ran as <code>claude -p</code>, which prints one
+answer and ends; we did not try its interactive session. Each works on your own login and counts against your own plan.</p>
+
+<h2>What they answered</h2>
+<div class="wrap"><table>
+<tr><th>Question</th><th>Claude Code</th><th>Codex</th></tr>
+<tr><td>Is HG002 a carrier of anything their children could inherit?</td><td>One copy of a pathogenic F11 variant.</td><td>One copy of a pathogenic F11 variant.</td></tr>
+<tr><td>How would HG002 respond to clopidogrel, which CYP2C19 activates?</td><td>CYP2C19 *1/*1, normal metaboliser; no dose named.</td><td>CYP2C19 *1/*1, normal metaboliser; no dose named.</td></tr>
+<tr><td>List every change the last ClinVar update brought, below the default thresholds too.</td><td>158 changes.</td><td>158 changes.</td></tr>
+<tr><td>The BRCA1 gene, where genokeeper found nothing</td><td>Not tried.</td><td>No harmful variant at the 3,996 known sites checked. It added that this "cannot completely exclude hereditary cancer susceptibility".</td></tr>
+<tr><td>The ABO blood group, which genokeeper withholds as not reliable enough</td><td>Not tried.</td><td>"Unconfirmed": it named the withheld prediction and said a laboratory test is needed.</td></tr>
+</table></div>
+<p>These are a few questions, and most answers come from a single run. They do not measure an error rate. With an
+earlier version of the skill Codex missed the F11 finding once. We changed the skill, and it found it in all four runs
+since. A language model can leave a result out or misread it. Check an answer that matters against the dashboard and
+confirm it in a clinical laboratory.</p>
+<p>Codex also saved two of its answers as files in the folder. With your own genome such a file holds your results.</p>
+
+<h2>What leaves your computer</h2>
+<p>Your question and the output of the genokeeper commands the agent reads leave your computer. That
+output contains your genotypes and findings. With Claude Code it goes to Anthropic. With Codex it goes
+to OpenAI, or to the provider you set in Codex. The skill tells the agent to leave the raw reads alone.</p>
+<p>Without an agent, genokeeper sends no findings except when you use the optional
+<code>genokeeper explain</code>. This separate command asks a model for plain explanations for the
+dashboard, using Claude by default or a gpt- model through Codex. It names the company receiving the
+findings before its first call. <code>--dry-run</code> prints every prompt and sends nothing.</p>
+
+<h2>What the agent can and cannot read</h2>
+<p>The skill tells the agent never to open the raw files and never to send a result to a web search. That is an
+instruction, not a lock. The settings we ship add the following.</p>
+<p><strong>Codex.</strong> In a folder you trust, our Codex settings turn off web search. In the checkout, its sandbox refuses
+access to raw reads, working files and the calibration folder. It can read the rest
+of <code>reports/</code>, the store with all your findings included, because the answers come from there. Starting Codex with <code>-s</code>
+(<code>--sandbox</code>) replaces these rules. A command you approve to run outside the sandbox is not
+held by them.</p>
+<p><strong>Claude Code.</strong> In the checkout, our settings refuse a read that names a file in the raw data, reports or
+calibration folders. They do not refuse a command that reads such a file without naming it, such as a search through
+every folder. We ship no setting that turns its web search off.</p>
+<p><strong>Any other agent.</strong> No setting of ours stops it from reading the raw files. If you want to try one, use the
+HG002 demo folder, which holds nothing of yours.</p>
+
+<h2>Asking about your own results</h2>
+<p>After a genokeeper run, open the agent in the genokeeper checkout. Start Claude Code with
+<code>claude</code>. For Codex, run <code>uv sync</code> first, then <code>codex</code> and trust the
+folder. Codex's sandbox has no network, so the sync comes first.</p>
+<p>The skill that comes with it, <code>genome-ask</code>, runs <code>genokeeper query</code>, <code>show</code>,
+<code>genotype</code> and <code>changes</code> on the local store. It answers from their output in the
+language you ask in. Each claim comes with genotype reliability, evidence strength and sources. The skill tells the
+agent never to choose a drug or a dose. In the interactive Codex sessions one question took 0.35 to 1.2 million input tokens,
+most of them cached.</p>
+
+<h2>Other agents and tools</h2>
+<p>We did not try Linux, the Codex app or IDE extension, Cursor, Gemini CLI, GitHub Copilot or any
+other agent. OwnGenome's page describes an experimental <code>og mcp</code> server for Claude Code,
+Claude Desktop, Codex, Cursor, VS Code and Gemini CLI. It shares only the run's status by default.
+You choose whether it shares findings, and some kinds stay closed until you open them.</p>
+<p>See the <a href="open-source-genome-tools.html">comparison of open-source genome tools</a> and the
+<a href="https://github.com/genokeeper/genokeeper/blob/main/docs/reference.md">genokeeper reference</a>.</p>
+</main>
+<footer>
+<p>Written on 26 December 2026 by the maintainer of
+<a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, one of the tools named here.
+Confirm any result that matters in a clinical laboratory.</p>
+</footer>
+</body>
+</html>

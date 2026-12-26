@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from genokeeper import containers, env, tools
+from genokeeper import containers, env, explain, tools
 
 
 @pytest.fixture(autouse=True)
@@ -45,6 +45,12 @@ def appends_checked(monkeypatch: pytest.MonkeyPatch) -> None:
     """Docker's shared folders count as tested (`containers.check_appends`), so no test's
     stubbed Docker sees the check's container; a test of the check clears it."""
     monkeypatch.setattr(containers, "_appends_checked", True)
+
+
+@pytest.fixture(autouse=True)
+def model_programs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`claude` and `codex` count as installed (`explain.announce`); no test calls them."""
+    monkeypatch.setattr(explain, "which", lambda name: name)
 
 
 @pytest.fixture(scope="session")

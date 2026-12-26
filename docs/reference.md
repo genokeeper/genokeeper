@@ -1364,7 +1364,7 @@ other than the latest).
 
 ```bash
 uv run genokeeper explain --dry-run   # each prompt that would be sent, and the call count
-uv run genokeeper explain             # ask Claude for the findings and watch items not explained yet
+uv run genokeeper explain             # ask the model for the findings and watch items not explained yet
 uv run genokeeper dashboard           # write reports/dashboard.html
 ```
 
@@ -1382,9 +1382,17 @@ watch item (a borderline or intermediate repeat, an SMN1 silent-carrier marker) 
 too, as a watch item and never as a finding, and the page's stage-3 list shows its "what it
 means" (not the headline) under its call, or nothing until one is written. It runs
 headless Claude Code (`claude -p`, model `claude-opus-5-5`, no tools, no MCP servers, no
-settings). **`explain` and `refresh --explain` are the commands that send finding data (findings and stage-3 watch items) off
+settings), or, for a model whose name starts with `gpt-` (`--model gpt-6.3-astra`), headless
+Codex (`codex exec`, no shell, apps, plugins, hooks, skills, web search, image viewing or generation,
+code mode or sub-agents, no user settings), each on your own login. On Codex 0.177.1 with
+`gpt-6.3-astra` that left no tool that could open a local file (asked to, on invented files, it could
+not). Codex has no switch for its patch tool, `apply_patch`, which another model may get; the
+read-only sandbox refuses its writes. Your `~/.codex/AGENTS.md`, if you have one, still reaches Codex's
+model: Codex has no option against it. Before the first call the command says which company the
+findings and watch items go to, and it refuses when the program is missing; with every answer cached it
+makes no call and needs neither. **`explain` and `refresh --explain` are the commands that send finding data (findings and stage-3 watch items) off
 the machine**; a `refresh` without the flag sends nothing, and its new findings show without
-an explanation until one of the two runs. Each prompt carries to Anthropic one finding's facts — its id, topic and gene; its marker
+an explanation until one of the two runs. Each prompt carries to Anthropic, or to OpenAI through Codex, one finding's facts — its id, topic and gene; its marker
 (rsID, GRCh38 position); its genotype (the caller's `gt`, the allele and its dosage); its
 validity (level, the source's own level, the reason); whether it is actionable; its effect; a
 gene call's diplotype, phenotype, activity score, callers, level and warnings; the genotype
@@ -1421,7 +1429,12 @@ are in the key) and leaves them. `refresh --explain` and the dashboard read the 
 variables, so set them in the shell profile, as `GENOKEEPER_LANG`, to keep a model and tone:
 an option given to one `explain` run alone is not remembered, and a later run without it
 explains in the defaults. Each run ends with a summary of its calls (made, served from the
-cache, failed), their cost in US dollars and their tokens. The command refuses without
+cache, failed), their cost in US dollars and their tokens; Codex reports no price, so there the
+cost reads "not reported by Codex". On nine findings of the public HG002 demo in both languages
+and tones (36 calls, `gpt-6.3-astra`, Codex 0.177.1, 2026-12-26) a Codex call took about 10,500
+input tokens, about 7,400 of them from OpenAI's cache, and 90 to 155 output tokens. By that
+measure a store of 400 findings takes about 4.2 million input tokens the first time and none on
+a rerun; `--min-reliability` and `--min-validity` ask for fewer. The command refuses without
 the bootstrap's MedlinePlus file.
 
 ## Refreshing
