@@ -1325,10 +1325,14 @@ too, as a watch item and never as a finding, and the page's stage-3 list shows i
 means" (not the headline) under its call, or nothing until one is written. It runs
 headless Claude Code (`claude -p`, model `claude-opus-5-5`, no tools, no MCP servers, no
 settings), or, for a model whose name starts with `gpt-` (`--model gpt-6.3-astra`), headless
-Codex (`codex exec`, no shell, apps, plugins, hooks, skills or web search, no user settings),
-each on your own login. Your `~/.codex/AGENTS.md`, if you have one, still reaches Codex's
+Codex (`codex exec`, no shell, apps, plugins, hooks, skills, web search, image viewing or generation,
+code mode or sub-agents, no user settings), each on your own login. On Codex 0.177.1 with
+`gpt-6.3-astra` that left no tool that could open a local file (asked to, on invented files, it could
+not). Codex has no switch for its patch tool, `apply_patch`, which another model may get; the
+read-only sandbox refuses its writes. Your `~/.codex/AGENTS.md`, if you have one, still reaches Codex's
 model: Codex has no option against it. Before the first call the command says which company the
-findings go to, and it refuses when the program is missing. **`explain` and `refresh --explain` are the commands that send finding data (findings and stage-3 watch items) off
+findings and watch items go to, and it refuses when the program is missing; with every answer cached it
+makes no call and needs neither. **`explain` and `refresh --explain` are the commands that send finding data (findings and stage-3 watch items) off
 the machine**; a `refresh` without the flag sends nothing, and its new findings show without
 an explanation until one of the two runs. Each prompt carries to Anthropic, or to OpenAI through Codex, one finding's facts — its id, topic and gene; its marker
 (rsID, GRCh38 position); its genotype (the caller's `gt`, the allele and its dosage); its

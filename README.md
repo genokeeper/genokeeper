@@ -59,14 +59,15 @@ uvx genokeeper demo
 It downloads the published HG002 demo, the findings store of a GIAB reference sample (about
 690 MB), into `~/genokeeper-demo`. The manifest is checked against the sha256 the package pins
 and each file against the manifest. It then writes the dashboard there, which takes a few
-minutes, and ends with where the dashboard is, how to ask Claude Code about it, and questions to
-try:
+minutes, and ends with where the dashboard is, how to ask Claude Code or Codex about it, and
+questions to try:
 
 ```text
 genokeeper demo: wrote /Users/you/genokeeper-demo
 The dashboard, to open in a browser: /Users/you/genokeeper-demo/dashboard.html
-To ask Claude Code about HG002:
-  cd /Users/you/genokeeper-demo && claude
+To ask Claude Code or Codex about HG002:
+  cd /Users/you/genokeeper-demo && uv sync
+  claude    # or: codex, and trust the folder: that turns its web search off
 Questions to try:
   1. Is HG002 a carrier of anything their children could inherit?
   2. How would HG002 respond to clopidogrel, which CYP2C19 activates?
@@ -112,9 +113,9 @@ is read from the alignment is not assessed
   calibration, and about 0.5 TB once you free what may go
   ([Freeing disk](docs/operations.md#freeing-disk) adds it up);
 - several days of mostly unattended downloading and computing before the first graded result;
-- optional: [Claude Code](https://claude.com/claude-code), for the `genome-ask` skill and
-  `genokeeper explain`. Both use your own Claude Code login, so they count against your Claude
-  plan's usage, or are billed per token if Claude Code runs on an API key.
+- optional: [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex), for
+  the `genome-ask` skill and `genokeeper explain`. Both use your own login, so they count against your
+  plan's usage, or are billed per token if the agent runs on an API key. Other agents are not tried.
 
 [Quick start](#quick-start) takes a fresh Mac from nothing to the dashboard, step by step. The
 maintainers' detail (each tool, each calibration measurement, how a run and a refresh behave)
@@ -126,9 +127,9 @@ Except the HG002 demo at its end, everything in this section is made from an inv
 not anyone's results.
 
 **Ask your agent.** The `genome-ask` skill answers questions about your genome in a Claude
-Code session from `genokeeper query`. Every claim comes with how reliable the genotype is and how
+Code or Codex session from `genokeeper query`. Every claim comes with how reliable the genotype is and how
 strong the evidence behind it is. The skill never chooses a drug or a dose for you. Here is a
-real, unedited session on the invented genome:
+real, unedited Claude Code session on the invented genome:
 
 ![A Claude Code session: the genome-ask skill answers which painkillers the invented genome's CYP2D6 and CYP2C9 results affect, with each result's reliability and evidence](docs/demo/genome-ask.gif)
 
@@ -202,7 +203,7 @@ Read [Terms you accept](#terms-you-accept) before step 5.
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), running for every step
   below. In Settings, Resources, give it 16 GB of memory or more. In Settings, General, keep
   "Use Rosetta for x86_64/amd64 emulation on Apple Silicon" on.
-- Optional: [Claude Code](https://claude.com/claude-code), for step 10's skill and `explain`.
+- Optional: [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex), for step 10's skill and `explain`.
 
 #### On Linux x86_64
 
@@ -388,8 +389,8 @@ uv run genokeeper dashboard   # writes reports/dashboard.html; open it in a brow
 uv run genokeeper query       # the findings at the default thresholds
 ```
 
-For the agent skill, start Claude Code in the checkout (`claude`) and ask in plain words, for
-example: "Which carrier findings does the store hold, and how reliable is each?" The skill
+For the agent skill, start Claude Code (`claude`) in the checkout, or Codex (`codex`, and trust
+the folder), and ask in plain words, for example: "Which carrier findings does the store hold, and how reliable is each?" The skill
 sends the `genokeeper query` answers it reads to Anthropic through your Claude Code session, or, if you ask through
 Codex, to OpenAI or the provider you set in it.
 The optional `genokeeper explain` sends findings to Anthropic, or to OpenAI for a `gpt-`
@@ -417,7 +418,7 @@ Each command prints its options with `--help`. The ones a new user meets:
 | `run` | aligns, calls and grades `data/raw/`'s FASTQ pair into the store. `--fastq1` and `--fastq2` name other files (both or neither); `--reads FILE` takes a BAM or CRAM of the whole run in their place, and `--reference FASTA` the FASTA a CRAM was compressed against; `--vcf FILE` takes one person's GRCh38 gVCF from DeepVariant in place of the reads, for a run without measured error rates or anything read from the alignment; `--clinvar38 PATH` grades on that ClinVar GRCh38 VCF instead of the newest in the lab; `--genotypes PATH` names the 23andMe-format file; `--sex male\|female` overrides the sex read from chrX depth; `--threads N` |
 | `query`, `show`, `genotype` | read the store: the findings at the filters, one statement in full, the answer at a gene's or marker's sites; `--json` prints what the skill reads |
 | `dashboard` | writes `reports/dashboard.html` |
-| `explain` | asks Claude Code for a plain explanation of each finding not explained yet; `--dry-run` prints every prompt and the call count and sends nothing |
+| `explain` | asks Claude Code, or Codex for a `gpt-` model, for a plain explanation of each finding not explained yet; `--dry-run` prints every prompt and the call count and sends nothing |
 | `refresh` | fetches the newest knowledge-base releases and grades your calls on them; `--explain` also explains the new findings |
 | `changes` | what changed between two snapshots (one per run). By default it compares the latest run with the previous refresh's run; `--base RUN_ID` compares with another snapshot, `--run RUN_ID` picks the newer one. It lists only what entered or left the trusted findings; `--all` lists every change |
 | `check-updates` | the update check by hand; `--notify` sends the notification |
@@ -705,7 +706,8 @@ sample are T7's. With calls and no reads, one person's GRCh38 gVCF from DeepVari
 (`run --vcf`) gives a run whose genotypes carry no measured error rate and in which whatever
 needs reads is not assessed.
 
-Four guides go further:
+Five guides go further:
+[asking Claude Code or Codex about your genome](https://genokeeper.github.io/genokeeper/ask-claude-code-codex-genome.html),
 [what to do with the files of a genome test](https://genokeeper.github.io/genokeeper/genome-test-files.html),
 [what to do with tellmeGen FASTQ files](https://genokeeper.github.io/genokeeper/tellmegen-fastq.html),
 [analysing a DNBSEQ-T7 genome on a Mac](https://genokeeper.github.io/genokeeper/dnbseq-t7-mac.html) and
@@ -719,10 +721,11 @@ identity.
 
 ### Can I ask an AI assistant about my results?
 
-Yes, if you choose to: the `genome-ask` skill answers questions in your own Claude Code session
+Yes, if you choose to: the `genome-ask` skill answers questions in your own Claude Code or Codex session
 from the findings store, with each claim's genotype reliability and strength of evidence. It sends
 the answers it reads to Anthropic, or, through Codex, to OpenAI or the provider you set. Nothing in Genokeeper needs a language model
-([Privacy and network](#privacy-and-network)).
+([how to ask, and what both agents answered on a public genome](https://genokeeper.github.io/genokeeper/ask-claude-code-codex-genome.html);
+[Privacy and network](#privacy-and-network)).
 
 ### Was it written with AI, and how is it checked?
 

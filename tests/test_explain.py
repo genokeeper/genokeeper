@@ -31,7 +31,6 @@ from genokeeper.explain import (
     Explanation,
     Rejected,
     Source,
-    announce,
     ask_model,
     cache_key,
     claude_ask,
@@ -464,7 +463,7 @@ def test_rejected_answers_counted_nothing_written(
     )
     # One stderr line per finding asked, a rejected answer's text repr'd onto it.
     reasons = ("no_cites", "unknown_cite", "not_json")
-    assert capsys.readouterr().err.splitlines() == [
+    assert capsys.readouterr().err.splitlines()[1:] == [
         f"genokeeper explain: {i}/3 {id_} rejected:{reason} {answer!r}"
         for i, (id_, reason, answer) in enumerate(zip(findings, reasons, sent), 1)
     ]
@@ -526,13 +525,15 @@ def test_failed_call_counted_and_run_goes_on(
     assert counts == {"cached": 0, "written": 2, "failed": 1}
     assert len(list(cache.iterdir())) == 2
     first, *rest = findings
-    assert capsys.readouterr().err.splitlines() == [
+    assert capsys.readouterr().err.splitlines()[1:] == [
         f"genokeeper explain: 1/3 {first} failed: 'claude exited 1'",
         *(f"genokeeper explain: {i}/3 {id_} written" for i, id_ in enumerate(rest, 2)),
     ]
     # A rerun asks only the failed one again; cached findings print nothing.
     explain(list(findings.values()), medlineplus, cache, Recorder())
-    assert capsys.readouterr().err == f"genokeeper explain: 1/1 {first} written\n"
+    assert capsys.readouterr().err.endswith(
+        f"\ngenokeeper explain: 1/1 {first} written\n"
+    )
 
 
 def test_a_multi_line_failure_reason_stays_on_its_line(
@@ -546,7 +547,7 @@ def test_a_multi_line_failure_reason_stays_on_its_line(
 
     explain(list(findings.values())[:1], medlineplus, tmp_path, failing)
     reason = repr("claude exited 1: Traceback\n  line 2")
-    assert capsys.readouterr().err.splitlines() == [
+    assert capsys.readouterr().err.splitlines()[1:] == [
         f"genokeeper explain: 1/1 {next(iter(findings))} failed: {reason}"
     ]
 
@@ -621,7 +622,7 @@ def test_parallel_answers_all_cached_and_counted(
         assert (cached is not None) == (outcome[f["id"]] == "written")
         assert cached is None or cached.cites == [f["id"]]
     assert sorted(p.suffix for p in cache.iterdir()) == [".json"] * 6
-    lines = capsys.readouterr().err.splitlines()
+    _, *lines = capsys.readouterr().err.splitlines()
     seen = [
         re.fullmatch(r"genokeeper explain: (\d+)/12 (\S+) (\S+).*", x) for x in lines
     ]
@@ -735,18 +736,26 @@ CODEX_DONE = {
 def test_a_gpt_model_is_asked_through_codex(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "from the parent")
     lines = _codex_lines(_message("a note"), _message("the answer"), CODEX_DONE)
+    lines = lines.replace("the answer", "the\u2028answer") + "\n"  # raw, as JSON allows
     calls = _fake_run(monkeypatch, 0, lines)
     results: list[dict[str, Any]] = []
-    assert ask_model("the prompt", model="gpt-x", results=results) == "the answer"
+    assert ask_model("the prompt", model="gpt-x", results=results) == "the\u2028answer"
     [call] = calls
     argv = call["argv"]
     assert argv == codex_command("gpt-x") and argv[:2] == ["codex", "exec"]
     disabled = {argv[i + 1] for i, a in enumerate(argv) if a == "--disable"}
-    assert disabled == {"shell_tool", "unified_exec", "apps", "plugins", "hooks"}
+    assert disabled == {
+        *("shell_tool", "unified_exec", "apps", "plugins", "hooks"),
+        *("view_image", "image_generation", "goals", "sleep_tool", "code_mode_host"),
+    }
+    assert "agents.enabled=false" in argv
     assert 'web_search="disabled"' in argv and "--ignore-user-config" in argv
     assert call["input"] == "the prompt" and call["listed"] == []
     assert "OPENAI_API_KEY" not in call["env"]
-    assert cost(results, {"cached": 0, "written": 1})[1] == (
+    assert cost([], {"cached": 0, "failed": 2}, "gpt-x")[1].startswith(
+        "cost: not reported by Codex"
+    )
+    assert cost(results, {"cached": 0, "written": 1}, "gpt-x")[1] == (
         "cost: not reported by Codex\n"
         "tokens: 30 input, 7 output, 60 cache read, 10 cache creation"
     )
@@ -775,18 +784,36 @@ def test_codex_ask_refuses_an_error(
         codex_ask("the prompt", model="gpt-x")
 
 
-@pytest.mark.parametrize("command", ["explain", "refresh"])
-def test_a_command_names_the_company_or_the_missing_program(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], command: str
+def test_the_company_is_named_only_before_a_call(
+    findings: dict[str, dict[str, Any]],
+    medlineplus: MedlinePlus,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    announce("gpt-x", command)
-    announce(MODEL, command)
-    openai, anthropic = capsys.readouterr().err.splitlines()
-    assert command in openai and "OpenAI (gpt-x, through codex)" in openai
-    assert f"Anthropic ({MODEL}, through claude)" in anthropic
+    some = list(findings.values())
+
+    def run(ask: Any, model: str = MODEL) -> dict[str, int]:
+        return explain(some, medlineplus, tmp_path, ask, model=model)
+
+    def ask(text: str) -> str:
+        assert "watch items" in capsys.readouterr().err  # said before the first call
+        return Recorder().answer(text)
+
+    explain(some[:1], medlineplus, tmp_path, ask)
+    run(Recorder())
+    capsys.readouterr()
+    # Every answer is cached: no call, so no notice and no need for the program.
     monkeypatch.setattr(explainer, "which", lambda _: None)
-    with pytest.raises(ValueError, match="`codex`, which is not on PATH"):
-        announce("gpt-x", command)
+    assert run(Recorder())["cached"] == len(some)
+    assert capsys.readouterr().err == ""
+    unasked = Recorder()
+    with pytest.raises(ExplainError, match="`codex`, which is not on PATH"):
+        run(unasked, "gpt-x")
+    assert not unasked.prompts
+    monkeypatch.setattr(explainer, "which", lambda name: name)
+    run(Recorder(), "gpt-x")
+    assert "go to OpenAI (gpt-x, through codex)" in capsys.readouterr().err
 
 
 def test_claude_ask_reads_result(monkeypatch: pytest.MonkeyPatch) -> None:
