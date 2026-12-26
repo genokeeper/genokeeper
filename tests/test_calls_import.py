@@ -3,10 +3,12 @@
 Invented files on the mini reference; bcftools runs for real.
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import pysam
 import pytest
+from fixtures import gvcf_dragen as dragen
 from fixtures.gvcf_mini import (
     CONTIGS,
     HEADER,
@@ -35,6 +37,7 @@ from genokeeper.genotype.gvcf import (
     NOCALL_REASON,
     calls_at,
 )
+from genokeeper.regions import Interval
 from genokeeper.store.db import RowType
 
 pytestmark = pytest.mark.tools
@@ -105,6 +108,7 @@ def _imported(
     contigs: dict[str, int] | None = CONTIGS,
     header: str = HEADER,
     masked: bool = False,
+    copies: Sequence[Interval] = (),
 ) -> Imported:
     fasta = (_masked_fasta if masked else write_fasta)(tmp_path / "ref" / "ref.fa")
     lines = "".join(
@@ -119,7 +123,13 @@ def _imported(
     out = tmp_path / "out"
     out.mkdir()
     return import_calls(
-        accepted, fasta, out, name="sample", min_dp=10, mask=MASK if masked else ()
+        accepted,
+        fasta,
+        out,
+        name="sample",
+        min_dp=10,
+        mask=MASK if masked else (),
+        copies=copies,
     )
 
 
@@ -515,8 +525,8 @@ def test_a_ref_base_that_is_not_the_references_stops_the_import(
     assert str(refused.value) == (
         f"{tmp_path / 'person.g.vcf'}: a REF base past its first records is not the"
         " reference's, so not a GRCh38 file as its caller wrote it (lifted over, or"
-        " edited); genokeeper reads GRCh38. With the BAM, CRAM or FASTQ, run from the"
-        " reads (--reads)"
+        " edited); genokeeper reads GRCh38. With the BAM, CRAM or FASTQ of a"
+        " DNBSEQ-T7 run, run from the reads (--reads)"
     )
     assert list((tmp_path / "out").iterdir()) == []
 
@@ -529,3 +539,126 @@ def test_the_reader_itself_still_stops_at_an_unknown_filter(tmp_path: Path) -> N
 
     with pytest.raises(ValueError, match="unexpected FILTER 'LowQual'"):
         calls_at(raw, [HET], fasta=fasta, haploid=diploid, scratch=tmp_path / "scratch")
+
+
+# --- DRAGEN's gVCF ----------------------------------------------------------------------
+
+ALT_200 = other_base(ref("chr1", 200))
+
+
+def test_a_dragen_gvcf_is_imported_with_what_is_read_and_nothing_else(
+    tmp_path: Path,
+) -> None:
+    """GQ 0 is DRAGEN's "no evidence", under `LowGQ` or, in old files, under `PASS`. A
+    record may carry one AF for two ALTs, which `bcftools view -A` refuses."""
+    records = [
+        dragen.block("chr1", 1, 99),
+        dragen.variant("chr1", 100, [HET[3]], gt="0/1", ad=[9, 9], af="0.5"),
+        dragen.variant("chr1", 200, [ALT_200], gt="1/2", ad=[1, 9]),
+        dragen.block("chr1", 201, 300, gq=0),
+        dragen.block("chr1", 301, 400, gq=0, filt="LowGQ"),
+        dragen.block("chr1", 401, 4000, gq=1),
+        dragen.block("chrX", 1, 4000),
+    ]
+    imported = _imported(tmp_path, records, header=dragen.HEADER)
+
+    assert imported.made_no_call == 2
+    with pysam.VariantFile(str(imported.gvcf)) as gvcf:
+        assert set(gvcf.header.formats) == {"GT", "GQ", "DP", "MIN_DP", "AD"}
+        assert set(gvcf.header.info) == {"END"}
+        blocks = {r.pos: r.samples[0]["GT"] for r in gvcf if r.alts == ("<NON_REF>",)}
+    assert blocks == {
+        1: (0, 0),
+        201: (None, None),
+        301: (None, None),
+        401: (0, 0),
+    }
+    with pysam.VariantFile(str(imported.vcf)) as vcf:
+        variants = [
+            (r.pos, r.alts, list(r.filter), r.samples[0]["GT"], r.samples[0]["AD"])
+            for r in vcf
+        ]
+    assert variants == [
+        (100, (HET[3],), ["PASS"], (0, 1), (9, 9)),
+        (200, (ALT_200,), ["NoCall"], (None, None), (1, 9)),
+    ]
+
+
+COPIES = [("chr1", 499, 700)]
+
+
+def _around_the_mask(
+    *covered: tuple[int, int], copy: tuple[int, int, int] = (500, 700, 20)
+) -> list[str]:
+    """Blocks at depth 20 over the mini genome outside `MASK`; `copy`, the block (start,
+    end, depth) over `COPIES`; and one over each of `covered`, in the mask."""
+    outside = [(1, 499, 20), (701, 2000, 20), (2101, 3000, 20), (3051, 4000, 20)]
+    spans = sorted([*outside, copy, *((a, b, 20) for a, b in covered)])
+    return [
+        *(dragen.block("chr1", a, b, min_dp=depth) for a, b, depth in spans),
+        dragen.block("chrX", 1, 4000),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("records", "unmasked"),
+    [
+        pytest.param(_around_the_mask((2100, 2100)), False, id="an edge base"),
+        pytest.param(_around_the_mask(), False, id="nothing in the mask"),
+        pytest.param(_around_the_mask((2099, 2100)), True, id="over 1% of the mask"),
+        pytest.param(
+            _around_the_mask((2100, 2100), copy=(500, 700, 16)),
+            True,
+            id="thin true copies",
+        ),
+        pytest.param(
+            _around_the_mask(copy=(500, 700, 17)), False, id="depth at the bound"
+        ),
+        pytest.param(
+            _around_the_mask(copy=(500, 590, 20)),
+            True,
+            id="true copies mostly without records",
+        ),
+    ],
+)
+def test_a_dragen_file_is_masked_by_two_proofs(
+    tmp_path: Path, records: list[str], unmasked: bool
+) -> None:
+    imported = _imported(
+        tmp_path, records, header=dragen.HEADER, masked=True, copies=COPIES
+    )
+
+    assert imported.unmasked is unmasked
+
+
+def test_a_dragen_block_that_runs_into_the_mask_covers_it(tmp_path: Path) -> None:
+    """It starts before the mask, so it is kept; the bases it covers there count."""
+    records = _around_the_mask()
+    spans = dragen.block("chr1", 701, 2050, min_dp=20)
+    records = [spans if "END=2000" in r else r for r in records]
+
+    imported = _imported(
+        tmp_path, records, header=dragen.HEADER, masked=True, copies=COPIES
+    )
+
+    assert (imported.in_mask, imported.unmasked) == (0, True)
+
+
+def test_the_masks_share_is_taken_on_the_chromosomes_alone(tmp_path: Path) -> None:
+    records = _around_the_mask((2100, 2100), (3001, 3001))
+    source = write_gvcf(tmp_path / "p.g.vcf.gz", records)
+    mask = [*MASK, ("chrUn_x", 0, 1000)]
+
+    assert calls_module._mask_covered(str(source), mask) == pytest.approx(2 / 150)
+
+
+def test_one_real_base_in_the_mask_still_tells_a_deepvariant_file(
+    tmp_path: Path,
+) -> None:
+    records = [
+        block("chr1", 1, 2000),
+        block("chr1", 2100, 2100),
+        block("chrX", 1, 4000),
+    ]
+
+    assert _imported(tmp_path, records, masked=True).unmasked

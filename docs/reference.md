@@ -770,8 +770,9 @@ run's; a whole genome has not been run from a BAM or CRAM yet.
 
 ### Calls from a gVCF
 
-`genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant, for
-someone who has the calls and not the reads. With no reads in `data/raw/`, the one `*.vcf.gz`
+`genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant or
+DRAGEN, for someone who has the calls and not the reads. DRAGEN names its gVCF
+`*.hard-filtered.gvcf.gz` ([below](#a-dragen-gvcf)). With no reads in `data/raw/`, the one `*.vcf.gz`
 or `*.vcf` there is taken without the flag. With the reads of an original DNBSEQ-T7 run (the
 one platform accepted), use them instead, `--reads` for a BAM or CRAM and `--fastq1` with
 `--fastq2` for a FASTQ pair: a run from reads gives everything below, with measured error
@@ -785,9 +786,10 @@ be either reference or never looked at, and no negative could be stated from it.
 
 - **Refused in seconds, in one line, before any table is looked for:** a file that is not a VCF
   (a BCF is named), a directory, a file that cannot be read; no sample, or several; imputed
-  genotypes (`DS` or `GP`); another build (GRCh37 and T2T-CHM13 are named by chr1's length;
+  genotypes (`DS`; or `GP`, which only DRAGEN writes itself); another build (GRCh37 and T2T-CHM13 are named by chr1's length;
   otherwise the first REF base that is not the lab's reference's); another caller by its
-  header; records that are not DeepVariant's gVCF (a symbolic ALT other than `<*>`, a block
+  header; records that are not that caller's gVCF (a symbolic ALT other than its own,
+  `<*>` for DeepVariant and `<NON_REF>` for DRAGEN; a block
   without `MIN_DP`, a variant record whose FILTER is `.`); and a file with no reference block,
   which is a plain VCF. The header and the first 100,000 records are read.
 - **Refused after the import:** a file that is not one whole germline genome. Its calls must
@@ -817,7 +819,7 @@ be either reference or never looked at, and no negative could be stated from it.
   When a record left out above has a real base, the file was called without the mask, and
   every genotype in those twelve regions, reference included, is `genotype unknown: this
   file was called on a reference without the mask of GRCh38's false duplications, where
-  this region's reads are shared with a false copy; a run from the reads reads it`. That
+  this region's reads are shared with a false copy; a run from DNBSEQ-T7 reads reads it`. That
   holds for every statement and for what PharmCAT, the scores, runs of homozygosity, blood
   groups and genetic similarity are given. The run prints one line naming the regions'
   count and those four genes. A file called on the masked reference is graded there as anywhere.
@@ -894,6 +896,79 @@ no whole genome has been run from a VCF on Linux or Windows yet.
   took 9 hours 28 minutes; its largest container used 11.45 GiB of the 15.6 GiB Docker had.
 
 Another caller version, and a file of another person, have not been run to the end.
+
+#### A DRAGEN gVCF
+
+`genokeeper run --vcf FILE.hard-filtered.gvcf.gz --sex male|female`. Everything above holds,
+with these differences:
+
+- **`--sex` is required.** DRAGEN writes a man's chrX with one allele, and the limits that read
+  the sex from the calls were measured on DeepVariant files. A wrong word is not noticed: a
+  man's file run as `female` reads a variant on his only X as one copy of two, `medium`, with no
+  warning. `genokeeper refresh` uses the sex the store's newest run was given with the same file;
+  with another file in `data/raw/` it stops, and you run `genokeeper run` with `--sex`.
+- **Read as unknown:** a base with no record, and an allele whose reference bases reach one; a
+  block with GQ 0, which DRAGEN's manual calls no evidence; a block or
+  a variant under any filter of DRAGEN's; and a genotype that calls an allele the caller did
+  not name. DRAGEN's own filters cover most of the coding bases of a few genes that have a
+  near copy elsewhere, so such a file says little of them: in one public genome of DRAGEN 4.4.7
+  about nine in ten of ClinVar's statements in GBA1 and in HBA1 and HBA2, and seven in ten in
+  CYP21A2, read unknown, against 0.5% of all.
+- **Called with the mask, or without.** DRAGEN writes no block on most masked bases and a few
+  at a region's edge, so the rule above would misjudge it. Its file counts as called with
+  the mask when its records cover at most 1% of the masked bases of chr1-22, X and Y, and the
+  median depth of the twelve true copies is at least 0.85 of the autosomes', a base with no
+  record counting as depth 0. Otherwise the twelve regions read as unknown. Of public files,
+  4.4.7 gives 0.0007% and 1.10; 3.7.6, called without the mask, 35% and 0.
+- **An insertion or deletion in a difficult region** (a tandem repeat, a homopolymer, a
+  segmental duplication or a stretch of low mappability) is `medium` only from GQ 40 and `low`
+  below it, with a warning that says so. Every other call is `medium` from GQ 20, except in a file made
+  without machine learning (below). This rests on one
+  public genome, HG002 called by DRAGEN 4.4.7, against GIAB's v5.0q truth. From GQ 20, 1.83% of
+  those calls were wrong (10,897 of 595,424), over the 1% `medium` allows; from GQ 40, 0.21%
+  (591 of 282,974). The bound was chosen on the same genome; the only other
+  file it was tried on is the one below. The polygenic scores and the blood-group caller take a call held at
+  `low` as missing. From GQ 20, the other kinds of variant were wrong in 0.67% (single letters in
+  difficult regions), 0.53% (insertions and deletions elsewhere) and 0.02% (single letters
+  elsewhere) of calls, and reference blocks in under 0.003% of bases. Near GQ 20 each kind is
+  worse than its average.
+- **Files made without DRAGEN's machine-learning step** (no `##ML=` line, as in 3.7.6) are
+  read the same, and the GQ 40 bound in difficult regions holds single-letter changes too. The run,
+  the dashboard and `query` say that the file's confidence numbers are on an older scale. Measured on
+  one file, public HG001 by DRAGEN 3.7.6, against GIAB's v4.2.1 truth. That truth leaves out hard
+  regions v5.0q has, so each rate was also corrected: multiplied by how much higher 4.4.7's error rate
+  on HG002 is on all of v5.0q than where both truths reach.
+
+  | Variants in difficult regions | From GQ | Wrong | Of | Rate | Corrected |
+  |---|---|---|---|---|---|
+  | single letters | 20 | 2,547 | 571,297 | 0.446% | 1.409% |
+  | single letters | 40 | 874 | 539,230 | 0.162% | 0.512% |
+  | insertions and deletions | 20 | 1,097 | 313,628 | 0.350% | 0.930% |
+  | insertions and deletions | 40 | 679 | 303,050 | 0.224% | 0.596% |
+
+  **For single letters the bound is looser than the rule written before the measurement.** That rule
+  asked for at most 0.5% corrected and gave GQ 50; GQ 40 misses it with 0.512%, and was chosen
+  after the numbers were seen. In the other six groups GQ 20 met the rule. One person and one version stand
+  for every such file. The mark is the missing `##ML=` line, not the version: a newer file whose
+  header lost that line is treated as an older one, and no 4.x file made without machine learning was
+  seen.
+- **Only the fields a run reads are copied** (GT, GQ, DP, MIN_DP, AD). The allele fraction is
+  taken from AD, as DRAGEN writes no VAF.
+
+No DRAGEN file has been run to a finished store yet: the checks, the import and the genotypes
+were tried on public files, the steps after them (PharmCAT, scores, predicted variants, blood
+groups, ancestry) on none. Files of DRAGEN 3.7.6 and 4.4.7 were read whole, 4.0.3 and 4.2.7 in part, 4.5 and 4.6
+not at all. A GATK gVCF whose header was changed to say DRAGEN would pass, since both write
+`<NON_REF>`.
+
+**Sequencing.com.** Two other open-source projects,
+[WGS Extract](https://github.com/WGSExtract/wgsextract-cli/blob/main/docs/interop.md) and
+[OwnGenome](https://github.com/GeiserX/OwnGenome/blob/main/docs/vendor-guide.md), report that Sequencing.com gives its
+customers a gVCF; WGS Extract says it is made by DRAGEN. We have not seen a customer's file and
+found no statement by the company. genokeeper checks the file before it grades anything. If
+the file is laid out differently, it stops with one line that says what differs. If that
+happens, please open an issue with the reason it gives. Leave out the file's path and any
+position, and never attach the file.
 
 ## The fine-scale reference
 

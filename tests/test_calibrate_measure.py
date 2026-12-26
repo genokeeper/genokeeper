@@ -181,6 +181,30 @@ def test_block_denominator_is_positions_in_benchmark(
 
 
 @pytest.mark.tools
+def test_the_same_calls_as_dragen_writes_them_measure_the_same(
+    tmp_path: Path, reference: tuple[Path, Path]
+) -> None:
+    """DRAGEN's blocks are `<NON_REF>` under PASS; a genotype that calls that allele is
+    unknown to the reader, so it is not counted."""
+    records = [block("chr1", 1, 1000, min_dp=20), ANCHOR_CALL]
+    dragen = [
+        r.replace("<*>", "<NON_REF>").replace("\t.\tEND", "\tPASS\tEND")
+        for r in records
+    ]
+    unseen = _call("chr1", 3450, gt="1/2", gq=45).replace("<*>", "<NON_REF>")
+    # With no indel in the truth, vcfeval's row for one called has no recall to split.
+    missed = ("chr1", 3590, ref("chr1", 3590, 2), ref("chr1", 3590), "0/1")
+    given = {"truth": [ANCHOR_TRUTH, missed], "bench": [("chr1", 0, 300), ANCHOR_BENCH]}
+
+    measured = [
+        _measure(tmp_path, reference, gvcf=gvcf, **given)
+        for gvcf in (records, [*dragen, unseen])
+    ]
+
+    assert measured[0].cells == measured[1].cells
+
+
+@pytest.mark.tools
 def test_truth_variant_in_block_is_error(
     tmp_path: Path, reference: tuple[Path, Path]
 ) -> None:

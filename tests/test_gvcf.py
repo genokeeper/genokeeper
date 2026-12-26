@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pysam
 import pytest
+from fixtures import gvcf_dragen as dragen
 from fixtures.gvcf_mini import (
     HOMOPOLYMER,
     PAR_END,
@@ -315,6 +316,47 @@ def test_no_coverage_unknown(tmp_path: Path) -> None:
         assert calls[claim].warnings == (NO_COVERAGE_REASON,)
 
 
+# Ten bases of chr1 from 3001 on: as a deletion of nine, and as one replaced whole.
+_TEN = ref("chr1", 3001, 10)
+_LONG = {
+    "deletion": ("chr1", 3001, _TEN, _TEN[0]),
+    "replaced": ("chr1", 3001, _TEN, _TEN.translate(str.maketrans("ACGT", "CATG"))),
+}
+
+
+@pytest.mark.parametrize("claim", _LONG.values(), ids=_LONG)
+@pytest.mark.parametrize("beside", [False, True], ids=["blocks", "a call beside it"])
+@pytest.mark.parametrize(
+    ("spans", "read"),
+    [
+        ([(3003, 3400)], False),
+        ([(2900, 3003), (3006, 3400)], False),
+        ([(2900, 3003), (3005, 3007), (3009, 3400)], False),
+        ([(2900, 3009)], False),
+        ([(2900, 3010)], True),
+        ([(2900, 3004), (3005, 3400)], True),
+    ],
+    ids=["start", "middle", "two gaps", "last base", "to the end", "adjacent"],
+)
+def test_a_base_without_a_record_leaves_a_long_allele_unknown(
+    tmp_path: Path, claim: Claim, beside: bool, spans: list[tuple[int, int]], read: bool
+) -> None:
+    records = [block("chr1", start, end) for start, end in spans]
+    if beside:  # another allele's record at the claim's first base
+        alt = other_base(ref("chr1", 3001))
+        first = variant("chr1", 3001, 1, [alt], gt="0/1", gq=40, ad=[9, 9])
+        before = [block("chr1", 2900, 3000)]
+        after = [block("chr1", max(a, 3002), b) for a, b in spans]
+        records = [*before, first, *after]
+
+    called = _calls(tmp_path, records, [claim])[claim]
+
+    if read:
+        assert called.dosage == "0"
+    else:
+        assert (called.dosage, called.warnings) == ("unknown", (NO_COVERAGE_REASON,))
+
+
 @pytest.fixture
 def masked_fasta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """The mini reference with chr1's bases 3001-3100 masked (N, and listed in the mask) and
@@ -542,3 +584,62 @@ def test_alleles_compared_after_normalisation(tmp_path: Path) -> None:
     for claim in (one_a, two_a, one_a_shifted):
         assert (calls[claim].dosage, calls[claim].warnings) == ("1", ()), claim
     assert calls[one_a].vaf == pytest.approx(8 / 24, abs=1e-5)
+
+
+# --- DRAGEN's gVCF ----------------------------------------------------------------------
+
+
+def _dragen_calls(tmp_path: Path, claims: list[Claim]) -> dict[Claim, Called]:
+    first = other_base(ref("chr1", 100))
+    records = [
+        dragen.block("chr1", 1, 99, min_dp=12),
+        dragen.variant("chr1", 100, [first], gt="0/1", ad=[27, 3]),
+        # Its genotype's second allele is the one the caller did not see.
+        dragen.variant(
+            "chr1", 200, [other_base(ref("chr1", 200))], gt="1/2", ad=[1, 9]
+        ),
+    ]
+    path = tmp_path / "p.vcf"
+    contigs = "".join(
+        f"##contig=<ID={c},length={len(s)}>\n" for c, s in SEQUENCES.items()
+    )
+    columns = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tmini\n"
+    path.write_text(dragen.HEADER + contigs + columns + "\n".join(records) + "\n")
+    pysam.tabix_index(str(path), preset="vcf", force=True)
+    fasta = write_fasta(tmp_path / "ref" / "ref.fa")
+    return calls_at(
+        Path(f"{path}.gz"),
+        claims,
+        fasta=fasta,
+        haploid=diploid,
+        scratch=tmp_path / "scratch",
+    )
+
+
+def _at(pos: int, k: int = 0) -> Claim:
+    return ("chr1", pos, ref("chr1", pos), other_base(ref("chr1", pos), k))
+
+
+def test_a_dragen_block_is_reference_at_its_least_depth(tmp_path: Path) -> None:
+    called = _dragen_calls(tmp_path, [_at(50)])[_at(50)]
+
+    assert (called.row_type, called.dosage) == (RowType.REF_BLOCK, "0")
+    assert (called.gq, called.dp) == (50, 12)  # GQ capped; not the block's median
+
+
+def test_a_dragen_variants_fraction_is_read_from_its_allele_depths(
+    tmp_path: Path,
+) -> None:
+    called = _dragen_calls(tmp_path, [_at(100)])[_at(100)]
+
+    assert (called.dosage, called.dp) == ("1", 30)
+    assert called.vaf == pytest.approx(0.1)
+
+
+def test_a_genotype_that_calls_the_unseen_allele_is_unknown(tmp_path: Path) -> None:
+    claims = [_at(200), _at(200, 1)]
+    found = _dragen_calls(tmp_path, claims)
+
+    for claim in claims:
+        assert found[claim].dosage == "unknown"
+        assert found[claim].warnings == (NOCALL_REASON,)

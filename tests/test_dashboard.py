@@ -22,6 +22,7 @@ from fixtures.medlineplus_mini import condition, gene, write_medlineplus
 from fixtures.store_mini import RUN, TOOLS, Row, seed
 
 from genokeeper import dashboard, refresh_log
+from genokeeper.calls import OLDER_SCALE, OLDER_SCALE_NOTE
 from genokeeper.carrier import (
     NOT_COVERED,
     SCREENS,
@@ -263,6 +264,15 @@ CALLS_NOTE = {
 }
 
 
+OLDER_SCALE_SAID = {
+    "en": OLDER_SCALE_NOTE,
+    "ru": (
+        "Файл получен без шага машинного обучения DRAGEN. Его оценки уверенности — в"
+        " старой шкале, которую genokeeper проверил на одном публичном геноме."
+    ),
+}
+
+
 @pytest.mark.parametrize("lang", LANGUAGES)
 def test_a_store_built_from_a_vcf_says_so_above_the_heading(
     con: duckdb.DuckDBPyConnection, lang: Language
@@ -280,6 +290,11 @@ def test_a_store_built_from_a_vcf_says_so_above_the_heading(
     assert shown.count(line) == 1
     assert shown.index('class="intended-use"') < shown.index(line) < shown.index("<h1>")
     assert shown.replace(line, "", 1) == reads
+    older = json.dumps({**json.loads(tools), "calls_scale": OLDER_SCALE})
+    con.execute("UPDATE run SET tools = ?", [older])
+    shown = _outside_data(render(payload(con, None, NO_CACHE, lang=lang)))
+    said = html.escape(f"{CALLS_NOTE[lang]} {OLDER_SCALE_SAID[lang]}")
+    assert f'<p class="frame-note">{said}</p>' in shown
 
 
 def test_written_dashboard_states_its_intended_use(
@@ -1479,8 +1494,13 @@ def test_catalog_has_every_message_in_every_language() -> None:
     js = _resource("dashboard.js")
     used = set(re.findall(r'"(\w+)"', js)) | set(re.findall(r"\bM\.(\w+)", js))
     page = {m[1] for m in re.finditer(r"\{\{(\w+)\}\}", _resource("page.html"))}
-    carrier = {"carrier_not_covered", "carrier_screens", "carrier_mechanisms"}
-    assert set(catalog) - carrier <= used | page
+    filled = {
+        "carrier_not_covered",
+        "carrier_screens",
+        "carrier_mechanisms",
+        "calls_scale_note",
+    }
+    assert set(catalog) - filled <= used | page
     called = set(re.findall(r'\bt\("(\w+)"', js)) | set(re.findall(r"\bM\.(\w+)", js))
     assert called <= set(catalog)
 

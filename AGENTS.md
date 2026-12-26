@@ -13,7 +13,7 @@ documents it links to.
 
 - Repository, guards and stayfixed adoption in place. Roadmap: [docs/roadmap.md](docs/roadmap.md).
 - The findings track is delivered: `genokeeper run` goes from the user's FASTQ (or a BAM or CRAM
-  read back into FASTQ, `--reads`; from a DeepVariant gVCF, `--vcf`, with no error rates) to GRCh38
+  read back into FASTQ, `--reads`; from a DeepVariant or DRAGEN gVCF, `--vcf`, with no error rates) to GRCh38
   calls (bwa, a QC gate, DeepVariant, mutserve, phasing), error rates calibrated on HG003, ClinVar
   claims, pharmacogenomics, polygenic scores, the haplogroups, GWAS research associations and, since
   slice 1e, VEP-predicted findings. `genokeeper dashboard` and `genokeeper explain` show them:

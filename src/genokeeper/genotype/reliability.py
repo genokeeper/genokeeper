@@ -45,6 +45,12 @@ def not_calibrated(caller: str) -> str:
     return f"not calibrated: called by {caller} outside this pipeline"
 
 
+def hard_region(gq: int, *, indel: bool) -> str:
+    """The warning of a variant `grade_foreign` holds at low for a GQ under `gq`."""
+    kind = "indel" if indel else "single-letter change"
+    return f"{kind} in a difficult region with GQ below {gq}"
+
+
 AF_CLONAL = (
     "allele fraction low: may be clonal, not inherited; confirm in another tissue"
 )
@@ -287,14 +293,17 @@ def grade_foreign(
     indel: bool,
     haploid: bool,
     caller: str,
+    hard_gq: int = 0,
 ) -> Reliability:
     """Grade a call read from a gVCF that `caller` (its header's name and version, a
     label) made outside this pipeline. No calibration table applies to it, so `p_wrong` is
     None everywhere; a known genotype is warned `not_calibrated(caller)`, and its level is
     judged by `grade_called`'s rules on the caller's own 10^(-GQ/10), never above medium:
     high is a measured level. Flags, the depth warning, the indel caps and the haploid
-    heterozygote are `grade_called`'s."""
-    return _graded(
+    heterozygote are `grade_called`'s. A call read from a variant record in a difficult
+    region (a flag applies, as in the calibration's cells) is low under `hard_gq`, the
+    file's own bound for its kind (`Accepted.hard_gq`; 0: none)."""
+    graded = _graded(
         called,
         chrom,
         pos,
@@ -307,6 +316,16 @@ def grade_foreign(
         unmeasured=not_calibrated(caller),
         ceiling=Level.MEDIUM,
     )
+    if (
+        graded.level == Level.MEDIUM
+        and graded.flags
+        and called.row_type == RowType.PASS
+        and called.gq is not None
+        and called.gq < hard_gq
+    ):
+        warnings = (*graded.warnings, hard_region(hard_gq, indel=indel))
+        return replace(graded, level=Level.LOW, warnings=warnings)
+    return graded
 
 
 def _graded(
