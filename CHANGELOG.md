@@ -36,6 +36,11 @@ What the next run costs after 0.3.1 (an older version repeats more):
 - Repeated, and the longest part: both polygenic-score steps, the chosen scores' and the research
   scores', with the genotypes they read. They took 2 hours 51 minutes on public HG002 on one
   Mac with 16.7 GB of memory given to Docker, a short wait behind another job included.
+  - A rare fault inside Nextflow, seen once, can fail either step by chance. In the chosen scores' step
+    the run stops; in the research scores' step it goes on, and every research score is unassessed,
+    "research run failed". Both messages end with the path of a `nextflow.stdout` file. If the hidden file
+    `.nextflow.log` beside it has `ArrayIndexOutOfBoundsException`, start `genokeeper run` again: the
+    failed step is computed anew, and the finished ones are kept (BR-223).
 - Repeated from the calls the run already has, with the time each took in earlier runs of
   public HG002 on one Mac: the Neanderthal share (about 7 minutes), and the research
   associations and ClinVar's variants (a few minutes together). The ancestry panel's allele
