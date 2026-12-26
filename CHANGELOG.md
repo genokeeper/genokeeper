@@ -120,7 +120,7 @@ What the next run costs after 0.3.1 (an older version repeats more):
   Three scoring files give a list of possible other alleles in place of one; we wrote every guessed allele beside
   the real one, and the scoring pipeline drops such a position, for every score that uses it. Now each allele has a
   row of its own, and a guessed one is written only where no score and no ancestry position names one. On public
-  HG002 none of the 45 scores is below 0.75 now; the lowest overlap is 0.873 (BR-196).
+  HG002 none of the 45 scores is below 0.75 now; the lowest overlap is 0.872 (BR-196).
   - The percentile and Z of every score can move, also of those shown before: they were computed without up to a
     quarter of their variants. On HG002, this change and the next entry's together moved 6 of the 14
     scores shown before by more than 5 percentile points, the most by 29.5 points (0.72 in Z). The ancestry
@@ -139,8 +139,8 @@ What the next run costs after 0.3.1 (an older version repeats more):
   score's overlap does not show it. Such a variant is now left out on both sides, and after each run the pipeline's own
   table is checked for pairs of different variants. Four scoring files have such variants, two of the 45 and two of the
   27 research ones; on public HG002 the change reaches 11 scores, because all scores of a run share one list of
-  variants. There one research score was off by about 22 to 23 percentile points, one of the 45 by
-  1.2 to 1.35 (BR-221).
+  variants. There it moved one research score by 23.4 percentile points, one of the 45 by 1.35, and
+  no other score by more than 0.15 (BR-221).
 
 #### SMN1 and repeat expansions
 
