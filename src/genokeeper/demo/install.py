@@ -1,5 +1,5 @@
 """`genokeeper demo [--dir PATH]`: download the packaged HG002 store from the demo's release
-(`PIN`) and write a folder Claude Code can work in.
+(`PIN`) and write a folder Claude Code or Codex can work in.
 
 `MANIFEST` comes first and is checked before any store byte: its sha256 must be the one `PIN`
 names and its schema version this genokeeper's `SCHEMA_VERSION`. The adversary is whoever can
@@ -63,7 +63,7 @@ QUESTIONS = (
 )
 # What Finder writes into a folder it opens: such a folder is not "something else".
 _FINDER = (".DS_Store", ".localized")
-# What a question cannot get here, and why; CLAUDE.md says it.
+# What a question cannot get here, and why; AGENTS.md says it.
 CANNOT = (
     "Plain-language explanations are not generated here: `genokeeper explain` writes"
     " them with Claude from MedlinePlus files this folder does not have, so the"
@@ -213,12 +213,13 @@ def _download(
         part.unlink(missing_ok=True)
 
 
-def _claude_md() -> str:
+def _agents_md() -> str:
     questions = "\n".join(f"{n}. {q}" for n, q in enumerate(QUESTIONS, 1))
     return f"""\
 # HG002 demo
 
-`genokeeper demo` rewrites this file; keep your own notes in `CLAUDE.local.md`.
+`genokeeper demo` rewrites this file and `CLAUDE.md`, which imports it; keep your own notes in
+another file (Claude Code reads `CLAUDE.local.md`).
 
 {FRAME_SUMMARY}
 
@@ -231,7 +232,7 @@ def _claude_md() -> str:
 In your first answer here, say once: "{FRAME_SUMMARY}"
 
 The genome in this folder is HG002's. Answer questions about it ("HG002", "this genome",
-"my genome") with the genome-ask skill (`.claude/skills/genome-ask/SKILL.md`): its
+"my genome") with the genome-ask skill (`.agents/skills/genome-ask/SKILL.md`): its
 `uv run genokeeper …` commands read this folder's store (`reports/genomelab.duckdb`) and its
 own lab (`lab/`), with the genokeeper version `pyproject.toml` pins.
 
@@ -269,8 +270,8 @@ def install(folder: Path, *, base: str, manifest_sha256: str | None = None) -> P
     """Write the demo folder at `folder` from the release at `base`; return `folder`:
     `DEMO_MARKER` (the manifest), `reports/` (the store and its snapshots), `lab/` (the
     refresh-log record), `dashboard.html` with the frame, `pyproject.toml`
-    (this genokeeper, for the skill's `uv run`), `.claude/skills/genome-ask/SKILL.md` and
-    `CLAUDE.md`. Raises `DemoRefused`; nothing is written before the manifest's check, and
+    (this genokeeper, for the skill's `uv run`), the skill where Claude Code (`.claude/`) and
+    Codex (`.agents/`) look for it, `AGENTS.md`, `CLAUDE.md` importing it, and Codex's settings. Raises `DemoRefused`; nothing is written before the manifest's check, and
     no file is under its final name unless its sha256 matched."""
     holds = folder.is_dir() and _foreign(folder)
     if (folder.exists() and not folder.is_dir()) or (holds and not _ours(folder)):
@@ -301,10 +302,15 @@ def install(folder: Path, *, base: str, manifest_sha256: str | None = None) -> P
     (folder / "pyproject.toml").write_text(
         _PYPROJECT.format(version=__version__), encoding="utf-8"
     )
-    skill = folder / ".claude" / "skills" / "genome-ask" / "SKILL.md"
-    skill.parent.mkdir(parents=True, exist_ok=True)
-    skill.write_bytes(skill_resource().read_bytes())
-    (folder / "CLAUDE.md").write_text(_claude_md(), encoding="utf-8")
+    for agent in (".claude", ".agents"):
+        skill = folder / agent / "skills" / "genome-ask" / "SKILL.md"
+        skill.parent.mkdir(parents=True, exist_ok=True)
+        skill.write_bytes(skill_resource().read_bytes())
+    (folder / "AGENTS.md").write_text(_agents_md(), encoding="utf-8")
+    (folder / "CLAUDE.md").write_text("@AGENTS.md\n", encoding="utf-8")
+    codex = folder / ".codex" / "config.toml"
+    codex.parent.mkdir(exist_ok=True)
+    codex.write_text('web_search = "disabled"\n', encoding="utf-8")
     return folder
 
 
@@ -318,8 +324,10 @@ def _command(args: argparse.Namespace) -> int:
         return 2
     print(f"{_SAY}: wrote {folder}")
     print(f"The dashboard, to open in a browser: {folder / 'dashboard.html'}")
-    print("To ask Claude Code about HG002:")
-    print(f"  cd {shlex.quote(str(folder))} && claude")
+    # Codex's sandbox has no network, so genokeeper is installed there first.
+    print("To ask Claude Code or Codex about HG002:")
+    print(f"  cd {shlex.quote(str(folder))} && uv sync")
+    print("  claude    # or: codex")
     print("Questions to try:")
     for n, question in enumerate(QUESTIONS, 1):
         print(f"  {n}. {question}")
@@ -329,7 +337,8 @@ def _command(args: argparse.Namespace) -> int:
 def register(subparsers: Subparsers) -> None:
     """Add the `demo` sub-command."""
     d = subparsers.add_parser(
-        "demo", help="download HG002's findings into a folder to ask Claude Code about"
+        "demo",
+        help="download HG002's findings into a folder to ask Claude Code or Codex about",
     )
     d.add_argument(
         "--dir",

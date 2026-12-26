@@ -1,5 +1,5 @@
 """`genokeeper demo`: the HG002 store downloaded from the demo's release, checked against its
-manifest, and written into a folder Claude Code can work in."""
+manifest, and written into a folder Claude Code or Codex can work in."""
 
 import hashlib
 import html
@@ -84,10 +84,14 @@ def test_install_writes_folder(site: Path, tmp_path: Path) -> None:
     ]
     assert project["project"]["requires-python"] == ">=3.14"
     assert "build-system" not in project
-    skill = folder / ".claude" / "skills" / "genome-ask" / "SKILL.md"
-    assert skill.read_bytes() == skill_resource().read_bytes()
-    claude = (folder / "CLAUDE.md").read_text(encoding="utf-8")
-    assert FRAME in claude and "explanations are not generated here" in claude
+    for agent in (".claude", ".agents"):
+        skill = folder / agent / "skills" / "genome-ask" / "SKILL.md"
+        assert skill.read_bytes() == skill_resource().read_bytes()
+    agents = (folder / "AGENTS.md").read_text(encoding="utf-8")
+    assert FRAME in agents and "explanations are not generated here" in agents
+    assert (folder / "CLAUDE.md").read_text(encoding="utf-8") == "@AGENTS.md\n"
+    codex = tomllib.loads((folder / ".codex" / "config.toml").read_text())
+    assert codex == {"web_search": "disabled"}
     assert not list(tmp_path.rglob("*.part"))
 
 
@@ -227,7 +231,7 @@ def test_install_prints_next_steps(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The dashboard's path, `cd <folder> && claude` and three questions, last on stdout;
+    """The dashboard's path, how to start an agent and three questions, last on stdout;
     the size line on stderr, no progress line without a terminal, no bootstrap to run."""
     folder = tmp_path / "d"
     with serve(site) as base:
@@ -238,11 +242,12 @@ def test_install_prints_next_steps(
     assert [line.strip() for line in lines[-3:]] == [
         f"{n}. {q}" for n, q in enumerate(QUESTIONS, 1)
     ]
-    cd = lines.index(f"  cd {shlex.quote(str(folder))} && claude")
+    cd = lines.index(f"  cd {shlex.quote(str(folder))} && uv sync")
+    assert "claude" in lines[cd + 1] and "codex" in lines[cd + 1]
     assert any(str(folder / "dashboard.html") in line for line in lines[:cd])
-    claude = (folder / "CLAUDE.md").read_text(encoding="utf-8")
-    assert FRAME_SUMMARY in claude and TERMS in claude
-    assert all(q in claude for q in QUESTIONS)
+    agents = (folder / "AGENTS.md").read_text(encoding="utf-8")
+    assert FRAME_SUMMARY in agents and TERMS in agents
+    assert all(q in agents for q in QUESTIONS)
     size = (site / STORE_FILE).stat().st_size
     said = [line for line in err.splitlines() if line.startswith("genokeeper demo: ")]
     assert f"{size / 1e6:.1f} MB" in said[0]

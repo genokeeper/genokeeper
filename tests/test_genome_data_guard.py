@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -347,6 +348,16 @@ def test_other_settings_keep_the_deny_check() -> None:
     assert _denies_genome_reads(settings)
     deny.remove("Read(reports/**)")
     assert not _denies_genome_reads(settings)
+
+
+def test_codex_settings_deny_genome_paths() -> None:
+    """Codex's sandbox refuses the raw files to every command; the store stays readable,
+    because `genokeeper query` runs in the same sandbox."""
+    config = tomllib.loads((SETTINGS.parents[1] / ".codex" / "config.toml").read_text())
+    assert config["web_search"] == "disabled"
+    files = config["permissions"][config["default_permissions"]]["filesystem"]
+    assert files["~/genome-lab/calibration"] == "deny"
+    assert files[":workspace_roots"] == {"data/raw": "deny", "reports/work": "deny"}
 
 
 PRE_PUSH = SCRIPT.parents[1] / ".githooks" / "pre-push"

@@ -5,6 +5,10 @@ description: Use when the user asks anything about their own genome — a gene, 
 
 # genome-ask
 
+Read this whole file before the first answer. If your tool cuts long output, read it in parts of
+250 lines, to the end: the middle holds the rules for drugs, scores and withheld values. Where a
+sandbox refuses `uv run genokeeper`, run `.venv/bin/genokeeper` with the same arguments.
+
 Answer the user's questions about their own whole-genome data from the findings store that
 `genokeeper` writes on this machine. The store is the only source of the user's results: never
 answer from memory, from a portal report, or from what a gene "usually" means for a person.
@@ -81,7 +85,7 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   `changes` are the papers about the user's carried variants, so the list as a whole names them:
   never send it anywhere, and never look a paper up online unless the user asks about it; then
   only the papers they name, one at a time. Only the genotypes
-  an answer needs reach Claude, as the finding JSON of that answer; the raw files and the
+  an answer needs reach the agent and its provider, as the finding JSON of that answer; the raw files and the
   whole genome never leave the machine.
 
 ## Commands

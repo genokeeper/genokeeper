@@ -1,0 +1,14 @@
+# Read by Codex once you trust this folder. No command Codex runs in its sandbox can read these
+# paths; the findings store stays readable, because `genokeeper query` runs in the same sandbox.
+web_search = "disabled"
+default_permissions = "genokeeper"
+
+[permissions.genokeeper]
+extends = ":workspace"
+
+[permissions.genokeeper.filesystem]
+"~/genome-lab/calibration" = "deny"
+
+[permissions.genokeeper.filesystem.":workspace_roots"]
+"data/raw" = "deny"
+"reports/work" = "deny"
