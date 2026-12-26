@@ -84,7 +84,8 @@ data runs in a container with no network, and a test checks that a run's own Pyt
 opens no connection.
 Two optional features send finding data out, and only when you use them: the `genome-ask` skill,
 to the company behind the agent you ask (Anthropic with Claude Code; OpenAI, or the provider you
-set, with Codex), and `genokeeper explain`, to Anthropic.
+set, with Codex), and `genokeeper explain`, to Anthropic, or to OpenAI if you choose a `gpt-`
+model.
 [Privacy and network](#privacy-and-network) lists every connection the tool makes and how to
 check the claim yourself.
 
@@ -391,8 +392,8 @@ For the agent skill, start Claude Code in the checkout (`claude`) and ask in pla
 example: "Which carrier findings does the store hold, and how reliable is each?" The skill
 sends the `genokeeper query` answers it reads to Anthropic through your Claude Code session, or, if you ask through
 Codex, to OpenAI or the provider you set in it.
-The optional `genokeeper explain` sends findings to Anthropic. No other step sends your
-data off the machine.
+The optional `genokeeper explain` sends findings to Anthropic, or to OpenAI for a `gpt-`
+model. No other step sends your data off the machine.
 
 **11. The daily update check (optional).** It notifies you when a source has a newer release,
 and once when a source could not be checked for three days.
@@ -565,7 +566,7 @@ network off: `genokeeper run`, `query`, `show`, `genotype`, `changes` and `dashb
 | `genokeeper check-updates`, and the daily check if you install it (`genokeeper schedule install`) | the release endpoints of ClinVar, ClinGen, GenCC, ClinPGx, the GWAS Catalog, MedlinePlus, LitVar, CGD, the PGS Catalog, gnomAD and CSpec, and GitHub's release API | version requests, with no sample, run or user identifier |
 | `genokeeper demo` | GitHub: the release of `genokeeper/hg002-demo` the package pins | requests for the demo's manifest (checked against the sha256 the package pins), store and refresh-log record (each against the manifest) |
 | `python -m genokeeper.demo build` (maintainer only) | NCBI's ClinVar archive | requests for ClinVar 20260503, its `.md5` and its `.tbi` |
-| `genokeeper explain` or `genokeeper refresh --explain` (opt-in) | Anthropic, through your own Claude Code login | for each finding and watch item (a borderline repeat, an SMN1 silent-carrier marker) not yet explained: its gene, variant, your genotype and the claim (`--dry-run` prints every prompt first) |
+| `genokeeper explain` or `genokeeper refresh --explain` (opt-in) | Anthropic, through your own Claude Code login; OpenAI, through your own Codex login, for a `gpt-` model | for each finding and watch item (a borderline repeat, an SMN1 silent-carrier marker) not yet explained: its gene, variant, your genotype and the claim (`--dry-run` prints every prompt first) |
 | the `genome-ask` skill, if you ask questions through Claude Code or Codex (opt-in) | Anthropic, through your own Claude Code session; OpenAI, or the provider you set, through your own Codex session | the `genokeeper query`, `show`, `genotype` and `changes` answers the agent reads in order to answer you |
 
 Nothing in the table runs on its own except the daily check, which you install yourself. The

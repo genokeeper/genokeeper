@@ -1,5 +1,5 @@
 """Generated explanations (spec item 11): a short "what it means" per finding, and a plain
-headline for its collapsed row, written by Claude from the sources' own text, in English or,
+headline for its collapsed row, written by a language model from the sources' own text, in English or,
 on request, in Russian (`genokeeper.lang`).
 
 `grounding` gathers a finding's sources: its own claim and the MedlinePlus Genetics
@@ -16,6 +16,7 @@ The call is headless Claude Code (`claude_command`): no tools, no MCP servers (s
 an empty config), no setting sources, in a fresh empty directory, with the environment of
 an allowlist (`_ENV`), and never `--bare`, which needs an API key. The prompt reaches it on
 stdin after the process started, so no text in it can change the argv or the environment.
+A `gpt-` model is asked through headless Codex instead (`codex_command`), the same way.
 `parse` keeps an answer only when it is the JSON object asked for and cites at least one
 id, each among the prompt's sources: it stops an answer citing nothing or an id it was not
 given, not an ungrounded one, as the finding's own id is always among them.
@@ -37,6 +38,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from shutil import which
 from typing import TYPE_CHECKING, Any, Literal
 
 import duckdb
@@ -73,7 +75,7 @@ PROMPT_VERSION = 3
 # Every finding passes these: the findings explained, and the dashboard's items.
 LOOSEST = Filters(min_reliability=Level.LOW, min_validity=Validity.CONFLICTING)
 _TIMEOUT = 300  # seconds for one answer
-# Calls at once: each is one `claude -p` process, which waits on the model, not the CPU.
+# Calls at once: each is one `claude -p` or `codex exec` process, which waits on the model, not the CPU.
 JOBS = 4
 # The parent's variables the call keeps: no API key, no parent session's routing.
 _ENV = ("HOME", "USER", "LOGNAME", "PATH", "LANG", "TERM", "TMPDIR")
@@ -389,19 +391,13 @@ def _error_reason(result: object) -> str | None:
     return f"API error {' '.join(api)}" if api else None
 
 
-def claude_ask(
-    prompt: str,
-    *,
-    model: str = MODEL,
-    results: list[dict[str, Any]] | None = None,
-) -> str:
-    """`model`'s answer to `prompt`, sent on stdin from a fresh empty directory, its JSON
-    result appended to `results`; raises `ExplainError` on a failed process, an error
-    result or output that is not one."""
+def _run(command: list[str], prompt: str) -> subprocess.CompletedProcess[str]:
+    """`command` given `prompt` on stdin, in a fresh empty directory with `_ENV` alone;
+    raises `ExplainError` when it does not start or does not end in time."""
     with tempfile.TemporaryDirectory() as empty:
         try:
-            done = subprocess.run(
-                claude_command(model),
+            return subprocess.run(
+                command,
                 input=prompt,
                 capture_output=True,
                 text=True,
@@ -411,7 +407,19 @@ def claude_ask(
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as e:
-            raise ExplainError(f"claude gave no answer: {e}") from e
+            raise ExplainError(f"{command[0]} gave no answer: {e}") from e
+
+
+def claude_ask(
+    prompt: str,
+    *,
+    model: str = MODEL,
+    results: list[dict[str, Any]] | None = None,
+) -> str:
+    """`model`'s answer to `prompt`, sent on stdin from a fresh empty directory, its JSON
+    result appended to `results`; raises `ExplainError` on a failed process, an error
+    result or output that is not one."""
+    done = _run(claude_command(model), prompt)
     try:
         result = json.loads(done.stdout)
     except json.JSONDecodeError as e:
@@ -433,6 +441,78 @@ def claude_ask(
         reason = _error_reason(result) or done.stdout[:200]
         raise ExplainError(f"claude answered with an error: {reason}")
     return result["result"]
+
+
+def codex_command(model: str) -> list[str]:
+    """Headless Codex with `model`, no shell, apps, plugins, hooks, skills or web search, no
+    user settings and no saved session, answering in JSON lines. The user's own
+    `~/.codex/AGENTS.md` still reaches the model: Codex has no option against it."""
+    off = ("apps", "plugins", "hooks", "shell_tool", "unified_exec")
+    return [
+        *("codex", "exec", "--ephemeral", "--skip-git-repo-check"),
+        *("--ignore-user-config", "--ignore-rules", "--sandbox", "read-only"),
+        *(arg for feature in off for arg in ("--disable", feature)),
+        *("-c", 'web_search="disabled"', "-c", "skills.include_instructions=false"),
+        *("--json", "--model", model, "-"),
+    ]
+
+
+def codex_ask(
+    prompt: str, *, model: str, results: list[dict[str, Any]] | None = None
+) -> str:
+    """`claude_ask` through Codex: the turn's last message. Its token counts go to `results`
+    under Claude Code's names, with no price, because Codex gives none."""
+    done = _run(codex_command(model), prompt)
+    answer, usage, reason = None, None, done.stderr.strip()
+    try:
+        for event in map(json.loads, done.stdout.splitlines()):
+            if event["type"] == "turn.completed":
+                usage = event["usage"]
+            elif event["type"] == "turn.failed":
+                reason = event["error"]["message"]
+            elif event.get("item", {}).get("type") == "agent_message":
+                answer = event["item"]["text"]
+    except (ValueError, KeyError, TypeError) as e:
+        raise ExplainError(f"codex's output is not its JSON lines: {e!r}") from e
+    if results is not None and usage is not None:
+        cached = usage.get("cached_input_tokens", 0)
+        written = usage.get("cache_write_input_tokens", 0)
+        counts = {
+            "input_tokens": usage.get("input_tokens", 0) - cached - written,
+            "output_tokens": usage.get("output_tokens", 0),
+            "cache_read_input_tokens": cached,
+            "cache_creation_input_tokens": written,
+        }
+        results.append({"total_cost_usd": None, "usage": counts})
+    if done.returncode != 0 or usage is None or answer is None:
+        raise ExplainError(f"codex exited {done.returncode}: {reason}")
+    return answer
+
+
+def provider(model: str) -> tuple[str, str]:
+    """The program that asks `model`, and the company its prompts go to."""
+    return ("codex", "OpenAI") if model.startswith("gpt-") else ("claude", "Anthropic")
+
+
+def announce(model: str, command: str) -> None:
+    """Say on stderr which company `command` sends findings to, before any is sent; raises
+    `ValueError` when `model`'s program is missing."""
+    program, company = provider(model)
+    if which(program) is None:
+        raise ValueError(f"{model} is asked through `{program}`, which is not on PATH")
+    print(
+        f"genokeeper {command}: findings without a cached answer go to {company}"
+        f" ({model}, through {program})",
+        file=sys.stderr,
+    )
+
+
+def ask_model(
+    prompt: str, *, model: str, results: list[dict[str, Any]] | None = None
+) -> str:
+    """`model`'s answer to `prompt`, through its `provider`'s program."""
+    ask = codex_ask if provider(model)[0] == "codex" else claude_ask
+    return ask(prompt, model=model, results=results)
 
 
 def parse(
@@ -560,7 +640,9 @@ def explain(
 def cost(results: list[dict[str, Any]], counts: dict[str, int]) -> list[str]:
     """The calls made and served from the cache (`counts`), and what the made ones cost:
     the sum of their JSON results' `total_cost_usd` and `usage` tokens."""
-    usd = sum(float(r.get("total_cost_usd") or 0) for r in results)
+    usd = f"${sum(float(r.get('total_cost_usd') or 0) for r in results):.4f}"
+    if any(r.get("total_cost_usd", 0) is None for r in results):
+        usd = "not reported by Codex"
     tokens = ", ".join(
         f"{sum(int((r.get('usage') or {}).get(f'{k}_tokens') or 0) for r in results)}"
         f" {k.removesuffix('_input').replace('_', ' ')}"
@@ -569,7 +651,7 @@ def cost(results: list[dict[str, Any]], counts: dict[str, int]) -> list[str]:
     made = sum(counts.values()) - counts["cached"]
     return [
         f"calls: {made} made, {counts['cached']} from the cache",
-        f"cost: ${usd:.4f}\ntokens: {tokens}",
+        f"cost: {usd}\ntokens: {tokens}",
     ]
 
 
@@ -608,7 +690,9 @@ def _explain_command(args: argparse.Namespace) -> int:
         )
     try:
         lang, (model, tone) = language(args.lang), style(args.model, args.tone)
-    except ValueError as e:  # an unknown $GENOKEEPER_LANG or $GENOKEEPER_TONE
+        if not args.dry_run:
+            announce(model, "explain")
+    except ValueError as e:  # an unknown language or tone, or no program for the model
         return _refuse(str(e))
     if not args.dry_run:
         results: list[dict[str, Any]] = []
@@ -616,7 +700,7 @@ def _explain_command(args: argparse.Namespace) -> int:
             findings,
             medlineplus,
             args.cache,
-            lambda text: claude_ask(text, model=model, results=results),
+            lambda text: ask_model(text, model=model, results=results),
             jobs=args.jobs,
             lang=lang,
             model=model,
@@ -654,7 +738,7 @@ def register(subparsers: Subparsers) -> None:
     reports = load_paths().reports
     e = subparsers.add_parser(
         "explain",
-        help="write a short explanation of each finding and stage-3 watch item with Claude",
+        help="write a short explanation of each finding and stage-3 watch item with Claude or, for a gpt- model, Codex",
     )
     e.add_argument(
         "--db",
@@ -678,7 +762,7 @@ def register(subparsers: Subparsers) -> None:
         "--jobs",
         type=_positive,
         default=JOBS,
-        help=f"calls to Claude at once (default: {JOBS}); 1 asks one after another",
+        help=f"calls to the model at once (default: {JOBS}); 1 asks one after another",
     )
     e.add_argument(
         "--lang",
@@ -694,7 +778,9 @@ def register(subparsers: Subparsers) -> None:
         " stage-3 watch item; a filter leaves the watch items out)",
     )
     e.add_argument(
-        "--model", help=f"the model (default: $GENOKEEPER_MODEL, else {MODEL})"
+        "--model",
+        help="the model, a gpt- one through Codex (default: $GENOKEEPER_MODEL, else"
+        f" {MODEL})",
     )
     e.add_argument(
         "--tone",

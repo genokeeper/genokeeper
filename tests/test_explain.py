@@ -31,9 +31,14 @@ from genokeeper.explain import (
     Explanation,
     Rejected,
     Source,
+    announce,
+    ask_model,
     cache_key,
     claude_ask,
     claude_command,
+    codex_ask,
+    codex_command,
+    cost,
     explain,
     grounding,
     lookup,
@@ -707,6 +712,83 @@ def _fake_run(
     return calls
 
 
+def _codex_lines(*events: dict[str, Any]) -> str:
+    return "\n".join(json.dumps(e) for e in ({"type": "turn.started"}, *events))
+
+
+def _message(text: str) -> dict[str, Any]:
+    return {"type": "item.completed", "item": {"type": "agent_message", "text": text}}
+
+
+# Codex 0.177.1's `exec --json` lines, trimmed: its `input_tokens` count the cached ones too.
+CODEX_DONE = {
+    "type": "turn.completed",
+    "usage": {
+        "input_tokens": 100,
+        "cached_input_tokens": 60,
+        "cache_write_input_tokens": 10,
+        "output_tokens": 7,
+    },
+}
+
+
+def test_a_gpt_model_is_asked_through_codex(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENAI_API_KEY", "from the parent")
+    lines = _codex_lines(_message("a note"), _message("the answer"), CODEX_DONE)
+    calls = _fake_run(monkeypatch, 0, lines)
+    results: list[dict[str, Any]] = []
+    assert ask_model("the prompt", model="gpt-x", results=results) == "the answer"
+    [call] = calls
+    argv = call["argv"]
+    assert argv == codex_command("gpt-x") and argv[:2] == ["codex", "exec"]
+    disabled = {argv[i + 1] for i, a in enumerate(argv) if a == "--disable"}
+    assert disabled == {"shell_tool", "unified_exec", "apps", "plugins", "hooks"}
+    assert 'web_search="disabled"' in argv and "--ignore-user-config" in argv
+    assert call["input"] == "the prompt" and call["listed"] == []
+    assert "OPENAI_API_KEY" not in call["env"]
+    assert cost(results, {"cached": 0, "written": 1})[1] == (
+        "cost: not reported by Codex\n"
+        "tokens: 30 input, 7 output, 60 cache read, 10 cache creation"
+    )
+
+
+@pytest.mark.parametrize(
+    ("returncode", "stdout", "reason"),
+    [
+        (
+            1,
+            _codex_lines({"type": "turn.failed", "error": {"message": "limit"}}),
+            "limit",
+        ),
+        (0, _codex_lines(CODEX_DONE), "an error line"),
+        (0, _codex_lines(_message("cut off")), "an error line"),
+        (0, "not json", "not its JSON lines"),
+        (0, "[]", "not its JSON lines"),
+    ],
+    ids=["a failed turn", "no message", "an unfinished turn", "no JSON", "no event"],
+)
+def test_codex_ask_refuses_an_error(
+    monkeypatch: pytest.MonkeyPatch, returncode: int, stdout: str, reason: str
+) -> None:
+    _fake_run(monkeypatch, returncode, stdout)
+    with pytest.raises(ExplainError, match=reason):
+        codex_ask("the prompt", model="gpt-x")
+
+
+@pytest.mark.parametrize("command", ["explain", "refresh"])
+def test_a_command_names_the_company_or_the_missing_program(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], command: str
+) -> None:
+    announce("gpt-x", command)
+    announce(MODEL, command)
+    openai, anthropic = capsys.readouterr().err.splitlines()
+    assert command in openai and "OpenAI (gpt-x, through codex)" in openai
+    assert f"Anthropic ({MODEL}, through claude)" in anthropic
+    monkeypatch.setattr(explainer, "which", lambda _: None)
+    with pytest.raises(ValueError, match="`codex`, which is not on PATH"):
+        announce("gpt-x", command)
+
+
 def test_claude_ask_reads_result(monkeypatch: pytest.MonkeyPatch) -> None:
     leaking = ("CLAUDECODE", "ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY")
     for name in leaking:
@@ -838,7 +920,7 @@ def test_dry_run_calls_nothing_and_prints_prompts(
     def refuse(*_: Any, **__: Any) -> Any:
         raise AssertionError("a dry run called out")
 
-    monkeypatch.setattr(explainer, "claude_ask", refuse)
+    monkeypatch.setattr(explainer, "ask_model", refuse)
     monkeypatch.setattr(subprocess, "run", refuse)
     cache = tmp_path / "explanations"
     command = ["explain", "--db", str(store), "--cache", str(cache)]
@@ -847,7 +929,7 @@ def test_dry_run_calls_nothing_and_prints_prompts(
     assert not cache.exists()
     # A real run, answered by a stub, sends exactly the prompts the dry run printed.
     sent = Recorder()
-    monkeypatch.setattr(explainer, "claude_ask", sent)
+    monkeypatch.setattr(explainer, "ask_model", sent)
     assert main(command) == 0
     assert len(sent.prompts) == 3
     for text in sent.prompts:
@@ -862,8 +944,8 @@ def test_dry_run_calls_nothing_and_prints_prompts(
         "failed: 0",
         "calls: 3 made, 0 from the cache",
     ]
-    assert len(run.err.splitlines()) == 3
-    monkeypatch.setattr(explainer, "claude_ask", refuse)
+    assert len(run.err.splitlines()) == 4  # where they go, then one line per finding
+    monkeypatch.setattr(explainer, "ask_model", refuse)
     assert main([*command, "--dry-run"]) == 0
     assert capsys.readouterr().out == f"0 calls to {MODEL}\n"
 
@@ -916,7 +998,7 @@ def test_explain_exits_1_when_a_call_failed(
     def fail(_: str, **__: Any) -> str:
         raise ExplainError("claude exited 1: Failed to authenticate")
 
-    monkeypatch.setattr(explainer, "claude_ask", fail)
+    monkeypatch.setattr(explainer, "ask_model", fail)
     cache = tmp_path / "explanations"
     assert main(["explain", "--db", str(store), "--cache", str(cache)]) == 1
     assert capsys.readouterr().out.splitlines() == [
@@ -1030,7 +1112,7 @@ def test_explain_asks_for_a_stage3_watch_item_as_a_watch_item(
     _medlineplus(lab / "medlineplus" / "20261020" / MEDLINEPLUS_FILE)
     for lang in LANGUAGES:
         sent = Recorder()
-        monkeypatch.setattr(explainer, "claude_ask", sent)
+        monkeypatch.setattr(explainer, "ask_model", sent)
         cache = str(tmp_path / f"e-{lang}")
         command = ["explain", "--db", str(store), "--cache", cache, "--lang", lang]
         assert main(command) == 0
