@@ -77,7 +77,9 @@ DRAGEN_NEEDS_SEX = (
 # GQ 20, the bound of every other call, 1.83% of them were wrong (10,897 of 595,424), above
 # the 1% medium allows; from 40, 0.21% (591 of 282,974). Measured on one public genome,
 # HG002 by DRAGEN 4.4.7 against GIAB v5.0q, and the bound was chosen on the same genome.
-DRAGEN_HARD_INDEL_GQ = 40
+# In a file made without machine learning (`Accepted.older_scale`) it holds single-letter
+# changes too: docs/reference.md, "A DRAGEN gVCF", has the numbers and what they rest on.
+DRAGEN_HARD_GQ = 40
 # The genes of those regions the run names, for a person deciding whether the limit
 # touches them: CBS, which holds most of the statements there, KCNE1, which is on the ACMG
 # secondary-findings list, then the next two by statements (a run from reads of HG002 on
@@ -166,7 +168,7 @@ def built_from(calls_from: str) -> str:
 OLDER_SCALE = "without machine learning"
 OLDER_SCALE_NOTE = (
     "This file was made without DRAGEN's machine-learning step. Its confidence numbers"
-    " are on an older scale that genokeeper has not checked."
+    " are on an older scale, which genokeeper has checked on one public genome."
 )
 
 
@@ -187,6 +189,12 @@ class Accepted:
     version: str
     contigs: Literal["chr", "plain"]
     older_scale: bool = False
+
+    def hard_gq(self, *, indel: bool) -> int:
+        """The least GQ at which this file's indel, or else its single-letter change, reads
+        medium in a difficult region; 0 for no bound beyond every call's."""
+        held = self.caller == DRAGEN and (indel or self.older_scale)
+        return DRAGEN_HARD_GQ if held else 0
 
 
 # What a refusal shows, and `Accepted.version` holds, for a header's version line that

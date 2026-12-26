@@ -718,6 +718,26 @@ def test_a_dragen_file_without_the_machine_learning_line(
 
 
 @pytest.mark.parametrize(
+    ("caller", "older", "indel", "bound"),
+    [
+        ("DRAGEN", False, True, 40),
+        ("DRAGEN", False, False, 0),
+        ("DRAGEN", True, True, 40),
+        ("DRAGEN", True, False, 40),
+        ("DeepVariant", False, True, 0),
+        ("DeepVariant", False, False, 0),
+    ],
+)
+def test_the_bound_in_difficult_regions_by_caller_scale_and_kind(
+    tmp_path: Path, caller: str, older: bool, indel: bool, bound: int
+) -> None:
+    accepted = Accepted(
+        path=tmp_path, caller=caller, version="1", contigs="chr", older_scale=older
+    )
+    assert accepted.hard_gq(indel=indel) == bound
+
+
+@pytest.mark.parametrize(
     ("line", "version"),
     [
         ('##DRAGENVersion=<ID=dragen,Version="SW: 05.121.645.4.0.3, HW: 1">', "4.0.3"),

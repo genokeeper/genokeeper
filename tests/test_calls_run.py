@@ -60,6 +60,7 @@ from genokeeper.calibrate.stage3 import stage3_dir
 from genokeeper.calls import NEEDS_READS
 from genokeeper.deletions.exons import Exon
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE
+from genokeeper.genotype.reliability import StrataIndex
 from genokeeper.pipeline import SEX_FROM_CALLS, STORE_NAME, RunRefused
 from genokeeper.store.db import connect
 
@@ -132,12 +133,12 @@ def _run_calls(g: Genome, gvcf: Path, **kw: Any) -> str:
 
 
 def _bounds_asked(monkeypatch: pytest.MonkeyPatch) -> set[int]:
-    """The bounds on a difficult indel's GQ a run grades with, filled as it runs."""
+    """The bounds on a GQ in a difficult region a run grades with, filled as it runs."""
     asked: set[int] = set()
     grade = pipeline.grade_foreign
 
     def spy(*args: Any, **kw: Any) -> Any:
-        asked.add(kw["hard_indel_gq"])
+        asked.add(kw["hard_gq"])
         return grade(*args, **kw)
 
     monkeypatch.setattr(pipeline, "grade_foreign", spy)
@@ -958,10 +959,15 @@ def test_a_dragen_files_calls_are_graded_as_any_other_callers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     asked = _bounds_asked(monkeypatch)
+    # The mini genome grades no indel: one is added to the sites a run reads.
+    base = genome_bases(genome.lab.fasta, "chr1", BRCA1_HET[1])
+    indel = ("chr1", BRCA1_HET[1], base, f"{base}A")
+    sites = (*pipeline.TRAIT_ALLELES, indel)
+    monkeypatch.setattr(pipeline, "TRAIT_ALLELES", sites)
     gvcf = _gvcf(genome, tmp_path / "in", _as_dragen, header=dragen.HEADER)
     run_id = _run_calls(genome, gvcf)
 
-    assert asked == {calls.DRAGEN_HARD_INDEL_GQ}
+    assert asked == {0, calls.DRAGEN_HARD_GQ}
     with connect(genome.store) as con:
         stored = con.execute(
             "SELECT dosage, level, p_wrong, warnings FROM call WHERE run_id = ?",
@@ -976,6 +982,69 @@ def test_a_dragen_files_calls_are_graded_as_any_other_callers(
     assert all((warning in row[3]) == (row[0] != "unknown") for row in stored)
     assert (het["kind"], het["dosage"], het["level"]) == ("finding", "1", "medium")
     assert (vcf["caller"], vcf["version"]) == ("DRAGEN", "4.4.7")
+
+
+@pytest.mark.parametrize("hard", [True, False])
+@pytest.mark.parametrize("gq", [39, 40])
+@pytest.mark.parametrize("older", [True, False])
+def test_a_single_letter_call_without_machine_learning_needs_gq_40_where_it_is_difficult(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    older: bool,
+    gq: int,
+    hard: bool,
+) -> None:
+    pos = BRCA1_HET[1]
+
+    def as_dragen(record: str) -> str:
+        fields = _as_dragen(record).split("\t")
+        if fields[:2] == ["chr1", str(pos)]:
+            sample = fields[9].split(":")
+            sample[fields[8].split(":").index("GQ")] = str(gq)
+            fields[9] = ":".join(sample)
+        return "\t".join(fields)
+
+    where = [("chr1", pos - 1, pos)] if hard else []
+    strata = StrataIndex.from_intervals("segdup", where)
+    monkeypatch.setattr(pipeline.StrataIndex, "from_beds", lambda _: strata)
+    header = dragen.HEADER.replace(dragen.ML, "") if older else dragen.HEADER
+    run_id = _run_calls(
+        genome, _gvcf(genome, tmp_path / "in", as_dragen, header=header)
+    )
+
+    with connect(genome.store) as con:
+        het = _row(con, run_id, BRCA1_HET[0])
+    low = older and hard and gq == 39
+    assert (het["dosage"], het["level"]) == ("1", "low" if low else "medium")
+
+
+@pytest.mark.parametrize("older", [True, False])
+def test_the_typing_steps_key_holds_the_bound_of_a_file_without_machine_learning(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    older: bool,
+) -> None:
+    """These steps keep graded calls, so another bound builds them again; a file with
+    machine learning keeps the steps it has."""
+    write_slice3f(genome.lab)
+    keys: list[str] = []
+    typing_steps = pipeline.typing_steps
+
+    def spy(*args: Any, **kw: Any) -> Any:
+        keys.append(kw["calls_key"])
+        return typing_steps(*args, **kw)
+
+    monkeypatch.setattr(pipeline, "typing_steps", spy)
+    header = dragen.HEADER.replace(dragen.ML, "") if older else dragen.HEADER
+    gvcf = _gvcf(genome, tmp_path / "in", _as_dragen, header=header)
+    _run_calls(genome, gvcf)
+    monkeypatch.setattr(calls, "DRAGEN_HARD_GQ", 50)
+    _run_calls(genome, gvcf)
+
+    assert len(keys) == 2
+    assert (keys[0] != keys[1]) is older
 
 
 def test_a_dragen_file_needs_the_sex(
@@ -1002,7 +1071,7 @@ def test_the_run_says_when_dragens_file_was_made_without_machine_learning(
     capsys: pytest.CaptureFixture[str],
     older: bool,
 ) -> None:
-    """The grades are the same; the run says it, and records it for every page. A refresh
+    """An easy region's grades are the same; the run says it, and records it. A refresh
     takes no `--sex`: it runs on the one this run was given."""
     header = dragen.HEADER.replace(dragen.ML, "") if older else dragen.HEADER
     raw = genome.lab.paths.raw
