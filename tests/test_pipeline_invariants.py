@@ -3277,12 +3277,14 @@ def _steps(genome: Genome, run_id: str) -> dict[str, Any]:
         return _inputs_json(con, run_id)["steps"]
 
 
-def test_score_genotypes_kept_with_guessed_alleles_are_not_used(
-    genome: Genome, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("version", ["1", "2"])
+def test_score_genotypes_kept_at_other_positions_are_not_used(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch, version: str
 ) -> None:
-    """Step version 1 kept genotypes at alleles that a scoring file only guessed (BR-196)."""
+    """Step version 1 kept genotypes at alleles that a scoring file only guessed (BR-196),
+    version 2 at pairs whose direction the reference does not settle (BR-221)."""
     with monkeypatch.context() as before:
-        before.setattr(pipeline, "PRS_GENOTYPES_STEP_VERSION", "1")
+        before.setattr(pipeline, "PRS_GENOTYPES_STEP_VERSION", version)
         old = _steps(genome, _run_genome(genome))
     new = _steps(genome, _run_genome(genome))
     for step in ("prs_genotypes", "prs_genotypes_research"):
@@ -3466,7 +3468,7 @@ def test_a_wrong_pairing_fails_a_score_step_as_nextflow_does(
     genome: Genome, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The research scores' run is left unassessed and the chosen one's refuses the run, in
-    one line, with nothing of the step kept: as when pgsc_calc itself fails (BR-221)."""
+    one line: as when pgsc_calc itself fails. Only the table is kept, under `-failed`."""
     work = genome.lab.paths.reports / "work"
     real, wrong = pgsc.check_pairing, "pgsc_research"
 
@@ -3479,11 +3481,14 @@ def test_a_wrong_pairing_fails_a_score_step_as_nextflow_does(
     run_id = _run_genome(genome)
     rows = _every_research_score_unassessed(genome, run_id)
     assert all("another variant of its panel" in row[2] for row in rows.values())
+    table = f"{pgsc.SAMPLESET}_ALL_matched.txt.gz"
+    assert [p.name for p in (work / "pgsc_research-failed").iterdir()] == [table]
     shutil.rmtree(work / "pgsc")
     wrong = "pgsc"
-    with pytest.raises(pipeline.RunRefused, match="1 of 1 variants") as refused:
+    with pytest.raises(pipeline.RunRefused, match="1 of 1 pairs") as refused:
         _run_genome(genome)
     assert len(str(refused.value).splitlines()) == 1
+    assert str(refused.value).endswith(str(work / "pgsc-failed"))
     assert not [p for p in (work / "pgsc").iterdir()]
 
 

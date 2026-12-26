@@ -650,6 +650,17 @@ def test_a_pairing_table_that_verifies_nothing_is_refused(tmp_path: Path) -> Non
         pgsc.check_pairing(tmp_path)
 
 
+@pytest.mark.parametrize("damage", ["cut", "short row", "not gzip"])
+def test_a_damaged_pairing_table_is_refused(tmp_path: Path, damage: str) -> None:
+    table = write_pairing(
+        tmp_path, [SNV, "1:100:A:G"] if damage == "short row" else [SNV]
+    )
+    if damage != "short row":
+        table.write_bytes(table.read_bytes()[:-9] if damage == "cut" else b"not gzip")
+    with pytest.raises(pgsc.PgscFailed, match="unreadable"):
+        pgsc.check_pairing(tmp_path)
+
+
 def _scoring_file(path: Path, variants: int) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = "".join(f"rs{n}\tA\n" for n in range(variants))
@@ -770,6 +781,22 @@ def test_a_docker_that_damages_appends_is_refused_before_pgsc_calc(
     monkeypatch.setattr(pgsc, "check_appends", refuse)
     with pytest.raises(DockerUnavailable, match="damages"):
         _batched_run(tmp_path, monkeypatch, [])  # no image: a run would fail on it
+
+
+def test_a_wrong_pairing_is_refused_after_the_first_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The table holds no score, so the first batch's is every batch's: the next ones, an
+    hour each, are not run (`image` has one: a second run would fail on it)."""
+    real = pgsc.check_containment
+
+    def check(work: Path) -> None:
+        real(work)
+        write_pairing(work, [REVERSED])
+
+    monkeypatch.setattr(pgsc, "check_containment", check)
+    with pytest.raises(pgsc.PgscFailed, match="BR-221"):
+        _batched_run(tmp_path, monkeypatch, [PINNED["plink2"]])
 
 
 @pytest.mark.parametrize("read", [pgsc.parse_results, pgsc.parse_similarity])
