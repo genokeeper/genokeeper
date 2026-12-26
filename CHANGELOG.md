@@ -433,6 +433,9 @@ What the next run costs after 0.3.1 (an older version repeats more):
 - The README, the reference and the bootstrap name ClinPGx's licence as the licence file in its
   download of 2026-12-05 does, CC BY-SA 4.0; they said CC BY-NC-SA 4.0. The README and the PyPI
   page now count five non-commercial components, ClinPGx listed apart.
+- The public HG002 demo is rebuilt with 0.4.0 (`hg002-0.4.0`), so it shows the corrections above: 409 results, 83 of
+  them at the default thresholds (401 and 54 before). All 45 chosen polygenic scores are assessed there, 14 before, and
+  its ClinPGx drug results follow the source's text for HG002's own genotype (BR-218).
 - The demo's hosted dashboard has a title and a description of its own.
 - A release is refused in CI while the HG002 demo it pins has another store schema, which `genokeeper demo` would refuse
   after the release (BR-140).

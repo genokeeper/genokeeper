@@ -58,7 +58,7 @@ documents it links to.
 - Closest reference groups (`ancestry:closest`, 0.4.0): optional, on `genokeeper build-fine-panel`'s two
   references (AADR Human Origins; a second for the Ashkenazi group) and the `ancestry_fine` table.
 - Research layer: rare predicted variants in PanelApp's Intellectual disability panel (`panelapp:`).
-- Public HG002 demo (0.3.0): `genokeeper demo` installs it; `python -m genokeeper.demo build|package`.
+- Public HG002 demo (0.4.0): `genokeeper demo` installs it; `python -m genokeeper.demo build|package`.
 - Questions about the user's genome: the `genome-ask` skill answers from `uv run genokeeper
   query --json` ([.claude/skills/genome-ask/SKILL.md](.claude/skills/genome-ask/SKILL.md)).
 

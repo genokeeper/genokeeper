@@ -57,7 +57,7 @@ uvx genokeeper demo
 ```
 
 It downloads the published HG002 demo, the findings store of a GIAB reference sample (about
-680 MB), into `~/genokeeper-demo`. The manifest is checked against the sha256 the package pins
+690 MB), into `~/genokeeper-demo`. The manifest is checked against the sha256 the package pins
 and each file against the manifest. It then writes the dashboard there, which takes a few
 minutes, and ends with where the dashboard is, how to ask Claude Code about it, and questions to
 try:
@@ -155,8 +155,8 @@ weak evidence. Each finding carries two measures:
 
 **The HG002 demo.** The same pipeline run on GIAB's HG002, a public reference genome, is at
 [genokeeper.github.io/genokeeper](https://genokeeper.github.io/genokeeper/). In the matrix's
-loosest cell, any genotype and any evidence, HG002 has 401 results; at the default thresholds,
-54 remain, and 5 at high reliability and strong evidence. The site shows what a newer ClinVar
+loosest cell, any genotype and any evidence, HG002 has 409 results; at the default thresholds,
+83 remain, and 5 at high reliability and strong evidence. The site shows what a newer ClinVar
 release changed and how often each kind of call is wrong, with the samples it was measured on.
 `uvx genokeeper demo`, at the top of this page, puts the same store in a folder you can ask
 questions about.
@@ -673,7 +673,7 @@ connection.
 ### Can I try it without sequencing my genome?
 
 Yes. The [HG002 dashboard](https://genokeeper.github.io/genokeeper/dashboard.html) opens in your
-browser. `uvx genokeeper demo` downloads the same results (about 680 MB) on macOS or Linux, into a
+browser. `uvx genokeeper demo` downloads the same results (about 690 MB) on macOS or Linux, into a
 folder you can ask questions about.
 
 ### What hardware, time and disk space does it need?
