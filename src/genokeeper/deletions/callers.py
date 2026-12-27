@@ -26,7 +26,10 @@ bound.
 """
 
 from collections.abc import Collection, Iterator, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
+
+import pysam
 
 from genokeeper.containers import run_container
 from genokeeper.deletions.screen import Deletion
@@ -299,6 +302,35 @@ def depth_ratio(values: Mapping[str, str]) -> float | None:
     except KeyError, ValueError:
         return None
     return None if left == 0 or right == 0 else inside / (left + right)
+
+
+def over_readable(
+    calls: Sequence[Deletion], fasta: Path, min_length: int
+) -> list[Deletion]:
+    """`calls`, the `depth_ratio` of those of `min_length` or more taken over the bases a
+    read can cover (BR-044). DELLY counts reads over the whole call and over half its length
+    on each side, a chromosome's end or the FASTA's N bases (centromeres, gaps) included, so
+    over 1 Mb its ratio says little: 0.69 to 8.3 on HG002's false calls, 0.89 to 1.4 here. A
+    ratio with nothing readable inside or beside the call stays DELLY's."""
+    with pysam.FastaFile(str(fasta)) as reference:
+
+        def readable(chrom: str, start: int, end: int) -> int:
+            bases = reference.fetch(chrom, max(start, 0), end)
+            return len(bases) - bases.count("N") - bases.count("n")
+
+        def corrected(d: Deletion) -> Deletion:
+            if d.depth_ratio is None or d.length < min_length:
+                return d
+            half = d.length // 2
+            inside = readable(d.chrom, d.pos, d.end)
+            beside = readable(d.chrom, d.pos - half, d.pos) + readable(
+                d.chrom, d.end, d.end + half
+            )
+            if not inside or not beside:
+                return d
+            return replace(d, depth_ratio=d.depth_ratio * beside / inside)
+
+        return [corrected(d) for d in calls]
 
 
 def _of_type(svtype: str, info: Mapping[str, str], ref: str, alt: str) -> bool:

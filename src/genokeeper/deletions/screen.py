@@ -283,6 +283,16 @@ def _reciprocal(d: Deletion, p: PopulationSv, distance: int = 0) -> float:
     return max(overlap, 0) / max(d.length, p.end - p.pos)
 
 
+def depth_disagrees(d: Deletion, t: DeletionThresholds) -> bool:
+    """Whether a call of `depth_decides_from` or more has a depth ratio that does not drop:
+    the run withholds it, and the calibration leaves it out of the calls it judges."""
+    return (
+        d.length >= t.depth_decides_from
+        and d.depth_ratio is not None
+        and d.depth_ratio >= t.max_depth_ratio
+    )
+
+
 def common_match(
     d: Deletion,
     population: Sequence[PopulationSv],

@@ -268,16 +268,37 @@ def test_a_megabase_the_depth_does_not_see_is_withheld(
     if withheld:
         (entry,) = json.loads(str(statement["claim"]))[WITHHELD]
         assert entry["value"]["depth_ratio"] == ratio
-    # In a gene the gate stops (PCSK9) the call stays a non-finding: an unassessed row
-    # needs the topic a non-finding has none of.
-    pcsk9 = _shown("PCSK9", chrom="chr1", pos=55039000, end=55039000 + (end - 43044000))
-    pcsk9 = replace(
-        pcsk9,
-        call_class=shown.call_class,
-        deletion=replace(pcsk9.deletion, depth_ratio=ratio),
+
+
+def test_a_withheld_megabase_is_one_statement_naming_its_genes(tmp_path: Path) -> None:
+    """The depth speaks of the event, not of a gene: one unassessed statement names every
+    gene it hits, under risks where it would be a risk in one of them, else under its first
+    gene's topic, else (the gene gate stops it in each) under research. A megabase the
+    depth supports keeps a statement per gene, as what it means differs by gene."""
+    genes = {"BRCA1": (2, 3), "PALB2": (1,), "PCSK9": (4,)}
+    end = 43044000 + 10**6
+    shown = _shown(end=end, exons=genes)
+    seen = replace(shown, deletion=replace(shown.deletion, depth_ratio=1.0))
+    collected = _collect(tmp_path, [seen])
+    (statement,) = _gene_rows(collected)
+    assert statement["statement_id"] == f"deletions:large:chr17:43044000-{end}"
+    assert (statement["gene"], statement["vid"]) == (None, None)
+    assert (statement["kind"], statement["topic"]) == (str(Kind.UNASSESSED), "risks")
+    assert statement["reason"] == DEPTH_DISAGREES
+    claim = json.loads(str(statement["claim"]))
+    assert claim["genes_hit"] == {g: list(n) for g, n in genes.items()}
+    (entry,) = claim[WITHHELD]
+    assert entry["value"]["genes_hit"] == claim["genes_hit"]
+    assert entry["would_be"] == str(Kind.FINDING)
+    assert [(r.variant, r.call) for r in collected.rows] == [(None, None)] * 2
+
+    stopped = replace(seen, exons={"PCSK9": (4,)})
+    (statement,) = _gene_rows(_collect(tmp_path, [stopped]))
+    assert (statement["kind"], statement["topic"]) == (
+        str(Kind.UNASSESSED),
+        str(Topic.RESEARCH),
     )
-    (statement,) = _gene_rows(_collect(tmp_path, [pcsk9]))
-    assert (statement["kind"], statement["topic"]) == (str(Kind.NON_FINDING), None)
+    assert len(_gene_rows(_collect(tmp_path, [shown]))) == len(genes)
 
 
 def test_class_sets_rate_and_warnings(tmp_path: Path) -> None:

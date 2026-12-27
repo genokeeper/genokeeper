@@ -413,13 +413,20 @@ def hidden_by(
         return f"validity_below:{f.min_validity}"
     if f.topic is not None and finding["topic"] != f.topic:
         return "topic"
-    if f.gene is not None and (finding["gene"] or "").lower() != f.gene.lower():
+    if f.gene is not None and not names_gene(finding, f.gene):
         return "gene"
     if f.marker is not None and not _marker_matches(finding, f.marker):
         return "marker"
     if f.text is not None and not _text_matches(finding, f.text):
         return "text"
     return None
+
+
+def names_gene(finding: dict[str, Any], gene: str) -> bool:
+    """Whether the statement is on `gene` (case-insensitive): its own, or one of the genes an
+    event's claim names (`genes_hit`, a withheld deletion of a megabase or more)."""
+    genes = [finding["gene"] or "", *(finding["claim"] or {}).get("genes_hit", ())]
+    return gene.lower() in (g.lower() for g in genes)
 
 
 def _descending(value: float | None) -> tuple[bool, float]:

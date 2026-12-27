@@ -255,6 +255,7 @@ from genokeeper.deletions.screen import (
     Screen,
     _Index,  # pyright: ignore[reportPrivateUsage]
     classify,
+    depth_disagrees,
     is_short,
     rare,
 )
@@ -851,8 +852,13 @@ def build_deletions(
                 raise _refused(library, results.failed, "deletion")
             s = load_screen(lab, grading, [*results.called, *truth_all], work)
             # The screen's `SHORT` cut first: DELLY's calls from half of `min_length` only
-            # confirm Dysgu's, and are never counted as calls.
-            shown = [d for d in results.called if not is_short(d, t)]
+            # confirm Dysgu's, and are never counted as calls. Nor are those the run
+            # withholds by their depth: the rates are of the calls it grades.
+            shown = [
+                d
+                for d in results.called
+                if not is_short(d, t) and not depth_disagrees(d, t)
+            ]
             calls[library], found[library] = judge_library(
                 work / "deletions-truth",
                 shown,
@@ -1446,7 +1452,9 @@ def build_insertions(lab: Path, threads: int) -> None:
             distance=t.max_distance,
             classify=of,
         )
-        calls[library] = [*judged_calls, *mei_calls]
+        # An insertion is a point: it touches a target as one base does (BR-037).
+        points = [(c, 1, ok) for c, _, ok in judged_calls]
+        calls[library] = [*points, *mei_calls]
         found[library] = [*((band_of(n, t), ok) for n, ok in judged_truth), *mei_truth]
     assert s is not None
 

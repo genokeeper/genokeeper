@@ -72,6 +72,18 @@ calibration table first (below). A new demo command also avoids an install that 
 - `genokeeper demo` prints a line once the manifest, the store and the refresh log have matched their sha256.
 - The README and the PyPI page give the demo's size on disk, about 880 MB for a download of 690 MB.
 
+- **A false deletion of a large piece of a chromosome is no longer shown gene by gene.** A real deletion of a million
+  letters or more halves the number of reads along it. The check for that counted places no read can cover, such
+  as the middle of a chromosome, and so let one false call through on the public genome HG002: a deletion of
+  52.7 million letters that read as a possible loss of DPYD, a drug gene. The check now leaves those places out, and
+  each such call is one "not graded" line that names its genes. On HG002, 97 lines become 25, and the DPYD one is
+  gone (BR-044).
+- The calibration of large deletions no longer counts the calls that check withholds, and the calibration of
+  insertions treats an insertion as one point, whatever its length, so its rates of false calls come out slightly
+  lower (BR-037). **Run `uv run genokeeper calibrate` again**: the `deletions`, `insertions` and `cnv` tables have to
+  be built anew, and until then those three screens are not assessed. The alignment and the variant calling
+  are not repeated.
+
 ## [0.5.0] — 2026-12-27
 
 Genokeeper now also reads a gVCF from DRAGEN, Illumina's variant caller. This version also corrects an error

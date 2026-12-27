@@ -9,6 +9,7 @@ under test."""
 import gzip
 import threading
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -19,12 +20,14 @@ from genokeeper.deletions.callers import (
     caller_min_length,
     deletions_only,
     filter_expression,
+    over_readable,
     read_deletions,
     read_records,
     run_delly,
     run_dysgu,
 )
 from genokeeper.deletions.exons import PRIMARY
+from genokeeper.deletions.screen import Deletion
 
 FIXTURES = Path(__file__).parent / "fixtures" / "hg002"
 DELLY = FIXTURES / "hg002.delly.vcf.txt"
@@ -107,6 +110,25 @@ def test_delly_depth_ratio(tmp_path: Path) -> None:
     assert hand.callers == {"delly": "DEL00000002 QUAL 960"}
     assert flanks_zero.depth_ratio is None
     assert left_zero.depth_ratio is None
+
+
+def test_megabase_ratio_leaves_out_bases_no_read_covers(tmp_path: Path) -> None:
+    """BR-044: DELLY's ratio is over the whole call and half its length on each side. From
+    `min_length` on, the N bases in either (no read lies there) are left out; a shorter
+    call, one without a ratio and one with nothing readable to compare keep DELLY's."""
+    fasta = tmp_path / "ref.fa"
+    # 100 readable, 60 N, 240 readable: a call at 100-200 has 40 of its 100 bases readable.
+    fasta.write_text(">chr1\n" + "A" * 100 + "N" * 60 + "a" * 240 + "\n")
+    d = Deletion("chr1", 100, 200, "A", "0/1", {"delly": "1 QUAL 9"}, 0.4)
+    # The left flank clipped at the chromosome's start: 20 + 50 of the usual 100 bases.
+    clipped = replace(d, pos=20, end=120, depth_ratio=8 / 7)
+    kept = [replace(d, depth_ratio=None), replace(d, pos=100, end=160), d]
+    whole, edge, none, all_n, _ = over_readable([d, clipped, *kept], fasta, 60)
+    assert whole.depth_ratio == pytest.approx(1.0)
+    # Inside, 80 of 100 bases readable; beside, 20 on the left and, of 50, 10 on the right.
+    assert edge.depth_ratio == pytest.approx(8 / 7 * (30 / 80))
+    assert (none.depth_ratio, all_n.depth_ratio) == (None, 0.4)
+    assert over_readable([d], fasta, 101) == [d]
 
 
 def test_deletions_only_measures_from_ref(tmp_path: Path) -> None:

@@ -224,8 +224,8 @@ def _exons_sha256() -> str:
 def deletion_versions(lab: Path, fasta_sha: str, grading: Grading) -> dict[str, str]:
     """The versions a deletion table is measured under: the three images, the sha256 of the
     exon resource, of the mask's two BEDs, the repeats' BED and gnomAD-SV, `[deletions]` as
-    JSON without `config.SHOWN_ONLY` (rules the table never reads), both Truvari option
-    sets, `deletions_only`'s per-caller filters (`caller_filter`, as the run's step keys
+    JSON without `config.SHOWN_ONLY` (rules the class tables do not read), the megabase rule
+    (`screen.depth_disagrees`), whose calls this table leaves out, both Truvari option sets, `deletions_only`'s per-caller filters (`caller_filter`, as the run's step keys
     hold them), the three step versions, the FASTA's sha256, the class table's format
     (`classes.FORMAT_KEY`: a table of another format is stale) and the form of the `extra`
     `ClassTable.cautions` reads (`OUTSIDE_VERSION`); not HG002's truth, which the run never
@@ -241,6 +241,7 @@ def deletion_versions(lab: Path, fasta_sha: str, grading: Grading) -> dict[str, 
         "deletions": json.dumps(
             {k: v for k, v in asdict(t).items() if k not in SHOWN_ONLY}, sort_keys=True
         ),
+        "megabase_rule": f"from {t.depth_decides_from} bp, over readable bases",
         "between_callers": " ".join(BETWEEN_CALLERS),
         "against_truth": " ".join(AGAINST_TRUTH),
         "delly_filter": caller_filter("delly", t.min_length),
