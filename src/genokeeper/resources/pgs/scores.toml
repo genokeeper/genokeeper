@@ -15,6 +15,7 @@
 # development sample, in its own codes (MAE multi-ancestry including European, MAO
 # excluding European, GME Greater Middle Eastern, ASN Asian unspecified).
 # licence: the catalog's licence field, verbatim.
+# sex: "male" or "female" for a score of a disease only one sex can have; else left out.
 # The topic comes from efo_topics.tsv by trait_efo.
 #
 # Slice 3g (closing design, "Slice 3g", 2026-10-30) adds the scores after Parkinson's disease,
@@ -102,6 +103,7 @@ trait_efo = "MONDO_0005159"  # prostate carcinoma
 publication = "Tanha HM et al., HGG Adv 2025, doi:10.1016/j.xhgg.2025.100477"
 development_ancestry = "GWAS EUR 75.8%, EAS 11.7%, AFR 9.1%, AMR 3.4%"
 evaluations = [["PPM022688", "EUR"], ["PPM022693", "EUR"]]
+sex = "male"
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 
 # East Asian and European GWAS, evaluated in held-out cohorts of four ancestries.
@@ -495,6 +497,7 @@ trait_efo = "MONDO_0005447"  # testicular cancer
 publication = "Hu J et al., PLoS Genet 2026, doi:10.1371/journal.pgen.1012308"
 development_ancestry = "GWAS EUR 100%"
 evaluations = [["PPM038189", "EUR"]]
+sex = "male"
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 
 # INTERVENE score of a European GWAS, evaluated for incident depression in FinnGen, the

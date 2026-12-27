@@ -100,6 +100,18 @@ Read each changed or new row on ClinVar's page before taking it: leave out a tum
 class that rests on a drug, and say so in the file. The dates in the header
 always differ; a new version (`vcv`) alone changes nothing.
 
+Build the list of conditions again too, from the lab's newest ClinGen and GenCC files:
+
+```bash
+uv run python scripts/conditions.py <lab>/clingen/<date>/gene-validity.csv \
+  <lab>/gencc/<date>/gencc-submissions.tsv > /tmp/conditions.tsv
+diff src/genokeeper/resources/checks/conditions.tsv /tmp/conditions.tsv
+```
+
+A new condition prints `?` for its area and its Russian name: write both by hand, the name a medical
+source uses where there is one. The script stops at a gene left without a condition; name one in
+`src/genokeeper/resources/checks/genes.tsv`, with the reason.
+
 The HG002 demo is published apart from a release, from the maintainer's machine, and no demo
 file is attached to a release of this repository (Zenodo would archive it):
 

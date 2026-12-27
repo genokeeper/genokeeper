@@ -41,6 +41,9 @@ calibration table first (below). A new demo command also avoids an install that 
   no list calls recessive. Before, that one stayed "no finding". In that release this concerns RAD50, ROBO1,
   KCNE1, AFG2B and ATP5F1D. The pair raises neither variant's level: a RAD50 partner graded as conflicting
   stays so, and the default view leaves it out (BR-216).
+- **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
+  now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
+  `--sex`, both are not assessed and the reason says so (BR-238).
 - `genokeeper query`, `show` and `genotype` with `--json` say three more things about each result: whom it is for
   (`audience`), whether it is the one most people have (`typical`), and whether it is about dementia or another
   late-onset brain disease (`sensitive`). Stored runs have them at once. `typical` is worked out only for drug genes, repeats and

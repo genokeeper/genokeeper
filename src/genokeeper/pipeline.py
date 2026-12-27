@@ -578,6 +578,7 @@ from genokeeper.sex import (
     SexRefused,
     copies,
     measure_ratios,
+    score_sex,
     sex_from_x_share,
     x_het_share,
 )
@@ -5874,17 +5875,20 @@ def run_genome(
             for a, b, phase in json.loads(steps["phases"].path.read_text()):
                 phases[(_as_allele(a), _as_allele(b))] = Phase(phase)
 
+    one_sex = score_sex(sex, foundation.dosage, grading.dosage)
     prs_source = PrsSource(
         scores=prs.scores,
         results=prs_results,
         apoe=apoe,
         apoe_phase=phases.get((APOE_E4, APOE_E2)),
         not_covered=load_not_covered(),
+        sex=one_sex,
     )
     prs_research_source = ResearchScoreSource(
         scores=research_scores,
         results=research_results,
         failed=research_failed,
+        sex=one_sex,
     )
     panelapp_source, panelapp_record = _panelapp_layer(
         lab, predicted=predicted_source, pending=pending
