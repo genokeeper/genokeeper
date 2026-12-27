@@ -16,6 +16,18 @@ an install that seems to hang on Python 3.15.
   a finding at two copies, or at one copy each of two variants unless both lie on the same chromosome copy). The
   drug rows stay as they were (BR-202).
 
+- **PharmCAT is now 3.5.1 (was 3.4.0).** Run `bash scripts/bootstrap.sh` first: it fetches the new image (about
+  2 GB) and PharmCAT's new list of positions (12 KB). Then run `uv run genokeeper calibrate --only slice3f`: that table
+  was measured with the old list, and until it is rebuilt the results that rest on it are not assessed.
+  - CYP2C19 `*2` no longer needs a particular letter at rs12769205 and rs3758581. Two copies of `*2`'s own variant
+    beside one copy of rs12769205 gave no call; they now read `*2/*2`, a poor metabolizer (clopidogrel among the
+    drugs).
+  - New alleles: CYP2C19 `*43` to `*52` and NAT2 `*76`. TPMT `*8` beside a no-function allele reads
+    "Intermediate Metabolizer", no longer "Possible Intermediate". More FDA drug entries: 203 drugs in all, 197 before.
+  - On the public genomes HG002, HG003 and HG004, called from GIAB's published genotypes, none of the 25 genes changed
+    its call; two or three drug entries were added to each.
+  - PharmCAT now also matches APOE but does not report it yet. Genokeeper leaves that out: its own APOE result
+    stays the only one.
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
   instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that

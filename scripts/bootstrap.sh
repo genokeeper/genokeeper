@@ -68,8 +68,8 @@
 #               SDF of it built (`rtg format`, stamped with its sha256) where
 #               `python -m genokeeper.calibrate layout` names it; recorded only once all
 #               are there. After tools38 and pharmcat.
-#   pharmcat    PharmCAT 3.4.0's release assets pharmcat_positions_3.4.0.vcf.bgz and its .csi,
-#               sha256-pinned to the digests GitHub publishes, in pharmcat/3.4.0/;
+#   pharmcat    PharmCAT 3.5.1's release assets pharmcat_positions_3.5.1.vcf.bgz and its .csi,
+#               sha256-pinned to the digests GitHub publishes, in pharmcat/3.5.1/;
 #   cpic        CPIC's gene-drug pairs and MT-RNR1's allele names, JSON rows from CPIC's
 #               API, fetched whole and never resumed, checked by genokeeper's reader, in
 #               cpic/<fetch date as YYYYMMDD, UTC>/, filed only when a file differs from
@@ -251,11 +251,11 @@ dv_model_files="example_info.json:15ae88dfbe01fe3fcd624592d5db3e67 model.example
 cgd_url=https://research.nhgri.nih.gov/CGD/download/txt/CGD.txt.gz
 cgd_file=CGD.txt.gz
 # PharmCAT's positions (genokeeper.pgx.pharmcat.positions_path), name:sha256. The sha256s are
-# the asset digests GitHub's release API gives for tag v3.4.0 (published 2026-07-14, read
-# 2026-10-20), so a re-uploaded asset is refused.
-pharmcat_version=3.4.0
+# the asset digests GitHub's release API gives for tag v3.5.1 (published 2026-12-18, read
+# 2026-12-27), so a re-uploaded asset is refused.
+pharmcat_version=3.5.1
 pharmcat_base=https://github.com/PharmGKB/PharmCAT/releases/download/v$pharmcat_version
-pharmcat_files="pharmcat_positions_$pharmcat_version.vcf.bgz:01a28fe31675c9e8a8b18bcab4afb82a62abdfea6606856aeca0e0378e7d6b58 pharmcat_positions_$pharmcat_version.vcf.bgz.csi:eb536edd898613977e7429469e4a8fceb31afc85a839f98423272f90a9491ac4"
+pharmcat_files="pharmcat_positions_$pharmcat_version.vcf.bgz:68a3c5dddeedebc8b20f83f4232559ba6af063f77d405370192d154873d65a13 pharmcat_positions_$pharmcat_version.vcf.bgz.csi:91bb98eb57d58f7995c13296e6c2af09db2affc564899a4833db43251b04bb42"
 # CPIC's current data from its API (PostgREST), name:query: the gene-drug pairs with their
 # CPIC levels, and MT-RNR1's allele names (genokeeper.evidence.pgx.CPIC_FILES). CPIC updates
 # them in place and publishes no checksum, so each fetch is filed under its date with its

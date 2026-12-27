@@ -709,7 +709,7 @@ ALDY_STEP_VERSION = "1"
 HLA_READS_STEP_VERSION = "1"
 OPTITYPE_STEP_VERSION = "1"
 T1K_STEP_VERSION = "1"
-PHARMCAT_STEP_VERSION = "2"  # 2: phase sets and trusted alleles (slice 3f)
+PHARMCAT_STEP_VERSION = "3"  # 2: phase sets, trusted alleles (slice 3f); 3: 3.5.1
 # 2: no guessed allele beside a named one (BR-196); 3: no undecided pair (BR-221); 4: BR-226
 PRS_GENOTYPES_STEP_VERSION = "4"
 # 2: --min_overlap 0; 3: no --keep_multiallelic; 4: no row for a no-call (BR-220)
