@@ -567,6 +567,9 @@ def test_json_has_exact_keys(con: duckdb.DuckDBPyConnection) -> None:
         "sources",
         "gene_call",
         "dates",
+        "audience",
+        "typical",
+        "sensitive",
     }
     assert finding["gene_call"] is None  # a variant finding has none
     assert set(finding["marker"]) == {"rsid", "grch38"}

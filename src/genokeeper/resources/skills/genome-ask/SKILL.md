@@ -830,6 +830,15 @@ Each finding has these keys:
     eleven trait statements, information);
   - `id`: the source's own id, e.g. the variation id, the gene, the annotation id;
   - `version`: the source release, e.g. `20261011`.
+- `audience` — whom a finding is for: `doctor` (a disease risk that is no polygenic score),
+  `prescriber` (a drug result), `family` (carrier status), `interest` (scores, traits, ancestry
+  and ClinPGx's annotations below level 1), or `typical` (`typical` is true); null for a
+  statement that is not a finding. It is not a grade: the evidence and the reliability are.
+- `typical` — whether a drug-gene or repeat result is the one most people have, which the
+  dashboard folds. It speaks only of what was read, never of a drug's safety.
+- `sensitive` — whether it is about dementia or another brain disease that starts late in life
+  and that no treatment stops (APOE, HTT, C9orf72, the late ataxias' repeats, the Alzheimer's
+  and Parkinson's scores). It says nothing about what was found.
 - `dates` — from the run snapshots beside the store (null without them, and always in
   `sites`); a date is `YYYY-MM-DD` or null:
   - `first_found`: the date of the first snapshot in which the statement was a finding
@@ -1001,8 +1010,9 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   result, not an absence. An unresolved gene sits in `unassessed`: say it could not be
   called and why (its `gene call unresolved: …` warning), never a phenotype for it.
 - `pharmgkb:<annotation_id>` — a PharmGKB (ClinPGx) clinical annotation of level 1B
-  (strong) or 2A/2B (moderate) at a marker, in a gene PharmCAT's report gives no drug
-  (outside PharmCAT's genes, or F2, F5 and IFNL3): a finding where the source's text gives
+  (strong) or 2A/2B (moderate) at a marker, outside PharmCAT's genes, or in one of them on a drug
+  its report does not name (nevirapine in CYP2B6 beside `pharmcat:CYP2B6`; each answers for its
+  own drugs): a finding where the source's text gives
   the user's genotype more risk or less response than another, which is often the common
   genotype without the variant; a non-finding where it gives it less risk or more response.
   Give `text` in short with what it compares, and beside it how common the genotype is

@@ -55,8 +55,9 @@ BASE_NAME = "pharmcat"
 # The genes PharmCAT 3.5.1 calls: those its positions file defines (INFO PX of the pinned
 # file, read 2026-12-27; APOE left out, `NOT_REPORTED`) and those it takes only as outside
 # calls (HLA-A, HLA-B, MT-RNR1).
-# PharmGKB's annotations in these genes are PharmCAT's to answer where its report gives the
-# gene a drug (`evidence.pharmgkb.left_by_pharmcat`).
+# PharmGKB's annotations in these genes are PharmCAT's to answer: at levels 1B to 2B where
+# its report names their drug (`evidence.pharmgkb.left_by_drug`), at level 3 where it gives
+# the gene any drug (`left_by_pharmcat`).
 PHARMCAT_GENES = frozenset(
     {
         *("ABCG2", "CACNA1S", "CFTR", "CYP2B6", "CYP2C19", "CYP2C9", "CYP2D6"),
