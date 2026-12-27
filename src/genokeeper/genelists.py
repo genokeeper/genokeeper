@@ -16,7 +16,8 @@ no source and no evidence module, which import it.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import cache
 from importlib.resources import files
 
 INHERITANCE = frozenset({"AD", "AR", "XL"})
@@ -184,10 +185,27 @@ def parse_screen_genes(text: str) -> dict[str, ScreenGene]:
     return genes
 
 
+@cache
 def load_screen_genes() -> dict[str, ScreenGene]:
-    """The packaged screen genes (DPYD, CHEK2)."""
+    """The packaged screen genes: DPYD, CHEK2 and the genes the file's rule adds."""
     folder = files("genokeeper").joinpath("resources", "genelists")
     return parse_screen_genes(folder.joinpath(SCREEN_GENES).read_text())
+
+
+def screen_lists(lists: Mapping[str, GeneList]) -> dict[str, GeneList]:
+    """`lists` as the structural screens place a loss by: a recessive screen gene is a
+    carrier gene there (in Tier 4), whichever way ACMG's lists or CGD leave it open, as
+    the file's rule took it for its recessive disease."""
+    tier4 = lists["carrier_tier4"]
+    recessive = {
+        g.gene: g.inheritance
+        for g in load_screen_genes().values()
+        if g.placement == "lof" and g.inheritance != "AD"
+    }
+    return {
+        **lists,
+        "carrier_tier4": replace(tier4, genes=tier4.genes | recessive),
+    }
 
 
 def screen_overrides() -> dict[str, tuple[str, str]]:

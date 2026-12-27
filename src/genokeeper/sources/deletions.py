@@ -41,7 +41,12 @@ from genokeeper.deletions.screen import (
 )
 from genokeeper.evidence.clinvar import placement
 from genokeeper.evidence.predicted import BOTH_COPIES, GENETICIST_NOTE, lof_gene_gate
-from genokeeper.genelists import carrier_genes, gene_mode
+from genokeeper.genelists import (
+    carrier_genes,
+    gene_mode,
+    load_screen_genes,
+    screen_lists,
+)
 from genokeeper.sources import Collected, Fields, Row, RunContext
 from genokeeper.sources.panel import CLAIM_SCHEMA, WITHHELD, withheld_entry
 from genokeeper.store.db import Kind, Level, RowType, Topic, Validity
@@ -271,13 +276,17 @@ class DeletionSource:
         that: why the gene gate stopped it, or the gene's override note (A4), which places
         it as the override's class instead of the gate; None where the gate placed it."""
         d = shown.deletion
-        inheritance = ctx.inheritance.get(gene)
+        # A screen gene's own row says which inheritance it was taken for (CGD names more
+        # than one for some).
+        screened = load_screen_genes().get(gene)
+        inheritance = screened.inheritance if screened else ctx.inheritance.get(gene)
+        lists = screen_lists(ctx.lists)
         if gene in self.placement_overrides:
             cls, note = self.placement_overrides[gene]
             kind, topic, _ = placement(
                 cls=cls,
                 gene=gene,
-                lists=dict(ctx.lists),
+                lists=lists,
                 dosage=_dosage(d.gt),
                 inheritance=inheritance,
                 male=ctx.male,
@@ -286,10 +295,10 @@ class DeletionSource:
             return kind, topic, note
         blocked = lof_gene_gate(
             gene,
-            mode=gene_mode(gene, ctx.lists, inheritance),
+            mode=gene_mode(gene, lists, inheritance),
             dosage=_dosage(d.gt),
             filtered=True,
-            carrier=carrier_genes(ctx.lists),
+            carrier=carrier_genes(lists),
             haploinsufficient=self.haploinsufficient,
         )
         if blocked == BOTH_COPIES:
@@ -299,7 +308,7 @@ class DeletionSource:
         kind, topic, _ = placement(
             cls="pathogenic",
             gene=gene,
-            lists=dict(ctx.lists),
+            lists=lists,
             dosage=_dosage(d.gt),
             inheritance=inheritance,
             male=ctx.male,

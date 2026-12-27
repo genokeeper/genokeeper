@@ -43,7 +43,7 @@ MANE_SHA256 = "71d4b3c89c9d948683bf0db5d81b00d9ae9f3b943177b74cbd87e68f08e34d66"
 MANE_TAGS = ("MANE_Select", "MANE_Plus_Clinical")
 RESOURCE = "exons.GRCh38.tsv"
 COLUMNS = ("gene", "transcript", "number", "chrom", "start", "end", "tag")
-SCREEN_GENES_NOTE = "and the screen genes of genelists/screen_genes.tsv (DPYD, CHEK2)"
+SCREEN_GENES_NOTE = "and the screen genes of genelists/screen_genes.tsv"
 SPANS = "genes.GRCh38.tsv"
 SPAN_COLUMNS = ("gene", "chrom", "start", "end")
 PARALOG_SPAN_GENES = (
@@ -143,7 +143,7 @@ def cut_exons(
 
 
 def listed_genes() -> set[str]:
-    """The ACMG SF and carrier Tier 3 genes and the screen genes (192)."""
+    """The ACMG SF and carrier Tier 3 genes and the screen genes (760)."""
     lists = load_gene_lists()
     return (
         set(lists["acmg_sf"].genes)

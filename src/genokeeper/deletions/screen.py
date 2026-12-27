@@ -42,6 +42,15 @@ CALLER_NAMES = {
 # depth should move and does not; under `long_from` a deletion often moves it too little.
 NO_DEPTH = "read depth does not support it"
 SHORT_DEPTH = "read depth does not show it, which a deletion this short often cannot"
+_NEAR_COPY = (
+    "{} of its exon sequence has a near copy elsewhere, where short reads cannot say which"
+    " copy lost a piece: a deletion there can be missed or belong to the copy, and MLPA with"
+    " long-range PCR or long reads tell them apart"
+)
+_NO_UNIQUE_EXON = (
+    "not covered: every exon has a near copy elsewhere, and short reads cannot say which"
+    " copy lost a piece"
+)
 # What the screen cannot see in a gene, by gene, for `genotype --gene` to say. CBS: gnomAD-SV
 # v4.1's two common depth-only deletions over its targets, gnomAD-SV_v3_DEL_chr21_ff594b43
 # (18 kb, AF 0.215) and gnomAD-SV_v3_DEL_chr21_67ca8d99 (126 kb, AF 0.468), lie over the real
@@ -56,6 +65,14 @@ DELETION_SCREEN_LIMITS = {
         " kb and 126 kb; likely artefacts of GRCh38's false duplication of the region) is"
         " dropped as common, so the screens can miss a large deletion there"
     ),
+    # The share of a gene's exons (with their margins) in UCSC's segmental duplications.
+    "PMS2": _NEAR_COPY.format("88%"),
+    "PKD1": _NEAR_COPY.format("74%"),
+    "CHEK2": _NEAR_COPY.format("36%"),
+    "STRC": _NO_UNIQUE_EXON + "; its copy number has a result of its own",
+    "SDHA": _NO_UNIQUE_EXON,
+    "SBDS": _NO_UNIQUE_EXON,
+    "SHANK3": "not covered: MANE has no exon of it on a primary chromosome",
 }
 # Callers that label a call rather than find one (slice 3d: Scramble names a mobile
 # element's family, the plan's "Insertion class features"): beside the screen's callers they

@@ -586,7 +586,7 @@ def test_placement_override(tmp_path: Path) -> None:
     dpyd = _shown("DPYD", chrom="chr1", pos=97500000, end=97502000)
     (gated,) = _gene_rows(_source([dpyd]).collect(run_context(tmp_path)))
     assert gated["kind"] == str(Kind.NON_FINDING)
-    assert NOT_HAPLOINSUFFICIENT in str(gated["reason"])
+    assert ONE_RECESSIVE_COPY in str(gated["reason"])
     overridden = _source(
         [dpyd], placement_overrides={"DPYD": ("drug_response", "a note")}
     ).collect(run_context(tmp_path))
@@ -597,3 +597,28 @@ def test_placement_override(tmp_path: Path) -> None:
     assert statement["reason"] == (
         f"{LIKELY_REASON}; a note; predicted, not classified; discuss with a geneticist"
     )
+
+
+def test_screen_genes_are_placed_by_the_list_they_came_from(tmp_path: Path) -> None:
+    """One lost copy of a recessive screen gene is carrier status and two are a risk, also
+    where no ACMG list has the gene and CGD names two inheritances (CAPN3) or a dominant one
+    (SYNE1); one of a haploinsufficient gene is a risk, though Tier 4 lists it recessive
+    (HNRNPU); a gene whose loss ClinGen no longer rates so is a non-finding with its reason."""
+    cases = [
+        ("CAPN3", "0/1", "finding", "carrier"),
+        ("CAPN3", "1/1", "finding", "risks"),
+        ("SYNE1", "0/1", "finding", "carrier"),
+        ("HNRNPU", "0/1", "finding", "risks"),
+        ("NF1", "0/1", "non_finding", None),
+    ]
+    for gene, gt, kind, topic in cases:
+        (row,) = _gene_rows(
+            _collect(
+                tmp_path,
+                [_shown(gene, gt=gt)],
+                haploinsufficient=frozenset({"HNRNPU"}),
+                inheritance={"SYNE1": "AD"},
+            )
+        )
+        assert (row["kind"], row["topic"]) == (kind, topic), (gene, gt)
+        assert (NOT_HAPLOINSUFFICIENT in str(row["reason"])) == (topic is None)

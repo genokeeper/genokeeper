@@ -34,11 +34,18 @@ def test_every_inheritance_is_known() -> None:
 
 
 def test_screen_genes_loaded() -> None:
-    """DPYD and CHEK2, the structural screen's genes off both ACMG lists (slice 3d, R4 and
-    R7); DPYD's placement overrides the gene gate (A4). The module stays a leaf: it imports
+    """The structural screen's genes off both ACMG lists: DPYD and CHEK2 (slice 3d, R4 and
+    R7) and those the file's rule adds, without the genes no exon of which is unique; DPYD's placement overrides the gene gate (A4). The module stays a leaf: it imports
     no source and no evidence module, which import it (C23)."""
     screen = load_screen_genes()
-    assert set(screen) == {"DPYD", "CHEK2"}
+    lists = load_gene_lists()
+    assert not set(screen) & (
+        set(lists["acmg_sf"].genes) | set(lists["carrier_tier3"].genes)
+    )
+    assert {"NF1", "ATM", "SPAST", "PKD1", "PRKN", "NPHP1", "DMD"} <= set(screen) | set(
+        lists["carrier_tier3"].genes
+    )
+    assert not {"STRC", "SDHA", "SBDS", "SHANK3"} & set(screen)
     assert (screen["DPYD"].inheritance, screen["DPYD"].placement) == (
         "AR",
         "drug_response",
