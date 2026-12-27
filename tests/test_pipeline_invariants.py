@@ -3167,12 +3167,46 @@ def test_run_phases_and_states_an_apoe_double_heterozygote(
     )
 
 
-def test_run_writes_polygenic_scores(genome: Genome) -> None:
+@pytest.mark.parametrize(
+    ("sex", "ratios", "kind", "reason"),
+    [
+        ("male", ONE_X, "finding", "shown in deciles"),
+        ("female", TWO_X, "unassessed", "not applicable: this score is for men"),
+        ("female", (1.0, 0.5), "unassessed", "sex undetermined"),
+    ],
+)
+def test_a_score_for_men_follows_the_sex_the_run_measured(
+    genome: Genome,
+    monkeypatch: pytest.MonkeyPatch,
+    sex: Literal["male", "female"],
+    ratios: tuple[float, float],
+    kind: str,
+    reason: str,
+) -> None:
+    run_id = _run_genome(
+        genome, sex=sex, grading=_dosage_at(genome, monkeypatch, ratios)
+    )
+    with connect(genome.store) as con:
+        rows = con.execute(
+            "SELECT kind, reason, effect->'score'->>'percentile' FROM statement"
+            " WHERE run_id = ? AND statement_id = 'pgsc_calc:PGS005240'",
+            [run_id],
+        ).fetchall()
+    ((found, why, percentile),) = rows
+    assert found == kind
+    assert why.startswith(reason)
+    assert (percentile is not None) == (kind == "finding")
+
+
+def test_run_writes_polygenic_scores(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Every run scores the chosen PGS with pgsc_calc on our calls: its target VCF holds
     each score and ancestry position once, reference rows explicit, no-calls left out; each score
     is a finding with its percentile, one below 0.75 overlap unassessed with its rate; the
     APOE result needs ClinVar's claims at its two SNPs (the mini release has none)."""
     genome.nextflow.rates["PGS000903"] = 0.6
+    monkeypatch.setattr(pipeline, "measure_ratios", lambda *_a, **_k: ONE_X)
     run_id = _run_genome(genome)
     assert [line.split("\t")[-1] for line in genome.nextflow.vcf] == PRS_GENOTYPES
     with connect(genome.store) as con:

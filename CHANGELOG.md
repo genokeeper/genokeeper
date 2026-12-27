@@ -31,6 +31,9 @@ command also avoids an install that seems to hang on Python 3.15.
   no list calls recessive. Before, that one stayed "no finding". In that release this concerns RAD50, ROBO1,
   KCNE1, AFG2B and ATP5F1D. The pair raises neither variant's level: a RAD50 partner graded as conflicting
   stays so, and the default view leaves it out (BR-216).
+- **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
+  now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
+  `--sex`, both are not assessed and the reason says so (BR-238).
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
   instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that
