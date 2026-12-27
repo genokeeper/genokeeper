@@ -1,6 +1,6 @@
-"""Eleven trait statements (slice 3f's five, "Traits", and slice 3g's six single-gene
-traits): one per trait, not per rsid, from our graded genotypes at `traits.tsv`'s alleles
-(GRCh38, forward strand, dbSNP). Each new wording and caveat is written here as the closing
+"""The trait statements: one per trait, not per rsid, from our graded genotypes at
+`traits.tsv`'s alleles (GRCh38, forward strand, dbSNP), and Gilbert syndrome's from
+PharmCAT's UGT1A1 result. Each new wording and caveat is written here as the closing
 design's "B. Single-gene traits" table words it, never read back from the file."""
 
 import json
@@ -13,8 +13,10 @@ from fixtures.run_context import run_context
 from genokeeper import pipeline
 from genokeeper.genotype.gvcf import NOCALL_REASON, Allele, Called
 from genokeeper.genotype.reliability import Reliability
+from genokeeper.pgx.pharmcat import GeneResult
 from genokeeper.query import Filters, query
 from genokeeper.sources import INFORMATION_NOTE, write_collected
+from genokeeper.sources.pgx import UGT1A1_28_UNREAD
 from genokeeper.sources.traits import (
     MC1R_WEAK_ONLY,
     RARE_TAS2R38,
@@ -63,7 +65,8 @@ V92M: Allele = ("chr16", 89919532, "G", "A")  # rs2228479
 R163Q: Allele = ("chr16", 89919746, "G", "A")  # rs885479
 MC1R_STRONG = (D84E, R142H, R151C, I155T, R160W, D294H)
 MC1R_WEAK = (V60L, V92M, R163Q)
-NEW_TRAITS = ("FUT2", "ABCC11", "MC1R", "HERC2", "AMPD1", "CCR5")
+ALDH2: Allele = ("chr12", 111803962, "G", "A")  # rs671, effect A (Glu504Lys, *2)
+NEW_TRAITS = ("FUT2", "ABCC11", "MC1R", "HERC2", "AMPD1", "CCR5", "ALDH2")
 CAVEATS = {
     "FUT2": "the common European and African null allele only; the rule does not hold in"
     " East Asian ancestry; the FUT2 blood group (validity limited, so not in the default"
@@ -78,6 +81,8 @@ CAVEATS = {
     "AMPD1": "a common, mostly harmless variant; it predicts neither sports ability nor"
     " muscle disease",
     "CCR5": "not protection against HIV in general and no substitute for prevention",
+    "ALDH2": "one variant, common in East Asian ancestry and very rare in others; no result"
+    " here says that an amount of alcohol is safe",
 }
 MC1R_RED = (
     "red or strawberry-blond hair far more common than without them, not certain; fair"
@@ -111,7 +116,7 @@ def _statements(
 ) -> dict[str, dict[str, object]]:
     collected = TraitSource(graded=_graded(dosages)).collect(run_context(tmp_path))
     assert collected.tool == TRAITS_TOOL == "traits"
-    assert collected.input_rows == len(collected.rows) == 11
+    assert collected.input_rows == len(collected.rows) == 13
     out: dict[str, dict[str, object]] = {}
     for row in collected.rows:
         s = row.statement
@@ -130,6 +135,7 @@ def _statements(
         "trait:TAS2R38",
         "trait:CYP1A2",
         *(f"trait:{name}" for name in NEW_TRAITS),
+        "trait:Gilbert",
     }
     return out
 
@@ -186,6 +192,7 @@ def test_traits_file_holds_the_preflight_alleles() -> None:
         ("HERC2", HERC2, "G"),
         ("AMPD1", AMPD1, "A"),
         ("CCR5", CCR5, "T"),
+        ("ALDH2", ALDH2, "A"),
     ):
         trait = traits[name]
         assert (trait.gene, trait.rule) == (name, "single")
@@ -480,3 +487,138 @@ def test_load_traits_refuses_a_misplaced_class(tmp_path: Path) -> None:
         )
         with pytest.raises(ValueError, match="class"):
             load_traits(path)
+
+
+def test_aldh2_never_calls_alcohol_safe(tmp_path: Path) -> None:
+    """rs671 (Brooks et al. 2009): two inactive copies hardly clear acetaldehyde; one copy
+    clears it slowly, and drinking then raises the risk of oesophageal cancer; none says
+    only that this enzyme works."""
+    for dosage, shown in (
+        (
+            "2",
+            (
+                2,
+                (
+                    "two inactive ALDH2 copies: the body can hardly clear acetaldehyde, made"
+                    " from alcohol, so even a little alcohol usually brings a strong reaction"
+                    " (flushing, nausea, fast heartbeat)"
+                ),
+            ),
+        ),
+        (
+            "1",
+            (
+                1,
+                (
+                    "one inactive ALDH2 copy: the body clears acetaldehyde, made from alcohol,"
+                    " much more slowly, so flushing, nausea or a fast heartbeat after alcohol"
+                    " are likely; people with one copy who drink have a much higher risk of"
+                    " cancer of the oesophagus"
+                ),
+            ),
+        ),
+        (
+            "0",
+            (
+                0,
+                (
+                    "no inactive ALDH2 copy: this enzyme clears acetaldehyde as usual, which"
+                    " does not make alcohol safe: its other harms stay"
+                ),
+            ),
+        ),
+    ):
+        assert _shown(tmp_path, {ALDH2: dosage}, "ALDH2") == shown
+    assert _shown(tmp_path, {ALDH2: "unknown"}, "ALDH2") == (
+        None,
+        "genotype unknown at rs671",
+    )
+
+
+def _ugt1a1(phenotype: str | None, *missing: str) -> GeneResult:
+    diplotype = None if phenotype is None else "*28/*28"
+    return GeneResult("UGT1A1", diplotype, phenotype, None, "MATCHER", missing, ())
+
+
+GILBERT_NOTE = (
+    "read from PharmCAT's UGT1A1 result; neither a diagnosis nor a bilirubin level, which a"
+    " blood test gives; for irinotecan and atazanavir see UGT1A1 under drugs"
+)
+
+
+@pytest.mark.parametrize(
+    ("phenotype", "missing", "unread", "result", "shown"),
+    [
+        (
+            "Poor Metabolizer",
+            ("chr2:233760498",),
+            True,
+            2,
+            (
+                "two UGT1A1 copies with reduced function: the genotype behind Gilbert syndrome,"
+                " a mildly raised bilirubin without liver disease; not everyone with this"
+                " genotype has it"
+            ),
+        ),
+        (
+            "Intermediate Metabolizer",
+            (),
+            False,
+            1,
+            "one UGT1A1 copy with reduced function: Gilbert syndrome not expected",
+        ),
+        (
+            "Normal Metabolizer",
+            (),
+            False,
+            0,
+            "no UGT1A1 copy with reduced function found: Gilbert syndrome not expected",
+        ),
+        ("Normal Metabolizer", (), True, None, UGT1A1_28_UNREAD),
+        (
+            "Intermediate Metabolizer",
+            ("chr2:233760498",),
+            False,
+            None,
+            "UGT1A1 not read at chr2:233760498, so a second reduced copy is not excluded",
+        ),
+        (
+            "Poor Metabolizer; Intermediate Metabolizer",
+            (),
+            False,
+            None,
+            "PharmCAT's UGT1A1 result is Poor Metabolizer; Intermediate Metabolizer",
+        ),
+        ("Indeterminate", (), False, None, "PharmCAT's UGT1A1 result is Indeterminate"),
+        (None, (), False, None, "PharmCAT gave no UGT1A1 result"),
+    ],
+)
+def test_gilbert_from_pharmcats_ugt1a1(
+    tmp_path: Path,
+    phenotype: str | None,
+    missing: tuple[str, ...],
+    unread: bool,
+    result: int | None,
+    shown: str,
+) -> None:
+    """Two reduced-function copies are the genotype of Gilbert syndrome (Bosma 1995:
+    necessary, not sufficient), whatever else was not read; fewer hold only when every
+    position was. Never a diagnosis, never a bilirubin level."""
+    source = TraitSource(
+        graded=_graded({}), ugt1a1=_ugt1a1(phenotype, *missing), ugt1a1_unread=unread
+    )
+    s = source.collect(run_context(tmp_path)).rows[-1].statement
+    claim = json.loads(str(s["claim"]))
+    assert (s["statement_id"], s["gene"]) == ("trait:Gilbert", "UGT1A1")
+    assert (claim["result"], claim["sites"]) == (result, [])
+    if result is None:
+        assert (s["kind"], s["reason"]) == ("unassessed", shown)
+    else:
+        reason = f"{shown}; {GILBERT_NOTE}; {INFORMATION_NOTE}"
+        assert (s["kind"], s["reason"]) == ("finding", reason)
+    assert s["actionable"] is False
+
+
+def test_gilbert_without_a_pharmcat_result(tmp_path: Path) -> None:
+    s = _statements(tmp_path, {})["trait:Gilbert"]
+    assert (s["kind"], s["reason"]) == ("unassessed", "PharmCAT gave no UGT1A1 result")

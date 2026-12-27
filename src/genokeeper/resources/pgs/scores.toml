@@ -15,7 +15,8 @@
 # development sample, in its own codes (MAE multi-ancestry including European, MAO
 # excluding European, GME Greater Middle Eastern, ASN Asian unspecified).
 # licence: the catalog's licence field, verbatim.
-# sex: "male" or "female" for a score of a disease only one sex can have; else left out.
+# sex: "male" or "female" for a score of a condition only one sex can have, or one built and
+# tested in one sex only (male-pattern baldness); else left out.
 # The topic comes from efo_topics.tsv by trait_efo.
 #
 # Slice 3g (closing design, "Slice 3g", 2026-10-30) adds the scores after Parkinson's disease,
@@ -546,6 +547,64 @@ development_ancestry = "GWAS EUR 100%"
 evaluations = [["PPM021729", "EUR"], ["PPM002526", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 
+# Added on 2026-12-27 from the catalog's metadata of that day, by slice 3g's rule.
+
+# INTERVENE scores of a European GWAS, evaluated for incident osteoarthritis in cohorts
+# outside it: HR per SD 1.33-1.46 for the hip and 1.28-1.37 for the knee in HUNT, Generation
+# Scotland, Genomics England and FinnGen, 1.15-1.19 in the Estonian Biobank and Mass General
+# Brigham.
+[[score]]
+pgs_id = "PGS004882"  # INTERVENE_MegaPRS_Hip_osteoarthritis, 773,587 variants, megaprs.auto
+condition = "hip osteoarthritis"
+trait_efo = "MONDO_0006629"  # osteoarthritis, hip
+publication = "Jermy B et al., Nat Commun 2024, doi:10.1038/s41467-024-48938-2"
+development_ancestry = "GWAS EUR 100%; development EUR 100%"
+evaluations = [["PPM021232", "EUR"], ["PPM021235", "EUR"], ["PPM021236", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+
+[[score]]
+pgs_id = "PGS004883"  # INTERVENE_MegaPRS_Knee_osteoarthritis, 952,133 variants, megaprs.auto
+condition = "knee osteoarthritis"
+trait_efo = "MONDO_0005416"  # osteoarthritis, knee
+publication = "Jermy B et al., Nat Commun 2024, doi:10.1038/s41467-024-48938-2"
+development_ancestry = "GWAS EUR 100%; development EUR 100%"
+evaluations = [["PPM021239", "EUR"], ["PPM021242", "EUR"], ["PPM021243", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+
+# Multi-ancestry GWAS without UK Biobank, evaluated there: the score explains 0.6% of the
+# differences between people, and the AUROC of 0.758 is the model's with age and sex.
+[[score]]
+pgs_id = "PGS001791"  # 1kgeur_gbmi_leaveUKBBout_IPF_pst_eff_a1_b0.5_phiauto, 910,439 variants, PRS-CS-auto
+condition = "idiopathic pulmonary fibrosis"
+trait_efo = "EFO_0000768"  # idiopathic pulmonary fibrosis
+publication = "Wang Y et al., Cell Genom 2023, doi:10.1016/j.xgen.2022.100241"
+development_ancestry = "GWAS EUR 64.6%, EAS 30.1%, ASN 2.6%, OTH 1.7%, AFR 1%"
+evaluations = [["PPM009295", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+weak = true
+
+# Sun-damaged skin that can turn into squamous cell carcinoma: OR per SD 2.38 in QSKIN.
+[[score]]
+pgs_id = "PGS020001"  # AK_PRS_SBayesRC, 6,794,567 variants, SBayesRC
+condition = "actinic keratosis"
+trait_efo = "MONDO_0005173"  # actinic keratosis
+publication = "Parasuraman A et al., Am J Transplant 2026, doi:10.1016/j.ajt.2026.08.006"
+development_ancestry = "GWAS EUR 100%"
+evaluations = [["PPM038281", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+
+# The publication's own GWAS without the Estonian Biobank, evaluated there: HR per SD 1.31
+# over 2,517 new cases.
+[[score]]
+pgs_id = "PGS002288"  # PRS_POP, 3,242,959 variants, LDpred
+condition = "pelvic organ prolapse"
+trait_efo = "MONDO_0000082"  # pelvic organ prolapse
+publication = "Pujol-Gualdo N et al., Nat Commun 2022, doi:10.1038/s41467-022-31188-5"
+development_ancestry = "GWAS EUR 100%"
+evaluations = [["PPM012986", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+sex = "female"
+
 # The conditions no score qualifies for under the rule read strictly (closing design,
 # "Slice 3g", "Not covered"; R8): each is one unassessed statement whose reason says so and
 # why, never a weaker score.
@@ -668,6 +727,11 @@ why = "trained and evaluated only in UK Biobank"
 condition = "FEV1"
 topic = "wellness"
 why = "evaluated only in UK Biobank or for COPD"
+
+[[not_covered]]
+condition = "intracranial aneurysm"
+topic = "risks"
+why = "the scores hardly tell who has an aneurysm (odds ratio per SD 1.09 to 1.12), and their authors advise against using them in care"
 
 # --- research scores -----------------------------------------------------------------------
 #
@@ -954,3 +1018,219 @@ development_ancestry = "development EUR 100%"
 evaluations = [["PPM011135", "EUR"], ["PPM011136", "EUR"], ["PPM011137", "EUR"], ["PPM011138", "mixed"], ["PPM011139", "CSA"], ["PPM011140", "EAS"], ["PPM011141", "AFR"], ["PPM011142", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 why = "trained and evaluated only in UK Biobank on its phecode for overweight, obesity and other hyperalimentation (partial r 0.08 in held-out Europeans, 0.01 to 0.08 in other ancestries; Prive 2022), so no independent evaluation; also on hearing difficulty"
+
+# Added on 2026-12-27 from the catalog's metadata of that day.
+
+[[research_score]]
+pgs_id = "PGS005265"  # graves_disease_mixed_prscs, 1,085,173 variants, PRSCS
+condition = "Graves' disease"
+trait_efo = "MONDO_0005364"  # Graves disease
+publication = "White SL et al., medRxiv 2025, doi:10.1101/2025.05.15.25327513"
+development_ancestry = "GWAS MAE 100%"
+evaluations = [["PPM022748", "mixed"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "evaluated only in a mixed-ancestry sample (OR per SD 1.63 in 94,651 people of the Colorado biobank; White 2025, a preprint), so no evaluation in one population"
+
+[[research_score]]
+pgs_id = "PGS005262"  # benign_nodular_goiter_mixed_prscs, 1,085,173 variants, PRSCS
+condition = "benign nodular goitre"
+trait_efo = "MONDO_0006869"  # nodular goiter
+publication = "White SL et al., medRxiv 2025, doi:10.1101/2025.05.15.25327513"
+development_ancestry = "GWAS MAE 100%"
+evaluations = [["PPM022745", "mixed"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "evaluated only in a mixed-ancestry sample (OR per SD 1.41 in 94,651 people of the Colorado biobank; White 2025, a preprint), so no evaluation in one population"
+
+[[research_score]]
+pgs_id = "PGS004465"  # disease.J33.score, 1,059,939 variants, LDpred2
+condition = "nasal polyps"
+trait_efo = "MONDO_0006314"  # nasal cavity polyp
+publication = "Jung H et al., Commun Biol 2024, doi:10.1038/s42003-024-05874-7"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM020580", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "trained and evaluated only in UK Biobank (OR per SD 1.35 in 56,192 Europeans kept out of the training; Jung 2024), so no independent evaluation"
+
+[[research_score]]
+pgs_id = "PGS004463"  # disease.I83.score, 1,059,939 variants, LDpred2
+condition = "varicose veins"
+trait_efo = "HP_0002619"  # Varicose veins
+publication = "Jung H et al., Commun Biol 2024, doi:10.1038/s42003-024-05874-7"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM020578", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "trained and evaluated only in UK Biobank (OR per SD 1.30 in 56,192 Europeans kept out of the training; Jung 2024), so no independent evaluation"
+
+[[research_score]]
+pgs_id = "PGS004471"  # disease.K40.score, 1,059,939 variants, LDpred2
+condition = "inguinal hernia"
+trait_efo = "HP_0000023"  # Inguinal hernia
+publication = "Jung H et al., Commun Biol 2024, doi:10.1038/s42003-024-05874-7"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM020586", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "trained and evaluated only in UK Biobank (OR per SD 1.27 in 56,192 Europeans kept out of the training; Jung 2024), so no independent evaluation"
+
+[[research_score]]
+pgs_id = "PGS004473"  # disease.K44.score, 1,059,939 variants, LDpred2
+condition = "diaphragmatic (hiatus) hernia"
+trait_efo = "EFO_0008561"  # diaphragmatic hernia
+publication = "Jung H et al., Commun Biol 2024, doi:10.1038/s42003-024-05874-7"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM020588", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "trained and evaluated only in UK Biobank (OR per SD 1.24 in 56,192 Europeans kept out of the training; Jung 2024), so no independent evaluation"
+
+[[research_score]]
+pgs_id = "PGS004472"  # disease.K42.score, 1,059,939 variants, LDpred2
+condition = "umbilical hernia"
+trait_efo = "HP_0001537"  # Umbilical hernia
+publication = "Jung H et al., Commun Biol 2024, doi:10.1038/s42003-024-05874-7"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM020587", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "trained and evaluated only in UK Biobank (OR per SD 1.23 in 56,192 Europeans kept out of the training; Jung 2024), so no independent evaluation"
+
+[[research_score]]
+pgs_id = "PGS004468"  # disease.K21.score, 1,059,939 variants, LDpred2
+condition = "gastro-oesophageal reflux disease"
+trait_efo = "MONDO_0007186"  # gastroesophageal reflux disease
+publication = "Jung H et al., Commun Biol 2024, doi:10.1038/s42003-024-05874-7"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM020583", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "trained and evaluated only in UK Biobank (OR per SD 1.19 in 56,192 Europeans kept out of the training; Jung 2024), so no independent evaluation"
+
+[[research_score]]
+pgs_id = "PGS004933"  # hemorrhoid_LDpred2_combined, 184,519 variants, LDpred2
+condition = "haemorrhoids"
+trait_efo = "MONDO_0004872"  # hemorrhoid
+publication = "Moreno-Grau S et al., Human Genomics 2024, doi:10.1186/s40246-024-00664-y"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM021721", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "weak: OR per SD 1.10 and AUROC 0.56 in 8,417 Europeans of the Bank of America sample (Moreno-Grau 2024)"
+
+[[research_score]]
+pgs_id = "PGS002092"  # portability-ldpred2_728.71, 484,484 variants, LDpred2 (bigsnpr)
+condition = "Dupuytren's contracture"
+trait_efo = "EFO_0004229"  # Dupuytren Contracture
+publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM011593", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "trained and evaluated only in UK Biobank (partial correlation 0.08 in 18,971 Europeans; Privé 2022), so no independent evaluation"
+
+[[research_score]]
+pgs_id = "PGS002093"  # portability-ldpred2_735.3, 773,461 variants, LDpred2 (bigsnpr)
+condition = "hallux valgus (bunion)"
+trait_efo = "HP_0001822"  # Hallux valgus
+publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM011600", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "trained and evaluated only in UK Biobank (partial correlation 0.05 in 19,732 Europeans; Privé 2022), so no independent evaluation"
+
+[[research_score]]
+pgs_id = "PGS002225"  # portability-ldpred2_snoring, 913,306 variants, LDpred2 (bigsnpr)
+condition = "snoring"
+trait_efo = "EFO_0008341"  # snoring measurement
+publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM012646", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "trained and evaluated only in UK Biobank (partial correlation 0.13 in 18,616 Europeans; Privé 2022), so no independent evaluation"
+
+[[research_score]]
+pgs_id = "PGS002204"  # portability-ldpred2_M_less_hair, 593,179 variants, LDpred2 (bigsnpr)
+condition = "male-pattern baldness"
+trait_efo = "EFO_0007825"  # balding measurement
+publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM012479", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "trained and evaluated only in UK Biobank (partial correlation 0.46 in 4,285 Europeans; Privé 2022), so no independent evaluation"
+sex = "male"
+
+[[research_score]]
+pgs_id = "PGS001259"  # GBE_HC49, 349 variants, snpnet
+condition = "allergic rhinitis (hay fever)"
+trait_efo = "MONDO_0005324"  # seasonal allergic rhinitis
+publication = "Tanigawa Y et al., PLoS Genet 2022, doi:10.1371/journal.pgen.1010105"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM008802", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "only 349 variants, below the rule's 100,000, trained and evaluated only in UK Biobank (AUROC 0.55 without age and sex; Tanigawa 2022)"
+
+[[research_score]]
+pgs_id = "PGS000947"  # GBE_BIN_FC1006149, 1,648 variants, snpnet
+condition = "mouth ulcers"
+trait_efo = "HP_0000155"  # Oral ulcer
+publication = "Tanigawa Y et al., PLoS Genet 2022, doi:10.1371/journal.pgen.1010105"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM007561", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "only 1,648 variants, below the rule's 100,000, trained and evaluated only in UK Biobank (AUROC 0.56 without age and sex; Tanigawa 2022)"
+
+[[research_score]]
+pgs_id = "PGS002292"  # PRS36_KC, 36 variants, Genome-wide significant variants
+condition = "keratoconus"
+trait_efo = "MONDO_0015486"  # keratoconus
+publication = "He W et al., JAMA Ophthalmol 2022, doi:10.1001/jamaophthalmol.2022.0891"
+development_ancestry = "GWAS EUR 100%"
+evaluations = [["PPM013012", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "only 36 variants, below the rule's 100,000, and evaluated on 102 cases of UK Biobank (AUROC 0.705; He 2022)"
+
+[[research_score]]
+pgs_id = "PGS000738"  # CONFIRMED_PGS, 48 variants, Genome-wide significant variants
+condition = "vitiligo"
+trait_efo = "MONDO_0008661"  # vitiligo
+publication = "Roberts GHL et al., Am J Hum Genet 2019, doi:10.1016/j.ajhg.2019.06.013"
+development_ancestry = "GWAS EUR 100%"
+evaluations = [["PPM001761", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "only 48 variants, below the rule's 100,000, and the catalog does not say that its evaluation sample (1,827 cases of 4,008; Roberts 2019) lies outside the GWAS"
+
+[[research_score]]
+pgs_id = "PGS000461"  # PRSWEB_PHECODE172.22_GWAS-Catalog-r2019-05-03-X172.22_P_5e-08_MGI_20200608, 13 variants, GWAS Hits
+condition = "squamous cell skin cancer"
+trait_efo = "MONDO_0005096"  # squamous cell carcinoma
+publication = "Fritsche LG et al., Am J Hum Genet 2020, doi:10.1016/j.ajhg.2020.08.025"
+development_ancestry = "GWAS EUR 100%; development EUR 100%"
+evaluations = [["PPM001146", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "only 13 variants, below the rule's 100,000, and evaluated in the cohort it was tuned in (OR per SD 1.49 in the Michigan Genomics Initiative; Fritsche 2020)"
+
+[[research_score]]
+pgs_id = "PGS002263"  # PRS_UF, 4,457 variants, PRSice
+condition = "uterine fibroids"
+trait_efo = "MONDO_0007886"  # uterine corpus leiomyoma
+publication = "Piekos JA et al., Hum Genet 2022, doi:10.1007/s00439-022-02442-z"
+development_ancestry = "GWAS EUR 100%; development NR 100%"
+evaluations = [["PPM012882", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "only 4,457 variants, below the rule's 100,000 (OR per SD 1.35 and AUROC 0.60 in 26,637 Europeans of eMERGE; Piekos 2022)"
+sex = "female"
+
+[[research_score]]
+pgs_id = "PGS003447"  # PRS14_endo, 14 variants, GWAS-significant variants
+condition = "endometriosis"
+trait_efo = "MONDO_0005133"  # endometriosis
+publication = "Kloeve-Mogensen K et al., Front Reprod Health 2021, doi:10.3389/frph.2021.793226"
+development_ancestry = "GWAS EUR 98%, EAS 2%"
+evaluations = [["PPM017213", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "only 14 variants, below the rule's 100,000 (OR per SD 1.28 and AUROC 0.57 in UK Biobank; Kloeve-Mogensen 2021)"
+sex = "female"
+
+[[research_score]]
+pgs_id = "PGS004244"  # PRS16_endometrium, 16 variants, PRSice-2
+condition = "endometrial cancer"
+trait_efo = "MONDO_0002447"  # endometrial carcinoma
+publication = "Kim ES et al., NPJ Precis Oncol 2023, doi:10.1038/s41698-023-00377-w"
+development_ancestry = "GWAS EUR 100%"
+evaluations = [["PPM020301", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "only 16 variants, below the rule's 100,000, and its evaluation in UK Biobank (HR per SD 1.25; Kim 2023) may share samples with its GWAS"
+sex = "female"

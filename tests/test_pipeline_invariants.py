@@ -201,7 +201,7 @@ from genokeeper.paralogs import LOCI
 from genokeeper.pgx import cyp2d6, hla, pharmcat
 from genokeeper.pgx.hla import t1k_index
 from genokeeper.pgx.hla_typing import CONFIRM_DQ
-from genokeeper.pgx.pharmcat import PHARMCAT_VERSION, positions_path
+from genokeeper.pgx.pharmcat import PHARMCAT_VERSION, GeneResult, positions_path
 from genokeeper.phasing import IN_TRANS_REASON
 from genokeeper.pipeline import STORE_NAME, RunRefused
 from genokeeper.pipeline import pgx_inputs as read_pgx_inputs
@@ -3950,12 +3950,12 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     # on too few spanning reads; PPP2R2B, JPH3, ZFHX3 and THAP11 with two alleles of one
     # length); the 22 not-covered loci: 7 + 1 + 1 + 7 + 22; each condition no polygenic
     # score covers; slice 3d's genes not covered (`sources.paralogs.NOT_COVERED`); and
-    # slice 3f's 78 without a slice 3f table: 14 HLA (its three disease associations are
+    # slice 3f's 80 without a slice 3f table: 14 HLA (its three disease associations are
     # a research layer), HHV-6, ROH, 48 blood groups, the three gated ancestry statements
-    # and the eleven traits (no site of theirs on the mini contigs). The scores for one sex
+    # and the thirteen traits (no site of theirs on the mini contigs). The scores for one sex
     # are unassessed too: the mini genome's X and Y depths show neither.
     uncovered = len(load_not_covered()) + len(PARALOG_NOT_COVERED) + ONE_SEX_SCORES
-    assert result["unassessed"]["total"] == 38 + 78 + uncovered
+    assert result["unassessed"]["total"] == 38 + 80 + uncovered
     # No source gives an absolute effect.
     effect_keys = {p for p in CONTRACT if p.startswith("effect.absolute.")}
     finding_only = {"finding"}  # `show`'s wrapper key, not part of `query`
@@ -5262,6 +5262,29 @@ def test_an_untrusted_ugt1a1_call_goes_to_the_gene_result(
     assert [(g["ugt1a1_unread"], g["ugt1a1_calls"]) for g in given] == [(True, [call])]
 
 
+def test_the_run_reads_gilbert_from_pharmcats_result(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The mini report has no UGT1A1: two reduced copies are stood in for; one of two would
+    be unassessed, for the shipped lab has no table that trusts UGT1A1*28."""
+    real = pipeline.parse_report
+    found = {
+        phenotype: GeneResult("UGT1A1", "x/y", phenotype, None, "MATCHER", (), ())
+        for phenotype in ("Poor Metabolizer", "Normal Metabolizer")
+    }
+    kinds = {}
+    for phenotype, result in found.items():
+        monkeypatch.setattr(
+            pipeline, "parse_report", lambda path, r=result: [*real(path), r]
+        )
+        row = _statements(genome, _run_genome(genome))["trait:Gilbert"]
+        kinds[phenotype] = (row["kind"], json.loads(row["claim"])["result"])
+    assert kinds == {
+        "Poor Metabolizer": ("finding", 2),
+        "Normal Metabolizer": ("unassessed", None),
+    }
+
+
 def test_uncalibrated_slice3f_unassessed(genome: Genome) -> None:
     """Without a slice 3f table the run finishes and no typing tool runs: every statement
     the table gates is unassessed with 3c's reason (KIR, RH, MNS and the platelet antigens
@@ -5343,7 +5366,7 @@ def test_uncalibrated_slice3f_unassessed(genome: Genome) -> None:
     assert set(traits) == {
         f"trait:{n}"
         for n in ("lactase", "ADH1B", "ACTN3", "TAS2R38", "CYP1A2")
-        + ("FUT2", "ABCC11", "MC1R", "HERC2", "AMPD1", "CCR5")
+        + ("FUT2", "ABCC11", "MC1R", "HERC2", "AMPD1", "CCR5", "ALDH2", "Gilbert")
     }
     assert all(r["reason"] != NOT_CALIBRATED for r in traits.values())
     # AMPD1's chr1 site, left out of the step, is read unknown (a missing allele).
