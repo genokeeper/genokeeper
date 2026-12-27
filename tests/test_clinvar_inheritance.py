@@ -15,6 +15,7 @@ from genokeeper.evidence.clinvar import (
     DOMINANT_NOTE,
     INHERITANCE_REASON,
     MATERNAL_REASON,
+    PASSED_NOTE,
     X_LINKED_NOTE,
     ValidityGrade,
     grade_clinvar,
@@ -249,8 +250,9 @@ def test_a_disease_clingen_rates_badly_does_not_speak_against_a_dominant_one() -
     names = "SHORT_syndrome|Agammaglobulinemia_7,_autosomal_recessive|other"
     named = [frozenset({SHORT.mondo}), frozenset({AGM7.mondo})]
     known = [AGM7, SHORT]
+    passed = ("Limited for agammaglobulinemia 7, autosomal recessive",)
     assert dominance(named, names, known, [AGM7]) == Dominance(
-        True, ("SHORT syndrome",)
+        True, ("SHORT syndrome",), passed
     )
     unrated = [*named, frozenset({"MONDO:0014222"})]
     assert not dominance(unrated, names, known, [AGM7]).only
@@ -286,6 +288,58 @@ def test_one_copy_beside_a_badly_rated_disease_follows_the_supported_one(
     assert ("also names a dominant" in str(grade.reason)) == (kind == "non_finding")
 
 
+PI3K = Curation(
+    "MONDO:1060136",
+    "Definitive",
+    frozenset({"AD"}),
+    "PIK3R1-related immunodeficiency and SHORT syndrome",
+)
+PANEL = "reviewed_by_expert_panel"
+
+
+@pytest.mark.parametrize(
+    ("clnrevstat", "named", "kind"),
+    [
+        # {CLINVAR}/3767319/, nonsense: the panel weighed what losing the end of it does.
+        (PANEL, (SHORT.mondo, PI3K.mondo), "finding"),
+        ("practice_guideline", (SHORT.mondo, PI3K.mondo), "finding"),
+        (TWO, (SHORT.mondo, PI3K.mondo), "non_finding"),
+        # {CLINVAR}/3385344/ names a disease no source gives a mode.
+        (PANEL, ("MONDO:0018338", PI3K.mondo), "non_finding"),
+    ],
+)
+def test_an_expert_panel_says_a_lost_copy_is_a_dominant_risk(
+    tmp_path: Path, clnrevstat: str, named: tuple[str, ...], kind: str
+) -> None:
+    """Of a record whose diseases are all dominant (design decision, 2026-12-27)."""
+    grade = _one_copy(
+        tmp_path,
+        "PIK3R1",
+        "SO:0001587|nonsense",
+        [AGM7, PI3K],
+        [AGM7, PI3K, SHORT],
+        named=named,
+        clnrevstat=clnrevstat,
+    )
+    assert str(grade.kind) == kind
+
+
+def test_a_risk_says_which_disease_was_passed_over(tmp_path: Path) -> None:
+    """{CLINVAR}/60763/ names a disease ClinGen supports, so no other lifted it. One that
+    was lifted says it already, and says it once."""
+    note = PASSED_NOTE.format("Limited for agammaglobulinemia 7, autosomal recessive")
+    missense = "SO:0001583|missense_variant"
+    named = (AGM7.mondo, PI3K.mondo)
+    rated = [AGM7, PI3K]
+    grade = _one_copy(tmp_path, "PIK3R1", missense, rated, rated, named=named)
+    assert (str(grade.kind), str(grade.level)) == ("finding", "strong")
+    assert grade.reason == note
+    lifted = _one_copy(
+        tmp_path, "PIK3R1", missense, [AGM7], [AGM7, SHORT], (AGM7.mondo, SHORT.mondo)
+    )
+    assert str(lifted.reason).count("agammaglobulinemia 7") == 1
+
+
 def test_a_rating_of_gencc_alone_still_leaves_a_record_undecided(
     tmp_path: Path,
 ) -> None:
@@ -313,13 +367,14 @@ def _one_copy(
     known: list[Curation],
     named: tuple[str, ...] = ("MONDO:0008224",),
     validity_source: dict[str, str] | None = None,
+    clnrevstat: str = TWO,
 ) -> ValidityGrade:
     """One copy, in a woman, of a variant whose diseases are `named`, graded as a run grades it: `rated` ClinGen's curations of the gene, `known` both sources'."""
     claim = Claim(
         variation_id=2133553,
         gene=gene,
         clnsig="Pathogenic",
-        clnrevstat=TWO,
+        clnrevstat=clnrevstat,
         disease_ids="|".join(f"MONDO:{mondo}" for mondo in named),
         condition="|".join(["disease"] * len(named)),
         chrom="chr17",

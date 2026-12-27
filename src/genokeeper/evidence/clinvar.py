@@ -132,6 +132,10 @@ DOMINANT_NOTE = (
     "ClinVar's record also names a dominant condition ({}), for which one copy is enough; it"
     " does not say which condition this variant causes"
 )
+PASSED_NOTE = (
+    "ClinGen rates the gene {}; one copy is read by the other diseases the record names, all"
+    " dominant"
+)
 # CFTR's 5T allele by its ClinVar variation ID, and what its statement says beside its class
 # (https://www.ncbi.nlm.nih.gov/clinvar/variation/242535/: "not associated with cystic
 # fibrosis when detected in isolation"; a longer TG tract raises the risk, PMID 14685937).
@@ -188,7 +192,8 @@ NO_CONCLUSION = f"no conclusion: {NO_DIRECTION}; ClinPGx says it for each drug a
 @dataclass(frozen=True)
 class ValidityGrade:
     """A ClinVar claim's kind, mapped level, the source's own level, reason, topic and alert,
-    and the `inheritance` one copy was placed by, given for its gene or its own disease."""
+    and the `inheritance` it was given, its gene's or its own disease's, which the gene
+    lists win over (`gene_mode`)."""
 
     kind: Kind
     level: Validity | None
@@ -392,7 +397,7 @@ def _claim_placement(
 
     A claim whose every disease is dominant is placed as a dominant gene's, though its gene
     is listed recessive: HBB's erythrocytosis, HNRNPU's epilepsy (a truncating variant only
-    where ClinGen says that one lost copy is enough: `sources.panel.grade_claim`). Not in an ACMG SF gene,
+    where ClinGen or an expert panel says that one lost copy is enough: `sources.panel.grade_claim`). Not in an ACMG SF gene,
     whose list reports two variants there. A record that names dominant and recessive
     diseases stays carrier status, with DOMINANT_NOTE: GJB2's 35delG and R75W name both.
     A woman's one X-linked copy is carrier status with X_LINKED_NOTE, but a risk in the genes
@@ -426,6 +431,12 @@ def _claim_placement(
         return Kind.FINDING, Topic.RISKS, [why, *unknown]
     if mode == "AR" and dominance.only and gene not in sf:
         mode = "AD"
+        if dosage == "1" and dominance.passed:
+            return (
+                Kind.FINDING,
+                Topic.RISKS,
+                [PASSED_NOTE.format(" and ".join(dominance.passed))],
+            )
     reported = lists["acmg_sf"].report.get(gene) == REPORT_ALL
     carrier = gene in carrier_genes(lists) and (
         mode == "AR" or (mode == "XL" and not male and not reported)

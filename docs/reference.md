@@ -1330,16 +1330,18 @@ gene's inheritance: a risk when each of them is curated dominant, though the gen
 recessive; carrier status, with a note naming the dominant disease, when it names both kinds
 (GJB2's 35delG and R75W do, so the record cannot tell them apart). A truncating variant
 (nonsense, frameshift, splice site) is such a risk only in a gene whose loss of one copy
-ClinGen's dosage score calls sufficient (3): laboratories file recessive losses of function
+ClinGen's dosage score calls sufficient (3), or where an expert panel classified it (three
+stars or more; in this release 16 variants, all in PIK3R1): laboratories file recessive losses of function
 under a gene's dominant disease too (SCN4A, COL7A1). This is the cautious side, and it misses
-true risks. In ClinVar's release of 2026-12-08, 310 records whose every rated disease a source
+true risks. In ClinVar's release of 2026-12-08, and before the expert panels' exception, 310 records whose every rated disease a source
 calls dominant are not shown as that risk at one copy: 198
 are no finding and 112 carrier status, as before this rule. Many are real risks: PIK3R1's
 immunodeficiency 36 (15), DSG1's palmoplantar keratoderma (8), the cystic kidney or liver disease of
 IFT140 (13), ALG8 (6) and ALG9 (7), ROR2's brachydactyly B1 (5), KIDINS220's (16) and COCH's
 dominant deafness (4, all missense: a submitter lists that disease as recessive too) among the
 first; ALX4's parietal foramina (5) and HBB's truncating dominant beta-thalassemia (3) among the
-second. Twelve have three review stars, an expert panel's: 8 of PIK3R1's and COCH's 4. So "no finding"
+second. PIK3R1's own count is higher now that a badly rated disease beside is passed over (below): 47
+of its truncating pathogenic records are no finding at one copy, and 16 are a risk. So "no finding"
 at one copy in such a gene does not rule its dominant disease out. In the other direction, a missense variant
 follows the disease its record names, also where that is wrong: WFS1 L804P (430096) names dominant
 deafness 6, though its submitters describe recessive Wolfram syndrome. A woman's one X-linked copy
@@ -1352,9 +1354,10 @@ supports a dominant disease of the gene. Such a copy and any other pathogenic Cl
 the gene are then read as a possible pair, though no list calls the gene recessive (in this
 release in RAD50, ROBO1, KCNE1, AFG2B and ATP5F1D). The pair changes neither one's level: a
 partner graded on the badly rated disease stays conflicting or limited, so the default view
-shows the other alone. A disease ClinGen rates so says nothing of one copy: a record
+shows the other alone. A predicted variant, one ClinVar does not hold, is no partner in these genes. A disease
+ClinGen rates below Moderate (No Known Disease Relationship too) says nothing of one copy: a record
 whose other diseases are all dominant is a risk (ATP6V1A 2627987, PIK3R1 60763), unless it is
-truncating and ClinGen does not score one lost copy as sufficient (PIK3R1's truncating variants).
+truncating and held back by the rule above. The reason names the disease passed over.
 ClinGen's word outranks GenCC's on the same disease, a subtype of the badly rated disease (by
 its name) is no other disease, and GenCC's bad ratings hide nothing. Two such genes, PIK3CA and
 AKT1, cause overgrowth conditions that are usually mosaic, arising after conception, so an
