@@ -1,0 +1,43 @@
+# What `scripts/conditions.py` adds to the genes its rule finds, each line with its reason.
+# Without a MONDO ID: genes whose conditions ClinGen or GenCC rate well, wanted in the list because the condition is familiar, treatable or completes a group the lists hold in part.
+# With one: a condition named by hand, for a gene the rule finds none for. Sources: GenCC (2026-12-13), STRchive v2.28.0 (config/grading.toml), MONDO IDs as GenCC and ClinVar give them.
+genes	mondo	name	reason
+ABCD4 LMBRD1 MCEE MMAA MMAB MMADHC MTHFR			disorders of vitamin B12 and folate handling: a vitamin or a diet treats several, and MMUT and MMACHC are carrier genes already
+ACADS ACAD9 ETFA ETFB ETFDH HADHA HADHB SLC22A5			fatty-acid oxidation disorders newborn screening looks for; ACADM and ACADVL are carrier genes already
+AHCY ASS1 CPS1 GATM GAMT GCDH HGD MAT1A NAGS SLC25A13 SUOX TAT MOCS1 MOCS2			amino-acid, urea-cycle, creatine and molybdenum cofactor disorders, most with a diet or a drug
+AGL FBP1 GALE GALK1 PYGL PYGM			glycogen storage and sugar disorders beside the carrier genes' (G6PC1, GAA, GALT, GBE1)
+CPOX HMBS PPOX UROD			the porphyrias: attacks have known triggers, drugs among them
+HAMP HJV SLC40A1 TFR2			haemochromatosis beyond HFE: iron overload is treatable
+ARSB GALNS GLB1 GNS GUSB HGSNAT HYAL1 IDS NAGLU SGSH			the mucopolysaccharidoses beside type 1, several with enzyme replacement
+CTSA CTNS FUCA1 GNPTG HEXB LIPA MAN2B1 NEU1 NPC1 NPC2 SLC17A5 SUMF1			lysosomal storage disorders beside the carrier genes'
+CLN3 CLN5 CLN6 CLN8 CTSD CTSF GRN MFSD8 PPT1 TPP1			neuronal ceroid lipofuscinosis, one disease of many genes; TPP1's has an enzyme therapy
+AGPS GNPAT HSD17B4 PEX1 PEX2 PEX6 PEX7 PEX10 PEX12 PEX26 PHYH			peroxisomal disorders, Refsum disease (treated by diet) and Zellweger spectrum among them
+ALG1 ALG6 B3GLCT			congenital disorders of glycosylation beside PMM2
+BCS1L LRPPRC PDHA1 TAFAZZIN			disorders of the mitochondria's energy chain with one known gene each
+APOA1 FGA GSN			hereditary amyloidosis beside TTR
+ABCG5 ABCG8 HPRT1			sitosterolaemia, taken for familial hypercholesterolaemia, and Lesch-Nyhan syndrome
+ABCB4 ABCB11 ABCC2 ATP8B1 JAG1			inherited cholestasis and Alagille syndrome
+BSND CLCNKB COL4A3 COL4A4 COL4A5 GRHPR HOGA1 NPHS2 PKD2			inherited kidney disease: Alport, polycystic, oxaluria, Bartter and nephrotic
+G6PD PKLR VWF			common or familiar blood disorders; favism has known triggers
+LYST MEFV RAB27A SH2D1A			immune and fever syndromes; familial Mediterranean fever is common and treatable
+ABCA4 CACNA1F CNGA3 EYS GRK1 GRM6 NYX OPA1 PDE6B PRPF31 RHO RP1 RP2 SAG TRPM1			the commoner genes of inherited retinal disease and optic atrophy
+CWC27 TYRP1 SLC45A2			retinitis pigmentosa with skeletal changes; oculocutaneous albinism beside TYR and OCA2
+USH1C			Usher syndrome beside MYO7A and USH2A
+ALDH3A2 COL5A1 COL5A2 COL17A1 LAMA3 LAMB3 LAMC2			inherited disorders of skin and connective tissue: Sjogren-Larsson, classic Ehlers-Danlos and epidermolysis bullosa
+ARSL COMP CTSK EBP MATN3			inherited skeletal dysplasias
+CAPN3 CHRNB1 DNAJB6 DYSF POMGNT1 POMT1 POMT2 RAPSN SCN4A SGCA SGCB SGCD SGCG			limb-girdle and congenital muscular dystrophies, myasthenic syndromes and periodic paralysis
+ALDH7A1 ATL1 SACS SLC12A6 SPAST			pyridoxine-dependent epilepsy (treatable) and hereditary spastic paraplegia or neuropathy
+EIF2B1 EIF2B2 EIF2B3 EIF2B4 EIF2B5			vanishing white matter, one disease of five genes
+AMPD2 CHMP1A EXOSC3 SEPSECS TBC1D23 TOE1 TSEN2 VRK1			pontocerebellar hypoplasia beside RARS2, one disease of many genes
+ALMS1 ERCC6 ERCC8 MECP2 RPS6KA3 TBX5 NF1			well-known syndromes: Alstrom, Cockayne, Rett, Coffin-Lowry, Holt-Oram and neurofibromatosis 1
+CLP1	MONDO:0014349	pontocerebellar hypoplasia type 10	one GenCC submitter (G2P) rates it Definitive or Strong, the others lower; named so that the gene is not silently left out
+TSEN54	MONDO:0010190	pontocerebellar hypoplasia type 2A	GenCC's submitters split the gene's disease over types 2A, 4 and 5, one strong rating each
+TSEN54	MONDO:0009166	pontocerebellar hypoplasia type 4	as type 2A
+TSEN54	MONDO:0012438	pontocerebellar hypoplasia type 5	as type 2A
+ATXN1	MONDO:0008119	spinocerebellar ataxia type 1	a repeat locus: STRchive rates it Definitive, GenCC has one strong submitter
+ATXN10	MONDO:0011330	spinocerebellar ataxia type 10	a repeat locus: STRchive rates it Definitive, GenCC has one strong submitter
+FGF14	MONDO:0859340	spinocerebellar ataxia 27B, late-onset	a repeat locus: STRchive rates it Definitive; GenCC's strong ratings are for the gene's other variants (type 27A)
+PPP2R2B	MONDO:0011439	spinocerebellar ataxia type 12	a repeat locus: STRchive rates it Moderate, GenCC has one strong submitter
+THAP11	MONDO:0975800	spinocerebellar ataxia 51	a repeat locus: STRchive rates it Definitive; no GenCC submitter names it
+ZFHX3	MONDO:0010847	spinocerebellar ataxia type 4	a repeat locus: STRchive rates it Definitive, GenCC has one strong submitter
+MT-RNR1	MONDO:0010799	aminoglycoside-induced deafness	ClinGen rates the gene for "mitochondrial disease", a label over a whole field; ClinVar's expert panel names this condition
