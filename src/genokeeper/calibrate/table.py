@@ -51,6 +51,8 @@ VERSION_KEYS = (
     "reference_md5",
     "correct_copies",
 )
+# Beside them in a table of another platform than DNBSEQ, whose tables name none.
+PLATFORM_KEY = "platform"
 FORMAT = 1
 CELLS = "cells.tsv"
 MANIFEST = "manifest.json"
@@ -286,7 +288,7 @@ class CalibrationTable:
             raise ValueError(
                 f"a calibration table needs the versions {', '.join(absent)}"
             )
-        extra = sorted(set(self.versions) - set(VERSION_KEYS))
+        extra = sorted(set(self.versions) - {*VERSION_KEYS, PLATFORM_KEY})
         if extra:
             raise ValueError(f"unknown calibration versions {', '.join(extra)}")
         unknown = sorted(set(self.cells) - set(KINDS))

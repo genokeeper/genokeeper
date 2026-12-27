@@ -308,6 +308,14 @@ HG004's v4.2.1 truth and downloads its PCR-free library (CNGB `CNR1441269`, from
 of 2b's HG003; ENA's trio runs are mislabelled), downsampled to the same 120 billion bases; `align hg004` aligns and calls it, refused unless its
 sex is female, and records it not yet accepted; `accept hg004` then scores it against
 HG004's truth and accepts it only when its SNP F1 reaches 0.99.
+
+**Illumina's tables, for the maintainer.** `genokeeper run` refuses Illumina reads until their tables
+exist. The calibration can already work on them: `python -m genokeeper.calibrate.hg002 --platform
+illumina fetch pcrfree` (also `pcr`, `hg003`, `hg004`; `align` and `accept` as above) takes Google's
+public NovaSeq 6000 libraries of the trio (353 GB), and `genokeeper calibrate --platform illumina`
+builds the tables, `small_variants` aligning HG003 itself. Reads are aligned under `PL:ILLUMINA` and
+called with the WGS model in DeepVariant's own image. Everything lies under `calibration/illumina/`,
+and the small-variant table records its platform, so no run takes it for a DNBSEQ-T7's.
 The `foundation` table then measures, on HG002's two libraries, HG003 and HG004, the X and
 Y depth ratios and the chrX allele balance a normal karyotype gives, and HG002's true
 heterozygotes' allele fractions; `--report` proposes the `[dosage]` and `[af_guard]`

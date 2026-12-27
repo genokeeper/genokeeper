@@ -26,6 +26,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from genokeeper import calibrate
 from genokeeper.align import PlatformRefused, check_platform
 from genokeeper.calibrate import calibration_dir
 from genokeeper.checksum import sha256_cached
@@ -144,7 +145,7 @@ class _Aligned:
     metrics: dict[str, float]
     fasta: Path
     fasta_sha: str
-    checkpoint: Path
+    checkpoint: Path | None
     identities: Path
     bcftools: str
     grading: Grading
@@ -172,7 +173,7 @@ def _aligned(
     for what, path in (("FASTQ 1", fastq1), ("FASTQ 2", fastq2)):
         if not path.is_file():
             raise RunRefused(f"missing input {what}: {path}")
-    fasta, checkpoint = calling_inputs(paths.lab)
+    fasta, checkpoint = calling_inputs(paths.lab, calibrate.platform)
     for regions in (QC_AUTOSOMES, SEX_REGIONS):
         if not (giab38_dir(paths.lab) / regions).is_file():
             raise RunRefused(
@@ -182,7 +183,7 @@ def _aligned(
     work = calibration_dir(paths.lab) / name
     with run_lock(work):
         try:
-            check_platform(fastq1, names=not from_cram)
+            check_platform(fastq1, names=not from_cram, wanted=calibrate.platform)
         except PlatformRefused as e:
             raise RunRefused(" ".join(str(e).split())) from e
         identities = work / IDENTITIES
@@ -199,6 +200,7 @@ def _aligned(
             shas=shas,
             versions=versions,
             threads=threads,
+            platform=calibrate.platform,
         )
         measured = qc_step(
             work,
@@ -346,7 +348,7 @@ def recall_sample(
     on Ti/Tv and het/hom. Returns the new gVCF. Nothing is aligned again (BR-043)."""
     threads = threads if threads is not None else (os.cpu_count() or 4)
     versions = genome_tool_versions()
-    fasta, checkpoint = calling_inputs(paths.lab)
+    fasta, checkpoint = calling_inputs(paths.lab, calibrate.platform)
     grading = load_grading()
     work = calibration_dir(paths.lab) / name
     with run_lock(work):

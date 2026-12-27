@@ -56,7 +56,7 @@ def _lab(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     there (the real check runs in the end-to-end test)."""
     lab = tmp_path / "lab"
     monkeypatch.setenv("GENOKEEPER_HOME", str(lab))
-    monkeypatch.setattr(hg002, "calling_inputs", lambda _lab: None)
+    monkeypatch.setattr(hg002, "calling_inputs", lambda *_a: None)
     for fasta, seq in (
         (grch38_fasta(lab), "ACGTNNNNAC"),
         (unmasked_fasta(lab), "ACGTAC"),
@@ -244,7 +244,7 @@ def test_realign_count_mismatch_refuses(
     nothing aligned."""
     lab = tmp_path / "lab"
     monkeypatch.setenv("GENOKEEPER_HOME", str(lab))
-    monkeypatch.setattr(hg002, "calling_inputs", lambda _lab: None)
+    monkeypatch.setattr(hg002, "calling_inputs", lambda *_a: None)
     fasta = write_reference(unmasked_fasta(lab))
     (tmp_path / "reads").mkdir()
     fq1, fq2 = write_fastq_pair(tmp_path / "reads", bwa_index(fasta))

@@ -51,6 +51,9 @@ command also avoids an install that seems to hang on Python 3.15.
   changed; it says that they are stale (BR-143).
 - `genokeeper calibrate` checks a sample's first reads before it downloads 150 GB (BR-045), and stops if the installed
   seqtk would pick other reads than the tested version (BR-070).
+- Illumina reads are still refused, now by name: the message gives the instrument and the issue to follow
+  ([#75](https://github.com/genokeeper/genokeeper/issues/75)). The calibration commands take `--platform illumina`, to
+  measure the error rates those reads need. Nothing changes for a DNBSEQ-T7 genome.
 
 ## [0.5.0] — 2026-12-27
 

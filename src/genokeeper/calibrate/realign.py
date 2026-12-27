@@ -27,6 +27,7 @@ from genokeeper.calibrate import calibration_dir, hg003_dir, layout
 from genokeeper.calibrate.records import (
     ALIGNED,
     Record,
+    cli,
     label,
     library_dir,
     need_space,
@@ -148,7 +149,7 @@ def old_record(lab: Path, key: str) -> Record:
     if key != "hg003":
         raise RunRefused(
             f"{label(key)} has no record at {library_dir(lab, key) / ALIGNED}: nothing to"
-            f" re-align from; run `python -m genokeeper.calibrate.hg002 fetch {key}`, then"
+            f" re-align from; run `{cli()} fetch {key}`, then"
             f" `align {key}`"
         )
     # A killed align step leaves its staging folder hidden; only a renamed one is complete.

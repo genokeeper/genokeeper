@@ -9,6 +9,7 @@ from fixtures.grch38_mini import bwa_index, write_fastq_pair, write_reference
 from genokeeper import align as align_module
 from genokeeper import tools
 from genokeeper.align import (
+    ILLUMINA,
     AlignmentStopped,
     Platform,
     PlatformRefused,
@@ -177,9 +178,45 @@ def _renamed(fastq: Path, tmp_path: Path, name: str) -> Path:
 def test_illumina_names_with_an_e_instrument_refused(tmp_path: Path, name: str) -> None:
     fasta = write_reference(tmp_path / "ref.fa")
     fq1, _ = write_fastq_pair(tmp_path, fasta, qualities="#-7<AFJ")
-    with pytest.raises(PlatformRefused, match="Illumina read names") as refused:
+    with pytest.raises(PlatformRefused, match="Illumina reads") as refused:
         check_platform(_renamed(fq1, tmp_path, name))
     assert "flowcell prefix" not in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("name", "instrument"),
+    [
+        ("A00123:8:HABCDXX:1:1101:{n}:1000 1:N:0:ACGT", "A00123, a NovaSeq"),
+        ("LH00123:8:22ABCDLT3:1:1101:{n}:1000 1:N:0:ACGT", "LH00123, a NovaSeq X"),
+        ("NB501234:8:HABCDBGX5:1:11101:{n}:1000 1:N:0:1", "NB501234, a NextSeq"),
+        ("VH00123:8:AAABCDEM5:1:1101:{n}:1000 1:N:0:1", "VH00123, a NextSeq"),
+        ("E00123:8:HABCDCCXY:1:1101:{n}:1000 1:N:0:ACGT", "E00123, a HiSeq X"),
+        ("SRR1234567.{n} A00123:8:HABCDXX:1:1101:{n}:1000/1", "A00123, a NovaSeq"),
+        ("SRR1234567.{n} HWI-ST123:8:C0ABCACXX:1:1101:{n}:1000", "HWI-ST123"),
+    ],
+)
+def test_illumina_is_told_by_its_names_and_not_by_its_qualities(
+    tmp_path: Path, name: str, instrument: str
+) -> None:
+    """Refused as Illumina, whatever its first letter and however few its quality levels;
+    taken where Illumina's are asked for (the calibration's libraries)."""
+    fasta = write_reference(tmp_path / "ref.fa")
+    fq1, _ = write_fastq_pair(tmp_path, fasta, qualities="#,:F")
+    renamed = _renamed(fq1, tmp_path, name)
+    with pytest.raises(PlatformRefused) as refused:
+        check_platform(renamed)
+    assert str(refused.value) == (
+        f"{renamed}: Illumina reads (instrument {instrument}): not supported yet, see #75"
+    )
+    found = check_platform(renamed, wanted=ILLUMINA)
+    assert (found.kind, found.quality_levels) == (ILLUMINA, 4)
+
+
+def test_t7_reads_refused_where_illumina_s_are_asked_for(tmp_path: Path) -> None:
+    fasta = write_reference(tmp_path / "ref.fa")
+    fq1, _ = write_fastq_pair(tmp_path, fasta)
+    with pytest.raises(PlatformRefused, match="not Illumina reads"):
+        check_platform(fq1, wanted=ILLUMINA)
 
 
 @pytest.mark.parametrize(
