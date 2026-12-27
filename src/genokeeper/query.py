@@ -39,7 +39,7 @@ from typing import TYPE_CHECKING, Any
 
 import duckdb
 
-from genokeeper.calls import NEEDS_READS, built_from
+from genokeeper.calls import NEEDS_READS, OLDER_SCALE_NOTE, built_from
 from genokeeper.config import load_paths
 from genokeeper.evidence.clinvar import NO_CONCLUSION
 from genokeeper.evidence.pgx import GENE_UNRESOLVED
@@ -780,6 +780,8 @@ def _query_command(args: argparse.Namespace) -> int:
     print(f"run {result.run_id}: {len(result.findings)} findings")
     if (calls_from := result.versions.get("calls_from")) is not None:
         print(built_from(calls_from))
+    if "calls_scale" in result.versions:
+        print(OLDER_SCALE_NOTE)
     for finding in result.findings:
         print()
         print(_text_block(finding))

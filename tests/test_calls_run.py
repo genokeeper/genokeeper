@@ -14,6 +14,7 @@ from typing import Any
 
 import duckdb
 import pytest
+from fixtures import gvcf_dragen as dragen
 from fixtures.genome_mini import bases as genome_bases
 from fixtures.genome_mini import variant as genome_variant
 from fixtures.genome_mini import write_slice3f
@@ -59,6 +60,7 @@ from genokeeper.calibrate.stage3 import stage3_dir
 from genokeeper.calls import NEEDS_READS
 from genokeeper.deletions.exons import Exon
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE
+from genokeeper.genotype.reliability import StrataIndex
 from genokeeper.pipeline import SEX_FROM_CALLS, STORE_NAME, RunRefused
 from genokeeper.store.db import connect
 
@@ -95,6 +97,7 @@ def _gvcf(
     folder: Path,
     rewrite: Callable[[str], str] = lambda record: record,
     more: Sequence[str] = (),
+    header: str = HEADER,
 ) -> Path:
     """The lab's person as a gVCF another DeepVariant wrote, each record through
     `rewrite`, with `more` records."""
@@ -109,7 +112,7 @@ def _gvcf(
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / "person.g.vcf"
     path.write_text(
-        HEADER + contigs + COLUMNS + "\n" + "".join(f"{r}\n" for r in records)
+        header + contigs + COLUMNS + "\n" + "".join(f"{r}\n" for r in records)
     )
     return path
 
@@ -129,11 +132,28 @@ def _run_calls(g: Genome, gvcf: Path, **kw: Any) -> str:
     )
 
 
+def _bounds_asked(monkeypatch: pytest.MonkeyPatch) -> set[int]:
+    """The bounds on a GQ in a difficult region a run grades with, filled as it runs."""
+    asked: set[int] = set()
+    grade = pipeline.grade_foreign
+
+    def spy(*args: Any, **kw: Any) -> Any:
+        asked.add(kw["hard_gq"])
+        return grade(*args, **kw)
+
+    monkeypatch.setattr(pipeline, "grade_foreign", spy)
+    return asked
+
+
 def test_every_call_is_graded_without_a_rate_and_never_high(
     genome: Genome,  # noqa: F811
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    asked = _bounds_asked(monkeypatch)
     run_id = _run_calls(genome, _gvcf(genome, tmp_path / "in"))
+
+    assert asked == {0}
 
     with connect(genome.store) as con:
         stored = con.execute(
@@ -780,8 +800,8 @@ def test_a_file_called_without_the_mask_states_no_genotype_where_reads_were_shar
     not_assessed = (
         "the file was called on a reference without that mask: genotypes in the 2"
         " regions whose reads it shares with a false copy (CBS, KCNE1, SIK1, PRODH"
-        " among their genes) are not assessed from this file; a run from the reads"
-        " assesses them\n"
+        " among their genes) are not assessed from this file; a run from DNBSEQ-T7"
+        " reads assesses them\n"
     )
     assert inputs["vcf"]["reference"] == reference
     assert drug["dosage"] == "2"  # outside the two regions, in either file
@@ -914,3 +934,190 @@ def test_a_failed_import_is_refused_without_the_files_text(
         str(refused.value),
     )
     assert not genome.store.exists()
+
+
+# --- DRAGEN's gVCF ----------------------------------------------------------------------
+
+
+def _as_dragen(record: str) -> str:
+    """A DeepVariant record as DRAGEN writes one: its symbol, a block under PASS, no VAF
+    or PL, and no RefCall."""
+    fields = record.replace("<*>", "<NON_REF>").split("\t")
+    fields[6] = {".": "PASS", "RefCall": "DRAGENSnpHardQUAL"}.get(fields[6], fields[6])
+    kept = [
+        (key, value)
+        for key, value in zip(fields[8].split(":"), fields[9].split(":"), strict=True)
+        if key not in ("VAF", "PL")
+    ]
+    fields[8:] = [":".join(part) for part in zip(*kept, strict=True)]
+    return "\t".join(fields)
+
+
+def test_a_dragen_files_calls_are_graded_as_any_other_callers(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked = _bounds_asked(monkeypatch)
+    # The mini genome grades no indel: one is added to the sites a run reads.
+    base = genome_bases(genome.lab.fasta, "chr1", BRCA1_HET[1])
+    indel = ("chr1", BRCA1_HET[1], base, f"{base}A")
+    sites = (*pipeline.TRAIT_ALLELES, indel)
+    monkeypatch.setattr(pipeline, "TRAIT_ALLELES", sites)
+    gvcf = _gvcf(genome, tmp_path / "in", _as_dragen, header=dragen.HEADER)
+    run_id = _run_calls(genome, gvcf)
+
+    assert asked == {0, calls.DRAGEN_HARD_GQ}
+    with connect(genome.store) as con:
+        stored = con.execute(
+            "SELECT dosage, level, p_wrong, warnings FROM call WHERE run_id = ?",
+            [run_id],
+        ).fetchall()
+        het = _row(con, run_id, BRCA1_HET[0])
+        vcf = _inputs_json(con, run_id)["vcf"]
+        assert _tools(genome, run_id)["calls_from"] == "DRAGEN 4.4.7"
+    warning = "not calibrated: called by DRAGEN 4.4.7 outside this pipeline"
+    assert {row[2] for row in stored} == {None}
+    assert "high" not in {row[1] for row in stored}
+    assert all((warning in row[3]) == (row[0] != "unknown") for row in stored)
+    assert (het["kind"], het["dosage"], het["level"]) == ("finding", "1", "medium")
+    assert (vcf["caller"], vcf["version"]) == ("DRAGEN", "4.4.7")
+
+
+@pytest.mark.parametrize("hard", [True, False])
+@pytest.mark.parametrize("gq", [39, 40])
+@pytest.mark.parametrize("older", [True, False])
+def test_a_single_letter_call_without_machine_learning_needs_gq_40_where_it_is_difficult(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    older: bool,
+    gq: int,
+    hard: bool,
+) -> None:
+    pos = BRCA1_HET[1]
+
+    def as_dragen(record: str) -> str:
+        fields = _as_dragen(record).split("\t")
+        if fields[:2] == ["chr1", str(pos)]:
+            sample = fields[9].split(":")
+            sample[fields[8].split(":").index("GQ")] = str(gq)
+            fields[9] = ":".join(sample)
+        return "\t".join(fields)
+
+    where = [("chr1", pos - 1, pos)] if hard else []
+    strata = StrataIndex.from_intervals("segdup", where)
+    monkeypatch.setattr(pipeline.StrataIndex, "from_beds", lambda _: strata)
+    header = dragen.HEADER.replace(dragen.ML, "") if older else dragen.HEADER
+    run_id = _run_calls(
+        genome, _gvcf(genome, tmp_path / "in", as_dragen, header=header)
+    )
+
+    with connect(genome.store) as con:
+        het = _row(con, run_id, BRCA1_HET[0])
+    low = older and hard and gq == 39
+    assert (het["dosage"], het["level"]) == ("1", "low" if low else "medium")
+
+
+@pytest.mark.parametrize("older", [True, False])
+def test_the_typing_steps_key_holds_the_bound_of_a_file_without_machine_learning(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    older: bool,
+) -> None:
+    """These steps keep graded calls, so another bound builds them again; a file with
+    machine learning keeps the steps it has."""
+    write_slice3f(genome.lab)
+    keys: list[str] = []
+    typing_steps = pipeline.typing_steps
+
+    def spy(*args: Any, **kw: Any) -> Any:
+        keys.append(kw["calls_key"])
+        return typing_steps(*args, **kw)
+
+    monkeypatch.setattr(pipeline, "typing_steps", spy)
+    header = dragen.HEADER.replace(dragen.ML, "") if older else dragen.HEADER
+    gvcf = _gvcf(genome, tmp_path / "in", _as_dragen, header=header)
+    _run_calls(genome, gvcf)
+    monkeypatch.setattr(calls, "DRAGEN_HARD_GQ", 50)
+    _run_calls(genome, gvcf)
+
+    assert len(keys) == 2
+    assert (keys[0] != keys[1]) is older
+
+
+def test_a_dragen_file_needs_the_sex(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    gvcf = _gvcf(genome, tmp_path / "in", _as_dragen, header=dragen.HEADER)
+
+    with pytest.raises(RunRefused) as refused:
+        _run_calls(genome, gvcf, sex=None)
+
+    assert str(refused.value) == (
+        f"{gvcf}: a DRAGEN gVCF needs --sex male or --sex female: the check that reads the"
+        " sex from the calls was measured on DeepVariant files only"
+    )
+    assert not (genome.lab.paths.reports / "work" / "calls").exists()
+
+
+@pytest.mark.parametrize("older", [True, False])
+def test_the_run_says_when_dragens_file_was_made_without_machine_learning(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    older: bool,
+) -> None:
+    """An easy region's grades are the same; the run says it, and records it. A refresh
+    takes no `--sex`: it runs on the one this run was given."""
+    header = dragen.HEADER.replace(dragen.ML, "") if older else dragen.HEADER
+    raw = genome.lab.paths.raw
+    for fastq in raw.glob("*.fq.gz"):
+        fastq.unlink()
+    gvcf = _gvcf(genome, tmp_path / "in", _as_dragen, header=header)
+    gvcf.replace(raw / "person.vcf")
+
+    command = [*_cli(genome, monkeypatch), "--sex", "male"]
+    assert cli.main(command) == 0
+
+    out = capsys.readouterr().out
+    assert (calls.OLDER_SCALE_NOTE in out) is older
+    assert " NoCall, or reference blocks with no evidence (GQ 0), read as" in out
+    with connect(genome.store) as con:
+        run_id = con.execute("SELECT run_id FROM run").fetchall()[0][0]
+        het = _row(con, run_id, BRCA1_HET[0])
+    assert _tools(genome, run_id).get("calls_scale") == (
+        calls.OLDER_SCALE if older else None
+    )
+    assert (het["dosage"], het["level"]) == ("1", "medium")
+
+
+@pytest.mark.parametrize("sex", ["male", "female"])
+def test_a_refresh_of_a_dragen_store_runs_on_the_sex_its_newest_run_was_given(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    sex: str,
+) -> None:
+    """`genokeeper refresh` has no `--sex` to be asked for. With no run that was given
+    one, nothing is guessed: the run is refused, naming the flag."""
+    raw = genome.lab.paths.raw
+    for fastq in raw.glob("*.fq.gz"):
+        fastq.unlink()
+    gvcf = _gvcf(genome, tmp_path / "in", _as_dragen, header=dragen.HEADER)
+    gvcf.replace(raw / "person.vcf")
+    assert pipeline.default_input(genome.lab.paths).sex is None
+    other = {"male": "female", "female": "male"}[sex]
+    for given in (other, sex):
+        assert cli.main([*_cli(genome, monkeypatch), "--sex", given]) == 0
+
+    found = pipeline.default_input(genome.lab.paths)
+
+    assert found.foreign is not None and found.sex == sex
+    # Another file can be another person's: its sex is not known from that run.
+    with (raw / "person.vcf").open("a") as f:
+        f.write((raw / "person.vcf").read_text().splitlines()[-1] + "\n")
+    assert pipeline.default_input(genome.lab.paths).sex is None

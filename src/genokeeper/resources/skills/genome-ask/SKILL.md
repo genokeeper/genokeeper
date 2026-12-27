@@ -50,6 +50,9 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   sequencer's reads are refused, so say that before advising it. It needs a working folder of
   its own (one folder holds runs of one kind; the lab may be shared): `genokeeper run --reads
   FILE` there for a BAM or CRAM, `--fastq1 FILE --fastq2 FILE` for a FASTQ pair.
+  When `versions` also holds `calls_scale`, add to the opening once: "the file was made
+  without DRAGEN's machine-learning step, so its confidence numbers are on an older scale,
+  which genokeeper has checked on one public genome".
 - **A withheld value is never a result.** Where a calibration table withheld what a tool
   measured, the statement stays unassessed and its claim keeps the value under `withheld`.
   Report it with its reliability, the reason and its significance, never as the user's

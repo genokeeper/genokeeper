@@ -1,5 +1,5 @@
-"""The VCF gate: one person's GRCh38 gVCF from DeepVariant is accepted, and everything
-else is refused in one line that starts with the file's path.
+"""The VCF gate: one person's GRCh38 gVCF from DeepVariant or DRAGEN is accepted, and
+everything else is refused in one line that starts with the file's path.
 
 Every file here is invented: the mini reference of `fixtures.gvcf_mini` and a few records
 on it. The gate reads text and the FASTA through pysam, so these tests need no bcftools.
@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from fixtures import gvcf_dragen as dragen
 from fixtures.gvcf_mini import (
     CONTIGS,
     HEADER,
@@ -27,9 +28,11 @@ from genokeeper.calls import Accepted, CallsRefused, check_calls
 from genokeeper.cli import main
 from genokeeper.config import grch38_fasta
 
+IMPUTED = '##FORMAT=<ID={},Number=1,Type=Float,Description="x">\n'
 COLUMNS = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT"
 FROM_READS = (
-    "genokeeper reads GRCh38. With the BAM, CRAM or FASTQ, run from the reads (--reads)"
+    "genokeeper reads GRCh38. With the BAM, CRAM or FASTQ of a DNBSEQ-T7 run, run from"
+    " the reads (--reads)"
 )
 RECORDS = [
     block("chr1", 1, 99),
@@ -142,7 +145,7 @@ def test_a_variant_record_whose_filter_was_cleared(tmp_path: Path, fasta: Path) 
     assert _refusal(path, fasta) == (
         f"{path}: its header says DeepVariant 1.10.0, but its records are not written"
         " as DeepVariant writes a gVCF (a variant record without a FILTER at chr1:100);"
-        " genokeeper reads gVCFs from: DeepVariant"
+        " genokeeper reads gVCFs from: DeepVariant, DRAGEN"
     )
 
 
@@ -227,7 +230,7 @@ def test_several_samples_are_refused_before_any_record_is_read(
 
 @pytest.mark.parametrize("field", ["DS", "GP"])
 def test_imputed_genotypes(tmp_path: Path, fasta: Path, field: str) -> None:
-    header = HEADER + f'##FORMAT=<ID={field},Number=1,Type=Float,Description="x">\n'
+    header = HEADER + IMPUTED.format(field)
     path = _write(tmp_path / "imputed.vcf", RECORDS, header=header)
 
     assert _refusal(path, fasta) == (
@@ -279,6 +282,21 @@ def test_a_masked_reference_base_is_not_a_mismatch(tmp_path: Path) -> None:
     assert _accepted(path, masked).caller == "DeepVariant"
 
 
+def test_an_ambiguous_reference_base_is_not_a_mismatch(tmp_path: Path) -> None:
+    """GRCh38 has 94 bases such as `M` (A or C) on its primary contigs, where a caller
+    writes REF `N`."""
+    ambiguous = tmp_path / "ref" / "ambiguous.fa"
+    ambiguous.parent.mkdir()
+    sequence = SEQUENCES["chr1"][:100] + "M" + SEQUENCES["chr1"][101:]
+    ambiguous.write_text(f">chr1\n{sequence}\n>chrX\n{SEQUENCES['chrX']}\n")
+    base = ref("chr1", 101)
+    written = DRAGEN_RECORDS[2].replace(f"\t{base}\t", "\tN\t", 1)
+    records = [*DRAGEN_RECORDS[:2], written, DRAGEN_RECORDS[3]]
+    path = _write(tmp_path / "p.gvcf", records, header=dragen.HEADER)
+
+    assert _accepted(path, ambiguous).caller == "DRAGEN"
+
+
 def test_no_record_on_the_reference_proves_nothing(tmp_path: Path, fasta: Path) -> None:
     elsewhere = [r.replace("chr1\t", "chrUn_1\t", 1) for r in RECORDS[:3]]
     path = _write(tmp_path / "odd.g.vcf", elsewhere, contigs=None)
@@ -310,7 +328,7 @@ def test_another_caller(tmp_path: Path, fasta: Path, extra: str, named: str) -> 
     path = _write(tmp_path / "gatk.g.vcf", records, header=header)
 
     assert _refusal(path, fasta) == (
-        f"{path}: called by {named}; genokeeper reads gVCFs from: DeepVariant"
+        f"{path}: called by {named}; genokeeper reads gVCFs from: DeepVariant, DRAGEN"
     )
 
 
@@ -321,7 +339,7 @@ def test_a_deepvariant_header_over_other_records(tmp_path: Path, fasta: Path) ->
     assert _refusal(path, fasta) == (
         f"{path}: its header says DeepVariant 1.10.0, but its records are not written"
         " as DeepVariant writes a gVCF (ALT <NON_REF> at chr1:1); genokeeper reads"
-        " gVCFs from: DeepVariant"
+        " gVCFs from: DeepVariant, DRAGEN"
     )
 
 
@@ -333,7 +351,7 @@ def test_a_field_of_the_dialect_not_declared(tmp_path: Path, fasta: Path) -> Non
     assert _refusal(path, fasta) == (
         f"{path}: its header says DeepVariant 1.10.0, but its records are not written"
         " as DeepVariant writes a gVCF (FORMAT GQ is not declared); genokeeper reads"
-        " gVCFs from: DeepVariant"
+        " gVCFs from: DeepVariant, DRAGEN"
     )
 
 
@@ -348,7 +366,7 @@ def test_a_block_without_its_depth(tmp_path: Path, fasta: Path) -> None:
     assert _refusal(path, fasta) == (
         f"{path}: its header says DeepVariant 1.10.0, but its records are not written"
         " as DeepVariant writes a gVCF (a reference block without MIN_DP at chr1:1);"
-        " genokeeper reads gVCFs from: DeepVariant"
+        " genokeeper reads gVCFs from: DeepVariant, DRAGEN"
     )
 
 
@@ -358,7 +376,7 @@ def test_a_plain_vcf_lists_only_variant_sites(tmp_path: Path, fasta: Path) -> No
 
     assert _refusal(path, fasta) == (
         f"{path}: lists only variant sites, so a site it does not list could be"
-        " reference or unread; pass the gVCF, or the BAM or CRAM as --reads"
+        " reference or unread; pass the gVCF, or a DNBSEQ-T7 run's BAM or CRAM as --reads"
     )
 
 
@@ -495,7 +513,10 @@ def test_the_help_says_what_the_vcf_flag_takes(
 
     said = " ".join(capsys.readouterr().out.split())
     assert "--vcf VCF" in said
-    assert "one person's GRCh38 gVCF from DeepVariant, in place of the reads" in said
+    assert (
+        "one person's GRCh38 gVCF from DeepVariant or DRAGEN (which needs --sex), in place"
+        " of the reads"
+    ) in said
 
 
 # --- text from the file never leaves the gate as its author wrote it ---------------------
@@ -661,3 +682,147 @@ def test_a_directory_and_a_pipe_are_named(tmp_path: Path, fasta: Path) -> None:
 
     assert _refusal(folder, fasta) == f"{folder}: a directory, not a file"
     assert _refusal(pipe, fasta) == f"{pipe}: not a regular file"
+
+
+# --- DRAGEN's gVCF ----------------------------------------------------------------------
+
+ALT = other_base(ref("chr1", 100))
+DRAGEN_RECORDS = [
+    dragen.block("chr1", 1, 99),
+    dragen.variant("chr1", 100, [ALT], gt="0/1", ad=[9, 9]),
+    dragen.block("chr1", 101, 4000),
+    dragen.block("chrX", 1, 4000, filt="LowGQ", gq=0),
+]
+READS_BOTH = "genokeeper reads gVCFs from: DeepVariant, DRAGEN"
+
+
+def test_a_dragen_gvcf_is_accepted(tmp_path: Path, fasta: Path) -> None:
+    """The version is the run's, not the hash table's, which its header names first."""
+    path = _write(tmp_path / "p.gvcf", DRAGEN_RECORDS, header=dragen.HEADER)
+
+    assert check_calls(path, fasta) == Accepted(
+        path=path, caller="DRAGEN", version="4.4.7", contigs="chr", older_scale=False
+    )
+
+
+def test_a_dragen_file_without_the_machine_learning_line(
+    tmp_path: Path, fasta: Path
+) -> None:
+    path = _write(
+        tmp_path / "p.gvcf", DRAGEN_RECORDS, header=_without(dragen.HEADER, "##ML=")
+    )
+
+    assert _accepted(path, fasta).older_scale
+    deepvariant = _write(tmp_path / "person.g.vcf", RECORDS)
+    assert not _accepted(deepvariant, fasta).older_scale
+
+
+@pytest.mark.parametrize(
+    ("caller", "older", "indel", "bound"),
+    [
+        ("DRAGEN", False, True, 40),
+        ("DRAGEN", False, False, 0),
+        ("DRAGEN", True, True, 40),
+        ("DRAGEN", True, False, 40),
+        ("DeepVariant", False, True, 0),
+        ("DeepVariant", False, False, 0),
+    ],
+)
+def test_the_bound_in_difficult_regions_by_caller_scale_and_kind(
+    tmp_path: Path, caller: str, older: bool, indel: bool, bound: int
+) -> None:
+    accepted = Accepted(
+        path=tmp_path, caller=caller, version="1", contigs="chr", older_scale=older
+    )
+    assert accepted.hard_gq(indel=indel) == bound
+
+
+@pytest.mark.parametrize(
+    ("line", "version"),
+    [
+        ('##DRAGENVersion=<ID=dragen,Version="SW: 05.121.645.4.0.3, HW: 1">', "4.0.3"),
+        ('##DRAGENCommandLine=<ID=dragen,Version="SW: 07.021.624.3.10.4">', "3.10.4"),
+        ('##DRAGENCommandLine=<ID=dragen,Version="JaneDoe">', calls.UNREADABLE_VERSION),
+        ('##DRAGENCommandLine=<ID=dragen,Version="SW: 4.4">', calls.UNREADABLE_VERSION),
+    ],
+)
+def test_the_dragen_version_is_the_last_three_numbers(
+    tmp_path: Path, fasta: Path, line: str, version: str
+) -> None:
+    header = _without(dragen.HEADER, "##DRAGENCommandLine=<ID=dragen", "##source")
+    path = _write(tmp_path / "p.gvcf", DRAGEN_RECORDS, header=f"{header}{line}\n")
+
+    assert _accepted(path, fasta).version == version
+
+
+def test_dosage_from_imputation_is_refused_under_a_dragen_header(
+    tmp_path: Path, fasta: Path
+) -> None:
+    header = dragen.HEADER + IMPUTED.format("DS")
+    path = _write(tmp_path / "p.gvcf", DRAGEN_RECORDS, header=header)
+
+    assert _refusal(path, fasta) == (
+        f"{path}: imputed genotypes (FORMAT DS), not sequencing calls"
+    )
+
+
+def test_dragens_plain_vcf_is_sent_to_the_gvcf(tmp_path: Path, fasta: Path) -> None:
+    """Its GP is the caller's own, so the file is not called imputed."""
+    header = _without(dragen.HEADER, "##FORMAT=<ID=MIN_DP")
+    listed = DRAGEN_RECORDS[1].replace(",<NON_REF>", "")
+    path = _write(tmp_path / "p.vcf", [listed], header=header)
+
+    assert _refusal(path, fasta) == (
+        f"{path}: lists only variant sites, so a site it does not list could be"
+        " reference or unread; pass the gVCF, or a DNBSEQ-T7 run's BAM or CRAM as --reads. DRAGEN"
+        " names its gVCF *.hard-filtered.gvcf.gz"
+    )
+
+
+@pytest.mark.parametrize(
+    ("header", "records", "caller", "odd"),
+    [
+        (dragen.HEADER, RECORDS, "DRAGEN 4.4.7", "ALT <*> at chr1:1"),
+        (
+            dragen.HEADER,
+            [DRAGEN_RECORDS[0].replace(":MIN_DP", "").removesuffix(":17")],
+            "DRAGEN 4.4.7",
+            "a reference block without MIN_DP at chr1:1",
+        ),
+    ],
+)
+def test_the_header_and_the_records_must_agree(
+    tmp_path: Path,
+    fasta: Path,
+    header: str,
+    records: list[str],
+    caller: str,
+    odd: str,
+) -> None:
+    path = _write(tmp_path / "p.gvcf", records, header=header)
+
+    assert _refusal(path, fasta) == (
+        f"{path}: its header says {caller}, but its records are not written as"
+        f" {caller.split()[0]} writes a gVCF ({odd}); {READS_BOTH}"
+    )
+
+
+def test_a_header_that_names_dragen_by_its_source_alone(
+    tmp_path: Path, fasta: Path
+) -> None:
+    header = _without(dragen.HEADER, "##DRAGENCommandLine")
+    path = _write(tmp_path / "p.gvcf", DRAGEN_RECORDS, header=header)
+
+    assert _refusal(path, fasta) == (
+        f"{path}: its header names DRAGEN and gives no version (no DRAGENCommandLine or"
+        " DRAGENVersion line with ID=dragen), so what wrote it cannot be told"
+    )
+
+
+def test_gatks_gvcf_is_named_and_refused(tmp_path: Path, fasta: Path) -> None:
+    """GATK writes `<NON_REF>` too: the records alone do not tell it from DRAGEN."""
+    header = _without(dragen.HEADER, "##DRAGEN", "##source", "##FORMAT=<ID=GP")
+    header += '##GATKCommandLine=<ID=HaplotypeCaller,CommandLine="x">\n'
+    path = _write(tmp_path / "p.g.vcf", DRAGEN_RECORDS, header=header)
+
+    assert _refusal(path, fasta) == f"{path}: called by GATK; {READS_BOTH}"

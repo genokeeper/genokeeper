@@ -50,7 +50,7 @@ from genokeeper.calibrate.table import (
     gq_bin,
 )
 from genokeeper.config import load_paths
-from genokeeper.genotype.gvcf import BLOCK_GQ_CAP
+from genokeeper.genotype.gvcf import BLOCK_GQ_CAP, BLOCK_SYMBOLS, NON_REF
 from genokeeper.genotype.reliability import StrataIndex
 from genokeeper.tools import ToolFailed, ToolMissing, gated, run_tool
 from genokeeper.variants.key import ucsc_contig
@@ -69,7 +69,7 @@ type _Intervals = tuple[list[int], list[int]]
 # vcfeval's annotations (annotate mode) of a scored call, and which are errors per kind.
 _SCORED = {"TP", "FP", "FP_CA"}
 _ERRORS = {GENOTYPE: {"FP", "FP_CA"}, ALLELE: {"FP"}}
-_SYMBOLIC = "<*>"
+_BLOCK = f"N_ALT=1 && ({' || '.join(f'ALT="{s}"' for s in BLOCK_SYMBOLS)})"
 
 
 def measure(
@@ -119,12 +119,14 @@ def count_cells(
     by_chrom: dict[str, Cells] = {}
     work = Path(tempfile.mkdtemp(prefix=".vcfeval-", dir=gvcf.parent))
     try:
-        # vcfeval scores PASS records only: it is handed those alone, not the blocks.
+        # vcfeval scores PASS records only: it is handed those alone, not the blocks,
+        # which DRAGEN writes under PASS too.
         variants = work / "variants.vcf.gz"
         run_tool(
             gated(
                 "dna:calibrate",
-                ["bcftools", "view", "--no-version", "-f", "PASS", "-Oz"]
+                ["bcftools", "view", "--no-version", "-f", "PASS", "-e", _BLOCK]
+                + ["-Oz"]
                 + ["-o", str(variants), "--write-index=tbi", str(gvcf)],
             )
         )
@@ -276,8 +278,8 @@ def _count_variants(
             continue
         alts = alt.split(",")
         called = [alts[i - 1] for i in _gt_alleles(gt)]
-        if not called:
-            continue
+        if not called or NON_REF in called:
+            continue  # the reader takes a call of the unseen allele as unknown
         contig = ucsc_contig(chrom)
         region = "difficult" if _inside(difficult.get(contig), int(pos) - 1) else "easy"
         key = CellKey("variant", _allele_class(ref, called), region, gq_bin(int(gq)))
@@ -329,7 +331,7 @@ def _count_reference(
     for chrom, pos, end, filt, alt, gt, gq, min_dp, dp in _query(
         gvcf, "%CHROM\t%POS\t%END\t%FILTER\t%ALT\t[%GT]\t[%GQ]\t[%MIN_DP]\t[%DP]\n"
     ):
-        if alt == _SYMBOLIC:
+        if alt in BLOCK_SYMBOLS:
             row_type, depth = "ref_block", min_dp
         elif filt == "RefCall":
             row_type, depth = "RefCall", dp

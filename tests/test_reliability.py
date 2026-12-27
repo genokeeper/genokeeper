@@ -41,6 +41,7 @@ from genokeeper.genotype.reliability import (
     grade_called,
     grade_foreign,
     guard_allele_fraction,
+    hard_region,
     on_haploid_contig,
 )
 from genokeeper.store.db import Level, RowType
@@ -433,6 +434,7 @@ def _foreign(
     indel: bool = False,
     haploid: bool = False,
     strata: StrataIndex = NO_FLAGS,
+    hard_gq: int = 0,
 ) -> Reliability:
     return grade_foreign(
         called,
@@ -444,6 +446,7 @@ def _foreign(
         indel=indel,
         haploid=haploid,
         caller=FOREIGN,
+        hard_gq=hard_gq,
     )
 
 
@@ -484,6 +487,33 @@ def test_an_unknown_foreign_genotype_keeps_its_reason_alone() -> None:
     graded = _foreign(unknown)
     assert (graded.level, graded.p_wrong) == (Level.LOW, None)
     assert graded.warnings == (NOCALL_REASON,)
+
+
+@pytest.mark.parametrize(
+    ("gq", "indel", "hard", "row", "bound", "level"),
+    [
+        (39, True, True, RowType.PASS, 40, Level.LOW),
+        (40, True, True, RowType.PASS, 40, Level.MEDIUM),
+        (39, True, False, RowType.PASS, 40, Level.MEDIUM),  # an easy region
+        (39, False, True, RowType.PASS, 40, Level.LOW),  # an SNV
+        (40, False, True, RowType.PASS, 40, Level.MEDIUM),
+        (39, False, False, RowType.PASS, 40, Level.MEDIUM),
+        (39, False, True, RowType.REF_BLOCK, 40, Level.MEDIUM),
+        (39, True, True, RowType.REF_BLOCK, 40, Level.MEDIUM),
+        (39, True, True, RowType.PASS, 0, Level.MEDIUM),  # a caller without a bound
+    ],
+)
+def test_a_variant_in_a_difficult_region_needs_the_callers_bound(
+    gq: int, indel: bool, hard: bool, row: RowType, bound: int, level: Level
+) -> None:
+    strata = StrataIndex.from_intervals("segdup", [("chr1", 0, 1000)])
+    called = _foreign_call(gq=gq, row_type=row)
+    where = strata if hard else NO_FLAGS
+    graded = _foreign(called, indel=indel, strata=where, hard_gq=bound)
+
+    assert graded.level == level
+    said = hard_region(bound, indel=indel) in graded.warnings
+    assert said == (level == Level.LOW)
 
 
 def test_a_foreign_call_keeps_the_rules_of_every_call() -> None:
