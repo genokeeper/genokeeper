@@ -158,9 +158,9 @@ def _one_line(error: BaseException) -> str:
     return " ".join(str(error).split())
 
 
-# A recorded hash that measures what today's file does: file -> today's sha256 -> the
+# A recorded hash or version that measures what today's does: key -> today's -> the
 # recorded one, for the run, `calibrate` and the refresh plan alike (`open_table`). No
-# measure reads either file (the list of HLA statements and the traits'
+# measure reads either of the two files (the list of HLA statements and the traits'
 # wording are the run's), and the edit between the two is wording and one removed HLA
 # statement, so a slice 3f table of the releases up to 0.3.1 stays current. Any other
 # edit gives the file another hash, which is in no entry here, and the table is stale.
@@ -175,7 +175,26 @@ SAME_MEASURE = {
             "888ef5ee8cdc1de7e8cfe6da7ef8c767bd97d2c32653f3705cab29301c6696d0"
         )
     },
+    # Two versions with the same output, byte for byte, on every command the code runs
+    # (compared on public HG002, 2026-12-27; samtools' fixmate, sort and markdup on
+    # 7,123,543 reads, mosdepth on chr20). Either may have been installed first.
+    "samtools": {"1.25": "1.24", "1.24": "1.25"},
+    "mosdepth": {"0.3.15": "0.3.14", "0.3.14": "0.3.15"},
 }
+
+
+def differing(recorded: Mapping[str, str], versions: Mapping[str, str]) -> list[str]:
+    """The keys whose `recorded` version is not today's of `versions`, sorted; one
+    `SAME_MEASURE` pairs with today's counts as today's."""
+    return sorted(
+        key
+        for key in {*recorded, *versions}
+        if recorded.get(key) != versions.get(key)
+        and (
+            key not in recorded
+            or recorded[key] != SAME_MEASURE.get(key, {}).get(versions.get(key, ""))
+        )
+    )
 
 
 def open_table(
@@ -184,7 +203,7 @@ def open_table(
     """The table `name` when it was measured under `versions` (default: its row's,
     `TABLES[name].versions(lab)`; a run passes the ones it computed itself); otherwise why
     not. Versions that cannot be computed (an input missing) make it stale with the cause;
-    a recorded hash `SAME_MEASURE` pairs with today's counts as today's."""
+    what `SAME_MEASURE` pairs with today's counts as today's (`differing`)."""
     target = folder(lab, name)
     try:
         recorded = json.loads((target / VERSIONS).read_text())
@@ -197,16 +216,7 @@ def open_table(
             versions = TABLES[name].versions(lab)
         except (RuntimeError, OSError, ValueError) as e:  # RuntimeError: RunRefused
             return Stale(f"versions not computed ({_one_line(e)}); {RUN}")
-    differ = sorted(
-        key
-        for key in {*recorded, *versions}
-        if recorded.get(key) != versions.get(key)
-        and (
-            key not in recorded
-            or recorded[key] != SAME_MEASURE.get(key, {}).get(versions.get(key, ""))
-        )
-    )
-    if differ:
+    if differ := differing(recorded, versions):
         return Stale(f"stale: {', '.join(differ)} changed; {RUN}")
     return Current(target, dict(recorded))
 

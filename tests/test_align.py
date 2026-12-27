@@ -7,7 +7,7 @@ import pytest
 from fixtures.grch38_mini import bwa_index, write_fastq_pair, write_reference
 
 from genokeeper import align as align_module
-from genokeeper import tools
+from genokeeper import pipeline, tools
 from genokeeper.align import (
     AlignmentStopped,
     Platform,
@@ -534,6 +534,36 @@ def test_an_alignment_is_reused_whatever_the_threads_and_the_memory(
         )
     assert steps[0].key == steps[1].key
     assert (steps[0].reused, steps[1].reused) == (False, True)
+
+
+def test_an_alignment_is_reused_after_an_upgrade_with_the_same_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """samtools 1.24 and 1.25 write the same records: whichever aligned, the other reuses
+    it under its key, so the calls keyed on it stay. Another version aligns again."""
+
+    def aligned(_f1: Path, _f2: Path, _fa: Path, out: Path, **_k: object) -> None:
+        out.write_text("cram")
+
+    monkeypatch.setattr(pipeline, "align", aligned)
+
+    def step(work: str, samtools: str) -> tuple[str, bool]:
+        done = align_step(
+            tmp_path / work,
+            fastq1=tmp_path,
+            fastq2=tmp_path,
+            fasta=tmp_path,
+            shas=dict.fromkeys(("fastq1", "fastq2", "fasta"), "0" * 64),
+            versions={"bwa": "1", "samtools": samtools},
+            threads=1,
+        )
+        return done.key, done.reused
+
+    for first, then in (("1.24", "1.25"), ("1.25", "1.24")):
+        key, reused = step(first, first)
+        assert not reused
+        assert step(first, then) == (key, True)
+        assert step(first, "1.26")[1] is False
 
 
 def test_run_refuses_other_reads_before_any_table(tmp_path: Path) -> None:

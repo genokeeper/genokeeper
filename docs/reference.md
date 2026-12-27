@@ -130,7 +130,7 @@ apart, with its call and its stored reason where it has one (CFTR's poly-T/TG as
 normal flagged as an exclusion in its own block).
 
 Slice 3b's callers run from images built the same way: `delly` (DELLY 2.7.0, one container
-per primary chromosome, as it parallelises over samples only), `dysgu` (Dysgu 1.9.0) and
+per primary chromosome, as it parallelises over samples only), `dysgu` (Dysgu 1.10.0) and
 `truvari` (Truvari 5.5.0), each with `--network none`. The bootstrap's `sv` step moves
 gnomAD v4.1's SV sites VCF (1.74 GB) and its index into `sv/` from `prefetch/3b/` when the
 copy there has the pinned sha256, or downloads them with `--with-sv` (without it the step
@@ -471,8 +471,8 @@ but never lower), MITOMAP's Confirmed variants join ClinVar's, and haplocheck's
 contamination check withholds the heteroplasmies (so does haplocheck failing, its image
 missing on a lab bootstrapped before 3f among the causes). The unmapped reads are aligned to HHV-6A
 and HHV-6B for inherited integrated HHV-6; bcftools roh reports runs of homozygosity;
-RBCeq2 2.4.4 types every blood group system but RhD and RHCE, MNS and the platelet antigens
-(its GRCh38 table holds GRCh37 positions for them), and a system with a no-call at any of
+RBCeq2 2.4.5 types every blood group system but RhD and RHCE, MNS and the platelet antigens
+(their positions, corrected in 2.4.5, are not checked here yet), and a system with a no-call at any of
 its positions is unassessed; pgsc_calc's similarity, fastmixture's supervised admixture
 and hmmix's Neanderthal share describe ancestry; and eleven traits (lactase persistence,
 ADH1B, ACTN3, TAS2R38, CYP1A2, and slice 3g's six single-gene traits: FUT2, ABCC11, MC1R,
@@ -587,8 +587,8 @@ alleles nobody can interpret without a cohort on the same platform). Every non-n
 is a screening result that needs confirmation, never a diagnosis; a normal at FMR1, AFF2 or
 an exclusion-only locus says nothing about anyone but the sample.
 
-**Stage 3b terms.** DELLY 2.7.0 (BSD-3-Clause at tag v2.7.0), Dysgu 1.9.0 (MIT at tag
-v1.9.0) and Truvari 5.5.0 (MIT at tag v5.5.0) are permissive. The exons are cut from NCBI's
+**Stage 3b terms.** DELLY 2.7.0 (BSD-3-Clause at tag v2.7.0), Dysgu 1.10.0 (MIT at tag
+v1.10.0) and Truvari 5.5.0 (MIT at tag v5.5.0) are permissive. The exons are cut from NCBI's
 MANE v1.5 (`src/genokeeper/resources/deletions/SOURCE.md`), the population frequencies are
 gnomAD v4.1's SV sites, and the truth is GIAB's HG002 v5.0q. A shown deletion counts as a
 loss of function only where 1e's predicted ones do (a carrier Tier 3 or ClinGen
@@ -608,7 +608,7 @@ exons in segmental duplications without a Parascopy model, GSTT1, UGT2B17 (Paras
 UGT2B15 model covers 21% of its MANE span), where an extra whole-gene copy lies, and
 inversions and translocations (short-read inversion recall is 0.12-0.17 at 30x).
 
-**Slice 3f terms.** haplocheck 1.3.3 and RBCeq2 2.4.4 are MIT. fastmixture 1.3.0 is
+**Slice 3f terms.** haplocheck 1.3.3 and RBCeq2 2.4.5 are MIT. fastmixture 1.3.0 is
 GPL-3.0, and hmmix 0.9.2's wheel ships the GPL-3.0 text while PyPI and its repository say
 MIT: both are run here for you, never redistributed. hmmix's helper files and the
 archaic genomes are CC BY 4.0 (Zenodo records 11212339 and 13368126). MITOMAP's Confirmed

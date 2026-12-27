@@ -575,7 +575,7 @@ def test_delly_image_pinned() -> None:
 
 
 def test_dysgu_image_pinned() -> None:
-    _assert_conda_image_pinned("dysgu", "linux/arm64", ["dysgu-1.9.0-py312hed307a4_0"])
+    _assert_conda_image_pinned("dysgu", "linux/arm64", ["dysgu-1.10.0-py312hed307a4_0"])
 
 
 def test_truvari_image_pinned() -> None:
@@ -684,8 +684,8 @@ def test_rbceq2_image_pinned() -> None:
     lines = _pinned_lines("rbceq2.requirements.txt")
     assert all("--hash=sha256:" in line for line in lines)
     assert (
-        "rbceq2==2.4.4 --hash=sha256:"
-        "9091276c8d954081d673e6fd254936f26e7d4ff59edb581e3d8c1a089ded576c"
+        "rbceq2==2.4.5 --hash=sha256:"
+        "5087bab3c3de10f1b4d2ab6017ccd7429336ca585cf50bbd079c2692b0da6287"
     ) in lines
     dockerfile = (DOCKER_DIR / "rbceq2.Dockerfile").read_text()
     assert re.search(

@@ -113,7 +113,7 @@ def test_finding_wording_and_not_actionable(tmp_path: Path) -> None:
     assert statement["topic"] == "risks"
     assert statement["actionable"] is False
     assert statement["source_level"] == SOURCE_LEVEL
-    assert statement["source_version"] == "DELLY 2.7.0; Dysgu 1.9.0; Truvari 5.5.0"
+    assert statement["source_version"] == "DELLY 2.7.0; Dysgu 1.10.0; Truvari 5.5.0"
     reason = str(statement["reason"])
     assert reason == (
         f"{LIKELY_REASON}; predicted, not classified; discuss with a geneticist"
@@ -367,7 +367,7 @@ def test_not_run_unassessed(tmp_path: Path) -> None:
     assert s["reason"] == "no deletion table"
     assert s["source"] == DELETIONS_TOOL
     assert s["source_level"] == SOURCE_LEVEL
-    assert s["source_version"] == "DELLY 2.7.0; Dysgu 1.9.0; Truvari 5.5.0"
+    assert s["source_version"] == "DELLY 2.7.0; Dysgu 1.10.0; Truvari 5.5.0"
     assert (collected.input_rows, collected.dropped) == (1, {})
 
 
@@ -423,8 +423,8 @@ def test_deletion_wording_unchanged(tmp_path: Path) -> None:
     screen_row, gene_row = (r.statement for r in collected.rows)
     common = {
         "source": "deletions",
-        "source_level": "DELLY 2.7.0 and Dysgu 1.9.0, matched by Truvari 5.5.0",
-        "source_version": "DELLY 2.7.0; Dysgu 1.9.0; Truvari 5.5.0",
+        "source_level": "DELLY 2.7.0 and Dysgu 1.10.0, matched by Truvari 5.5.0",
+        "source_version": "DELLY 2.7.0; Dysgu 1.10.0; Truvari 5.5.0",
     }
     assert {k: screen_row[k] for k in (*common, "statement_id", "reason", "claim")} == {
         **common,

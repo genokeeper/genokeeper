@@ -1,6 +1,6 @@
-# RBCeq2 2.4.4 (DB 2.5.1): the GRCh38 column of rbceq2/resources/db.tsv,
-# sha256 1273d4518e752320df8e2b62d7a6abafe5ec5292bed2101250840801fc57334e, inside the rbceq2==2.4.4 wheel
-# (sha256 9091276c8d954081d673e6fd254936f26e7d4ff59edb581e3d8c1a089ded576c).
+# RBCeq2 2.4.5 (DB 2.5.2): the GRCh38 column of rbceq2/resources/db.tsv,
+# sha256 91cfe7226110a78477c40fbbb0f36f508b187c3295ced88815648f8ad1721c88, inside the rbceq2==2.4.5 wheel
+# (sha256 5087bab3c3de10f1b4d2ab6017ccd7429336ca585cf50bbd079c2692b0da6287).
 # Kept: each pos_REF_ALT and pos_ref item, one per (system, position, REF, ALT);
 # structural, unknown, na and empty items skipped (genomelab.bloodgroups).
 # Platelet antigens (HPA*), RH (RHD, RHCE) and MNS (GYPA, GYPB, GYP) are left out;

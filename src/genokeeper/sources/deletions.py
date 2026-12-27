@@ -41,7 +41,7 @@ from genokeeper.variants.key import make_vid
 
 DELETIONS_TOOL = "deletions"
 DELLY_VERSION = "2.7.0"
-DYSGU_VERSION = "1.9.0"
+DYSGU_VERSION = "1.10.0"
 TRUVARI_VERSION = "5.5.0"
 SOURCE_LEVEL = f"DELLY {DELLY_VERSION} and Dysgu {DYSGU_VERSION}, matched by Truvari {TRUVARI_VERSION}"
 SOURCE_VERSION = (

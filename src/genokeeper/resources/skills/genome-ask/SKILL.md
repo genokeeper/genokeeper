@@ -1635,8 +1635,8 @@ unassessed "not calibrated", never normal; a tool that failed leaves it unassess
   named in the reasons ("RBCeq2 allele … not checked"): the system is shown without it.
   Not covered, each its own unassessed statement: RhD and RHCE (`bloodgroup:RH`, copy
   number), MNS (`bloodgroup:MNS`, GYPA/GYPB hybrid genes) and the platelet antigens
-  (`bloodgroup:HPA`, `not covered: RBCeq2 2.4.4's platelet-antigen positions are GRCh37
-  coordinates in its GRCh38 table`). Never give a phenotype for a system not covered. A FUT2
+  (`bloodgroup:HPA`, `not covered: genokeeper has not checked RBCeq2 2.4.5's corrected
+  platelet-antigen positions against the truth genomes`). Never give a phenotype for a system not covered. A FUT2
   typed with a phenotype (secretor status) adds `the secretor-status trait reads rs601338
   alone; where they differ, this blood group is the fuller reading`. FUT1's Se part and an
   active FUT3's Lewis type come from FUT2's typing (RBCeq2 builds them from FUT2's alleles),

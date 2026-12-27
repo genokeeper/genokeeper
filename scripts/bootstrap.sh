@@ -45,7 +45,7 @@
 #               md5checksums.txt, unpacked with a .fai to genokeeper.config.unmasked_fasta
 #               (the one definition of the path, where `genokeeper build-faf` reads it and
 #               CRAMs written before the masked reference decode);
-#   tools38     bwa 0.7.19 and mosdepth 0.3.14 (brew), rtg-tools 3.13 (its release zip,
+#   tools38     bwa 0.7.19 and mosdepth 0.3.15 (brew), rtg-tools 3.13 (its release zip,
 #               sha256-pinned, with Homebrew's openjdk) in tools/rtg-tools-3.13/; each
 #               version checked (another bwa or mosdepth version is a warning); no
 #               manifest row;
@@ -235,7 +235,10 @@ grch38_name=GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
 # Versions and checksums are pinned here: a file that differs is refused, a bwa or mosdepth
 # version that differs is a warning.
 bwa_version=0.7.19
-mosdepth_version=0.3.14
+# Homebrew's. Bioconda has no 0.3.15 and builds 0.3.14 on htslib 1.24, so the Linux lock keeps
+# both, and samtools and bcftools 1.24 with them (2026-12-27): the output is the same.
+mosdepth_version=0.3.15
+if [ "$host" = Linux-x86_64 ]; then mosdepth_version=0.3.14; fi
 rtg_version=3.13
 rtg_url=https://github.com/RealTimeGenomics/rtg-tools/releases/download/$rtg_version/rtg-tools-$rtg_version-nojre.zip
 # sha256 of the release zip, computed on its download of 2026-10-19 (GitHub publishes none).

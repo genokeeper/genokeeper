@@ -702,7 +702,7 @@ def test_check_lists_stage2_inputs(stage2: dict[str, str]) -> None:
     giab = giab38_dir(home)
     assert result.stdout.splitlines() == [
         "missing: tool bwa 0.7.19 (brew install bwa)",
-        "missing: tool mosdepth 0.3.14 (brew install mosdepth)",
+        "missing: tool mosdepth 0.3.15 (brew install mosdepth)",
         (
             f"missing: rtg-tools 3.13 in {home / 'tools' / 'rtg-tools-3.13'}"
             f" (Homebrew's openjdk and {RTG_URL})"
@@ -796,7 +796,7 @@ def test_check_names_docker_when_it_is_not_running(stage2: dict[str, str]) -> No
 
 @pytest.mark.parametrize(
     ("bwa", "mosdepth", "warned"),
-    [("0.7.17", "0.3.14", "bwa 0.7.17"), ("0.7.19", "0.3.15", "mosdepth 0.3.15")],
+    [("0.7.17", "0.3.15", "bwa 0.7.17"), ("0.7.19", "0.3.14", "mosdepth 0.3.14")],
 )
 def test_bwa_version_pinned(
     stage2: dict[str, str], tmp_path: Path, bwa: str, mosdepth: str, warned: str
