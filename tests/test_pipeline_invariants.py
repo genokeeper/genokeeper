@@ -1392,6 +1392,7 @@ def _stage3(
 X_LINKED = {"expansionhunter:FMR1", "expansionhunter:AFF2"}
 # One X copy (a depth ratio of 0.5) or two, the run's X and Y depth ratios.
 ONE_X = (0.5, 0.5)
+ONE_SEX_SCORES = sum(s.sex is not None for s in load_scores())
 TWO_X = (1.0, 0.0)
 # HG002's slice-3e output (`hg002.eh3e.*`, male, one X) as the run grades it: Task 4's
 # record, with the flanking condition off for two distinct autosomal alleles (CNBP 15/16 and
@@ -1872,11 +1873,13 @@ def test_withheld_y_haplogroup_at_the_default_filters(genome: Genome) -> None:
     run_id = _run_genome(genome)
     with connect(genome.store) as con:
         result = query(con, run_id, Filters())
-    # Beside it the dosage statement, not calibrated under the shipped [dosage], and slice
-    # 3f's HHV-6 and ROH statements without a slice 3f table (the same reason).
+    # Beside it the dosage statement, not calibrated under the shipped [dosage], slice 3f's
+    # HHV-6 and ROH statements without a slice 3f table (the same reason), and the scores for
+    # one sex, which the mini genome's X and Y depths leave undetermined.
     assert result.unassessed["by_gene"][""]["reasons"] == {
         YLEAF_WITHHELD: 1,
         NOT_CALIBRATED: 3,
+        prs_source.SEX_UNDETERMINED: ONE_SEX_SCORES,
     }
 
 
@@ -3946,8 +3949,9 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     # score covers; slice 3d's genes not covered (`sources.paralogs.NOT_COVERED`); and
     # slice 3f's 78 without a slice 3f table: 14 HLA (its three disease associations are
     # a research layer), HHV-6, ROH, 48 blood groups, the three gated ancestry statements
-    # and the eleven traits (no site of theirs on the mini contigs).
-    uncovered = len(load_not_covered()) + len(PARALOG_NOT_COVERED)
+    # and the eleven traits (no site of theirs on the mini contigs). The scores for one sex
+    # are unassessed too: the mini genome's X and Y depths show neither.
+    uncovered = len(load_not_covered()) + len(PARALOG_NOT_COVERED) + ONE_SEX_SCORES
     assert result["unassessed"]["total"] == 37 + 78 + uncovered
     # No source gives an absolute effect.
     effect_keys = {p for p in CONTRACT if p.startswith("effect.absolute.")}
