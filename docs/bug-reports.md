@@ -121,7 +121,6 @@ files, not this one. How to file, close and reference an entry:
 | [BR-211](bugs/BR-211.md) | low | calibrate | The cnv calibration table was measured with the old pairing of the two depth callers | 2026-12-25 |
 | [BR-212](bugs/BR-212.md) | low | sources | Two small gaps beside the predicted and depth rules, in the report limit of HFE and in equal DELLY events | 2026-12-25 |
 | [BR-215](bugs/BR-215.md) | medium | evidence | Records that name a badly rated disease beside a general name nobody rates stay hidden, 53 of them BRIP1's | 2026-12-25 |
-| [BR-216](bugs/BR-216.md) | medium | evidence | A record lifted over a badly rated disease is placed and paired by its gene, not by the disease that lifted it | 2026-12-25 |
 | [BR-217](bugs/BR-217.md) | medium | evidence | A ClinVar drug-response record without a ClinPGx annotation is a finding for whoever carries the variant | 2026-12-25 |
 | [BR-219](bugs/BR-219.md) | low | sources | A file called without the mask turns hundreds of CBS variants of uncertain significance into single watch items | 2026-12-25 |
 | [BR-222](bugs/BR-222.md) | low | prs | A score row that names no single other allele is matched by its effect allele alone, to whatever variant another score put there | 2026-12-26 |
@@ -130,8 +129,9 @@ files, not this one. How to file, close and reference an entry:
 | [BR-225](bugs/BR-225.md) | low | ci | The guard reads a link's path from disk, so it can miss a private ID in a staged or since deleted link | 2026-12-26 |
 | [BR-228](bugs/BR-228.md) | low | history | When ClinVar's VCF takes over a listed disease class, the changes list shows a finding that left | 2026-12-27 |
 | [BR-229](bugs/BR-229.md) | low | evidence | A disease class from the packaged list is stored under the release of the lab's ClinVar VCF | 2026-12-27 |
+| [BR-230](bugs/BR-230.md) | low | evidence | A possible pair does not name the other variant, which the default view may hide | 2026-12-27 |
 
-## Partially fixed (9)
+## Partially fixed (10)
 
 | ID | Sev | Area | Title | Found |
 |---|---|---|---|---|
@@ -144,6 +144,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-120](bugs/BR-120.md) | medium | containers | On a Mac, the space of files deleted in a folder shared with a container stays taken until Docker is restarted | 2026-12-24 |
 | [BR-145](bugs/BR-145.md) | low | dashboard | A dashboard row whose claim has no condition shows the claim type's code name, as in 'LPA: lpa_kiv2' | 2026-12-24 |
 | [BR-200](bugs/BR-200.md) | high | evidence | A ClinVar record in two overlapping genes is filed under the ACMG-listed one, not its own | 2026-12-25 |
+| [BR-216](bugs/BR-216.md) | medium | evidence | A record lifted over a badly rated disease is placed and paired by its gene, not by the disease that lifted it | 2026-12-25 |
 
 ## Rejected (6)
 
