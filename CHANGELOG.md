@@ -3,24 +3,37 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
-## [0.5.0] — unreleased
+## [0.5.0] — 2026-12-27
 
-- `genokeeper run --vcf FILE --sex male|female` reads one person's GRCh38 gVCF from DRAGEN too (its
-  `*.hard-filtered.gvcf.gz`), graded as a DeepVariant file is: no measured error rate, never above medium;
-  an insertion or deletion in a difficult region reads low below GQ 40. `--sex` is
-  required. A file made without DRAGEN's machine-learning step (no `##ML=` line in its header, as in 3.7.6) says
-  so, and there a single-letter change in a difficult region reads low below GQ 40 too. That was measured on one
-  file, HG001 by 3.7.6: from GQ 20 to GQ 40 the error rate falls from 0.45% to 0.16% for single letters (1.41% to 0.51% corrected
-  for the easier truth set) and from 0.35% to 0.22% for insertions and deletions (0.93% to 0.60%). For single letters GQ 40 is
-  looser than the rule written before the measurement, which gave 50, and was chosen after the numbers were seen.
-  One public genome each of DRAGEN 4.4.7 and 3.7.6 was read whole and measured; files of 4.0.3 and 4.2.7 were
-  read in part, and no other version was tried ([A DRAGEN gVCF](docs/reference.md#a-dragen-gvcf)).
-- A deletion, or another allele that replaces several letters, could read "not carried" although one of
-  the letters it covers was not called. Only the first was looked at when another variant is written at
-  that place. It now reads unknown. On public HG002 this changes 5 of 740,507 ClinVar sites called by
-  DeepVariant and 49 called by DRAGEN; none becomes "not carried". Every version to 0.4.1 has the error.
-  Run `genokeeper run` or `genokeeper refresh` again: the genotypes and blood groups are read again, which took about 37 minutes
-  for one public genome on a busy Mac, and the scores are computed again only if their input changed (BR-226).
+Genokeeper now also reads a gVCF from DRAGEN, Illumina's variant caller. This version also corrects an error
+in every earlier one: a variant could read "not carried" although part of the place it covers was not called.
+**Run `genokeeper run` or `genokeeper refresh` again**: your stored results stay as they were until you do. The
+genotypes and blood groups are read again, which took about 37 minutes for one public genome on a busy Mac; the
+scores are computed again only if their input changed. No calibration table has to be built again, and the
+alignment and the variant calling are not repeated.
+
+- `genokeeper run --vcf FILE --sex male|female` takes one person's GRCh38 gVCF from DRAGEN (its
+  `*.hard-filtered.gvcf.gz`), as it already took one from DeepVariant. `--sex` is required. The limits
+  ([A DRAGEN gVCF](docs/reference.md#a-dragen-gvcf)):
+  - Its genotypes have no error rate measured by Genokeeper's own calibration, so none is graded above medium.
+  - What needs the reads is not assessed, and each statement says so: CYP2D6, HLA types, repeats, SMN1, larger
+    deletions, copy number, and the mitochondrial and Y haplogroups among them.
+  - DRAGEN itself marks most of a few genes that have a near copy as uncertain. In one public genome about nine
+    in ten ClinVar statements in GBA1, HBA1 and HBA2 read unknown.
+  - An insertion or deletion in a difficult region (repeats, near copies) reads low below a genotype quality
+    (GQ) of 40. In a file made without DRAGEN's machine-learning step (no `##ML=` line in its header, as in
+    3.7.6) a single-letter change there does too, and the results say that the file's confidence numbers are on
+    an older scale. For single letters that limit is looser than the rule written before the measurement,
+    which gave 50, and was chosen after the numbers were seen.
+  - Tried on few files: public HG002 by DRAGEN 4.4.7 was run to a finished store in 11 hours on a busy Mac, and
+    one genome by 3.7.6 was measured but not run past the genotypes. Files of 4.0.3 and 4.2.7 were read in
+    part, and no other version was tried.
+- A variant now reads "not carried" only when every letter it covers was called. A deletion, or another allele
+  that replaces several letters, could read "not carried" although one of those letters was not called: only the
+  first was looked at when another variant is written at that place. It now reads unknown. On public HG002 this
+  changes 5 of 740,507 ClinVar sites called by DeepVariant and 49 called by DRAGEN; none becomes "not
+  carried" (BR-226).
+- The public HG002 demo is still the one built with 0.4.0.
 
 ## [0.4.1] — 2026-12-26
 
