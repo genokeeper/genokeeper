@@ -168,7 +168,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (72)
+## Fixed (73)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -244,6 +244,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-226](bugs/BR-226.md) | A person can be told not carried where a base of the allele was not called | `fix/no-call-under-an-allele` |
 | [BR-227](bugs/BR-227.md) | On Python 3.15 the install compiles DuckDB from source and seems to hang | `fix/python-3.15-install` |
 | [BR-232](bugs/BR-232.md) | ClinPGx results on a drug PharmCAT does not name were lost with its whole gene | `fix/drugs-lost-beside-pharmcat` |
+| [BR-238](bugs/BR-238.md) | A woman was given a percentile for prostate and testicular cancer | `fix/score-sex-rule` |
 
 ## Void identifiers (0)
 
