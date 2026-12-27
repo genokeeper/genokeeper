@@ -1491,13 +1491,10 @@ def test_a_research_score_states_a_low_confidence_population(tmp_path: Path) -> 
     ]
 
 
-@pytest.mark.parametrize("failed", [None, "exit status 1"])
-def test_a_research_score_for_the_other_sex_is_not_applicable(
-    tmp_path: Path, failed: str | None
-) -> None:
+def test_a_research_score_for_the_other_sex_is_not_applicable(tmp_path: Path) -> None:
     score = replace(_ADHD, sex="female")
     result = ScoreResult(_ADHD.pgs_id, 90.0, 1.28, "EUR", False, 0.9, 0.4)
-    source = ResearchScoreSource([score], {_ADHD.pgs_id: result}, failed, sex="male")
+    source = ResearchScoreSource([score], {_ADHD.pgs_id: result}, sex="male")
     con, _ = _store(tmp_path, source)
     row = _statement(con, f"pgsc_calc:research:{_ADHD.pgs_id}")
     assert (row["kind"], row["effect"], row["reason"]) == (
