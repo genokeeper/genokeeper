@@ -15,6 +15,13 @@ an install that seems to hang on Python 3.15.
   copy is carrier status), two each in RYR1 and CACNA1S (malignant hyperthermia) and six in DPYD (enzyme deficiency,
   a finding at two copies, or at one copy each of two variants unless both lie on the same chromosome copy). The
   drug rows stay as they were (BR-202).
+- **ClinPGx's results for nevirapine and fentanyl are no longer lost.** When PharmCAT named any drug for a gene,
+  Genokeeper dropped every ClinPGx result in that gene, also on drugs PharmCAT says nothing about. It now drops
+  only the drugs PharmCAT names, so that no drug gets two verdicts. On the public genome HG002 this brings back three results:
+  two for nevirapine (CYP2B6) and one for fentanyl (CYP3A4). Only one of them, on severe skin reactions to
+  nevirapine, says which genotype is less favourable; the other two are listed as not assessed. Which results come back
+  for you can differ, because PharmCAT names drugs by genotype. Results ClinPGx writes for named alleles, such as
+  `NAT2*5`, are still not shown (BR-230, BR-231).
 
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB

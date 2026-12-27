@@ -788,7 +788,8 @@ def genome(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Genome:
                 worse=labels(REFCALL)[:1],
             ),
             Ann("703", "rs8005", "MTHFR", "1B", labels(NOCALL), drugs="methotrexate"),
-            Ann("704", "rs8010", "CYP2C19", "1B", labels(DRUG)),
+            Ann("704", "rs8010", "CYP2C19", "1B", labels(DRUG), drugs="clopidogrel"),
+            Ann("708", "rs8010", "CYP2C19", "2A", labels(DRUG), drugs="fentanyl"),
             Ann("705", "rs8010", "XRCC1", "1A", labels(DRUG)),
             Ann("706", "CYP2A6*1, CYP2A6*2", "CYP2A6", "1B", ("*1/*1",)),
             Ann("707", "rs99999", "EGFR", "2B"),
@@ -2917,7 +2918,7 @@ def test_run_writes_gene_calls(genome: Genome) -> None:
     assert pharmcat_counts[:5] == (7, 5, 0, 0, 2)  # HLA-A and the G6PD gap
     pgkb = accounting["pharmgkb"]
     reasons = {k: v for k, v in json.loads(pgkb[5]).items() if v}
-    assert pgkb[:5] == (7, 2, 0, 0, 1)
+    assert pgkb[:5] == (8, 2, 0, 0, 2)
     assert reasons == {
         "level_1a": 1,
         "pharmcat_gene": 1,
@@ -2928,6 +2929,8 @@ def test_run_writes_gene_calls(genome: Genome) -> None:
         "pharmgkb:701": "finding",
         "pharmgkb:702": "finding",  # the reference homozygote, by the source's text
         "pharmgkb:703": "unassessed",
+        # CYP2C19 has PharmCAT's drugs, and fentanyl is none of them (BR-230).
+        "pharmgkb:708": "unassessed",
     }
     # No dosing text in any stored drug claim.
     assert claims and not [c for c in claims if pharmcat.DOSING.search(c)]

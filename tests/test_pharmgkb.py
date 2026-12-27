@@ -1,5 +1,5 @@
-"""PharmGKB's clinical annotations (the ClinPGx download): levels 1B, 2A and 2B in genes
-PharmCAT's report gives no drug, each located at its rsID's allele in the run's ClinVar GRCh38 release and
+"""PharmGKB's clinical annotations (the ClinPGx download): levels 1B, 2A and 2B on drugs
+PharmCAT's report does not name, each located at its rsID's allele in the run's ClinVar GRCh38 release and
 graded on the user's call there, as findings under drugs when carried. No annotation text,
 and so no dosing text, is read.
 
@@ -36,6 +36,7 @@ from genokeeper.evidence.pharmgkb import (
     clinvar_alleles,
     directions,
     genotype_label,
+    left_by_drug,
     left_by_pharmcat,
     locate,
     panel_frequencies,
@@ -218,20 +219,47 @@ def test_a_zip_mixing_the_layouts_is_refused(tmp_path: Path) -> None:
         read_clinical_annotations(path)
 
 
-def test_pharmcat_genes_left_only_where_pharmcat_gives_no_drug(tmp_path: Path) -> None:
-    """In a gene PharmCAT calls, an annotation is PharmCAT's to answer when its report gives
-    that gene a drug (CYP2C19), and PharmGKB's when it gives none (F5, which PharmCAT 3.4.0
-    lists only as an unannotated gene call): dropped, counted, or kept."""
-    assert {"VKORC1", "CYP2D6", "HLA-B", "MT-RNR1", "F5"} <= PHARMCAT_GENES
-    f5 = Ann(
-        "1183689558", "rs6025", "F5", "2B", ("CC", "CT", "TT"), category="Toxicity"
-    )
-    cyp2c19 = Ann("1043880", "rs4244285", "CYP2C19", "1B")
-    read = read_clinical_annotations(_download(tmp_path, [f5, cyp2c19, TNF]))
+# PharmCAT's drugs in one report, under these genes: atorvastatin (SLCO1B1), efavirenz
+# (CYP2B6), quetiapine (CYP3A4), tacrolimus (CYP3A5), warfarin (CYP2C9, CYP4F2, VKORC1).
+NAMED_DRUGS = {"atorvastatin", "efavirenz", "quetiapine", "tacrolimus", "warfarin"}
+
+
+@pytest.mark.parametrize(
+    ("gene", "drugs", "left"),
+    [
+        ("VKORC1", "warfarin", False),
+        ("CYP3A4", "tacrolimus", False),  # named under CYP3A5: still one verdict
+        ("CYP3A4", "Tacrolimus", False),
+        ("CYP2B6", "nevirapine;efavirenz", False),  # one of its drugs is enough
+        ("SLCO1B1", "HMG-CoA reductase inhibitors", False),  # the class of atorvastatin
+        ("CYP3A4", "fentanyl", True),
+        ("CYP2B6", "nevirapine", True),
+        ("F5", "hormonal contraceptives for systemic use", True),
+        ("TNF", "warfarin", True),  # no gene of PharmCAT's
+    ],
+)
+def test_pharmcat_answers_the_drugs_it_names(
+    tmp_path: Path, gene: str, drugs: str, left: bool
+) -> None:
+    """BR-230: in a gene PharmCAT calls, a 1B-2B annotation is PharmCAT's to answer when its
+    report names one of the annotation's drugs, under any gene; one on another drug of the
+    gene is kept, where the whole gene was dropped."""
+    assert {"VKORC1", "CYP3A4", "CYP2B6", "SLCO1B1", "F5"} <= PHARMCAT_GENES
+    row = Ann("1451985380", "rs2242480", gene, "2A", drugs=drugs)
+    read = read_clinical_annotations(_download(tmp_path, [row]))
     assert read.dropped["pharmcat_gene"] == 0
-    left, answered = left_by_pharmcat(read.annotations, {"CYP2C19", "CYP2D6"})
-    assert [a.gene for a in left] == ["F5", "TNF"]
-    assert answered == 1
+    kept, answered = left_by_drug(read.annotations, NAMED_DRUGS)
+    assert (len(kept), answered) == ((1, 0) if left else (0, 1))
+
+
+def test_the_statin_class_is_kept_without_a_statin(tmp_path: Path) -> None:
+    """The class is PharmCAT's only through a member the report names."""
+    row = Ann(
+        "981345382", "rs4149056", "SLCO1B1", "2A", drugs="HMG-CoA reductase inhibitors"
+    )
+    read = read_clinical_annotations(_download(tmp_path, [row]))
+    kept, answered = left_by_drug(read.annotations, NAMED_DRUGS - {"atorvastatin"})
+    assert (kept, answered) == (read.annotations, 0)
 
 
 def test_a_download_without_its_tables_is_refused(tmp_path: Path) -> None:
@@ -834,8 +862,8 @@ def test_level_3_is_research(tmp_path: Path) -> None:
 
 
 def test_level_3_dropped_in_pharmcat_gene_and_dosing(tmp_path: Path) -> None:
-    """In a gene PharmCAT gives a drug, a level-3 row is PharmCAT's (`pharmcat_gene`), as a
-    1B–2B one is; its dosing category is left out as theirs is."""
+    """In a gene PharmCAT gives a drug, a level-3 row is PharmCAT's (`pharmcat_gene`)
+    whatever its own drug; its dosing category is left out as a 1B–2B one's is."""
     cyp2c19 = Ann("1043999", "rs12248560", "CYP2C19", "3", category="Dosage;Toxicity")
     read = read_clinical_annotations(_download(tmp_path, [cyp2c19, RESEARCH]))
     left, answered = left_by_pharmcat(read.research, {"CYP2C19"})
@@ -929,7 +957,7 @@ def test_aldh2_rs671_reaches_drugs(tmp_path: Path) -> None:
     )
     read = read_clinical_annotations(_download(tmp_path, [aldh2]))
     (kept,) = read.annotations
-    left, answered = left_by_pharmcat(read.annotations, set())
+    left, answered = left_by_drug(read.annotations, set())
     assert (left, answered) == ([kept], 0)
     located, _ = locate(left, {"rs671": [("chr12", 111803962, "G", "A")]})
     source = PharmGkbSource(
