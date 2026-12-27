@@ -335,7 +335,7 @@ positions (a call graded low or unknown goes in as a no-call), given the outside
 calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where StellarPGx's score equals one of theirs when they do not, CYP2B6 from Aldy, HLA-A and
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
 stored as a gene call under drugs; and PharmGKB's level 1B, 2A and 2B clinical annotations
-in genes PharmCAT's report gives no drug (F2 and F5 among them), located at their rsID's ClinVar allele and graded on our call
+on drugs PharmCAT's report does not name (outside PharmCAT's genes, whatever the drug), located at their rsID's ClinVar allele and graded on our call
 there ([how](#clinpgx-direction)). Then the polygenic scores, 45 scores (11 from slice 1d, 34 from slice 3g) beside 24
 further conditions named not covered with the reason: pgsc_calc v2.3.0 (Nextflow, offline;
 every process in its pinned image with `--network none`, checked task by task after the run,
@@ -641,8 +641,10 @@ kept in the lab: attribution is in NOTICE.
 of ClinVar's review status (the submitter's own, not an evidence level). A gene PharmCAT calls
 is graded once, on its gene row, at the guideline's recommendation strength; where the
 guideline reports none, at CPIC's level for the gene-drug pair (A strong, B moderate, any
-other limited), and the reason says so. A ClinVar drug-response record in such a gene is
-limited, graded on the gene's call. In any other gene, ClinPGx's level of the same variant
+other limited), and the reason says so. A ClinPGx annotation of level 1B to 2B in such a gene has its own
+row when PharmCAT's report names none of its drugs under any gene (nevirapine in CYP2B6, fentanyl in
+CYP3A4; BR-232). A ClinVar drug-response record in such a gene is limited, graded on the gene's call,
+unless a ClinPGx annotation has a row at its allele. There, and in any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
 the research layer); the ClinVar record of that variant stays a limited row whose reason names
 the annotations. ClinVar's record does not say which genotype it means or in which direction, so
@@ -1330,16 +1332,18 @@ gene's inheritance: a risk when each of them is curated dominant, though the gen
 recessive; carrier status, with a note naming the dominant disease, when it names both kinds
 (GJB2's 35delG and R75W do, so the record cannot tell them apart). A truncating variant
 (nonsense, frameshift, splice site) is such a risk only in a gene whose loss of one copy
-ClinGen's dosage score calls sufficient (3): laboratories file recessive losses of function
+ClinGen's dosage score calls sufficient (3), or where an expert panel classified it (three
+stars or more; in this release 16 variants, all in PIK3R1): laboratories file recessive losses of function
 under a gene's dominant disease too (SCN4A, COL7A1). This is the cautious side, and it misses
-true risks. In ClinVar's release of 2026-12-08, 310 records whose every rated disease a source
+true risks. In ClinVar's release of 2026-12-08, and before the expert panels' exception, 310 records whose every rated disease a source
 calls dominant are not shown as that risk at one copy: 198
 are no finding and 112 carrier status, as before this rule. Many are real risks: PIK3R1's
 immunodeficiency 36 (15), DSG1's palmoplantar keratoderma (8), the cystic kidney or liver disease of
 IFT140 (13), ALG8 (6) and ALG9 (7), ROR2's brachydactyly B1 (5), KIDINS220's (16) and COCH's
 dominant deafness (4, all missense: a submitter lists that disease as recessive too) among the
 first; ALX4's parietal foramina (5) and HBB's truncating dominant beta-thalassemia (3) among the
-second. Twelve have three review stars, an expert panel's: 8 of PIK3R1's and COCH's 4. So "no finding"
+second. PIK3R1's own count is higher now that a badly rated disease beside is passed over (below): 47
+of its truncating pathogenic records are no finding at one copy, and 16 are a risk. So "no finding"
 at one copy in such a gene does not rule its dominant disease out. In the other direction, a missense variant
 follows the disease its record names, also where that is wrong: WFS1 L804P (430096) names dominant
 deafness 6, though its submitters describe recessive Wolfram syndrome. A woman's one X-linked copy
@@ -1348,7 +1352,14 @@ ACMG SF reports every heterozygous woman. A record is graded on ClinGen's curati
 it names. Where that is Disputed, Refuted or Limited and the record names another disease that
 GenCC rates Definitive, Strong or Moderate for the gene, the better one decides, the reason
 names both ratings, and one copy is placed as recessive when that disease is, unless ClinGen
-supports a dominant disease of the gene.
+supports a dominant disease of the gene. Such a copy and any other pathogenic ClinVar variant of
+the gene are then read as a possible pair, though no list calls the gene recessive (in this
+release in RAD50, ROBO1, KCNE1, AFG2B and ATP5F1D). The pair changes neither one's level: a
+partner graded on the badly rated disease stays conflicting or limited, so the default view
+leaves it out, and the other too when that one is itself graded below Moderate (ATP5F1D 489386). A predicted variant, one ClinVar does not hold, is no partner in these genes. A disease
+ClinGen rates below Moderate (No Known Disease Relationship too) says nothing of one copy: a record
+whose other diseases are all dominant is a risk (ATP6V1A 2627987, PIK3R1 60763), unless it is
+truncating and held back by the rule above. The reason names the disease passed over.
 ClinGen's word outranks GenCC's on the same disease, a subtype of the badly rated disease (by
 its name) is no other disease, and GenCC's bad ratings hide nothing. Two such genes, PIK3CA and
 AKT1, cause overgrowth conditions that are usually mosaic, arising after conception, so an

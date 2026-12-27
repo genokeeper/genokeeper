@@ -6,9 +6,11 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 ## [Unreleased]
 
 Factor V Leiden and 15 more variants that ClinVar's file lists only under a drug now also show the disease ClinVar
-names for them. **Run `genokeeper run` or `genokeeper refresh` again** to see it: ClinVar's claims are built and looked
-up in your stored calls again; the alignment and the variant calling are not repeated. A new demo command also avoids
-an install that seems to hang on Python 3.15.
+names for them, and a few ClinVar records that name a disease ClinGen rates badly are now read by their other
+diseases. Three ClinPGx drug results that were lost are back. **Run `genokeeper run` or `genokeeper refresh` again**
+to see all three changes: ClinVar's claims are built and looked up in your stored calls again; the alignment, the
+variant calling and the calibration are not repeated. A new demo command also avoids an install that seems to hang
+on Python 3.15.
 
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
@@ -16,13 +18,29 @@ an install that seems to hang on Python 3.15.
   a finding at two copies, or at one copy each of two variants unless both lie on the same chromosome copy). The
   drug rows stay as they were (BR-202).
 - **ClinPGx's results for nevirapine and fentanyl are no longer lost.** When PharmCAT named any drug for a gene,
-  Genokeeper dropped every ClinPGx result in that gene, also on drugs PharmCAT says nothing about. It now drops
-  only the drugs PharmCAT names, so that no drug gets two verdicts. On the public genome HG002 this brings back three results:
-  two for nevirapine (CYP2B6) and one for fentanyl (CYP3A4). Only one of them, on severe skin reactions to
-  nevirapine, says which genotype is less favourable; the other two are listed as not assessed. Which results come back
-  for you can differ, because PharmCAT names drugs by genotype. Results ClinPGx writes for named alleles, such as
-  `NAT2*5`, are still not shown (BR-230, BR-231).
-
+  Genokeeper dropped every ClinPGx result in that gene, also on drugs PharmCAT says nothing about. It now drops only
+  the drugs PharmCAT names, so that no drug gets two verdicts from PharmCAT's genes. A drug can still have a result
+  in another gene beside PharmCAT's, as clopidogrel has in CES1; that was so before. On the public genome HG002 this
+  brings back three results: two for nevirapine (CYP2B6) and one for fentanyl (CYP3A4). Only one of them, on severe
+  skin reactions to nevirapine, says which genotype is less favourable; the other two are listed as not assessed.
+  Which results come back for you can differ, because PharmCAT names drugs by genotype. If you carry one of these
+  three variants, ClinVar's own record of it moves from "limited" to "not assessed" and points to the ClinPGx
+  result. Results ClinPGx writes for named alleles, such as `NAT2*5`, are still not shown (BR-232, BR-231).
+- A disease that ClinGen rates below Moderate for the gene no longer keeps one copy of a variant at "no finding"
+  when every other disease its ClinVar record names is dominant: the copy is now a risk, and the reason names the
+  disease left out. The limits on such a risk stay: none for a truncating variant unless ClinGen says that
+  one lost copy is enough, and none in the recessive genes of the ACMG SF list. In ClinVar's release of
+  2026-12-08 this changes 14 records: two pathogenic ones (ATP6V1A 2627987 and PIK3R1 60763) and
+  12 with conflicting classifications, which stay graded as conflicting (BR-216).
+- A truncating variant that an expert panel classified (three stars or more) is now a risk at one copy when every
+  disease its record names is dominant. In that release this changes 16 variants, all in PIK3R1 (immunodeficiency 36
+  and SHORT syndrome). The gene's 47 other truncating pathogenic variants stay no finding at one copy, which does
+  not rule those diseases out (BR-216).
+- Two different pathogenic ClinVar variants in one gene are now read as a possible pair, "two heterozygous
+  variants; phase unknown", when one of them was graded on a recessive disease its record names, also in a gene
+  no list calls recessive. Before, that one stayed "no finding". In that release this concerns RAD50, ROBO1,
+  KCNE1, AFG2B and ATP5F1D. The pair raises neither variant's level: a RAD50 partner graded as conflicting
+  stays so, and the default view leaves it out (BR-216).
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
   instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that

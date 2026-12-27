@@ -241,7 +241,7 @@ NAMED_DRUGS = {"atorvastatin", "efavirenz", "quetiapine", "tacrolimus", "warfari
 def test_pharmcat_answers_the_drugs_it_names(
     tmp_path: Path, gene: str, drugs: str, left: bool
 ) -> None:
-    """BR-230: in a gene PharmCAT calls, a 1B-2B annotation is PharmCAT's to answer when its
+    """BR-232: in a gene PharmCAT calls, a 1B-2B annotation is PharmCAT's to answer when its
     report names one of the annotation's drugs, under any gene; one on another drug of the
     gene is kept, where the whole gene was dropped."""
     assert {"VKORC1", "CYP3A4", "CYP2B6", "SLCO1B1", "F5"} <= PHARMCAT_GENES

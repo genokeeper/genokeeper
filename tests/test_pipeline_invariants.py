@@ -2929,7 +2929,7 @@ def test_run_writes_gene_calls(genome: Genome) -> None:
         "pharmgkb:701": "finding",
         "pharmgkb:702": "finding",  # the reference homozygote, by the source's text
         "pharmgkb:703": "unassessed",
-        # CYP2C19 has PharmCAT's drugs, and fentanyl is none of them (BR-230).
+        # CYP2C19 has PharmCAT's drugs, and fentanyl is none of them (BR-232).
         "pharmgkb:708": "unassessed",
     }
     # No dosing text in any stored drug claim.

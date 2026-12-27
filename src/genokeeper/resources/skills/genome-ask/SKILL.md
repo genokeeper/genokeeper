@@ -381,7 +381,8 @@ Each finding has these keys:
     which condition the variant causes, and that a geneticist can. `X-linked: one copy can
     affect a woman too …`: never tell a woman that she is only a carrier. `maternal
     inheritance (mitochondrial DNA)` marks a chrM claim. `ClinGen rates the gene … for A;
-    graded by another disease the record names, B (…)`: speak of B, and say that the
+    one copy is read by the other diseases …`: speak of those, not of A. `ClinGen rates
+    the gene … for A; graded by another disease the record names, B (…)`: speak of B, and say that the
     gene's link to A is not established.
 - `effect` — null when the source gives none (ClinVar findings); any part may
   be null. Never derive an absolute risk from a relative one, or from a score:
@@ -1000,8 +1001,9 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   result, not an absence. An unresolved gene sits in `unassessed`: say it could not be
   called and why (its `gene call unresolved: …` warning), never a phenotype for it.
 - `pharmgkb:<annotation_id>` — a PharmGKB (ClinPGx) clinical annotation of level 1B
-  (strong) or 2A/2B (moderate) at a marker, in a gene PharmCAT's report gives no drug
-  (outside PharmCAT's genes, or F2, F5 and IFNL3): a finding where the source's text gives
+  (strong) or 2A/2B (moderate) at a marker, outside PharmCAT's genes, or in one of them on a drug
+  its report does not name (nevirapine in CYP2B6 beside `pharmcat:CYP2B6`; each answers for its
+  own drugs): a finding where the source's text gives
   the user's genotype more risk or less response than another, which is often the common
   genotype without the variant; a non-finding where it gives it less risk or more response.
   Give `text` in short with what it compares, and beside it how common the genotype is
