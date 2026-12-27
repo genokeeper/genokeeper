@@ -474,10 +474,15 @@ def unassessed_reason(site: dict[str, Any]) -> str:
 
     A gene-level claim (no marker) waits on its gene call instead: its first warning
     starting with `GENE_UNRESOLVED` (`ValueError` for a gene call without one, as for a
-    call). A ClinPGx annotation without a verdict on this genotype, and a ClinVar
-    drug-response record beside one, say why on a known call. Without a gene call, it says itself why it is unassessed (a polygenic score below
+    call). A ClinPGx annotation without a verdict on this genotype or diplotype (a
+    gene-level one too: an annotation keyed by alleles), and a ClinVar drug-response record
+    beside one, say why on a known call. Without a gene call, it says itself why it is unassessed (a polygenic score below
     its overlap, an APOE double heterozygote unphased): its stored reason, else
     `NO_GENE_CALL`."""
+    stored = site["validity"]["reason"] or ""
+    for why in NOT_CONCLUDED:
+        if why in stored:
+            return why
     if site["marker"]["grch38"] is None:
         gene_call = site["gene_call"]
         if gene_call is None:
@@ -491,12 +496,8 @@ def unassessed_reason(site: dict[str, Any]) -> str:
                 f" {GENE_UNRESOLVED!r} warning: the store is inconsistent"
             )
         return unresolved
-    stored = site["validity"]["reason"] or ""
     if NO_CONCLUSION in stored:
         return stored
-    for why in NOT_CONCLUDED:
-        if why in stored:
-            return why
     warnings = site["reliability"]["warnings"]
     if warnings is None:
         return NO_CALL_REASON

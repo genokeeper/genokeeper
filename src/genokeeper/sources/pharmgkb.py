@@ -15,6 +15,11 @@ Built with `tool=PHARMGKB_RESEARCH_TOOL` over the level-3 annotations
 reason `RESEARCH_REASON`; the query, the change feed and the dashboard hide them as they hide
 GWAS associations (`sources.research.is_research_layer`).
 
+An annotation keyed by star alleles or HLA types in a gene PharmCAT calls is a gene-level
+statement (no variant, no call): its genotype is PharmCAT's diplotype, its text the sentence
+about the pair, and where no direction is read the reason says "direction unclear" and gives
+ClinPGx's level in its own words (`evidence.star_alleles`, BR-231).
+
 The claim holds the annotation's id, gene, categories, phenotypes (as its `condition`) and
 drugs; the person's `genotype_label`, its `direction`, the source's `text` for it and
 `genotype_share`, how common it is worldwide, expected from the allele's frequency in the
@@ -26,10 +31,19 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from genokeeper.evidence.pgx import cpic_actionable
-from genokeeper.evidence.pharmgkb import LESS, Annotation, genotype_label, validity
+from genokeeper.evidence.pgx import cpic_actionable, unresolved
+from genokeeper.evidence.pharmgkb import (
+    LESS,
+    LEVEL_WORDS,
+    Annotation,
+    genotype_label,
+    validity,
+)
+from genokeeper.evidence.star_alleles import read_pair
 from genokeeper.genotype.gvcf import Allele, Called
 from genokeeper.genotype.reliability import Reliability
+from genokeeper.pgx.outside import OutsideCall
+from genokeeper.pgx.pharmcat import GeneResult
 from genokeeper.sources import Collected, Fields, Row, RunContext, panel
 from genokeeper.store.db import Kind, Topic
 from genokeeper.variants.key import make_vid
@@ -46,7 +60,30 @@ NO_TEXT = (
     "ClinPGx's text for this genotype is missing, or is about an amount of the drug, which"
     " is not kept here"
 )
-NOT_CONCLUDED = (DIRECTION_UNREAD, NO_LABEL, NO_TEXT)
+# Why an annotation keyed by alleles is unassessed on a diplotype, or not a finding.
+NO_DIPLOTYPE = "direction unclear: PharmCAT gives no single diplotype with a phenotype for this gene"
+NO_PAIR_TEXT = (
+    "direction unclear: none of ClinPGx's sentences is about your pair of alleles"
+)
+PAIR_NOT_READ = (
+    "direction unclear: ClinPGx's text for this drug is about pairs of alleles, and is not"
+    " about a risk; it is not matched to your diplotype here, read it at the source"
+)
+PAIR_NO_DIRECTION = (
+    "direction unclear: ClinPGx's sentences for your pair give no single direction"
+)
+NOT_CARRIED = (
+    "you do not carry the HLA type ClinPGx's text is about, as PharmCAT was given it"
+)
+NOT_CONCLUDED = (
+    DIRECTION_UNREAD,
+    NO_LABEL,
+    NO_TEXT,
+    NO_DIPLOTYPE,
+    NO_PAIR_TEXT,
+    PAIR_NOT_READ,
+    PAIR_NO_DIRECTION,
+)
 
 
 def genotype_share(frequency: float | None, dosage: str) -> float | None:
@@ -60,11 +97,16 @@ def genotype_share(frequency: float | None, dosage: str) -> float | None:
 
 
 def pharmgkb_claim(
-    annotation: Annotation, genotype: str | None, share: float | None
+    annotation: Annotation,
+    genotype: str | None,
+    share: float | None,
+    direction: str | None,
+    text: str | None,
 ) -> str:
     """The claim JSON of an annotation (schema `genomelab.claim/1`, type
-    `pharmgkb_clinical_annotation`) for the person's `genotype` (`genotype_label`), which
-    `share` of people hold."""
+    `pharmgkb_clinical_annotation`) for the person's `genotype` (`genotype_label`: `AG`, or
+    a diplotype `*4/*6`), which `share` of people hold, with the source's `direction` and
+    `text` for it."""
     return json.dumps(
         {
             "schema": panel.CLAIM_SCHEMA,
@@ -75,8 +117,8 @@ def pharmgkb_claim(
             "condition": "; ".join(annotation.phenotypes) or None,
             "drugs": [{"drug": drug} for drug in annotation.drugs],
             "genotype_label": genotype,
-            "direction": annotation.directions.get(genotype or ""),
-            "text": annotation.texts.get(genotype or ""),
+            "direction": direction,
+            "text": text,
             "genotype_share": share,
         },
         ensure_ascii=False,
@@ -99,11 +141,33 @@ def direction_kind(direction: str | None) -> Kind:
     return Kind.FINDING if direction == LESS else Kind.NON_FINDING
 
 
+def _pair_reading(
+    annotation: Annotation, result: GeneResult, outside: OutsideCall | None
+) -> tuple[Kind, str | None, str | None, str | None]:
+    """The kind, direction, text and why-not of an annotation keyed by alleles on PharmCAT's
+    diplotype for its gene (`evidence.star_alleles`). An HLA type that no sentence is about is
+    not carried: a non-finding."""
+    diplotype = result.diplotype or ""
+    if unresolved(result, outside) or " or " in diplotype or not result.phenotype:
+        return Kind.UNASSESSED, None, None, NO_DIPLOTYPE
+    if annotation.categories != ("Toxicity",):  # a direction is read for a risk only
+        return Kind.UNASSESSED, None, None, PAIR_NOT_READ
+    reading = read_pair(annotation, diplotype.split("/"))
+    if reading is None:
+        if annotation.gene.startswith("HLA-"):
+            return Kind.NON_FINDING, None, None, NOT_CARRIED
+        return Kind.UNASSESSED, None, None, NO_PAIR_TEXT
+    why = None if reading.direction else PAIR_NO_DIRECTION
+    return direction_kind(reading.direction), reading.direction, reading.text, why
+
+
 @dataclass(frozen=True)
 class PharmGkbSource:
     """The located annotations, each with its allele (normalised GRCh38), the user's call
     there and its grade; the download's rows and where the rest went; the download's
-    CREATED date, the statements' source version; and the ALTs' frequencies in the panel."""
+    CREATED date, the statements' source version; the ALTs' frequencies in the panel; and the
+    annotations keyed by alleles, each with PharmCAT's result for its gene and the outside
+    call it took (`star`)."""
 
     located: Sequence[tuple[Annotation, Allele, Called, Reliability]]
     input_rows: int
@@ -111,9 +175,46 @@ class PharmGkbSource:
     version: str
     tool: str = PHARMGKB_TOOL
     frequencies: Mapping[Allele, float] = field(default_factory=dict)
+    star: Sequence[tuple[Annotation, GeneResult, OutsideCall | None]] = ()
+
+    def _statement(
+        self,
+        ctx: RunContext,
+        annotation: Annotation,
+        kind: Kind,
+        vid: str | None,
+        claim: str,
+        reasons: Sequence[str],
+    ) -> Fields:
+        from genokeeper.sources.research import is_research_layer  # it imports this
+
+        research = is_research_layer(self.tool)
+        return {
+            "run_id": ctx.run_id,
+            "statement_id": f"{self.tool}:{annotation.annotation_id}",
+            "kind": str(kind),
+            "vid": vid,
+            "gene": annotation.gene,
+            "claim": claim,
+            "validity": str(validity(annotation.level)),
+            "source_level": f"ClinPGx level {annotation.level}",
+            "reason": "; ".join(reasons) or None,
+            "effect": None,
+            "actionable": not research
+            and cpic_actionable(
+                annotation.gene, "; ".join(annotation.drugs), ctx.cpic_levels
+            ),
+            "topic": str(Topic.RESEARCH if research else Topic.DRUGS),
+            "source": self.tool,
+            "source_id": annotation.annotation_id,
+            "source_version": self.version,
+            "points": None,
+            "exclusion": False,
+        }
 
     def collect(self, ctx: RunContext) -> Collected:
-        """One variant, call and statement per located annotation."""
+        """One variant, call and statement per located annotation, and a gene-level
+        statement (no variant, no call) per annotation keyed by alleles."""
         from genokeeper.sources.research import is_research_layer  # it imports this
 
         rows: list[Row] = []
@@ -129,28 +230,16 @@ class PharmGkbSource:
             if called.dosage != "unknown":
                 why = not_concluded(annotation, genotype)
             reasons = [RESEARCH_REASON] * research + ([] if why is None else [why])
-            statement: Fields = {
-                "run_id": ctx.run_id,
-                "statement_id": f"{self.tool}:{annotation.annotation_id}",
-                "kind": str(direction_kind(direction)),
-                "vid": vid,
-                "gene": annotation.gene,
-                "claim": pharmgkb_claim(annotation, genotype, share),
-                "validity": str(validity(annotation.level)),
-                "source_level": f"ClinPGx level {annotation.level}",
-                "reason": "; ".join(reasons) or None,
-                "effect": None,
-                "actionable": not research
-                and cpic_actionable(
-                    annotation.gene, "; ".join(annotation.drugs), ctx.cpic_levels
-                ),
-                "topic": str(Topic.RESEARCH if research else Topic.DRUGS),
-                "source": self.tool,
-                "source_id": annotation.annotation_id,
-                "source_version": self.version,
-                "points": None,
-                "exclusion": False,
-            }
+            claim = pharmgkb_claim(
+                annotation,
+                genotype,
+                share,
+                direction,
+                annotation.texts.get(genotype or ""),
+            )
+            statement = self._statement(
+                ctx, annotation, direction_kind(direction), vid, claim, reasons
+            )
             variant: Fields = {
                 "run_id": ctx.run_id,
                 "vid": vid,
@@ -158,6 +247,13 @@ class PharmGkbSource:
             }
             call = panel.call_row(ctx.run_id, vid, called, reliability)
             rows.append(Row(variant, call, statement))
+        for annotation, result, outside in self.star:
+            kind, direction, text, why = _pair_reading(annotation, result, outside)
+            claim = pharmgkb_claim(annotation, result.diplotype, None, direction, text)
+            level = f"ClinPGx level {annotation.level}: {LEVEL_WORDS[annotation.level]}"
+            reasons = [level] if why is None else [why, level]
+            statement = self._statement(ctx, annotation, kind, None, claim, reasons)
+            rows.append(Row(None, None, statement))
         return Collected(
             tool=self.tool,
             rows=rows,

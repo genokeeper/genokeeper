@@ -7,8 +7,8 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 Factor V Leiden and 15 more variants that ClinVar's file lists only under a drug now also show the disease ClinVar
 names for them, and a few ClinVar records that name a disease ClinGen rates badly are now read by their other
-diseases. Three ClinPGx drug results that were lost are back. **Run `genokeeper run` or `genokeeper refresh` again**
-to see all three changes: ClinVar's claims are built and looked up in your stored calls again; the alignment and the
+diseases. Three ClinPGx drug results that were lost are back, and ClinPGx's results for named alleles show. **Run `genokeeper run` or `genokeeper refresh` again**
+to see these changes: ClinVar's claims are built and looked up in your stored calls again; the alignment and the
 variant calling are not repeated. PharmCAT is updated too, and its new version needs the bootstrap and one
 calibration table first (below). A new demo command also avoids an install that seems to hang on Python 3.15.
 
@@ -25,7 +25,16 @@ calibration table first (below). A new demo command also avoids an install that 
   skin reactions to nevirapine, says which genotype is less favourable; the other two are listed as not assessed.
   Which results come back for you can differ, because PharmCAT names drugs by genotype. If you carry one of these
   three variants, ClinVar's own record of it moves from "limited" to "not assessed" and points to the ClinPGx
-  result. Results ClinPGx writes for named alleles, such as `NAT2*5`, are still not shown (BR-232, BR-231).
+  result (BR-232).
+- **ClinPGx's results for named alleles and HLA types now show, matched to the diplotype PharmCAT called.** ClinPGx writes
+  some results for alleles, such as `NAT2*5` or `HLA-B*15:02`, and not for a variant; they were dropped without a word.
+  For the 15 of 30 such results whose drug PharmCAT does not name, you now see a statement with your diplotype. ClinPGx's
+  texts speak of pairs of alleles, so only the sentence about your pair is shown, with ClinPGx's caveat after it. Where the
+  source gives a direction for a risk of a toxic reaction (isoniazid and liver injury in NAT2; severe skin reactions
+  with HLA-B types), the statement is a finding or not; for every other result, where ClinPGx speaks of how the drug is handled
+  or of a dose, it says "direction unclear" and gives ClinPGx's level of evidence in its own words. On the public genome HG002 this
+  adds 15 statements: 4 not-a-finding (isoniazid in NAT2 *4/*6, and 3 HLA types not carried) and 11 not assessed, 5 of them
+  because CYP2D6 has no call. (BR-231)
 - A disease that ClinGen rates below Moderate for the gene no longer keeps one copy of a variant at "no finding"
   when every other disease its ClinVar record names is dominant: the copy is now a risk, and the reason names the
   disease left out. The limits on such a risk stay: none for a truncating variant unless ClinGen says that
