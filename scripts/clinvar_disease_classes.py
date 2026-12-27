@@ -1,0 +1,101 @@
+"""Print `src/genokeeper/resources/clinvar_disease_classes.tsv` as ClinVar has it now
+(CONTRIBUTING.md, "Releasing"):
+
+    uv run python scripts/clinvar_disease_classes.py CLINVAR_VCF > /tmp/classes.tsv
+
+The candidates are the VCF's records of the whole class `drug_response` that also name a
+disease by a MONDO ID; the class per disease (an RCV record) is read from ClinVar's VCV
+records over E-utilities, about 70 of them in batches. No request holds anything but public
+ClinVar variation IDs.
+"""
+
+import re
+import sys
+import time
+import xml.etree.ElementTree as ET
+from importlib.resources import files
+
+import pysam
+
+from genokeeper import net
+from genokeeper.evidence.clinvar import clnsig_class, stars
+from genokeeper.panel.build import DISEASE_CLASSES_FILE
+
+URL = (
+    "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
+    "?db=clinvar&rettype=vcv&is_variationid&id="
+)
+
+
+def candidates(vcf: str) -> dict[str, dict[str, tuple[str, str]]]:
+    """Per candidate's variation ID, its diseases by MedGen ID: MONDO ID and name."""
+    found: dict[str, dict[str, tuple[str, str]]] = {}
+    for rec in pysam.VariantFile(vcf):
+        if rec.info.get("CLNSIG") != ("drug_response",):
+            continue
+        ids = ",".join(rec.info.get("CLNDISDB") or ()).split("|")
+        names = ",".join(rec.info.get("CLNDN") or ()).split("|")
+        for part, name in zip(ids, names, strict=True):
+            mondo = re.search(r"MONDO:(MONDO:\d+)", part)
+            medgen = re.search(r"MedGen:(\w+)", part)
+            if mondo and medgen and not re.search(r"response(_-_.*)?$", name):
+                found.setdefault(str(rec.id), {})[medgen[1]] = (mondo[1], name)
+    return found
+
+
+def row(record: ET.Element, diseases: dict[str, tuple[str, str]]) -> str | None:
+    """The record's line: of its classes for one named disease at two stars or more the
+    most stars, then the most submissions; None with none, or with a conflicting one."""
+    best: tuple[int, int, str] | None = None
+    for rcv in record.iter("RCVAccession"):
+        said = rcv.find(".//GermlineClassification/Description")
+        named = [diseases.get(c.get("ID", "")) for c in rcv.iter("ClassifiedCondition")]
+        if said is None or not any(named):
+            continue
+        clnsig = (said.text or "").replace("; ", "|").replace(" ", "_")
+        status = rcv.findtext(".//GermlineClassification/ReviewStatus", "")
+        status = status.replace(" ", "_")
+        if clnsig_class(clnsig) == "conflicting":
+            return None
+        if clnsig_class(clnsig) != "pathogenic" or stars(status) < 2:
+            continue
+        if len(named) == 1 and named[0]:
+            gene = record.find(".//Gene")
+            fields = [
+                record.get("VariationID"),
+                "" if gene is None else gene.get("Symbol"),
+            ]
+            fields += [rcv.get("Accession"), clnsig, status, *named[0]]
+            fields += [f"{record.get('Accession')}.{record.get('Version')}"]
+            line = "\t".join(str(f) for f in fields)
+            key = (stars(status), int(said.get("SubmissionCount", "0")), line)
+            best = max(best or key, key)
+    return best and best[2]
+
+
+def main() -> None:
+    wanted = candidates(sys.argv[1])
+    lines: list[str] = []
+    ids = sorted(wanted, key=int)
+    read = 0
+    for start in range(0, len(ids), 10):
+        with net.urlopen(URL + ",".join(ids[start : start + 10]), timeout=60) as reply:
+            for record in ET.fromstring(reply.read()).iter("VariationArchive"):
+                read += 1
+                lines += filter(
+                    None, [row(record, wanted[record.get("VariationID", "")])]
+                )
+        time.sleep(1)
+    if read != len(ids):
+        sys.exit(f"ClinVar gave {read} of {len(ids)} records")
+    text = files("genokeeper").joinpath("resources", DISEASE_CLASSES_FILE).read_text()
+    print("".join(x for x in text.splitlines(True) if x[0] in "#v"), end="")
+    print(
+        "\n".join(
+            sorted(lines, key=lambda x: (x.split("\t")[1], int(x.split("\t")[0])))
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

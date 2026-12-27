@@ -142,6 +142,17 @@ CFTR_5T_NOTE = (
     " so beside a long TG tract (the poly-T/TG statement); 5T on both copies beside a long"
     " TG tract can itself cause a CFTR-related disorder"
 )
+# Factor V Leiden by its ClinVar variation ID, and what its thrombophilia statement says of
+# one copy. MedlinePlus Genetics: "only about 10 percent of individuals with the factor V
+# Leiden mutation ever develop abnormal clots", those with two copies, at a higher risk,
+# included; one copy raises the yearly risk from 1 to 3-8 in 1,000
+# (https://medlineplus.gov/genetics/condition/factor-v-leiden-thrombophilia/). GeneReviews:
+# "Many individuals with the factor V Leiden variant never develop thrombosis" (PMID 20301542).
+FACTOR_V_LEIDEN = 642
+FACTOR_V_LEIDEN_NOTE = (
+    "one copy raises the risk of blood clots in the veins; most people with one copy never"
+    " have one"
+)
 # ACMG SF genes whose truncating variants cause another disease than the one the list
 # reports, with what `sf_actionable`'s refusal says. RYR1: ClinGen's rules, "Loss of
 # function is only a mechanism for autosomal recessive (AR) disease"

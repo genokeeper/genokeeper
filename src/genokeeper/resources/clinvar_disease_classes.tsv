@@ -1,0 +1,21 @@
+# ClinVar's own class for one disease of a variant that ClinVar's GRCh38 VCF gives the class `drug_response` alone. The VCF holds one class per variant, and an expert panel's drug class outranks the laboratories' disease class; ClinVar's page shows both.
+# source: ClinVar's VCV records over NCBI E-utilities (https://www.ncbi.nlm.nih.gov/clinvar/variation/<variation_id>/), public domain; the records of ClinVar's GRCh38 VCF of 2026-12-08, read 2026-12-27
+# which: pathogenic or likely pathogenic at two stars or more for one disease with a MONDO ID, and no conflicting class for another named disease of the variant. Of several, the most stars, then the most submissions
+# again: `uv run python scripts/clinvar_disease_classes.py CLINVAR_VCF` prints this file as ClinVar has it now (CONTRIBUTING.md, "Releasing")
+variation_id	gene	rcv	clnsig	clnrevstat	mondo	condition	vcv
+17626	CACNA1S	RCV000019193	Pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0011163	Malignant_hyperthermia,_susceptibility_to,_5	VCV000017626.22
+575733	CACNA1S	RCV002468602	Pathogenic/Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0011163	Malignant_hyperthermia,_susceptibility_to,_5	VCV000575733.78
+35867	CFTR	RCV000046895	Pathogenic/Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0009061	Cystic_fibrosis	VCV000035867.111
+53365	CFTR	RCV000577633	Pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0009061	Cystic_fibrosis	VCV000053365.46
+53601	CFTR	RCV000577087	Pathogenic/Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0009061	Cystic_fibrosis	VCV000053601.31
+53685	CFTR	RCV000757802	Pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0009061	Cystic_fibrosis	VCV000053685.51
+53714	CFTR	RCV000577359	Pathogenic/Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0009061	Cystic_fibrosis	VCV000053714.27
+432	DPYD	RCV000000460	Pathogenic/Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0010130	Dihydropyrimidine_dehydrogenase_deficiency	VCV000000432.153
+88974	DPYD	RCV000410600	Pathogenic/Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0010130	Dihydropyrimidine_dehydrogenase_deficiency	VCV000088974.151
+88975	DPYD	RCV000410952	Pathogenic/Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0010130	Dihydropyrimidine_dehydrogenase_deficiency	VCV000088975.138
+298300	DPYD	RCV000362597	Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0010130	Dihydropyrimidine_dehydrogenase_deficiency	VCV000298300.13
+635267	DPYD	RCV003479218	Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0010130	Dihydropyrimidine_dehydrogenase_deficiency	VCV000635267.5
+1032887	DPYD	RCV001335114	Pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0010130	Dihydropyrimidine_dehydrogenase_deficiency	VCV001032887.7
+642	F5	RCV000454249	Pathogenic/Pathogenic,_low_penetrance	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0008560	Thrombophilia_due_to_activated_protein_C_resistance	VCV000000642.133
+12972	RYR1	RCV000013839	Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0007783	Malignant_hyperthermia,_susceptibility_to,_1	VCV000012972.28
+12984	RYR1	RCV000990211	Pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0007783	Malignant_hyperthermia,_susceptibility_to,_1	VCV000012984.71

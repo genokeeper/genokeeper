@@ -530,6 +530,17 @@ def test_publications_are_kept_per_refresh(
     assert "99999999" not in kept["clinvar:3"]["litvar"]
 
 
+def test_a_diseases_own_class_has_its_records_citations(lab: Lab) -> None:
+    """`clinvar:2:<RCV accession>` is VariationID 2's class for one disease (BR-202)."""
+    own = "clinvar:2:RCV000000002"
+    lab.statements.append(statement(own, vid=VID2, rsid="rs397704705"))
+    lab.snapshot()
+    kept = read_publications(
+        publications_path(lab.paths.reports, lab.refresh().started)
+    )
+    assert kept[own] == kept["clinvar:2"] and kept[own]["clinvar"]
+
+
 def test_every_source_failed(lab: Lab) -> None:
     # Review focus 3: the network is down for the whole refresh.
     latest = lab.snapshot()

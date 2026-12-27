@@ -241,7 +241,8 @@ Fit the filters to the question:
 
 Each finding has these keys:
 
-- `id` — the statement id, e.g. `clinvar:<variation_id>`, `pharmcat:<gene>`,
+- `id` — the statement id, e.g. `clinvar:<variation_id>` (`clinvar:<variation_id>:<RCV
+  accession>` for one disease of a drug-response record), `pharmcat:<gene>`,
   `pharmgkb:<annotation_id>`, `pgsc_calc:<PGS ID>`, `apoe:APOE`, `haplogrep3:haplogroup`,
   `gwas:<rsid>-<risk allele>:<EFO IDs>`, `deletions:<gene>:<chrom>:<pos>-<end>`, a
   Stage 3d screening id (`cnv:…`, `insertions:…`, `paralogs:<gene>`, `lpa:LPA`),
@@ -1019,6 +1020,10 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   annotations the record is always unassessed (`no conclusion: …`, naming them with their
   drugs), never "not a finding". Without them a carried one is a finding that says only that
   the variant bears on a drug: add that ClinVar gives no genotype and no direction.
+  Some of these variants have a second row, `clinvar:<variation_id>:<RCV accession>`:
+  ClinVar's class of the same variant for a disease (Factor V Leiden's thrombophilia, CFTR,
+  RYR1, CACNA1S, DPYD). Answer a disease or carrier question from that row, a drug question
+  from the drug rows, and say its `reason`'s sentence on one copy when it has one.
 
 The store holds no dosing text, and the answer gives none:
 

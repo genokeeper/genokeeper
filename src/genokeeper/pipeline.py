@@ -424,6 +424,7 @@ from genokeeper.panel.build import (
     ClaimSet,
     build_claims,
     clinvar_vids,
+    load_disease_classes,
     own_genes,
 )
 from genokeeper.paralogs import (
@@ -692,7 +693,7 @@ SEX_STEP_VERSION = "1"
 CALL_STEP_VERSION = "1"
 CALL_QC_STEP_VERSION = "1"
 GENOME_DEPTH_STEP_VERSION = "1"
-CLAIMS_STEP_VERSION = "4"  # 2: structural_variant; 3: consequence (MC); 4: genes
+CLAIMS_STEP_VERSION = "5"  # 3: consequence (MC); 4: genes; 5: a disease's own class
 GENOTYPES_STEP_VERSION = "2"  # 2: an uncalled base under an allele (BR-226)
 MITO_STEP_VERSION = "2"  # 2: mutserve's VCF too, for haplocheck (slice 3f)
 HAPLOCHECK_STEP_VERSION = "1"
@@ -4894,7 +4895,8 @@ def run_genome(
         work,
         "claims",
         CLAIMS_STEP_VERSION,
-        [shas["clinvar38"], shas["fasta"], _gene_lists_key(lists), bcftools],
+        [shas["clinvar38"], shas["fasta"], _gene_lists_key(lists), bcftools]
+        + [repr(load_disease_classes())],
         "claims.json",
         build_claims_step,
     )
