@@ -25,6 +25,7 @@ from genokeeper.deletions.exons import (
     read_resource,
     targets,
 )
+from genokeeper.deletions.screen import DELETION_SCREEN_LIMITS
 from genokeeper.genelists import load_gene_lists, load_screen_genes
 
 RESOURCES = files("genokeeper").joinpath("resources", "deletions")
@@ -64,6 +65,9 @@ def test_resource_covers_lists_and_screen_genes() -> None:
     assert {9, 10} <= {e.number for e in exons["CHEK2"]}
     # SLC37A4's only MANE transcript is on chr11_KN196481v1_fix, off the primary assembly.
     assert set(exons) == listed - {"SLC37A4"}
+    # Genes the rule would take but short reads cannot place: a question about one says so.
+    unread = {"STRC", "SDHA", "SBDS", "SHANK3"}
+    assert not unread & listed and unread <= set(DELETION_SCREEN_LIMITS)
     assert all(exons[g] for g in exons)
     assert {e.chrom for found in exons.values() for e in found} <= set(PRIMARY)
     # The tag column of the resource: every gene has a MANE Select transcript's exons.

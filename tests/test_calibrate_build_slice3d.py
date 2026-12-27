@@ -302,7 +302,7 @@ def test_build_deletions_uses_judge_library(
 ) -> None:
     """3b's table, its judging moved into `judge_library` (once per library), is the table
     3b's own loop measured on its fixture library less its one call of 1 Mb or more that the
-    depth contradicts (BR-044)."""
+    depth contradicts (BR-044). `h` reads the screen genes' exons: a new list moves it alone."""
     paths = _hg002_lab(tmp_path, monkeypatch, (2000, 200, 40))
     judged: list[Path] = []
     judge = build.judge_library
@@ -323,7 +323,7 @@ def test_build_deletions_uses_judge_library(
         sort_keys=True,
     )
     assert hashlib.sha256(document.encode()).hexdigest() == (
-        "4427a72aa02cbeb37c0592c1b7fc1f4d77d2f26c196655c7fa352a38d56990c4"
+        "7f562ceb01d49e16b70b9cdca717f231b4e63a3bac3d3fab30cbbfba16f16f1b"
     )
     assert {band: terms.calls for band, terms in table.bands.items()} == {
         "long": 66,

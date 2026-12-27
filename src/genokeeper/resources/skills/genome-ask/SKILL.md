@@ -1337,7 +1337,8 @@ sample only). Ask for them with `--gene SMN1`, `--gene <gene>` or `--topic ances
 
 ## Stage 3b screening: deletions
 
-Deletions of 50 bp or more over an exon (± 20 bp) of an ACMG SF or carrier Tier 3 gene are
+Deletions of 50 bp or more over an exon (± 20 bp) of a screen gene (759: ACMG SF, carrier Tier 3,
+ClinGen's haploinsufficient genes, and recessive genes with known deletions) are
 screened from two callers, DELLY and Dysgu, matched by Truvari: each shown deletion is a
 statement `deletions:<gene>:<chrom>:<pos>-<end>` (source `deletions`, `marker.grch38`
 ending in `<DEL>`), one per gene it hits; one of 1 Mb or more that the read depth contradicts is
@@ -1437,7 +1438,7 @@ Four checks of the run itself. None of them is actionable.
 ## Stage 3d screening: copy number, insertions, paralogs
 
 Slice 3d screens what the deletion screen leaves, over the same target exons (± 20 bp) of the
-screen genes (3b's, with DPYD and CHEK2): losses and gains of read depth of 1 kb or more
+screen genes (3b's): losses and gains of read depth of 1 kb or more
 (DELLY's `delly cnv` and CNVpytor), insertions of 50 bp or more (Dysgu and INSurVeyor matched
 by Truvari, and mobile elements labelled by Scramble on the target exons only), the paralog
 loci (Parascopy; Aldy for CYP2A6), GBA1 (Gauchian), Lp(a) (KILDA), and the GJB6-D13S1830

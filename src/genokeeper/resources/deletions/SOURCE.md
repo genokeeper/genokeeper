@@ -10,9 +10,9 @@ NCBI and EMBL-EBI) GTF.
   <the .gtf.gz>`. The command refuses a file with another sha256.
 
 The cut: every `exon` row of a transcript tagged `MANE_Select` or `MANE_Plus_Clinical` whose
-`gene_name` is one of the 192 genes of the ACMG SF v3.3 list (84), the ACMG carrier Tier 3
-list (113), 7 of them on both, and the screen genes of `genelists/screen_genes.tsv` (slice
-3d: DPYD, whose MANE Select NM_000110.4 has 23 exons, and CHEK2, whose exons 9 and 10 the
+`gene_name` is one of the 760 genes of the ACMG SF v3.3 list (84), the ACMG carrier Tier 3
+list (113), 7 of them on both, and the 570 screen genes of `genelists/screen_genes.tsv` (its header has the rule;
+among them DPYD, whose MANE Select NM_000110.4 has 23 exons, and CHEK2, whose exons 9 and 10 the
 del5395 founder deletion removes), on a primary chromosome (chr1-22, chrX, chrY): MANE
 v1.5 places SLC37A4's only transcript on `chr11_KN196481v1_fix`, where no caller shard runs,
 so SLC37A4 has no row and the screen does not cover it. Columns: gene, transcript (as the

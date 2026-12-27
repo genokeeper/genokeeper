@@ -78,6 +78,13 @@ calibration table first (below). A new demo command also avoids an install that 
   52.7 million letters that read as a possible loss of DPYD, a drug gene. The check now leaves those places out, and
   each such call is one "not graded" line that names its genes. On HG002, 97 lines become 25, and the DPYD one is
   gone (BR-044).
+- **Large deletions, copy-number changes and insertions are now looked for in 759 genes, before 191.** Added are the
+  genes where ClinGen says that losing one copy causes disease (NF1, ATM, BRIP1, RAD51C, RAD51D, CDH1, SPAST and
+  MECP2 among them) and the recessive genes for which ClinVar has at least two disease-causing deletions; one lost
+  copy of the latter reads as possible carrier status. Expect a few more "possible, needs confirmation" lines, most
+  of them false: the public genome HG002 gets five more, two deletions and three copy-number changes. Each line gives its
+  chance of being false and the test that would confirm it. STRC, SDHA, SBDS and SHANK3 cannot be checked
+  this way, and for PMS2, PKD1 and CHEK2, which have near copies elsewhere, the answer about the gene says so.
 - The calibration of large deletions no longer counts the calls that check withholds, and the calibration of
   insertions treats an insertion as one point, whatever its length, so its rates of false calls come out slightly
   lower (BR-037). **Run `uv run genokeeper calibrate` again**: the `deletions`, `insertions` and `cnv` tables have to

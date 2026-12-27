@@ -27,9 +27,9 @@ documents it links to.
   Parascopy), eleven repeat loci (ExpansionHunter on Illumina's catalog regions, STRchive's
   thresholds, REViewer images) and the Y haplogroup (Yleaf), each gated by a stage-3 table
   measured on HG002's two libraries (`genokeeper calibrate --only stage3`).
-- Stage 3, slice 3b delivered (2026-10-29): deletions of 50 bp or more in the ACMG SF and
-  carrier genes' exons from DELLY and Dysgu (each run one chromosome at a time), matched by
-  Truvari, each class's chance of being false measured on HG002's two libraries
+- Stage 3, slice 3b delivered (2026-10-29): deletions of 50 bp or more in the exons of
+  759 screen genes (`genelists/screen_genes.tsv` beside ACMG's lists) from DELLY and Dysgu
+  (each run one chromosome at a time), matched by Truvari, each class's chance of being false measured on HG002's two libraries
   (`genokeeper calibrate --only deletions`); every shown deletion needs confirmation by MLPA, a
   microarray, qPCR or long reads.
 - Stage 3, slice 3c delivered (2026-11-01): GRCh38 with the GRC false duplications masked,
