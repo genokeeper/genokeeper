@@ -117,6 +117,10 @@ Publications whose tables are cited in resource files
 - src/genokeeper/resources/genelists/: the ACMG SF v3.3 and carrier Tier 3 gene lists (Genet Med
   2025 and 2021, cited in each file), and ClinGen's gene-disease validity export (CC0 1.0) for
   Tier 4.
+- src/genokeeper/resources/checks/conditions.tsv: which genes cause which condition from ClinGen's
+  gene-disease validity export and GenCC's submissions (both CC0 1.0), IDs and names from MONDO
+  (CC BY 4.0, https://mondo.monarchinitiative.org). Modified: chosen by scripts/conditions.py's
+  rule, the word "obsolete" left out of retired names, and each condition given a Russian name.
 - src/genokeeper/resources/mechanism_not_assessed.tsv: one GeneReviews chapter per gene (University
   of Washington, Seattle), cited by authors, NBK accession and PMID and summarised, not quoted.
 

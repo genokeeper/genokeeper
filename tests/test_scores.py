@@ -171,6 +171,14 @@ def test_weak_scores_are_the_spec_list() -> None:
     assert all(s.weak is False for s in scores if s.pgs_id not in WEAK)
 
 
+def test_a_score_names_the_one_sex_it_is_for() -> None:
+    """The cancers of an organ only men have; every other chosen score is for anyone."""
+    sexed = {s.condition: s.sex for s in load_scores() if s.sex is not None}
+    assert sexed == {"prostate cancer": "male", "testicular cancer": "male"}
+    with pytest.raises(ValueError, match="PGS000001: sex 'men'"):
+        parse_scores(_SCORE + 'sex = "men"\n')
+
+
 def test_weak_must_be_boolean() -> None:
     assert parse_scores(_SCORE + "weak = true\n")[0].weak is True
     with pytest.raises(ValueError, match="PGS000001"):

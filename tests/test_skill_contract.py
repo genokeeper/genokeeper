@@ -225,6 +225,7 @@ def test_contract_list_matches_the_query_and_show_output(tmp_path: Path) -> None
                     "licence": "PGS obtained from the Catalog should be cited",
                     "weak": False,
                     "unfavourable": None,
+                    "sex": "male",
                 },
             ),
             Row(

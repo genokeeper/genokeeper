@@ -9,7 +9,8 @@ ancestry: its anchor comes from `parse_scores`, which refuses any ancestry outsi
 codes, so a catalog category written as it stands ("European") cannot reach the
 comparison, where it would never match and leave the grade silently limited.
 
-A score may carry `weak` (slice 3g), and the same file names the conditions no score
+A score may carry `weak` (slice 3g) and `sex`, the only sex it is for (`sources.prs` keeps it from the
+other), and the same file names the conditions no score
 qualifies for (`load_not_covered`), each refused if a chosen score also names it.
 
 The same file's `research_score` tables (`load_research_scores`) are scores outside the
@@ -25,6 +26,7 @@ from dataclasses import dataclass
 from importlib.resources import files
 from typing import Any
 
+from genokeeper.sex import Sex
 from genokeeper.store.db import Topic
 
 # The HGDP+1kGP panel's superpopulations, as pgsc_calc names the closest one.
@@ -48,7 +50,8 @@ class Score:
     its publication, development ancestry and licence, the evaluations (PPM ID,
     population code) the choice rests on, whether its predictive power is weak, and
     whether its low end is the unfavourable one (HDL cholesterol, vitamin D: a score reads
-    "high = more of the trait", which is the unfavourable end unless this says otherwise)."""
+    "high = more of the trait", which is the unfavourable end unless this says otherwise),
+    and the one sex it is for (None: anyone)."""
 
     pgs_id: str
     evaluations: tuple[tuple[str, str], ...]
@@ -60,6 +63,7 @@ class Score:
     licence: str
     weak: bool = False
     low_unfavourable: bool = False
+    sex: Sex | None = None
 
     @property
     def evaluation_ancestry(self) -> set[str]:
@@ -85,7 +89,7 @@ def topic_for(efo_id: str) -> Topic:
 
 
 def _score(entry: dict[str, Any]) -> Score:
-    if set(entry) - set(_FLAGS) != set(_FIELDS):
+    if set(entry) - {*_FLAGS, "sex"} != set(_FIELDS):
         raise ValueError(f"score fields {sorted(entry)}: expected {sorted(_FIELDS)}")
     flags = {flag: entry.get(flag, False) for flag in _FLAGS}
     for flag, value in flags.items():
@@ -95,6 +99,9 @@ def _score(entry: dict[str, Any]) -> Score:
     wrong = [a for _, a in evaluations if a not in (*POPULATIONS, MIXED)]
     if not evaluations or wrong:
         raise ValueError(f"{entry['pgs_id']}: evaluation ancestry {wrong}")
+    sex = entry.get("sex")
+    if sex not in (None, "male", "female"):
+        raise ValueError(f"{entry['pgs_id']}: sex {sex!r} is not male or female")
     return Score(
         pgs_id=entry["pgs_id"],
         evaluations=evaluations,
@@ -104,6 +111,7 @@ def _score(entry: dict[str, Any]) -> Score:
         publication=entry["publication"],
         development_ancestry=entry["development_ancestry"],
         licence=entry["licence"],
+        sex=sex,
         **flags,
     )
 
@@ -111,7 +119,7 @@ def _score(entry: dict[str, Any]) -> Score:
 def parse_scores(text: str) -> tuple[Score, ...]:
     """The scores of a `scores.toml` text; `ValueError` for a missing field, a duplicate
     PGS ID or condition, an evaluation outside `POPULATIONS` and `MIXED`, or a `weak` that
-    is not a boolean."""
+    is not a boolean, or a `sex` that is none."""
     scores = [_score(entry) for entry in tomllib.loads(text)["score"]]
     for key in ("pgs_id", "condition"):
         values = [getattr(s, key) for s in scores]

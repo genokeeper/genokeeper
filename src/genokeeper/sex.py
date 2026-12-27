@@ -16,7 +16,7 @@ run calls chrX haploid, so it has no heterozygous genotype): among the SNV recor
 `xnonpar` (PASS or RefCall, DP >= [reliability] min_dp) whose ALT fraction is at least
 `het_low`, the share whose fraction is at most `het_high`. `karyotype` names the pattern
 the dosage suggests; every finding but the mosaic loss of Y is a screening result that
-needs a karyotype.
+needs a karyotype. `score_sex` is the sex a polygenic score for one sex goes by.
 """
 
 import shutil
@@ -284,3 +284,21 @@ def karyotype(d: Dosage, t: DosageThresholds) -> Karyotype:
         moderate,
         f"{SCREENING}: another sex-chromosome count ({ratios})",
     )
+
+
+# The patterns that show one sex; every other leaves it undetermined for a score.
+_SHOWS: dict[str, Sex] = {
+    "46,XY": "male",
+    "possible mosaic loss of Y": "male",
+    "46,XX": "female",
+}
+
+
+def score_sex(sex: Sex, dosage: Dosage | None, t: DosageThresholds) -> Sex | None:
+    """The sex a polygenic score for one sex goes by. The run's `sex` is the X copy count's,
+    for calling, so 47,XXY is "female" and 45,X "male" there: it holds only when the
+    measured X and Y show it too, else None. Without a dosage (no reads, or not measured)
+    the run's sex is all there is."""
+    if dosage is None:
+        return sex
+    return sex if _SHOWS.get(karyotype(dosage, t).label) == sex else None
