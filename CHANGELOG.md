@@ -3,6 +3,22 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
+## [Unreleased]
+
+A new demo command avoids an install that seems to hang on Python 3.15. No result and no grade changes, so
+there is nothing to run again for it. Your next `genokeeper refresh` does assess the stored calls again, because the
+program's code changed.
+
+- **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
+  ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
+  instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that
+  on 3.15, because uv does not apply a package's upper limit on Python (BR-227).
+- The package now says that it needs Python 3.14 and not 3.15. The folder `genokeeper demo` writes says so too,
+  so `uv sync` there takes Python 3.14 even where 3.15 comes first. In a folder an earlier version wrote, run
+  `uv sync --python 3.14`, or run the demo's new command again.
+- `genokeeper demo` prints a line once the manifest, the store and the refresh log have matched their sha256.
+- The README and the PyPI page give the demo's size on disk, about 880 MB for a download of 690 MB.
+
 ## [0.5.0] — 2026-12-27
 
 Genokeeper now also reads a gVCF from DRAGEN, Illumina's variant caller. This version also corrects an error

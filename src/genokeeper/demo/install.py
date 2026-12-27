@@ -77,7 +77,7 @@ _PYPROJECT = """\
 [project]
 name = "genokeeper-demo"
 version = "0"
-requires-python = ">=3.14"
+requires-python = ">=3.14,<3.15"
 dependencies = ["genokeeper=={version}"]
 """
 
@@ -125,9 +125,10 @@ def _manifest(base: str, sha256: str | None) -> tuple[bytes, dict[str, str]]:
     if schema != SCHEMA_VERSION:
         made = manifest.get("version", "another version")
         how = (
-            "upgrade genokeeper (uvx genokeeper@latest demo)"
+            "upgrade genokeeper (uvx --python 3.14 genokeeper@latest demo)"
             if isinstance(schema, int) and schema > SCHEMA_VERSION
-            else f"run the genokeeper that packaged it (uvx genokeeper=={made} demo)"
+            else "run the genokeeper that packaged it"
+            f" (uvx --python 3.14 genokeeper=={made} demo)"
         )
         raise DemoRefused(
             f"the demo's store has schema version {schema}, and this genokeeper"
@@ -306,6 +307,11 @@ def install(folder: Path, *, base: str, manifest_sha256: str | None = None) -> P
     paths = load_paths(folder)  # the marker makes the folder's own `lab/` the lab
     log = paths.lab / "refresh" / refresh_log.LOG
     _download(base + REFRESH_LOG_FILE, sums[REFRESH_LOG_FILE], log)
+    if manifest_sha256 is not None:
+        print(
+            f"{_SAY}: checked, the manifest and both files match their sha256",
+            file=sys.stderr,
+        )
     snapshots = paths.reports / "snapshots"
     shutil.rmtree(snapshots, ignore_errors=True)
     print(f"{_SAY}: writing the store's snapshots", file=sys.stderr)

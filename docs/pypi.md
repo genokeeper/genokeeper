@@ -16,13 +16,13 @@ you ask ([Privacy and network](https://github.com/genokeeper/genokeeper#privacy-
 > prognosis or treatment; not a medical device, not CE-marked. Confirm any result in a clinical
 > laboratory.
 
-**Status:** alpha (0.4.x), one maintainer, tested only on Apple-silicon Macs; until 1.0 a minor
-version may change commands and outputs. **Use:** the code is AGPL-3.0-or-later, but five
+**Status:** alpha (0.5.x), one maintainer; a whole genome has been run in full only on Apple-silicon
+Macs; until 1.0 a minor version may change commands and outputs. **Use:** the code is AGPL-3.0-or-later, but five
 components the bootstrap fetches are non-commercial only, so the pipeline as a whole is for
 non-commercial use ([Licence](https://github.com/genokeeper/genokeeper#licence)).
 
-**Install from the repository, not from this package alone.** `pip install genokeeper` gives
-you the command-line tool, but building the lab it runs on (the pinned containers, reference
+**Install from the repository, not from this package alone.** `pip install genokeeper`, on
+Python 3.14, gives you the command-line tool, but building the lab it runs on (the pinned containers, reference
 data and calibration samples) needs `scripts/bootstrap.sh` and the `docker/` folder of the
 source checkout. Follow the
 [Quick start](https://github.com/genokeeper/genokeeper#quick-start) instead:
@@ -33,10 +33,12 @@ cd genokeeper
 uv sync --locked
 ```
 
-To look at what it reports before you sequence anything, `uvx genokeeper demo` (macOS or
-Linux) downloads a public demo on GIAB's HG002 (a store of about 690 MB) into
-`~/genokeeper-demo`, a folder Claude Code or Codex can answer questions about, and writes its
-dashboard there. The same results are at
+To look at what it reports before you sequence anything, `uvx --python 3.14 genokeeper demo` (macOS
+or Linux, with [uv](https://docs.astral.sh/uv/getting-started/installation/)) downloads a public demo on
+GIAB's HG002 (a store of about 690 MB; the folder takes about 880 MB) into `~/genokeeper-demo`, a folder
+Claude Code or Codex can answer questions about, and writes its dashboard there. Keep `--python 3.14`:
+DuckDB, which Genokeeper needs, has no ready-made package for Python 3.15 yet, and on 3.15 uv starts
+compiling it instead, which takes many minutes. The same results are at
 [genokeeper.github.io/genokeeper](https://genokeeper.github.io/genokeeper/).
 
 Requirements, supported input (DNBSEQ-T7 reads as FASTQ, BAM or CRAM, or a GRCh38 gVCF from

@@ -44,6 +44,27 @@ def _pin(monkeypatch: pytest.MonkeyPatch, site: Path, base: str) -> None:
     monkeypatch.setattr(inst, "pinned", lambda: (base, sha256))
 
 
+CHECKED = "genokeeper demo: checked, the manifest and both files match their sha256"
+
+
+@pytest.mark.parametrize("changed", [MANIFEST, STORE_FILE, REFRESH_LOG_FILE])
+def test_a_failed_check_never_says_checked(
+    site: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    changed: str,
+) -> None:
+    served = _copy(site, tmp_path)
+    with (served / changed).open("ab") as f:
+        f.write(b"\n")
+    with serve(served) as base:
+        _pin(monkeypatch, site, base)
+        assert cli.main(["demo", "--dir", str(tmp_path / "d")]) == 2
+    err = capsys.readouterr().err
+    assert "sha256" in err and "checked" not in err
+
+
 def test_the_package_pins_a_release_and_its_manifest() -> None:
     base, sha256 = inst.pinned()
     assert base.startswith(
@@ -82,7 +103,7 @@ def test_install_writes_folder(site: Path, tmp_path: Path) -> None:
     assert project["project"]["dependencies"] == [
         f"genokeeper=={genokeeper.__version__}"
     ]
-    assert project["project"]["requires-python"] == ">=3.14"
+    assert project["project"]["requires-python"] == ">=3.14,<3.15"
     assert "build-system" not in project
     for agent in (".claude", ".agents"):
         skill = folder / agent / "skills" / "genome-ask" / "SKILL.md"
@@ -294,7 +315,8 @@ def test_install_prints_next_steps(
     said = [line for line in err.splitlines() if line.startswith("genokeeper demo: ")]
     assert f"{size / 1e6:.1f} MB" in said[0]
     # One line before each long step, so that a first run never sits silent.
-    assert [line.split(": ")[1].split(",")[0] for line in said[1:]] == [
+    assert said[1] == CHECKED
+    assert [line.split(": ")[1].split(",")[0] for line in said[2:]] == [
         "writing the store's snapshots",
         "writing the dashboard",
     ]

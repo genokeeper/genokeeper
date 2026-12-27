@@ -27,9 +27,9 @@ Mac and keeps the results there. It refuses Illumina reads. <a href="https://git
 
 <h2>Try it on a public genome first</h2>
 <p>HG002 is a public reference sample. The demo needs macOS or Linux and <code>uv</code>; its download
-is about 690 MB. Run these commands, then ask a question. For Codex, type <code>codex</code> in place
+is about 690 MB, and the folder takes about 880 MB. Run these commands, then ask a question. For Codex, type <code>codex</code> in place
 of <code>claude</code> and trust the folder when it asks.</p>
-<pre><code>uvx genokeeper demo
+<pre><code>uvx --python 3.14 genokeeper demo
 cd ~/genokeeper-demo &amp;&amp; uv sync
 claude</code></pre>
 <p>We tried both on macOS on 26 December 2026. Codex 0.177.1 with gpt-6.3-astra ran as above, in an interactive

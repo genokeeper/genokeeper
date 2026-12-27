@@ -840,7 +840,7 @@ def test_ask_it_shows_the_recorded_transcript(
     shown = re.findall(r'<pre class="transcript">(.*?)</pre>', ask, re.DOTALL)
     assert shown == (["&gt; Q?\n&lt;b&gt;A.&lt;/b&gt;"] if recorded else [])
     assert ("Recorded on 2026-12-01 from genokeeper 9.9." in ask) == recorded
-    assert "uvx genokeeper demo" in ask
+    assert "uvx --python 3.14 genokeeper demo" in ask
 
 
 def test_scan_reads_the_sources_page(tmp_path: Path) -> None:
