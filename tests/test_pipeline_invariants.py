@@ -3235,6 +3235,7 @@ def test_run_writes_polygenic_scores(
         ).fetchone()
     scores = load_scores()
     not_covered = load_not_covered()
+    for_women = sum(s.sex == "female" for s in scores)
     assert set(rows) == {s.pgs_id for s in scores} | {n.slug for n in not_covered}
     kind, validity, reason, effect = rows["PGS000903"]
     assert (kind, reason) == ("unassessed", "score overlap 0.60, below 0.75")
@@ -3244,8 +3245,8 @@ def test_run_writes_polygenic_scores(
     assert accounting is not None
     assert accounting[:3] == (
         len(scores) + 1 + len(not_covered),
-        len(scores) - 1,
-        1 + len(not_covered),
+        len(scores) - 1 - for_women,
+        1 + for_women + len(not_covered),
     )
     assert json.loads(accounting[3]) == {"apoe_no_clinvar_claim": 1}
     assert tools_row is not None
@@ -3389,7 +3390,9 @@ def test_a_run_stores_one_statement_per_research_score(genome: Genome) -> None:
             " WHERE run_id = ? AND tool = 'pgsc_calc_research'",
             [run_id],
         ).fetchone()
-    assert accounting == (len(research), len(research))
+    # The mini genome's X and Y depths show neither sex: a score for one is unassessed.
+    sexed = sum(s.sex is not None for s in research)
+    assert accounting == (len(research), len(research) - sexed)
     assert inputs["prs_research"]["failed"] is None
     lab = genome.lab.paths.lab
     assert inputs["prs_research"]["scores"][low] == {
@@ -3418,7 +3421,7 @@ def _chosen_statements(genome: Genome, run_id: str) -> list[tuple[Any, ...]]:
 def _every_research_score_unassessed(genome: Genome, run_id: str) -> dict[str, Any]:
     rows = _research_rows(genome, run_id)
     assert set(rows) == {s.pgs_id for s in load_research_scores()}
-    assert len(rows) == 27
+    assert len(rows) == len(load_research_scores())
     for row in rows.values():
         assert (row[0], row[1], row[3], row[4], row[5]) == (
             "unassessed",
