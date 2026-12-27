@@ -653,7 +653,7 @@ says the same of its direction (BR-217). ClinVar's VCF holds one class per varia
 panel's drug class outranks the laboratories' class for a disease. For 16 such variants (Factor V
 Leiden, five in CFTR, six in DPYD, two each in RYR1 and CACNA1S) a list in the package
 (`clinvar_disease_classes.tsv`) holds ClinVar's own class for the disease, pathogenic or likely
-pathogenic at two stars or more with no conflict. Each gives a second row,
+pathogenic at two stars or more, with no conflicting class for another named disease. Each gives a second row,
 `clinvar:<variation_id>:<RCV accession>`, graded like any pathogenic record; the drug row stays
 (BR-202). The list is as old as the version of genokeeper, and a row on it counts only while the VCF
 still says `drug_response` alone. A refresh grades the same

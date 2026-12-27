@@ -14,12 +14,14 @@ command also avoids an install that seems to hang on Python 3.15.
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
   copy is carrier status), two each in RYR1 and CACNA1S (malignant hyperthermia) and six in DPYD (enzyme deficiency,
-  a finding only at two copies). The drug rows stay as they were (BR-202).
+  a finding at two copies, or at one copy each of two variants unless both lie on the same chromosome copy). The
+  drug rows stay as they were (BR-202).
 - A disease that ClinGen rates below Moderate for the gene no longer keeps one copy of a variant at "no finding"
   when every other disease its ClinVar record names is dominant: the copy is now a risk, and the reason names the
   disease left out. The limits on such a risk stay: none for a truncating variant unless ClinGen says that
   one lost copy is enough, and none in the recessive genes of the ACMG SF list. In ClinVar's release of
-  2026-12-08 this changes 14 records: two pathogenic ones (ATP6V1A 2627987 and PIK3R1 60763) and 12 with conflicting classifications, which stay graded as conflicting (BR-216).
+  2026-12-08 this changes 14 records: two pathogenic ones (ATP6V1A 2627987 and PIK3R1 60763) and
+  12 with conflicting classifications, which stay graded as conflicting (BR-216).
 - A truncating variant that an expert panel classified (three stars or more) is now a risk at one copy when every
   disease its record names is dominant. In that release this changes 16 variants, all in PIK3R1 (immunodeficiency 36
   and SHORT syndrome). The gene's 47 other truncating pathogenic variants stay no finding at one copy, which does

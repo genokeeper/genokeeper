@@ -97,7 +97,8 @@ diff src/genokeeper/resources/clinvar_disease_classes.tsv /tmp/classes.tsv
 ```
 
 Read each changed or new row on ClinVar's page before taking it: leave out a tumour finding or a
-class that rests on a drug, and say so in the file. A new version (`vcv`) alone changes nothing.
+class that rests on a drug, and say so in the file. The dates in the header
+always differ; a new version (`vcv`) alone changes nothing.
 
 The HG002 demo is published apart from a release, from the maintainer's machine, and no demo
 file is attached to a release of this repository (Zenodo would archive it):
