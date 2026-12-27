@@ -32,7 +32,11 @@ def _hets(
     one copy: a carrier finding (or, for a dominant disease, a risk) in a carrier gene (Tier 3 or 4, `carrier_genes`), a
     non-finding in an AR gene outside them,
     or a predicted research statement in an AR gene that failed no LoF gate (design
-    decision, 2026-10-28); each judged on the call the store keeps at its vid."""
+    decision, 2026-10-28). A ClinVar statement's inheritance is the one that placed its copy
+    (`Row.inheritance`: KCNE1's, by the disease that lifted it), not read again from the
+    gene. Beside a copy placed as recessive so, in a gene nothing else calls recessive,
+    ClinVar's one-copy risks of the gene count too (design decision, 2026-12-27). Each is
+    judged on the call the store keeps at its vid."""
     carrier_list = carrier_genes(lists)
     calls: dict[object, Fields] = {}
     for c in collected:
@@ -40,15 +44,19 @@ def _hets(
             if row.call is not None:
                 calls.setdefault(row.call["vid"], row.call)
     by_gene: dict[str, list[_Het]] = {}
+    partners: dict[str, list[_Het]] = {}
+    lifted: set[str] = set()
     for i, c in enumerate(collected):
         for j, row in enumerate(c.rows):
             s = row.statement
             gene = str(s.get("gene") or "")
-            mode = gene_mode(gene, lists, inheritance.get(gene))
+            given = row.inheritance or inheritance.get(gene)
+            mode = gene_mode(gene, lists, given)
             found = s.get("kind") == Kind.FINDING
             carrier = found and s.get("topic") == Topic.CARRIER
+            risk = found and s.get("topic") == Topic.RISKS
             # One copy under risks in a recessive gene: its record's diseases are dominant.
-            dominant = found and s.get("topic") == Topic.RISKS and mode == "AR"
+            dominant = risk and mode == "AR"
             single = s.get("kind") == Kind.NON_FINDING and gene not in carrier_list
             source = s.get("source")
             research = (
@@ -59,21 +67,29 @@ def _hets(
             )
             if source == "clinvar":
                 carrier = carrier or dominant
-            if not gene or not (carrier or ((single or research) and mode == "AR")):
+            partner = source == "clinvar" and risk and not dominant
+            paired = carrier or ((single or research) and mode == "AR")
+            if not gene or not (paired or partner):
                 continue
             if source not in _SOURCES:
                 continue
             if source == "clinvar":
-                claim = json.loads(str(s.get("claim")))
-                if parse_clnsig(claim["classification"]).cls != "pathogenic":
+                # APOE's diplotype, from ClinVar's sites, is no record and has no class.
+                clnsig = json.loads(str(s.get("claim"))).get("classification", "")
+                if parse_clnsig(clnsig).cls != "pathogenic":
                     continue
             vid = s.get("vid")
             call = calls.get(vid) if vid is not None else None
             if call is None or call.get("dosage") != "1":
                 continue
             chrom, pos, _, _ = locus(str(vid))
-            if not haploid(chrom, pos):
-                by_gene.setdefault(gene, []).append((i, j, vid))
+            if haploid(chrom, pos):
+                continue
+            (by_gene if paired else partners).setdefault(gene, []).append((i, j, vid))
+            if mode == "AR" != gene_mode(gene, lists, inheritance.get(gene)):
+                lifted.add(gene)
+    for gene in lifted:
+        by_gene[gene] += partners.get(gene, [])
     return {
         gene: hets
         for gene, hets in by_gene.items()
