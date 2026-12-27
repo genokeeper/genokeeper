@@ -62,8 +62,8 @@ on Python 3.15.
   genome, nearly all of it the runs of homozygosity (BR-166).
 - A run no longer grades with HG002's cells once the regions they were cut by, or the alignment they came from,
   changed; it says that they are stale (BR-143).
-- `genokeeper calibrate` checks a sample's first reads before it downloads 150 GB (BR-045), and stops if the installed
-  seqtk would pick other reads than the tested version (BR-070).
+- The bootstrap checks the first reads of HG002's and HG004's files before it downloads them (BR-045), and a sample
+  is not cut down when the installed seqtk would pick other reads than the tested version (BR-070).
 
 ## [0.5.0] — 2026-12-27
 
