@@ -105,6 +105,7 @@ from genokeeper.ancestry.build_fine import reference_dir as fine_reference_dir
 from genokeeper.annotate import vep
 from genokeeper.calibrate import (
     BENCH_BED,
+    TARGET_BASES,
     TRUTH_VCF,
     ancestry_fine,
     hg003_dir,
@@ -4042,8 +4043,8 @@ def test_a_replaced_checkpoint_refuses_the_table(genome: Genome) -> None:
 
 
 def test_run_refuses_without_calibration(genome: Genome) -> None:
-    """Without a table the run aligns and measures QC, recording the sample's bases
-    (what `genokeeper calibrate` downsamples HG003 to), and refuses before calling."""
+    """Without a table the run aligns and measures QC, which it keeps, and refuses before
+    calling."""
     shutil.rmtree(table_dir(genome.lab.paths.lab))
     with pytest.raises(
         RunRefused,
@@ -4051,7 +4052,6 @@ def test_run_refuses_without_calibration(genome: Genome) -> None:
     ):
         _run_genome(genome)
     assert genome.deepvariant.calls == 0 and not genome.store.exists()
-    assert pipeline.recorded_bases(genome.lab.paths.reports) == 2 * 400 * READ
     write_calibration(genome.lab, genome.lab.paths.repo / "calibration-scratch")
     (layout(genome.lab.paths.lab)["truth"] / BENCH_BED).unlink()
     shutil.rmtree(genome.lab.paths.reports / "work" / "align")
@@ -4094,6 +4094,74 @@ def test_open_cells_stale_is_not_a_refusal(genome: Genome) -> None:
         }
         for part in (HAPLOID, ONLY)
     }
+
+
+def test_a_run_does_not_use_cells_cut_by_other_regions(genome: Genome) -> None:
+    """What `calibrate` calls stale and a run can compute, a run does not grade with
+    (BR-143): `[par]`, HG003's benchmark and HG002's alignment. The v5.0q files, which a run
+    does not need, are not asked for."""
+    lab = genome.lab.paths.lab
+    write_record(
+        lab,
+        "pcrfree",
+        Record(
+            cram="x",
+            key="k",
+            metrics={},
+            gvcf=None,
+            reference_sha256=None,
+            accepted=True,
+            snp_f1=None,
+            replaced=None,
+        ),
+    )
+    regions = {part: [("chr1", 0, 1000)] for part in (HAPLOID, ONLY, SHARED)}
+    current = {
+        "pcrfree": "k",
+        "par": json.dumps(load_grading().par, sort_keys=True),
+        "hg003_benchmark": sha256_file(layout(lab)["truth"] / BENCH_BED),
+        "v5_truth": "not asked for",
+    }
+    for other in (None, "pcrfree", "par", "hg003_benchmark"):
+        recorded = current if other is None else {**current, other: "earlier"}
+        write_calibration_table(
+            lab,
+            "hg002_cells",
+            lambda s: write_cells(s, dict.fromkeys(regions, genome.table), regions),
+            {**genome.table.versions, **recorded},
+        )
+        extra, reason = open_cells(lab, genome.table.versions)
+        if other is None:
+            assert reason is None and len(extra) == 2
+        else:
+            assert extra == ()
+            assert reason == f"HG002 cells measured under other versions: {other}"
+
+
+def test_a_run_far_from_the_calibration_s_depth_says_so(genome: Genome) -> None:
+    """Every call with a measured error rate is warned, a deletion or an insertion by its
+    own table's libraries, and no other call."""
+    lab = genome.lab.paths.lab
+    ours = 2 * 400 * READ
+    said = "error rate measured at another depth: "
+    for bases, far in ((ours, False), (2 * ours, True)):
+        for name, library in (
+            ("small_variants", "hg003"),
+            ("deletions", "pcrfree"),
+            ("insertions", "pcrfree"),
+        ):
+            (tables.folder(lab, name) / tables.BASES).write_text(
+                json.dumps({library: bases})
+            )
+        run_id = _run_genome(genome)
+        with connect(genome.store) as con:
+            rows = con.execute(
+                "SELECT vid, p_wrong, warnings FROM call WHERE run_id = ?", [run_id]
+            ).fetchall()
+        rated = {vid for vid, p, _ in rows if p is not None}
+        warned = {v for v, _, ws in rows if any(w.startswith(said) for w in ws or [])}
+        assert warned == (rated if far else set())
+        assert {"<" in vid for vid in rated} == {True, False}
 
 
 def test_hg002_cells_stale_when_their_regions_change(
@@ -4339,8 +4407,7 @@ def test_calibration_versions_come_from_the_pipeline(genome: Genome) -> None:
 def test_calibrate_writes_a_table_the_run_accepts(
     genome: Genome, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """`genokeeper calibrate` downsamples HG003 to the bases the user's run recorded,
-    runs it through the run's steps, checks its inferred sex is male, scores it and
+    """`genokeeper calibrate` downsamples HG003 to the target, with no run needed, runs it through the run's steps, checks its inferred sex is male, scores it and
     writes the table with the versions the run computes: a run then accepts it. Its
     downsampling, sex and scoring (rtg) are faked; their own tests run them for real."""
     lab = genome.lab.paths.lab
@@ -4390,11 +4457,10 @@ def test_calibrate_writes_a_table_the_run_accepts(
     monkeypatch.setattr(calibrate_build, "downsample", failed)
     monkeypatch.setattr(calibrate_build, "load_paths", lambda: genome.lab.paths)
     monkeypatch.setattr(calibrate_build, "load_grading", _grading)
-    refused("no run of your FASTQ has recorded its bases.*genokeeper run")
     with pytest.raises(
         RunRefused, match="is not calibrated: run `genokeeper calibrate`"
     ):
-        _run_genome(genome)  # records the user's bases, then refuses
+        _run_genome(genome)
     refused("cannot downsample")
     assert all(f.is_file() for f in full)  # a failed downsample deletes nothing
     monkeypatch.setattr(calibrate_build, "downsample", downsample)
@@ -4411,7 +4477,7 @@ def test_calibrate_writes_a_table_the_run_accepts(
         )
         == 0
     )
-    assert targets == [2 * 400 * READ]  # once: a rerun reuses the downsampled pair
+    assert targets == [TARGET_BASES]  # once: a rerun reuses the downsampled pair
     out = capsys.readouterr().out
     assert f"calibration table: {table_dir(lab)}" in out
     assert "held out, odd chromosomes -> even chromosomes" in out

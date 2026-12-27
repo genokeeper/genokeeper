@@ -61,6 +61,7 @@ from typing import TYPE_CHECKING, Any
 
 import pysam
 
+from genokeeper.align import PlatformRefused, check_platform
 from genokeeper.ancestry.build_fine import FOLDER as FINE_FOLDER
 from genokeeper.ancestry.build_fine import has_reference as has_fine_reference
 from genokeeper.bloodgroups import DEPENDS as BLOODGROUP_DEPENDS
@@ -76,6 +77,7 @@ from genokeeper.bloodgroups import holes as bloodgroup_holes
 from genokeeper.bloodgroups import systems as bloodgroup_systems
 from genokeeper.calibrate import (
     BENCH_BED,
+    TARGET_BASES,
     TRUTH_VCF,
     hg003_dir,
     layout,
@@ -308,7 +310,6 @@ from genokeeper.pipeline import (
     load_screen,
     paralog_steps,
     parascopy_depth_step,
-    recorded_bases,
     repeat_steps,
     run_lock,
     stage3_steps,
@@ -472,7 +473,7 @@ def build_table(
     read. A record on another reference is `realign hg003`'s alone (its count checks), so
     it refuses naming that command. Without a record (a fresh lab) the pair is the two
     FASTQ in the downsampled folder (`layout`), written there first by `downsample` from
-    HG003's full FASTQ to the bases the user's run recorded (`recorded_bases`), the full
+    HG003's full FASTQ to `TARGET_BASES`, once its reads pass the platform gate, the full
     FASTQ deleted once both files have landed; HG003 must show as male (`run_sample`), and
     its record is written after the call. `grading` defaults to config/grading.toml (its
     [strata] are the difficult regions, its [qc] the gate), `threads` to this machine's
@@ -508,16 +509,12 @@ def build_table(
         pair = None  # scored from its record
     elif any(where["downsampled"].glob("*q.gz")):
         pair = fastq_pair(where["downsampled"])
-    elif (bases := recorded_bases(paths.reports)) is None:
-        raise RunRefused(
-            "missing input: no run of your FASTQ has recorded its bases, which"
-            " HG003 is downsampled to; run `genokeeper run` first"
-        )
     else:
         full = fastq_pair(where["fastq"])
         try:
-            pair = downsample(*full, where["downsampled"], target_bases=bases)
-        except ValueError as e:
+            check_platform(full[0])
+            pair = downsample(*full, where["downsampled"], target_bases=TARGET_BASES)
+        except (PlatformRefused, ValueError) as e:
             raise RunRefused(" ".join(str(e).split())) from e
         # Both downsampled files landed: nothing reads the full FASTQ again.
         for fastq in full:

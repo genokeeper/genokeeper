@@ -33,13 +33,15 @@ import subprocess
 import sys
 import threading
 import time
+import zlib
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import IO
 
-from genokeeper.calibrate import hg004_truth, layout, realign, rtg_path
+from genokeeper.align import PlatformRefused, judge_platform
+from genokeeper.calibrate import TARGET_BASES, hg004_truth, layout, realign, rtg_path
 from genokeeper.calibrate.measure import count_cells
 from genokeeper.calibrate.records import (
     ALIGNED,
@@ -63,6 +65,7 @@ from genokeeper.calibrate.records import (
 from genokeeper.calibrate.sample import (
     SEED,
     align_sample,
+    check_sampler,
     downsample,
     recall_sample,
     run_sample,
@@ -71,7 +74,7 @@ from genokeeper.calibrate.sample import (
 from genokeeper.config import Paths, load_paths, unmasked_fasta
 from genokeeper.genotype.reliability import StrataIndex
 from genokeeper.masking import load_correct_copies, load_mask
-from genokeeper.pipeline import RunRefused, calling_inputs, recorded_bases
+from genokeeper.pipeline import RunRefused, calling_inputs
 from genokeeper.regions import read_bed, subtract
 from genokeeper.sex import Sex
 from genokeeper.tools import ToolFailed, ToolMissing, gated, require
@@ -93,9 +96,11 @@ __all__ = [
 
 CHUNK_BYTES = 64 * 2**20
 BGZIP_THREADS = 4
-# `fetch`'s exit status before `genokeeper run` recorded the bases a library is downsampled
-# to: the bootstrap goes on to its later steps rather than stopping (its step_hg002, step_hg004).
+# An exit status the bootstrap still reads (its step_hg002, step_hg004), from when `fetch`
+# waited for a run's bases. Nothing returns it now.
 NOT_YET = 3
+# The start of a library's first file, enough for thousands of reads.
+_FIRST_BYTES = 2**20
 # Redirects are followed (BR-053), but may not leave HTTPS, which every address here uses.
 _CURL = ["curl", "-fsSL", "--proto-redir", "=https", "--retry", "5"]
 _CURL += ["--retry-all-errors"]
@@ -486,6 +491,7 @@ def downsample_fastq(
     exits 0 on a gzip cut short). Raises `ToolFailed`, `ToolMissing` and `RunRefused` (too
     little free disk for the output); hidden leftovers of an earlier run are removed."""
     require("gzip", "seqtk", "bgzip")
+    check_sampler()
     out.parent.mkdir(parents=True, exist_ok=True)
     for old in out.parent.glob(f".{out.name}.*"):
         shutil.rmtree(old) if old.is_dir() else old.unlink()
@@ -566,6 +572,28 @@ def fetch(
     return outs
 
 
+def check_first_reads(library: Library) -> None:
+    """The platform gate on the first reads of the library's first file, before hours of
+    download (BR-045); `RunRefused` on reads of another platform."""
+    url = library.urls[0]
+    command = [*_CURL, *_STALL, "-r", f"0-{_FIRST_BYTES - 1}", url]
+    require("curl")
+    got = subprocess.run(command, check=False, capture_output=True)
+    if got.returncode != 0:
+        raise ToolFailed(got.returncode, command, None, got.stderr.decode())
+    left, text = got.stdout, b""
+    while left:  # one gzip member after another, the last one cut short
+        member = zlib.decompressobj(wbits=31)
+        text += member.decompress(left)
+        left = member.unused_data
+    lines = text.decode().split("\n")
+    records = ((lines[i], lines[i + 3]) for i in range(0, len(lines) - 4, 4))
+    try:
+        judge_platform(records, Path(url))
+    except PlatformRefused as e:
+        raise RunRefused(str(e)) from e
+
+
 def _fetch_command(args: argparse.Namespace) -> int:
     paths = load_paths()
     record = read_record(paths.lab, args.library)
@@ -581,18 +609,12 @@ def _fetch_command(args: argparse.Namespace) -> int:
                 f" fetched: {realign_hint(paths.lab, args.library)}"
             )
         return 0
-    target = recorded_bases(paths.reports)
-    if target is None:
-        print(
-            f"hg002 fetch: no recorded bases for your run to downsample {label(args.library)}"
-            " to: run genokeeper run, then rerun scripts/bootstrap.sh with this flag",
-            file=sys.stderr,
-        )
-        return NOT_YET
+    library = SAMPLE_LIBRARIES[args.library]
+    check_first_reads(library)
     fetch(
         paths.lab,
-        SAMPLE_LIBRARIES[args.library],
-        target_bases=target,
+        library,
+        target_bases=TARGET_BASES,
         connections=args.connections,
     )
     return 0

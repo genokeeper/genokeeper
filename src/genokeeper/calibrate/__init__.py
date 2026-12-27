@@ -27,6 +27,10 @@ HG004_TRUTH_VCF = "HG004_GRCh38_1_22_v4.2.1_benchmark.vcf.gz"
 HG004_BENCH_BED = "HG004_GRCh38_1_22_v4.2.1_benchmark_noinconsistent.bed"
 # The rtg-tools release the bootstrap installs (step_rtg).
 RTG_VERSION = "3.13"
+# The bases every calibration library is cut to: a round number near a deep 30x order, which
+# each pinned library exceeds. An error rate fits reads of a similar depth, so a run far from
+# its table's says so (`pipeline.depth_note`).
+TARGET_BASES = 120_000_000_000
 
 
 def calibration_dir(lab: Path) -> Path:

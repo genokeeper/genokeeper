@@ -221,9 +221,11 @@ from genokeeper.calibrate.tables import (
     NOT_CALIBRATED,
     Current,
     Stale,
+    library_bases,
     open_table,
     table_files,
 )
+from genokeeper.calibrate.tables import folder as table_folder
 from genokeeper.call.deepvariant import (
     CALLING_FLAGS,
     CHECKPOINT_FILES,
@@ -1203,12 +1205,13 @@ class Calibration:
     benchmark: StrataIndex
     record: dict[str, object]
     extra: tuple[ExtraCells, ...] = ()
+    bases: int | None = None  # HG003's, None in a table that does not record them
 
 
 def open_calibration(lab: Path, versions: Mapping[str, str]) -> Calibration | None:
     """The lab's calibration table (`tables.folder(lab, "small_variants")`) and HG003's
     benchmark BED without the correct copies, or None with no table there (the run refuses
-    after its QC step, which records the bases the calibration needs); refuse (`RunRefused`) a table measured under
+    after its QC step, so that its alignment is kept); refuse (`RunRefused`) a table measured under
     other `versions` than the run's own (`calibration_versions`) with `tables.open_table`'s
     reason, naming each that differs, a table that is unreadable, and a missing benchmark
     BED. HG002's cells are opened beside it (`open_cells`) and never refuse:
@@ -1271,6 +1274,7 @@ def open_calibration(lab: Path, versions: Mapping[str, str]) -> Calibration | No
             "hg002_cells": cells,
         },
         extra=extra,
+        bases=library_bases(folder).get("hg003"),
     )
 
 
@@ -1535,13 +1539,35 @@ def sex_step(
         raise RunRefused(_one_line(e)) from e
 
 
-def recorded_bases(reports: Path) -> int | None:
-    """The total bases the newest QC of the user's run recorded (`reports/work/qc/`), or
-    None before a run measured them: the target `genokeeper calibrate` downsamples HG003
-    to. An aggregate count, read from the run's own cache."""
-    qc = sorted((reports / "work" / "qc").glob("*/qc.json"), key=os.path.getmtime)
-    bases = [json.loads(p.read_text()).get("total_bases") for p in qc]
-    return next((int(b) for b in reversed(bases) if b is not None), None)
+# The share of the calibration's bases a run may have with no warning, and its inverse: a
+# design value, not a measured one.
+DEPTH_NEAR = 0.8
+
+
+def depth_note(ours: float, measured: int | None) -> str | None:
+    """The warning of every measured error rate in a run whose bases (`ours`) are far from
+    the calibration sample's (`measured`; None in a table that does not record them)."""
+    if measured is None or not (
+        ours < DEPTH_NEAR * measured or ours > measured / DEPTH_NEAR
+    ):
+        return None
+    return (
+        f"error rate measured at another depth: {ours / 1e9:.0f} billion bases here,"
+        f" {measured / 1e9:.0f} in the calibration sample"
+    )
+
+
+def record_key(record: Mapping[str, object]) -> str:
+    """The calibration record without its paths, as a key part: a lab at another path holds
+    the same tables, which their digests name (BR-166)."""
+
+    def content(value: object) -> object:
+        if not isinstance(value, Mapping):
+            return value
+        parts = cast(Mapping[str, object], value)
+        return {k: content(v) for k, v in parts.items() if k != "path"}
+
+    return json.dumps(content(record), sort_keys=True)
 
 
 def call_qc_step(work: Path, *, called: _Step, bcftools: str) -> _Step:
@@ -3553,12 +3579,18 @@ def open_slice3d_tables(lab: Path, fasta_sha: str, grading: Grading) -> Slice3dT
     )
 
 
-def table_cautions(table: ClassTable | None) -> Callable[[Shown], list[str]]:
-    """A shown call's cautions from the class table that rates it (`ClassTable.cautions`),
-    none without a table."""
+def table_cautions(
+    table: ClassTable | None, lab: Path, name: str, bases: float
+) -> Callable[[Shown], list[str]]:
+    """A shown call's cautions from the class table that rates it (`ClassTable.cautions`,
+    and `depth_note` of a run of `bases` beside a measured rate), none without a table."""
     if table is None:
         return lambda _: []
-    return lambda shown: table.cautions(shown.deletion, shown.call_class)
+    note = depth_note(bases, library_bases(table_folder(lab, name)).get("pcrfree"))
+    return lambda shown: [
+        *table.cautions(shown.deletion, shown.call_class),
+        *([note] if note and table.p_wrong(shown.call_class) else []),
+    ]
 
 
 @dataclass(frozen=True)
@@ -3634,6 +3666,7 @@ def slice3d_steps(
     threads: int,
     male: bool,
     mean_depth: float,
+    bases: float,
     dysgu: _Step | None,
     deletions: ScreenedDeletions,
     dosage: DosageList,
@@ -3779,7 +3812,7 @@ def slice3d_steps(
         haploinsufficient=dosage.haploinsufficient,
         triplosensitive=dosage.triplosensitive,
         deletion_cautions=deletions.cautions,
-        cautions=table_cautions(cnv_table),
+        cautions=table_cautions(cnv_table, lab, "cnv", bases),
         placement_overrides=screen_overrides(),
         segdup_exons=segdups,
         large_withheld=withheld,
@@ -3835,7 +3868,7 @@ def slice3d_steps(
         haploinsufficient=dosage.haploinsufficient,
         recall={} if ins_table is None else ins_table.recall(),
         wording=INSERTION_WORDING,
-        cautions=table_cautions(ins_table),
+        cautions=table_cautions(ins_table, lab, "insertions", bases),
         placement_overrides=screen_overrides(),
         screen_claim={"not_covered": [MEI_SCOPE]},
     )
@@ -4499,7 +4532,7 @@ def run_genome(
     table measured under other pipeline versions (naming `genokeeper calibrate`), or another
     run holding the lock;
     and then on a platform the T7 checkpoint was not trained on, a failed QC gate, no
-    calibration table (after the QC step has recorded the bases), an
+    calibration table (after the QC step, whose results are kept), an
     ambiguous sex, Docker not running, a pharmacogenomic caller that wrote no result, or
     VEP or SpliceAI failing (the finished steps stay cached). Raises `CallMismatch`, rolling the run back, if
     a statement's kind contradicts its stored call (a bug).
@@ -4694,9 +4727,8 @@ def run_genome(
 
         if calibration is None:
             raise RunRefused(
-                f"this run has recorded its {metrics['total_bases']:.0f} bases, which"
-                " `genokeeper calibrate` downsamples HG003 to; the calibration table at"
-                f" {table_dir(lab)} is {NOT_CALIBRATED}"
+                f"this run is aligned ({metrics['total_bases']:.0f} bases) and keeps"
+                f" that; the calibration table at {table_dir(lab)} is {NOT_CALIBRATED}"
             )
 
         if sex is None:
@@ -5034,6 +5066,11 @@ def run_genome(
     index = StrataIndex.from_beds(beds)
     calls_from = "" if foreign is None else f"{foreign.caller} {foreign.version}"
     older_scale = foreign is not None and foreign.older_scale
+    other_depth = (
+        None
+        if calibration is None
+        else depth_note(metrics["total_bases"], calibration.bases)
+    )
 
     def grade(
         allele: Allele, data: dict[str, Any] | None
@@ -5098,6 +5135,10 @@ def run_genome(
                 benchmark=calibration.benchmark,
                 extra=calibration.extra,
             )
+            if other_depth is not None and reliability.p_wrong is not None:
+                reliability = replace(
+                    reliability, warnings=(*reliability.warnings, other_depth)
+                )
         return call, guard_allele_fraction(
             call,
             reliability,
@@ -5636,7 +5677,8 @@ def run_genome(
     deletion_p_wrong = (
         deletion_table.p_wrong if deletion_table is not None else lambda _: None
     )
-    deletion_cautions = table_cautions(deletion_table)
+    total_bases = metrics.get("total_bases", math.nan)
+    deletion_cautions = table_cautions(deletion_table, lab, "deletions", total_bases)
 
     # Slice 3d: copy number from read depth, insertions, the paralog loci and Lp(a), each
     # run only with its table current; 3b's deletions are read, never waited on.
@@ -5652,6 +5694,7 @@ def run_genome(
         threads=threads,
         male=male,
         mean_depth=metrics.get("mean_depth", math.nan),
+        bases=total_bases,
         dysgu=steps.get("dysgu"),
         deletions=ScreenedDeletions(
             called, shown, deletion_screen, deletion_p_wrong, deletion_cautions
@@ -5690,7 +5733,7 @@ def run_genome(
             # The calls and their grading: the call step, the calibration and the grading.
             calls_key=_key(
                 steps["call"].key,
-                json.dumps(calibration_record, sort_keys=True),
+                record_key(calibration_record),
                 _grading_key(grading),
                 # A file made without machine learning is graded by a bound of its own.
                 *([f"hard GQ {calls.DRAGEN_HARD_GQ}"] if older_scale else []),

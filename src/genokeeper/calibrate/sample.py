@@ -1,4 +1,4 @@
-"""HG003 through the run's own pipeline: its FASTQ downsampled by bases to the user's, then
+"""HG003 through the run's own pipeline: its FASTQ downsampled to `TARGET_BASES`, then
 aligned and called by the steps `genokeeper run` aligns and calls with.
 
 `downsample` keeps a fraction of the read pairs with seqtk, one seed for both mates: seqtk
@@ -15,6 +15,7 @@ does; it is not one of the calibration's versions). Its work lives under
 `<lab>/calibration/<name>/`, cached as a run's steps are, behind its own run lock.
 """
 
+import hashlib
 import json
 import os
 import secrets
@@ -68,6 +69,27 @@ def fastq_bases(fastq: Path) -> int:
     return int(out.split()[1])
 
 
+# The sha256 of what seqtk 1.5 keeps of `check_sampler`'s reads.
+_KEPT = "6cb4dd7af298c392bc8871bb28f32db918fc6aa49f5722f6122a7588ac2c6ae1"
+
+
+def check_sampler() -> None:
+    """Refuse (`RunRefused`) a seqtk that keeps other reads for `SEED` than the tested one: a
+    table measured on other reads would carry the same versions (BR-070)."""
+    made = "".join(f"@r{n}\nACGT\n+\nIIII\n" for n in range(1000))
+    kept = subprocess.run(
+        ["seqtk", "sample", "-s", str(SEED), "-", "0.337"],
+        input=made.encode(),
+        capture_output=True,
+        check=False,
+    ).stdout
+    if hashlib.sha256(kept).hexdigest() != _KEPT:
+        raise RunRefused(
+            f"the installed seqtk keeps other reads for seed {SEED} than seqtk 1.5, which"
+            " chose the calibration's; install seqtk 1.5"
+        )
+
+
 def downsample(
     fastq1: Path, fastq2: Path, out_dir: Path, *, target_bases: int, seed: int = SEED
 ) -> tuple[Path, Path]:
@@ -82,6 +104,7 @@ def downsample(
         o.resolve() == f.resolve() for o, f in zip(outs, (fastq1, fastq2), strict=True)
     ):
         raise ValueError(f"downsample {fastq1} and {fastq2} into another folder")
+    check_sampler()
     fraction = sample_fraction(fastq_bases(fastq1) + fastq_bases(fastq2), target_bases)
     out_dir.mkdir(parents=True, exist_ok=True)
     tmps = [o.with_name(f".{o.name}.{secrets.token_hex(4)}") for o in outs]

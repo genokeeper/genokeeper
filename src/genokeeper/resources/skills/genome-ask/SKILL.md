@@ -346,7 +346,10 @@ Each finding has these keys:
     without the correct copies of GRCh38's false duplications) and outside HG002's cells
     (v5.0q's benchmark, which holds none of some copies, such as chr22:18.8–18.9 Mb; with
     HG002's cells not current, every call outside HG003's regions): its `p_wrong` is null and its `level` rests
-    on DeepVariant's own estimate; say so. `not calibrated: called by … outside this pipeline` (the
+    on DeepVariant's own estimate; say so. `error rate measured at another depth: … billion bases
+    here, … in the calibration sample` marks a rate measured on a sample read much more or less
+    often than the user's: the rate stands as measured, and with fewer bases here the true one
+    may be higher; say so beside the number. `not calibrated: called by … outside this pipeline` (the
     caller and its version in between) marks every known genotype of a run built from a VCF: no error rate was
     measured for that caller's calls, and its `level` is the caller's own GQ estimate,
     never above `medium`. Two warnings mark a reference inferred rather
