@@ -74,15 +74,15 @@ ARM64_IMAGES: dict[str, str] = {
     "d92233d837b02c1426b4472d9f33d61cd99f357acb8b61acae9bfa52f06c1756",
     "whatshap": "quay.io/biocontainers/whatshap@sha256:"
     "e50ebc2cc57c796b41248139c384d8c9d6885aa7713e3685058ddeaa9c856d78",
-    # PharmCAT 3.4.0, PharmGKB's own image (github.com/PharmGKB/PharmCAT release v3.4.0,
-    # 2026-07-14). Published for linux/amd64 and linux/arm64 under one OCI index: this is the
-    # index's digest, the one Docker Hub's API gives for tag 3.4.0 and the registry's
-    # Docker-Content-Digest (both read 2026-10-20; the index body hashes to it). The index
-    # lists each platform's manifest by its own digest (amd64 sha256:5f742b22...,
-    # arm64 sha256:db0d939c...), so pinning it pins both, and Docker runs the host's: native
+    # PharmCAT 3.5.1, PharmGKB's own image (github.com/PharmGKB/PharmCAT release v3.5.1,
+    # 2026-12-18). Published for linux/amd64 and linux/arm64 under one OCI index: this is the
+    # index's digest, the one Docker Hub's API gives for tag 3.5.1 and the registry's
+    # Docker-Content-Digest (both read 2026-12-27; the index body hashes to it). The index
+    # lists each platform's manifest by its own digest (amd64 sha256:8a362bb8...,
+    # arm64 sha256:28416b22...), so pinning it pins both, and Docker runs the host's: native
     # on Apple silicon, no Rosetta for the JVM.
     "pharmcat": "pgkb/pharmcat@sha256:"
-    "bc498d55c33094002bd7e14221a6b3fcd7243a587675369bc1a5ecf6ac0e5319",
+    "abc36e254b78ae2aae2a7dad15a21f78b210dd8061ee3f7dfc67f3f8dfebf36f",
     # OptiType 1.5.0 (GitHub tag v1.5.0; with RazerS3, YARA, GLPK and CBC) and T1K 1.0.10:
     # BioContainers builds each by bioconda from that release's GitHub tarball (sha256s
     # a59e917d... and cea98e29... in its recipes). Digests of tags 1.5.0--pyhdfd78af_1 and
