@@ -44,6 +44,7 @@ from genokeeper.config import load_paths
 from genokeeper.evidence.clinvar import NO_CONCLUSION
 from genokeeper.evidence.pgx import GENE_UNRESOLVED
 from genokeeper.insertions import INSERTIONS_TOOL
+from genokeeper.labels import labels
 from genokeeper.sources.cnv import CNV_TOOL
 from genokeeper.sources.deletions import DELETIONS_TOOL
 from genokeeper.sources.panel import WITHHELD
@@ -258,7 +259,8 @@ def _finding(
     row: tuple[Any, ...], dates: Mapping[str, Dates] | None = None
 ) -> dict[str, Any]:
     """A row of `_select` in the JSON contract's shape; `dates` are the snapshots' dates
-    by statement id (`dates` null without them, or for a statement they lack)."""
+    by statement id (`dates` null without them, or for a statement they lack); its last
+    three keys are `genokeeper.labels`'s."""
     (
         statement_id,
         kind,
@@ -309,7 +311,7 @@ def _finding(
             "warnings": list(gene_warnings or []),
         }
     )
-    return {
+    statement = {
         "id": statement_id,
         "kind": kind,
         "topic": topic,
@@ -340,6 +342,7 @@ def _finding(
         if dates is not None and (found := dates.get(statement_id)) is not None
         else None,
     }
+    return statement | labels(statement)
 
 
 def _strip_chr(position: str) -> str:

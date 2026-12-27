@@ -335,7 +335,7 @@ positions (a call graded low or unknown goes in as a no-call), given the outside
 calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where StellarPGx's score equals one of theirs when they do not, CYP2B6 from Aldy, HLA-A and
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
 stored as a gene call under drugs; and PharmGKB's level 1B, 2A and 2B clinical annotations
-in genes PharmCAT's report gives no drug (F2 and F5 among them), located at their rsID's ClinVar allele and graded on our call
+on drugs PharmCAT's report does not name (outside PharmCAT's genes, whatever the drug), located at their rsID's ClinVar allele and graded on our call
 there ([how](#clinpgx-direction)). Then the polygenic scores, 45 scores (11 from slice 1d, 34 from slice 3g) beside 24
 further conditions named not covered with the reason: pgsc_calc v2.3.0 (Nextflow, offline;
 every process in its pinned image with `--network none`, checked task by task after the run,
@@ -643,8 +643,10 @@ kept in the lab: attribution is in NOTICE.
 of ClinVar's review status (the submitter's own, not an evidence level). A gene PharmCAT calls
 is graded once, on its gene row, at the guideline's recommendation strength; where the
 guideline reports none, at CPIC's level for the gene-drug pair (A strong, B moderate, any
-other limited), and the reason says so. A ClinVar drug-response record in such a gene is
-limited, graded on the gene's call. In any other gene, ClinPGx's level of the same variant
+other limited), and the reason says so. A ClinPGx annotation of level 1B to 2B in such a gene has its own
+row when PharmCAT's report names none of its drugs under any gene (nevirapine in CYP2B6, fentanyl in
+CYP3A4; BR-232). A ClinVar drug-response record in such a gene is limited, graded on the gene's call,
+unless a ClinPGx annotation has a row at its allele. There, and in any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
 the research layer); the ClinVar record of that variant stays a limited row whose reason names
 the annotations. ClinVar's record does not say which genotype it means or in which direction, so
@@ -1356,7 +1358,7 @@ supports a dominant disease of the gene. Such a copy and any other pathogenic Cl
 the gene are then read as a possible pair, though no list calls the gene recessive (in this
 release in RAD50, ROBO1, KCNE1, AFG2B and ATP5F1D). The pair changes neither one's level: a
 partner graded on the badly rated disease stays conflicting or limited, so the default view
-shows the other alone. A predicted variant, one ClinVar does not hold, is no partner in these genes. A disease
+leaves it out, and the other too when that one is itself graded below Moderate (ATP5F1D 489386). A predicted variant, one ClinVar does not hold, is no partner in these genes. A disease
 ClinGen rates below Moderate (No Known Disease Relationship too) says nothing of one copy: a record
 whose other diseases are all dominant is a risk (ATP6V1A 2627987, PIK3R1 60763), unless it is
 truncating and held back by the rule above. The reason names the disease passed over.
@@ -1380,6 +1382,12 @@ uv run genokeeper show clinvar:<variation_id>  # one statement, whatever its kin
 uv run genokeeper genotype --gene CFTR       # per-site answers and the gene's counts
 uv run genokeeper genotype --marker rs80357906 --json
 ```
+
+Every statement in `query`, `show` and `genotype` carries three labels, computed when it is
+printed and stored nowhere, so an older run has them too: `audience` (`doctor`, `prescriber`,
+`family`, `interest` or `typical`; null for what is not a finding), `typical` (the result most
+people have) and `sensitive` (dementia and late-onset brain disease, from
+`src/genokeeper/resources/sensitive.tsv`). They sort results and never grade or withhold one.
 
 Two groups of JSON fields follow what the run's own screens did:
 

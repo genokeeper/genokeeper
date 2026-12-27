@@ -344,6 +344,7 @@ from genokeeper.evidence.pharmgkb import (
     by_vid,
     clinvar_alleles,
     genotype_label,
+    left_by_drug,
     left_by_pharmcat,
     locate,
     panel_frequencies,
@@ -5298,8 +5299,8 @@ def run_genome(
         trusted=trusted,
     )
     results = parse_report(steps["pharmcat"].path)
-    left, answered = left_by_pharmcat(
-        pgx.annotations.annotations, {r.gene for r in results if r.drugs}
+    left, answered = left_by_drug(
+        pgx.annotations.annotations, {d.drug for r in results for d in r.drugs}
     )
     located, unlocated = locate(left, rsid_alleles)
     unlocated["pharmcat_gene"] += answered
@@ -5321,7 +5322,7 @@ def run_genome(
         version=pgx.annotations.created,
         frequencies=frequencies,
     )
-    # The level-3 annotations as research (slice 3f), left and located as the first.
+    # The level-3 annotations as research (slice 3f), left by gene, located as the first.
     research_left, research_answered = left_by_pharmcat(
         research, {r.gene for r in results if r.drugs}
     )

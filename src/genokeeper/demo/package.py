@@ -107,7 +107,7 @@ SITE_NAV = (
     ("Sources", "sources.html"),
     ("GitHub", REPOSITORY),
 )
-# The dashboard's threshold order (dashboard.js's `SCALES`): `#rel=<i>&ev=<i>` index these.
+# The dashboard's threshold order (`SCALES` in `common.js`): `#rel=<i>&ev=<i>` index these.
 REL, EV = tuple(reversed(Level)), tuple(reversed(Validity))
 # The recorded question and answer the landing shows, when the maintainer has recorded one.
 TRANSCRIPT: Traversable = files("genokeeper").joinpath(

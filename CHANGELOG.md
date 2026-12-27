@@ -7,15 +7,25 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 Factor V Leiden and 15 more variants that ClinVar's file lists only under a drug now also show the disease ClinVar
 names for them, and a few ClinVar records that name a disease ClinGen rates badly are now read by their other
-diseases. **Run `genokeeper run` or `genokeeper refresh` again** to see both: ClinVar's claims are built and looked
-up in your stored calls again; the alignment, the variant calling and the calibration are not repeated. A new demo
-command also avoids an install that seems to hang on Python 3.15.
+diseases. Three ClinPGx drug results that were lost are back. **Run `genokeeper run` or `genokeeper refresh` again**
+to see all three changes: ClinVar's claims are built and looked up in your stored calls again; the alignment, the
+variant calling and the calibration are not repeated. A new demo command also avoids an install that seems to hang
+on Python 3.15.
 
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
   copy is carrier status), two each in RYR1 and CACNA1S (malignant hyperthermia) and six in DPYD (enzyme deficiency,
   a finding at two copies, or at one copy each of two variants unless both lie on the same chromosome copy). The
   drug rows stay as they were (BR-202).
+- **ClinPGx's results for nevirapine and fentanyl are no longer lost.** When PharmCAT named any drug for a gene,
+  Genokeeper dropped every ClinPGx result in that gene, also on drugs PharmCAT says nothing about. It now drops only
+  the drugs PharmCAT names, so that no drug gets two verdicts from PharmCAT's genes. A drug can still have a result
+  in another gene beside PharmCAT's, as clopidogrel has in CES1; that was so before. On the public genome HG002 this
+  brings back three results: two for nevirapine (CYP2B6) and one for fentanyl (CYP3A4). Only one of them, on severe
+  skin reactions to nevirapine, says which genotype is less favourable; the other two are listed as not assessed.
+  Which results come back for you can differ, because PharmCAT names drugs by genotype. If you carry one of these
+  three variants, ClinVar's own record of it moves from "limited" to "not assessed" and points to the ClinPGx
+  result. Results ClinPGx writes for named alleles, such as `NAT2*5`, are still not shown (BR-232, BR-231).
 - A disease that ClinGen rates below Moderate for the gene no longer keeps one copy of a variant at "no finding"
   when every other disease its ClinVar record names is dominant: the copy is now a risk, and the reason names the
   disease left out. The limits on such a risk stay: none for a truncating variant unless ClinGen says that
@@ -34,6 +44,9 @@ command also avoids an install that seems to hang on Python 3.15.
 - **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
   now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
   `--sex`, both are not assessed and the reason says so (BR-238).
+- `genokeeper query`, `show` and `genotype` with `--json` say three more things about each result: whom it is for
+  (`audience`), whether it is the one most people have (`typical`), and whether it is about dementia or another
+  late-onset brain disease (`sensitive`). Stored runs have them at once. The dashboard looks the same.
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
   instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that
