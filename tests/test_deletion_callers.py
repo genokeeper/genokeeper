@@ -114,8 +114,10 @@ def test_delly_depth_ratio(tmp_path: Path) -> None:
 
 def test_megabase_ratio_leaves_out_bases_no_read_covers(tmp_path: Path) -> None:
     """BR-044: DELLY's ratio is over the whole call and half its length on each side. From
-    `min_length` on, the N bases in either (no read lies there) are left out; a shorter
-    call, one without a ratio and one with nothing readable to compare keep DELLY's."""
+    `min_length` on, the N bases in either (no read lies there) are left out where that
+    raises it. Where it would lower it, DELLY's stays: a call its own ratio contradicts is
+    never let through for a gap beside it. So does a shorter call's, and one with nothing
+    readable to compare."""
     fasta = tmp_path / "ref.fa"
     # 100 readable, 60 N, 240 readable: a call at 100-200 has 40 of its 100 bases readable.
     fasta.write_text(">chr1\n" + "A" * 100 + "N" * 60 + "a" * 240 + "\n")
@@ -125,8 +127,9 @@ def test_megabase_ratio_leaves_out_bases_no_read_covers(tmp_path: Path) -> None:
     kept = [replace(d, depth_ratio=None), replace(d, pos=100, end=160), d]
     whole, edge, none, all_n, _ = over_readable([d, clipped, *kept], fasta, 60)
     assert whole.depth_ratio == pytest.approx(1.0)
-    # Inside, 80 of 100 bases readable; beside, 20 on the left and, of 50, 10 on the right.
-    assert edge.depth_ratio == pytest.approx(8 / 7 * (30 / 80))
+    # Inside, 80 of 100 bases readable; beside, 20 on the left and, of 50, 10 on the right:
+    # 30 / 80 of DELLY's would read as a loss.
+    assert edge.depth_ratio == 8 / 7
     assert (none.depth_ratio, all_n.depth_ratio) == (None, 0.4)
     assert over_readable([d], fasta, 101) == [d]
 
