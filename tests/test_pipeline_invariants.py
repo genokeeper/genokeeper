@@ -789,7 +789,7 @@ def genome(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Genome:
             ),
             Ann("703", "rs8005", "MTHFR", "1B", labels(NOCALL), drugs="methotrexate"),
             Ann("704", "rs8010", "CYP2C19", "1B", labels(DRUG), drugs="clopidogrel"),
-            Ann("708", "rs8010", "CYP2C19", "2A", labels(DRUG), drugs="fentanyl"),
+            Ann("708", "rs8004", "CYP2C19", "2A", labels(REFCALL), drugs="fentanyl"),
             Ann("705", "rs8010", "XRCC1", "1A", labels(DRUG)),
             Ann("706", "CYP2A6*1, CYP2A6*2", "CYP2A6", "1B", ("*1/*1",)),
             Ann("707", "rs99999", "EGFR", "2B"),
@@ -3905,19 +3905,19 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
         gwas = query(con, None, replace(loosest, text="gwas:")).to_json()
         result["findings"] += gwas["findings"]
         result["unassessed"]["total"] += gwas["unassessed"]["total"]
-    # ClinVar's two, PharmGKB's no-call, PharmCAT's HLA-A without a call and its G6PD gap,
-    # a GWAS association at the site with no record (6); AR withheld by the stage-3
+    # ClinVar's two, PharmGKB's no-call and its text without a direction, PharmCAT's HLA-A
+    # without a call and its G6PD gap, a GWAS association at the site with no record (7); AR withheld by the stage-3
     # table; 3c's sex-chromosome dosage statement under the shipped, not yet calibrated
     # [dosage], one more than the slice-3e plan counted; seven of the thirteen slice-3e
     # loci (FMR1 and AFF2 by the X dosage, which that [dosage] leaves unmeasured; NOP56
     # on too few spanning reads; PPP2R2B, JPH3, ZFHX3 and THAP11 with two alleles of one
-    # length); the 22 not-covered loci: 6 + 1 + 1 + 7 + 22; each condition no polygenic
+    # length); the 22 not-covered loci: 7 + 1 + 1 + 7 + 22; each condition no polygenic
     # score covers; slice 3d's genes not covered (`sources.paralogs.NOT_COVERED`); and
     # slice 3f's 78 without a slice 3f table: 14 HLA (its three disease associations are
     # a research layer), HHV-6, ROH, 48 blood groups, the three gated ancestry statements
     # and the eleven traits (no site of theirs on the mini contigs).
     uncovered = len(load_not_covered()) + len(PARALOG_NOT_COVERED)
-    assert result["unassessed"]["total"] == 37 + 78 + uncovered
+    assert result["unassessed"]["total"] == 38 + 78 + uncovered
     # No source gives an absolute effect.
     effect_keys = {p for p in CONTRACT if p.startswith("effect.absolute.")}
     finding_only = {"finding"}  # `show`'s wrapper key, not part of `query`
@@ -5254,7 +5254,14 @@ def test_uncalibrated_slice3f_unassessed(genome: Genome) -> None:
                 labels(BRCA1_HET[1]),
                 worse=labels(BRCA1_HET[1])[1:],
             ),
-            Ann("802", "rs8010", "CYP2C19", "1B", labels(DRUG[1])),
+            Ann(
+                "802",
+                "rs8010",
+                "CYP2C19",
+                "1B",
+                labels(DRUG[1]),
+                drugs="clopidogrel",
+            ),
             Ann(
                 "803",
                 "rs8010",
