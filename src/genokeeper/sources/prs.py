@@ -10,7 +10,9 @@ that population and limited otherwise, or when pgsc_calc assigned the population
 confidence. A score our target matches below `MIN_OVERLAP` of its variants is unassessed,
 its reason the rate, and what pgsc_calc computed is kept in the claim's `WITHHELD` list
 for the agent (`sources.withheld`); one pgsc_calc gave no percentile at a passing rate is
-unassessed for that reason. A weak score (slice 3g) adds `WEAK_REASON` last, scored or not,
+unassessed for that reason. A score for one sex (`Score.sex`) is unassessed as not applicable
+to the other, and as undetermined where the run cannot tell (`sex.score_sex`), with no
+percentile kept in either case. A weak score (slice 3g) adds `WEAK_REASON` last, scored or not,
 and each condition no score qualifies for is one unassessed `pgsc_calc:not-covered:<slug>`.
 
 A research score (`ResearchScoreSource`, a research layer: `sources.research`) is one
@@ -47,6 +49,7 @@ from genokeeper.prs.pgsc import (
     apoe_genotype,
 )
 from genokeeper.prs.scores import NotCovered, ResearchScore, Score
+from genokeeper.sex import Sex
 from genokeeper.sources import Collected, Fields, Row, RunContext
 from genokeeper.sources.panel import (
     CLAIM_SCHEMA,
@@ -87,6 +90,21 @@ WEAK_REASON = (
     " so the percentile says little about this one person"
 )
 
+SEX_UNDETERMINED = (
+    "sex undetermined: this score is for one sex, and the sex chromosomes do not clearly"
+    " show the run's (see the sex-chromosome dosage)"
+)
+_FOR = {"male": "men", "female": "women"}
+
+
+def _wrong_sex(score: Score, sex: Sex | None) -> str | None:
+    """Why a score for one sex says nothing of this sample; None where it does."""
+    if score.sex is None or score.sex == sex:
+        return None
+    if sex is None:
+        return SEX_UNDETERMINED
+    return f"not applicable: this score is for {_FOR[score.sex]}, and the run's sex is {sex}"
+
 
 def decile(percentile: float) -> int:
     """The decile (1..10) a percentile (0..100) falls in; 100 is the tenth."""
@@ -124,9 +142,12 @@ def _score_effect(result: ScoreResult, scored: bool) -> dict[str, object]:
     }
 
 
-def _score_row(ctx: RunContext, score: Score, result: ScoreResult) -> Row:
+def _score_row(
+    ctx: RunContext, score: Score, result: ScoreResult, sex: Sex | None
+) -> Row:
     validity, why = prs_validity(score, result)
-    unscored = (
+    wrong_sex = _wrong_sex(score, sex)
+    unscored = wrong_sex or (
         f"score overlap {result.match_rate:.2f}, below {MIN_OVERLAP}"
         if result.match_rate < MIN_OVERLAP
         else "pgsc_calc gave no percentile"
@@ -144,6 +165,8 @@ def _score_row(ctx: RunContext, score: Score, result: ScoreResult) -> Row:
         )
         if r
     ]
+    if wrong_sex:
+        reasons = [wrong_sex]
     claim: Fields = {
         "schema": CLAIM_SCHEMA,
         "type": "pgs",
@@ -156,8 +179,9 @@ def _score_row(ctx: RunContext, score: Score, result: ScoreResult) -> Row:
         "licence": score.licence,
         "weak": score.weak,
         "unfavourable": "low" if score.low_unfavourable else None,
+        **({} if score.sex is None else {"sex": score.sex}),
     }
-    if unscored is not None and result.percentile is not None:
+    if unscored is not None and wrong_sex is None and result.percentile is not None:
         claim[WITHHELD] = [
             withheld_entry(
                 unscored,
@@ -241,6 +265,7 @@ def _research_statement(
         "evaluations": [list(e) for e in score.evaluations],
         "licence": score.licence,
         "why": score.why,
+        **({} if score.sex is None else {"sex": score.sex}),
     }
     statement: Fields = {
         "run_id": ctx.run_id,
@@ -293,17 +318,21 @@ def _not_covered_row(ctx: RunContext, entry: NotCovered) -> Row:
 @dataclass(frozen=True)
 class ResearchScoreSource:
     """pgsc_calc's result for each research score (`pgsc.parse_results`, pgs_id -> result),
-    or what failed of the research run (`failed`, one line): then every score is unassessed."""
+    or what failed of the research run (`failed`, one line): then every score is unassessed.
+    `sex`: `sex.score_sex`'s."""
 
     scores: Sequence[ResearchScore]
     results: Mapping[str, ScoreResult]
     failed: str | None = None
+    sex: Sex | None = None
     tool: str = PRS_RESEARCH_TOOL
 
     def collect(self, ctx: RunContext) -> Collected:
         """One statement per research score."""
         rows = [
-            _research_row(ctx, s, self.results[s.pgs_id])
+            _research_statement(ctx, s, Kind.UNASSESSED, [wrong_sex], None)
+            if (wrong_sex := _wrong_sex(s, self.sex))
+            else _research_row(ctx, s, self.results[s.pgs_id])
             if self.failed is None
             else _research_statement(
                 ctx,
@@ -324,19 +353,22 @@ class PrsSource:
     """pgsc_calc's result for each chosen score (`pgsc.parse_results`, pgs_id -> result,
     one for every score), and APOE: the graded ClinVar claims at its two SNPs (`apoe`, as
     the run grades every claim) and the read-backed phase of a double heterozygote; and
-    the conditions no score qualifies for (`not_covered`)."""
+    the conditions no score qualifies for (`not_covered`). `sex`: `sex.score_sex`'s."""
 
     scores: Sequence[Score]
     results: Mapping[str, ScoreResult]
     apoe: Sequence[tuple[Claim, Called, Reliability]]
     apoe_phase: Phase | None = None
     not_covered: Sequence[NotCovered] = ()
+    sex: Sex | None = None
     tool: str = PRS_TOOL
 
     def collect(self, ctx: RunContext) -> Collected:
         """One statement per score and per not-covered condition, and APOE's statement
         and gene call."""
-        rows = [_score_row(ctx, s, self.results[s.pgs_id]) for s in self.scores]
+        rows = [
+            _score_row(ctx, s, self.results[s.pgs_id], self.sex) for s in self.scores
+        ]
         rows += [_not_covered_row(ctx, n) for n in self.not_covered]
         apoe, gene_calls = self._apoe(ctx)
         return Collected(

@@ -45,6 +45,7 @@ from genokeeper.prs import pgsc
 from genokeeper.prs.pgsc import APOE_E2, APOE_E4, ScoreResult
 from genokeeper.prs.scores import ResearchScore, load_not_covered, load_scores
 from genokeeper.query import Filters, query
+from genokeeper.sex import Sex
 from genokeeper.sources import RunContext, Source, write_collected
 from genokeeper.sources.panel import CLAIM_SCHEMA
 from genokeeper.sources.prs import (
@@ -52,6 +53,7 @@ from genokeeper.sources.prs import (
     PRS_RESEARCH_TOOL,
     RESEARCH_REASON,
     RESEARCH_SOURCE_LEVEL,
+    SEX_UNDETERMINED,
     WEAK_REASON,
     WITHHELD_SIGNIFICANCE,
     PrsSource,
@@ -1050,6 +1052,48 @@ def test_weak_score_below_overlap_keeps_both_reasons(tmp_path: Path) -> None:
     assert result.unassessed["by_gene"][""]["reasons"] == {reason: 1}
 
 
+PROSTATE = replace(CAD, condition="prostate cancer", sex="male")
+
+
+def test_a_score_for_the_other_sex_is_not_applicable(tmp_path: Path) -> None:
+    """A woman gets no percentile for prostate cancer, not even a withheld one, and the
+    reason says why; it stays findable by its condition (BR-238)."""
+    source = PrsSource([PROSTATE], {CAD.pgs_id: _result(0.9)}, apoe=(), sex="female")
+    con, run_id = _store(tmp_path, source)
+    row = _statement(con, f"pgsc_calc:{CAD.pgs_id}")
+    assert (row["kind"], row["reason"]) == (
+        "unassessed",
+        "not applicable: this score is for men, and the run's sex is female",
+    )
+    score = json.loads(row["effect"])["score"]
+    assert {score[k] for k in ("percentile", "decile", "z", "z_norm2")} == {None}
+    claim = json.loads(row["claim"])
+    assert claim["sex"] == "male"
+    assert "withheld" not in claim
+    result = query(con, run_id, Filters(min_validity=Validity.LIMITED, text="prostate"))
+    assert result.unassessed["by_gene"][""]["reasons"] == {row["reason"]: 1}
+
+
+def test_a_score_for_one_sex_needs_the_sex(tmp_path: Path) -> None:
+    source = PrsSource([PROSTATE], {CAD.pgs_id: _result(0.9)}, apoe=(), sex=None)
+    con, _ = _store(tmp_path, source)
+    row = _statement(con, f"pgsc_calc:{CAD.pgs_id}")
+    assert (row["kind"], row["reason"]) == ("unassessed", SEX_UNDETERMINED)
+    assert "withheld" not in json.loads(row["claim"])
+
+
+@pytest.mark.parametrize("sex", ["male", None])
+def test_a_score_for_ones_own_sex_or_for_anyone_is_scored(
+    tmp_path: Path, sex: Sex | None
+) -> None:
+    score = CAD if sex is None else PROSTATE
+    source = PrsSource([score], {CAD.pgs_id: _result(0.9)}, apoe=(), sex=sex)
+    con, _ = _store(tmp_path, source)
+    row = _statement(con, f"pgsc_calc:{CAD.pgs_id}")
+    assert (row["kind"], row["reason"]) == ("finding", DECILE_REASON)
+    assert ("sex" in json.loads(row["claim"])) == (sex is not None)
+
+
 MIGRAINE = next(n for n in load_not_covered() if n.condition == "migraine")
 
 
@@ -1445,6 +1489,22 @@ def test_a_research_score_states_a_low_confidence_population(tmp_path: Path) -> 
         DECILE_REASON,
         RESEARCH_REASON,
     ]
+
+
+@pytest.mark.parametrize("failed", [None, "exit status 1"])
+def test_a_research_score_for_the_other_sex_is_not_applicable(
+    tmp_path: Path, failed: str | None
+) -> None:
+    score = replace(_ADHD, sex="female")
+    result = ScoreResult(_ADHD.pgs_id, 90.0, 1.28, "EUR", False, 0.9, 0.4)
+    source = ResearchScoreSource([score], {_ADHD.pgs_id: result}, failed, sex="male")
+    con, _ = _store(tmp_path, source)
+    row = _statement(con, f"pgsc_calc:research:{_ADHD.pgs_id}")
+    assert (row["kind"], row["effect"], row["reason"]) == (
+        "unassessed",
+        None,
+        "not applicable: this score is for women, and the run's sex is male",
+    )
 
 
 def test_a_research_score_that_could_not_run_is_unassessed_with_what_failed(

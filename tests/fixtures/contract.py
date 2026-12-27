@@ -58,6 +58,7 @@ PRS_CONTRACT = {
     *("claim.pgs_id", "claim.trait_efo", "claim.publication"),
     *("claim.development_ancestry", "claim.evaluations", "claim.licence"),
     "claim.weak",  # slice 3g
+    "claim.sex",
     "claim.unfavourable",
     *("effect.score", "effect.score.percentile", "effect.score.z"),
     *("effect.score.population", "effect.score.match_rate"),
