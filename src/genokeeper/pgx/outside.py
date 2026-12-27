@@ -61,7 +61,7 @@ class CallerCall:
 
 def _binned(diplotype: str) -> str:
     """`diplotype` with each copy number of three or more written CPIC's way (`*1x3` ->
-    `*1x≥3`); PharmCAT 3.4.0 knows the bin, not the count (`*1x3` and `*1≥3` are
+    `*1x≥3`); PharmCAT 3.5.1 knows the bin, not the count (`*1x3` and `*1≥3` are
     undocumented alleles to it, phenotyped Indeterminate)."""
     return _COPIES.sub(
         lambda m: _BIN if int(m.group(1)) >= 3 else m.group(0), diplotype

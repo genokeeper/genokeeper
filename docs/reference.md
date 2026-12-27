@@ -330,7 +330,7 @@ checks the reads come from the platform the T7 checkpoint was trained on, aligns
 bwa, refuses a sample that fails the QC gate (`config/grading.toml` [qc]) before calling,
 calls it with DeepVariant into a gVCF and chrM with mutserve, and grades every claim of the
 ClinVar GRCh38 release on our own call at its allele; candidate compound heterozygotes are
-phased from the reads. Then the pharmacogenes: PharmCAT 3.4.0 on our calls at each of its
+phased from the reads. Then the pharmacogenes: PharmCAT 3.5.1 on our calls at each of its
 positions (a call graded low or unknown goes in as a no-call), given the outside callers'
 calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where StellarPGx's score equals one of theirs when they do not, CYP2B6 from Aldy, HLA-A and
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
