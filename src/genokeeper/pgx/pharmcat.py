@@ -1,7 +1,7 @@
-"""PharmCAT 3.4.0 on our own calls (track design, slice 1b).
+"""PharmCAT 3.5.1 on our own calls (track design, slice 1b).
 
 PharmCAT's input is a GRCh38 VCF written from our gVCF calls (`genotype.gvcf.calls_at`) at
-every position of `pharmcat_positions_3.4.0.vcf.bgz` (a release asset, `positions_path`),
+every position of `pharmcat_positions_3.5.1.vcf.bgz` (a release asset, `positions_path`),
 with PharmCAT's own REF and ALT spellings, reference and no-call rows explicit, each
 position's genotype by `genotype.sites.site_genotype`: a call that is unknown, graded low or
 not graded, or beside an allele PharmCAT does not list, is a no-call, so PharmCAT reports it
@@ -42,7 +42,7 @@ from genokeeper.genotype.reliability import on_haploid_contig
 from genokeeper.genotype.sites import site_genotype
 from genokeeper.store.db import Level
 
-PHARMCAT_VERSION = "3.4.0"
+PHARMCAT_VERSION = "3.5.1"
 POSITIONS_NAME = f"pharmcat_positions_{PHARMCAT_VERSION}.vcf.bgz"
 # The sample name written into PharmCAT's input.
 SAMPLE = "SAMPLE"
@@ -52,8 +52,9 @@ CONTAINER_OUTSIDE = "/pharmcat-outside"
 CONTAINER_OUT = "/pharmcat-out"
 # PharmCAT names its outputs `<base>.report.json`, `<base>.report.html` and so on.
 BASE_NAME = "pharmcat"
-# The genes PharmCAT 3.4.0 calls: those its positions file defines (INFO PX of the pinned
-# file, read 2026-10-20) and those it takes only as outside calls (HLA-A, HLA-B, MT-RNR1).
+# The genes PharmCAT 3.5.1 calls: those its positions file defines (INFO PX of the pinned
+# file, read 2026-12-27; APOE left out, `NOT_REPORTED`) and those it takes only as outside
+# calls (HLA-A, HLA-B, MT-RNR1).
 # PharmGKB's annotations in these genes are PharmCAT's to answer: at levels 1B to 2B where
 # its report names their drug (`evidence.pharmgkb.left_by_drug`), at level 3 where it gives
 # the gene any drug (`left_by_pharmcat`).
@@ -65,6 +66,10 @@ PHARMCAT_GENES = frozenset(
         *("HLA-A", "HLA-B", "MT-RNR1"),
     }
 )
+# PharmCAT 3.5 matches APOE but by its release notes does not report it yet: the JSON holds
+# a diplotype without phenotype or drug, `E2/E4` for an unphased double heterozygote. Our
+# APOE result, which knows that phase, is `sources.prs`'s, and a run holds one per gene.
+NOT_REPORTED = frozenset({"APOE"})
 
 
 def positions_path(lab: Path) -> Path:
@@ -72,8 +77,8 @@ def positions_path(lab: Path) -> Path:
     return lab / "pharmcat" / PHARMCAT_VERSION / POSITIONS_NAME
 
 
-# UGT1A1*28 (rs3064744, the TA repeat): its three ALTs as PharmCAT 3.4.0's positions file
-# spells them at chr2:233760233 (read from the pinned file, 2026-10-30). `pharmcat_positions`
+# UGT1A1*28 (rs3064744, the TA repeat): its three ALTs as PharmCAT 3.5.1's positions file
+# spells them at chr2:233760233 (read from the pinned file, 2026-12-27). `pharmcat_positions`
 # refuses a file that spells them otherwise. Its call is used at a low grade only when the
 # calibration trusts it (`write_pharmcat_vcf`'s `trusted`).
 UGT1A1_28: tuple[Allele, ...] = (
@@ -334,13 +339,15 @@ def _drugs(report: dict[str, Any]) -> dict[str, list[DrugRec]]:
 
 def parse_report(report: Path) -> list[GeneResult]:
     """The genes of PharmCAT's JSON report, in its order: `genes`, then the genes it calls
-    without any drug annotation (`unannotatedGeneCalls`; F2 and F5 on 3.4.0), which have no
-    drugs. A phenotype `n/a` is none."""
+    without any drug annotation (`unannotatedGeneCalls`; F2 and F5 on 3.5.1), which have no
+    drugs; `NOT_REPORTED`'s are left out. A phenotype `n/a` is none."""
     data = json.loads(report.read_text(encoding="utf-8"))
     drugs = _drugs(data)
     results: list[GeneResult] = []
     unannotated = [(e["geneSymbol"], e) for e in data.get("unannotatedGeneCalls", [])]
     for gene, entry in [*data["genes"].items(), *unannotated]:
+        if gene in NOT_REPORTED:
+            continue
         diplotypes = [
             d
             for d in entry.get("sourceDiplotypes", [])

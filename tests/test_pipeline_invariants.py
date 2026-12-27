@@ -3008,7 +3008,7 @@ def test_pharmcat_failing_or_an_image_missing_refuses_in_one_line(
 @pytest.mark.parametrize(
     ("missing", "named"),
     [
-        ("positions", "PharmCAT 3.4.0 positions"),
+        ("positions", "PharmCAT 3.5.1 positions"),
         ("cpic", "CPIC"),
         ("pharmgkb", "ClinPGx clinical annotations"),
         ("t1k", "T1K HLA index"),
