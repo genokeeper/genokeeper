@@ -14,6 +14,7 @@ from importlib.resources import files
 from itertools import product
 from pathlib import Path
 from typing import Any
+from unittest.mock import ANY
 
 import duckdb
 import pytest
@@ -129,6 +130,7 @@ def test_every_view_is_the_query(con: duckdb.DuckDBPyConnection) -> None:
             "findings": [f["id"] for f in result.findings],
             "hidden": result.hidden,
             "unassessed": result.unassessed,
+            "closed": {"hidden": {}, "unassessed": {"total": 0, "by_gene": {}}},
         }
 
 
@@ -684,7 +686,7 @@ def test_changes_views_match_history_for_every_threshold_pair(tmp_path: Path) ->
         }
         [gwas] = [c for c in found.values() if c not in listed.values()]
         assert compared["research"] == [
-            {"kind": kind, "causes": list(gwas.causes), "count": n}
+            {"kind": kind, "causes": list(gwas.causes), "count": n, "closed": 0}
             for kind, n in document["research"].items()
         ]
         assert [c.split("@")[0] for c in gwas.causes] == ["source:gwas"]
@@ -1189,6 +1191,10 @@ def _rendered(
     return json.loads(done.stdout)
 
 
+# The click on the closed topic's card.
+OPEN_TOPIC = [("topic/0", "", "click")]
+
+
 def test_a_drug_annotation_shows_the_sources_words_and_how_common(
     tmp_path: Path,
 ) -> None:
@@ -1292,7 +1298,8 @@ def test_rows_show_each_claim_types_result(
     result in the row, the search string holds it, and the REViewer image is linked."""
     seed(con, RESULT_ROWS)
     data = {**payload(con, None, NO_CACHE, lang="ru"), "default": "low|conflicting|"}
-    feed = _rendered(data, tmp_path)["feed"]
+    page = _rendered(data, tmp_path, actions=OPEN_TOPIC)
+    feed = {k: page["topic"][k] + page["feed"][k] for k in ("text", "links")}
     for shown in (
         "Y-гаплогруппа R1b-M269",
         "митохондриальная гаплогруппа H1a",
@@ -1567,6 +1574,102 @@ def test_a_closed_statement_leaves_every_tab(tmp_path: Path) -> None:
     assert not any(g in changed for g in gene_shown if g)
 
 
+SENSITIVE_ROWS = [
+    Row("apoe:APOE", gene="APOE", level=None, claim={"type": "apoe_diplotype", "diplotype": "ε3/ε4"}),
+    Row("clinvar:50", gene="HTT", pos=1050, level="low", claim={"type": "clinvar_germline", "classification": "Pathogenic", "condition": "Huntington_disease"}),
+    Row("clinvar:51", kind="unassessed", gene="APP", pos=1051, level="low", dosage="unknown", warnings=[NOCALL],
+        claim={"type": "clinvar_germline", "condition": "Alzheimer_disease"}),
+]  # fmt: skip
+
+
+def test_a_closed_topic_shows_no_sign_of_what_it_holds(tmp_path: Path) -> None:
+    """The page of a run with results on the closed topic reads, while it is closed, as the
+    page of the same run without them, in every tab and view; opened, the card holds them
+    and the counts take them in, and closed again the page is as it was."""
+    pages: list[dict[str, Any]] = []
+    for name, rows in (("without", ROWS), ("with", [*ROWS, *SENSITIVE_ROWS])):
+        con = connect(tmp_path / f"{name}.duckdb")
+        seed(con, rows)
+        pages.append(payload(con, None, NO_CACHE))
+    without, held = pages
+    assert (without["closed"], held["closed"]) == (
+        [],
+        ["apoe:APOE", "clinvar:50"],
+    )
+    for url_hash in ("", "#rel=0&ev=0", "#rel=2&ev=3", "#q=huntington", "#topic=risks"):
+        assert _rendered(held, tmp_path, url_hash) == {
+            **_rendered(without, tmp_path, url_hash),
+            "data": ANY,
+            "#reads": ANY,
+        }, url_hash
+    everything = "#rel=0&ev=0"
+    shown = _rendered(held, tmp_path, everything, OPEN_TOPIC)
+    assert "APOE" in shown["topic"]["text"] and "HTT" in shown["topic"]["text"]
+    assert "APOE" not in shown["feed"]["text"] and "HTT" not in shown["feed"]["text"]
+    assert "APP" in shown["unassessed"]["text"]
+    assert "Showing 9 of 9" in shown["count"]["text"]
+    assert "does not mean" not in shown["topic"]["text"]
+    empty = _rendered(without, tmp_path, everything, OPEN_TOPIC)["topic"]["text"]
+    assert "does not mean the risk is absent" in empty
+    again = _rendered(held, tmp_path, everything, OPEN_TOPIC * 2)
+    first = _rendered(held, tmp_path, everything)
+    assert all(again[k]["text"] == first[k]["text"] for k in first if k[0] != "#")
+
+
+def test_a_statement_is_closed_by_any_claim_the_store_has_of_it(tmp_path: Path) -> None:
+    """A changed or screened statement goes by the claims the store holds of it, and by its
+    gene and source where the store holds none."""
+    con = connect(tmp_path / "closed.duckdb")
+    seed(con, [ROWS[0], *SENSITIVE_ROWS])
+    named = {"clinvar:1": ("BRCA1", "clinvar"), "clinvar:50": ("HTT", "clinvar"),
+             "gone:1": ("APOE", "x"), "gone:2": ("BRCA1", "clinvar")}  # fmt: skip
+    assert dashboard._closed(con, named) == {"clinvar:50", "gone:1"}
+    data = payload(con, None, NO_CACHE)
+    share = data["views"]["low|conflicting|"]["closed"]
+    assert share["unassessed"]["total"] == 1
+
+
+def test_the_closed_topics_share_of_the_changes(tmp_path: Path) -> None:
+    """The research layer's count of changes leaves the topic's own out while it is closed,
+    and one line, whatever changed, says that the tab does."""
+    reports, lab = tmp_path / "reports", tmp_path / "lab"
+    _history(reports)
+    with open_store(reports / "genomelab.duckdb") as con:
+        data = payload(con, None, NO_CACHE, reports=reports, lab=lab)
+    for base in data["changes"]["bases"].values():
+        for entry in base["research"]:
+            entry.update(count=3, closed=2)
+    tab = "#tab=changes&rel=0&ev=0"
+    shown = _rendered(data, tmp_path, tab)
+    assert "1" in shown["research"]["text"] and "3" not in shown["research"]["text"]
+    assert "not shown while that topic is closed" in shown["topic-line"]["text"]
+    to_changes = [*OPEN_TOPIC, ("tab-changes", "", "click")]
+    opened = _rendered(data, tmp_path, "#rel=0&ev=0", to_changes)
+    assert "3" in opened["research"]["text"] and opened["topic-line"]["text"] == ""
+
+
+def test_a_row_says_how_accurate_it_is_and_what_answers_better(tmp_path: Path) -> None:
+    """The measured chance of a wrong reading, a score's own limit or "not measured"; then the
+    ordinary test for the score's trait or the claim's type, else the claim's own."""
+    con = connect(tmp_path / "accuracy.duckdb")
+    seed(con, ROWS[:1])
+    data = {**payload(con, None, NO_CACHE), "default": "low|conflicting|"}
+    [item] = data["items"].values()
+    under = "Chance that this reading is wrong: "
+    for p, level, claim, said in (
+        (1e-5, "high", {"type": "clinvar_germline"}, under + "under 0.1%"),
+        (0.25, "low", {"type": "clinvar_germline"}, under + "25% · more exact: Sanger"),
+        (0.814, "low", {"type": "deletion"}, under + "81% · more exact: MLPA"),
+        (0.9997, "low", {"type": "insertion"}, under + "over 99% · more exact: MLPA"),
+        (None, None, {"type": "pgs", "trait_efo": "EFO_0004611"},
+         "for one person the score is approximate · more exact: a cholesterol"),
+        (None, None, {"type": "x", "confirm": "a test"}, "not measured · more exact: a test"),
+    ):  # fmt: skip
+        item["reliability"].update(p_wrong=p, p_wrong_ci=None, level=level)
+        item["claim"] = claim
+        assert said in _rendered(data, tmp_path)["feed"]["text"], said
+
+
 # --- slice 3f: the "Excluded by screening" block --------------------------------------------
 
 RULED_OUT = (
@@ -1742,7 +1845,8 @@ def test_screened_lists_stage3_watch_items_and_non_findings_apart(
             {"id": "smn:SMN1", "label": "SMN1 3, SMN2 2", "wording": None},
         ],
     }
-    shown = _rendered(data, tmp_path)["screened"]["text"]
+    assert "HTT" not in _rendered(data, tmp_path)["screened"]["text"]
+    shown = _rendered(data, tmp_path, actions=OPEN_TOPIC)["screened"]["text"]
     assert "Под наблюдением: ни норма, ни находка" in shown
     assert f"HTT CAG 17/25: {SCREENED_ROWS[0].reason}" in shown
     assert "Скрининг: не находка" in shown and "DMPK CAG 5/12" in shown
@@ -1780,7 +1884,7 @@ def test_a_watch_items_cached_explanation_shown(
     (listed,) = data["screened"]["watch"]
     assert listed["explanation"]["text"] == "Не норма и не находка."
     assert all("explanation" not in x for x in data["screened"]["normal"])
-    shown = _rendered(data, tmp_path)["screened"]["text"]
+    shown = _rendered(data, tmp_path, actions=OPEN_TOPIC)["screened"]["text"]
     assert "Не норма и не находка." in shown
     assert payload(con, None, NO_CACHE)["screened"]["watch"][0]["explanation"] is None
 
@@ -2051,23 +2155,22 @@ def test_clinvar_subtitles_drop_placeholders_and_a_drug_row_names_its_drugs(
 def test_typical_results_fold_and_the_others_stand_out(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:
-    """A CPIC phenotype term for a typical gene and a repeat in its normal range fold into
-    one closed line per topic, opened by a search; every other result is named above the
+    """The CPIC phenotype terms for a typical gene fold into one closed line per topic, opened by a search; every other result is named above the
     feed, by topic, opening its row. Counts keep every row."""
     typical = Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs",
                   gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer"}, claim=PGX_CLAIM)  # fmt: skip
     hla = replace(typical, id="pharmcat:HLA-B", gene="HLA-B",
                   gene_call={**GENE_CALL, "phenotype": "*57:01 negative; *58:01 negative"})  # fmt: skip
-    seed(con, [typical, hla, RESULT_ROWS[-1]])
+    seed(con, [typical, hla])
     data = {**payload(con, None, NO_CACHE), "default": "low|conflicting|"}
-    normal = {"pharmcat:CYP2C9", "pharmcat:HLA-B", "repeats:HTT"}
+    normal = {"pharmcat:CYP2C9", "pharmcat:HLA-B"}
     assert {i for i, f in data["items"].items() if f["typical"]} == normal
     shown = _rendered(data, tmp_path)
     named = [b["text"] for b in shown["stands-out"]["buttons"]]
-    assert "CYP2D6" in named and not {"CYP2C9", "HLA-B", "HTT"} & set(named)
+    assert "CYP2D6" in named and not {"CYP2C9", "HLA-B"} & set(named)
     assert named.count("BRCA1") == 2  # once in each of its two topics
     folds = [d for d in shown["feed"]["details"] if d["className"] == "fold"]
-    assert len(folds) == 2 and not any(d["open"] for d in folds)
+    assert len(folds) == 1 and not any(d["open"] for d in folds)
     n = len(data["views"]["low|conflicting|"]["findings"])
     assert shown["count"]["text"].startswith(f"Showing {n} of")
     found = _rendered(data, tmp_path, "#q=CYP2C9")["feed"]["details"]
@@ -2109,9 +2212,9 @@ def test_what_stands_out_is_what_a_reader_acts_on(tmp_path: Path) -> None:
     con = connect(tmp_path / "apoe.duckdb")
     seed(con, apoe)
     data = {**payload(con, None, NO_CACHE), "default": "low|conflicting|"}
-    assert [b["text"] for b in _rendered(data, tmp_path)["stands-out"]["buttons"]] == [
-        "APOE"
-    ]
+    assert not _rendered(data, tmp_path)["stands-out"]["buttons"]
+    shown = _rendered(data, tmp_path, actions=OPEN_TOPIC)["stands-out"]
+    assert [b["text"] for b in shown["buttons"]] == ["APOE"]
 
 
 def test_the_hidden_line_names_each_reason_once(
@@ -2164,7 +2267,11 @@ def test_english_page_names_each_view(
     data = payload(con, None, NO_CACHE)
     assert data["lang"] == "en"
     shown = _rendered({**data, "default": "low|conflicting|"}, tmp_path)
-    feed = shown["feed"]["text"]
+    assert "HTT" not in shown["feed"]["text"] + shown["topic"]["text"]
+    shown = _rendered(
+        {**data, "default": "low|conflicting|"}, tmp_path, actions=OPEN_TOPIC
+    )
+    feed = shown["topic"]["text"] + shown["feed"]["text"]
     for text in (
         "Coronary artery disease: 91.5th percentile",
         "depression: 91.5th percentile, weak predictive power",

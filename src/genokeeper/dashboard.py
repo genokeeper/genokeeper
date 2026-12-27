@@ -34,6 +34,10 @@ Under the feed, the "Excluded by screening" block lists the run's flagged non-fi
 (`_excluded`), each with the test that would confirm it, and the stage-3 block the run's
 other stage-3 watch items and non-findings (`_screened`), which the feed and its counts never
 hold, a watch item apart from a non-finding.
+
+One topic is closed until the reader opens it (`labels.sensitive`): the page draws none of its
+statements (`closed`) and takes its share out of each count (a view's `closed`). The card that
+opens it is on every page, whatever was found. It is a convenience: the page holds the data.
 """
 
 import argparse
@@ -43,8 +47,8 @@ import html
 import json
 import re
 import sys
-from collections.abc import Sequence
-from dataclasses import asdict
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, replace
 from importlib.resources import files
 from importlib.resources.abc import Traversable
 from itertools import product
@@ -76,6 +80,7 @@ from genokeeper.explain import (
 )
 from genokeeper.explain import style as explain_style
 from genokeeper.history import Change, ChangeKind, Dates, Snapshot
+from genokeeper.labels import PLACEHOLDERS, sensitive
 from genokeeper.lang import LANGUAGES, Language, language
 from genokeeper.query import (
     HAPLOID_DOSAGE_NOTE,
@@ -223,14 +228,37 @@ def _timeline(
     return timeline
 
 
+def _closed(
+    con: duckdb.DuckDBPyConnection, named: Mapping[str, tuple[str | None, str | None]]
+) -> set[str]:
+    """Those of `named` (statement id -> its gene and source) about the closed topic, by any
+    run's claim in the store; by the gene and source alone where the store has none."""
+    stored = con.execute(
+        "SELECT DISTINCT statement_id, gene, source, claim::VARCHAR FROM statement"
+        " WHERE statement_id IN (SELECT unnest(?))",
+        [list(named)],
+    ).fetchall()
+    held = {sid for sid, *_ in stored}
+    found = {
+        sid
+        for sid, gene, source, claim in stored
+        if sensitive(gene, source, json.loads(claim or "{}") or {})
+    }
+    return found | {
+        sid for sid, of in named.items() if sid not in held and sensitive(*of, {})
+    }
+
+
 def _changes(
+    con: duckdb.DuckDBPyConnection,
+    closed: set[str],
     reports: Path | None,
     lab: Path | None,
     run_id: str,
     dates: dict[str, Dates],
 ) -> dict[str, Any]:
-    """The Changes tab's data for `run_id`: the sources its refresh could not fetch, the
-    daily update check's `ran_at`, `newer` and `failed` (no age; none in a demo lab,
+    """The Changes tab's data for `run_id`, its closed topic's ids added to `closed`: the
+    sources its refresh could not fetch, the daily update check's `ran_at`, `newer` and `failed` (no age; none in a demo lab,
     `config.demo_lab`), and the comparison with each of the last `BASES`
     snapshots before it (refreshes first)."""
     # The age is the viewer's to compute from `ran_at`: the page outlives the check.
@@ -280,15 +308,20 @@ def _changes(
         found, publications = changes.compared(reports, lab, base.run_id, run_id)
         rows: list[dict[str, Any]] = []
         views: dict[str, dict[str, str]] = {_pair(f): {} for f in _PAIRS}
-        research: dict[tuple[ChangeKind, tuple[str, ...]], int] = {}
+        # Per kind and causes, how many and how many of them of the closed topic.
+        research: dict[tuple[ChangeKind, tuple[str, ...]], list[int]] = {}
+        states = {sid: c.after or c.before for sid, c in found.items()}
+        named = {sid: (x.gene, x.source) for sid, x in states.items() if x is not None}
+        closed |= (own := _closed(con, named))
         for sid, change in found.items():
-            state = change.after or change.before
+            state = states[sid]
             assert state is not None
             kinds = _kinds(change, trusted[base.run_id], trusted[run_id])
             default = kinds[_pair(_DEFAULT)]
             if is_research_layer(state.source):
-                counted = (default, change.causes)
-                research[counted] = research.get(counted, 0) + 1
+                counts = research.setdefault((default, change.causes), [0, 0])
+                counts[0] += 1
+                counts[1] += sid in own
                 continue
             for key, kind in kinds.items():
                 views[key][sid] = str(kind)
@@ -304,8 +337,8 @@ def _changes(
             "rows": {r["id"]: r for r in rows},
             "views": views,
             "research": [
-                {"kind": str(k), "causes": list(causes), "count": n}
-                for (k, causes), n in sorted(
+                {"kind": str(k), "causes": list(causes), "count": n, "closed": own}
+                for (k, causes), (n, own) in sorted(
                     research.items(),
                     key=lambda kv: (list(ChangeKind).index(kv[0][0]), kv[0][1]),
                 )
@@ -449,14 +482,23 @@ def payload(
             "search": search,
         }
 
+    # The closed topic's own rows, whose share of each view's counts the page takes out.
+    own = replace(
+        loaded,
+        rows={
+            k: [x for x in rows if x["sensitive"]] for k, rows in loaded.rows.items()
+        },
+    )
     views: dict[str, Any] = {}
     for reliability, validity, topic in product(Level, Validity, (None, *Topic)):
         f = Filters(topic=topic, min_reliability=reliability, min_validity=validity)
         result = query(con, loosest.run_id, f, loaded=loaded)
+        share = query(con, loosest.run_id, f, loaded=own)
         views[_key(f)] = {
             "findings": [finding["id"] for finding in result.findings],
             "hidden": result.hidden,
             "unassessed": result.unassessed,
+            "closed": {"hidden": share.hidden, "unassessed": share.unassessed},
         }
     text = messages(lang)
     listed, mechanisms = text.pop("carrier_not_covered"), text.pop("carrier_mechanisms")
@@ -467,6 +509,11 @@ def payload(
     for item in screened["watch"]:
         found = explained(watch[item["id"]])
         item["explanation"] = None if found is None else asdict(found)
+    excluded = _excluded(con, loosest.run_id)
+    listed_ids = [x["id"] for x in [*excluded, *screened["watch"], *screened["normal"]]]
+    closed = {x["id"] for x in loosest.findings if x["sensitive"]}
+    closed |= _closed(con, dict.fromkeys(listed_ids, (None, None)))
+    changed = _changes(con, closed, reports, lab, loosest.run_id, dates)
     return {
         "lang": lang,
         "messages": text,
@@ -475,12 +522,13 @@ def payload(
         "items": {finding["id"]: _item(finding) for finding in loosest.findings},
         "views": views,
         "default": _key(_DEFAULT),
-        "changes": _changes(reports, lab, loosest.run_id, dates),
+        "changes": changed,
         "demo": demo_lab(lab),
         "not_covered": _not_covered(con, loosest.run_id, listed, screens, mechanisms),
-        "excluded": _excluded(con, loosest.run_id),
-        # The ids no tab shows or counts (`shows` in `common.js`).
-        "closed": [],
+        "excluded": excluded,
+        # The ids no tab shows or counts until the topic is opened (`shows` in `common.js`).
+        "closed": sorted(closed),
+        "placeholders": sorted(PLACEHOLDERS),
         "screened": screened,
     }
 

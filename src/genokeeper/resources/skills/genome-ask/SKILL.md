@@ -834,11 +834,14 @@ Each finding has these keys:
   `prescriber` (a drug result), `family` (carrier status), `interest` (scores, traits, ancestry
   and ClinPGx's annotations below level 1), or `typical` (`typical` is true); null for a
   statement that is not a finding. It is not a grade: the evidence and the reliability are.
-- `typical` — whether a drug-gene or repeat result is the one most people have, which the
-  dashboard folds. It speaks only of what was read, never of a drug's safety.
+- `typical` — whether a drug-gene, repeat or APOE result is the one most people have, which the
+  dashboard folds; false for any other result says nothing. It speaks only of what was read, never of a drug's safety.
 - `sensitive` — whether it is about dementia or another brain disease that starts late in life
   and that no treatment stops (APOE, HTT, C9orf72, the late ataxias' repeats, the Alzheimer's
-  and Parkinson's scores). It says nothing about what was found.
+  and Parkinson's scores). It says nothing about what was found, and it is a hint: a result on
+  the topic can be unmarked. The dashboard keeps this topic closed until the user opens it. So when
+  the user did not ask about it and an answer would bring it up, say only that the topic is closed,
+  in the same words whatever is there, and ask whether to open it; a question about it opens it.
 - `dates` — from the run snapshots beside the store (null without them, and always in
   `sites`); a date is `YYYY-MM-DD` or null:
   - `first_found`: the date of the first snapshot in which the statement was a finding

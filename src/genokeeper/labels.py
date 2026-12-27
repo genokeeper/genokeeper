@@ -1,10 +1,12 @@
 """Three labels of a statement, computed from its query shape and stored nowhere, so that an
 older run has them too: `audience`, whom a finding is for; `typical`, a result most people
-have, which the dashboard folds; `sensitive`, a topic a reader may not want to meet unasked
+have, which the dashboard folds (known only for a drug gene, a repeat and APOE; false
+elsewhere says nothing); `sensitive`, a topic a reader may not want to meet unasked
 (`resources/sensitive.tsv`). The query and the dashboard both take them from here.
 
 `sensitive` is a convenience for whoever shows the result, not a control: the statement is
-printed in full beside it."""
+printed in full beside it. It goes by the disease the claim names, so that a result a doctor
+can act on stays in view beside it."""
 
 import re
 from enum import StrEnum
@@ -29,7 +31,16 @@ _TYPICAL_AT_REFERENCE = re.compile(
     r"Uncertain Susceptibility|ivacaftor non-responsive in CF patients|.+ response"
 )
 _REFERENCE_ALLELE = re.compile(r"Reference|\*1|rs\d+ reference \(\w+\)")
-_NO_CONDITION = frozenset({"", "not provided", "not specified"})
+# ClinVar's condition names that name no disease, as read: `_` a space, in lower case. The
+# dashboard leaves them out of a row's subtitle.
+PLACEHOLDERS = frozenset(
+    ("not provided", "not specified", "see cases", "none provided", "not applicable")
+)
+_NO_DISEASE = re.compile(
+    r"|inborn genetic diseases|\S+[- ](related|associated) (disorder|condition)s?"
+)
+# APOE's commonest genotype, which a little over half of people have.
+_APOE_TYPICAL = "ε3/ε3"
 
 
 class Audience(StrEnum):
@@ -42,19 +53,23 @@ class Audience(StrEnum):
 
 @cache
 def _listed() -> dict[str, frozenset[str]]:
-    """The packaged list's values by kind: `gene`, `repeat` and `condition`."""
+    """The packaged list's values by kind: `always`, `gene`, `repeat` and `condition`."""
     text = files("genokeeper").joinpath("resources", SENSITIVE_FILE).read_text("utf-8")
     lines = [line for line in text.splitlines() if not line.startswith("#")]
     rows = [line.split("\t") for line in lines[1:]]
     return {
         kind: frozenset(value for k, value, _disease in rows if k == kind)
-        for kind in ("gene", "repeat", "condition")
+        for kind in ("always", "gene", "repeat", "condition")
     }
 
 
-def _typical(claim: dict[str, Any], call: dict[str, Any]) -> bool:
+def _typical(kind: str, claim: dict[str, Any], call: dict[str, Any]) -> bool:
+    if kind not in (Kind.FINDING, Kind.NON_FINDING):
+        return False
     if claim.get("type") == "repeat_expansion":
         return claim.get("class") == RepeatClass.NORMAL
+    if claim.get("type") == "apoe_diplotype":
+        return claim.get("diplotype") == _APOE_TYPICAL
     phenotype = call.get("phenotype")
     if claim.get("type") != "pharmcat_gene" or phenotype is None:
         return False
@@ -65,17 +80,29 @@ def _typical(claim: dict[str, Any], call: dict[str, Any]) -> bool:
     return reference and _TYPICAL_AT_REFERENCE.fullmatch(phenotype) is not None
 
 
-def _sensitive(statement: dict[str, Any], claim: dict[str, Any]) -> bool:
-    listed, gene = _listed(), statement["gene"]
+@cache
+def _diseases() -> re.Pattern[str]:
+    return re.compile("|".join(sorted(_listed()["condition"])))
+
+
+def sensitive(gene: str | None, source: str | None, claim: dict[str, Any]) -> bool:
+    """Whether a statement on `gene` from `source` is about the listed topic."""
+    listed = _listed()
+    if gene in listed["always"]:
+        return True
+    if gene in listed["repeat"] and source == REPEATS_TOOL:
+        return True
+    # ClinVar separates the diseases of a record with `|`, MITOMAP with ` / `.
+    read = (claim.get("condition") or "").lower().replace("_", " ")
+    named = [
+        part
+        for part in re.split(r"\|| / ", read)
+        if part not in PLACEHOLDERS and not _NO_DISEASE.fullmatch(part)
+    ]
+    about = [_diseases().search(part) is not None for part in named]
     if gene in listed["gene"]:
-        return True
-    if gene in listed["repeat"] and statement["sources"][0]["source"] == REPEATS_TOOL:
-        return True
-    named = (claim.get("condition") or "").lower().replace("_", " ").split("|")
-    named = [part for part in named if part not in _NO_CONDITION]
-    return bool(named) and all(
-        any(word in part for word in listed["condition"]) for part in named
-    )
+        return not named or any(about)
+    return bool(named) and all(about)
 
 
 def _audience(
@@ -94,7 +121,9 @@ def _audience(
         return Audience.INTEREST if note and not first else Audience.PRESCRIBER
     if statement["topic"] == Topic.CARRIER:
         return Audience.FAMILY
-    if statement["topic"] == Topic.RISKS and claim.get("type") != "pgs":
+    # A score and a single research association place nobody among the ill.
+    research = claim.get("type") in ("pgs", "gwas_association")
+    if statement["topic"] == Topic.RISKS and not research:
         return Audience.DOCTOR
     return Audience.INTEREST
 
@@ -102,9 +131,11 @@ def _audience(
 def labels(statement: dict[str, Any]) -> dict[str, Any]:
     """The labels of a statement in `genokeeper.query`'s shape."""
     claim = statement["claim"] if isinstance(statement["claim"], dict) else {}
-    typical = _typical(claim, statement["gene_call"] or {})
+    typical = _typical(statement["kind"], claim, statement["gene_call"] or {})
     return {
         "audience": _audience(statement, claim, typical),
         "typical": typical,
-        "sensitive": _sensitive(statement, claim),
+        "sensitive": sensitive(
+            statement["gene"], statement["sources"][0]["source"], claim
+        ),
     }

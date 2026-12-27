@@ -43,7 +43,16 @@ on Python 3.15.
   stays so, and the default view leaves it out (BR-216).
 - `genokeeper query`, `show` and `genotype` with `--json` say three more things about each result: whom it is for
   (`audience`), whether it is the one most people have (`typical`), and whether it is about dementia or another
-  late-onset brain disease (`sensitive`). Stored runs have them at once. The dashboard looks the same.
+  late-onset brain disease (`sensitive`). Stored runs have them at once. `typical` is worked out only for drug genes, repeats and
+  APOE; `sensitive` is a hint whose list may change, not a promise that every such result is marked.
+- **The dashboard opens with one topic closed: dementia and brain disease that starts late in life** (APOE,
+  Huntington disease, ALS, inherited ataxias, prion disease, the Alzheimer's and Parkinson's scores). While it is
+  closed, no list, count, search or change includes it. One card, the same on every page whatever was found, opens it
+  until the page is loaded again. It is no protection: the page's file still holds these results, and so do
+  `genokeeper query` and the other commands.
+- **Each row on the dashboard says how accurate it is and which ordinary test answers better**: the measured chance
+  that the reading is wrong, or that nobody measured it, and, for example, a cholesterol blood test beside the
+  cholesterol score or MLPA beside a deletion.
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
   instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that

@@ -102,6 +102,22 @@ function standsOut(f) {
   return ["clinvar_germline", "predicted_variant"].includes(claim.type) || ["risks", "drugs", "carrier"].includes(f.topic);
 }
 
+// The closed topic's card, the same on every page: while closed it says nothing of what was
+// found; opened, it holds the topic's rows.
+function renderTopic(rows) {
+  const button = el("button", "chip", t(topicOpen ? "topic_close" : "topic_open"));
+  button.type = "button";
+  button.setAttribute("aria-expanded", String(topicOpen));
+  button.addEventListener("click", () => {
+    topicOpen = !topicOpen;
+    matched.search = null; // the counts kept for the other state
+    render();
+  });
+  const box = document.getElementById("topic");
+  box.replaceChildren(el("b", "", t(topicOpen ? "topic_opened" : "topic_closed")), el("div", "", t("topic_about")), button);
+  if (topicOpen) box.append(...(rows.length ? rows : [el("p", "note", t("topic_empty"))]));
+}
+
 function renderFeed() {
   const view = data.views[`${state.reliability}|${state.validity}|${state.topic}`];
   chips();
@@ -113,13 +129,14 @@ function renderFeed() {
   // others are named by topic above the feed, each opening its row.
   const rows = new Map(shown.map((id) => [id, row(data.items[id])]));
   const standing = shown.filter((id) => !data.items[id].typical);
-  const folds = byTopic(shown.filter((id) => data.items[id].typical)).map(([name, ids]) => {
+  renderTopic(shown.filter((id) => closed.has(id)).map((id) => rows.get(id)));
+  const folds = byTopic(shown.filter((id) => data.items[id].typical && !closed.has(id))).map(([name, ids]) => {
     const fold = el("details", "fold");
     fold.open = Boolean(state.search);
     fold.append(el("summary", "", t("typical", { n: ids.length, topic: TOPICS[name] || name })), ...ids.map((id) => rows.get(id)));
     return fold;
   });
-  document.getElementById("feed").replaceChildren(...standing.map((id) => rows.get(id)), ...folds);
+  document.getElementById("feed").replaceChildren(...standing.filter((id) => !closed.has(id)).map((id) => rows.get(id)), ...folds);
   const out = document.getElementById("stands-out");
   const outstanding = standing.filter((id) => standsOut(data.items[id]));
   out.replaceChildren(...(outstanding.length ? [el("b", "", t("stands_out"))] : []));
@@ -147,7 +164,7 @@ function renderFeed() {
         render();
         writeHash();
       });
-      line.append(more);
+      line.append(" ", more);
     }
     out.append(line);
   }
@@ -156,7 +173,7 @@ function renderFeed() {
 
   // One clause per reason, the research layer's with or without a genotype as one.
   const hidden = new Map();
-  for (const [reason, n] of Object.entries(view.hidden)) {
+  for (const [reason, n] of Object.entries(less(view.hidden, view.closed.hidden))) {
     const text = reason.endsWith("research_association") ? reasonText("research_association") : reasonText(reason);
     hidden.set(text, (hidden.get(text) || 0) + n);
   }
@@ -173,14 +190,15 @@ function renderFeed() {
 
   const unassessed = document.getElementById("unassessed");
   unassessed.replaceChildren();
-  if (view.unassessed.total) {
+  const { total: sites, by_gene: genes } = less(view.unassessed, view.closed.unassessed);
+  if (sites) {
     const list = el("ul");
-    for (const [gene, entry] of Object.entries(view.unassessed.by_gene)) {
+    for (const [gene, entry] of Object.entries(genes).filter(([, entry]) => entry.sites)) {
       const reasons = Object.entries(entry.reasons).map(([reason, n]) => `${reason} (${n})`);
       list.append(el("li", "", `${gene || t("no_gene")}: ${entry.sites}; ${reasons.join("; ")}`));
     }
     unassessed.append(
-      el("b", "", t("unassessed", { n: view.unassessed.total })),
+      el("b", "", t("unassessed", { n: sites })),
       list,
     );
   }
