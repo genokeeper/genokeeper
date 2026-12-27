@@ -88,6 +88,17 @@ version or a section still marked unreleased, publishes to PyPI by trusted publi
 `pypi` environment) and opens the GitHub release with that section as its notes, which Zenodo
 archives under a DOI.
 
+Before it, read ClinVar's classes per disease again, against the newest ClinVar VCF of the lab. The
+list in the package goes out of date without a sign, as no refresh fetches it:
+
+```bash
+uv run python scripts/clinvar_disease_classes.py <lab>/clinvar/<date>/clinvar_GRCh38.vcf.gz > /tmp/classes.tsv
+diff src/genokeeper/resources/clinvar_disease_classes.tsv /tmp/classes.tsv
+```
+
+Read each changed or new row on ClinVar's page before taking it: leave out a tumour finding or a
+class that rests on a drug, and say so in the file. A new version (`vcv`) alone changes nothing.
+
 The HG002 demo is published apart from a release, from the maintainer's machine, and no demo
 file is attached to a release of this repository (Zenodo would archive it):
 

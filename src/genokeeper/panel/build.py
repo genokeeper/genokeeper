@@ -10,6 +10,7 @@ import re
 import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +18,7 @@ import pysam
 
 from genokeeper.annotate.vep import fasta_contigs
 from genokeeper.evidence.clingen import Curation
-from genokeeper.evidence.clinvar import clnsig_class
+from genokeeper.evidence.clinvar import clnsig_class, stars
 from genokeeper.evidence.disease import own_gene, parse_clndisdb
 from genokeeper.genelists import LISTED, GeneList
 from genokeeper.tools import run_tool
@@ -146,12 +147,70 @@ class Claim:
     consequence: str = ""
     # Every gene the record overlaps, `gene` first (`own_genes`).
     genes: Sequence[str] = ()
+    # The RCV record of a claim from `DISEASE_CLASSES_FILE`; empty for the VCF's own.
+    rcv: str = ""
+
+
+DISEASE_CLASSES_FILE = "clinvar_disease_classes.tsv"
+_CLASS_COLUMNS = [
+    "variation_id",
+    "gene",
+    "rcv",
+    "clnsig",
+    "clnrevstat",
+    "mondo",
+    "condition",
+    "vcv",
+]
+
+
+@dataclass(frozen=True)
+class DiseaseClass:
+    """ClinVar's class for one disease of a variant whose class in the VCF is
+    `drug_response` alone, written as the VCF writes a record's."""
+
+    rcv: str
+    clnsig: str
+    clnrevstat: str
+    disease_ids: str
+    condition: str
+
+
+def parse_disease_classes(text: str) -> dict[int, DiseaseClass]:
+    """`DISEASE_CLASSES_FILE` by variation ID. Refuses a row of another shape, a duplicate,
+    and a class that is not pathogenic at two stars or more."""
+    rows = [x.split("\t") for x in text.splitlines() if x and not x.startswith("#")]
+    if not rows or rows[0] != _CLASS_COLUMNS:
+        raise ValueError(f"expected the header {_CLASS_COLUMNS}")
+    found: dict[int, DiseaseClass] = {}
+    for row in rows[1:]:
+        if len(row) != len(_CLASS_COLUMNS):
+            raise ValueError(f"{row}: expected {len(_CLASS_COLUMNS)} columns")
+        number, _gene, rcv, clnsig, status, mondo, condition, _vcv = row
+        if (
+            int(number) in found
+            or not re.fullmatch(r"RCV\d{9}", rcv)
+            or not re.fullmatch(r"MONDO:\d{7}", mondo)
+            or clnsig_class(clnsig) != "pathogenic"
+            or stars(status) < 2
+        ):
+            raise ValueError(f"{row}: a duplicate, or not a reviewed pathogenic class")
+        found[int(number)] = DiseaseClass(
+            rcv, clnsig, status, f"MONDO:{mondo}", condition
+        )
+    return found
+
+
+def load_disease_classes() -> dict[int, DiseaseClass]:
+    path = files("genokeeper").joinpath("resources", DISEASE_CLASSES_FILE)
+    return parse_disease_classes(path.read_text(encoding="utf-8"))
 
 
 @dataclass(frozen=True)
 class ClaimSet:
-    """The claims of one ClinVar GRCh38 release, its records counted, and where every
-    record that is no claim went (`CLAIM_DROP_REASONS`)."""
+    """The claims of one ClinVar GRCh38 release, its records counted (a second claim of
+    one, `build_claims`, counts as a record more), and where every record that is no claim
+    went (`CLAIM_DROP_REASONS`)."""
 
     claims: list[Claim]
     input_rows: int
@@ -228,7 +287,11 @@ def build_claims(
 
     Gene, CLNSIG, review status, rsID, condition and its IDs come from the record itself:
     the GRCh38 release alone, no GRCh37 join. The gene is the first listed symbol of
-    GENEINFO, else its first symbol, until `own_genes` reads the curations."""
+    GENEINFO, else its first symbol, until `own_genes` reads the curations.
+
+    A record of the whole class `drug_response` that `load_disease_classes` lists gives a
+    second claim, ClinVar's class for the disease (BR-202)."""
+    classes = load_disease_classes()
     genes = {gene for name in LISTED for gene in lists[name].genes}
     contigs = fasta_contigs(fasta)
     dropped: dict[str, int] = dict.fromkeys(CLAIM_DROP_REASONS, 0)
@@ -290,8 +353,14 @@ def build_claims(
                 genes=symbols,
             )
         )
+        disease = classes.get(record.variation_id)
+        if disease is not None and record.info["CLNSIG"] == "drug_response":
+            claims.append(replace(claims[-1], **vars(disease)))
+            input_rows += 1
     order = {name: i for i, name in enumerate(contigs)}
-    claims.sort(key=lambda c: (order[c.chrom], c.pos, c.ref, c.alt, c.variation_id))
+    claims.sort(
+        key=lambda c: (order[c.chrom], c.pos, c.ref, c.alt, c.variation_id, c.rcv)
+    )
     return ClaimSet(claims=claims, input_rows=input_rows, dropped=dropped)
 
 

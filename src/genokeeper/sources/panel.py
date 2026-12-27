@@ -8,6 +8,8 @@ from dataclasses import dataclass, replace
 from genokeeper.evidence.clinvar import (
     CFTR_5T,
     CFTR_5T_NOTE,
+    FACTOR_V_LEIDEN,
+    FACTOR_V_LEIDEN_NOTE,
     ValidityGrade,
     clnsig_class,
     grade_clinvar,
@@ -83,10 +85,14 @@ def clinvar_statement(
     source_version: str,
     lists: Mapping[str, GeneList],
     cpic_levels: Mapping[tuple[str, str], str] | None = None,
+    rcv: str = "",
+    dosage: str | None = None,
 ) -> Fields:
-    """One ClinVar statement row, `clinvar:<variation_id>`; an unmapped CLNSIG's alert
+    """One ClinVar statement row, `clinvar:<variation_id>`, or `clinvar:<variation_id>:<rcv>`
+    for ClinVar's class of one disease beside the record's own row (`Claim.rcv`); an unmapped CLNSIG's alert
     joins the reason, and so does why a loss of function is not ACMG SF's
-    (`sf_loss_note`) and what CFTR's 5T means (`CFTR_5T_NOTE`). `actionable` is a finding ACMG SF v3.3 would report
+    (`sf_loss_note`) and what CFTR's 5T means (`CFTR_5T_NOTE`)
+    or one copy (`dosage`) of Factor V Leiden (`FACTOR_V_LEIDEN_NOTE`). `actionable` is a finding ACMG SF v3.3 would report
     (`evidence.clinvar.sf_actionable`, from the grade's kind and topic and the claim's
     molecular `consequence`), or a drug_response claim whose gene a drug its condition names
     pairs with at CPIC level A or B (`cpic_levels`, `evidence.pgx.cpic_actionable`)."""
@@ -94,7 +100,14 @@ def clinvar_statement(
         clnsig=clnsig, gene=gene, kind=grade.kind, consequence=consequence
     )
     carried_5t = variation_id == CFTR_5T and grade.kind is Kind.FINDING
-    notes = (grade.reason, grade.alert, loss, CFTR_5T_NOTE if carried_5t else None)
+    leiden = variation_id == FACTOR_V_LEIDEN and rcv and dosage == "1"
+    notes = (
+        grade.reason,
+        grade.alert,
+        loss,
+        CFTR_5T_NOTE if carried_5t else None,
+        FACTOR_V_LEIDEN_NOTE if leiden else None,
+    )
     reason = "; ".join(r for r in notes if r) or None
     actionable = sf_actionable(
         clnsig=clnsig,
@@ -110,7 +123,7 @@ def clinvar_statement(
     )
     return {
         "run_id": run_id,
-        "statement_id": f"clinvar:{variation_id}",
+        "statement_id": f"clinvar:{variation_id}" + (f":{rcv}" if rcv else ""),
         "kind": str(grade.kind),
         "vid": vid,
         "gene": gene,
@@ -180,6 +193,9 @@ def grade_claim(
     dominant = dominance(named, claim.condition, known, rated)
     if truncates(claim.consequence) and claim.gene not in ctx.haploinsufficient:
         dominant = replace(dominant, only=False)
+    inheritance = ctx.inheritance.get(claim.gene)
+    if claim.rcv and dominant.only:
+        inheritance = inheritance or "AD"  # F5 is in no list and not in CGD
     curation = match_curation(
         claim.gene,
         named,
@@ -201,7 +217,7 @@ def grade_claim(
         ba1_exceptions=ctx.ba1_exceptions,
         dosage=called.dosage,
         grading=ctx.grading,
-        inheritance="AR" if curation.recessive else ctx.inheritance.get(claim.gene),
+        inheritance="AR" if curation.recessive else inheritance,
         male=ctx.male,
         haploid=ctx.haploid(claim.chrom, claim.pos),
         clinpgx=ctx.clinpgx,
@@ -246,6 +262,8 @@ class ClaimsSource:
                 source_version=ctx.source_version,
                 lists=ctx.lists,
                 cpic_levels=ctx.cpic_levels,
+                rcv=claim.rcv,
+                dosage=called.dosage,
             )
             rows.append(
                 Row(

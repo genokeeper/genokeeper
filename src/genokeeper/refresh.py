@@ -361,10 +361,9 @@ def publications(lab: Path, root: Path, run_id: str) -> dict[str, dict[str, list
     states = history.states(root, run_id, ids)
     rsids = {sid: s.rsid for sid, s in states.items() if s.rsid}
     variations = {
-        sid: sid.removeprefix("clinvar:")
+        sid: number  # `clinvar:642:RCV000454249`, a disease's own class, is 642's too
         for sid in ids
-        if sid.startswith("clinvar:")
-        and _DIGITS.fullmatch(sid.removeprefix("clinvar:"))
+        if sid.startswith("clinvar:") and _DIGITS.fullmatch(number := sid.split(":")[1])
     }
     litvar = _newest_file(lab, "litvar", LITVAR_FILE)
     cited = _newest_file(lab, "clinvar_citations", CITATIONS_FILE)

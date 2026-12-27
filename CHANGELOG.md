@@ -5,11 +5,16 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [Unreleased]
 
-A few ClinVar records that name a disease ClinGen rates badly are now read by their other diseases, and a new demo
-command avoids an install that seems to hang on Python 3.15. **Run `genokeeper refresh` or `genokeeper run`
-again** for the first: your stored results stay as they were until you do. No alignment, variant calling or
-calibration is repeated for it.
+Factor V Leiden and 15 more variants that ClinVar's file lists only under a drug now also show the disease ClinVar
+names for them, and a few ClinVar records that name a disease ClinGen rates badly are now read by their other
+diseases. **Run `genokeeper run` or `genokeeper refresh` again** to see both: ClinVar's claims are built and looked
+up in your stored calls again; the alignment, the variant calling and the calibration are not repeated. A new demo
+command also avoids an install that seems to hang on Python 3.15.
 
+- **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
+  variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
+  copy is carrier status), two each in RYR1 and CACNA1S (malignant hyperthermia) and six in DPYD (enzyme deficiency,
+  a finding only at two copies). The drug rows stay as they were (BR-202).
 - One copy of a variant is now a risk when every disease its ClinVar record names is dominant, leaving out one
   that ClinGen rates Limited, Disputed or Refuted for the gene. Before, that one disease kept the copy at "no
   finding". In ClinVar's release of 2026-12-08 this changes 14 records: two pathogenic ones (ATP6V1A 2627987 and

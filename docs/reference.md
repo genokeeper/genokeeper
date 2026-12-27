@@ -649,7 +649,14 @@ the annotations. ClinVar's record does not say which genotype it means or in whi
 beside ClinPGx annotations it draws no conclusion, whether you carry the variant or not: it is
 unassessed and names them with their drugs, and the verdicts are theirs alone. A ClinVar
 drug-response record with no ClinPGx annotation is a limited finding when carried, and its reason
-says the same of its direction (BR-217). A refresh grades the same
+says the same of its direction (BR-217). ClinVar's VCF holds one class per variant, and an expert
+panel's drug class outranks the laboratories' class for a disease. For 16 such variants (Factor V
+Leiden, five in CFTR, six in DPYD, two each in RYR1 and CACNA1S) a list in the package
+(`clinvar_disease_classes.tsv`) holds ClinVar's own class for the disease, pathogenic or likely
+pathogenic at two stars or more with no conflict. Each gives a second row,
+`clinvar:<variation_id>:<RCV accession>`, graded like any pathogenic record; the drug row stays
+(BR-202). The list is as old as the version of genokeeper, and a row on it counts only while the VCF
+still says `drug_response` alone. A refresh grades the same
 calls by this rule, so a drug result can change grade at it.
 
 <a id="clinpgx-direction"></a>**Which genotype a ClinPGx annotation is about.** ClinPGx writes one text for each genotype, and
