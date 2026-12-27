@@ -15,10 +15,11 @@ calibration is repeated for it.
   finding". In ClinVar's release of 2026-12-08 this changes 14 records: two pathogenic ones (ATP6V1A 2627987 and
   PIK3R1 60763) and 12 with conflicting classifications, which stay graded as conflicting. PIK3R1's truncating variants
   stay no finding at one copy, because ClinGen does not say that losing one copy of the gene is enough (BR-216).
-- Two different variants in one gene are now read as a possible pair when a recessive disease is what each was
-  graded on, also in a gene no list calls recessive. Six records can now be half of such a pair; in that
-  release only KCNE1 has two of them (BR-216).
-
+- Two different pathogenic ClinVar variants in one gene are now read as a possible pair, "two heterozygous
+  variants; phase unknown", when one of them was graded on a recessive disease its record names, also in a gene
+  no list calls recessive. Before, that one stayed "no finding". In that release this concerns RAD50, ROBO1,
+  KCNE1, AFG2B and ATP5F1D. The pair raises neither variant's level: a RAD50 partner graded as conflicting
+  stays so, and the default view leaves it out (BR-216).
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
   instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that

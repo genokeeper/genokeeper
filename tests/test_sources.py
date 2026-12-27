@@ -21,6 +21,7 @@ from genokeeper.genelists import load_gene_lists
 from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim, ClaimSet
+from genokeeper.phasing import IN_CIS_REASON, Phase
 from genokeeper.sources import Collected, Row, RunContext, write_collected
 from genokeeper.sources.panel import ClaimsSource, clinvar_claim, grade_claim
 from genokeeper.sources.promote import candidate_pairs, promote_compound_hets
@@ -356,53 +357,131 @@ def test_one_copy_of_a_lifted_claim_follows_the_disease_that_lifted_it(
     assert (one.kind, two.kind, two.level) == ("non_finding", "finding", "strong")
 
 
-def test_two_lifted_claims_pair_by_the_disease_that_lifted_them(tmp_path: Path) -> None:
-    """KCNE1 13475 and 430060: Limited by ClinGen for long QT syndrome 5, lifted by recessive
-    Jervell and Lange-Nielsen syndrome 2. No list and no CGD row calls KCNE1 recessive, so
-    the pair is read by what placed each copy. One that names long QT alone is no half."""
-    long_qt, jervell = "MONDO:0013372", "MONDO:0012871"
-    limited = Curation(long_qt, "Limited", frozenset({"AD"}), "long QT syndrome 5")
-    strong = Curation(jervell, "Strong", frozenset({"AR"}), "Jervell syndrome 2")
+LONG_QT, JERVELL = "MONDO:0013372", "MONDO:0012871"
+
+
+def _kcne1(n: int, *named: str, dosage: str = "1") -> tuple[Claim, Called]:
+    """A pathogenic KCNE1 record of `named` diseases, and a call at it."""
+    pos = 34_449_400 + n % 100
+    claim = Claim(
+        variation_id=n,
+        gene="KCNE1",
+        clnsig="Pathogenic",
+        clnrevstat="criteria_provided,_multiple_submitters,_no_conflicts",
+        disease_ids="|".join(f"MONDO:{mondo}" for mondo in named),
+        condition="|".join(["disease"] * len(named)),
+        chrom="chr21",
+        pos=pos,
+        ref="A",
+        alt="G",
+        vid=f"GRCh38:chr21:{pos}:A:G",
+        rsid=None,
+    )
+    gt = {"0": "0/0", "1": "0/1", "2": "1/1"}[dosage]
+    return claim, Called(gt, dosage, RowType.PASS, 50, 30, (15, 15, 0), 0.5, ())
+
+
+def _paired(
+    tmp_path: Path,
+    *carried: tuple[Claim, Called],
+    phase: Phase = Phase.UNPHASED,
+    word: str = "Limited",
+    more: tuple[Row, ...] = (),
+) -> tuple[int, list[tuple[object, ...]]]:
+    """How many pairs phasing is asked about, and each statement after the promotion:
+    KCNE1's long QT syndrome 5 is `word` by ClinGen, Jervell and Lange-Nielsen syndrome 2
+    recessive by GenCC, and nothing calls the gene recessive."""
+    bad = Curation(LONG_QT, word, frozenset({"AD"}), "long QT syndrome 5")
+    strong = Curation(JERVELL, "Strong", frozenset({"AR"}), "Jervell syndrome 2")
     ctx = replace(
         _ctx(tmp_path, "20261020T000000Z-abcdef"),
-        curations={"KCNE1": [limited]},
-        gene_level={"KCNE1": "Limited"},
-        diseases={"KCNE1": [limited, strong]},
+        curations={"KCNE1": [bad]},
+        gene_level={"KCNE1": word},
+        diseases={"KCNE1": [bad, strong]},
         inheritance={},
     )
-    het = Called("0/1", "1", RowType.PASS, 50, 30, (15, 15, 0), 0.5, ())
     graded = Reliability(p_wrong=1e-5, level=Level.HIGH, flags=(), warnings=())
-
-    def claim(n: int, pos: int, *named: str) -> Claim:
-        return Claim(
-            variation_id=n,
-            gene="KCNE1",
-            clnsig="Pathogenic",
-            clnrevstat="criteria_provided,_multiple_submitters,_no_conflicts",
-            disease_ids="|".join(f"MONDO:{mondo}" for mondo in named),
-            condition="|".join(["disease"] * len(named)),
-            chrom="chr21",
-            pos=pos,
-            ref="A",
-            alt="G",
-            vid=f"GRCh38:chr21:{pos}:A:G",
-            rsid=None,
+    source = ClaimsSource(
+        ClaimSet(claims=[c for c, _ in carried], input_rows=len(carried), dropped={}),
+        [(claim, call, graded) for claim, call in carried],
+    )
+    collected = [source.collect(ctx), Collected("vep", list(more), {}, len(more), {})]
+    given = (ctx.lists, ctx.inheritance, ctx.haploid)
+    pairs = candidate_pairs(collected, *given)
+    out = promote_compound_hets(collected, *given, dict.fromkeys(pairs, phase))
+    keys = ("kind", "topic", "validity", "actionable")
+    found = [r.statement for c in out for r in c.rows]
+    return len(pairs), [
+        # The reason's last part is the pairing's, which holds a "; " of its own.
+        (
+            *(s[k] for k in keys),
+            REASON
+            if str(s["reason"]).endswith(REASON)
+            else str(s["reason"]).split("; ")[-1],
         )
+        for s in found
+    ]
 
-    def pairs(*claims: Claim) -> tuple[int, list[tuple[object, object]]]:
-        source = ClaimsSource(
-            ClaimSet(claims=list(claims), input_rows=len(claims), dropped={}),
-            [(c, het, graded) for c in claims],
-        )
-        collected = [source.collect(ctx)]
-        given = (ctx.lists, ctx.inheritance, ctx.haploid)
-        (out,) = promote_compound_hets(collected, *given)
-        found = [(r.statement["kind"], r.statement["topic"]) for r in out.rows]
-        return len(candidate_pairs(collected, *given)), found
 
-    first = claim(13475, 34_449_400, jervell, long_qt)
-    second = claim(430060, 34_449_500, jervell, long_qt)
-    assert pairs(first) == (0, [("non_finding", None)])
-    assert pairs(first, second) == (1, [("finding", "risks")] * 2)
-    alone = claim(1, 34_449_600, long_qt)
-    assert pairs(first, alone) == (0, [("non_finding", None), ("finding", "risks")])
+FIRST = _kcne1(13475, JERVELL, LONG_QT)
+ORDINARY = _kcne1(1, LONG_QT)
+
+
+def test_two_lifted_claims_pair_by_the_disease_that_lifted_them(tmp_path: Path) -> None:
+    """KCNE1 13475 and 430060: Limited by ClinGen for long QT syndrome 5, lifted by recessive
+    Jervell and Lange-Nielsen syndrome 2: the pair is read by what placed each copy."""
+    count, (alone,) = _paired(tmp_path, FIRST)
+    assert (count, alone[0]) == (0, "non_finding")
+    count, both = _paired(tmp_path, FIRST, _kcne1(430060, JERVELL, LONG_QT))
+    assert (count, both) == (1, [("finding", "risks", "strong", False, REASON)] * 2)
+
+
+@pytest.mark.parametrize(
+    ("word", "level"), [("Limited", "limited"), ("Refuted", "conflicting")]
+)
+def test_a_lifted_copy_pairs_with_an_ordinary_one_which_keeps_its_level(
+    tmp_path: Path, word: str, level: str
+) -> None:
+    """Two pathogenic variants of one gene are told as a possible pair (design decision,
+    2026-12-27); a partner graded on the badly rated disease (RAD50's) is no surer for it."""
+    count, (lifted, partner) = _paired(tmp_path, FIRST, ORDINARY, word=word)
+    assert count == 1
+    assert lifted == ("finding", "risks", "strong", False, REASON)
+    assert partner == ("finding", "risks", level, False, REASON)
+
+
+def test_a_lifted_copy_in_cis_with_an_ordinary_one_is_one_copy(tmp_path: Path) -> None:
+    _, rows = _paired(tmp_path, FIRST, ORDINARY, phase=Phase.IN_CIS)
+    assert [(r[0], r[-1]) for r in rows] == [
+        ("non_finding", IN_CIS_REASON),
+        ("finding", IN_CIS_REASON),
+    ]
+
+
+@pytest.mark.parametrize("dosage", ["0", "2"])
+def test_ordinary_copies_pair_only_beside_a_lifted_het(
+    tmp_path: Path, dosage: str
+) -> None:
+    """Every claim is collected, carried or not: a lifted one the person has no copy of,
+    or two, makes no pair of two ordinary ones."""
+    lifted = _kcne1(13475, JERVELL, LONG_QT, dosage=dosage)
+    count, rows = _paired(tmp_path, lifted, ORDINARY, _kcne1(2, LONG_QT))
+    assert count == 0
+    assert all(REASON not in str(r) for r in rows)
+
+
+def test_a_predicted_variant_is_no_partner_of_a_lifted_copy(tmp_path: Path) -> None:
+    """The partner is a pathogenic record of ClinVar's; nothing calls the gene recessive."""
+    vid = "GRCh38:chr21:34449777:A:G"
+    statement: dict[str, object] = {
+        "gene": "KCNE1",
+        "vid": vid,
+        "source": "vep",
+        "kind": "non_finding",
+        "topic": None,
+        "validity": None,
+        "actionable": False,
+        "reason": "predicted, not classified",
+    }
+    row = Row(None, {"vid": vid, "dosage": "1"}, statement)
+    assert _paired(tmp_path, FIRST, more=(row,))[0] == 0

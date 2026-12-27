@@ -1341,9 +1341,11 @@ ACMG SF reports every heterozygous woman. A record is graded on ClinGen's curati
 it names. Where that is Disputed, Refuted or Limited and the record names another disease that
 GenCC rates Definitive, Strong or Moderate for the gene, the better one decides, the reason
 names both ratings, and one copy is placed as recessive when that disease is, unless ClinGen
-supports a dominant disease of the gene. Two such copies in one gene are then read as a possible
-pair, though no list calls the gene recessive (KCNE1 13475 and 430060); one such copy beside a
-variant placed by the gene is not. A disease ClinGen rates so says nothing of one copy: a record
+supports a dominant disease of the gene. Such a copy and any other pathogenic ClinVar variant of
+the gene are then read as a possible pair, though no list calls the gene recessive (in this
+release in RAD50, ROBO1, KCNE1, AFG2B and ATP5F1D). The pair changes neither one's level: a
+partner graded on the badly rated disease stays conflicting or limited, so the default view
+shows the other alone. A disease ClinGen rates so says nothing of one copy: a record
 whose other diseases are all dominant is a risk (ATP6V1A 2627987, PIK3R1 60763), unless it is
 truncating and ClinGen does not score one lost copy as sufficient (PIK3R1's truncating variants).
 ClinGen's word outranks GenCC's on the same disease, a subtype of the badly rated disease (by
