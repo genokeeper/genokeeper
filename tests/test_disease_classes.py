@@ -35,9 +35,10 @@ LISTS = load_gene_lists()
 PANEL = "reviewed_by_expert_panel"
 TWO = "criteria_provided,_multiple_submitters,_no_conflicts"
 GENES = {17626: "CACNA1S", 53365: "CFTR", 432: "DPYD", 642: "F5", 12984: "RYR1"}
-# ClinGen's curation of each disease the list names (gene-validity file of 2026-12-13).
+# The curation of each disease the list names, in the files of 2026-12-13: ClinGen's, and
+# GenCC's for DPYD, which ClinGen does not curate.
 CURATED = {
-    "CACNA1S": Curation("MONDO:0011163", "Definitive", frozenset({"AD"}), "MHS5"),
+    "CACNA1S": Curation("MONDO:0011163", "Moderate", frozenset({"AD"}), "MHS5"),
     "CFTR": Curation("MONDO:0009061", "Definitive", frozenset({"AR"}), "CF"),
     "DPYD": Curation("MONDO:0010130", "Definitive", frozenset({"AR"}), "DPD"),
     "F5": Curation("MONDO:0008560", "Definitive", frozenset({"AD"}), "thrombophilia"),
@@ -77,7 +78,7 @@ def _collect(tmp_path: Path, found: ClaimSet, dosage: str) -> Collected:
         lists=LISTS,
         grading=load_grading(),
         curations=curations,
-        gene_level={gene: "Definitive" for gene in CURATED},
+        gene_level={gene: c.classification for gene, c in CURATED.items()},
         faf=FafTable.open(write_faf_table(tmp_path / "faf", faf)),
         ba1_exceptions=frozenset(),
         inheritance={"DPYD": "AR"},  # as CGD has it; F5 is not in it
@@ -130,6 +131,30 @@ def test_factor_v_leiden_is_a_strong_risk_beside_its_drug_row(
     claim = json.loads(str(disease["claim"]))
     assert claim["condition"] == "Thrombophilia_due_to_activated_protein_C_resistance"
     assert claim["variation_id"] == 642 and disease["source_id"] == "642"
+
+
+@pytest.mark.parametrize("dosage", ["1", "2"])
+def test_factor_v_leiden_reads_the_same_when_the_vcf_gives_the_disease_class(
+    tmp_path: Path, dosage: str
+) -> None:
+    """Then the list adds no row, and the record names F5's recessive deficiency too."""
+    clnsig = "Pathogenic/Pathogenic,_low_penetrance|drug_response"
+    found = _claims(tmp_path, (642, "F5", clnsig))
+    whole = replace(
+        found.claims[0],
+        clnrevstat=TWO,
+        disease_ids="MONDO:MONDO:0009210|MONDO:MONDO:0008560",
+        condition="Hereditary_factor_V_deficiency_disease|Thrombophilia",
+    )
+    rows = _rows(_collect(tmp_path, replace(found, claims=[whole]), dosage))
+    row = rows["clinvar:642"]
+    assert (row["kind"], row["topic"], row["validity"]) == (
+        "finding",
+        "risks",
+        "strong",
+    )
+    reasons = [ABOVE_BS1_NOTE] + [FACTOR_V_LEIDEN_NOTE] * (dosage == "1")
+    assert row["reason"] == "; ".join(reasons)
 
 
 @pytest.mark.parametrize(

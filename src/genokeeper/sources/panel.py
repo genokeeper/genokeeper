@@ -24,7 +24,7 @@ from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim, ClaimSet
 from genokeeper.sources import Collected, Fields, Row, RunContext
-from genokeeper.store.db import Kind, Level
+from genokeeper.store.db import Kind, Level, Topic
 
 CLAIMS_TOOL = "clinvar"
 # Written into every stored claim since before the rename to genokeeper; a new name would be
@@ -100,13 +100,13 @@ def clinvar_statement(
         clnsig=clnsig, gene=gene, kind=grade.kind, consequence=consequence
     )
     carried_5t = variation_id == CFTR_5T and grade.kind is Kind.FINDING
-    leiden = variation_id == FACTOR_V_LEIDEN and rcv and dosage == "1"
+    leiden = variation_id == FACTOR_V_LEIDEN and grade.topic is Topic.RISKS
     notes = (
         grade.reason,
         grade.alert,
         loss,
         CFTR_5T_NOTE if carried_5t else None,
-        FACTOR_V_LEIDEN_NOTE if leiden else None,
+        FACTOR_V_LEIDEN_NOTE if leiden and dosage == "1" else None,
     )
     reason = "; ".join(r for r in notes if r) or None
     actionable = sf_actionable(
@@ -192,8 +192,8 @@ def grade_claim(
     if truncates(claim.consequence) and claim.gene not in ctx.haploinsufficient:
         dominant = replace(dominant, only=False)
     inheritance = ctx.inheritance.get(claim.gene)
-    if claim.rcv and dominant.only:
-        inheritance = inheritance or "AD"  # F5 is in no list and not in CGD
+    if claim.variation_id == FACTOR_V_LEIDEN:
+        inheritance = "AD"  # its thrombophilia's; F5 is in no list and not in CGD
     curation = match_curation(
         claim.gene,
         named,

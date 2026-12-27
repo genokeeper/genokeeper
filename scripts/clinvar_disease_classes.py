@@ -13,6 +13,7 @@ import re
 import sys
 import time
 import xml.etree.ElementTree as ET
+from datetime import date
 from importlib.resources import files
 
 import pysam
@@ -38,7 +39,9 @@ def candidates(vcf: str) -> dict[str, dict[str, tuple[str, str]]]:
         for part, name in zip(ids, names, strict=True):
             mondo = re.search(r"MONDO:(MONDO:\d+)", part)
             medgen = re.search(r"MedGen:(\w+)", part)
-            if mondo and medgen and not re.search(r"response(_-_.*)?$", name):
+            # "Warfarin_response", never "Cone_dystrophy_with_supernormal_rod_response".
+            drug = re.fullmatch(r"[^_]+_response|.+_response_-_.+", name)
+            if mondo and medgen and not drug:
                 found.setdefault(str(rec.id), {})[medgen[1]] = (mondo[1], name)
     return found
 
@@ -89,7 +92,15 @@ def main() -> None:
     if read != len(ids):
         sys.exit(f"ClinVar gave {read} of {len(ids)} records")
     text = files("genokeeper").joinpath("resources", DISEASE_CLASSES_FILE).read_text()
-    print("".join(x for x in text.splitlines(True) if x[0] in "#v"), end="")
+    head = "".join(x for x in text.splitlines(True) if x[0] in "#v")
+    release = re.search(r"##fileDate=(\S+)", str(pysam.VariantFile(sys.argv[1]).header))
+    if release is None:
+        sys.exit(f"{sys.argv[1]}: no ##fileDate")
+    dates = f"VCF of {release[1]}, read {date.today()}"
+    head, changed = re.subn(r"VCF of [\d-]+, read [\d-]+", dates, head)
+    if changed != 1:
+        sys.exit(f"{DISEASE_CLASSES_FILE}: no line with its dates")
+    print(head, end="")
     print(
         "\n".join(
             sorted(lines, key=lambda x: (x.split("\t")[1], int(x.split("\t")[0])))
