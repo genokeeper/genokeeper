@@ -13,7 +13,8 @@ an install that seems to hang on Python 3.15.
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
   copy is carrier status), two each in RYR1 and CACNA1S (malignant hyperthermia) and six in DPYD (enzyme deficiency,
-  a finding only at two copies). The drug rows stay as they were (BR-202).
+  a finding at two copies, or at one copy each of two variants unless both lie on the same chromosome copy). The
+  drug rows stay as they were (BR-202).
 
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
