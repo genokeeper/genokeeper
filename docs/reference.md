@@ -213,10 +213,11 @@ From `[deletions] depth_decides_from` (1 Mb) the depth decides: a heterozygous d
 long halves the read depth along it, so a call whose DELLY depth ratio does not drop below
 `max_depth_ratio` is withheld (unassessed, its value under `claim.withheld`) whatever its
 class's rate. From that length the ratio is taken over the bases a read can cover: DELLY counts the
-centromere and other gaps too, inside the call and beside it (BR-044). Such an event is one statement,
+centromere and other gaps too, which can make a false call look like a loss (BR-044). The correction only ever
+raises a ratio. Such an event is one statement,
 `deletions:large:<chrom>:<pos>-<end>`, which names every gene it hits under `claim.genes_hit`, and `query --gene`
 finds it by any of them. A call the depth supports keeps a statement per gene. On public HG002 (PCR-free) all 25
-shown calls of 1 Mb or more are withheld (up to 223 Mb, ratios 0.89 to 1.38; DELLY's own were 0.69 to 8.3): 25
+shown calls of 1 Mb or more are withheld (up to 223 Mb, ratios 0.89 to 8.3; the lowest was 0.69 before): 25
 statements where there were 97. The deletion table leaves such calls out of its rates.
 
 Slice 3e's repeat loci run from the one `expansionhunter` image, now built from source:

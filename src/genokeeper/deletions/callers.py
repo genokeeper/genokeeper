@@ -309,9 +309,11 @@ def over_readable(
 ) -> list[Deletion]:
     """`calls`, the `depth_ratio` of those of `min_length` or more taken over the bases a
     read can cover (BR-044). DELLY counts reads over the whole call and over half its length
-    on each side, a chromosome's end or the FASTA's N bases (centromeres, gaps) included, so
-    over 1 Mb its ratio says little: 0.69 to 8.3 on HG002's false calls, 0.89 to 1.4 here. A
-    ratio with nothing readable inside or beside the call stays DELLY's."""
+    on each side, a chromosome's end or the FASTA's N bases (centromeres, gaps) included: a
+    false call over chr1's centromere had 0.69, and 1.05 here. Only ever raised: beside a
+    centromere the flank's readable part holds repeats with too many reads, and leaving out
+    its N bases took a false call on HG002's chr2 from 0.91 to 0.65. A ratio with nothing
+    readable inside or beside the call stays DELLY's."""
     with pysam.FastaFile(str(fasta)) as reference:
 
         def readable(chrom: str, start: int, end: int) -> int:
@@ -328,7 +330,8 @@ def over_readable(
             )
             if not inside or not beside:
                 return d
-            return replace(d, depth_ratio=d.depth_ratio * beside / inside)
+            ratio = d.depth_ratio * max(beside / inside, 1)
+            return replace(d, depth_ratio=ratio)
 
         return [corrected(d) for d in calls]
 
