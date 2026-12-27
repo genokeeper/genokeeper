@@ -327,22 +327,18 @@ class ResearchScoreSource:
     sex: Sex | None = None
     tool: str = PRS_RESEARCH_TOOL
 
+    def _row(self, ctx: RunContext, score: ResearchScore) -> Row:
+        if self.failed is not None:
+            why = [f"research run failed: {self.failed}", score.why, RESEARCH_REASON]
+        elif wrong_sex := _wrong_sex(score, self.sex):
+            why = [wrong_sex]
+        else:
+            return _research_row(ctx, score, self.results[score.pgs_id])
+        return _research_statement(ctx, score, Kind.UNASSESSED, why, None)
+
     def collect(self, ctx: RunContext) -> Collected:
         """One statement per research score."""
-        rows = [
-            _research_statement(ctx, s, Kind.UNASSESSED, [wrong_sex], None)
-            if (wrong_sex := _wrong_sex(s, self.sex))
-            else _research_row(ctx, s, self.results[s.pgs_id])
-            if self.failed is None
-            else _research_statement(
-                ctx,
-                s,
-                Kind.UNASSESSED,
-                [f"research run failed: {self.failed}", s.why, RESEARCH_REASON],
-                None,
-            )
-            for s in self.scores
-        ]
+        rows = [self._row(ctx, score) for score in self.scores]
         return Collected(
             tool=self.tool, rows=rows, extra={}, input_rows=len(rows), dropped={}
         )
