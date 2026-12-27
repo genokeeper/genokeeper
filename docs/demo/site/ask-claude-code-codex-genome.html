@@ -30,7 +30,7 @@ Mac and keeps the results there. It refuses Illumina reads. <a href="https://git
 is about 690 MB, and the folder takes about 880 MB. Run these commands, then ask a question. For Codex, type <code>codex</code> in place
 of <code>claude</code> and trust the folder when it asks.</p>
 <pre><code>uvx --python 3.14 genokeeper demo
-cd ~/genokeeper-demo &amp;&amp; uv sync
+cd ~/genokeeper-demo &amp;&amp; uv sync --python 3.14
 claude</code></pre>
 <p>We tried both on macOS on 26 December 2026. Codex 0.177.1 with gpt-6.3-astra ran as above, in an interactive
 session with the folder trusted. Claude Code 2.1.354 with claude-opus-5-6 ran as <code>claude -p</code>, which prints one

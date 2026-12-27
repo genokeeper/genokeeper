@@ -78,6 +78,8 @@ Questions to try:
   3. List every change the last ClinVar update brought, below the default thresholds too.
 ```
 
+In that folder, type `uv sync --python 3.14` for the same reason.
+
 The same results are online at
 [genokeeper.github.io/genokeeper](https://genokeeper.github.io/genokeeper/).
 
