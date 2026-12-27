@@ -16,6 +16,10 @@ an install that seems to hang on Python 3.15.
   a finding at two copies, or at one copy each of two variants unless both lie on the same chromosome copy). The
   drug rows stay as they were (BR-202).
 
+- `genokeeper query`, `show` and `genotype` with `--json` say three more things about each result: whom it is for
+  (`audience`), whether it is the one most people have (`typical`), and whether it is about dementia or another
+  late-onset brain disease (`sensitive`). Stored runs have them at once. The dashboard looks the same.
+
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
   instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that

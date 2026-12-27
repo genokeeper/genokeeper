@@ -74,7 +74,7 @@ LEVELS = {
 # The landing's three counts: every change, then the entered or left at each list.
 TIERS = ((LOOSEST, True), (LOOSEST, False), (Filters(), False))
 M = messages("en")
-# dashboard.js's `SCALES`: `rel=<i>` and `ev=<i>` index these.
+# `SCALES` in the dashboard's `common.js`: `rel=<i>` and `ev=<i>` index these.
 REL = (Level.LOW, Level.MEDIUM, Level.HIGH)
 EV = (Validity.CONFLICTING, Validity.LIMITED, Validity.MODERATE, Validity.STRONG)
 SITE = "https://genokeeper.github.io/genokeeper/social.png"

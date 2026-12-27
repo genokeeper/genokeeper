@@ -12,33 +12,14 @@
   <p class="intended-use">{{intended_use}}</p>{{calls_note}}
   <h1>{{page_title}}</h1>
   <nav class="tabs">
-    <button type="button" class="tab" id="tab-feed">{{tab_feed}}</button>
-    <button type="button" class="tab" id="tab-changes">{{tab_changes}}</button>
+    {{tabs}}
   </nav>
   <div class="filters">
     <input type="search" id="search" aria-label="{{search_label}}" placeholder="{{search_placeholder}}">
     <div class="chips" id="chips"></div>
     <div class="matrix" id="matrix" role="group"></div>
   </div>
-  <section class="view" id="feed-view">
-    <p class="count" id="count"></p>
-    <div class="note" id="stands-out"></div>
-    <div id="feed"></div>
-    <div class="note" id="excluded"></div>
-    <div class="note" id="screened"></div>
-    <div class="note" id="hidden"></div>
-    <div class="note" id="unassessed"></div>
-    <div class="note" id="not-covered"></div>
-  </section>
-  <section class="view" id="changes-view">
-    <div class="sub" id="changes-head"></div>
-    <div id="check"></div>
-    <div id="banner"></div>
-    <p class="note" id="no-base"></p>
-    <div class="groups" id="change-chips"></div>
-    <div class="wrap"><table class="changes" id="changes"></table></div>
-    <p class="note" id="research"></p>
-  </section>
+{{views}}
   <footer class="sub" id="footer"></footer>
 </main>
 <script type="application/json" id="data">{{data}}</script>
