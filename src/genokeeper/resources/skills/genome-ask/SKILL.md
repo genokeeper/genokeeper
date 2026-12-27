@@ -1010,8 +1010,9 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   result, not an absence. An unresolved gene sits in `unassessed`: say it could not be
   called and why (its `gene call unresolved: …` warning), never a phenotype for it.
 - `pharmgkb:<annotation_id>` — a PharmGKB (ClinPGx) clinical annotation of level 1B
-  (strong) or 2A/2B (moderate) at a marker, in a gene PharmCAT's report gives no drug
-  (outside PharmCAT's genes, or F2, F5 and IFNL3): a finding where the source's text gives
+  (strong) or 2A/2B (moderate) at a marker, outside PharmCAT's genes, or in one of them on a drug
+  its report does not name (nevirapine in CYP2B6 beside `pharmcat:CYP2B6`; each answers for its
+  own drugs): a finding where the source's text gives
   the user's genotype more risk or less response than another, which is often the common
   genotype without the variant; a non-finding where it gives it less risk or more response.
   Give `text` in short with what it compares, and beside it how common the genotype is
