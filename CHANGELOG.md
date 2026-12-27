@@ -5,9 +5,15 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [Unreleased]
 
-A new demo command avoids an install that seems to hang on Python 3.15. No result and no grade changes, so
-there is nothing to run again for it. Your next `genokeeper refresh` does assess the stored calls again, because the
-program's code changed.
+Factor V Leiden and 15 more variants that ClinVar's file lists only under a drug now also show the disease ClinVar
+names for them. **Run `genokeeper run` or `genokeeper refresh` again** to see it: ClinVar's claims are built and looked
+up in your stored calls again; the alignment and the variant calling are not repeated. A new demo command also avoids
+an install that seems to hang on Python 3.15.
+
+- **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
+  variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
+  copy is carrier status), two each in RYR1 and CACNA1S (malignant hyperthermia) and six in DPYD (enzyme deficiency,
+  a finding only at two copies). The drug rows stay as they were (BR-202).
 
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB

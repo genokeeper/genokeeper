@@ -233,6 +233,8 @@ Further cited sources
 ---------------------
 - src/genokeeper/resources/ba1_exceptions.tsv: ClinGen SVI's BA1 exception list (Ghosh R et al.,
   Hum Mutat 2018; CC0 1.0 as ClinGen's curations), the variants located in ClinVar.
+- src/genokeeper/resources/clinvar_disease_classes.tsv: classes per disease from ClinVar's records
+  (public domain).
 - src/genokeeper/resources/cspec_versions.tsv and the [bs1_by_gene] thresholds in
   config/grading.toml: ClinGen's Criteria Specification Registry (CC0 1.0).
 - tests/fixtures/litvar_head.jsonl.gz and var_citations_head.txt: the first rows of NCBI's LitVar2
