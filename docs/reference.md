@@ -876,8 +876,9 @@ checked there. The file is read where it lies,
 read-only; the import's copy stays under the working folder's `reports/`, and no part of it is
 sent anywhere. The lab needs the same bootstrap as for a run from reads, though the aligner
 and DeepVariant are not started. The tests run invented files, where each rule above is
-asserted. One public sample's whole genome (HG002) has been run from two gVCFs, both on a Mac:
-no whole genome has been run from a VCF on Linux or Windows yet.
+asserted. One public sample's whole genome (HG002) has been run from two DeepVariant gVCFs, and
+once from [a DRAGEN one](#a-dragen-gvcf), all on a Mac: no whole genome has been run from a VCF
+on Linux or Windows yet.
 
 - **The gVCF this pipeline's own DeepVariant wrote**, compared with the run from its reads: every
   difference was one this section names or follows from it. A `low` genotype is given to the
@@ -895,7 +896,7 @@ no whole genome has been run from a VCF on Linux or Windows yet.
   its genotype did or it needs the reads. Scores moved by at most 6.1 percentile points. The run
   took 9 hours 28 minutes; its largest container used 11.45 GiB of the 15.6 GiB Docker had.
 
-Another caller version, and a file of another person, have not been run to the end.
+Another DeepVariant version, and a file of another person, have not been run to the end.
 
 #### A DRAGEN gVCF
 
@@ -924,7 +925,8 @@ with these differences:
   segmental duplication or a stretch of low mappability) is `medium` only from GQ 40 and `low`
   below it, with a warning that says so. Every other call is `medium` from GQ 20, except in a file made
   without machine learning (below). This rests on one
-  public genome, HG002 called by DRAGEN 4.4.7, against GIAB's v5.0q truth. From GQ 20, 1.83% of
+  public genome, HG002 called by DRAGEN 4.4.7, against GIAB's v5.0q truth in all its benchmark
+  regions, chrX and chrY included. From GQ 20, 1.83% of
   those calls were wrong (10,897 of 595,424), over the 1% `medium` allows; from GQ 40, 0.21%
   (591 of 282,974). The bound was chosen on the same genome; the only other
   file it was tried on is the one below. The polygenic scores and the blood-group caller take a call held at
@@ -937,7 +939,8 @@ with these differences:
   the dashboard and `query` say that the file's confidence numbers are on an older scale. Measured on
   one file, public HG001 by DRAGEN 3.7.6, against GIAB's v4.2.1 truth. That truth leaves out hard
   regions v5.0q has, so each rate was also corrected: multiplied by how much higher 4.4.7's error rate
-  on HG002 is on all of v5.0q than where both truths reach.
+  on HG002 is on all of v5.0q than where both truths reach (on chr1-22 without the false
+  duplications, where 4.4.7's 1.83% above reads 1.86%: 10,818 of 580,418).
 
   | Variants in difficult regions | From GQ | Wrong | Of | Rate | Corrected |
   |---|---|---|---|---|---|
@@ -955,11 +958,12 @@ with these differences:
 - **Only the fields a run reads are copied** (GT, GQ, DP, MIN_DP, AD). The allele fraction is
   taken from AD, as DRAGEN writes no VAF.
 
-No DRAGEN file has been run to a finished store yet: the checks, the import and the genotypes
-were tried on public files, the steps after them (PharmCAT, scores, predicted variants, blood
-groups, ancestry) on none. Files of DRAGEN 3.7.6 and 4.4.7 were read whole, 4.0.3 and 4.2.7 in part, 4.5 and 4.6
-not at all. A GATK gVCF whose header was changed to say DRAGEN would pass, since both write
-`<NON_REF>`.
+One DRAGEN file has been run to a finished store: public HG002 by 4.4.7 (2026-12-26, 11 hours on
+a busy Mac). It shows that the steps after the genotypes (PharmCAT, scores, predicted variants,
+blood groups, ancestry) finish on such a file, not that their results are right: that was not
+measured. A file made without machine learning has not been run past the genotypes. Files of
+DRAGEN 3.7.6 and 4.4.7 were read whole, 4.0.3 and 4.2.7 in part, 4.5 and 4.6 not at all. A GATK
+gVCF whose header was changed to say DRAGEN would pass, since both write `<NON_REF>`.
 
 **Sequencing.com.** Two other open-source projects,
 [WGS Extract](https://github.com/WGSExtract/wgsextract-cli/blob/main/docs/interop.md) and
