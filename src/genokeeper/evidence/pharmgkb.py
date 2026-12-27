@@ -18,9 +18,11 @@ ID`); an id has the same grades in both. An annotation is kept
   study or an unconfirmed association) is kept apart (`ClinicalAnnotations.research`), read
   and filtered alike, for the research layer (slice 3f), which grades it limited; the
   `level_3` count still says where those rows went from the 1B–2B statements' tally;
-- in a gene PharmCAT calls (`pharmcat.PHARMCAT_GENES`), only when PharmCAT's report for the
-  run gives that gene no drug at all (`left_by_pharmcat`: F2, F5 and IFNL3 on 3.4.0);
-  otherwise PharmCAT's gene result answers. No drug name is matched.
+- in a gene PharmCAT calls (`pharmcat.PHARMCAT_GENES`), a 1B-2B one only when PharmCAT's
+  report for the run names none of its drugs under any gene (`left_by_drug`, BR-232): a drug
+  it names has PharmCAT's verdict, which may stand under another gene (tacrolimus: CYP3A5,
+  not CYP3A4), and a second one is not shown beside it. A level-3 one only when the report
+  gives its gene no drug at all (`left_by_pharmcat`: F2, F5 and IFNL3 on 3.4.0).
 
 Every other row is counted by why (`PHARMGKB_DROP_REASONS`); `pharmcat_gene` once the
 report is read.
@@ -104,6 +106,12 @@ _LAYOUTS = (
 LEVELS = {"1B": Validity.STRONG, "2A": Validity.MODERATE, "2B": Validity.MODERATE}
 # The level the research layer reads (slice 3f); limited, as every research association is.
 RESEARCH_LEVEL = "3"
+# ClinPGx's name for the statins as a class, and those PharmCAT 3.4.0 names one by one.
+_STATIN_CLASS = "hmg-coa reductase inhibitors"
+_STATINS = frozenset({
+    "atorvastatin", "fluvastatin", "lovastatin", "pitavastatin", "pravastatin",
+    "rosuvastatin", "simvastatin",
+})  # fmt: skip
 # How many annotations of an allele `by_vid` names; the file has up to 89 at one.
 NAMED = 5
 # Where every annotation that is no statement went.
@@ -402,6 +410,23 @@ def read_clinical_annotations(path: Path) -> ClinicalAnnotations:
     return ClinicalAnnotations(
         kept, len(rows), dropped, f"{year}{month}{day}", research
     )
+
+
+def left_by_drug(
+    annotations: Sequence[Annotation], named: Collection[str]
+) -> tuple[list[Annotation], int]:
+    """The `annotations` PharmCAT's report leaves to PharmGKB, those outside its genes or on
+    none of the drugs it names in this run (`named`, whatever their gene; a statin stands
+    for its class), and how many it answers (`pharmcat_gene`)."""
+    drugs = {d.lower() for d in named}
+    if drugs & _STATINS:
+        drugs.add(_STATIN_CLASS)
+    left = [
+        a
+        for a in annotations
+        if not a.pharmcat_genes or drugs.isdisjoint(d.lower() for d in a.drugs)
+    ]
+    return left, len(annotations) - len(left)
 
 
 def left_by_pharmcat(

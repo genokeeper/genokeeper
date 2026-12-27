@@ -1,0 +1,76 @@
+{
+  "clinvar_citations": {"en": "ClinVar (articles)", "ru": "ClinVar (статьи)"},
+  "statement_kinds": {
+    "en": {"finding": "finding", "watch": "watched", "unassessed": "not assessed", "non_finding": "non-finding"},
+    "ru": {"finding": "находка", "watch": "под наблюдением", "unassessed": "не оценено", "non_finding": "не находка"}
+  },
+  "cause_analyser": {"en": "analyser", "ru": "анализатор"},
+  "cause_genotype": {"en": "genotype", "ru": "генотип"},
+  "cause_reference": {"en": "reference genome", "ru": "референсный геном"},
+  "what_changed": {"en": "What changed", "ru": "Что изменилось"},
+  "statement_gone": {
+    "en": "The statement is no longer among the findings",
+    "ru": "Утверждения больше нет в находках"
+  },
+  "statement_new": {"en": "The statement appeared", "ru": "Утверждение появилось"},
+  "history_evidence": {"en": "evidence {level}", "ru": "доказательства {level}"},
+  "history_genotype": {"en": "genotype {level}", "ru": "генотип {level}"},
+  "new_articles": {"en": "New articles", "ru": "Новые статьи"},
+  "attached_by_lab": {
+    "en": "Attached by the lab in ClinVar",
+    "ru": "Приложены лабораторией в ClinVar"
+  },
+  "update_head": {"en": "Update {date}", "ru": "Обновление {date}"},
+  "sources_differ": {"en": "Changed: {sources}", "ru": "Изменились: {sources}"},
+  "below_thresholds": {
+    "en": {"one": "Nothing at your thresholds changed; {count} change below them.", "other": "Nothing at your thresholds changed; {count} changes below them."},
+    "ru": "При ваших порогах ничего не изменилось; изменений ниже них: {count}."
+  },
+  "compared_label": {"en": "Compared with", "ru": "Сравнение с"},
+  "base_refresh": {"en": "refresh", "ru": "обновление"},
+  "base_run": {"en": "run", "ru": "запуск"},
+  "compared_with": {"en": " · compared with ", "ru": " · сравнение с "},
+  "check_never": {
+    "en": "The update check has never run. ",
+    "ru": "Проверка обновлений ни разу не запускалась. "
+  },
+  "check_stale": {
+    "en": {"one": "The update check has not run for {n} day. ", "other": "The update check has not run for {n} days. "},
+    "ru": "Проверка обновлений не запускалась {n} дн. "
+  },
+  "check_unknown": {
+    "en": "What the sources have released since is unknown.",
+    "ru": "Что вышло нового в источниках, неизвестно."
+  },
+  "check_ran": {
+    "en": {"one": "Update check: {n} day ago. ", "other": "Update check: {n} days ago. "},
+    "ru": "Проверка обновлений: {n} дн. назад. "
+  },
+  "check_newer": {"en": "Newer than yours: {sources}.", "ru": "Новее, чем у вас: {sources}."},
+  "check_none_newer": {"en": "No newer versions.", "ru": "Новых версий нет."},
+  "check_failed": {"en": "Could not check: {sources}.", "ru": "Не удалось проверить: {sources}."},
+  "since_old": {"en": "against the old version {version}", "ru": "со старой версией {version}"},
+  "since_previous": {"en": "against the previous version", "ru": "с прежней версией"},
+  "not_updated": {"en": "{source} was not updated. ", "ru": "{source} не обновился. "},
+  "not_updated_detail": {
+    "en": "Its rows were compared {since}; this report sees no changes from it.",
+    "ru": "Его строки сравнивались {since}; изменений из него этот отчёт не видит."
+  },
+  "no_base": {
+    "en": "Nothing to compare with: no earlier snapshot of the findings.",
+    "ru": "Сравнивать не с чем: нет более раннего снимка находок."
+  },
+  "chip_level": {"en": "Level", "ru": "Уровень"},
+  "tier_first": {"en": "Among the trusted ({n})", "ru": "Среди достоверных ({n})"},
+  "tier_all": {"en": "All changes ({n})", "ru": "Все изменения ({n})"},
+  "chip_all": {"en": "all", "ru": "все"},
+  "no_changes": {
+    "en": "No changes under the chosen filters",
+    "ru": "Нет изменений под выбранные фильтры"
+  },
+  "no_cause": {"en": "cause not determined", "ru": "причина не определена"},
+  "research_counts": {
+    "en": "Research associations are not listed here (ask genome-ask about them): {counts}.",
+    "ru": "Исследовательские ассоциации здесь не перечисляются (о них спрашивайте genome-ask): {counts}."
+  }
+}

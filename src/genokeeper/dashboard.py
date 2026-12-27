@@ -22,7 +22,7 @@ script takes its view from the URL's hash (`#tab=…&rel=…&ev=…&topic=…&q=
 back when a control moves.
 
 The page is in one language, `genokeeper.lang.language()`'s: every text it shows is a message
-of `resources/dashboard/messages.json` (`messages`), embedded in the data in that language
+of the catalog (`catalog`), embedded in the data in that language
 and, for the page's own headings, filled into `page.html`. An English message stored as null
 is the analyser's own English text (`_english`), kept once.
 
@@ -89,7 +89,6 @@ from genokeeper.query import (
     searchable,
     text_fields,
 )
-from genokeeper.repeats.loci import RepeatClass
 from genokeeper.schedule import STALE_DAYS
 from genokeeper.sources.research import is_research_layer
 from genokeeper.store.db import Kind, Level, Topic, Validity
@@ -101,28 +100,16 @@ if TYPE_CHECKING:
 _DEFAULT = Filters()
 # The snapshots the Changes tab compares the run with: refreshes first, then plain runs.
 BASES = 12
+# The page's tabs, in order. Each has three files of its own, `tab-<name>.js`,
+# `tab-<name>.html` (its view) and `tab-<name>.json` (its messages), and a `tab_<name>` message.
+TABS = ("feed", "changes")
 _PAIRS = [Filters(min_reliability=r, min_validity=v) for r in Level for v in Validity]
 # The claim's and gene call's result fields a row shows, which its search string holds too.
 _RESULTS = ("haplogroup", "class", "consequence", "hgvsc", "hgvsp")
-# A typical result, which the feed folds: each `; `-joined part of a PharmCAT phenotype is
-# CPIC's standard term for a typical gene (an HLA allele's "negative"), or a repeat's class
-# is `RepeatClass.NORMAL`.
-_TYPICAL = re.compile(
-    r"(\*\S+ )?(Normal( Metabolizer| Function)?|negative"
-    r"|normal risk of aminoglycoside-induced hearing loss)"
-)
-# CPIC's terms for a gene with no variant of note, and `<drugs> response` for one CPIC gives
-# no phenotype (VKORC1), typical only at a reference diplotype: beside a variant they are not.
-_TYPICAL_AT_REFERENCE = re.compile(
-    r"Uncertain Susceptibility|ivacaftor non-responsive in CF patients|.+ response"
-)
-_REFERENCE_ALLELE = re.compile(r"Reference|\*1|rs\d+ reference \(\w+\)")
 # The messages `page.html` holds, filled in by `render`.
 _PAGE = (
     "page_title",
     "intended_use",
-    "tab_feed",
-    "tab_changes",
     "search_label",
     "search_placeholder",
 )
@@ -142,15 +129,32 @@ def _english() -> dict[str, Any]:
     }
 
 
+def script() -> str:
+    """The page's one script: what every tab uses, each tab's own, then what starts them."""
+    parts = ("common.js", *(f"tab-{name}.js" for name in TABS), "boot.js")
+    return "\n".join(_folder().joinpath(part).read_text("utf-8") for part in parts)
+
+
+def catalog(folder: Traversable | None = None) -> dict[str, dict[str, Any]]:
+    """The messages by language: the shared `messages.json`, then each tab's. A key two files
+    hold is refused (`ValueError`), so that no tab replaces another's text."""
+    folder = folder or _folder()
+    found: dict[str, dict[str, Any]] = {}
+    for part in ("messages.json", *(f"tab-{name}.json" for name in TABS)):
+        own = json.loads(folder.joinpath(part).read_text("utf-8"))
+        if twice := found.keys() & own.keys():
+            raise ValueError(f"{part}: {', '.join(sorted(twice))}: already a message")
+        found |= own
+    return found
+
+
 def messages(lang: Language) -> dict[str, Any]:
-    """Each message of `resources/dashboard/messages.json` in `lang`: a text with `{name}`
-    placeholders, its forms by plural category, or a table; an English null is `_english`'s."""
-    text = _folder().joinpath("messages.json").read_text(encoding="utf-8")
-    catalog: dict[str, dict[str, Any]] = json.loads(text)
+    """Each message of `catalog` in `lang`: a text with `{name}` placeholders, its forms by
+    plural category, or a table; an English null is `_english`'s."""
     own = _english() if lang == "en" else {}
     return {
         key: own[key] if entry[lang] is None else entry[lang]
-        for key, entry in catalog.items()
+        for key, entry in catalog().items()
     }
 
 
@@ -439,23 +443,10 @@ def payload(
         explanation = None if found is None else asdict(found)
         if explanation is not None and explanation["gist"] is None:
             del explanation["gist"]
-        phenotype = (
-            call.get("phenotype") if claim.get("type") == "pharmcat_gene" else None
-        )
-        normal = claim.get("type") == "repeat_expansion" and claim.get("class") == (
-            RepeatClass.NORMAL
-        )
-        normal |= phenotype is not None and all(
-            _TYPICAL.fullmatch(part) for part in phenotype.split("; ")
-        )
-        alleles = (call.get("diplotype") or "").split("/")
-        reference = all(_REFERENCE_ALLELE.fullmatch(a) for a in alleles)
-        normal |= reference and bool(_TYPICAL_AT_REFERENCE.fullmatch(phenotype or ""))
         return {
             **finding,
             "explanation": explanation,
             "search": search,
-            "normal": normal,
         }
 
     views: dict[str, Any] = {}
@@ -488,6 +479,8 @@ def payload(
         "demo": demo_lab(lab),
         "not_covered": _not_covered(con, loosest.run_id, listed, screens, mechanisms),
         "excluded": _excluded(con, loosest.run_id),
+        # The ids no tab shows or counts (`shows` in `common.js`).
+        "closed": [],
         "screened": screened,
     }
 
@@ -524,7 +517,13 @@ def render(payload: dict[str, Any], banner: Sequence[str] | None = None) -> str:
     headings and `banner` (`_banner`'s) filled in."""
     folder = _folder()
     css = folder.joinpath("dashboard.css").read_text(encoding="utf-8")
-    js = folder.joinpath("dashboard.js").read_text(encoding="utf-8")
+    js = script()
+    buttons = [
+        f'<button type="button" class="tab" id="tab-{name}">'
+        f"{html.escape(payload['messages'][f'tab_{name}'])}</button>"
+        for name in TABS
+    ]
+    views = [folder.joinpath(f"tab-{name}.html").read_text("utf-8") for name in TABS]
     parts = {
         "csp": (
             f"default-src 'none'; script-src 'sha256-{csp_sha256(js)}';"
@@ -532,6 +531,8 @@ def render(payload: dict[str, Any], banner: Sequence[str] | None = None) -> str:
         ),
         "css": css,
         "js": js,
+        "tabs": "\n    ".join(buttons),
+        "views": "".join(views).rstrip(),
         "data": json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c"),
         "lang": html.escape(payload["lang"]),
         "banner": _banner(banner),
