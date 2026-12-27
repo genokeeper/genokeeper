@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import os
+import platform
 import re
 import shutil
 import socket
@@ -310,6 +311,7 @@ def test_brew_installs_without_analytics(lab: dict[str, str], tmp_path: Path) ->
 # --- Linux x86_64's host tools ------------------------------------------------------------
 
 LINUX = "Linux-x86_64"
+_HOST = f"{platform.system()}-{platform.machine()}"
 LINUX_TOOLS = [
     "bcftools",
     "samtools",
@@ -700,9 +702,11 @@ def test_check_lists_stage2_inputs(stage2: dict[str, str]) -> None:
     result = _run(stage2, f"check=1; {steps}; step_images")
     assert result.returncode == 0, result.stderr
     giab = giab38_dir(home)
+    # Bioconda, Linux x86_64's source, has no mosdepth 0.3.15.
+    tested = "0.3.14" if _HOST == LINUX else "0.3.15"
     assert result.stdout.splitlines() == [
         "missing: tool bwa 0.7.19 (brew install bwa)",
-        "missing: tool mosdepth 0.3.15 (brew install mosdepth)",
+        f"missing: tool mosdepth {tested} (brew install mosdepth)",
         (
             f"missing: rtg-tools 3.13 in {home / 'tools' / 'rtg-tools-3.13'}"
             f" (Homebrew's openjdk and {RTG_URL})"
@@ -796,7 +800,7 @@ def test_check_names_docker_when_it_is_not_running(stage2: dict[str, str]) -> No
 
 @pytest.mark.parametrize(
     ("bwa", "mosdepth", "warned"),
-    [("0.7.17", "0.3.15", "bwa 0.7.17"), ("0.7.19", "0.3.14", "mosdepth 0.3.14")],
+    [("0.7.17", "0.3.15", "bwa 0.7.17"), ("0.7.19", "0.3.13", "mosdepth 0.3.13")],
 )
 def test_bwa_version_pinned(
     stage2: dict[str, str], tmp_path: Path, bwa: str, mosdepth: str, warned: str
