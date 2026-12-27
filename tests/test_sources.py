@@ -23,7 +23,7 @@ from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim, ClaimSet
 from genokeeper.sources import Collected, Row, RunContext, write_collected
 from genokeeper.sources.panel import ClaimsSource, clinvar_claim, grade_claim
-from genokeeper.sources.promote import promote_compound_hets
+from genokeeper.sources.promote import candidate_pairs, promote_compound_hets
 from genokeeper.store.db import Level, RowType, connect, start_run, transaction
 from genokeeper.store.writer import StoreWriter
 
@@ -354,3 +354,55 @@ def test_one_copy_of_a_lifted_claim_follows_the_disease_that_lifted_it(
     called.append(replace(called[0], gt="1/1", dosage="2"))
     one, two = (grade_claim(claim, c, ctx, None) for c in called)
     assert (one.kind, two.kind, two.level) == ("non_finding", "finding", "strong")
+
+
+def test_two_lifted_claims_pair_by_the_disease_that_lifted_them(tmp_path: Path) -> None:
+    """KCNE1 13475 and 430060: Limited by ClinGen for long QT syndrome 5, lifted by recessive
+    Jervell and Lange-Nielsen syndrome 2. No list and no CGD row calls KCNE1 recessive, so
+    the pair is read by what placed each copy. One that names long QT alone is no half."""
+    long_qt, jervell = "MONDO:0013372", "MONDO:0012871"
+    limited = Curation(long_qt, "Limited", frozenset({"AD"}), "long QT syndrome 5")
+    strong = Curation(jervell, "Strong", frozenset({"AR"}), "Jervell syndrome 2")
+    ctx = replace(
+        _ctx(tmp_path, "20261020T000000Z-abcdef"),
+        curations={"KCNE1": [limited]},
+        gene_level={"KCNE1": "Limited"},
+        diseases={"KCNE1": [limited, strong]},
+        inheritance={},
+    )
+    het = Called("0/1", "1", RowType.PASS, 50, 30, (15, 15, 0), 0.5, ())
+    graded = Reliability(p_wrong=1e-5, level=Level.HIGH, flags=(), warnings=())
+
+    def claim(n: int, pos: int, *named: str) -> Claim:
+        return Claim(
+            variation_id=n,
+            gene="KCNE1",
+            clnsig="Pathogenic",
+            clnrevstat="criteria_provided,_multiple_submitters,_no_conflicts",
+            disease_ids="|".join(f"MONDO:{mondo}" for mondo in named),
+            condition="|".join(["disease"] * len(named)),
+            chrom="chr21",
+            pos=pos,
+            ref="A",
+            alt="G",
+            vid=f"GRCh38:chr21:{pos}:A:G",
+            rsid=None,
+        )
+
+    def pairs(*claims: Claim) -> tuple[int, list[tuple[object, object]]]:
+        source = ClaimsSource(
+            ClaimSet(claims=list(claims), input_rows=len(claims), dropped={}),
+            [(c, het, graded) for c in claims],
+        )
+        collected = [source.collect(ctx)]
+        given = (ctx.lists, ctx.inheritance, ctx.haploid)
+        (out,) = promote_compound_hets(collected, *given)
+        found = [(r.statement["kind"], r.statement["topic"]) for r in out.rows]
+        return len(candidate_pairs(collected, *given)), found
+
+    first = claim(13475, 34_449_400, jervell, long_qt)
+    second = claim(430060, 34_449_500, jervell, long_qt)
+    assert pairs(first) == (0, [("non_finding", None)])
+    assert pairs(first, second) == (1, [("finding", "risks")] * 2)
+    alone = claim(1, 34_449_600, long_qt)
+    assert pairs(first, alone) == (0, [("non_finding", None), ("finding", "risks")])

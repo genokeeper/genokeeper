@@ -174,7 +174,9 @@ def grade_claim(
     submitter files a recessive loss of function under it (ClinVar 2133553)."""
     named = parse_clndisdb(claim.disease_ids)
     known = ctx.diseases.get(claim.gene, [])
-    rated = ctx.curations.get(claim.gene, [])
+    # ClinGen's alone: in a gene it does not curate, `ctx.curations` holds GenCC's.
+    by_gencc = claim.gene in ctx.validity_source
+    rated = [] if by_gencc else ctx.curations.get(claim.gene, [])
     dominant = dominance(named, claim.condition, known, rated)
     if truncates(claim.consequence) and claim.gene not in ctx.haploinsufficient:
         dominant = replace(dominant, only=False)
@@ -250,6 +252,7 @@ class ClaimsSource:
                     variant,
                     call_row(ctx.run_id, claim.vid, called, reliability),
                     statement,
+                    inheritance=grade.inheritance,
                 )
             )
         return Collected(

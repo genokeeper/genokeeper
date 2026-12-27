@@ -32,7 +32,9 @@ def _hets(
     one copy: a carrier finding (or, for a dominant disease, a risk) in a carrier gene (Tier 3 or 4, `carrier_genes`), a
     non-finding in an AR gene outside them,
     or a predicted research statement in an AR gene that failed no LoF gate (design
-    decision, 2026-10-28); each judged on the call the store keeps at its vid."""
+    decision, 2026-10-28). A ClinVar statement's inheritance is the one that placed its copy
+    (`Row.inheritance`: KCNE1's, by the disease that lifted it), not read again from the
+    gene; each judged on the call the store keeps at its vid."""
     carrier_list = carrier_genes(lists)
     calls: dict[object, Fields] = {}
     for c in collected:
@@ -44,7 +46,8 @@ def _hets(
         for j, row in enumerate(c.rows):
             s = row.statement
             gene = str(s.get("gene") or "")
-            mode = gene_mode(gene, lists, inheritance.get(gene))
+            given = row.inheritance or inheritance.get(gene)
+            mode = gene_mode(gene, lists, given)
             found = s.get("kind") == Kind.FINDING
             carrier = found and s.get("topic") == Topic.CARRIER
             # One copy under risks in a recessive gene: its record's diseases are dominant.

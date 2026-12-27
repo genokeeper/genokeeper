@@ -233,22 +233,95 @@ def test_clingens_bad_rating_reaches_the_claims_dominance(tmp_path: Path) -> Non
     assert "dominant" not in str(grade.reason)
 
 
+# {CLINVAR}/60763/ (PIK3R1, missense, an expert panel's), cut to three of its diseases.
+AGM7 = Curation(
+    "MONDO:0014083",
+    "Limited",
+    frozenset({"AR"}),
+    "agammaglobulinemia 7, autosomal recessive",
+)
+SHORT = Curation("MONDO:0010026", "Definitive", frozenset({"AD"}), "SHORT syndrome")
+
+
+def test_a_disease_clingen_rates_badly_does_not_speak_against_a_dominant_one() -> None:
+    """Its supported diseases say what one copy means; one nobody rates still leaves the
+    record undecided, and the badly rated one alone says nothing."""
+    names = "SHORT_syndrome|Agammaglobulinemia_7,_autosomal_recessive|other"
+    named = [frozenset({SHORT.mondo}), frozenset({AGM7.mondo})]
+    known = [AGM7, SHORT]
+    assert dominance(named, names, known, [AGM7]) == Dominance(
+        True, ("SHORT syndrome",)
+    )
+    unrated = [*named, frozenset({"MONDO:0014222"})]
+    assert not dominance(unrated, names, known, [AGM7]).only
+    assert dominance(named[1:], names, known, [AGM7]) == Dominance()
+    # Recessive by a source ClinGen does not contradict: a mixed record, as before.
+    supported = replace(AGM7, classification="Strong")
+    assert not dominance(named, names, [supported, SHORT], [SHORT]).only
+
+
+@pytest.mark.parametrize(
+    ("consequence", "kind"),
+    [
+        ("SO:0001583|missense_variant", "finding"),
+        # {CLINVAR}/1452339/: ClinGen scores no lost copy of PIK3R1 (BR-194's limit).
+        ("SO:0001587|nonsense", "non_finding"),
+    ],
+)
+def test_one_copy_beside_a_badly_rated_disease_follows_the_supported_one(
+    tmp_path: Path, consequence: str, kind: str
+) -> None:
+    grade = _one_copy(
+        tmp_path,
+        "PIK3R1",
+        consequence,
+        [AGM7],
+        [AGM7, SHORT],
+        named=(SHORT.mondo, AGM7.mondo),
+    )
+    assert str(grade.kind) == kind
+    assert "ClinGen rates the gene Limited for agammaglobulinemia 7" in str(
+        grade.reason
+    )
+    assert ("also names a dominant" in str(grade.reason)) == (kind == "non_finding")
+
+
+def test_a_rating_of_gencc_alone_still_leaves_a_record_undecided(
+    tmp_path: Path,
+) -> None:
+    """{CLINVAR}/438050/, KLHL7, which ClinGen does not curate: GenCC's one "Supportive"
+    for retinitis pigmentosa is no bad rating by ClinGen, so the disease counts."""
+    rp42 = Curation("MONDO:0013052", "Strong", frozenset({"AD"}), "RP 42")
+    rp = Curation("MONDO:0019200", "Limited", frozenset(), "retinitis pigmentosa")
+    grade = _one_copy(
+        tmp_path,
+        "KLHL7",
+        "SO:0001583|missense_variant",
+        [rp42, rp],
+        [rp42, rp],
+        named=(rp42.mondo, rp.mondo),
+        validity_source={"KLHL7": "GenCC"},
+    )
+    assert str(grade.kind) == "non_finding"
+
+
 def _one_copy(
     tmp_path: Path,
     gene: str,
     consequence: str,
     rated: list[Curation],
     known: list[Curation],
+    named: tuple[str, ...] = ("MONDO:0008224",),
+    validity_source: dict[str, str] | None = None,
 ) -> ValidityGrade:
-    """One copy, in a woman, of a variant whose one named disease is MONDO:0008224, graded
-    as a run grades it: `rated` ClinGen's curations of the gene, `known` both sources'."""
+    """One copy, in a woman, of a variant whose diseases are `named`, graded as a run grades it: `rated` ClinGen's curations of the gene, `known` both sources'."""
     claim = Claim(
         variation_id=2133553,
         gene=gene,
         clnsig="Pathogenic",
         clnrevstat=TWO,
-        disease_ids="MONDO:MONDO:0008224",
-        condition="Familial_hyperkalemic_periodic_paralysis",
+        disease_ids="|".join(f"MONDO:{mondo}" for mondo in named),
+        condition="|".join(["disease"] * len(named)),
         chrom="chr17",
         pos=63_944_000,
         ref="A",
@@ -270,6 +343,7 @@ def _one_copy(
         haploid=lambda chrom, pos: False,
         source_version="20261208",
         diseases={gene: known},
+        validity_source=validity_source or {},
         haploinsufficient=frozenset({"HNRNPU"}),
     )
     het = Called("0/1", "1", RowType.PASS, 50, 30, (15, 15, 0), 0.5, ())

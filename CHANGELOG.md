@@ -5,9 +5,19 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 ## [Unreleased]
 
-A new demo command avoids an install that seems to hang on Python 3.15. No result and no grade changes, so
-there is nothing to run again for it. Your next `genokeeper refresh` does assess the stored calls again, because the
-program's code changed.
+A few ClinVar records that name a disease ClinGen rates badly are now read by their other diseases, and a new demo
+command avoids an install that seems to hang on Python 3.15. **Run `genokeeper refresh` or `genokeeper run`
+again** for the first: your stored results stay as they were until you do. No alignment, variant calling or
+calibration is repeated for it.
+
+- One copy of a variant is now a risk when every disease its ClinVar record names is dominant, leaving out one
+  that ClinGen rates Limited, Disputed or Refuted for the gene. Before, that one disease kept the copy at "no
+  finding". In ClinVar's release of 2026-12-08 this changes 14 records: two pathogenic ones (ATP6V1A 2627987 and
+  PIK3R1 60763) and 12 with conflicting classifications, which stay graded as conflicting. PIK3R1's truncating variants
+  stay no finding at one copy, because ClinGen does not say that losing one copy of the gene is enough (BR-216).
+- Two different variants in one gene are now read as a possible pair when a recessive disease is what each was
+  graded on, also in a gene no list calls recessive. Six records can now be half of such a pair; in that
+  release only KCNE1 has two of them (BR-216).
 
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB

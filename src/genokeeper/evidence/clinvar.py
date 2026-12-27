@@ -176,7 +176,8 @@ NO_CONCLUSION = f"no conclusion: {NO_DIRECTION}; ClinPGx says it for each drug a
 
 @dataclass(frozen=True)
 class ValidityGrade:
-    """A ClinVar claim's kind, mapped level, the source's own level, reason, topic and alert."""
+    """A ClinVar claim's kind, mapped level, the source's own level, reason, topic and alert,
+    and the `inheritance` one copy was placed by, given for its gene or its own disease."""
 
     kind: Kind
     level: Validity | None
@@ -184,6 +185,7 @@ class ValidityGrade:
     reason: str | None
     topic: Topic | None
     alert: str | None
+    inheritance: str | None = None
 
 
 def stars(clnrevstat: str) -> int:
@@ -603,4 +605,5 @@ def grade_clinvar(
         reason="; ".join(reasons) or None,
         topic=topic,
         alert=f"unmapped CLNSIG: {clnsig}" if cls is None else None,
+        inheritance=inheritance,
     )

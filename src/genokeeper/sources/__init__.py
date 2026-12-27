@@ -39,12 +39,15 @@ def present(fields: Mapping[str, object]) -> Fields | None:
 class Row:
     """One statement of a source, with the variant and the call it was graded on (None
     where it has none: a gene-level statement), and what its tools measured, whatever its
-    grade (`present`; None: nothing), which only `sources.withheld` reads: never stored."""
+    grade (`present`; None: nothing), which only `sources.withheld` reads: never stored.
+    Nor is the `inheritance` that placed a ClinVar statement's one copy, its own
+    disease's or its gene's, which `sources.promote` pairs it by."""
 
     variant: Fields | None
     call: Fields | None
     statement: Fields
     measured: Fields | None = None
+    inheritance: str | None = None
 
 
 @dataclass(frozen=True)

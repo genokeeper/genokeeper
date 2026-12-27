@@ -141,9 +141,9 @@ def own_gene(
 
 @dataclass(frozen=True)
 class Dominance:
-    """What the diseases a record names say of one copy: `only`, whether each of them is
-    curated dominant and nothing else, and the `names` of those curated dominant or
-    semidominant at all."""
+    """What the diseases a record names say of one copy: `only`, whether each of them that
+    ClinGen does not rate badly is curated dominant and nothing else, and the `names` of
+    those curated dominant or semidominant at all."""
 
     only: bool = False
     names: tuple[str, ...] = ()
@@ -156,9 +156,11 @@ def dominance(
     rated: Sequence[Curation] = (),
 ) -> Dominance:
     """The dominance of a record's `diseases` (`parse_clndisdb`), whose `names` CLNDN gives
-    in the same order, by the well-supported curations of its gene (`_supported`). A disease
-    without a MONDO ID says nothing; one with an ID but no curated mode keeps `only` False,
-    and so does one called recessive (PNPT1's hearing loss 70, dominant by a submitter)."""
+    in the same order, by the well-supported curations of its gene (`_supported`; `rated`
+    is ClinGen's alone). A disease without a MONDO ID says nothing, nor does one ClinGen
+    rates badly (PIK3R1's agammaglobulinemia 7 beside SHORT syndrome, 60763); one with an
+    ID but no curated mode keeps `only` False, and so does one called recessive (PNPT1's
+    hearing loss 70, dominant by a submitter)."""
     supported = _supported(rated, known)
     modes: list[frozenset[str]] = []
     dominant: list[str] = []
@@ -166,6 +168,8 @@ def dominance(
         if not ids:
             continue
         own = [c for c in supported if c.mondo in ids]
+        if not own and any(c.mondo in ids for c in rated):
+            continue
         curated = [c.modes for c in own]
         # A general name covers its recessive forms: ClinGen curates TMC1 for "nonsyndromic
         # genetic hearing loss" as dominant alone, GenCC its recessive deafness 7 too.
