@@ -1379,6 +1379,12 @@ uv run genokeeper genotype --gene CFTR       # per-site answers and the gene's c
 uv run genokeeper genotype --marker rs80357906 --json
 ```
 
+Every statement in `query`, `show` and `genotype` carries three labels, computed when it is
+printed and stored nowhere, so an older run has them too: `audience` (`doctor`, `prescriber`,
+`family`, `interest` or `typical`; null for what is not a finding), `typical` (the result most
+people have) and `sensitive` (dementia and late-onset brain disease, from
+`src/genokeeper/resources/sensitive.tsv`). They sort results and never grade or withhold one.
+
 Two groups of JSON fields follow what the run's own screens did:
 
 - `gene.deletions`, `gene.copy_number` and `gene.insertions` (`genotype --gene … --json`) count

@@ -1,0 +1,395 @@
+"use strict";
+// The dashboard's script, first part: the data, the view and what every tab uses. The page
+// inlines this file, each tab's `tab-<name>.js`, then `boot.js` as one script
+// (`genokeeper.dashboard.script`). It looks the chosen view up in the page's data and builds
+// the page with createElement and textContent; it never filters by level or topic, because
+// `genokeeper.dashboard` embedded one query result per threshold pair and topic. The search
+// box only narrows a view to the items whose embedded `search` string holds it. Every text is
+// a message of `data.messages`, the catalog's in the page's language.
+
+// Every table here and in the data has no prototype, so no lookup by a data string or a hash
+// value (a topic, a cause, `#constructor=1`) finds an inherited name.
+const bare = (value) => (value && typeof value === "object" && !Array.isArray(value) ? Object.assign(Object.create(null), value) : value);
+const data = JSON.parse(document.getElementById("data").textContent, (key, value) => bare(value));
+const M = data.messages;
+const CARDINAL = new Intl.PluralRules(data.lang);
+const NUMBER = new Intl.NumberFormat(data.lang);
+const number = (n) => NUMBER.format(n);
+const ORDINAL = new Intl.PluralRules(data.lang, { type: "ordinal" });
+
+// The message `key` with its `{name}` placeholders filled from `params`, in one pass. A
+// message with forms takes the one `rules` select for `params.n`, else its `other` (the
+// catalog's Russian keeps its "many" form there).
+function t(key, params = {}, rules = CARDINAL) {
+  const message = M[key];
+  const text = typeof message === "string" ? message : message[rules.select(params.n)] ?? message.other;
+  return text.replace(/\{(\w+)\}/g, (_, name) => String(params[name]));
+}
+
+const SCALES = {
+  reliability: ["low", "medium", "high"],
+  validity: ["conflicting", "limited", "moderate", "strong"],
+};
+// Each level's name and its short form under a bar.
+const LEVELS = M.levels;
+const TOPICS = M.topics;
+// A repeat count's class (`genokeeper.repeats.loci.RepeatClass`).
+const REPEAT_CLASSES = M.repeat_classes;
+
+// The page's one URL: a PubMed link is this prefix and a PMID of digits only, which
+// `genokeeper.history.read_publications` checked.
+const PUBMED = "https://pubmed.ncbi.nlm.nih.gov/";
+const CLINPGX = "https://www.clinpgx.org/clinicalAnnotation/";
+
+const [reliability, validity, topic] = data.default.split("|");
+// Each tab by its name: `render` draws its view, `search` keeps the search box and the topic chips.
+const TABS = bare({});
+// The one filter of every tab: a statement in `data.closed` is in no row and no count.
+const closed = new Set(data.closed);
+const shows = (id) => !closed.has(id);
+// `chosen`: a hash or a tier chip set the Changes tab's thresholds or tier.
+const state = { reliability, validity, topic, search: "", tab: "feed", chosen: false };
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function labelled(label, ...rest) {
+  const span = el("span");
+  span.append(el("b", "", `${label}: `), ...rest);
+  return span;
+}
+
+function contig(f) {
+  return f.marker.grch38 === null ? null : f.marker.grch38.split(":")[0];
+}
+
+// A score stored since slice 3f shows its decile (one genome's score is less precise than
+// its percentile); an older one its percentile.
+function percentile(effect) {
+  const score = (effect || {}).score;
+  if (score && score.decile !== undefined && score.decile !== null) return t("decile", { n: score.decile }, ORDINAL);
+  return score && score.percentile !== null ? t("percentile", { n: score.percentile }, ORDINAL) : t("no_percentile");
+}
+
+// Slice 3f's trait statements (`genokeeper.sources.traits`) and their results.
+const TRAITS = M.traits;
+const TRAIT_RESULTS = M.trait_results;
+
+function percent(share) {
+  return `${Math.round(100 * share)}%`;
+}
+
+// ClinVar's strings read as words, `_` a space and `|` a comma; the data stays as stored,
+// and another source's text (`pgsc_calc`, a transcript id) is its own.
+function readable(text, source = "clinvar") {
+  return typeof text === "string" && source === "clinvar" ? text.replace(/_/g, " ").replace(/\|/g, ", ") : text;
+}
+
+function joined(...parts) {
+  return parts.filter((part) => part !== null && part !== undefined && part !== "").join(", ");
+}
+
+// ClinVar's condition names that name no condition, as read (`readable`) and lower-cased.
+const PLACEHOLDERS = new Set(["not provided", "not specified", "see cases", "none provided", "not applicable"]);
+
+// A ClinVar claim's subtitle: a drug-response row's drugs (its conditions `<drug>_response…`)
+// and what grades it (A3s: never its stars); else its classification and first three named conditions.
+function clinvarHeadline(f) {
+  const { classification, condition } = f.claim;
+  const parts = String(condition || "").split("|");
+  const drugs = [...new Set(parts.map((part) => /^(.+?)_response(?:_-_|$)/i.exec(part)?.[1]).filter(Boolean)
+    .map((drug) => readable(drug).toLowerCase()))];
+  if (classification === "drug_response" && drugs.length) {
+    return [t("drug_response", { drugs: drugs.join(", ") }), f.validity.reason].filter(Boolean).join("; ");
+  }
+  const named = parts.map((part) => readable(part)).filter((part) => part && !PLACEHOLDERS.has(part.toLowerCase()));
+  const more = named.length > 3 ? t("more", { n: named.length - 3 }) : "";
+  return joined(readable(classification), named.slice(0, 3).join(", ")) + more;
+}
+
+// A slice 3f claim's result (HLA, MITOMAP, HHV-6, ROH, blood groups, ancestry, traits), or
+// undefined for any other claim type.
+function typingHeadline(claim) {
+  switch (claim.type) {
+    case "hla_allele":
+      return joined(t("hla_allele", claim), claim.condition);
+    case "hla_association":
+      return joined(t("hla_association", claim), claim.condition);
+    case "hla_coeliac": {
+      const t1k = claim.t1k || {};
+      const types = [["DQ2.5", t1k.dq25], ["DQ2.2", t1k.dq22], ["DQ8", t1k.dq8]].filter(([, n]) => n).map(([name]) => name);
+      const found = types.length ? t("coeliac_found", { types: types.join(", ") }) : t1k.half ? t("coeliac_half") : t("coeliac_none");
+      return t("coeliac", { found });
+    }
+    case "hla_table": {
+      return t("hla_table", { n: (claim.genes || []).length });
+    }
+    case "mitomap":
+      return joined(`MITOMAP ${claim.allele}`, claim.condition, typeof claim.level === "number" ? t("mitomap_level", { level: percent(claim.level) }) : null);
+    case "hhv6_ici":
+      return joined(t("hhv6", { species: claim.species || "HHV-6" }), typeof claim.ratio === "number" ? t("hhv6_ratio", claim) : null);
+    case "roh_summary": {
+      return t("roh", { n: claim.n_long || 0, mb: ((claim.total_long || 0) / 1e6).toFixed(2) });
+    }
+    case "blood_group":
+      return t("blood_group", { system: claim.system, value: claim.phenotype || claim.genotype || t("unknown_f") });
+    case "ancestry_similarity":
+      return t("ancestry_similarity", { population: claim.population || t("unknown_f") }) + (claim.low_confidence ? t("low_confidence") : "");
+    case "ancestry_admixture": {
+      const shares = Object.entries(claim.proportions || {}).sort(([, a], [, b]) => b - a);
+      return t("ancestry_admixture", { shares: shares.map(([group, share]) => `${group} ${percent(share)}`).join(", ") || t("unknown_pl") });
+    }
+    case "ancestry_closest": {
+      const near = claim.closest || [];
+      // The second reference's answer for its one group follows the line; "not confirmed" is in the reason.
+      const check = claim.independent_check || {};
+      const second = check.status === "confirmed" ? t("closest_confirmed", { group: check.group }) : "";
+      if (claim.no_close_group || !near.length) return t("closest_none");
+      if (claim.clearly_closest) return t("closest_clear", { group: near[0].group, n: near[0].n }) + second;
+      const listed = near.map((g) => `${g.group} (${g.n})`).join(", ");
+      return t(claim.nearer_unnamed_group ? "closest_unnamed" : "closest_near", { groups: listed }) + second;
+    }
+    case "ancestry_neanderthal":
+      return typeof claim.share === "number" ? t("neanderthal", { share: (100 * claim.share).toFixed(2) }) : t("no_neanderthal");
+    case "trait": {
+      const result = claim.result;
+      const shown = TRAIT_RESULTS[result] ?? (typeof result === "number" ? t("effect_copies", { n: result }) : result ?? t("unknown_m"));
+      return `${TRAITS[claim.trait] || claim.trait}: ${shown}`;
+    }
+    default:
+      return undefined;
+  }
+}
+
+// The row's result: each claim type's own, else its gene call's, else its condition.
+function headline(f) {
+  const claim = f.claim || {};
+  const call = f.gene_call;
+  const typed = typingHeadline(claim);
+  if (typed !== undefined) return typed;
+  if (claim.type === "clinvar_germline") return clinvarHeadline(f);
+  // ClinPGx's level is the grade (`sources.pharmgkb` writes "ClinPGx level <level>").
+  const clinpgx = /^ClinPGx level (\S+)$/.exec(f.validity.source_level || "");
+  if (claim.type === "pharmgkb_clinical_annotation" && clinpgx && (claim.drugs || []).length) {
+    return t("drug_response_clinpgx", { drugs: claim.drugs.map((d) => d.drug).join(", "), level: clinpgx[1] });
+  }
+  if (claim.type === "mito_haplogroup") return t("mito_haplogroup", { haplogroup: claim.haplogroup || t("unknown_f") });
+  if (claim.type === "y_haplogroup") return t("y_haplogroup", { haplogroup: claim.haplogroup || t("unknown_f") });
+  if (claim.type === "pgs") return `${claim.condition}: ${percentile(f.effect)}${claim.weak ? `, ${t("weak_power")}` : ""}${claim.unfavourable === "low" ? `, ${t("low_unfavourable")}` : ""}`;
+  if (claim.type === "apoe_diplotype") return t("apoe", { diplotype: claim.diplotype || t("unknown_m") });
+  if (claim.type === "predicted_variant") return joined(claim.classification, claim.consequence, claim.hgvsp || claim.hgvsc);
+  if (claim.type === "repeat_expansion" && call) {
+    return joined(call.diplotype || t("no_size"), REPEAT_CLASSES[claim.class] || claim.class, call.phenotype);
+  }
+  if (call) return `${call.diplotype || t("no_diplotype")}, ${call.phenotype || t("no_phenotype")}`;
+  return claim.condition || claim.type;
+}
+
+function markerLine(f) {
+  const { marker, genotype } = f;
+  const parts = [];
+  if (marker.grch38 === null) {
+    parts.push(t("gene_level"));
+  } else {
+    parts.push(marker.rsid || `GRCh38 ${marker.grch38}`);
+    if (contig(f) === "chrM") {
+      // mutserve's dosage 1 is presence in the mitochondria, at the level its warning gives.
+      parts.push(t(genotype.dosage === "0" ? "chrM_absent" : "chrM_present", genotype));
+      parts.push(...f.reliability.warnings.filter((w) => w.startsWith("heteroplasmy")));
+    } else {
+      parts.push(t("copies", genotype));
+    }
+  }
+  parts.push(readable(f.validity.source_level, f.sources[0].source));
+  return parts.filter((part) => part).join(" · ");
+}
+
+function bar(label, levels, level, kind) {
+  const track = el("span", `bar ${kind}`);
+  const fill = el("i");
+  fill.style.width = `${(100 * (levels.indexOf(level) + 1)) / levels.length}%`;
+  track.append(fill);
+  return [el("span", "", label), track, el("span", "", LEVELS[level][1])];
+}
+
+function genotypeText(f) {
+  const call = f.gene_call;
+  if (call) {
+    const callers = Object.entries(call.callers || {}).map(([name, c]) => `${name} ${c}`);
+    return [
+      t("reliability_is", { level: LEVELS[call.level][0] }),
+      t("callers", { callers: callers.join("; ") || t("none") }),
+      ...call.warnings,
+    ].join(", ");
+  }
+  const r = f.reliability;
+  if (r.level === null) return t("no_genotype");
+  let pWrong = t("not_measured");
+  if (r.p_wrong !== null) {
+    const ci = r.p_wrong_ci ? ` [${r.p_wrong_ci.map((p) => p.toExponential(1)).join(", ")}]` : "";
+    pWrong = t("p_wrong_measured", { p: r.p_wrong.toExponential(1), ci });
+  }
+  return [
+    f.genotype.gt,
+    t("reliability_is", { level: LEVELS[r.level][0] }),
+    t("p_wrong", { p: pWrong }),
+    r.gq === null ? null : `GQ ${r.gq}`,
+    r.row_type,
+    t("flags", { flags: r.flags.join(", ") || t("none") }),
+    ...r.warnings,
+  ].filter((part) => part !== null).join(", ");
+}
+
+function effectText(effect) {
+  const parts = [];
+  const { relative, absolute, score } = effect;
+  if (relative) {
+    const ci = relative.ci ? ` [${relative.ci.join(", ")}]` : "";
+    parts.push(`${relative.measure} ${relative.value}${ci}`);
+  }
+  if (absolute) {
+    parts.push(t("risk", absolute));
+  }
+  if (score) {
+    const z = (score.z === null ? "" : `, z ${score.z}`) + (score.z_norm2 === undefined || score.z_norm2 === null ? "" : `, Z_norm2 ${score.z_norm2}`);
+    parts.push(t("score", { ...score, percentile: percentile(effect), z }));
+  }
+  return parts.join("; ");
+}
+
+// A REViewer image is a file on this machine. Its anchor comes from the `file://` literal
+// here, which no stored text can move because the CSP pins this script by hash and the
+// path only follows the prefix, percent-encoded; a path that is not absolute gets no link.
+function imageLink(claim) {
+  if (typeof claim.image !== "string" || !claim.image.startsWith("/")) return null;
+  const a = el("a", "", t("reads_image"));
+  a.href = `file://${encodeURI(claim.image)}`;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return labelled(t("reads"), a);
+}
+
+// What ClinPGx says of the person's own genotype, how common that is, and its page.
+function clinpgxText(claim) {
+  if (!("genotype_label" in claim)) return null;
+  const p = claim.genotype_share;
+  const key = p < 0.01 ? "genotype_share_under" : p > 0.99 ? "genotype_share_over" : "genotype_share";
+  const share = typeof p === "number" ? t(key, { share: percent(p) }) : null;
+  const who = claim.genotype_label ? `${joined(claim.genotype_label, share)}. ` : "";
+  const page = el("a", "", "ClinPGx");
+  page.href = CLINPGX + encodeURIComponent(claim.annotation_id);
+  page.target = "_blank";
+  page.rel = "noopener noreferrer";
+  return labelled(t("clinpgx_says"), `${who}${claim.text || t("clinpgx_no_text")} `, page);
+}
+
+function opened(f) {
+  const box = el("div", "open");
+  box.append(el("b", "", t("what_it_means")));
+  const e = f.explanation;
+  if (e) {
+    // "claude-opus-5-5" reads "Opus 5.5", "claude-sonnet-4-20250514" "Sonnet 4"; another id stays as stored.
+    const id = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(e.model);
+    const model = id ? `${id[1][0].toUpperCase()}${id[1].slice(1)} ${id[2]}${id[3] ? `.${id[3]}` : ""}` : e.model;
+    const tip = t("explanation_tooltip", { model, demo: data.demo ? t("for_this_demo") : "" });
+    // An engaging entry's gist leads; every generated text carries the tooltip.
+    const parts = [...(e.gist ? [el("span", "gist", e.gist)] : []), el("span", "", e.text),
+      el("span", "note", t("written_by", { model: e.model, cites: e.cites.join(", ") }))];
+    for (const part of parts) {
+      part.setAttribute("title", tip);
+      part.setAttribute("aria-description", tip);
+    }
+    box.append(...parts);
+  } else {
+    box.append(el("span", "", t("no_explanation")));
+  }
+  box.append(labelled(t("genotype"), genotypeText(f)));
+  const v = f.validity;
+  const own = v.source_level ? ` (${readable(v.source_level, f.sources[0].source)})` : "";
+  const reason = v.reason ? `; ${v.reason}` : "";
+  box.append(labelled(t("evidence"), `${LEVELS[v.level][0]}${own}${reason}`));
+  const said = clinpgxText(f.claim || {});
+  if (said) box.append(said);
+  if (f.effect) box.append(labelled(t("effect"), effectText(f.effect)));
+  const image = imageLink(f.claim || {});
+  if (image) box.append(image);
+  box.append(labelled(t("actionable"), t(f.actionable ? "yes" : "no")));
+  if (f.dates) box.append(labelled(t("dates"), datesText(f.dates)));
+  const sources = el("ul");
+  for (const s of f.sources) sources.append(el("li", "", t("source_version", s)));
+  box.append(el("b", "", t("sources")), sources);
+  return box;
+}
+
+function row(f) {
+  const details = el("details", "row");
+  const summary = el("summary");
+  const main = el("div");
+  // A result with no gene (a score, a haplogroup, ancestry) reads as its own headline.
+  const raw = f.gene ? `${f.gene}: ${headline(f)}` : headline(f);
+  const e = f.explanation;
+  // The model's plain headline leads; the source's own words stay just under it.
+  // The model sometimes names the gene in its title already.
+  const named = !f.gene || e?.title.toUpperCase().includes(f.gene.toUpperCase());
+  if (e) main.append(el("b", "", named ? e.title : `${f.gene}: ${e.title}`), el("div", "note", raw));
+  else main.append(el("b", "", raw));
+  main.append(el("div", "sub", markerLine(f)));
+  if (["chrX", "chrY"].includes(contig(f))) main.append(el("div", "warn", t("haploid_note")));
+  const pair = el("div", "pair");
+  const level = f.reliability.level || (f.gene_call && f.gene_call.level);
+  if (level) pair.append(...bar(t("bar_genotype"), SCALES.reliability, level, "rel"));
+  pair.append(...bar(t("bar_evidence"), SCALES.validity, f.validity.level, "ev"));
+  summary.append(main, pair);
+  details.append(summary, opened(f));
+  return details;
+}
+
+// A view's findings that hold the typed text. Each item's `search` is
+// `genokeeper.query.searchable`'s, and so is the typed text. The rows are searched once per
+// typed text, and each view's count kept until the text changes.
+let matched = { search: null, ids: null, counts: new Map() };
+function searched(view) {
+  if (matched.search !== state.search) {
+    const q = state.search.toLowerCase().replaceAll("_", " ").replaceAll("|", ", ");
+    const ids = new Set(Object.keys(data.items).filter((id) => data.items[id].search.includes(q)));
+    matched = { search: state.search, ids, counts: new Map() };
+  }
+  return view.findings.filter((id) => shows(id) && matched.ids.has(id));
+}
+
+// The number of findings the view `key` (`<reliability>|<validity>|<topic>`) shows.
+function count(key) {
+  if (matched.search !== state.search || !matched.counts.has(key)) {
+    const n = searched(data.views[key]).length;
+    matched.counts.set(key, n);
+  }
+  return matched.counts.get(key);
+}
+
+function level(name) {
+  return name === null || name === undefined ? "—" : LEVELS[name] ? LEVELS[name][0] : name;
+}
+
+// A date on the oldest snapshot, for a statement already in it, is "on or before" it.
+function day(dates, name, before) {
+  const date = dates[name];
+  if (date === null) return "—";
+  return dates.on_or_before && date === data.changes.oldest ? `${before} ${date}` : date;
+}
+
+function datesText(dates) {
+  return [
+    t("found_on", { date: day(dates, "first_found", t("on_or_before")) }),
+    t("changed_on", { date: day(dates, "last_changed", t("on_or_before")) }),
+    t("assessment_changed_on", { date: day(dates, "assessment_changed", t("on_or_before")) }),
+  ].join(", ");
+}
+
+// A release that is a date (`20261108`) in ISO form; any other stays as stored.
+function iso(release) {
+  return /^\d{8}$/.test(release) ? `${release.slice(0, 4)}-${release.slice(4, 6)}-${release.slice(6)}` : release;
+}

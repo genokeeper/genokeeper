@@ -31,6 +31,9 @@ command also avoids an install that seems to hang on Python 3.15.
   no list calls recessive. Before, that one stayed "no finding". In that release this concerns RAD50, ROBO1,
   KCNE1, AFG2B and ATP5F1D. The pair raises neither variant's level: a RAD50 partner graded as conflicting
   stays so, and the default view leaves it out (BR-216).
+- `genokeeper query`, `show` and `genotype` with `--json` say three more things about each result: whom it is for
+  (`audience`), whether it is the one most people have (`typical`), and whether it is about dementia or another
+  late-onset brain disease (`sensitive`). Stored runs have them at once. The dashboard looks the same.
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
   instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that

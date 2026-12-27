@@ -139,7 +139,7 @@ def test_items_hold_every_finding_once(con: duckdb.DuckDBPyConnection) -> None:
     )
     assert (data["run_id"], data["versions"]) == (RUN, TOOLS)
     assert [
-        {k: v for k, v in item.items() if k not in ("explanation", "search", "normal")}
+        {k: v for k, v in item.items() if k not in ("explanation", "search")}
         for item in data["items"].values()
     ] == loosest.findings
     assert {item["explanation"] for item in data["items"].values()} == {None}
@@ -175,7 +175,7 @@ def _assert_csp_first(page: str) -> None:
     )
     assert csp is not None
     script, style = _one(page, "script"), _one(page, "style")
-    assert (script, style) == (_resource("dashboard.js"), _resource("dashboard.css"))
+    assert (script, style) == (dashboard.script(), _resource("dashboard.css"))
     assert csp[1] == (
         f"default-src 'none'; script-src 'sha256-{_sha256(script)}';"
         f" style-src 'sha256-{_sha256(style)}'"
@@ -328,7 +328,7 @@ def test_hostile_text_stays_data(con: duckdb.DuckDBPyConnection) -> None:
 
 
 def test_script_builds_no_markup_from_strings() -> None:
-    script = _resource("dashboard.js")
+    script = dashboard.script()
     for sink in (
         "innerHTML",
         "outerHTML",
@@ -988,7 +988,7 @@ def test_page_loads_nothing_from_the_network(tmp_path: Path) -> None:
         data = payload(con, None, NO_CACHE, reports=reports, lab=lab)
     assert data["changes"]["bases"][D2]["rows"]["clinvar:1"]["publications"]["new"]
     page = render(data)
-    js, css = _resource("dashboard.js"), _resource("dashboard.css")
+    js, css = dashboard.script(), _resource("dashboard.css")
     [csp] = re.findall(r'http-equiv="Content-Security-Policy" content="([^"]*)"', page)
     assert csp == (
         f"default-src 'none'; script-src 'sha256-{_sha256(js)}';"
@@ -1089,7 +1089,7 @@ def test_tab_carries_the_check_without_its_age(tmp_path: Path) -> None:
         data = payload(con, None, NO_CACHE, reports=reports, lab=lab)
     page = render(data)
     assert ran.isoformat() in page
-    js = _resource("dashboard.js")
+    js = dashboard.script()
     assert "Date.now()" in js and "Date.parse(info.ran_at)" in js
     assert "info.stale_days" in js and "info.failed" in js and "info.newer" in js
 
@@ -1175,7 +1175,7 @@ def _rendered(
     if node is None:
         pytest.skip("node is not installed")
     (tmp_path / "dom.js").write_text(_DOM)
-    (tmp_path / "page.js").write_text(_resource("dashboard.js"))
+    (tmp_path / "page.js").write_text(dashboard.script())
     (tmp_path / "data.json").write_text(json.dumps(data, ensure_ascii=False))
     (tmp_path / "page.html").write_text(render(data, banner))
     args = ["page.js", "data.json", url_hash, json.dumps(actions or []), "page.html"]
@@ -1463,7 +1463,7 @@ def test_english_not_covered_lists_are_the_carrier_ones(
 
 def test_dashboard_names_the_reference_cause() -> None:
     """A change the masked reference moved is grouped under its own label."""
-    js = _resource("dashboard.js")
+    js = dashboard.script()
     assert 'reference: "cause_reference"' in js
     assert dashboard.messages("ru")["cause_reference"] == "референсный геном"
     assert dashboard.messages("en")["cause_reference"] == "reference genome"
@@ -1481,8 +1481,7 @@ def _texts(message: Any) -> list[str]:
 def test_catalog_has_every_message_in_every_language() -> None:
     """Each message has exactly the languages `genokeeper.lang` names, with the same
     placeholders in each, and the script and page use every message and no other."""
-    text = _resource("messages.json")
-    catalog: dict[str, dict[str, Any]] = json.loads(text)
+    catalog = dashboard.catalog()
     en, ru = dashboard.messages("en"), dashboard.messages("ru")
     for key, entry in catalog.items():
         assert tuple(entry) == LANGUAGES, key
@@ -1491,9 +1490,10 @@ def test_catalog_has_every_message_in_every_language() -> None:
             for lang, own in (("en", en), ("ru", ru))
         }
         assert holes["en"] == holes["ru"], key
-    js = _resource("dashboard.js")
+    js = dashboard.script()
     used = set(re.findall(r'"(\w+)"', js)) | set(re.findall(r"\bM\.(\w+)", js))
     page = {m[1] for m in re.finditer(r"\{\{(\w+)\}\}", _resource("page.html"))}
+    page |= {f"tab_{name}" for name in dashboard.TABS}
     filled = {
         "carrier_not_covered",
         "carrier_screens",
@@ -1503,6 +1503,68 @@ def test_catalog_has_every_message_in_every_language() -> None:
     assert set(catalog) - filled <= used | page
     called = set(re.findall(r'\bt\("(\w+)"', js)) | set(re.findall(r"\bM\.(\w+)", js))
     assert called <= set(catalog)
+
+
+def test_a_message_two_files_hold_is_refused(tmp_path: Path) -> None:
+    """Each tab's messages are a file of their own, and no file replaces another's text."""
+    (tmp_path / "messages.json").write_text('{"a": {"en": "A", "ru": "A"}}')
+    (tmp_path / "tab-feed.json").write_text('{"a": {"en": "B", "ru": "B"}}')
+    (tmp_path / "tab-changes.json").write_text("{}")
+    with pytest.raises(ValueError, match=r"tab-feed\.json: a"):
+        dashboard.catalog(tmp_path)
+
+
+def test_each_tab_has_its_button_its_view_and_its_place_in_the_registry(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    """The page's tabs are `TABS`, in order; a click opens that one and hides the others."""
+    data = payload(con, None, NO_CACHE)
+    page = _outside_data(render(data))
+    assert tuple(re.findall(r'class="tab" id="tab-(\w+)"', page)) == dashboard.TABS
+    assert tuple(re.findall(r'class="view" id="(\w+)-view"', page)) == dashboard.TABS
+    for name in dashboard.TABS:
+        shown = _rendered(data, tmp_path, actions=[(f"tab-{name}", "", "click")])
+        assert [t for t in dashboard.TABS if not shown[f"{t}-view"]["hidden"]] == [name]
+        assert shown["#history"]["urls"] == [f"#tab={name}"]
+
+
+def test_a_closed_statement_leaves_every_tab(tmp_path: Path) -> None:
+    """The one filter: a statement in `closed` is in no row, count, search, topic chip,
+    screening block or change."""
+    reports, lab = tmp_path / "reports", tmp_path / "lab"
+    _history(reports)
+    with open_store(reports / "genomelab.duckdb") as con:
+        data = payload(con, None, NO_CACHE, reports=reports, lab=lab)
+    assert data["closed"] == []
+    data["default"] = "low|conflicting|"
+    data["excluded"] = [{"id": "x:1", "gene": "ATXN10", "wording": "w", "confirm": "c"}]
+    data["screened"]["normal"] = [{"id": "x:2", "label": "HTT 17/24", "wording": None}]
+    n = len(data["items"])
+    [base] = [b for b in data["changes"]["bases"].values() if b["rows"]][:1]
+    data["changes"]["default_base"] = next(
+        run for run, b in data["changes"]["bases"].items() if b is base
+    )
+    everything = "#tab=changes&rel=0&ev=0&tier=all"
+
+    def shown() -> tuple[dict[str, dict[str, Any]], str]:
+        changes_tab = _rendered(data, tmp_path, everything)["changes"]["text"]
+        return _rendered(data, tmp_path), changes_tab
+
+    before, changed = shown()
+    assert before["count"]["text"].startswith(f"Showing {n} of {n}")
+    assert (
+        "ATXN10" in before["excluded"]["text"] and "HTT" in before["screened"]["text"]
+    )
+    gene_shown = {row["gene"] for row in base["rows"].values()}
+    assert all(g in changed for g in gene_shown if g)
+    data["closed"] = [*data["items"], *base["rows"], "x:1", "x:2"]
+    after, changed = shown()
+    assert after["count"]["text"].startswith("Showing 0 of 0")
+    assert after["feed"]["text"] == "" and len(after["chips"]["buttons"]) == 1
+    assert "match the search" not in after["hidden"]["text"]
+    assert "ATXN10" not in after["excluded"]["text"]
+    assert "HTT" not in after["screened"]["text"]
+    assert not any(g in changed for g in gene_shown if g)
 
 
 # --- slice 3f: the "Excluded by screening" block --------------------------------------------
@@ -1999,7 +2061,7 @@ def test_typical_results_fold_and_the_others_stand_out(
     seed(con, [typical, hla, RESULT_ROWS[-1]])
     data = {**payload(con, None, NO_CACHE), "default": "low|conflicting|"}
     normal = {"pharmcat:CYP2C9", "pharmcat:HLA-B", "repeats:HTT"}
-    assert {i for i, f in data["items"].items() if f["normal"]} == normal
+    assert {i for i, f in data["items"].items() if f["typical"]} == normal
     shown = _rendered(data, tmp_path)
     named = [b["text"] for b in shown["stands-out"]["buttons"]]
     assert "CYP2D6" in named and not {"CYP2C9", "HLA-B", "HTT"} & set(named)
@@ -2439,7 +2501,7 @@ def test_a_reference_result_cpic_names_otherwise_folds(
                gene("VKORC1", vkorc1.format("reference (C)"), "warfarin response"),
                gene("CYP4F2", "*1/*1", "warfarin response")])  # fmt: skip
     data = payload(con, None, NO_CACHE)
-    assert {i for i, f in data["items"].items() if f["normal"]} == {
+    assert {i for i, f in data["items"].items() if f["typical"]} == {
         "pharmcat:CACNA1S",
         "pharmcat:CFTR",
         "pharmcat:VKORC1",
@@ -2447,4 +2509,4 @@ def test_a_reference_result_cpic_names_otherwise_folds(
     }
     later = "20261101T120000Z-bbbbbb"
     seed(con, [gene("VKORC1", vkorc1.format("variant (T)"), "warfarin response")], later)  # fmt: skip
-    assert not payload(con, later, NO_CACHE)["items"]["pharmcat:VKORC1"]["normal"]
+    assert not payload(con, later, NO_CACHE)["items"]["pharmcat:VKORC1"]["typical"]
