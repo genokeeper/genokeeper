@@ -24,8 +24,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      # Only the site's own files (the share image, llms.txt, the sitemap) and the pin are
-      # wanted from the repository. Every file in docs/demo/site/ is published as it is.
+      # Wanted from the repository: the site's own files (the share image, llms.txt, the
+      # sitemap), the pin, and the landing page's title, lede, "Get the folder" and "Open it"
+      # steps and guides, which replace the release's. Every file in docs/demo/site/ is
+      # published as it is.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -68,6 +70,7 @@ jobs:
           ours = open("src/genokeeper/resources/demo/index.html", encoding="utf-8").read()
           page = open("site/index.html", encoding="utf-8").read()
           for block in ("<title>.*?</title>", "<p class=\"lede\">.*?</p>",
+                        "<li><span>Get the folder .*?</li>",
                         "<li><span>Open it in .*?</li>", "<h2>Guides</h2>.*?</ul>"):
               new, old = (re.findall(block, text, re.DOTALL) for text in (ours, page))
               if len(new) != 1 or len(old) != 1:
