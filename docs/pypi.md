@@ -39,6 +39,6 @@ Linux) downloads a public demo on GIAB's HG002 (a store of about 690 MB) into
 dashboard there. The same results are at
 [genokeeper.github.io/genokeeper](https://genokeeper.github.io/genokeeper/).
 
-Requirements, supported input (DNBSEQ-T7 reads as FASTQ, BAM or CRAM in this version), privacy and every network
-connection the tool makes are in the
+Requirements, supported input (DNBSEQ-T7 reads as FASTQ, BAM or CRAM, or a GRCh38 gVCF from
+DeepVariant or DRAGEN, in this version), privacy and every network connection the tool makes are in the
 [README](https://github.com/genokeeper/genokeeper#readme). Licence: AGPL-3.0-or-later.

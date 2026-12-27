@@ -57,7 +57,7 @@ moved from one build to the other can lose places.</p>
 <tr><td>BAM</td><td>WGS Extract CLI and nf-core/sarek take it. <a href="https://github.com/PGP-UK/GenomeChronicler">GenomeChronicler</a> takes one already prepared the GATK way (duplicates marked, qualities recalibrated), which a provider's may not be. OwnGenome takes one aligned to its own GRCh38 file; its <a href="https://geiserx.github.io/OwnGenome/vendor-guide/">guide</a> shows how to turn any other into FASTQ. genokeeper takes one from a DNBSEQ-T7, but no whole genome has been run from one yet.</td></tr>
 <tr><td>CRAM</td><td>WGS Extract CLI and nf-core/sarek take it. OwnGenome's guide shows how to convert it. genokeeper takes one from a DNBSEQ-T7 with its reference FASTA, but no whole genome has been run from one yet.</td></tr>
 <tr><td>VCF</td><td><a href="https://github.com/allelix/allelix">Allelix</a> and <a href="https://github.com/KarchinLab/open-cravat">OpenCRAVAT</a> take it, and OwnGenome takes one on GRCh38. <a href="https://pharmcat.org">PharmCAT</a> takes GRCh38 VCF for drug response. genokeeper refuses it.</td></tr>
-<tr><td>gVCF</td><td>Allelix takes gVCF. GenomeChronicler takes a GATK gVCF on GRCh38. genokeeper takes one person's DeepVariant gVCF on GRCh38, in a smaller run without measured error rates.</td></tr>
+<tr><td>gVCF</td><td>Allelix takes gVCF. GenomeChronicler takes a GATK gVCF on GRCh38. genokeeper takes one person's gVCF from DeepVariant or DRAGEN on GRCh38, in a smaller run without measured error rates.</td></tr>
 </table></div>
 <p>We read these facts at each project's own pages on 26 December 2026. <a href="open-source-genome-tools.html">The comparison of these tools</a> says what each reports, what
 leaves your computer and how each states its errors.</p>
