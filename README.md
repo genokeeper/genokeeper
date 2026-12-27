@@ -37,8 +37,8 @@ when a newer release is out. It never runs the refresh for you.
 - **No genome?** [Open the HG002 dashboard](https://genokeeper.github.io/genokeeper/dashboard.html):
   the results of a public reference genome, in your browser, with nothing to install.
 
-**Status:** alpha (0.4.x), one maintainer, tested only on Apple-silicon Macs; until 1.0 a minor
-version may change commands and outputs ([CHANGELOG](CHANGELOG.md)). **Use:** the code is
+**Status:** alpha (0.5.x), one maintainer; a whole genome has been run in full only on Apple-silicon
+Macs; until 1.0 a minor version may change commands and outputs ([CHANGELOG](CHANGELOG.md)). **Use:** the code is
 AGPL-3.0-or-later, but five components the bootstrap fetches are non-commercial only, so the
 pipeline as a whole is for non-commercial use ([Licence](#licence)).
 
@@ -50,23 +50,27 @@ machine, grading the same calls again on new releases with a diff per result, pl
 explanations labelled with the model and the sources they were written from, a command an AI
 agent can query, and a public demo built from a reference sample's own reads.
 
-**Try it without your genome.** With uv installed, on macOS or Linux:
+**Try it without your genome.** With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, on macOS or Linux:
 
 ```bash
-uvx genokeeper demo
+uvx --python 3.14 genokeeper demo
 ```
 
+Keep `--python 3.14`: DuckDB, which Genokeeper needs, has no ready-made package for Python 3.15 yet, and
+on 3.15 uv starts compiling it instead, which takes many minutes.
+
 It downloads the published HG002 demo, the findings store of a GIAB reference sample (about
-690 MB), into `~/genokeeper-demo`. The manifest is checked against the sha256 the package pins
-and each file against the manifest. It then writes the dashboard there, which takes a few
-minutes, and ends with where the dashboard is, how to ask Claude Code or Codex about it, and
-questions to try:
+690 MB), into `~/genokeeper-demo`, which then takes about 880 MB on disk: the store and a copy of
+its results for each run. The manifest is checked against the sha256 the package pins and each file
+against the manifest, and a line says so once they match. It then writes the dashboard there, which
+takes a few minutes, and ends with where the dashboard is, how to ask Claude Code or Codex about it,
+and questions to try (`<home>` stands for your home folder):
 
 ```text
-genokeeper demo: wrote /Users/you/genokeeper-demo
-The dashboard, to open in a browser: /Users/you/genokeeper-demo/dashboard.html
+genokeeper demo: wrote <home>/genokeeper-demo
+The dashboard, to open in a browser: <home>/genokeeper-demo/dashboard.html
 To ask Claude Code or Codex about HG002:
-  cd /Users/you/genokeeper-demo && uv sync
+  cd <home>/genokeeper-demo && uv sync
   claude    # or: codex, and trust the folder: that turns its web search off
 Questions to try:
   1. Is HG002 a carrier of anything their children could inherit?
@@ -162,7 +166,7 @@ weak evidence. Each finding carries two measures:
 loosest cell, any genotype and any evidence, HG002 has 409 results; at the default thresholds,
 83 remain, and 5 at high reliability and strong evidence. The site shows what a newer ClinVar
 release changed and how often each kind of call is wrong, with the samples it was measured on.
-`uvx genokeeper demo`, at the top of this page, puts the same store in a folder you can ask
+`uvx --python 3.14 genokeeper demo`, at the top of this page, puts the same store in a folder you can ask
 questions about.
 
 ![The HG002 demo's landing page: one opened result beside the headline counts](docs/demo/hg002-landing.png)
@@ -420,6 +424,7 @@ Each command prints its options with `--help`. The ones a new user meets:
 | `run` | aligns, calls and grades `data/raw/`'s FASTQ pair into the store. `--fastq1` and `--fastq2` name other files (both or neither); `--reads FILE` takes a BAM or CRAM of the whole run in their place, and `--reference FASTA` the FASTA a CRAM was compressed against; `--vcf FILE` takes one person's GRCh38 gVCF from DeepVariant or DRAGEN in place of the reads, for a run without measured error rates or anything read from the alignment; `--clinvar38 PATH` grades on that ClinVar GRCh38 VCF instead of the newest in the lab; `--genotypes PATH` names the 23andMe-format file; `--sex male\|female` overrides the sex read from chrX depth, and is required with a DRAGEN gVCF; `--threads N` |
 | `query`, `show`, `genotype` | read the store: the findings at the filters, one statement in full, the answer at a gene's or marker's sites; `--json` prints what the skill reads |
 | `dashboard` | writes `reports/dashboard.html` |
+| `demo` | downloads the public HG002 demo into `~/genokeeper-demo`, checks it, and writes its dashboard; `--dir PATH` names another folder |
 | `explain` | asks Claude Code, or Codex for a `gpt-` model, for a plain explanation of each finding not explained yet; `--dry-run` prints every prompt and the call count and sends nothing |
 | `refresh` | fetches the newest knowledge-base releases and grades your calls on them; `--explain` also explains the new findings |
 | `changes` | what changed between two snapshots (one per run). By default it compares the latest run with the previous refresh's run; `--base RUN_ID` compares with another snapshot, `--run RUN_ID` picks the newer one. It lists only what entered or left the trusted findings; `--all` lists every change |
@@ -682,8 +687,8 @@ connection.
 ### Can I try it without sequencing my genome?
 
 Yes. The [HG002 dashboard](https://genokeeper.github.io/genokeeper/dashboard.html) opens in your
-browser. `uvx genokeeper demo` downloads the same results (about 690 MB) on macOS or Linux, into a
-folder you can ask questions about.
+browser. `uvx --python 3.14 genokeeper demo` downloads the same results (about 690 MB; 880 MB on disk)
+on macOS or Linux, into a folder you can ask questions about.
 
 ### What hardware, time and disk space does it need?
 
