@@ -1,0 +1,44 @@
+# The sensitive topic: dementia and brain disease that starts late in life and that no treatment stops.
+# `genokeeper.labels` reads it; a label only, nothing is withheld by it.
+# gene: any statement on the gene. repeat: only the gene's repeat, its other variants cause other diseases.
+# condition: a word of the claim's condition, for a score (no gene) and any other gene; it counts
+# only when every condition the claim names holds such a word.
+kind	value	disease
+gene	APOE	Alzheimer's disease
+gene	APP	Alzheimer's disease
+gene	PSEN1	Alzheimer's disease
+gene	PSEN2	Alzheimer's disease
+gene	CHMP2B	frontotemporal dementia
+gene	GRN	frontotemporal dementia
+gene	MAPT	frontotemporal dementia
+gene	TARDBP	frontotemporal dementia and ALS
+gene	TBK1	frontotemporal dementia and ALS
+gene	VCP	frontotemporal dementia and ALS
+gene	C9orf72	frontotemporal dementia and ALS
+gene	PRNP	prion disease
+gene	LRRK2	Parkinson's disease
+gene	SNCA	Parkinson's disease
+gene	VPS35	Parkinson's disease
+gene	HTT	Huntington's disease
+repeat	JPH3	Huntington's disease-like 2
+repeat	ATN1	dentatorubral-pallidoluysian atrophy
+repeat	ATXN1	spinocerebellar ataxia 1
+repeat	ATXN2	spinocerebellar ataxia 2
+repeat	ATXN3	spinocerebellar ataxia 3
+repeat	ATXN7	spinocerebellar ataxia 7
+repeat	ATXN8OS	spinocerebellar ataxia 8
+repeat	ATXN10	spinocerebellar ataxia 10
+repeat	CACNA1A	spinocerebellar ataxia 6
+repeat	FGF14	spinocerebellar ataxia 27B
+repeat	NOP56	spinocerebellar ataxia 36
+repeat	PPP2R2B	spinocerebellar ataxia 12
+repeat	RFC1	CANVAS
+repeat	TBP	spinocerebellar ataxia 17
+repeat	THAP11	spinocerebellar ataxia 51
+repeat	ZFHX3	spinocerebellar ataxia 4
+condition	alzheimer	Alzheimer's disease
+condition	amyotrophic lateral sclerosis	ALS
+condition	creutzfeldt	prion disease
+condition	dementia	dementia
+condition	huntington	Huntington's disease
+condition	parkinson	Parkinson's disease

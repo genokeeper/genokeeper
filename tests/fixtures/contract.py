@@ -16,6 +16,7 @@ CONTRACT = {
     *("unassessed.by_gene.reasons", "unassessed.by_gene.withheld"),
     *("id", "kind", "topic", "gene", "marker", "genotype", "reliability", "validity"),
     *("effect", "actionable", "claim", "sources"),
+    *("audience", "typical", "sensitive"),
     *("marker.rsid", "marker.grch38"),
     *("genotype.gt", "genotype.dosage", "genotype.allele"),
     *("reliability.level", "reliability.p_wrong", "reliability.p_wrong_ci"),

@@ -178,49 +178,14 @@
   "no_gene": {"en": "no gene", "ru": "без гена"},
   "bar_genotype": {"en": "genotype", "ru": "генотип"},
   "bar_evidence": {"en": "evidence", "ru": "данные"},
-  "reliability_below": {"en": "with a genotype below “{level}”", "ru": "с генотипом ниже «{level}»"},
-  "validity_below": {
-    "en": "with evidence below “{level}”",
-    "ru": "с доказательствами ниже «{level}»"
-  },
-  "other_topics": {"en": "in other topics", "ru": "в других темах"},
-  "research_hidden": {
-    "en": "research associations (GWAS, PharmGKB level 3; ask genome-ask about them)",
-    "ru": "исследовательских ассоциаций (GWAS, PharmGKB уровня 3; о них спрашивайте genome-ask)"
-  },
-  "unknown_genotype": {"en": "{text}, genotype unknown", "ru": "{text}, генотип неизвестен"},
-  "stands_out": {"en": "What stands out", "ru": "Что выделяется"},
-  "typical": {
-    "en": {"one": "{n} result in {topic} reads as typical", "other": "{n} results in {topic} read as typical"},
-    "ru": {"one": "{n} результат в теме «{topic}» — типичный", "few": "{n} результата в теме «{topic}» — типичные", "other": "{n} результатов в теме «{topic}» — типичные"}
-  },
   "drug_response": {"en": "response to {drugs}", "ru": "ответ на {drugs}"},
   "drug_response_clinpgx": {"en": "response to {drugs}, ClinPGx level {level}", "ru": "ответ на {drugs}, уровень ClinPGx {level}"},
   "more": {"en": " +{n} more", "ru": " и ещё {n}"},
-  "all_topics": {"en": "All topics", "ru": "Все темы"},
-  "excluded_item": {
-    "en": "{gene}: {wording}; confirm by: {confirm}",
-    "ru": "{gene}: {wording}; подтвердить: {confirm}"
-  },
-  "no_exclusions": {"en": "no exclusions among what this run assessed", "ru": "нет исключений среди того, что этот запуск оценил"},
   "excluded": {"en": "Excluded by screening", "ru": "Исключено скринингом"},
-  "screened_watch": {
-    "en": "To watch: neither normal nor a finding",
-    "ru": "Под наблюдением: ни норма, ни находка"
-  },
-  "screened_normal": {"en": "Screened, not a finding", "ru": "Скрининг: не находка"},
-  "screened_item": {"en": "{label}: {wording}", "ru": "{label}: {wording}"},
-  "none_in_run": {"en": "none among what this run assessed", "ru": "нет среди того, что этот запуск оценил"},
   "count": {
     "en": {"one": "Showing {shown} of {total} result · actionable first", "other": "Showing {shown} of {total} results · actionable first"},
     "ru": {"one": "Показано {shown} из {total} результата · сначала то, что требует действий", "other": "Показано {shown} из {total} результатов · сначала то, что требует действий"}
   },
-  "unmatched": {"en": "do not match the search", "ru": "не подходят под поиск"},
-  "pick_cell_or_search": {
-    "en": "Pick a cell lower or further left, or change the search",
-    "ru": "Выберите клетку ниже или левее либо измените поиск"
-  },
-  "pick_cell": {"en": "Pick a cell lower or further left", "ru": "Выберите клетку ниже или левее"},
   "hidden": {
     "en": "Hidden {count}. {how} to see them:",
     "ru": "Скрыто {count}. {how}, чтобы увидеть их:"
@@ -229,22 +194,9 @@
     "en": "{n} more: not assessed (genotype unknown or condition not covered, see the reason) — this is not a result",
     "ru": "Ещё {n}: не оценено (генотип не определён или условие не покрыто, см. причину) — это не результат"
   },
-  "not_checked": {
-    "en": "Not checked — no finding here does not mean “not a carrier”",
-    "ru": "Не проверялось — отсутствие находки здесь не значит «не носитель»"
-  },
-  "uncovered_genes": {
-    "en": "Genes whose main mechanism is not assessed",
-    "ru": "Гены, основной механизм которых не оценивается"
-  },
   "kinds": {
     "en": {"entered": ["▲ entered the trusted", "entered the trusted"], "left": ["▼ left the trusted", "left the trusted"], "level": ["● level changed", "level changed"], "new": ["+ new", "new"], "gone": ["− gone", "gone"], "details": ["· details", "details"], "publications": ["✎ publications", "new publications"]},
     "ru": {"entered": ["▲ вошла в достоверные", "вошла в достоверные"], "left": ["▼ вышла из достоверных", "вышла из достоверных"], "level": ["● сменился уровень", "сменился уровень"], "new": ["+ новая", "новая"], "gone": ["− исчезла", "исчезла"], "details": ["· детали", "детали"], "publications": ["✎ публикации", "новые публикации"]}
-  },
-  "clinvar_citations": {"en": "ClinVar (articles)", "ru": "ClinVar (статьи)"},
-  "statement_kinds": {
-    "en": {"finding": "finding", "watch": "watched", "unassessed": "not assessed", "non_finding": "non-finding"},
-    "ru": {"finding": "находка", "watch": "под наблюдением", "unassessed": "не оценено", "non_finding": "не находка"}
   },
   "fields": {
     "en": {"kind": "kind", "validity": "strength of evidence", "source_level": "source level", "reason": "basis", "effect": "effect", "actionable": "actionable", "topic": "topic", "dosage": "allele copies", "level": "genotype reliability", "result": "result"},
@@ -254,81 +206,12 @@
   "found_on": {"en": "found {date}", "ru": "обнаружена {date}"},
   "changed_on": {"en": "changed {date}", "ru": "изменена {date}"},
   "assessment_changed_on": {"en": "assessment changed {date}", "ru": "оценка изменена {date}"},
-  "cause_analyser": {"en": "analyser", "ru": "анализатор"},
-  "cause_genotype": {"en": "genotype", "ru": "генотип"},
-  "cause_reference": {"en": "reference genome", "ru": "референсный геном"},
   "columns": {
     "en": {"change": "Change", "gene": "Gene · variant", "topic": "Topic", "validity": "Validity: before → after", "reliability": "Reliability", "cause": "Cause", "found": "Found", "changed": "Changed", "assessed": "Assessment changed"},
     "ru": {"change": "Изменение", "gene": "Ген · вариант", "topic": "Тема", "validity": "Валидность: было → стало", "reliability": "Надёжность", "cause": "Причина", "found": "Обнаружена", "changed": "Изменена", "assessed": "Оценка изменена"}
   },
-  "what_changed": {"en": "What changed", "ru": "Что изменилось"},
-  "statement_gone": {
-    "en": "The statement is no longer among the findings",
-    "ru": "Утверждения больше нет в находках"
-  },
-  "statement_new": {"en": "The statement appeared", "ru": "Утверждение появилось"},
-  "history_evidence": {"en": "evidence {level}", "ru": "доказательства {level}"},
-  "history_genotype": {"en": "genotype {level}", "ru": "генотип {level}"},
   "history": {"en": "History by snapshot", "ru": "История по снимкам"},
   "source": {"en": "Source", "ru": "Источник"},
-  "new_articles": {"en": "New articles", "ru": "Новые статьи"},
-  "attached_by_lab": {
-    "en": "Attached by the lab in ClinVar",
-    "ru": "Приложены лабораторией в ClinVar"
-  },
-  "update_head": {"en": "Update {date}", "ru": "Обновление {date}"},
-  "sources_differ": {"en": "Changed: {sources}", "ru": "Изменились: {sources}"},
-  "below_thresholds": {
-    "en": {"one": "Nothing at your thresholds changed; {count} change below them.", "other": "Nothing at your thresholds changed; {count} changes below them."},
-    "ru": "При ваших порогах ничего не изменилось; изменений ниже них: {count}."
-  },
-  "compared_label": {"en": "Compared with", "ru": "Сравнение с"},
-  "base_refresh": {"en": "refresh", "ru": "обновление"},
-  "base_run": {"en": "run", "ru": "запуск"},
-  "compared_with": {"en": " · compared with ", "ru": " · сравнение с "},
-  "check_never": {
-    "en": "The update check has never run. ",
-    "ru": "Проверка обновлений ни разу не запускалась. "
-  },
-  "check_stale": {
-    "en": {"one": "The update check has not run for {n} day. ", "other": "The update check has not run for {n} days. "},
-    "ru": "Проверка обновлений не запускалась {n} дн. "
-  },
-  "check_unknown": {
-    "en": "What the sources have released since is unknown.",
-    "ru": "Что вышло нового в источниках, неизвестно."
-  },
-  "check_ran": {
-    "en": {"one": "Update check: {n} day ago. ", "other": "Update check: {n} days ago. "},
-    "ru": "Проверка обновлений: {n} дн. назад. "
-  },
-  "check_newer": {"en": "Newer than yours: {sources}.", "ru": "Новее, чем у вас: {sources}."},
-  "check_none_newer": {"en": "No newer versions.", "ru": "Новых версий нет."},
-  "check_failed": {"en": "Could not check: {sources}.", "ru": "Не удалось проверить: {sources}."},
-  "since_old": {"en": "against the old version {version}", "ru": "со старой версией {version}"},
-  "since_previous": {"en": "against the previous version", "ru": "с прежней версией"},
-  "not_updated": {"en": "{source} was not updated. ", "ru": "{source} не обновился. "},
-  "not_updated_detail": {
-    "en": "Its rows were compared {since}; this report sees no changes from it.",
-    "ru": "Его строки сравнивались {since}; изменений из него этот отчёт не видит."
-  },
-  "no_base": {
-    "en": "Nothing to compare with: no earlier snapshot of the findings.",
-    "ru": "Сравнивать не с чем: нет более раннего снимка находок."
-  },
-  "chip_level": {"en": "Level", "ru": "Уровень"},
-  "tier_first": {"en": "Among the trusted ({n})", "ru": "Среди достоверных ({n})"},
-  "tier_all": {"en": "All changes ({n})", "ru": "Все изменения ({n})"},
-  "chip_all": {"en": "all", "ru": "все"},
-  "no_changes": {
-    "en": "No changes under the chosen filters",
-    "ru": "Нет изменений под выбранные фильтры"
-  },
-  "no_cause": {"en": "cause not determined", "ru": "причина не определена"},
-  "research_counts": {
-    "en": "Research associations are not listed here (ask genome-ask about them): {counts}.",
-    "ru": "Исследовательские ассоциации здесь не перечисляются (о них спрашивайте genome-ask): {counts}."
-  },
   "matrix_axis": {
     "en": "Genotype reliability ↓, strength of evidence →",
     "ru": "Надёжность генотипа ↓, сила доказательств →"
@@ -352,10 +235,6 @@
   "cell_label": {
     "en": {"one": "{count} result: {row}, {column}", "other": "{count} results: {row}, {column}"},
     "ru": {"one": "{count} результат: {row}, {column}", "few": "{count} результата: {row}, {column}", "other": "{count} результатов: {row}, {column}"}
-  },
-  "chip_empty": {
-    "en": "{topic}: 0 at these thresholds, {n} at {where}",
-    "ru": "{topic}: 0 при этих порогах, {n} — {where}"
   },
   "default_cell": {"en": "default", "ru": "по умолчанию"},
   "footer": {"en": "Run {run}", "ru": "Запуск {run}"},
