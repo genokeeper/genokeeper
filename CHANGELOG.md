@@ -8,9 +8,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 Factor V Leiden and 15 more variants that ClinVar's file lists only under a drug now also show the disease ClinVar
 names for them, and a few ClinVar records that name a disease ClinGen rates badly are now read by their other
 diseases. Three ClinPGx drug results that were lost are back. **Run `genokeeper run` or `genokeeper refresh` again**
-to see all three changes: ClinVar's claims are built and looked up in your stored calls again; the alignment, the
-variant calling and the calibration are not repeated. A new demo command also avoids an install that seems to hang
-on Python 3.15.
+to see all three changes: ClinVar's claims are built and looked up in your stored calls again; the alignment and the
+variant calling are not repeated. PharmCAT is updated too, and its new version needs the bootstrap and one
+calibration table first (below). A new demo command also avoids an install that seems to hang on Python 3.15.
 
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
@@ -41,9 +41,27 @@ on Python 3.15.
   no list calls recessive. Before, that one stayed "no finding". In that release this concerns RAD50, ROBO1,
   KCNE1, AFG2B and ATP5F1D. The pair raises neither variant's level: a RAD50 partner graded as conflicting
   stays so, and the default view leaves it out (BR-216).
+- **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
+  now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
+  `--sex`, both are not assessed and the reason says so (BR-238).
 - `genokeeper query`, `show` and `genotype` with `--json` say three more things about each result: whom it is for
   (`audience`), whether it is the one most people have (`typical`), and whether it is about dementia or another
   late-onset brain disease (`sensitive`). Stored runs have them at once. The dashboard looks the same.
+- **PharmCAT is now 3.5.1 (was 3.4.0).** Run `bash scripts/bootstrap.sh` first: it fetches the new image (about
+  2 GB) and PharmCAT's new list of positions (12 KB). Then run `uv run genokeeper calibrate --only slice3f`: that table
+  was measured with the old list, and until it is rebuilt the results that rest on it are not assessed.
+  - CYP2C19 `*2` no longer needs a particular letter at rs12769205 and rs3758581. Two copies of `*2`'s own variant
+    beside one copy of rs12769205 gave no call; they now read `*2/*2`, a poor metabolizer (clopidogrel among the
+    drugs).
+  - New alleles: CYP2C19 `*43` to `*52` and NAT2 `*76`. PharmCAT gives the new CYP2C19 alleles no phenotype, so a
+    carrier of one can lose the CYP2C19 phenotype and its drugs. Before, that variant was not looked at and the result
+    was given as if it were absent.
+  - TPMT `*8` beside a no-function allele reads "Intermediate Metabolizer", no longer "Possible Intermediate". More
+    FDA drug entries: 203 drugs in all, 197 before.
+  - On the public genomes HG002, HG003 and HG004, called from GIAB's published genotypes, none of the 25 genes changed
+    its call; two or three drug entries were added to each.
+  - PharmCAT now also matches APOE but does not report it yet. Genokeeper leaves that out: its own APOE result
+    stays the only one.
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
   instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that

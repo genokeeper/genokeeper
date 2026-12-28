@@ -580,6 +580,7 @@ from genokeeper.sex import (
     SexRefused,
     copies,
     measure_ratios,
+    score_sex,
     sex_from_x_share,
     x_het_share,
 )
@@ -712,7 +713,7 @@ ALDY_STEP_VERSION = "1"
 HLA_READS_STEP_VERSION = "1"
 OPTITYPE_STEP_VERSION = "1"
 T1K_STEP_VERSION = "1"
-PHARMCAT_STEP_VERSION = "2"  # 2: phase sets and trusted alleles (slice 3f)
+PHARMCAT_STEP_VERSION = "3"  # 2: phase sets, trusted alleles (slice 3f); 3: 3.5.1
 # 2: no guessed allele beside a named one (BR-196); 3: no undecided pair (BR-221); 4: BR-226
 PRS_GENOTYPES_STEP_VERSION = "4"
 # 2: --min_overlap 0; 3: no --keep_multiallelic; 4: no row for a no-call (BR-220)
@@ -5917,17 +5918,20 @@ def run_genome(
             for a, b, phase in json.loads(steps["phases"].path.read_text()):
                 phases[(_as_allele(a), _as_allele(b))] = Phase(phase)
 
+    one_sex = score_sex(sex, foundation.dosage, grading.dosage)
     prs_source = PrsSource(
         scores=prs.scores,
         results=prs_results,
         apoe=apoe,
         apoe_phase=phases.get((APOE_E4, APOE_E2)),
         not_covered=load_not_covered(),
+        sex=one_sex,
     )
     prs_research_source = ResearchScoreSource(
         scores=research_scores,
         results=research_results,
         failed=research_failed,
+        sex=one_sex,
     )
     panelapp_source, panelapp_record = _panelapp_layer(
         lab, predicted=predicted_source, pending=pending

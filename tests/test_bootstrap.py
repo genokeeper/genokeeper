@@ -1190,10 +1190,10 @@ def test_hg003_pins_match_genokeeper(lab: dict[str, str]) -> None:
 
 # --- slice 1b: PharmCAT's positions and CPIC's tables --------------------------------------
 
-PHARMCAT_BASE = "https://github.com/PharmGKB/PharmCAT/releases/download/v3.4.0"
+PHARMCAT_BASE = "https://github.com/PharmGKB/PharmCAT/releases/download/v3.5.1"
 PHARMCAT_FILES = (
-    "pharmcat_positions_3.4.0.vcf.bgz",
-    "pharmcat_positions_3.4.0.vcf.bgz.csi",
+    "pharmcat_positions_3.5.1.vcf.bgz",
+    "pharmcat_positions_3.5.1.vcf.bgz.csi",
 )
 CPIC_API = "https://api.cpicpgx.org/v1"
 # Each file's query and the rows CPIC's API answers it with.
@@ -1245,7 +1245,7 @@ def test_pharmcat_positions_pinned_by_sha256(
     for name in PHARMCAT_FILES:
         (serve / name).write_bytes(f"served {name}".encode())
     home = Path(lab["GENOKEEPER_HOME"])
-    dest = home / "pharmcat" / "3.4.0"
+    dest = home / "pharmcat" / "3.5.1"
     refused = _run(env, "step_pharmcat")
     assert refused.returncode == 1
     assert f"sha256 mismatch for {PHARMCAT_BASE}/{PHARMCAT_FILES[0]}" in refused.stderr
@@ -1253,7 +1253,7 @@ def test_pharmcat_positions_pinned_by_sha256(
     assert not list(dest.glob("**/*.bgz*"))
     listed = _run(env, "check=1; step_pharmcat")
     assert listed.stdout.splitlines() == [
-        f"missing: PharmCAT 3.4.0 positions file {name} ({PHARMCAT_BASE}/{name})"
+        f"missing: PharmCAT 3.5.1 positions file {name} ({PHARMCAT_BASE}/{name})"
         for name in PHARMCAT_FILES
     ]
     # Pins that match the served bytes (a test cannot serve the real ones).

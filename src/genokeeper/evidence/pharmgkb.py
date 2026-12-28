@@ -22,7 +22,7 @@ ID`); an id has the same grades in both. An annotation is kept
   report for the run names none of its drugs under any gene (`left_by_drug`, BR-232): a drug
   it names has PharmCAT's verdict, which may stand under another gene (tacrolimus: CYP3A5,
   not CYP3A4), and a second one is not shown beside it. A level-3 one only when the report
-  gives its gene no drug at all (`left_by_pharmcat`: F2, F5 and IFNL3 on 3.4.0).
+  gives its gene no drug at all (`left_by_pharmcat`: F2, F5 and IFNL3 on 3.5.1).
 
 Every other row is counted by why (`PHARMGKB_DROP_REASONS`); `pharmcat_gene` once the
 report is read.
@@ -106,7 +106,7 @@ _LAYOUTS = (
 LEVELS = {"1B": Validity.STRONG, "2A": Validity.MODERATE, "2B": Validity.MODERATE}
 # The level the research layer reads (slice 3f); limited, as every research association is.
 RESEARCH_LEVEL = "3"
-# ClinPGx's name for the statins as a class, and those PharmCAT 3.4.0 names one by one.
+# ClinPGx's name for the statins as a class, and those PharmCAT 3.5.1 names one by one.
 _STATIN_CLASS = "hmg-coa reductase inhibitors"
 _STATINS = frozenset({
     "atorvastatin", "fluvastatin", "lovastatin", "pitavastatin", "pravastatin",

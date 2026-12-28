@@ -328,7 +328,7 @@ checks the reads come from the platform the T7 checkpoint was trained on, aligns
 bwa, refuses a sample that fails the QC gate (`config/grading.toml` [qc]) before calling,
 calls it with DeepVariant into a gVCF and chrM with mutserve, and grades every claim of the
 ClinVar GRCh38 release on our own call at its allele; candidate compound heterozygotes are
-phased from the reads. Then the pharmacogenes: PharmCAT 3.4.0 on our calls at each of its
+phased from the reads. Then the pharmacogenes: PharmCAT 3.5.1 on our calls at each of its
 positions (a call graded low or unknown goes in as a no-call), given the outside callers'
 calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where StellarPGx's score equals one of theirs when they do not, CYP2B6 from Aldy, HLA-A and
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
@@ -340,7 +340,9 @@ every process in its pinned image with `--network none`, checked task by task af
 which refuses results it cannot verify) on a VCF of our calls at every chosen score's and the
 panel's ancestry positions (an unknown or low call has no row there), each score a finding with
 its percentile against the population you are closest to (one below 0.75 overlap is
-unassessed, what pgsc_calc computed kept under `claim.withheld`), and APOE's diplotype from our
+unassessed, what pgsc_calc computed kept under `claim.withheld`; one for the other sex, as prostate cancer's is
+for a woman, is "not applicable", and "sex undetermined" where the X and Y depths do not clearly show one sex or
+contradict the run's, with no percentile kept in either case), and APOE's diplotype from our
 calls at rs429358 and rs7412. A score counts upwards in its trait; where the low end is the
 unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity)
 its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the

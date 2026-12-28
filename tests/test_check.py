@@ -56,7 +56,7 @@ RECORDED_VERSION = {
     "litvar": "20261025",
     "clinvar_citations": "20261025",
     "cgd": "20250221",
-    "pharmcat": "3.4.0",
+    "pharmcat": "3.5.1",
     "ipd_imgt_hla": "3.66.0",
     "ensembl_vep": "116.3",
     "haplogrep3": "3.3.2",
@@ -228,16 +228,16 @@ def test_versions_compare_by_part(upstream: str, local: str, newer: bool) -> Non
 def test_pinned_newer_is_reported_never_applied(tmp_path: Path) -> None:
     lab = lab_matching(tmp_path)
     release = json.loads(recorded("pharmcat")[0])
-    release["tag_name"] = "v3.5.0"
+    release["tag_name"] = "v3.6.0"
     state = by_name(
         run_check(lab, reply_with("pharmcat", json.dumps(release).encode(), {}), NOW)
     )
     assert state["pharmcat"]["kind"] == "pinned"
     assert (state["pharmcat"]["status"], state["pharmcat"]["upstream"]) == (
         "newer",
-        "3.5.0",
+        "3.6.0",
     )
-    assert state["pharmcat"]["local"] == "3.4.0"
+    assert state["pharmcat"]["local"] == "3.5.1"
     # The bucket's 4.1.2 is a patch release of 4.1: not a new data release; 4.2 is.
     assert state["gnomad"]["status"] == "same"
     bucket = {"prefixes": ["release/4.1.2/", "release/4.2/", "release/lr/"]}
