@@ -7,6 +7,7 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fixtures.run_context import run_context
 
 from genokeeper.config import load_grading
@@ -122,7 +123,21 @@ def test_classify_ranges() -> None:
     assert classify(HTT, 39) is RepeatClass.REDUCED_PENETRANCE
     assert classify(HTT, 40) is RepeatClass.PATHOGENIC
     assert classify(AR, 35) is RepeatClass.GAP
-    assert classify(ATXN7, 36) is RepeatClass.GAP
+    assert classify(ATXN7, 36) is RepeatClass.INTERMEDIATE
+
+
+@pytest.mark.parametrize(
+    ("gene", "size", "line"), [("ATXN2", 33, "33 or more"), ("CACNA1A", 20, "20 to 33")]
+)
+def test_a_size_another_source_calls_disease_says_so(
+    tmp_path: Path, gene: str, size: int, line: str
+) -> None:
+    """BR-191: a watch here, and GeneReviews has affected people at that size."""
+    locus = LOCI[gene]
+    call = _call(locus, _allele(12), _allele(size))
+    statement = _statement(_collect(tmp_path, _source(call)), gene)
+    assert statement["kind"] == "watch"
+    assert "GeneReviews" in statement["reason"] and line in statement["reason"]
 
 
 def test_expanded_lower_bound_is_finding(tmp_path: Path) -> None:
@@ -292,8 +307,8 @@ def test_withheld_and_not_run_unassessed(tmp_path: Path) -> None:
 
 def test_collect_writes_every_locus(tmp_path: Path) -> None:
     collected = _collect(tmp_path, _source(_call(HTT, _allele(18))))
-    # The 24 loci, RFC1, CFTR and the 22 not covered; a gene call for each graded one.
-    assert collected.input_rows == len(collected.rows) == 48
+    # The 24 loci, RFC1, CFTR and the 23 not covered; a gene call for each graded one.
+    assert collected.input_rows == len(collected.rows) == 49
     assert len(collected.extra["gene_call"]) == 26
 
 
@@ -326,7 +341,7 @@ def test_rows_satisfy_the_store(tmp_path: Path) -> None:
         write_collected(
             StoreWriter(con, tmp_path / "work"), con, run_id, [source.collect(ctx)]
         )
-    assert con.execute("SELECT count(*) FROM statement").fetchone() == (48,)
+    assert con.execute("SELECT count(*) FROM statement").fetchone() == (49,)
     assert con.execute("SELECT count(*) FROM gene_call").fetchone() == (26,)
     assert con.execute(
         "SELECT count(*) FROM statement WHERE actionable"
@@ -1000,7 +1015,7 @@ def test_cftr_unassessed(tmp_path: Path) -> None:
 
 
 def test_not_covered_statements(tmp_path: Path) -> None:
-    assert len(NOT_COVERED) == 22
+    assert len(NOT_COVERED) == 23
     for kw in ({}, {"not_run": "stage 3 not calibrated"}):
         collected = _collect(tmp_path, _source(**kw))
         called = {g["gene"] for g in collected.extra["gene_call"]}

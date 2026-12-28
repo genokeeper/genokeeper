@@ -62,6 +62,13 @@ calibration table first (below). A new demo command also avoids an install that 
     its call; two or three drug entries were added to each.
   - PharmCAT now also matches APOE but does not report it yet. Genokeeper leaves that out: its own APOE result
     stays the only one.
+- **The repeat sizes follow STRchive 2.31.0 (was 2.28.0).** 36 repeats in ATXN7 now read as in-between, no longer as
+  borderline. In-between sizes in ATXN2 and CACNA1A now say that GeneReviews has affected people at sizes this
+  program does not call disease. BIN1 (multiple system atrophy) joins the repeat genes named as not covered. The reason RFC1 is not
+  graded now says what happened: calibration missed a harmless long allele that HG002 is known to carry (BR-038,
+  BR-190, BR-191). Run `uv run genokeeper calibrate` again: the table `stage3` has to be built anew, and until then the
+  repeat genes, SMN1 and the Y haplogroup are not assessed. The next run repeats the typing steps, among them the
+  search for runs of homozygosity (73 to 102 minutes on HG002); the alignment and the variant calling stay.
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
   instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that

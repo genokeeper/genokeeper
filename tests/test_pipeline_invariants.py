@@ -1443,7 +1443,7 @@ def _eh_line(vcf: str, varid: str, alt: str, sample: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-# The 22 loci written as not covered, each with its own reason whatever the run.
+# The 23 loci written as not covered, each with its own reason whatever the run.
 NOT_COVERED_IDS = {f"expansionhunter:{entry.gene}" for entry in NOT_COVERED}
 
 
@@ -1455,7 +1455,7 @@ def _assert_stage3_unassessed(genome: Genome, run_id: str, reason: str) -> None:
         rows, accounting = _stage3(con, run_id)
         inputs = _inputs_json(con, run_id)
     repeats = [r for r in rows.values() if r["source"] == "expansionhunter"]
-    assert len(repeats) == 48
+    assert len(repeats) == 49
     assert {r["kind"] for r in rows.values()} == {"unassessed"}
     assert NOT_COVERED_IDS <= set(rows)
     assert all(rows[i]["reason"].startswith("not covered:") for i in NOT_COVERED_IDS)
@@ -1472,7 +1472,7 @@ def _assert_stage3_unassessed(genome: Genome, run_id: str, reason: str) -> None:
     }
     assert genome.stage3.runs == {}
     assert accounting == {
-        "expansionhunter": (48, 0, 0, 0, 48),
+        "expansionhunter": (49, 0, 0, 0, 49),
         "smn": (1, 0, 0, 0, 1),
         "yleaf": (1, 0, 0, 0, 1),
     }
@@ -1526,7 +1526,7 @@ def test_calibrated_stage3_statements(
     watch items (their intervals reach past the normal range), AR withheld by the table;
     of the thirteen new loci seven normal (AFF2 "normal, … on the one X"), FMR1 and NOP56
     on too few spanning reads and four with two alleles of one length unassessed; RFC1 and
-    CFTR normal; the 22 not-covered loci unassessed; SMN1 two copies, reduced risk; the Y
+    CFTR normal; the 23 not-covered loci unassessed; SMN1 two copies, reduced risk; the Y
     haplogroup stated. No repeat statement is actionable, none a watch but the eleven's,
     TCF4's or PABPN1's; the accounting balances; the run records the table's versions,
     ExpansionHunter's build and the five images."""
@@ -1582,11 +1582,11 @@ def test_calibrated_stage3_statements(
     assert (y["kind"], y["topic"]) == ("finding", "ancestry")
     assert json.loads(y["claim"])["haplogroup"] == "J-C134621"
     assert not any(r["actionable"] for r in rows.values())
-    # 48 statements: 24 loci, RFC1, CFTR and 22 not covered. Watch: ATXN2, CACNA1A.
+    # 49 statements: 24 loci, RFC1, CFTR and 23 not covered. Watch: ATXN2, CACNA1A.
     # Normal: 8 of the eleven, the 7 new, RFC1 and CFTR (17). Unassessed: AR, FMR1, NOP56,
-    # PPP2R2B, JPH3, ZFHX3, THAP11 and the 22 (29).
+    # PPP2R2B, JPH3, ZFHX3, THAP11 and the 23 (30).
     assert accounting == {
-        "expansionhunter": (48, 0, 2, 17, 29),
+        "expansionhunter": (49, 0, 2, 17, 30),
         "smn": (1, 0, 0, 1, 0),
         "yleaf": (1, 1, 0, 0, 0),
     }
@@ -1622,7 +1622,7 @@ def test_rfc1_failure_unassessed_rest_written(genome: Genome, tmp_path: Path) ->
     assert rows["expansionhunter:CFTR-polyT-TG"]["kind"] == "non_finding"
     # The calibrated run's counts, under the shipped [dosage]: AFF2 unassessed by the X
     # dosage, RFC1 by the failure.
-    assert accounting["expansionhunter"] == (48, 0, 2, 15, 31)
+    assert accounting["expansionhunter"] == (49, 0, 2, 15, 32)
 
 
 def test_female_run_fmr1_two_x(
@@ -3948,14 +3948,14 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     # [dosage], one more than the slice-3e plan counted; seven of the thirteen slice-3e
     # loci (FMR1 and AFF2 by the X dosage, which that [dosage] leaves unmeasured; NOP56
     # on too few spanning reads; PPP2R2B, JPH3, ZFHX3 and THAP11 with two alleles of one
-    # length); the 22 not-covered loci: 7 + 1 + 1 + 7 + 22; each condition no polygenic
+    # length); the 23 not-covered loci: 7 + 1 + 1 + 7 + 23; each condition no polygenic
     # score covers; slice 3d's genes not covered (`sources.paralogs.NOT_COVERED`); and
     # slice 3f's 78 without a slice 3f table: 14 HLA (its three disease associations are
     # a research layer), HHV-6, ROH, 48 blood groups, the three gated ancestry statements
     # and the eleven traits (no site of theirs on the mini contigs). The scores for one sex
     # are unassessed too: the mini genome's X and Y depths show neither.
     uncovered = len(load_not_covered()) + len(PARALOG_NOT_COVERED) + ONE_SEX_SCORES
-    assert result["unassessed"]["total"] == 38 + 78 + uncovered
+    assert result["unassessed"]["total"] == 39 + 78 + uncovered
     # No source gives an absolute effect.
     effect_keys = {p for p in CONTRACT if p.startswith("effect.absolute.")}
     finding_only = {"finding"}  # `show`'s wrapper key, not part of `query`

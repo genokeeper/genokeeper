@@ -253,11 +253,10 @@ homopolymer = 6
 min_allele_reads = 5
 
 [repeat_loci]
-# STRchive v2.28.0, its STRchive-loci.json, read 2026-10-24: per gene the catalog ids, the
+# STRchive v2.31.0, its STRchive-loci.json, read 2026-12-28: per gene the catalog ids, the
 # motif and chromosome, `normal_max` (benign max), the `intermediate` and `reduced_penetrance`
 # ranges (inclusive; absent where STRchive has none), `pathogenic_min`, STRchive's `evidence`
-# and the dashboard topic (FXN: carrier). A count between two ranges is borderline (AR 35,
-# ATXN7 36). One override: STRchive's HTT pathogenic minimum is 36; this design keeps 36-39 as
+# and the dashboard topic (FXN: carrier). A count between two ranges is borderline (AR 35). One override: STRchive's HTT pathogenic minimum is 36; this design keeps 36-39 as
 # reduced penetrance (a watch) and 40 as the finding minimum. The catalog ids, regions and
 # motifs are Illumina's ExpansionHunter v5.0.0 GRCh38 catalog's (design decision, 2026-10-28:
 # STRchive's regions are locus bounds that carry part of a unit, and ExpansionHunter counted
@@ -271,12 +270,11 @@ C9orf72 = { locus_id = "C9ORF72", variant_id = "C9ORF72", chrom = "chr9", motif 
 ATXN1 = { locus_id = "ATXN1", variant_id = "ATXN1", chrom = "chr6", motif = "TGC", normal_max = 35, intermediate = [36, 38], pathogenic_min = 39, evidence = "Definitive", topic = "risks", note = "interruption status unknown" }
 ATXN2 = { locus_id = "ATXN2", variant_id = "ATXN2", chrom = "chr12", motif = "GCT", normal_max = 28, intermediate = [29, 34], pathogenic_min = 35, evidence = "Definitive", topic = "risks", note = "interruption status unknown" }
 ATXN3 = { locus_id = "ATXN3", variant_id = "ATXN3", chrom = "chr14", motif = "GCT", normal_max = 44, intermediate = [45, 59], pathogenic_min = 60, evidence = "Definitive", topic = "risks" }
-ATXN7 = { locus_id = "ATXN7", variant_id = "ATXN7", chrom = "chr3", motif = "GCA", normal_max = 27, intermediate = [28, 35], pathogenic_min = 37, evidence = "Definitive", topic = "risks" }
+ATXN7 = { locus_id = "ATXN7", variant_id = "ATXN7", chrom = "chr3", motif = "GCA", normal_max = 27, intermediate = [28, 36], pathogenic_min = 37, evidence = "Definitive", topic = "risks" }
 CACNA1A = { locus_id = "CACNA1A", variant_id = "CACNA1A", chrom = "chr19", motif = "CTG", normal_max = 18, intermediate = [19, 20], pathogenic_min = 21, evidence = "Definitive", topic = "risks" }
 ATN1 = { locus_id = "ATN1", variant_id = "ATN1", chrom = "chr12", motif = "CAG", normal_max = 35, intermediate = [36, 47], pathogenic_min = 48, evidence = "Definitive", topic = "risks" }
 FXN = { locus_id = "FXN", variant_id = "FXN", chrom = "chr9", motif = "GAA", normal_max = 33, intermediate = [34, 55], pathogenic_min = 56, evidence = "Definitive", topic = "carrier" }
-# Slice 3e: thirteen loci from STRchive v2.28.0 (STRchive-loci-v2.28.0.json, sha256
-# 16301ecb00239f0e3c684913aefc2f48c6f5a7c2a481958aab4db55d282bca86, read 2026-10-30), the
+# Slice 3e: thirteen loci from the same file, the
 # catalog's regions per resources/repeats/SOURCE.md. `rule` grades the locus (absent:
 # standard, 3a's): `exclusion` says "normal" only from two distinct alleles read across in
 # full, else unassessed or a "possible" finding; `x_linked` is that by the run's X dosage

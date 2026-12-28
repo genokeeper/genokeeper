@@ -28,7 +28,7 @@ the user guide; read it first. A "stage" or a "slice" below is a step of the bui
    GRCh38, a sample identity check, per-gene coverage, sex-chromosome dosage and an
    allele-fraction guard; **3d** copy number from read depth, insertions
    of 50 bp or more, the paralog loci, GBA1 and Lp(a); **3e** thirteen more repeat loci,
-   RFC1 and CFTR's poly-T/TG, with 22 loci stated as not covered;
+   RFC1 and CFTR's poly-T/TG, with 23 loci stated as not covered;
    inversions and translocations are not covered.
 4. **The knowledge-base refresh** and its change feed.
 
@@ -243,7 +243,7 @@ the store. PCR-free and PCR are HG002's two libraries.
 | PPP2R2B | the rule never gave a normal on a healthy calibration sample | All four samples read 10/10. Two alleles of one length are unassessed under the exclusion rule. |
 | ZFHX3 | the rule never gave a normal on a healthy calibration sample | All four samples read 20/20, unassessed the same way. |
 | THAP11 | the rule never gave a normal on a healthy calibration sample | All four samples read 29/29, unassessed the same way. |
-| RFC1 | the RFC1 motif call was not a clear normal on a healthy calibration sample | All four samples read normal, "no expanded allele", but HG002 carries a benign expanded AAAAG allele (GIAB's v5.0q truth) that both libraries had to see. They missed it, so a normal here has not been shown to see an expanded allele (BR-038). |
+| RFC1 | calibration missed the harmless expanded RFC1 allele HG002 carries | All four samples read normal, "no expanded allele", but HG002 carries a benign expanded AAAAG allele (GIAB's v5.0q truth) that both libraries had to see. They missed it, so a normal here has not been shown to see an expanded allele (BR-038). |
 
 While FMR1 and AFF2 are withheld as genes, a two-X sample's statement carries the gene's reason
 rather than its branch's.
@@ -253,7 +253,8 @@ puts spinocerebellar ataxia type 3 (ATXN3) above 50 repeats where the table's mi
 says people with 29 to about 39 JPH3 repeats "may or may not" develop symptoms, and gives 66
 or more for Friedreich ataxia (FXN) where the table has 56. So a size between the normal
 range and the table's minimum is never worded as below the disease range: it is a watch or
-unassessed. ATXN3's watch names MedlinePlus's line, and an unassessed size at a locus graded
+unassessed. ATXN3's watch names MedlinePlus's line, ATXN2's and CACNA1A's GeneReviews' (33 or more, and 20 to
+33), and an unassessed size at a locus graded
 by exclusion says that other sources place the start of disease lower at some loci. A finding also says how many copies
 are expanded where that changes its meaning: on the X (AR), one expanded copy of a two-X
 sample's two is filed under carrier status, since women with one are typically unaffected;
@@ -568,7 +569,7 @@ findings. A predicted finding is not a diagnosis.
 **Stage 3a terms.** ExpansionHunter 5.0.0 (Apache-2.0 at tag v5.0.0), SMNCopyNumberCaller
 1.1.2 (Apache-2.0) and Parascopy 1.19.0 (MIT) are permissive. REViewer 0.2.7 is GPL-3 at its
 tag, and Yleaf 4.1.6's LICENSE.txt says GPL-3 while its setup.py says MIT: both are run here
-for you, never redistributed. The repeat catalog is cut from Illumina's ExpansionHunter v5.0.0 catalog, its thresholds are STRchive v2.28.0's, and
+for you, never redistributed. The repeat catalog is cut from Illumina's ExpansionHunter v5.0.0 catalog, its thresholds are STRchive v2.31.0's, and
 Parascopy's data is Zenodo record 15019940's. Illumina has since moved ExpansionHunter,
 REViewer, SMNCopyNumberCaller, Cyrius and SpliceAI to the PolyForm Strict License 1.0.0 on
 their main branches, so a newer version of any of them is read for its licence before use.
@@ -583,7 +584,7 @@ names now redirects), spdlog 1.6.1, abseil 20210324.2 and googletest 1.10.0. The
 in the lab, never redistributed. The catalog is Illumina's v5.0.0 GRCh38 one plus four
 entries cut to whole repeat units from STRchive v2.28.0's ExpansionHunter asset (PABPN1,
 ZFHX3, THAP11, FGF14) and CFTR's poly-T/TG, read off GRCh38 and ClinVar; the thresholds are
-STRchive v2.28.0's. Out by design: TRGT (long reads only, and a PacBio-only licence),
+STRchive v2.31.0's. Out by design: TRGT (long reads only, and a PacBio-only licence),
 ScatTR (validated on simulations alone) and genome-wide repeat screening (thousands of
 alleles nobody can interpret without a cohort on the same platform). Every non-normal result
 is a screening result that needs confirmation, never a diagnosis; a normal at FMR1, AFF2 or

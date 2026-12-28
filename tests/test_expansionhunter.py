@@ -333,7 +333,7 @@ def test_out_list() -> None:
 
 
 def test_every_strchive_locus_has_one_state() -> None:
-    """Every STRchive v2.28.0 gene is in exactly one of `[repeat_loci]`, RFC1 (graded by
+    """Every STRchive v2.31.0 gene is in exactly one of `[repeat_loci]`, RFC1 (graded by
     its motif call), the not-covered statements and SOURCE.md's Out table."""
     path = os.environ.get("STRCHIVE_LOCI")
     if path is None:
@@ -345,7 +345,7 @@ def test_every_strchive_locus_has_one_state() -> None:
         {entry.gene for entry in NOT_COVERED},
         set(_out_table()),
     ]
-    assert sum(len(s) for s in states) == len(genes) == 79
+    assert sum(len(s) for s in states) == len(genes) == 80
     assert set().union(*states) == genes
 
 
