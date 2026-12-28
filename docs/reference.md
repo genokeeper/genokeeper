@@ -336,7 +336,7 @@ calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where Stell
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
 stored as a gene call under drugs; and PharmGKB's level 1B, 2A and 2B clinical annotations
 on drugs PharmCAT's report does not name (outside PharmCAT's genes, whatever the drug), located at their rsID's ClinVar allele and graded on our call
-there ([how](#clinpgx-direction)). Then the polygenic scores, 50 scores (11 from slice 1d, 34 from slice 3g, 5 added since) beside 25
+there ([how](#clinpgx-direction)). Then the polygenic scores, 50 scores (11 from slice 1d, 34 from slice 3g, 5 added since) beside 26
 further conditions named not covered with the reason: pgsc_calc v2.3.0 (Nextflow, offline;
 every process in its pinned image with `--network none`, checked task by task after the run,
 which refuses results it cannot verify) on a VCF of our calls at every chosen score's and the
