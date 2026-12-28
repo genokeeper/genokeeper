@@ -16,6 +16,7 @@ def _statement(
         "kind": kind,
         "topic": topic,
         "gene": "BRCA1",
+        "marker": {"rsid": None, "grch38": None},
         "claim": claim,
         "gene_call": None,
         "validity": {"level": "strong", "source_level": source_level, "reason": None},
@@ -62,6 +63,9 @@ def test_only_what_was_assessed_is_typical(kind: str) -> None:
     assert not labels(_statement("drugs", kind, claim=claim, gene_call=NORMAL))["typical"]  # fmt: skip
 
 
+EPSILON = {"marker": {"rsid": "rs7412", "grch38": None}}
+
+
 def _repeat(gene: str) -> dict[str, Any]:
     source = [{"source": "expansionhunter", "id": gene, "version": "5"}]
     return _statement("risks", kind="non_finding", gene=gene, sources=source)
@@ -74,9 +78,13 @@ def _named(condition: str | None, gene: str = "BRCA1") -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("statement", "sensitive"),
     [
-        # APOE's genotype itself tells the risk of Alzheimer's, whatever the claim is about.
-        (_named("Familial_type_3_hyperlipoproteinemia", "APOE"), True),
-        (_named("LDL cholesterol levels", "APOE"), True),
+        # APOE's ε genotype itself tells the risk of Alzheimer's, whatever the claim is about;
+        # the gene's treatable cholesterol variants do not.
+        (_named("Familial_type_3_hyperlipoproteinemia", "APOE") | EPSILON, True),
+        (_named("LDL cholesterol levels", "TOMM40") | EPSILON, True),
+        (_named(None, "APOE"), True),
+        (_named("Hypercholesterolemia,_familial,_1", "APOE"), False),
+        (_named("LDL cholesterol levels", "APOE"), False),
         (_repeat("HTT"), True),
         # The repeat is a late ataxia; the gene's other variants are not.
         (_repeat("CACNA1A"), True),

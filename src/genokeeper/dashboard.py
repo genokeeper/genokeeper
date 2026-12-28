@@ -96,6 +96,7 @@ from genokeeper.query import (
 )
 from genokeeper.schedule import STALE_DAYS
 from genokeeper.sources.research import is_research_layer
+from genokeeper.sources.withheld import CONFIRM_TYPE
 from genokeeper.store.db import Kind, Level, Topic, Validity
 
 if TYPE_CHECKING:
@@ -111,6 +112,10 @@ TABS = ("feed", "changes")
 _PAIRS = [Filters(min_reliability=r, min_validity=v) for r in Level for v in Validity]
 # The claim's and gene call's result fields a row shows, which its search string holds too.
 _RESULTS = ("haplogroup", "class", "consequence", "hgvsc", "hgvsp")
+# The test a finding's reason asks for ("needs confirmation by <test>: ..."); the claim types
+# whose reason names none and whose ordinary test (`CONFIRM_TYPE`) still says more.
+_NEEDS = re.compile(r"needs (?:confirmation by |(?=a |repeat-))([^:;]+)")
+_ORDINARY = ("lpa_kiv2", "hla_allele", "hla_association", "blood_group")
 # The messages `page.html` holds, filled in by `render`.
 _PAGE = (
     "page_title",
@@ -228,24 +233,29 @@ def _timeline(
     return timeline
 
 
+def _better_test(finding: dict[str, Any]) -> str | None:
+    """The test the finding's own source names: its claim's, its reason's, or its type's."""
+    claim = finding["claim"] or {}
+    needs = _NEEDS.search(finding["validity"]["reason"] or "")
+    own = CONFIRM_TYPE[claim["type"]] if claim.get("type") in _ORDINARY else None
+    return claim.get("confirm") or (needs[1] if needs else own)
+
+
 def _closed(
-    con: duckdb.DuckDBPyConnection, named: Mapping[str, tuple[str | None, str | None]]
+    con: duckdb.DuckDBPyConnection, run_id: str, named: Mapping[str, tuple[Any, ...]]
 ) -> set[str]:
-    """Those of `named` (statement id -> its gene and source) about the closed topic, by any
-    run's claim in the store; by the gene and source alone where the store has none."""
-    stored = con.execute(
-        "SELECT DISTINCT statement_id, gene, source, claim::VARCHAR FROM statement"
-        " WHERE statement_id IN (SELECT unnest(?))",
-        [list(named)],
+    """Those of `named` (statement id -> its gene, source and rsID) about the closed topic,
+    by what `run_id` holds of them; one it no longer holds by the three alone."""
+    rows = con.execute(
+        "SELECT statement_id, gene, source, claim::VARCHAR FROM statement"
+        " WHERE run_id = ? AND statement_id IN (SELECT unnest(?))",
+        [run_id, list(named)],
     ).fetchall()
-    held = {sid for sid, *_ in stored}
-    found = {
+    held = {sid: (g, s, json.loads(claim or "{}") or {}) for sid, g, s, claim in rows}
+    return {
         sid
-        for sid, gene, source, claim in stored
-        if sensitive(gene, source, json.loads(claim or "{}") or {})
-    }
-    return found | {
-        sid for sid, of in named.items() if sid not in held and sensitive(*of, {})
+        for sid, (gene, source, rsid) in named.items()
+        if sensitive(*held.get(sid, (gene, source, {})), rsid)
     }
 
 
@@ -258,9 +268,9 @@ def _changes(
     dates: dict[str, Dates],
 ) -> dict[str, Any]:
     """The Changes tab's data for `run_id`, its closed topic's ids added to `closed`: the
-    sources its refresh could not fetch, the daily update check's `ran_at`, `newer` and `failed` (no age; none in a demo lab,
-    `config.demo_lab`), and the comparison with each of the last `BASES`
-    snapshots before it (refreshes first)."""
+    sources its refresh could not fetch, the daily update check's `ran_at`, `newer` and
+    `failed` (no age; none in a demo lab, `config.demo_lab`), and the comparison with each
+    of the last `BASES` snapshots before it (refreshes first)."""
     # The age is the viewer's to compute from `ran_at`: the page outlives the check.
     state = check.read_state(lab) if lab is not None else None
     block: dict[str, Any] = {
@@ -311,8 +321,8 @@ def _changes(
         # Per kind and causes, how many and how many of them of the closed topic.
         research: dict[tuple[ChangeKind, tuple[str, ...]], list[int]] = {}
         states = {sid: c.after or c.before for sid, c in found.items()}
-        named = {sid: (x.gene, x.source) for sid, x in states.items() if x is not None}
-        closed |= (own := _closed(con, named))
+        named = {sid: (x.gene, x.source, x.rsid) for sid, x in states.items() if x}
+        closed |= (own := _closed(con, run_id, named))
         for sid, change in found.items():
             state = states[sid]
             assert state is not None
@@ -337,8 +347,8 @@ def _changes(
             "rows": {r["id"]: r for r in rows},
             "views": views,
             "research": [
-                {"kind": str(k), "causes": list(causes), "count": n, "closed": own}
-                for (k, causes), (n, own) in sorted(
+                {"kind": str(k), "causes": list(causes), "count": n, "closed": c}
+                for (k, causes), (n, c) in sorted(
                     research.items(),
                     key=lambda kv: (list(ChangeKind).index(kv[0][0]), kv[0][1]),
                 )
@@ -479,6 +489,7 @@ def payload(
         return {
             **finding,
             "explanation": explanation,
+            "better_test": _better_test(finding),
             "search": search,
         }
 
@@ -512,7 +523,9 @@ def payload(
     excluded = _excluded(con, loosest.run_id)
     listed_ids = [x["id"] for x in [*excluded, *screened["watch"], *screened["normal"]]]
     closed = {x["id"] for x in loosest.findings if x["sensitive"]}
-    closed |= _closed(con, dict.fromkeys(listed_ids, (None, None)))
+    closed |= _closed(
+        con, loosest.run_id, dict.fromkeys(listed_ids, (None, None, None))
+    )
     changed = _changes(con, closed, reports, lab, loosest.run_id, dates)
     return {
         "lang": lang,

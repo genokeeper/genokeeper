@@ -38,10 +38,15 @@ from genokeeper.dashboard import payload, render
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE, load_medlineplus
 from genokeeper.explain import MODEL, explain, lookup, watch_items
 from genokeeper.history import Change, diff, kind_of, states, trusted_ids
+from genokeeper.insertions import INSERTION_WORDING
 from genokeeper.lang import LANGUAGES, Language
 from genokeeper.query import Filters, open_store, query
 from genokeeper.refresh_log import RefreshRecord, SourceOutcome, SourceStatus
+from genokeeper.sources.cnv import LARGE_WORDING
+from genokeeper.sources.deletions import DELETION_WORDING
 from genokeeper.sources.gwas import GWAS_TOOL
+from genokeeper.sources.paralogs import GBA_REASON, LPA_REASON, RHD_NOTE
+from genokeeper.sources.repeats import POSSIBLE_ABOVE
 from genokeeper.store.db import Level, Topic, Validity, connect, export_snapshot
 
 PGX_CLAIM = {"schema": "genomelab.claim/1", "type": "pharmcat_gene", "drugs": []}
@@ -141,7 +146,11 @@ def test_items_hold_every_finding_once(con: duckdb.DuckDBPyConnection) -> None:
     )
     assert (data["run_id"], data["versions"]) == (RUN, TOOLS)
     assert [
-        {k: v for k, v in item.items() if k not in ("explanation", "search")}
+        {
+            k: v
+            for k, v in item.items()
+            if k not in ("explanation", "better_test", "search")
+        }
         for item in data["items"].values()
     ] == loosest.findings
     assert {item["explanation"] for item in data["items"].values()} == {None}
@@ -1192,7 +1201,7 @@ def _rendered(
 
 
 # The click on the closed topic's card.
-OPEN_TOPIC = [("topic/0", "", "click")]
+OPEN_TOPIC = [("topic-toggle", "", "click")]
 
 
 def test_a_drug_annotation_shows_the_sources_words_and_how_common(
@@ -1611,22 +1620,31 @@ def test_a_closed_topic_shows_no_sign_of_what_it_holds(tmp_path: Path) -> None:
     assert "does not mean" not in shown["topic"]["text"]
     empty = _rendered(without, tmp_path, everything, OPEN_TOPIC)["topic"]["text"]
     assert "does not mean the risk is absent" in empty
-    again = _rendered(held, tmp_path, everything, OPEN_TOPIC * 2)
     first = _rendered(held, tmp_path, everything)
-    assert all(again[k]["text"] == first[k]["text"] for k in first if k[0] != "#")
+    # Closed again by the button or by printing.
+    for close in (OPEN_TOPIC[0], ("window", everything, "beforeprint")):
+        again = _rendered(held, tmp_path, everything, [*OPEN_TOPIC, close])
+        assert all(again[k]["text"] == first[k]["text"] for k in first if k[0] != "#")
 
 
-def test_a_statement_is_closed_by_any_claim_the_store_has_of_it(tmp_path: Path) -> None:
-    """A changed or screened statement goes by the claims the store holds of it, and by its
-    gene and source where the store holds none."""
-    con = connect(tmp_path / "closed.duckdb")
-    seed(con, [ROWS[0], *SENSITIVE_ROWS])
-    named = {"clinvar:1": ("BRCA1", "clinvar"), "clinvar:50": ("HTT", "clinvar"),
-             "gone:1": ("APOE", "x"), "gone:2": ("BRCA1", "clinvar")}  # fmt: skip
-    assert dashboard._closed(con, named) == {"clinvar:50", "gone:1"}
-    data = payload(con, None, NO_CACHE)
-    share = data["views"]["low|conflicting|"]["closed"]
-    assert share["unassessed"]["total"] == 1
+def test_an_older_claim_on_the_topic_closes_nothing(tmp_path: Path) -> None:
+    """A finding goes by the run's own claim, so one whose older record named only the topic
+    is in the feed; a changed statement the run no longer holds goes by its gene."""
+    reports, late = tmp_path / "reports", "Parkinson_disease,_late-onset"
+    reports.mkdir()
+    con = sm.store(reports / "genomelab.duckdb")
+    for rid, named, more in (
+        (D1, late, [_at("clinvar:3", 1003, gene="APP")]),
+        (D3, f"Gaucher_disease|{late}", []),
+    ):
+        claim = {"type": "clinvar_germline", "condition": named}
+        rows = [_at("clinvar:2", 1002, gene="GBA1", claim=claim), *more]
+        calls = [sm.call(_vid(p)) for p in (1002, 1003)]
+        _snapshot(con, reports / "snapshots", rid, rid[:8], rows, calls, [])
+    data = payload(con, None, NO_CACHE, reports=reports)
+    assert data["closed"] == ["clinvar:3"]
+    shown = _rendered(data, tmp_path)
+    assert "GBA1" in shown["feed"]["text"] and "of 1 result" in shown["count"]["text"]
 
 
 def test_the_closed_topics_share_of_the_changes(tmp_path: Path) -> None:
@@ -1649,25 +1667,45 @@ def test_the_closed_topics_share_of_the_changes(tmp_path: Path) -> None:
 
 
 def test_a_row_says_how_accurate_it_is_and_what_answers_better(tmp_path: Path) -> None:
-    """The measured chance of a wrong reading, a score's own limit or "not measured"; then the
-    ordinary test for the score's trait or the claim's type, else the claim's own."""
+    """The measured chance of a wrong reading, a score's own limit or "not measured"; then
+    the ordinary test for the score's trait, else the one its source names."""
     con = connect(tmp_path / "accuracy.duckdb")
     seed(con, ROWS[:1])
     data = {**payload(con, None, NO_CACHE), "default": "low|conflicting|"}
     [item] = data["items"].values()
     under = "Chance that this reading is wrong: "
-    for p, level, claim, said in (
-        (1e-5, "high", {"type": "clinvar_germline"}, under + "under 0.1%"),
-        (0.25, "low", {"type": "clinvar_germline"}, under + "25% · more exact: Sanger"),
-        (0.814, "low", {"type": "deletion"}, under + "81% · more exact: MLPA"),
-        (0.9997, "low", {"type": "insertion"}, under + "over 99% · more exact: MLPA"),
-        (None, None, {"type": "pgs", "trait_efo": "EFO_0004611"},
+    for p, claim, test, said in (
+        (1e-5, {"type": "clinvar_germline"}, None, under + "under 0.1%"),
+        (0.25, {"type": "clinvar_germline"}, None, under + "25%"),
+        (0.9997, {"type": "insertion"}, "long reads", under + "over 99% · more exact: long reads"),
+        (None, {"type": "pgs", "trait_efo": "EFO_0004611"}, None,
          "for one person the score is approximate · more exact: a cholesterol"),
-        (None, None, {"type": "x", "confirm": "a test"}, "not measured · more exact: a test"),
+        (None, {"type": "x"}, None, "Chance of error not measured"),
     ):  # fmt: skip
-        item["reliability"].update(p_wrong=p, p_wrong_ci=None, level=level)
-        item["claim"] = claim
+        item["reliability"].update(p_wrong=p, p_wrong_ci=None)
+        item.update(claim=claim, better_test=test)
         assert said in _rendered(data, tmp_path)["feed"]["text"], said
+
+
+@pytest.mark.parametrize(
+    ("kind", "reason", "test"),
+    [
+        ("insertion", INSERTION_WORDING.likely, "long reads or PCR across the insertion"),
+        ("deletion", DELETION_WORDING.possible, "MLPA, a microarray, qPCR or long reads"),
+        ("large_copy_number", LARGE_WORDING, "a chromosomal microarray"),
+        ("paralog_copy_number", GBA_REASON, "long-range PCR and sequencing"),
+        ("paralog_copy_number", RHD_NOTE, None),
+        ("repeat_expansion", POSSIBLE_ABOVE, "repeat-primed PCR"),
+        ("lpa_kiv2", LPA_REASON, "a one-off Lp(a) blood test"),
+        ("blood_group", None, "serology"),
+        ("clinvar_germline", None, None),
+    ],
+)  # fmt: skip
+def test_the_better_test_is_the_sources_own(
+    kind: str, reason: str | None, test: str | None
+) -> None:
+    finding = {"claim": {"type": kind}, "validity": {"reason": reason}}
+    assert dashboard._better_test(finding) == test
 
 
 # --- slice 3f: the "Excluded by screening" block --------------------------------------------

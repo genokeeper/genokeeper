@@ -1,12 +1,14 @@
 # The sensitive topic: dementia and brain disease that starts late in life and that no treatment stops.
 # `genokeeper.labels` reads it; a label only, nothing is withheld by it. A list that may change, not a promise that every such result is marked.
-# always: any statement on the gene, as APOE's genotype itself tells the risk of Alzheimer's.
-# gene: a statement on the gene that names one of the diseases below, or names no disease at all; one that names only another disease (LRRK2's lung disease) is not marked.
+# site: any statement at the rsID, as APOE's epsilon genotype itself tells the risk of Alzheimer's.
+# gene: a statement on the gene that names one of the diseases below, or names no disease at all; one that names only another disease (APOE's high cholesterol, LRRK2's lung disease) is not marked.
 # repeat: only the gene's repeat, its other variants cause other diseases.
 # condition: a regular expression looked for in each disease the claim names, in lower case; in any other gene it counts only when every named disease matches, so that a result a doctor can act on stays in view.
 # Left out on purpose: what a treatment changes or childhood brings (Wolff-Parkinson-White, dystonia-parkinsonism, recessive and childhood ataxias), and the small-vessel diseases, whose strokes are preventable in part.
 kind	value	disease
-always	APOE	Alzheimer's disease
+site	rs429358	Alzheimer's disease
+site	rs7412	Alzheimer's disease
+gene	APOE	Alzheimer's disease
 gene	SOD1	ALS
 gene	ABCA7	Alzheimer's disease
 gene	APP	Alzheimer's disease

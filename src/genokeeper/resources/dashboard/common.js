@@ -262,14 +262,6 @@ function accuracyText(f) {
   return t(key, { p: SHARE.format(key === "accuracy" ? p : p < 0.001 ? 0.001 : 0.99) });
 }
 
-// The ordinary test that answers better, by the score's trait or the claim's type; else the
-// one the claim names, or a second reading of a site read poorly.
-function betterTest(f) {
-  const { trait_efo: trait, type, confirm } = f.claim || {};
-  const tests = M.better_tests;
-  return tests[trait] ?? tests[type] ?? confirm ?? (f.reliability.level === "low" ? tests.low : null);
-}
-
 function effectText(effect) {
   const parts = [];
   const { relative, absolute, score } = effect;
@@ -364,7 +356,8 @@ function row(f) {
   if (e) main.append(el("b", "", named ? e.title : `${f.gene}: ${e.title}`), el("div", "note", raw));
   else main.append(el("b", "", raw));
   main.append(el("div", "sub", markerLine(f)));
-  const test = betterTest(f);
+  // The ordinary test that answers better: by a score's trait, else the one its source names.
+  const test = M.better_tests[f.claim?.trait_efo] ?? f.better_test;
   main.append(el("div", "note", accuracyText(f) + (test ? ` · ${t("better_test", { test })}` : "")));
   if (["chrX", "chrY"].includes(contig(f))) main.append(el("div", "warn", t("haploid_note")));
   const pair = el("div", "pair");

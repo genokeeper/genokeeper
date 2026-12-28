@@ -53,13 +53,13 @@ class Audience(StrEnum):
 
 @cache
 def _listed() -> dict[str, frozenset[str]]:
-    """The packaged list's values by kind: `always`, `gene`, `repeat` and `condition`."""
+    """The packaged list's values by kind: `site`, `gene`, `repeat` and `condition`."""
     text = files("genokeeper").joinpath("resources", SENSITIVE_FILE).read_text("utf-8")
     lines = [line for line in text.splitlines() if not line.startswith("#")]
     rows = [line.split("\t") for line in lines[1:]]
     return {
         kind: frozenset(value for k, value, _disease in rows if k == kind)
-        for kind in ("always", "gene", "repeat", "condition")
+        for kind in ("site", "gene", "repeat", "condition")
     }
 
 
@@ -85,10 +85,12 @@ def _diseases() -> re.Pattern[str]:
     return re.compile("|".join(sorted(_listed()["condition"])))
 
 
-def sensitive(gene: str | None, source: str | None, claim: dict[str, Any]) -> bool:
-    """Whether a statement on `gene` from `source` is about the listed topic."""
+def sensitive(
+    gene: str | None, source: str | None, claim: dict[str, Any], rsid: str | None
+) -> bool:
+    """Whether a statement on `gene` from `source`, at `rsid`, is about the listed topic."""
     listed = _listed()
-    if gene in listed["always"]:
+    if rsid in listed["site"]:
         return True
     if gene in listed["repeat"] and source == REPEATS_TOOL:
         return True
@@ -136,6 +138,9 @@ def labels(statement: dict[str, Any]) -> dict[str, Any]:
         "audience": _audience(statement, claim, typical),
         "typical": typical,
         "sensitive": sensitive(
-            statement["gene"], statement["sources"][0]["source"], claim
+            statement["gene"],
+            statement["sources"][0]["source"],
+            claim,
+            statement["marker"]["rsid"],
         ),
     }

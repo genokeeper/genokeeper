@@ -35,7 +35,7 @@ from genokeeper.store.db import Kind
 _REASONS = ("withheld", "heteroplasmy_withheld")
 # The test that confirms what each claim type measures, where a claim names none (`confirm`;
 # none for ancestry: no test exists).
-_CONFIRM = {
+CONFIRM_TYPE = {
     "repeat_expansion": "a targeted PCR test",
     "smn_copy_number": "MLPA or qPCR",
     "y_haplogroup": "Y-chromosome SNP testing in a laboratory",
@@ -69,7 +69,7 @@ def _revealed(row: Row, ungated: Row, reason: str | None) -> Row:
         would_be=Kind(str(graded["kind"])),
         significance=cast(str | None, graded["reason"]),
         confirm=json.loads(str(graded["claim"])).get("confirm")
-        or _CONFIRM.get(claim["type"]),
+        or CONFIRM_TYPE.get(claim["type"]),
     )
     held = json.dumps({**claim, WITHHELD: [entry]}, ensure_ascii=False)
     return replace(row, statement={**statement, "claim": held})

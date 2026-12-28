@@ -64,8 +64,9 @@ function renderExcluded() {
   const box = document.getElementById("excluded");
   const list = el("ul");
   const excluded = data.excluded.filter((x) => shows(x.id));
+  const aside = topicOpen ? "" : t("topic_aside");
   for (const x of excluded) list.append(el("li", "", t("excluded_item", { ...x, gene: x.gene || t("no_gene") })));
-  if (!excluded.length) list.append(el("li", "", t("no_exclusions")));
+  if (!excluded.length) list.append(el("li", "", t("no_exclusions") + aside));
   box.replaceChildren(el("b", "", t("excluded")), list);
 }
 
@@ -75,6 +76,7 @@ function renderExcluded() {
 function renderScreened() {
   const box = document.getElementById("screened");
   box.replaceChildren();
+  const aside = topicOpen ? "" : t("topic_aside");
   for (const [kind, heading] of [["watch", "screened_watch"], ["normal", "screened_normal"]]) {
     const list = el("ul");
     const screened = data.screened[kind].filter((x) => shows(x.id));
@@ -85,7 +87,7 @@ function renderScreened() {
       if (e) item.append(el("div", "", e.text), el("span", "note", t("written_by", { model: e.model, cites: e.cites.join(", ") })));
       list.append(item);
     }
-    if (!screened.length) list.append(el("li", "", t("none_in_run")));
+    if (!screened.length) list.append(el("li", "", t("none_in_run") + aside));
     box.append(el("b", "", t(heading)), list);
   }
 }
@@ -104,18 +106,21 @@ function standsOut(f) {
 
 // The closed topic's card, the same on every page: while closed it says nothing of what was
 // found; opened, it holds the topic's rows.
+const toggle = document.getElementById("topic-toggle");
+function setTopic(open) {
+  topicOpen = open;
+  matched.search = null; // the counts kept for the other state
+  render();
+}
+toggle.addEventListener("click", () => setTopic(!topicOpen));
+// The topic never prints.
+window.addEventListener("beforeprint", () => setTopic(false));
 function renderTopic(rows) {
-  const button = el("button", "chip", t(topicOpen ? "topic_close" : "topic_open"));
-  button.type = "button";
-  button.setAttribute("aria-expanded", String(topicOpen));
-  button.addEventListener("click", () => {
-    topicOpen = !topicOpen;
-    matched.search = null; // the counts kept for the other state
-    render();
-  });
-  const box = document.getElementById("topic");
-  box.replaceChildren(el("b", "", t(topicOpen ? "topic_opened" : "topic_closed")), el("div", "", t("topic_about")), button);
-  if (topicOpen) box.append(...(rows.length ? rows : [el("p", "note", t("topic_empty"))]));
+  document.getElementById("topic-title").textContent = t(topicOpen ? "topic_opened" : "topic_closed");
+  document.getElementById("topic-about").textContent = t("topic_about");
+  toggle.textContent = t(topicOpen ? "topic_close" : "topic_open");
+  toggle.setAttribute("aria-expanded", String(topicOpen));
+  document.getElementById("topic").replaceChildren(...(!topicOpen || rows.length ? rows : [el("p", "note", t("topic_empty"))]));
 }
 
 function renderFeed() {
