@@ -63,7 +63,12 @@ from genokeeper.sources.panel import withheld_entry
 from genokeeper.sources.repeats import RepeatSource
 from genokeeper.sources.roh import RohSource
 from genokeeper.sources.smn import SmnSource
-from genokeeper.sources.traits import TRAIT_ALLELES, TraitSource, load_traits
+from genokeeper.sources.traits import (
+    GILBERT_NOTE,
+    TRAIT_ALLELES,
+    TraitSource,
+    load_traits,
+)
 from genokeeper.sources.yleaf import YleafSource
 from genokeeper.store.db import Kind, Level, RowType, Validity, connect
 from genokeeper.yhaplogroup import YHaplogroup
@@ -530,18 +535,20 @@ def test_frequency_is_claimed_only_for_a_run_that_records_it(tmp_path: Path) -> 
 
 def test_skill_covers_the_traits() -> None:
     """The trait claim names exactly `load_traits()`'s ids, and the Traits bullet quotes
-    each of slice 3g's six caveats (`Trait.note`) verbatim."""
+    each later trait's caveat (`Trait.note`) verbatim."""
     text = SKILL.read_text()
     _, lines = _section(text)
     at = next(i for i, line in enumerate(lines) if "(`trait`," in line)
     end = next(i for i in range(at, len(lines)) if lines[i].endswith(":"))
     header = " ".join(lines[at : end + 1])
     traits = {t.name: t for t in load_traits()}
-    assert set(re.findall(r"`(trait:\w+)`", header)) == {f"trait:{n}" for n in traits}
+    named = {f"trait:{n}" for n in (*traits, "Gilbert")}
+    assert set(re.findall(r"`(trait:\w+)`", header)) == named
     section = _section_named(text, "## Slice 3f: typing, mitochondria and what remains")
     bullet = section.split("- **Traits**")[1].split("- **")[0]
-    for name in ("FUT2", "ABCC11", "MC1R", "HERC2", "AMPD1", "CCR5"):
+    for name in ("FUT2", "ABCC11", "MC1R", "HERC2", "AMPD1", "CCR5", "ALDH2"):
         assert f"`{traits[name].note}`" in bullet, name
+    assert f"`{GILBERT_NOTE}`" in bullet
 
 
 def test_skill_says_fut1_and_fut3_come_from_fut2() -> None:

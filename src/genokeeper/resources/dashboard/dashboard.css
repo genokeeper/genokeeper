@@ -37,6 +37,10 @@ h1 { font-size: 18px; margin: 0; }
 .note ul { margin: 4px 0 0; padding-left: 18px; }
 #hidden { border-top: 1px dashed var(--rule); padding-top: 10px; }
 #stands-out { color: var(--ink); display: flex; flex-direction: column; gap: 2px; }
+/* The closed topic's card, one neutral look whatever was found. */
+.topic { background: var(--sunk); border: 1px solid var(--rule); border-radius: 8px;
+  padding: 10px 12px; font-size: 13px; }
+.topic > .chip { margin: 8px 0; background: var(--panel); color: var(--ink); }
 .link { font: inherit; padding: 0; border: 0; background: none; color: var(--rel);
   cursor: pointer; text-decoration: underline; text-align: left; }
 .fold { border-top: 1px solid var(--rule); }

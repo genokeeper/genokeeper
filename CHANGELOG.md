@@ -41,12 +41,30 @@ calibration table first (below). A new demo command also avoids an install that 
   no list calls recessive. Before, that one stayed "no finding". In that release this concerns RAD50, ROBO1,
   KCNE1, AFG2B and ATP5F1D. The pair raises neither variant's level: a RAD50 partner graded as conflicting
   stays so, and the default view leaves it out (BR-216).
+- **New results: five polygenic scores, two traits and 20 research scores.** The scores are for hip and knee
+  osteoarthritis, idiopathic pulmonary fibrosis (weak), actinic keratosis and, for women, pelvic organ prolapse.
+  `trait:ALDH2` says how well the body clears acetaldehyde after alcohol; no result of it means that alcohol is safe.
+  `trait:Gilbert` reads the genotype behind Gilbert syndrome from PharmCAT's UGT1A1 result; it is neither a diagnosis
+  nor a bilirubin level. The research scores, such as Graves' disease, varicose veins and endometriosis, come back only
+  when you ask for one. Intracranial aneurysm and uterine fibroids are named as not covered, with the reason. **Run `scripts/bootstrap.sh`
+  first**: it downloads all 97 scoring files again, about 2.1 GB, of which 25 (608 MB) are new. The score steps run again and take longer, and the slice 3f
+  calibration table must be built again (`genokeeper calibrate --only slice3f`): until then what it gates, such as HLA
+  and blood groups, is not assessed.
 - **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
   now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
   `--sex`, both are not assessed and the reason says so (BR-238).
 - `genokeeper query`, `show` and `genotype` with `--json` say three more things about each result: whom it is for
   (`audience`), whether it is the one most people have (`typical`), and whether it is about dementia or another
-  late-onset brain disease (`sensitive`). Stored runs have them at once. The dashboard looks the same.
+  late-onset brain disease (`sensitive`). Stored runs have them at once. `typical` is worked out only for drug genes, repeats and
+  APOE; `sensitive` is a hint whose list may change, not a promise that every such result is marked.
+- **The dashboard opens with one topic closed: dementia and brain disease that starts late in life** (the APOE genotype,
+  Huntington disease, ALS, inherited ataxias, prion disease, the Alzheimer's and Parkinson's scores). While it is
+  closed, no list, count, search or change includes it. One card, the same on every page whatever was found, opens it
+  until the page is loaded again. It is no protection: the page's file still holds these results, and so do
+  `genokeeper query` and the other commands.
+- **Each row on the dashboard says how accurate it is and which ordinary test answers better**: the measured chance
+  that the reading is wrong, or that nobody measured it, and, for example, a cholesterol blood test beside the
+  cholesterol score or MLPA beside a deletion.
 - **PharmCAT is now 3.5.1 (was 3.4.0).** Run `bash scripts/bootstrap.sh` first: it fetches the new image (about
   2 GB) and PharmCAT's new list of positions (12 KB). Then run `uv run genokeeper calibrate --only slice3f`: that table
   was measured with the old list, and until it is rebuilt the results that rest on it are not assessed.
