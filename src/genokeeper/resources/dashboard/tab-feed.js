@@ -56,6 +56,49 @@ function chips() {
     });
     box.append(chip);
   }
+  if (state.group) {
+    const chip = el("button", "chip on", `${t(GROUPS[state.group])} ×`);
+    chip.type = "button";
+    chip.addEventListener("click", () => choose({ group: "" }));
+    box.append(chip);
+  }
+}
+
+function choose(change) {
+  Object.assign(state, change);
+  search.value = state.search;
+  render();
+  writeHash();
+}
+
+// Whom each result is for (`genokeeper.labels.Audience`): four groups above the matrix, which
+// follow its thresholds and no other filter, so each count is the list its button opens.
+// The first two show their first rows; the others say how many, by topic.
+const GROUPS = bare({ doctor: "for_doctor", prescriber: "for_prescriber", family: "for_family", interest: "for_interest" });
+const LISTED = ["doctor", "prescriber"];
+const HANDFUL = 5;
+function renderGroups() {
+  const box = document.getElementById("groups");
+  const view = data.views[`${state.reliability}|${state.validity}|`].findings.filter(shows);
+  const held = Object.keys(GROUPS).map((name) => [name, view.filter((id) => data.items[id].audience === name)]);
+  const line = held.map(([name, ids]) => `${t(GROUPS[name])}: ${number(ids.length)}`).join(" · ");
+  box.replaceChildren(el("summary", "", line), ...held.map(([name, ids]) => {
+    const group = el("section", "audience");
+    group.append(el("h2", "", `${t(GROUPS[name])}: ${number(ids.length)}`));
+    if (!ids.length) group.append(el("p", "note", t(name === "family" ? "group_empty_family" : "group_empty")));
+    else if (LISTED.includes(name)) group.append(...ids.slice(0, HANDFUL).map((id) => row(data.items[id])));
+    else group.append(el("p", "note", byTopic(ids).map(([topic, list]) => `${M.topics[topic] || topic}: ${number(list.length)}`).join(", ")));
+    if (ids.length > (LISTED.includes(name) ? HANDFUL : 0)) {
+      const all = el("button", "link", t("group_all", { n: ids.length, count: number(ids.length) }));
+      all.type = "button";
+      all.addEventListener("click", () => {
+        choose({ group: name, topic: "", search: "" });
+        document.getElementById("count").scrollIntoView?.();
+      });
+      group.append(all);
+    }
+    return group;
+  }));
 }
 
 function labelledItem(label, ...texts) {
@@ -98,18 +141,6 @@ function renderScreened() {
   }
 }
 
-// What a reader would act on or ask about: ClinVar and predicted findings, a non-typical drug
-// or carrier result, a score in the top or bottom decile; never a trait or ancestry (the
-// haplogroups' topic).
-const HANDFUL = 5;
-function standsOut(f) {
-  const claim = f.claim || {};
-  if (f.typical || f.kind !== "finding" || ["traits", "ancestry"].includes(f.topic)) return false;
-  if (claim.type === "pgs") return [1, 10].includes(f.effect?.score?.decile);
-  // Every non-typical result under risks (APOE, a repeat, a deletion) is one a reader asks about.
-  return ["clinvar_germline", "predicted_variant"].includes(claim.type) || ["risks", "drugs", "carrier"].includes(f.topic);
-}
-
 // The closed topic's card, the same on every page: while closed it says nothing of what was
 // found; opened, it holds the topic's rows.
 const toggle = document.getElementById("topic-toggle");
@@ -132,12 +163,12 @@ function renderTopic(rows) {
 function renderFeed() {
   const view = data.views[`${state.reliability}|${state.validity}|${state.topic}`];
   chips();
+  renderGroups();
 
   const shown = searched(view);
   const total = Object.keys(data.items).filter(shows).length;
   document.getElementById("count").textContent = t("count", { shown: number(shown.length), n: total, total: number(total) });
-  // Typical results (`typical`) fold into one line per topic, open while a search runs; the
-  // others are named by topic above the feed, each opening its row.
+  // Typical results (`typical`) fold into one line per topic, open while a search runs.
   const rows = new Map(shown.map((id) => [id, row(data.items[id])]));
   const standing = shown.filter((id) => !data.items[id].typical);
   renderTopic(shown.filter((id) => closed.has(id)).map((id) => rows.get(id)));
@@ -148,37 +179,6 @@ function renderFeed() {
     return fold;
   });
   document.getElementById("feed").replaceChildren(...standing.filter((id) => !closed.has(id)).map((id) => rows.get(id)), ...folds);
-  const out = document.getElementById("stands-out");
-  const outstanding = standing.filter((id) => standsOut(data.items[id]));
-  out.replaceChildren(...(outstanding.length ? [el("b", "", t("stands_out"))] : []));
-  for (const [name, ids] of byTopic(outstanding)) {
-    const line = el("div", "", `${M.topics[name] || name}: `);
-    const labels = new Map();
-    for (const id of ids) {
-      const label = data.items[id].gene || headline(data.items[id]);
-      if (!labels.has(label)) labels.set(label, id);
-    }
-    for (const [i, [label, id]] of [...labels].slice(0, HANDFUL).entries()) {
-      const link = el("button", "link", label);
-      link.type = "button";
-      link.addEventListener("click", () => {
-        rows.get(id).open = true;
-        rows.get(id).scrollIntoView?.();
-      });
-      line.append(...(i ? [", "] : []), link);
-    }
-    if (labels.size > HANDFUL) {
-      const more = el("button", "link", t("more", { n: labels.size - HANDFUL }));
-      more.type = "button";
-      more.addEventListener("click", () => {
-        state.topic = name;
-        render();
-        writeHash();
-      });
-      line.append(" ", more);
-    }
-    out.append(line);
-  }
   renderExcluded();
   renderScreened();
 

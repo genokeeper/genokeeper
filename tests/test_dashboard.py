@@ -219,7 +219,7 @@ def test_banner_shown_as_text(con: duckdb.DuckDBPyConnection) -> None:
 
 def test_no_banner_page_unchanged(con: duckdb.DuckDBPyConnection) -> None:
     """Without a banner the page is today's: the slot adds its one element and nothing
-    else, and no `<details>` outside the data."""
+    else, and no strip outside the data."""
     data = payload(con, None, NO_CACHE)
     page = render(data)
     assert render(data, None) == render(data, ()) == page
@@ -229,7 +229,7 @@ def test_no_banner_page_unchanged(con: duckdb.DuckDBPyConnection) -> None:
     with_banner = render(data, ["S", "P"])
     assert with_banner.count(strip) == 1
     assert with_banner.replace(strip, "", 1) == page
-    assert "<details" not in _outside_data(page)
+    assert 'frame-note" lang' not in _outside_data(page)
 
 
 INTENDED_USE = {
@@ -258,7 +258,7 @@ def test_page_states_its_intended_use(
         shown = _outside_data(page)
         assert shown.count(line) == 1
         assert (
-            shown.index("</details>" if "<details" in shown else "<main")
+            shown.index("</details>" if 'frame-note" lang' in shown else "<main")
             < shown.index(line)
             < shown.index("<h1 ")
         )
@@ -2211,11 +2211,9 @@ def test_clinvar_subtitles_drop_placeholders_and_a_drug_row_names_its_drugs(
     assert "Toxicity" not in clinpgx_line
 
 
-def test_typical_results_fold_and_the_others_stand_out(
-    con: duckdb.DuckDBPyConnection, tmp_path: Path
-) -> None:
-    """The CPIC phenotype terms for a typical gene fold into one closed line per topic, opened by a search; every other result is named above the
-    feed, by topic, opening its row. Counts keep every row."""
+def test_typical_results_fold(con: duckdb.DuckDBPyConnection, tmp_path: Path) -> None:
+    """The CPIC phenotype terms for a typical gene fold into one closed line per topic,
+    opened by a search. Counts keep every row."""
     typical = Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs",
                   gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer"}, claim=PGX_CLAIM)  # fmt: skip
     hla = replace(typical, id="pharmcat:HLA-B", gene="HLA-B",
@@ -2225,55 +2223,71 @@ def test_typical_results_fold_and_the_others_stand_out(
     normal = {"pharmcat:CYP2C9", "pharmcat:HLA-B"}
     assert {i for i, f in data["items"].items() if f["typical"]} == normal
     shown = _rendered(data, tmp_path)
-    named = [b["text"] for b in shown["stands-out"]["buttons"]]
-    assert "CYP2D6" in named and not {"CYP2C9", "HLA-B"} & set(named)
-    assert named.count("BRCA1") == 2  # once in each of its two topics
     folds = [d for d in shown["feed"]["details"] if d["className"] == "fold"]
     assert len(folds) == 1 and not any(d["open"] for d in folds)
     n = len(data["views"]["low|conflicting|"]["findings"])
     assert shown["count"]["text"].startswith(f"Showing {n} of")
     found = _rendered(data, tmp_path, "#q=CYP2C9")["feed"]["details"]
     assert [d["open"] for d in found if d["className"] == "fold"] == [True]
-    click = [(f"stands-out/{named.index('CYP2D6')}", "", "click")]
-    rows = _rendered(data, tmp_path, actions=click)["feed"]["details"]
-    assert [d["text"][:6] for d in rows if d["className"] == "row" and d["open"]] == [
-        "CYP2D6"
-    ]
 
 
-def test_what_stands_out_is_what_a_reader_acts_on(tmp_path: Path) -> None:
-    """ClinVar and predicted findings, non-typical drug and carrier results, and scores in
-    the top or bottom decile; at most five per topic, "+N more" opening the topic."""
-    pgs = {"type": "pgs", "condition": "CAD"}
+def test_the_groups_say_whom_each_result_is_for(tmp_path: Path) -> None:
+    """Four groups above the matrix, by `audience`: a doctor's and a prescriber's name their
+    first five rows, the others a count by topic; each button opens the list it counted. They
+    follow the thresholds only, and a closed or typical result is in none."""
     rows = [Row(f"clinvar:{30 + i}", gene=f"G{i}", pos=1030 + i) for i in range(7)]
-    rows += [replace(RESULT_ROWS[3], gene="P1"), RESULT_ROWS[1],
-             Row("clinvar:40", gene="CFTR", pos=1040, topic="carrier"),
+    rows += [Row("clinvar:40", gene="CFTR", pos=1040, topic="carrier"),
              Row("pharmcat:CYP2D6", gene="CYP2D6", level=None, topic="drugs",
                  gene_call=GENE_CALL, claim=PGX_CLAIM),
              Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs", claim=PGX_CLAIM,
                  gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer"}),
+             Row("apoe:APOE", gene="APOE", level=None, topic="risks", claim={"type": "apoe"}),
              Row("traits:LCT", gene="LCT", level=None, topic="traits",
                  claim={"type": "trait", "trait": "lactase"})]  # fmt: skip
-    rows += [Row(f"pgsc_calc:PGS{d}", gene=None, level=None, topic="wellness", claim=pgs,
-                 effect={"score": {"decile": d, "percentile": None}}) for d in (1, 5, 10)]  # fmt: skip
-    con = connect(tmp_path / "stands.duckdb")
+    con = connect(tmp_path / "groups.duckdb")
     seed(con, rows)
     data = {**payload(con, None, NO_CACHE), "default": "low|conflicting|"}
-    shown = _rendered(data, tmp_path)["stands-out"]
-    named = [b["text"] for b in shown["buttons"]]
-    assert named == ["G0", "G1", "G2", "G3", "G4", " +3 more", "CFTR", "CYP2D6",
-                     "CAD: 1st decile", "CAD: 10th decile"]  # fmt: skip
-    opened = _rendered(data, tmp_path, actions=[("stands-out/5", "", "click")])
-    assert "topic=risks" in opened["#history"]["urls"][-1]
-    apoe = [
-        Row("apoe:APOE", gene="APOE", level=None, topic="risks", claim={"type": "apoe"})
-    ]
-    con = connect(tmp_path / "apoe.duckdb")
-    seed(con, apoe)
-    data = {**payload(con, None, NO_CACHE), "default": "low|conflicting|"}
-    assert not _rendered(data, tmp_path)["stands-out"]["buttons"]
-    shown = _rendered(data, tmp_path, actions=OPEN_TOPIC)["stands-out"]
-    assert [b["text"] for b in shown["buttons"]] == ["APOE"]
+    page = _rendered(data, tmp_path)
+    text = page["groups"]["text"]
+    doctor = sum(
+        i["audience"] == "doctor" and not i["sensitive"] for i in data["items"].values()
+    )
+    assert f"Show a doctor: {doctor} · Show whoever prescribes your medicines: " in text
+    shown = [d["text"] for d in page["groups"]["details"] if d["className"] == "row"]
+    assert sum(t.startswith("G") for t in shown) == 5
+    assert any(t.startswith("CYP2D6") for t in shown)
+    assert not any(g in text for g in ("CYP2C9", "APOE", "CFTR", "LCT"))
+    opened = _rendered(data, tmp_path, actions=OPEN_TOPIC)["groups"]["text"]
+    assert f"Show a doctor: {doctor + 1} · " in opened
+
+    buttons = [b["text"] for b in page["groups"]["buttons"]]
+    assert buttons[0] == f"Show all {doctor} results in the list"
+    listed = _rendered(data, tmp_path, actions=[("groups/0", "", "click")])
+    assert listed["count"]["text"].startswith(f"Showing {doctor} of")
+    assert "for=doctor" in listed["#history"]["urls"][-1]
+    chip = [b["text"] for b in listed["chips"]["buttons"]].index("Show a doctor ×")
+    cleared = [("groups/0", "", "click"), (f"chips/{chip}", "", "click")]
+    back = _rendered(data, tmp_path, actions=cleared)
+    assert back["count"]["text"] == page["count"]["text"]
+
+    searched = _rendered(data, tmp_path, "#q=G3")
+    assert searched["groups"]["text"] == text
+    changes = _rendered(data, tmp_path, "#tab=changes")
+    assert changes["groups"]["hidden"] and not page["groups"]["hidden"]
+
+
+def test_an_empty_group_rules_nothing_out(tmp_path: Path) -> None:
+    con = connect(tmp_path / "empty.duckdb")
+    seed(con, [Row("traits:LCT", gene="LCT", level=None, topic="traits",
+                   claim={"type": "trait", "trait": "lactase"})])  # fmt: skip
+    data = payload(con, None, NO_CACHE)
+    for item in data["items"].values():
+        item["audience"] = None
+    for lang in LANGUAGES:
+        text = _rendered({**data, "lang": lang}, tmp_path)["groups"]["text"]
+        own = dashboard.messages(lang)
+        assert text.count(own["group_empty"]) == 3
+        assert text.count(own["group_empty_family"]) == 1
 
 
 def test_the_hidden_line_names_each_reason_once(

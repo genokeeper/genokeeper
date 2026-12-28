@@ -10,6 +10,22 @@
     "ru": "исследовательских ассоциаций (GWAS, PharmGKB уровня 3; о них спрашивайте genome-ask)"
   },
   "unknown_genotype": {"en": "{text}, genotype unknown", "ru": "{text}, генотип неизвестен"},
+  "for_doctor": {"en": "Show a doctor", "ru": "Показать врачу"},
+  "for_prescriber": {"en": "Show whoever prescribes your medicines", "ru": "Показать тому, кто выписывает лекарства"},
+  "for_family": {"en": "For family planning", "ru": "Для планирования семьи"},
+  "for_interest": {"en": "For interest", "ru": "Для интереса"},
+  "group_all": {
+    "en": {"one": "Show {count} result in the list", "other": "Show all {count} results in the list"},
+    "ru": {"one": "Показать {count} результат в списке", "few": "Показать все {count} результата в списке", "other": "Показать все {count} результатов в списке"}
+  },
+  "group_empty": {
+    "en": "No results at these thresholds. That rules nothing out: not every cause was checked.",
+    "ru": "При этих порогах результатов нет. Это ничего не исключает: проверены не все причины."
+  },
+  "group_empty_family": {
+    "en": "No results at these thresholds. That does not mean you are not a carrier: not every cause was checked.",
+    "ru": "При этих порогах результатов нет. Это не значит, что вы не носитель: проверены не все причины."
+  },
   "topic_closed": {"en": "Closed topic: dementia and brain disease that starts late in life", "ru": "Тема закрыта: деменция и болезни мозга с поздним началом"},
   "topic_opened": {"en": "Open topic: dementia and brain disease that starts late in life", "ru": "Тема открыта: деменция и болезни мозга с поздним началом"},
   "topic_about": {
@@ -23,7 +39,6 @@
     "en": "No result on this topic at these thresholds and in this search. That does not mean the risk is absent.",
     "ru": "При этих порогах и этом поиске результатов по теме нет. Это не значит, что риска нет."
   },
-  "stands_out": {"en": "What stands out", "ru": "Что выделяется"},
   "typical": {
     "en": {"one": "{n} result in {topic} reads as typical", "other": "{n} results in {topic} read as typical"},
     "ru": {"one": "{n} результат в теме «{topic}» — типичный", "few": "{n} результата в теме «{topic}» — типичные", "other": "{n} результатов в теме «{topic}» — типичные"}
@@ -37,10 +52,10 @@
   },
   "screened_normal": {"en": "Screened, not a finding", "ru": "Скрининг: не находка"},
   "none_in_run": {"en": "none among what this run assessed", "ru": "нет среди того, что этот запуск оценил"},
-  "unmatched": {"en": "do not match the search", "ru": "не подходят под поиск"},
+  "unmatched": {"en": "are outside the search or the chosen group", "ru": "вне поиска или выбранной группы"},
   "pick_cell_or_search": {
-    "en": "Pick a cell lower or further left, or change the search",
-    "ru": "Выберите клетку ниже или левее либо измените поиск"
+    "en": "Pick a cell lower or further left, or change the search or the group",
+    "ru": "Выберите клетку ниже или левее либо измените поиск или группу"
   },
   "pick_cell": {"en": "Pick a cell lower or further left", "ru": "Выберите клетку ниже или левее"},
   "not_checked": {
