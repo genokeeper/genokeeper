@@ -75,7 +75,7 @@ gene's callability goes into the store's `coverage` table, and the sex-chromosom
 is one statement (`DosageSource`), both from `foundation_steps`.
 
 Slice 3f types what the reads say beyond the variants: haplocheck's contamination check
-and GenCC's validity in every run, MITOMAP's confirmed chrM variants and eleven traits (3f's
+and GenCC's validity in every run, MITOMAP's confirmed chrM variants and the traits (3f's
 five, 3g's six) on the run's calls, and, with a current slice 3f calibration table
 (`genokeeper calibrate`), HLA, HHV-6, runs of homozygosity, blood groups and ancestry
 (`typing_steps`), each gated statement unassessed with the reason without one.
@@ -5810,7 +5810,11 @@ def run_genome(
             },
             withheld=withheld3f,
         ),
-        TraitSource(graded=typing_graded),
+        TraitSource(
+            graded=typing_graded,
+            ugt1a1=next((r for r in results if r.gene == "UGT1A1"), None),
+            ugt1a1_unread=ugt1a1_unread,
+        ),
     ]
 
     # Read-backed phasing of the candidate pairs, through the run's heterozygous SNVs between

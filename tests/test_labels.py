@@ -16,6 +16,7 @@ def _statement(
         "kind": kind,
         "topic": topic,
         "gene": "BRCA1",
+        "marker": {"rsid": None, "grch38": None},
         "claim": claim,
         "gene_call": None,
         "validity": {"level": "strong", "source_level": source_level, "reason": None},
@@ -45,10 +46,24 @@ NORMAL = {"diplotype": "*1/*1", "phenotype": "Normal Metabolizer"}
         (_statement("drugs", kind="unassessed"), None),
         (_statement("carrier", kind="non_finding"), None),
         (_statement("risks", claim=None), "doctor"),
+        # One research association grades nobody's risk; the commonest APOE genotype is typical.
+        (_statement("risks", claim={"type": "gwas_association"}), "interest"),
+        (_statement("risks", claim={"type": "apoe_diplotype", "diplotype": "ε3/ε3"}), "typical"),
+        (_statement("risks", claim={"type": "apoe_diplotype", "diplotype": "ε3/ε4"}), "doctor"),
     ],
 )  # fmt: skip
 def test_audience(statement: dict[str, Any], audience: str | None) -> None:
     assert labels(statement)["audience"] == audience
+
+
+@pytest.mark.parametrize("kind", ["unassessed", "watch"])
+def test_only_what_was_assessed_is_typical(kind: str) -> None:
+    claim = {"type": "pharmcat_gene"}
+    assert labels(_statement("drugs", claim=claim, gene_call=NORMAL))["typical"]
+    assert not labels(_statement("drugs", kind, claim=claim, gene_call=NORMAL))["typical"]  # fmt: skip
+
+
+EPSILON = {"marker": {"rsid": "rs7412", "grch38": None}}
 
 
 def _repeat(gene: str) -> dict[str, Any]:
@@ -56,22 +71,51 @@ def _repeat(gene: str) -> dict[str, Any]:
     return _statement("risks", kind="non_finding", gene=gene, sources=source)
 
 
+def _named(condition: str | None, gene: str = "BRCA1") -> dict[str, Any]:
+    return _statement("risks", gene=gene, claim={"condition": condition})
+
+
 @pytest.mark.parametrize(
     ("statement", "sensitive"),
     [
-        (_statement("risks", gene="APOE"), True),
+        # APOE's ε genotype itself tells the risk of Alzheimer's, whatever the claim is about;
+        # the gene's treatable cholesterol variants do not.
+        (_named("Familial_type_3_hyperlipoproteinemia", "APOE") | EPSILON, True),
+        (_named("LDL cholesterol levels", "TOMM40") | EPSILON, True),
+        (_named(None, "APOE"), True),
+        (_named("Hypercholesterolemia,_familial,_1", "APOE"), False),
+        (_named("LDL cholesterol levels", "APOE"), False),
         (_repeat("HTT"), True),
         # The repeat is a late ataxia; the gene's other variants are not.
         (_repeat("CACNA1A"), True),
         (_statement("risks", gene="CACNA1A"), False),
         (_repeat("DMPK"), False),
-        (_statement("risks", gene=None, claim={"type": "pgs", "condition": "Parkinson's disease"}), True),
-        (_statement("risks", gene=None, claim={"type": "pgs", "condition": "Asthma"}), False),
-        (_statement("risks", gene="X", claim={"condition": "not_provided|Frontotemporal_dementia_1"}), True),
-        # One other disease keeps the result in view: a Gaucher carrier stays told.
-        (_statement("carrier", gene="GBA1", claim={"condition": "Gaucher_disease|Lewy_body_dementia"}), False),
-        (_statement("risks", claim={"condition": "not_provided"}), False),
-        (_statement("risks"), False),
+        *((_repeat(gene), True) for gene in ("DAB1", "BEAN1", "EP400", "GOLGA8A", "NOTCH2NLC")),
+        # A listed gene goes by the disease its claim names, and by the gene when it names none.
+        (_named(None, "SOD1"), True),
+        (_named("not_provided|LRRK2-related_disorder|Inborn_genetic_diseases", "LRRK2"), True),
+        (_named("Interstitial_pulmonary_disease", "LRRK2"), False),
+        (_named("Autosomal_dominant_Charcot-Marie-Tooth_disease_type_2Y", "VCP"), False),
+        (_named("Acne_inversa,_familial,_3|Alzheimer_disease_3", "PSEN1"), True),
+        (_named("Neuronal_ceroid_lipofuscinosis_type_11", "GRN"), True),
+        # Any other gene: every named disease is the topic's.
+        (_named("Amyotrophic_lateral_sclerosis_type_4|not_provided|SETX-related_disorder|See_cases", "SETX"), True),
+        (_named("Gaucher_disease|Lewy_body_dementia", "GBA1"), False),
+        (_named("Parkinson_disease,_late-onset", "GBA1"), True),
+        (_named("not_provided"), False),
+        (_named("BRCA1-related_disorder"), False),
+        (_named(None), False),
+        (_named("Spinocerebellar_ataxia_type_14"), True),
+        (_named("Spinocerebellar_ataxia_type_29"), False),
+        (_named("Autosomal_recessive_spinocerebellar_ataxia_13"), False),
+        (_named("Childhood-onset_autosomal_recessive_slowly_progressive_spinocerebellar_ataxia"), False),
+        # Not the disease a word of it suggests.
+        (_named("Wolff-Parkinson-White_pattern"), False),
+        (_named("Niemann-Pick_disease,_type_C"), False),
+        (_named("Rapid_onset_dystonia_parkinsonism"), False),
+        (_named("MM+DMDF / Encephalomyopathy / Dementia+diabetes+ophthalmoplegia"), False),
+        (_named("Parkinson's disease"), True),
+        (_named("Asthma"), False),
     ],
 )  # fmt: skip
 def test_sensitive(statement: dict[str, Any], sensitive: bool) -> None:

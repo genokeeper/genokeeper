@@ -729,11 +729,13 @@ Each finding has these keys:
 
   for a trait (`trait`, id `trait:<name>`, one of `trait:lactase`, `trait:ADH1B`,
   `trait:ACTN3`, `trait:TAS2R38`, `trait:CYP1A2`, `trait:FUT2`, `trait:ABCC11`,
-  `trait:MC1R`, `trait:HERC2`, `trait:AMPD1` and `trait:CCR5`, topic `traits`,
+  `trait:MC1R`, `trait:HERC2`, `trait:AMPD1`, `trait:CCR5`, `trait:ALDH2` and
+  `trait:Gilbert`, topic `traits`,
   gene-level: no marker), with its `gene` as above:
   - `trait`: the trait's name, as in its id;
   - `result`: `likely` or `unlikely` (lactase persistence), the copies of the effect
-    allele, 0–2 (ADH1B, ACTN3, CYP1A2, FUT2, ABCC11, HERC2, AMPD1, CCR5), `PAV/PAV`,
+    allele, 0–2 (ADH1B, ACTN3, CYP1A2, FUT2, ABCC11, HERC2, AMPD1, CCR5, ALDH2), the UGT1A1
+    copies with reduced function, 0–2 (Gilbert), `PAV/PAV`,
     `PAV/AVI` or `AVI/AVI` (TAS2R38), `two strong`, `one strong`, `weak only` or `none`
     (MC1R: two or more copies over its strong red-hair variants rs1805006, rs11547464,
     rs1805007, rs1110400, rs1805008 and rs1805009, one, none but a copy of a weak one,
@@ -741,8 +743,8 @@ Each finding has these keys:
   - `reliability`: the lowest reliability level over the sites the result reads (the
     carried sites for `likely`, the carried strong sites for `two strong`, every strong
     site for `one strong`, every strong and each carried weak site for `weak only`, every
-    site otherwise), null when unassessed; the reliability filter reads it;
-  - `sites`: each site the trait reads:
+    site otherwise), null when unassessed and for Gilbert; the reliability filter reads it;
+  - `sites`: each site the trait reads (none for Gilbert, read from PharmCAT's result):
     - `rsid`: its dbSNP id;
     - `vid`: its GRCh38 `chr:pos:ref:alt`;
     - `effect_allele`: the allele the result counts (for ADH1B the reference, T: His48;
@@ -833,18 +835,21 @@ Each finding has these keys:
     claim), `hhv6` (inherited integrated HHV-6, information), `roh` (runs of homozygosity,
     information), `rbceq2` (a blood group system, information), `ancestry` (the population
     similarity, admixture proportions or archaic share, information) or `traits` (one of
-    eleven trait statements, information);
+    the trait statements, information);
   - `id`: the source's own id, e.g. the variation id, the gene, the annotation id;
   - `version`: the source release, e.g. `20261011`.
 - `audience` — whom a finding is for: `doctor` (a disease risk that is no polygenic score),
   `prescriber` (a drug result), `family` (carrier status), `interest` (scores, traits, ancestry
   and ClinPGx's annotations below level 1), or `typical` (`typical` is true); null for a
   statement that is not a finding. It is not a grade: the evidence and the reliability are.
-- `typical` — whether a drug-gene or repeat result is the one most people have, which the
-  dashboard folds. It speaks only of what was read, never of a drug's safety.
+- `typical` — whether a drug-gene, repeat or APOE result is the one most people have, which the
+  dashboard folds; false for any other result says nothing. It speaks only of what was read, never of a drug's safety.
 - `sensitive` — whether it is about dementia or another brain disease that starts late in life
   and that no treatment stops (APOE, HTT, C9orf72, the late ataxias' repeats, the Alzheimer's
-  and Parkinson's scores). It says nothing about what was found.
+  and Parkinson's scores). It says nothing about what was found, and it is a hint: a result on
+  the topic can be unmarked. The dashboard keeps this topic closed until the user opens it. So when
+  the user did not ask about it and an answer would bring it up, say only that the topic is closed,
+  in the same words whatever is there, and ask whether to open it; a question about it opens it.
 - `dates` — from the run snapshots beside the store (null without them, and always in
   `sites`); a date is `YYYY-MM-DD` or null:
   - `first_found`: the date of the first snapshot in which the statement was a finding
@@ -1070,7 +1075,7 @@ The store holds no dosing text, and the answer gives none:
 ## Polygenic scores and APOE
 
 A question about a common disease's genetic risk ("my risk of diabetes?", "heart?") reads the
-polygenic scores (`pgsc_calc:<PGS ID>`, one per condition, 45 of them, listed in
+polygenic scores (`pgsc_calc:<PGS ID>`, one per condition, 50 of them, listed in
 `src/genokeeper/resources/pgs/scores.toml`), found with `--text` and the condition, all of
 them with `--text pgsc_calc` (research scores too, `pgsc_calc:research:<PGS ID>`, see Research
 polygenic scores); most are `limited`, so add `--min-validity limited`:
@@ -1081,8 +1086,8 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   statement, found with `--list-unassessed --text <condition> --min-validity limited`:
   answer "not covered: no score meets the criteria" with its reason, never with a
   percentile or a guess.
-- A score for one sex only (`claim.sex`: prostate and testicular cancer) is unassessed for
-  the other, its reason starting `not applicable:`: say that the score is not for this
+- A score for one sex only (`claim.sex`: prostate and testicular cancer, pelvic organ
+  prolapse, and three research scores) is unassessed for the other, its reason starting `not applicable:`: say that the score is not for this
   person, never "unknown" and never a percentile. Where the reason starts `sex undetermined:`
   the sex chromosomes do not clearly show one sex: say that the score was not given for that
   reason, and that the sex-chromosome dosage (`dosage:sex-chromosomes`) says what was seen. A
@@ -1111,6 +1116,8 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   `match_rate`, `population`; reliability `low`): it is not a result, and no calibration
   table withheld it, the overlap did. Give it only as that, at the lowest reliability, never
   as the score's decile.
+- Where `validity.reason` ends with a caution (idiopathic pulmonary fibrosis is rare; actinic
+  keratosis comes from the sun first), say it beside the decile.
 - Alzheimer's score is built without the APOE region: APOE stands beside it, never in it.
 
 APOE (`apoe:APOE`) is the ε2/ε3/ε4 diplotype from the user's calls at rs429358 and rs7412,
@@ -1122,7 +1129,7 @@ two SNPs), never a number for the user's risk of dementia. An unphased double he
 ## Research polygenic scores
 
 Scores outside the chosen set, not reviewed under the selection rule or not passing it
-(27 of them, `claim.why` says which, `pgsc_calc:research:<PGS ID>`, from
+(47 of them, `claim.why` says which, `pgsc_calc:research:<PGS ID>`, from
 `[[research_score]]` in `src/genokeeper/resources/pgs/scores.toml`) are computed in a second
 pgsc_calc run and stored as research: `limited`, topic `research`, never actionable, hidden
 from every query that names no gene, marker or text and from the dashboard's feed. Find one
@@ -1679,7 +1686,9 @@ unassessed "not calibrated", never normal; a tool that failed leaves it unassess
   3g's six single-gene traits: FUT2 secretor status (rs601338), ABCC11 earwax type
   (rs17822931), MC1R red-hair variants (six strong, three weak; a strong site unknown
   leaves the result unassessed unless two strong copies are already known), HERC2 eye
-  colour (rs12913832), AMPD1 Q12X (rs17602729) and CCR5Δ32 (rs333). Each is the
+  colour (rs12913832), AMPD1 Q12X (rs17602729) and CCR5Δ32 (rs333); ALDH2 Glu504Lys
+  (rs671), which clears acetaldehyde after alcohol; and the Gilbert syndrome genotype, from
+  PharmCAT's UGT1A1 result. Each is the
   literature's expectation for the genotype, not a certainty or a diagnosis; quote its
   stored wording and caveat as they are: FUT2 `the common European and African null allele
   only; the rule does not hold in East Asian ancestry; the FUT2 blood group (validity
@@ -1691,7 +1700,13 @@ unassessed "not calibrated", never normal; a tool that failed leaves it unassess
   blond or light brown; melanoma risk is in its polygenic score`; HERC2 `one SNP, for
   European ancestry; it cannot tell green from hazel`; AMPD1 `a common, mostly harmless
   variant; it predicts neither sports ability nor muscle disease`; CCR5 `not protection
-  against HIV in general and no substitute for prevention`. The phenotype is the
+  against HIV in general and no substitute for prevention`; ALDH2 `one variant, common in
+  East Asian ancestry and very rare in others; no result here says that an amount of alcohol
+  is safe`; Gilbert `read from PharmCAT's UGT1A1 result; neither a diagnosis nor a bilirubin
+  level, which a blood test gives; for irinotecan and atazanavir see UGT1A1 under drugs`.
+  Never answer "can I drink" with yes from ALDH2 or ADH1B: they say how alcohol is broken
+  down, not that it does no harm. Never say that a person has Gilbert syndrome from
+  `trait:Gilbert`: a doctor tells it from bilirubin. The phenotype is the
   literature's, not checked here. Read both FUT2 statements by id (routing table), then
   answer secretor status from `bloodgroup:FUT2` when it is a finding with a phenotype,
   otherwise from `trait:FUT2`, and say which one answered; when both answer and differ,
