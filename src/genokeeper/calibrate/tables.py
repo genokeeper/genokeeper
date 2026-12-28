@@ -287,7 +287,7 @@ def open_table(
         differ.append(MACHINE)
     if differ:
         return Stale(f"stale: {', '.join(differ)} changed; {RUN}")
-    return Current(target, dict(recorded))
+    return Current(target, {k: v for k, v in recorded.items() if k != MACHINE})
 
 
 def _unreadable(lab: Path, name: str) -> str | None:
