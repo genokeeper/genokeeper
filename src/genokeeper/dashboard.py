@@ -500,13 +500,20 @@ def _banner(banner: Sequence[str] | None) -> str:
 
 
 def _calls_note(payload: dict[str, Any]) -> str:
-    """For a run built from a VCF (its tools name `calls_from`), the line that says so,
-    shown under the intended use, and whether its confidence numbers are on DRAGEN's older
-    scale (`calls_scale`); none for a run from reads."""
+    """The line under the intended use: for a run built from a VCF (its tools name
+    `calls_from`), that it was, and whether its confidence numbers are on DRAGEN's older
+    scale (`calls_scale`); for a run from reads, a depth far from the calibration's
+    (`other_depth`), or none."""
     caller = payload["versions"].get("calls_from")
-    if caller is None:
+    depth = payload["versions"].get("other_depth")
+    if caller is not None:
+        text = payload["messages"]["calls_note"].replace("{caller}", caller)
+    elif depth is not None:
+        ours, measured = depth.split(" vs ")
+        text = payload["messages"]["other_depth_note"]
+        text = text.replace("{ours}", ours).replace("{measured}", measured)
+    else:
         return ""
-    text = payload["messages"]["calls_note"].replace("{caller}", caller)
     if "calls_scale" in payload["versions"]:
         text += f" {payload['messages']['calls_scale_note']}"
     return f'<p class="frame-note">{html.escape(text)}</p>'

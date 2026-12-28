@@ -15,23 +15,28 @@ does; it is not one of the calibration's versions). Its work lives under
 `<lab>/calibration/<name>/`, cached as a run's steps are, behind its own run lock.
 """
 
+import gzip
 import hashlib
 import json
 import os
 import secrets
 import shlex
 import subprocess
-from collections.abc import Iterator
+import sys
+import tempfile
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 
-from genokeeper.align import PlatformRefused, check_platform
+from genokeeper.align import PlatformRefused, align, check_platform
 from genokeeper.calibrate import calibration_dir
 from genokeeper.checksum import sha256_cached
 from genokeeper.config import Grading, Paths, load_grading
 from genokeeper.containers import DockerUnavailable
 from genokeeper.pipeline import (
+    GENOME_SAMPLE,
     IDENTITIES,
     RunRefused,
     _Step,
@@ -45,6 +50,7 @@ from genokeeper.pipeline import (
     run_lock,
     sex_step,
 )
+from genokeeper.qc import samtools_stats
 from genokeeper.regions import QC_AUTOSOMES, SEX_REGIONS, giab38_dir
 from genokeeper.sex import Sex
 from genokeeper.tools import ToolFailed, gated, require, run_tool
@@ -76,6 +82,7 @@ _KEPT = "6cb4dd7af298c392bc8871bb28f32db918fc6aa49f5722f6122a7588ac2c6ae1"
 def check_sampler() -> None:
     """Refuse (`RunRefused`) a seqtk that keeps other reads for `SEED` than the tested one: a
     table measured on other reads would carry the same versions (BR-070)."""
+    require("seqtk")
     made = "".join(f"@r{n}\nACGT\n+\nIIII\n" for n in range(1000))
     kept = subprocess.run(
         ["seqtk", "sample", "-s", str(SEED), "-", "0.337"],
@@ -133,6 +140,35 @@ def downsample(
         for tmp in tmps:
             tmp.unlink(missing_ok=True)
     return outs
+
+
+PART_PAIRS = 1_000_000  # about a minute of alignment on 8 threads
+
+
+def check_part(
+    pair: Sequence[Path], fasta: Path, work: Path, grading: Grading, threads: int
+) -> None:
+    """Refuse a library that the QC gate would refuse for its insert size or duplicates before
+    hours are spent on aligning it: its first `PART_PAIRS` pairs, aligned under `work` and held
+    to the same limits. A part shows the copies that lie side by side on the flowcell; PCR's
+    show only at full depth, so a part within the limit does not promise the whole."""
+    with tempfile.TemporaryDirectory(prefix=".part-", dir=work) as tmp:
+        part = [Path(tmp) / f"{mate}.fq" for mate in (1, 2)]
+        for fastq, out in zip(pair, part, strict=True):
+            with gzip.open(fastq) as reads, out.open("wb") as f:
+                f.writelines(islice(reads, 4 * PART_PAIRS))
+        cram = Path(tmp) / "part.cram"
+        align(part[0], part[1], fasta, cram, sample=GENOME_SAMPLE, threads=threads)
+        found = samtools_stats(cram, fasta, threads)
+    print(
+        f"genokeeper: the first {PART_PAIRS:,} read pairs: median insert"
+        f" {found['median_insert']:.0f}, duplicates {found['duplicate_fraction']:.2%}",
+        file=sys.stderr,
+        flush=True,
+    )
+    qc_gate(
+        {name: found[name] for name in ("median_insert", "duplicate_fraction")}, grading
+    )
 
 
 @dataclass(frozen=True)
@@ -199,6 +235,7 @@ def _aligned(
             shas=shas,
             versions=versions,
             threads=threads,
+            first=lambda: check_part((fastq1, fastq2), fasta, work, grading, threads),
         )
         measured = qc_step(
             work,

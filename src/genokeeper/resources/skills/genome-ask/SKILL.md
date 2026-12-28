@@ -53,6 +53,10 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   When `versions` also holds `calls_scale`, add to the opening once: "the file was made
   without DRAGEN's machine-learning step, so its confidence numbers are on an older scale,
   which genokeeper has checked on one public genome".
+- **A run of another depth says so once.** When `versions` holds `other_depth` (for example
+  `90 vs 120`), this run has 90 billion bases and the samples its error rates were measured on
+  120. Say it once in the answer, not beside each number: the rates stand as measured, and with
+  fewer bases here the true ones may be higher.
 - **A withheld value is never a result.** Where a calibration table withheld what a tool
   measured, the statement stays unassessed and its claim keeps the value under `withheld`.
   Report it with its reliability, the reason and its significance, never as the user's
@@ -346,10 +350,7 @@ Each finding has these keys:
     without the correct copies of GRCh38's false duplications) and outside HG002's cells
     (v5.0q's benchmark, which holds none of some copies, such as chr22:18.8–18.9 Mb; with
     HG002's cells not current, every call outside HG003's regions): its `p_wrong` is null and its `level` rests
-    on DeepVariant's own estimate; say so. `error rate measured at another depth: … billion bases
-    here, … in the calibration sample` marks a rate measured on a sample read much more or less
-    often than the user's: the rate stands as measured, and with fewer bases here the true one
-    may be higher; say so beside the number. `not calibrated: called by … outside this pipeline` (the
+    on DeepVariant's own estimate; say so. `not calibrated: called by … outside this pipeline` (the
     caller and its version in between) marks every known genotype of a run built from a VCF: no error rate was
     measured for that caller's calls, and its `level` is the caller's own GQ estimate,
     never above `medium`. Two warnings mark a reference inferred rather

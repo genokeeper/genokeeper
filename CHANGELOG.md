@@ -72,8 +72,7 @@ calibration table first (below). A new demo command also avoids an install that 
 - `genokeeper demo` prints a line once the manifest, the store and the refresh log have matched their sha256.
 - The README and the PyPI page give the demo's size on disk, about 880 MB for a download of 690 MB.
 - **The calibration samples are now cut to one fixed depth, 120 billion bases (about 39x)**, not to the depth of your
-  own reads. A table records its samples' bases, and a call whose error rate was measured at a depth far from yours
-  (under 0.8 or over 1.25 times) says so. Tables you have stay valid and are not built again; they hold no
+  own reads. A table records its samples' bases, and a run far from them (under 0.8 or over 1.25 times) says so once. Tables you have stay valid and are not built again; they hold no
   bases, so they give no such warning. The samples can now be fetched before your first run.
 - A lab moved to another folder no longer computes the runs of homozygosity, the blood groups and the ancestry again.
   **Your next run computes these once more**, because their key changed: about 1 hour 45 minutes on one public
@@ -81,7 +80,10 @@ calibration table first (below). A new demo command also avoids an install that 
 - A run no longer grades with HG002's cells once the regions they were cut by, or the alignment they came from,
   changed; it says that they are stale (BR-143).
 - The bootstrap checks the first reads of HG002's and HG004's files before it downloads them (BR-045), and a sample
-  is not cut down when the installed seqtk would pick other reads than the tested version (BR-070).
+  is not cut down when the installed seqtk would pick other reads than the tested version (BR-070). It also aligns
+  a sample's first million read pairs before the whole of it, and refuses one whose fragments are too short or
+  whose duplicates are too many.
+- A calibration table made on Linux says so, and a Mac does not use one. Tables you have stay valid.
 
 ## [0.5.0] — 2026-12-27
 

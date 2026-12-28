@@ -39,6 +39,9 @@ REPORT = "report.txt"
 BASES = "bases.json"  # each library's bases, beside the versions and in none of them
 RUN = "run `genokeeper calibrate`"
 NOT_CALIBRATED = f"not calibrated: {RUN}"
+# The mark of the machine in `versions.json`, which only a table made on Linux x86_64 carries:
+# a Mac's, and every table of an earlier release, has none and stays valid.
+MACHINE = "machine"
 
 
 @dataclass(frozen=True)
@@ -157,6 +160,16 @@ def _recorded_bases(lab: Path, name: str) -> dict[str, int]:
     }
 
 
+def _marks() -> dict[str, str]:
+    """What `write_table` adds to the versions of every table made here."""
+    return {MACHINE: containers.PLATFORM} if containers.AMD64 else {}
+
+
+def made_elsewhere(recorded: Mapping[str, str]) -> bool:
+    """Whether versions were `recorded` on Linux x86_64 and this is another machine."""
+    return MACHINE in recorded and not containers.AMD64
+
+
 def write_table(
     lab: Path, name: str, write: Callable[[Path], None], versions: Mapping[str, str]
 ) -> Path:
@@ -172,7 +185,7 @@ def write_table(
         if bases := _recorded_bases(lab, name):
             (staging / BASES).write_text(json.dumps(bases, indent=1, sort_keys=True))
         (staging / VERSIONS).write_text(
-            json.dumps(dict(versions), indent=1, sort_keys=True)
+            json.dumps({**versions, **_marks()}, indent=1, sort_keys=True)
         )
         old = target.with_name(f".{name}.old-{secrets.token_hex(4)}")
         if target.exists():
@@ -209,9 +222,9 @@ SAME_MEASURE = {
 
 
 # The tables measured on Linux x86_64 that a Mac takes as its own: none until the two
-# machines' results have been compared on the same reads and found equal. Its anchor is the
-# pair of pins in the code (`containers.AMD64_IMAGES` and `ARM64_IMAGES`), which a table of
-# an older image cannot match; everything else in the versions is compared as before.
+# machines' results have been compared on the same reads and found equal. `MACHINE` tells them
+# apart. In a named table the pairs of pins in the code (`containers.AMD64_IMAGES` and
+# `ARM64_IMAGES`) count as equal; everything else in the versions is compared as before.
 LINUX_TABLES_ON_A_MAC: frozenset[str] = frozenset()
 
 
@@ -249,7 +262,7 @@ def open_table(
             return Stale(f"versions not computed ({_one_line(e)}); {RUN}")
     differ = sorted(
         key
-        for key in {*recorded, *versions}
+        for key in {*recorded, *versions} - {MACHINE}
         if recorded.get(key) != versions.get(key)
         and (
             key not in recorded
@@ -257,6 +270,8 @@ def open_table(
         )
         and not _linux_build(name, recorded.get(key, ""), versions.get(key, ""))
     )
+    if made_elsewhere(recorded) and name not in LINUX_TABLES_ON_A_MAC:
+        differ.append(MACHINE)
     if differ:
         return Stale(f"stale: {', '.join(differ)} changed; {RUN}")
     return Current(target, dict(recorded))

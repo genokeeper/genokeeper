@@ -85,6 +85,7 @@ from fixtures.pharmgkb_mini import Ann, write_annotations
 from genokeeper import (
     checksum,
     cli,
+    containers,
     haplocheck,
     haplogroup,
     insertions,
@@ -4137,7 +4138,9 @@ def test_open_cells_stale_is_not_a_refusal(genome: Genome) -> None:
     }
 
 
-def test_a_run_does_not_use_cells_cut_by_other_regions(genome: Genome) -> None:
+def test_a_run_does_not_use_cells_cut_by_other_regions(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """What `calibrate` calls stale and a run can compute, a run does not grade with
     (BR-143): `[par]`, HG003's benchmark and HG002's alignment. The v5.0q files, which a run
     does not need, are not asked for."""
@@ -4177,32 +4180,44 @@ def test_a_run_does_not_use_cells_cut_by_other_regions(genome: Genome) -> None:
         else:
             assert extra == ()
             assert reason == f"HG002 cells measured under other versions: {other}"
+    # Made on Linux: refused by name until the list holds it, and then not held to this
+    # Mac's own alignment of HG002, which it was not cut from.
+    monkeypatch.setattr(containers, "AMD64", True)
+    write_calibration_table(
+        lab,
+        "hg002_cells",
+        lambda s: write_cells(s, dict.fromkeys(regions, genome.table), regions),
+        {**genome.table.versions, **current, "pcrfree": "Linux's"},
+    )
+    monkeypatch.setattr(containers, "AMD64", False)
+    extra, reason = open_cells(lab, genome.table.versions)
+    assert extra == ()
+    assert reason == "HG002 cells measured under other versions: machine, pcrfree"
+    monkeypatch.setattr(tables, "LINUX_TABLES_ON_A_MAC", frozenset({"hg002_cells"}))
+    extra, reason = open_cells(lab, genome.table.versions)
+    assert reason is None and len(extra) == 2
 
 
-def test_a_run_far_from_the_calibration_s_depth_says_so(genome: Genome) -> None:
-    """Every call with a measured error rate is warned, a deletion or an insertion by its
-    own table's libraries, and no other call."""
+def test_a_run_far_from_the_calibration_s_depth_says_so_once(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In the run's tools, by every table the run graded with, and on no call."""
     lab = genome.lab.paths.lab
     ours = 2 * 400 * READ
-    said = "error rate measured at another depth: "
-    for bases, far in ((ours, False), (2 * ours, True)):
-        for name, library in (
-            ("small_variants", "hg003"),
-            ("deletions", "pcrfree"),
-            ("insertions", "pcrfree"),
-        ):
-            (tables.folder(lab, name) / tables.BASES).write_text(
-                json.dumps({library: bases})
-            )
-        run_id = _run_genome(genome)
-        with connect(genome.store) as con:
-            rows = con.execute(
-                "SELECT vid, p_wrong, warnings FROM call WHERE run_id = ?", [run_id]
-            ).fetchall()
-        rated = {vid for vid, p, _ in rows if p is not None}
-        warned = {v for v, _, ws in rows if any(w.startswith(said) for w in ws or [])}
-        assert warned == (rated if far else set())
-        assert {"<" in vid for vid in rated} == {True, False}
+    monkeypatch.setattr(pipeline, "other_depth", lambda o, m: f"{o:.0f} vs {sorted(m)}")
+    for name, bases in (("small_variants", ours), ("deletions", 2 * ours)):
+        (tables.folder(lab, name) / tables.BASES).write_text(json.dumps({"x": bases}))
+    (stale := tables.folder(lab, "ancestry_fine")).mkdir(parents=True)
+    (stale / tables.BASES).write_text(json.dumps({"x": 7}))  # a table no run opened
+    run_id = _run_genome(genome)
+    assert _tools(genome, run_id)["other_depth"] == f"{ours} vs {[ours, 2 * ours]}"
+    with connect(genome.store) as con:
+        said = con.execute("SELECT warnings FROM call WHERE run_id = ?", [run_id])
+        assert not any(
+            "another depth" in w for (ws,) in said.fetchall() for w in ws or []
+        )
+    monkeypatch.setattr(pipeline, "other_depth", lambda _o, _m: None)
+    assert "other_depth" not in _tools(genome, _run_genome(genome))
 
 
 def test_hg002_cells_stale_when_their_regions_change(
@@ -4489,7 +4504,7 @@ def test_calibrate_writes_a_table_the_run_accepts(
             cli.main(["calibrate", "--only", "small_variants", "--threads", "2"]) == 2
         )
         lines = capsys.readouterr().err.strip().splitlines()
-        said = [x for x in lines if not x.startswith("genokeeper: aligning with ")]
+        said = [x for x in lines if not x.startswith("genokeeper: ")]  # progress
         assert len(said) == 1 and not table_dir(lab).exists(), lines
         assert said[0].startswith("genokeeper calibrate: ")
         assert re.search(match, said[0]), said

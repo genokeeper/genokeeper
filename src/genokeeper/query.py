@@ -39,7 +39,7 @@ from typing import TYPE_CHECKING, Any
 
 import duckdb
 
-from genokeeper.calls import NEEDS_READS, OLDER_SCALE_NOTE, built_from
+from genokeeper.calls import NEEDS_READS, OLDER_SCALE_NOTE, built_from, depth_said
 from genokeeper.config import load_paths
 from genokeeper.evidence.clinvar import NO_CONCLUSION
 from genokeeper.evidence.pgx import GENE_UNRESOLVED
@@ -785,6 +785,8 @@ def _query_command(args: argparse.Namespace) -> int:
         print(built_from(calls_from))
     if "calls_scale" in result.versions:
         print(OLDER_SCALE_NOTE)
+    if "other_depth" in result.versions:
+        print(depth_said(result.versions["other_depth"]))
     for finding in result.findings:
         print()
         print(_text_block(finding))
