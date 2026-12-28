@@ -885,6 +885,7 @@ rtg_ok() {
 warn_version() {
   local v
   v=$(tool_version "$1")
+  case "$1 $v" in "mosdepth 0.3.14" | "mosdepth 0.3.15") return 0 ;; esac # the same output
   [ "$v" = "$(pinned_version "$1")" ] ||
     say "warning: $1 ${v:-of an unknown version} is not the tested $(pinned_version "$1")"
 }

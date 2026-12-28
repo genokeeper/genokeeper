@@ -175,9 +175,10 @@ SAME_MEASURE = {
             "888ef5ee8cdc1de7e8cfe6da7ef8c767bd97d2c32653f3705cab29301c6696d0"
         )
     },
-    # Two versions with the same output, byte for byte, on every command the code runs
-    # (compared on public HG002, 2026-12-27; samtools' fixmate, sort and markdup on
-    # 7,123,543 reads, mosdepth on chr20). Either may have been installed first.
+    # Two versions with the same output on public HG002 (2026-12-27): samtools' fixmate, sort
+    # and markdup on 7,123,543 reads, stats, collate with fastq, bedcov, coverage, `view -L`
+    # and faidx; mosdepth on chr20. Not compared: samtools' merge, `view -N`, `view -c`,
+    # index, head, dict and quickcheck. Either version may have been installed first.
     "samtools": {"1.25": "1.24", "1.24": "1.25"},
     "mosdepth": {"0.3.15": "0.3.14", "0.3.14": "0.3.15"},
 }

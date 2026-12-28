@@ -824,6 +824,18 @@ def test_bwa_version_pinned(
         assert "offline" not in done.stderr  # nothing installed over it
 
 
+def test_the_equal_mosdepth_version_is_no_warning(
+    stage2: dict[str, str], tmp_path: Path
+) -> None:
+    """0.3.14 and 0.3.15 count as one version (`calibrate.tables.SAME_MEASURE`)."""
+    stubs = tmp_path / "stubs"
+    env = {**stage2, "PATH": f"{stubs}:{stage2['PATH']}"}
+    for version in ("0.3.14", "0.3.15"):
+        _executable(stubs / "mosdepth", f'#!/bin/sh\necho "mosdepth {version}"\n')
+        done = _run(env, "warn_version mosdepth")
+        assert (done.returncode, done.stderr) == (0, "")
+
+
 def _grch38_fai(fasta: Path, contigs: list[tuple[str, int]]) -> Path:
     fasta.parent.mkdir(parents=True, exist_ok=True)
     fasta.write_text("".join(f">{name}\nN\n" for name, _ in contigs))

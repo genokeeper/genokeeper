@@ -63,7 +63,8 @@ calibration tables first (below). A new demo command also avoids an install that
   - PharmCAT now also matches APOE but does not report it yet. Genokeeper leaves that out: its own APOE result
     stays the only one.
 - **Dysgu is now 1.10.0 (was 1.9.0) and RBCeq2 2.4.5 (was 2.4.4).** Run `bash scripts/bootstrap.sh` first: it builds the
-  two images (about 0.3 GB). Then run `uv run genokeeper calibrate`: the tables `deletions`, `cnv`, `insertions` and
+  two images (about 0.3 GB). Then run `uv run genokeeper calibrate` (without `--only`; it
+  builds every table this version needs anew): the tables `deletions`, `cnv`, `insertions` and
   `slice3f` were measured with the old versions, and until they are rebuilt their results are not assessed. The
   alignment and the variant calling are not repeated.
   - Dysgu, on chromosomes 16 to 22 of public HG002, against GIAB's v5.0q truth. Deletions: 804 calls, 823 before; 158
@@ -74,7 +75,7 @@ calibration tables first (below). A new demo command also avoids an install that
     2.4.5 corrects the positions of the platelet antigens. Genokeeper has not checked those yet and still reports them as
     not covered, now with that reason.
 - samtools 1.25 and mosdepth 0.3.15, which Homebrew installs now, count as 1.24 and 0.3.14: their output was the
-  same, byte for byte, on public HG002. An upgrade no longer repeats the alignment, the calls or a calibration
+  same on public HG002 in every step that was compared, those of the alignment among them. An upgrade no longer repeats the alignment, the calls or a calibration
   table. The quality check and a few short steps still run again. On Linux the bootstrap stays with samtools and
   bcftools 1.24, because no mosdepth package is built for 1.25 there yet.
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
