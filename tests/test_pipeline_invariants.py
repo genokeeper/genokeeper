@@ -85,6 +85,7 @@ from fixtures.pharmgkb_mini import Ann, write_annotations
 from genokeeper import (
     checksum,
     cli,
+    containers,
     haplocheck,
     haplogroup,
     insertions,
@@ -1394,6 +1395,7 @@ def _stage3(
 X_LINKED = {"expansionhunter:FMR1", "expansionhunter:AFF2"}
 # One X copy (a depth ratio of 0.5) or two, the run's X and Y depth ratios.
 ONE_X = (0.5, 0.5)
+ONE_SEX_SCORES = sum(s.sex is not None for s in load_scores())
 TWO_X = (1.0, 0.0)
 # HG002's slice-3e output (`hg002.eh3e.*`, male, one X) as the run grades it: Task 4's
 # record, with the flanking condition off for two distinct autosomal alleles (CNBP 15/16 and
@@ -1874,11 +1876,13 @@ def test_withheld_y_haplogroup_at_the_default_filters(genome: Genome) -> None:
     run_id = _run_genome(genome)
     with connect(genome.store) as con:
         result = query(con, run_id, Filters())
-    # Beside it the dosage statement, not calibrated under the shipped [dosage], and slice
-    # 3f's HHV-6 and ROH statements without a slice 3f table (the same reason).
+    # Beside it the dosage statement, not calibrated under the shipped [dosage], slice 3f's
+    # HHV-6 and ROH statements without a slice 3f table (the same reason), and the scores for
+    # one sex, which the mini genome's X and Y depths leave undetermined.
     assert result.unassessed["by_gene"][""]["reasons"] == {
         YLEAF_WITHHELD: 1,
         NOT_CALIBRATED: 3,
+        prs_source.SEX_UNDETERMINED: ONE_SEX_SCORES,
     }
 
 
@@ -3009,7 +3013,7 @@ def test_pharmcat_failing_or_an_image_missing_refuses_in_one_line(
 @pytest.mark.parametrize(
     ("missing", "named"),
     [
-        ("positions", "PharmCAT 3.4.0 positions"),
+        ("positions", "PharmCAT 3.5.1 positions"),
         ("cpic", "CPIC"),
         ("pharmgkb", "ClinPGx clinical annotations"),
         ("t1k", "T1K HLA index"),
@@ -3171,12 +3175,46 @@ def test_run_phases_and_states_an_apoe_double_heterozygote(
     )
 
 
-def test_run_writes_polygenic_scores(genome: Genome) -> None:
+@pytest.mark.parametrize(
+    ("sex", "ratios", "kind", "reason"),
+    [
+        ("male", ONE_X, "finding", "shown in deciles"),
+        ("female", TWO_X, "unassessed", "not applicable: this score is for men"),
+        ("female", (1.0, 0.5), "unassessed", "sex undetermined"),
+    ],
+)
+def test_a_score_for_men_follows_the_sex_the_run_measured(
+    genome: Genome,
+    monkeypatch: pytest.MonkeyPatch,
+    sex: Literal["male", "female"],
+    ratios: tuple[float, float],
+    kind: str,
+    reason: str,
+) -> None:
+    run_id = _run_genome(
+        genome, sex=sex, grading=_dosage_at(genome, monkeypatch, ratios)
+    )
+    with connect(genome.store) as con:
+        rows = con.execute(
+            "SELECT kind, reason, effect->'score'->>'percentile' FROM statement"
+            " WHERE run_id = ? AND statement_id = 'pgsc_calc:PGS005240'",
+            [run_id],
+        ).fetchall()
+    ((found, why, percentile),) = rows
+    assert found == kind
+    assert why.startswith(reason)
+    assert (percentile is not None) == (kind == "finding")
+
+
+def test_run_writes_polygenic_scores(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Every run scores the chosen PGS with pgsc_calc on our calls: its target VCF holds
     each score and ancestry position once, reference rows explicit, no-calls left out; each score
     is a finding with its percentile, one below 0.75 overlap unassessed with its rate; the
     APOE result needs ClinVar's claims at its two SNPs (the mini release has none)."""
     genome.nextflow.rates["PGS000903"] = 0.6
+    monkeypatch.setattr(pipeline, "measure_ratios", lambda *_a, **_k: ONE_X)
     run_id = _run_genome(genome)
     assert [line.split("\t")[-1] for line in genome.nextflow.vcf] == PRS_GENOTYPES
     with connect(genome.store) as con:
@@ -3916,8 +3954,9 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     # score covers; slice 3d's genes not covered (`sources.paralogs.NOT_COVERED`); and
     # slice 3f's 78 without a slice 3f table: 14 HLA (its three disease associations are
     # a research layer), HHV-6, ROH, 48 blood groups, the three gated ancestry statements
-    # and the eleven traits (no site of theirs on the mini contigs).
-    uncovered = len(load_not_covered()) + len(PARALOG_NOT_COVERED)
+    # and the eleven traits (no site of theirs on the mini contigs). The scores for one sex
+    # are unassessed too: the mini genome's X and Y depths show neither.
+    uncovered = len(load_not_covered()) + len(PARALOG_NOT_COVERED) + ONE_SEX_SCORES
     assert result["unassessed"]["total"] == 38 + 78 + uncovered
     # No source gives an absolute effect.
     effect_keys = {p for p in CONTRACT if p.startswith("effect.absolute.")}
@@ -4099,7 +4138,9 @@ def test_open_cells_stale_is_not_a_refusal(genome: Genome) -> None:
     }
 
 
-def test_a_run_does_not_use_cells_cut_by_other_regions(genome: Genome) -> None:
+def test_a_run_does_not_use_cells_cut_by_other_regions(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """What `calibrate` calls stale and a run can compute, a run does not grade with
     (BR-143): `[par]`, HG003's benchmark and HG002's alignment. The v5.0q files, which a run
     does not need, are not asked for."""
@@ -4139,32 +4180,44 @@ def test_a_run_does_not_use_cells_cut_by_other_regions(genome: Genome) -> None:
         else:
             assert extra == ()
             assert reason == f"HG002 cells measured under other versions: {other}"
+    # Made on Linux: refused by name until the list holds it, and then not held to this
+    # Mac's own alignment of HG002, which it was not cut from.
+    monkeypatch.setattr(containers, "AMD64", True)
+    write_calibration_table(
+        lab,
+        "hg002_cells",
+        lambda s: write_cells(s, dict.fromkeys(regions, genome.table), regions),
+        {**genome.table.versions, **current, "pcrfree": "Linux's"},
+    )
+    monkeypatch.setattr(containers, "AMD64", False)
+    extra, reason = open_cells(lab, genome.table.versions)
+    assert extra == ()
+    assert reason == "HG002 cells measured under other versions: machine, pcrfree"
+    monkeypatch.setattr(tables, "LINUX_TABLES_ON_A_MAC", frozenset({"hg002_cells"}))
+    extra, reason = open_cells(lab, genome.table.versions)
+    assert reason is None and len(extra) == 2
 
 
-def test_a_run_far_from_the_calibration_s_depth_says_so(genome: Genome) -> None:
-    """Every call with a measured error rate is warned, a deletion or an insertion by its
-    own table's libraries, and no other call."""
+def test_a_run_far_from_the_calibration_s_depth_says_so_once(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In the run's tools, by every table the run graded with, and on no call."""
     lab = genome.lab.paths.lab
     ours = 2 * 400 * READ
-    said = "error rate measured at another depth: "
-    for bases, far in ((ours, False), (2 * ours, True)):
-        for name, library in (
-            ("small_variants", "hg003"),
-            ("deletions", "pcrfree"),
-            ("insertions", "pcrfree"),
-        ):
-            (tables.folder(lab, name) / tables.BASES).write_text(
-                json.dumps({library: bases})
-            )
-        run_id = _run_genome(genome)
-        with connect(genome.store) as con:
-            rows = con.execute(
-                "SELECT vid, p_wrong, warnings FROM call WHERE run_id = ?", [run_id]
-            ).fetchall()
-        rated = {vid for vid, p, _ in rows if p is not None}
-        warned = {v for v, _, ws in rows if any(w.startswith(said) for w in ws or [])}
-        assert warned == (rated if far else set())
-        assert {"<" in vid for vid in rated} == {True, False}
+    monkeypatch.setattr(pipeline, "other_depth", lambda o, m: f"{o:.0f} vs {sorted(m)}")
+    for name, bases in (("small_variants", ours), ("deletions", 2 * ours)):
+        (tables.folder(lab, name) / tables.BASES).write_text(json.dumps({"x": bases}))
+    (stale := tables.folder(lab, "ancestry_fine")).mkdir(parents=True)
+    (stale / tables.BASES).write_text(json.dumps({"x": 7}))  # a table no run opened
+    run_id = _run_genome(genome)
+    assert _tools(genome, run_id)["other_depth"] == f"{ours} vs {[ours, 2 * ours]}"
+    with connect(genome.store) as con:
+        said = con.execute("SELECT warnings FROM call WHERE run_id = ?", [run_id])
+        assert not any(
+            "another depth" in w for (ws,) in said.fetchall() for w in ws or []
+        )
+    monkeypatch.setattr(pipeline, "other_depth", lambda _o, _m: None)
+    assert "other_depth" not in _tools(genome, _run_genome(genome))
 
 
 def test_hg002_cells_stale_when_their_regions_change(
@@ -4451,7 +4504,7 @@ def test_calibrate_writes_a_table_the_run_accepts(
             cli.main(["calibrate", "--only", "small_variants", "--threads", "2"]) == 2
         )
         lines = capsys.readouterr().err.strip().splitlines()
-        said = [x for x in lines if not x.startswith("genokeeper: aligning with ")]
+        said = [x for x in lines if not x.startswith("genokeeper: ")]  # progress
         assert len(said) == 1 and not table_dir(lab).exists(), lines
         assert said[0].startswith("genokeeper calibrate: ")
         assert re.search(match, said[0]), said

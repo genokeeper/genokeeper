@@ -1,8 +1,8 @@
 """PharmCAT: our own calls written at every position PharmCAT defines, the arguments it
 runs with, the run in its container, and its JSON report read without dosing text.
 
-The positions are a few rows in the shape of PharmCAT 3.4.0's
-`pharmcat_positions_3.4.0.vcf.bgz` (a release asset): a SNV, a multi-allelic SNV, a deletion
+The positions are a few rows in the shape of PharmCAT 3.5.1's
+`pharmcat_positions_3.5.1.vcf.bgz` (a release asset): a SNV, a multi-allelic SNV, a deletion
 and G6PD's chrX positions, with PharmCAT's own REF and ALT spellings.
 
 `fixtures/pharmcat_report_mini.json` is PharmCAT's published example report
@@ -15,12 +15,15 @@ a missing position (PharmCAT's `VariantReport.isMissing`).
 
 import gzip
 import json
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fixtures.gvcf_mini import block, other_base, ref, variant, write_fasta, write_gvcf
 
+from genokeeper.containers import IMAGES, run_container
 from genokeeper.genotype.gvcf import (
     NOCALL_REASON,
     OTHER_ALLELE_WARNING,
@@ -93,7 +96,7 @@ NOCALL = _called("unknown", "./.", row_type=RowType.NOCALL, warnings=(NOCALL_REA
 
 @pytest.fixture
 def positions(tmp_path: Path) -> Path:
-    path = tmp_path / "pharmcat_positions_3.4.0.vcf.bgz"
+    path = tmp_path / "pharmcat_positions_3.5.1.vcf.bgz"
     path.write_bytes(gzip.compress(POSITIONS.encode()))
     return path
 
@@ -446,6 +449,63 @@ def test_parse_gene_and_drugs() -> None:
     # PharmCAT had no data and no outside call: no diplotype, no phenotype.
     hla_a = results["HLA-A"]
     assert (hla_a.diplotype, hla_a.phenotype, hla_a.call_source) == (None, None, "NONE")
+
+
+def test_apoe_is_left_to_our_own_result(tmp_path: Path) -> None:
+    """PharmCAT 3.5 matches APOE without reporting it, and names an unphased double
+    heterozygote `E2/E4`: no gene result, beside our own APOE diplotype."""
+    report = json.loads(REPORT.read_text())
+    (f2,) = report["unannotatedGeneCalls"]
+    apoe = {**f2, "geneSymbol": "APOE", "chr": "chr19"}
+    report["unannotatedGeneCalls"] = [apoe, f2]
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps(report))
+    assert parse_report(path) == parse_report(REPORT)
+
+
+def _image_present() -> bool:
+    if shutil.which("docker") is None:
+        return False
+    command = ["docker", "image", "inspect", IMAGES["pharmcat"]]
+    return subprocess.run(command, capture_output=True, check=False).returncode == 0
+
+
+@pytest.mark.skipif(
+    not _image_present(), reason="docker or PharmCAT's pinned image is not available"
+)
+def test_cyp2c19_star2_does_not_need_rs12769205(tmp_path: Path) -> None:
+    """The pinned PharmCAT itself, on an invented person with two copies of CYP2C19*2's
+    rs4244285 and one of rs12769205: `*2/*2`, where 3.4.0 made no call. No other gene's call
+    rests on these positions, and APOE, which the image matches, is not among the genes."""
+    run_container(
+        "pharmcat",
+        ["cp", "/pharmcat/pharmcat_positions.vcf.bgz", "/out/positions.vcf.bgz"],
+        mounts=[(tmp_path, "/out", False)],
+    )
+    alleles = pharmcat_positions(tmp_path / "positions.vcf.bgz")
+    copies = {
+        ("chr10", 94775367, "A", "G"): 1,  # rs12769205
+        ("chr10", 94781859, "G", "A"): 2,  # rs4244285
+        ("chr10", 94842866, "A", "G"): 2,  # rs3758581: *1 and *2 carry G
+    }
+    assert copies.keys() <= set(alleles)
+    gt = {0: "0/0", 1: "0/1", 2: "1/1"}
+    calls = {
+        a: Called(gt[n], str(n), RowType.PASS, 50, 30, None, None, ())
+        for a in alleles
+        for n in [copies.get(a, 0)]
+    }
+    given = tmp_path / "in"
+    vcf = _write(calls, alleles, given / "pharmcat.vcf", male=False)
+    results = {
+        r.gene: r for r in parse_report(run_pharmcat(vcf, None, tmp_path / "run"))
+    }
+    cyp2c19 = results["CYP2C19"]
+    assert (cyp2c19.diplotype, cyp2c19.phenotype) == ("*2/*2", "Poor Metabolizer")
+    assert cyp2c19.missing_positions == ()
+    assert "clopidogrel" in {d.drug for d in cyp2c19.drugs}
+    assert results["CYP2C9"].diplotype == "*1/*1"
+    assert "APOE" not in results
 
 
 def test_haploid_unknown_is_no_call(tmp_path: Path) -> None:

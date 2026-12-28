@@ -8,9 +8,9 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 Factor V Leiden and 15 more variants that ClinVar's file lists only under a drug now also show the disease ClinVar
 names for them, and a few ClinVar records that name a disease ClinGen rates badly are now read by their other
 diseases. Three ClinPGx drug results that were lost are back. **Run `genokeeper run` or `genokeeper refresh` again**
-to see all three changes: ClinVar's claims are built and looked up in your stored calls again; the alignment, the
-variant calling and the calibration are not repeated. A new demo command also avoids an install that seems to hang
-on Python 3.15.
+to see all three changes: ClinVar's claims are built and looked up in your stored calls again; the alignment and the
+variant calling are not repeated. PharmCAT is updated too, and its new version needs the bootstrap and one
+calibration table first (below). A new demo command also avoids an install that seems to hang on Python 3.15.
 
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
@@ -41,9 +41,27 @@ on Python 3.15.
   no list calls recessive. Before, that one stayed "no finding". In that release this concerns RAD50, ROBO1,
   KCNE1, AFG2B and ATP5F1D. The pair raises neither variant's level: a RAD50 partner graded as conflicting
   stays so, and the default view leaves it out (BR-216).
+- **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
+  now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
+  `--sex`, both are not assessed and the reason says so (BR-238).
 - `genokeeper query`, `show` and `genotype` with `--json` say three more things about each result: whom it is for
   (`audience`), whether it is the one most people have (`typical`), and whether it is about dementia or another
   late-onset brain disease (`sensitive`). Stored runs have them at once. The dashboard looks the same.
+- **PharmCAT is now 3.5.1 (was 3.4.0).** Run `bash scripts/bootstrap.sh` first: it fetches the new image (about
+  2 GB) and PharmCAT's new list of positions (12 KB). Then run `uv run genokeeper calibrate --only slice3f`: that table
+  was measured with the old list, and until it is rebuilt the results that rest on it are not assessed.
+  - CYP2C19 `*2` no longer needs a particular letter at rs12769205 and rs3758581. Two copies of `*2`'s own variant
+    beside one copy of rs12769205 gave no call; they now read `*2/*2`, a poor metabolizer (clopidogrel among the
+    drugs).
+  - New alleles: CYP2C19 `*43` to `*52` and NAT2 `*76`. PharmCAT gives the new CYP2C19 alleles no phenotype, so a
+    carrier of one can lose the CYP2C19 phenotype and its drugs. Before, that variant was not looked at and the result
+    was given as if it were absent.
+  - TPMT `*8` beside a no-function allele reads "Intermediate Metabolizer", no longer "Possible Intermediate". More
+    FDA drug entries: 203 drugs in all, 197 before.
+  - On the public genomes HG002, HG003 and HG004, called from GIAB's published genotypes, none of the 25 genes changed
+    its call; two or three drug entries were added to each.
+  - PharmCAT now also matches APOE but does not report it yet. Genokeeper leaves that out: its own APOE result
+    stays the only one.
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
   instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that
@@ -54,8 +72,7 @@ on Python 3.15.
 - `genokeeper demo` prints a line once the manifest, the store and the refresh log have matched their sha256.
 - The README and the PyPI page give the demo's size on disk, about 880 MB for a download of 690 MB.
 - **The calibration samples are now cut to one fixed depth, 120 billion bases (about 39x)**, not to the depth of your
-  own reads. A table records its samples' bases, and a call whose error rate was measured at a depth far from yours
-  (under 0.8 or over 1.25 times) says so. Tables you have stay valid and are not built again; they hold no
+  own reads. A table records its samples' bases, and a run far from them (under 0.8 or over 1.25 times) says so once. Tables you have stay valid and are not built again; they hold no
   bases, so they give no such warning. The samples can now be fetched before your first run.
 - A lab moved to another folder no longer computes the runs of homozygosity, the blood groups and the ancestry again.
   **Your next run computes these once more**, because their key changed: about 1 hour 45 minutes on one public
@@ -63,7 +80,10 @@ on Python 3.15.
 - A run no longer grades with HG002's cells once the regions they were cut by, or the alignment they came from,
   changed; it says that they are stale (BR-143).
 - The bootstrap checks the first reads of HG002's and HG004's files before it downloads them (BR-045), and a sample
-  is not cut down when the installed seqtk would pick other reads than the tested version (BR-070).
+  is not cut down when the installed seqtk would pick other reads than the tested version (BR-070). It also aligns
+  a sample's first million read pairs before the whole of it, and refuses one whose fragments are too short or
+  whose duplicates are too many.
+- A calibration table made on Linux says so, and a Mac does not use one. Tables you have stay valid.
 - Illumina reads are still refused, now by name: the message gives the instrument and the issue to follow
   ([#75](https://github.com/genokeeper/genokeeper/issues/75)). The calibration commands take `--platform illumina`, to
   measure the error rates those reads need. Nothing changes for a DNBSEQ-T7 genome.

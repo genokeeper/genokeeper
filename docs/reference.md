@@ -55,9 +55,28 @@ On Linux x86_64 the images are native linux/amd64 builds of the same tool versio
 (`AMD64_IMAGES` in `src/genokeeper/containers.py`, their locks in `docker/amd64/`). Parascopy
 1.19.0 runs on htslib 1.24 there and on 1.21 on a Mac: bioconda's builds differ. An image's name
 is in its steps' cache keys and in the versions of the tables measured with it, so a table that
-names an image with two builds is stale on the other platform. `small_variants`,
-`hg002_cells` and `foundation` name no such image (DeepVariant's is the same on both), so nothing
-marks one copied from a Mac as stale. Calibrate on each platform.
+names an image with two builds is stale on the other platform. Every table made on Linux x86_64 also
+records that (`machine` in its `versions.json`), and a Mac calls it stale until the results of both
+machines have been compared (`LINUX_TABLES_ON_A_MAC` in `src/genokeeper/calibrate/tables.py`, empty
+today). A Mac's table, and any that an earlier release made, holds no such mark, so nothing marks a
+copied one as stale where it names no image with two builds: `small_variants`, `hg002_cells` and
+`foundation`. Calibrate on each platform.
+
+A table copied to another machine needs its whole folder, `versions.json` and `bases.json` with it.
+Two tables are also compared with the records of the libraries they were measured on, and read as
+stale without them:
+
+| Table | Records to copy, under the lab's `calibration/` |
+|---|---|
+| `foundation` | `hg002/pcrfree/aligned.json`, `hg002/pcr/aligned.json`, `hg003/aligned.json`, `hg004/pcrfree/aligned.json` |
+| `slice3f` | the same but `hg002/pcr/aligned.json` |
+
+No CRAM or gVCF has to come along. A record names its CRAM by the path on the machine that wrote it:
+on a machine with alignments of its own, keep a copy of its four records first, because `calibrate`
+needs them back before it can measure from those alignments. A run needs no record for the other
+tables; `hg002_cells` is refused only where the machine's own record of `pcrfree` is of another
+alignment, and a Linux table that a Mac may read is not held to the Mac's record at all.
+
 [What has been run there](#what-has-been-run-on-linux-x86_64) is listed below.
 
 The bootstrap fills `~/genome-lab/`: the ClinVar GRCh38 weekly VCF, ClinGen's gene-disease
@@ -283,7 +302,9 @@ a lab without the reference of `genokeeper build-fine-panel` leaves it out of th
 command, of "tables current" counts and of the refresh plan, and only `--only ancestry_fine`
 asks for it (and refuses, naming that command). The `small_variants` table downsamples HG003's FASTQ to 120 billion bases into
 `calibration/hg003/downsampled/`, runs it through the run's
-own align, QC gate, sex (refusing unless male) and call steps, scores its gVCF against GIAB's truth with rtg (given an 8 GiB Java heap and at most 8 threads: rtg alone would take 90% of the machine's memory, and be killed where the job is allowed less), and writes the
+own align, QC gate, sex (refusing unless male) and call steps (every reference library's first
+million read pairs are aligned first, and one whose insert size or duplicates already fail the gate
+is refused before its hours of alignment; duplicates made by PCR show only at full depth), scores its gVCF against GIAB's truth with rtg (given an 8 GiB Java heap and at most 8 threads: rtg alone would take 90% of the machine's memory, and be killed where the job is allowed less), and writes the
 calibration table (`calibration/small_variants/`): genotype error per GQ bin, row type, SNV or indel
 and easy or difficult region, with the versions of the pipeline it measured (bwa, samtools,
 the DeepVariant image, the checkpoint's and reference's md5, the DeepVariant flags).
@@ -336,7 +357,7 @@ checks the reads come from the platform the T7 checkpoint was trained on, aligns
 bwa, refuses a sample that fails the QC gate (`config/grading.toml` [qc]) before calling,
 calls it with DeepVariant into a gVCF and chrM with mutserve, and grades every claim of the
 ClinVar GRCh38 release on our own call at its allele; candidate compound heterozygotes are
-phased from the reads. Then the pharmacogenes: PharmCAT 3.4.0 on our calls at each of its
+phased from the reads. Then the pharmacogenes: PharmCAT 3.5.1 on our calls at each of its
 positions (a call graded low or unknown goes in as a no-call), given the outside callers'
 calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where StellarPGx's score equals one of theirs when they do not, CYP2B6 from Aldy, HLA-A and
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
@@ -348,7 +369,9 @@ every process in its pinned image with `--network none`, checked task by task af
 which refuses results it cannot verify) on a VCF of our calls at every chosen score's and the
 panel's ancestry positions (an unknown or low call has no row there), each score a finding with
 its percentile against the population you are closest to (one below 0.75 overlap is
-unassessed, what pgsc_calc computed kept under `claim.withheld`), and APOE's diplotype from our
+unassessed, what pgsc_calc computed kept under `claim.withheld`; one for the other sex, as prostate cancer's is
+for a woman, is "not applicable", and "sex undetermined" where the X and Y depths do not clearly show one sex or
+contradict the run's, with no percentile kept in either case), and APOE's diplotype from our
 calls at rs429358 and rs7412. A score counts upwards in its trait; where the low end is the
 unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity)
 its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
@@ -437,8 +460,9 @@ input the bootstrap supplies (naming `scripts/bootstrap.sh`); with no calibratio
 aligns and measures QC, then refuses.
 
 Each table's folder holds `bases.json`, the bases of each library it was measured on. A run whose own
-bases are under 0.8 or over 1.25 times those (a design value) keeps the rates and says on each call
-that has one "error rate measured at another depth". A table an earlier release wrote holds no
+bases are under 0.8 or over 1.25 times those (a design value) keeps the rates and says once
+"error rates measured at another depth": at the end of the run, above the answers of
+`genokeeper query` and at the top of the dashboard. A table an earlier release wrote holds no
 `bases.json` and gives no such warning.
 
 Slice 3c's checks run on every run. After the call, the run compares its genotypes at the

@@ -637,7 +637,9 @@ def check_first_reads(library: Library) -> None:
     """The platform gate on the first reads of the library's first file, before hours of
     download (BR-045); `RunRefused` on reads of another platform."""
     url = library.urls[0]
-    command = [*_CURL, *_STALL, "-r", f"0-{_FIRST_BYTES - 1}", url]
+    command = [*_CURL, *_STALL, "-r", f"0-{_FIRST_BYTES - 1}"]
+    # A server that ignores the range is cut off, not read whole into memory.
+    command += ["--max-filesize", str(_FIRST_BYTES), url]
     require("curl")
     got = subprocess.run(command, check=False, capture_output=True)
     if got.returncode != 0:
@@ -676,6 +678,7 @@ def _fetch_command(args: argparse.Namespace) -> int:
             "HG003's DNBSEQ reads come with scripts/bootstrap.sh --with-calibration"
         )
     check_first_reads(library)
+    check_sampler()
     fetch(
         paths.lab,
         library,

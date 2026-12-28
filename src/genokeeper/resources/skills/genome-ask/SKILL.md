@@ -33,7 +33,7 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   could not be determined. Say so in those words. The exception: a reason starting
   `not covered:` means no method or score qualifies, so say "not covered" and the reason,
   never "genotype unknown", and where the claim holds `withheld`, what it holds too (see
-  Withheld values).
+  Withheld values). A reason starting `not applicable:` is a score for the other sex: say so.
 - **A run built from a VCF says so first.** When `versions` holds `calls_from` (for
   example `DeepVariant 1.10.0`), the run was built from a file of calls somebody else made,
   not from reads. Open every answer with it: "this run was built from a VCF called by
@@ -53,6 +53,10 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   When `versions` also holds `calls_scale`, add to the opening once: "the file was made
   without DRAGEN's machine-learning step, so its confidence numbers are on an older scale,
   which genokeeper has checked on one public genome".
+- **A run of another depth says so once.** When `versions` holds `other_depth` (for example
+  `90 vs 120`), this run has 90 billion bases and the samples its error rates were measured on
+  120. Say it once in the answer, not beside each number: the rates stand as measured, and with
+  fewer bases here the true ones may be higher.
 - **A withheld value is never a result.** Where a calibration table withheld what a tool
   measured, the statement stays unassessed and its claim keeps the value under `withheld`.
   Report it with its reliability, the reason and its significance, never as the user's
@@ -346,10 +350,7 @@ Each finding has these keys:
     without the correct copies of GRCh38's false duplications) and outside HG002's cells
     (v5.0q's benchmark, which holds none of some copies, such as chr22:18.8–18.9 Mb; with
     HG002's cells not current, every call outside HG003's regions): its `p_wrong` is null and its `level` rests
-    on DeepVariant's own estimate; say so. `error rate measured at another depth: … billion bases
-    here, … in the calibration sample` marks a rate measured on a sample read much more or less
-    often than the user's: the rate stands as measured, and with fewer bases here the true one
-    may be higher; say so beside the number. `not calibrated: called by … outside this pipeline` (the
+    on DeepVariant's own estimate; say so. `not calibrated: called by … outside this pipeline` (the
     caller and its version in between) marks every known genotype of a run built from a VCF: no error rate was
     measured for that caller's calls, and its `level` is the caller's own GQ estimate,
     never above `medium`. Two warnings mark a reference inferred rather
@@ -458,6 +459,8 @@ Each finding has these keys:
     says so); absent in a run before slice 3g;
   - `unfavourable`: `low` for a score whose low end is the unfavourable one (HDL
     cholesterol, vitamin D), else null; absent in a run before this key;
+  - `sex`: `male` or `female` for a score that is for that sex only (a research score's
+    too), else absent;
 
   for APOE (`apoe_diplotype`, id `apoe:APOE`, topic `risks`), its `gene` and `diplotype`
   (e.g. `ε3/ε4`, null when unassessed) as for a gene result;
@@ -1067,6 +1070,13 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   statement, found with `--list-unassessed --text <condition> --min-validity limited`:
   answer "not covered: no score meets the criteria" with its reason, never with a
   percentile or a guess.
+- A score for one sex only (`claim.sex`: prostate and testicular cancer) is unassessed for
+  the other, its reason starting `not applicable:`: say that the score is not for this
+  person, never "unknown" and never a percentile. Where the reason starts `sex undetermined:`
+  the sex chromosomes do not clearly show one sex: say that the score was not given for that
+  reason, and that the sex-chromosome dosage (`dosage:sex-chromosomes`) says what was seen. A
+  store from a run before `claim.sex` gives such a score to anyone: for the other sex, do not
+  quote it.
 - A store from a run before slice 3g has 11 scores and no not-covered statements: a
   condition with neither a score nor a not-covered statement was not analysed in that run,
   so say that.

@@ -21,7 +21,7 @@ from fixtures.grch38_mini import CONTIGS as GRCH38_CONTIGS
 from fixtures.grch38_mini import READ, write_fastq_pair, write_reference
 
 from genokeeper import pipeline, qc, tools
-from genokeeper.calibrate import calibration_dir
+from genokeeper.calibrate import calibration_dir, sample
 from genokeeper.calibrate.sample import (
     align_sample,
     downsample,
@@ -248,3 +248,49 @@ def test_run_sample_returns_key_and_metrics(
     assert run.metrics["total_bases"] == 2 * 400 * READ
     assert "titv" in run.metrics and "het_hom" in run.metrics
     assert run.gvcf.name.endswith(".g.vcf.gz") and run.gvcf.is_file()
+
+
+@pytest.mark.tools
+@pytest.mark.parametrize(
+    ("limits", "refusal"),
+    [
+        ({"min_median_insert": 5000.0}, r"QC gate: median_insert \S+ < 5000"),
+        ({"max_duplicate_fraction": -1.0}, r"QC gate: duplicate_fraction 0 > -1"),
+    ],
+)
+def test_an_unfit_library_is_refused_before_its_alignment(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    limits: dict[str, float],
+    refusal: str,
+) -> None:
+    """The first pairs alone are aligned: the library's own alignment never starts."""
+    lab, _, verifybamid = _faked(tmp_path, monkeypatch)
+    monkeypatch.setattr(sample, "PART_PAIRS", 100)
+    monkeypatch.setattr(pipeline, "align", lambda *_a, **_k: pytest.fail("aligned"))
+    with pytest.raises(RunRefused, match=refusal):
+        align_sample(
+            lab.paths,
+            name="hg003",
+            fastq1=lab.fastq1,
+            fastq2=lab.fastq2,
+            sex="male",
+            grading=replace(GRADING, qc=replace(MINI_QC, **limits)),
+            threads=2,
+        )
+    assert verifybamid.calls == 0
+    assert "the first 100 read pairs: median insert" in capsys.readouterr().err
+    assert not list(calibration_dir(lab.paths.lab).rglob("part*"))
+
+
+@pytest.mark.tools
+def test_an_aligned_library_is_not_checked_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lab, _, _ = _faked(tmp_path, monkeypatch)
+    kwargs = {"name": "hg003", "fastq1": lab.fastq1, "fastq2": lab.fastq2}
+    kwargs |= {"sex": "male", "grading": GRADING, "threads": 2}
+    first = align_sample(lab.paths, **kwargs)  # type: ignore[arg-type]
+    monkeypatch.setattr(sample, "check_part", lambda *_a, **_k: pytest.fail("again"))
+    assert align_sample(lab.paths, **kwargs) == first  # type: ignore[arg-type]

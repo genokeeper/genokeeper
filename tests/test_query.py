@@ -15,6 +15,7 @@ from genokeeper.calls import (
     OLDER_SCALE_NOTE,
     UNMASKED_REASON,
     built_from,
+    depth_said,
 )
 from genokeeper.carrier import genotype
 from genokeeper.cli import main
@@ -868,6 +869,22 @@ def test_cli_query_says_when_the_run_was_built_from_a_vcf(
     con.close()
     assert main(["query", "--db", str(path)]) == 0
     assert capsys.readouterr().out.splitlines()[2] == OLDER_SCALE_NOTE
+
+
+def test_cli_query_says_once_that_the_rates_are_of_another_depth(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "genomelab.duckdb"
+    con = connect(path)
+    seed(con, [Row("clinvar:96", pos=1096), Row("clinvar:97", pos=1097)])
+    tools = json.dumps({**TOOLS, "other_depth": "90 vs 120"})
+    con.execute("UPDATE run SET tools = ?", [tools])
+    con.close()
+    assert main(["query", "--db", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert out.splitlines()[1] == depth_said("90 vs 120")
+    assert out.count("another depth") == 1
+    assert "90 billion bases here, 120 in the calibration samples" in out
 
 
 def test_cli_query_prints_unassessed_counts_and_lists_them_on_request(

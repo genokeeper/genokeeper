@@ -12,9 +12,11 @@ from fixtures.run_context import run_context
 from genokeeper.config import load_grading
 from genokeeper.sex import (
     Dosage,
+    Sex,
     SexRefused,
     copies,
     karyotype,
+    score_sex,
     sex_from_ratios,
     sex_from_x_share,
     x_het_share,
@@ -143,6 +145,32 @@ def test_karyotype_table(
         assert k.reason == "XY, no sign of an extra X or Y"
     if label == "46,XX":
         assert k.reason == "XX, no sign of a missing or extra X"
+
+
+@pytest.mark.parametrize(
+    ("sex", "x", "y", "expected"),
+    [
+        ("male", 0.5, 0.5, "male"),
+        ("male", 0.5, 0.25, "male"),  # possible mosaic loss of Y, common with age
+        ("female", 1.0, 0.0, "female"),
+        ("female", 1.0, 0.49, None),  # 47,XXY: called with two X, and has a Y
+        ("male", 0.5, 0.0, None),  # 45,X: called with one X, and has no Y
+        ("female", 1.5, 0.0, None),
+        ("female", 0.75, 0.0, None),
+        ("female", 0.5, 0.5, None),  # `--sex` says one, the reads the other
+    ],
+)
+def test_the_sex_a_score_goes_by(
+    sex: Sex, x: float, y: float, expected: Sex | None
+) -> None:
+    """The run's sex is an X ploidy for calling; a score for one sex goes by it only when
+    X and Y both show that sex (BR-238)."""
+    t = load_grading().dosage
+    assert score_sex(sex, Dosage(x, y, 0.0, 2000), t) == expected
+
+
+def test_a_run_without_reads_goes_by_its_sex() -> None:
+    assert score_sex("female", None, load_grading().dosage) == "female"
 
 
 def _statement(source: DosageSource, tmp_path: Path) -> dict[str, object]:

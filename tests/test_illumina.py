@@ -2,6 +2,7 @@
 arguments, keys and folders stay as they were."""
 
 import hashlib
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -49,8 +50,9 @@ def _align_key(
         return args[3]
 
     monkeypatch.setattr(pipeline, "align", align)
-    asked = {} if platform is None else {"platform": platform}
-    step = pipeline.align_step(
+    step = partial(
+        pipeline.align_step, **({} if platform is None else {"platform": platform})
+    )(
         tmp_path / f"work-{platform}",
         fastq1=tmp_path,
         fastq2=tmp_path,
@@ -58,7 +60,6 @@ def _align_key(
         shas=FASTQ_SHAS,
         versions={"bwa": "1", "samtools": "1"},
         threads=1,
-        **asked,
     )
     return step.key, got[0]
 

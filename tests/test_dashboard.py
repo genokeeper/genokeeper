@@ -297,6 +297,19 @@ def test_a_store_built_from_a_vcf_says_so_above_the_heading(
     assert f'<p class="frame-note">{said}</p>' in shown
 
 
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_a_run_of_another_depth_says_so_once(
+    con: duckdb.DuckDBPyConnection, lang: Language
+) -> None:
+    tools = json.dumps({**TOOLS, "other_depth": "90 vs 85-120"})
+    con.execute("UPDATE run SET tools = ?", [tools])
+    shown = _outside_data(render(payload(con, None, NO_CACHE, lang=lang)))
+    text = dashboard.messages(lang)["other_depth_note"]
+    said = str(text).replace("{ours}", "90").replace("{measured}", "85-120")
+    assert "{" not in said
+    assert shown.count(f'<p class="frame-note">{html.escape(said)}</p>') == 1
+
+
 def test_written_dashboard_states_its_intended_use(
     con: duckdb.DuckDBPyConnection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1499,6 +1512,7 @@ def test_catalog_has_every_message_in_every_language() -> None:
         "carrier_screens",
         "carrier_mechanisms",
         "calls_scale_note",
+        "other_depth_note",
     }
     assert set(catalog) - filled <= used | page
     called = set(re.findall(r'\bt\("(\w+)"', js)) | set(re.findall(r"\bM\.(\w+)", js))

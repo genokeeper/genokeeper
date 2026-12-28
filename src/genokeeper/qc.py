@@ -69,7 +69,7 @@ def mosdepth(
     }
 
 
-def _samtools_stats(cram: Path, fasta: Path, threads: int) -> dict[str, float]:
+def samtools_stats(cram: Path, fasta: Path, threads: int) -> dict[str, float]:
     out = run_tool(
         gated(
             "dna:qc",
@@ -212,7 +212,7 @@ def run_qc(
         )
         mean, at_20x = depth["autosomes"]
         metrics = {"mean_depth": mean, "fraction_20x": at_20x}
-        metrics |= _samtools_stats(cram, fasta, threads)
+        metrics |= samtools_stats(cram, fasta, threads)
         metrics["freemix"] = _freemix(cram, fasta, work, threads)
     finally:
         delete_shared(work, ignore_errors=True)

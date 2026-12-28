@@ -6,7 +6,10 @@ import gzip
 import json
 import stat
 from collections.abc import Callable
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 
 import pytest
 
@@ -22,6 +25,7 @@ from genokeeper.calibrate.tables import (
     write_table,
 )
 from genokeeper.pipeline import RunRefused
+from genokeeper.tools import ToolFailed
 
 
 def _record(lab: Path, key: str, bases: float) -> None:
@@ -61,6 +65,7 @@ def test_fetch_cuts_to_the_target_without_a_run(
 
     monkeypatch.setattr(hg002, "fetch", fetched)
     monkeypatch.setattr(hg002, "check_first_reads", lambda _library: None)
+    monkeypatch.setattr(hg002, "check_sampler", lambda: None)
     assert hg002.main(["fetch", "pcrfree"]) == 0
     assert got == [TARGET_BASES]
 
@@ -105,21 +110,20 @@ def test_every_table_names_the_libraries_it_reads() -> None:
 
 
 @pytest.mark.parametrize(
-    ("ours", "far"),
-    [(120, False), (126, False), (97, False), (149, False), (95, True), (151, True)],
+    ("ours", "measured", "said"),
+    [
+        (120, {120}, None),
+        (97, {120}, None),
+        (149, {120}, None),
+        (95, {120}, "95 vs 120"),
+        (151, {120}, "151 vs 120"),
+        (90, {85, 120}, "90 vs 120"),  # the sample it is near is not named
+        (60, {85, 100, 120}, "60 vs 85-120"),
+        (90, set(), None),  # tables of an earlier release name no bases
+    ],
 )
-def test_a_far_depth_is_named(ours: int, far: bool) -> None:
-    said = pipeline.depth_note(ours * 10**9, 120 * 10**9)
-    assert (said is not None) == far
-    if said is not None:
-        assert said == (
-            f"error rate measured at another depth: {ours} billion bases here, 120 in"
-            " the calibration sample"
-        )
-
-
-def test_no_depth_is_judged_without_a_recorded_one() -> None:
-    assert pipeline.depth_note(90 * 10**9, None) is None
+def test_a_far_depth_is_named(ours: int, measured: set[int], said: str | None) -> None:
+    assert pipeline.other_depth(ours * 10**9, {m * 10**9 for m in measured}) == said
 
 
 # --- a Linux table on a Mac -----------------------------------------------------------------
@@ -166,6 +170,37 @@ def test_a_mac_reads_a_linux_table_once_it_is_named(
     assert isinstance(found, Stale)  # a table nobody named
 
 
+def test_every_table_made_on_linux_says_so_and_a_mac_refuses_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`small_variants` names one image, the same on both machines: only the mark tells."""
+    v = {"bwa": "0.7.19"}
+    for name in tables.TABLES:
+        monkeypatch.setattr(containers, "AMD64", True)
+        target = write_table(tmp_path, name, lambda _s: None, v)
+        recorded = json.loads((target / tables.VERSIONS).read_text())
+        assert recorded == {**v, "machine": "linux/amd64"}
+        assert isinstance(open_table(tmp_path, name, versions=v), Current)
+        monkeypatch.setattr(containers, "AMD64", False)
+        found = open_table(tmp_path, name, versions=v)
+        assert found == Stale(f"stale: machine changed; {tables.RUN}")
+        with monkeypatch.context() as m:
+            m.setattr(tables, "LINUX_TABLES_ON_A_MAC", frozenset({name}))
+            assert isinstance(open_table(tmp_path, name, versions=v), Current)
+
+
+def test_a_table_without_a_mark_stays_current_everywhere(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Mac's table, and one an earlier release made on Linux."""
+    monkeypatch.setattr(containers, "AMD64", False)
+    target = write_table(tmp_path, "cnv", lambda _s: None, {"v": "1"})
+    assert json.loads((target / tables.VERSIONS).read_text()) == {"v": "1"}
+    for amd64 in (False, True):
+        monkeypatch.setattr(containers, "AMD64", amd64)
+        assert isinstance(open_table(tmp_path, "cnv", versions={"v": "1"}), Current)
+
+
 # --- the reads and the sampler ----------------------------------------------------------------
 
 
@@ -195,6 +230,23 @@ def test_first_reads_of_the_right_platform_pass(
     )
 
 
+def test_a_server_that_sends_the_whole_file_is_cut_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Python's own server ignores a range request, as an archive's might."""
+    monkeypatch.setattr(hg002, "_CURL", ["curl", "-fsS"])
+    (tmp_path / "lib_1.fq.gz").write_bytes(bytes(3 * 2**20))
+    handler = partial(SimpleHTTPRequestHandler, directory=str(tmp_path))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_port}/lib_1.fq.gz"
+        library = hg002.Library("pcr", "SRRX", (url, url), ("a", "b"), (1, 1), 1000)
+        with pytest.raises(ToolFailed) as stopped:
+            hg002.check_first_reads(library)
+        server.shutdown()
+    assert stopped.value.returncode == 63  # curl's "maximum file size exceeded"
+
+
 def test_first_reads_of_another_platform_stop_the_download(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -221,6 +273,24 @@ def test_a_sampler_that_keeps_other_reads_is_refused(
     monkeypatch.setenv("PATH", f"{fake.parent}:/usr/bin:/bin")
     with pytest.raises(RunRefused, match="seqtk .*keeps other reads"):
         sample.check_sampler()
+
+
+def test_a_wrong_sampler_stops_the_download(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("GENOKEEPER_HOME", str(tmp_path / "lab"))
+
+    def refuse(*_a: object, **_k: object) -> None:
+        raise RunRefused("another seqtk")
+
+    def fetched(*_a: object, **_k: object) -> None:
+        raise AssertionError("downloaded reads it cannot cut")
+
+    monkeypatch.setattr(hg002, "check_sampler", refuse)
+    monkeypatch.setattr(hg002, "check_first_reads", lambda _library: None)
+    monkeypatch.setattr(hg002, "fetch", fetched)
+    assert hg002.main(["fetch", "pcrfree"]) == 2
+    assert "another seqtk" in capsys.readouterr().err
 
 
 @pytest.mark.tools

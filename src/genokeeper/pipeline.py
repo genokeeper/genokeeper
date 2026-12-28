@@ -582,6 +582,7 @@ from genokeeper.sex import (
     SexRefused,
     copies,
     measure_ratios,
+    score_sex,
     sex_from_x_share,
     x_het_share,
 )
@@ -714,7 +715,7 @@ ALDY_STEP_VERSION = "1"
 HLA_READS_STEP_VERSION = "1"
 OPTITYPE_STEP_VERSION = "1"
 T1K_STEP_VERSION = "1"
-PHARMCAT_STEP_VERSION = "2"  # 2: phase sets and trusted alleles (slice 3f)
+PHARMCAT_STEP_VERSION = "3"  # 2: phase sets, trusted alleles (slice 3f); 3: 3.5.1
 # 2: no guessed allele beside a named one (BR-196); 3: no undecided pair (BR-221); 4: BR-226
 PRS_GENOTYPES_STEP_VERSION = "4"
 # 2: --min_overlap 0; 3: no --keep_multiallelic; 4: no row for a no-call (BR-220)
@@ -1218,7 +1219,6 @@ class Calibration:
     benchmark: StrataIndex
     record: dict[str, object]
     extra: tuple[ExtraCells, ...] = ()
-    bases: int | None = None  # HG003's, None in a table that does not record them
 
 
 def open_calibration(lab: Path, versions: Mapping[str, str]) -> Calibration | None:
@@ -1287,7 +1287,6 @@ def open_calibration(lab: Path, versions: Mapping[str, str]) -> Calibration | No
             "hg002_cells": cells,
         },
         extra=extra,
-        bases=library_bases(folder).get("hg003"),
     )
 
 
@@ -1301,15 +1300,17 @@ def align_step(
     versions: Mapping[str, str],
     threads: int,
     platform: str = DNBSEQ,
+    first: Callable[[], None] = lambda: None,
 ) -> _Step:
     """The run's alignment (`align`) of the pair, cached under `<work>/align/<key>/`, the
     key holding the sha256 of both FASTQ and the FASTA (`shas` "fastq1", "fastq2",
     "fasta"), bwa's and samtools' `versions`, the read group's sample name and another
-    `platform` than DNBSEQ. The run
+    `platform` than DNBSEQ. `first` runs before an alignment that is not cached. The run
     and the calibration sample (`genokeeper.calibrate.sample`) both align through here."""
 
     def build(out: Path) -> None:
         try:
+            first()
             align(
                 fastq1,
                 fastq2,
@@ -1561,17 +1562,14 @@ def sex_step(
 DEPTH_NEAR = 0.8
 
 
-def depth_note(ours: float, measured: int | None) -> str | None:
-    """The warning of every measured error rate in a run whose bases (`ours`) are far from
-    the calibration sample's (`measured`; None in a table that does not record them)."""
-    if measured is None or not (
-        ours < DEPTH_NEAR * measured or ours > measured / DEPTH_NEAR
-    ):
-        return None
-    return (
-        f"error rate measured at another depth: {ours / 1e9:.0f} billion bases here,"
-        f" {measured / 1e9:.0f} in the calibration sample"
+def other_depth(ours: float, measured: Collection[int]) -> str | None:
+    """What a run of `ours` bases records when some calibration samples' (`measured`) are far
+    from it: its billion bases and theirs, which `calls.depth_said` puts in words once."""
+    far = [m for m in measured if not DEPTH_NEAR * m <= ours <= m / DEPTH_NEAR]
+    ends = (
+        sorted({f"{m / 1e9:.0f}" for m in (min(far), max(far))}, key=int) if far else []
     )
+    return f"{ours / 1e9:.0f} vs {'-'.join(ends)}" if ends else None
 
 
 def record_key(record: Mapping[str, object]) -> str:
@@ -3598,18 +3596,12 @@ def open_slice3d_tables(lab: Path, fasta_sha: str, grading: Grading) -> Slice3dT
     )
 
 
-def table_cautions(
-    table: ClassTable | None, lab: Path, name: str, bases: float
-) -> Callable[[Shown], list[str]]:
-    """A shown call's cautions from the class table that rates it (`ClassTable.cautions`,
-    and `depth_note` of a run of `bases` beside a measured rate), none without a table."""
+def table_cautions(table: ClassTable | None) -> Callable[[Shown], list[str]]:
+    """A shown call's cautions from the class table that rates it (`ClassTable.cautions`),
+    none without a table."""
     if table is None:
         return lambda _: []
-    note = depth_note(bases, library_bases(table_folder(lab, name)).get("pcrfree"))
-    return lambda shown: [
-        *table.cautions(shown.deletion, shown.call_class),
-        *([note] if note and table.p_wrong(shown.call_class) else []),
-    ]
+    return lambda shown: table.cautions(shown.deletion, shown.call_class)
 
 
 @dataclass(frozen=True)
@@ -3685,7 +3677,6 @@ def slice3d_steps(
     threads: int,
     male: bool,
     mean_depth: float,
-    bases: float,
     dysgu: _Step | None,
     deletions: ScreenedDeletions,
     dosage: DosageList,
@@ -3831,7 +3822,7 @@ def slice3d_steps(
         haploinsufficient=dosage.haploinsufficient,
         triplosensitive=dosage.triplosensitive,
         deletion_cautions=deletions.cautions,
-        cautions=table_cautions(cnv_table, lab, "cnv", bases),
+        cautions=table_cautions(cnv_table),
         placement_overrides=screen_overrides(),
         segdup_exons=segdups,
         large_withheld=withheld,
@@ -3887,7 +3878,7 @@ def slice3d_steps(
         haploinsufficient=dosage.haploinsufficient,
         recall={} if ins_table is None else ins_table.recall(),
         wording=INSERTION_WORDING,
-        cautions=table_cautions(ins_table, lab, "insertions", bases),
+        cautions=table_cautions(ins_table),
         placement_overrides=screen_overrides(),
         screen_claim={"not_covered": [MEI_SCOPE]},
     )
@@ -5089,11 +5080,6 @@ def run_genome(
     index = StrataIndex.from_beds(beds)
     calls_from = "" if foreign is None else f"{foreign.caller} {foreign.version}"
     older_scale = foreign is not None and foreign.older_scale
-    other_depth = (
-        None
-        if calibration is None
-        else depth_note(metrics["total_bases"], calibration.bases)
-    )
 
     def grade(
         allele: Allele, data: dict[str, Any] | None
@@ -5158,10 +5144,6 @@ def run_genome(
                 benchmark=calibration.benchmark,
                 extra=calibration.extra,
             )
-            if other_depth is not None and reliability.p_wrong is not None:
-                reliability = replace(
-                    reliability, warnings=(*reliability.warnings, other_depth)
-                )
         return call, guard_allele_fraction(
             call,
             reliability,
@@ -5700,8 +5682,7 @@ def run_genome(
     deletion_p_wrong = (
         deletion_table.p_wrong if deletion_table is not None else lambda _: None
     )
-    total_bases = metrics.get("total_bases", math.nan)
-    deletion_cautions = table_cautions(deletion_table, lab, "deletions", total_bases)
+    deletion_cautions = table_cautions(deletion_table)
 
     # Slice 3d: copy number from read depth, insertions, the paralog loci and Lp(a), each
     # run only with its table current; 3b's deletions are read, never waited on.
@@ -5717,7 +5698,6 @@ def run_genome(
         threads=threads,
         male=male,
         mean_depth=metrics.get("mean_depth", math.nan),
-        bases=total_bases,
         dysgu=steps.get("dysgu"),
         deletions=ScreenedDeletions(
             called, shown, deletion_screen, deletion_p_wrong, deletion_cautions
@@ -5939,17 +5919,20 @@ def run_genome(
             for a, b, phase in json.loads(steps["phases"].path.read_text()):
                 phases[(_as_allele(a), _as_allele(b))] = Phase(phase)
 
+    one_sex = score_sex(sex, foundation.dosage, grading.dosage)
     prs_source = PrsSource(
         scores=prs.scores,
         results=prs_results,
         apoe=apoe,
         apoe_phase=phases.get((APOE_E4, APOE_E2)),
         not_covered=load_not_covered(),
+        sex=one_sex,
     )
     prs_research_source = ResearchScoreSource(
         scores=research_scores,
         results=research_results,
         failed=research_failed,
+        sex=one_sex,
     )
     panelapp_source, panelapp_record = _panelapp_layer(
         lab, predicted=predicted_source, pending=pending
@@ -6156,6 +6139,24 @@ def run_genome(
         "identity": f"{IDENTITY_TOOL}: {identity_text}",
         "reference": MASKED_REFERENCE,
     }
+    graded_with = {
+        "small_variants": calibration,
+        "hg002_cells": (calibration and calibration.extra) or None,
+        "stage3": stage3_table,
+        "deletions": deletion_table,
+        "cnv": slice3d_tables.cnv,
+        "insertions": slice3d_tables.insertions,
+        "paralogs": slice3d_tables.paralogs,
+        "slice3f": slice3f_table,
+    }
+    measured_on = {
+        bases
+        for name, table in graded_with.items()
+        if table is not None
+        for bases in library_bases(table_folder(lab, name)).values()
+    }
+    if cram is not None and (far := other_depth(metrics["total_bases"], measured_on)):
+        tools["other_depth"] = far
     if foreign is not None:
         # The file's caller, not this pipeline's DeepVariant.
         tools["calls_from"] = calls_from
@@ -6640,6 +6641,8 @@ def _genome(args: argparse.Namespace) -> int:
                 " not assessed from this file; a run from DNBSEQ-T7 reads assesses them"
             )
     print(table)
+    if "other_depth" in tools:
+        print(calls.depth_said(tools["other_depth"]))
     print("QC: " + ", ".join(f"{k} {v:.4g}" for k, v in sorted(metrics.items())))
     print(f"population frequency: {faf.describe()}")
     print(f"identity: {tools.get('identity')}")
