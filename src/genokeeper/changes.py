@@ -28,7 +28,7 @@ import duckdb
 from genokeeper import check, history, refresh_log
 from genokeeper.config import demo_lab, load_paths
 from genokeeper.history import REFERENCE_CAUSE, Change, ChangeKind, Dates, State
-from genokeeper.query import Filters, _marker_matches, _text_matches
+from genokeeper.query import Filters, _marker_matches, _text_matches, names_gene
 from genokeeper.schedule import STALE_DAYS
 from genokeeper.sources.research import is_research_layer
 from genokeeper.store.db import Level, Validity
@@ -78,7 +78,7 @@ def _named(
         "claim": claim,
         "marker": {"rsid": state.rsid, "grch38": _grch38(state)},
     }
-    if gene is not None and (state.gene or "").lower() != gene.lower():
+    if gene is not None and not names_gene(finding, gene):
         return False
     if marker is not None and not _marker_matches(finding, marker):
         return False
@@ -253,7 +253,7 @@ def report(
     trusted_before = history.trusted_ids(root, base, f)
     trusted_after = history.trusted_ids(root, run, f)
     named = gene is not None or marker is not None or text is not None
-    claims = _claims(root, base, run) if text is not None else {}
+    claims = _claims(root, base, run) if named else {}
     dates = history.dates(root, run)
     research: dict[ChangeKind, int] = {}
     rows: list[dict[str, Any]] = []

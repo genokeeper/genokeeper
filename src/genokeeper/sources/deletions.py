@@ -73,8 +73,8 @@ type Rate = tuple[float, float, float]
 NOT_MEASURED = "not calibrated: no {} calls measured"
 # Why a call of `depth_decides_from` or more whose depth ratio does not drop is withheld.
 DEPTH_DISAGREES = (
-    "not graded: a deletion this long would halve the read depth along it, and DELLY's"
-    " depth ratio does not drop"
+    "not graded: a deletion this long, in every cell, would halve the read depth along it,"
+    " and DELLY's depth ratio does not drop"
 )
 
 

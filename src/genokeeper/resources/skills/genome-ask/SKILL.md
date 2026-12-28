@@ -1342,8 +1342,8 @@ screened from two callers, DELLY and Dysgu, matched by Truvari: each shown delet
 statement `deletions:<gene>:<chrom>:<pos>-<end>` (source `deletions`, `marker.grch38`
 ending in `<DEL>`), one per gene it hits; one of 1 Mb or more that the read depth contradicts is
 one unassessed statement `deletions:large:<chrom>:<pos>-<end>` without a gene, its genes under
-`claim.genes_hit` (`query --gene` finds it by each): most likely false, so say it was not
-graded and why, never that the genes are deleted. Deletions under 50 bp are the small-variant
+`claim.genes_hit` (`query --gene` finds it by each): most likely false, or in only some of
+the cells, so say it was not graded and why, never that the genes are deleted. Deletions under 50 bp are the small-variant
 track's; a deletion common in gnomAD-SV is not shown.
 
 - A deletion counts as a loss of function only where 1e's predicted ones do: in a carrier

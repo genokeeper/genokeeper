@@ -214,7 +214,8 @@ long halves the read depth along it, so a call whose DELLY depth ratio does not 
 `max_depth_ratio` is withheld (unassessed, its value under `claim.withheld`) whatever its
 class's rate. From that length the ratio is taken over the bases a read can cover: DELLY counts the
 centromere and other gaps too, which can make a false call look like a loss (BR-044). The correction only ever
-raises a ratio. Such an event is one statement,
+raises a ratio, except where the call reaches a chromosome's end or a gap, and even a true loss would not read below
+the bound: there the inside is compared with the better-covered side alone. Such an event is one statement,
 `deletions:large:<chrom>:<pos>-<end>`, which names every gene it hits under `claim.genes_hit`, and `query --gene`
 finds it by any of them. A call the depth supports keeps a statement per gene. On public HG002 (PCR-free) all 25
 shown calls of 1 Mb or more are withheld (up to 223 Mb, ratios 0.89 to 8.3; the lowest was 0.69 before): 25

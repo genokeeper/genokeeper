@@ -2826,7 +2826,7 @@ def deletion_steps(
     if union is None:
         return DeletionResults(None, failed), steps
     called = read_union(union.path.parent)
-    called = over_readable(called, fasta, t.depth_decides_from)
+    called = over_readable(called, fasta, t)
     return DeletionResults(called, failed), steps
 
 
