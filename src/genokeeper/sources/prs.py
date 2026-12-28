@@ -13,7 +13,8 @@ for the agent (`sources.withheld`); one pgsc_calc gave no percentile at a passin
 unassessed for that reason. A score for one sex (`Score.sex`) is unassessed as not applicable
 to the other, and as undetermined where the run cannot tell (`sex.score_sex`), with no
 percentile kept in either case. A weak score (slice 3g) adds `WEAK_REASON`, scored or not, and a
-scored one its `Score.caution` last; each condition no score qualifies for is one unassessed `pgsc_calc:not-covered:<slug>`.
+scored one its `Score.caution` last; one for what a laboratory measures in blood
+(`Score.lab_test`) opens with `LAB_MARK`; each condition no score qualifies for is one unassessed `pgsc_calc:not-covered:<slug>`.
 
 A research score (`ResearchScoreSource`, a research layer: `sources.research`) is one
 `pgsc_calc:research:<PGS ID>` statement, limited and under the research topic, whatever its
@@ -90,6 +91,12 @@ WEAK_REASON = (
     " so the percentile says little about this one person"
 )
 
+LAB_MARK = (
+    "not a blood test: nobody has measured this in your blood. This is a guess from DNA"
+    " about how people with similar variants differ on average. Your own value can be"
+    " anything, and only a laboratory can tell it"
+)
+
 SEX_UNDETERMINED = (
     "sex undetermined: this score is for one sex, and the sex chromosomes do not clearly"
     " show the run's (see the sex-chromosome dosage)"
@@ -158,6 +165,7 @@ def _score_row(
     reasons = [
         r
         for r in (
+            LAB_MARK if score.lab_test else None,
             unscored,
             why,
             None if unscored else DECILE_REASON,
@@ -181,6 +189,7 @@ def _score_row(
         "weak": score.weak,
         "unfavourable": "low" if score.low_unfavourable else None,
         **({} if score.sex is None else {"sex": score.sex}),
+        **({"lab_test": True} if score.lab_test else {}),
     }
     if unscored is not None and wrong_sex is None and result.percentile is not None:
         claim[WITHHELD] = [
@@ -230,6 +239,7 @@ def _research_row(ctx: RunContext, score: ResearchScore, result: ScoreResult) ->
     reasons = [
         r
         for r in (
+            LAB_MARK if score.lab_test else None,
             overlap,
             None if scored else "pgsc_calc gave no percentile",
             prs_validity(score, result)[1],
@@ -267,6 +277,7 @@ def _research_statement(
         "licence": score.licence,
         "why": score.why,
         **({} if score.sex is None else {"sex": score.sex}),
+        **({"lab_test": True} if score.lab_test else {}),
     }
     statement: Fields = {
         "run_id": ctx.run_id,

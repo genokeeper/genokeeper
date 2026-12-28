@@ -194,6 +194,7 @@ def test_a_score_names_the_one_sex_it_is_for() -> None:
         "male-pattern baldness": "male",
         "endometriosis": "female",
         "endometrial cancer": "female",
+        "prostate-specific antigen (PSA)": "male",
     }
     with pytest.raises(ValueError, match="PGS000001: sex 'men'"):
         parse_scores(_SCORE + 'sex = "men"\n')
@@ -214,6 +215,31 @@ def test_a_score_can_carry_a_caution() -> None:
     assert "sun" in cautions["actinic keratosis"]
     with pytest.raises(ValueError, match="PGS000001: caution"):
         parse_scores(_SCORE + 'caution = " "\n')
+
+
+# The substances a laboratory measures in blood, by the score's list.
+LAB_TESTS = {"LDL cholesterol", "HDL cholesterol", "triglycerides", "vitamin D"}
+RESEARCH_LAB_TESTS = {
+    *("urate", "apolipoprotein B", "apolipoprotein A1", "calcium", "phosphate"),
+    *("alanine aminotransferase (ALT)", "aspartate aminotransferase (AST)"),
+    *("alkaline phosphatase (ALP)", "gamma-glutamyl transferase (GGT)"),
+    *("total bilirubin", "albumin", "total protein", "C-reactive protein (CRP)"),
+    *("creatinine", "glucose", "glycated haemoglobin (HbA1c)"),
+    *("sex hormone-binding globulin (SHBG)", "thyroid-stimulating hormone (TSH)"),
+    *("prostate-specific antigen (PSA)", "red blood cell count"),
+    *("white blood cell count", "lymphocyte count", "monocyte count"),
+    *("neutrophil count", "eosinophil count", "omega-3 fatty acids"),
+    *("resistin", "cathepsin D", "galectin-3"),
+}
+
+
+def test_the_scores_for_a_laboratory_test_are_marked() -> None:
+    """Every score for what a laboratory measures in blood; no disease, no body measure."""
+    chosen, research = load_scores(), load_research_scores()
+    assert {s.condition for s in chosen if s.lab_test} == LAB_TESTS
+    assert {s.condition for s in research if s.lab_test} == RESEARCH_LAB_TESTS
+    with pytest.raises(ValueError, match="PGS000001: lab_test"):
+        parse_scores(_SCORE + 'lab_test = "yes"\n')
 
 
 def test_not_covered_list() -> None:
@@ -320,7 +346,7 @@ def test_the_shipped_research_scores() -> None:
     """Every `[[research_score]]` of the packaged list parses (`why` included) and none
     repeats a chosen score."""
     research = load_research_scores()
-    assert len(research) == 47
+    assert len(research) == 74
     chosen = {s.pgs_id for s in load_scores()}
     assert not {s.pgs_id for s in research} & chosen
     assert all(s.why.strip() and s.evaluations for s in research)

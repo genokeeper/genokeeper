@@ -47,9 +47,15 @@ calibration table first (below). A new demo command also avoids an install that 
   `trait:Gilbert` reads the genotype behind Gilbert syndrome from PharmCAT's UGT1A1 result; it is neither a diagnosis
   nor a bilirubin level. The research scores, such as Graves' disease, varicose veins and endometriosis, come back only
   when you ask for one. Intracranial aneurysm and uterine fibroids are named as not covered, with the reason. **Run `scripts/bootstrap.sh`
-  first**: it downloads all 97 scoring files again, about 2.1 GB, of which 25 (608 MB) are new. The score steps run again and take longer, and the slice 3f
+  first**: it downloads all 124 scoring files again, about 2.2 GB, of which 52 (658 MB) are new. The score steps run again and take longer, and the slice 3f
   calibration table must be built again (`genokeeper calibrate --only slice3f`): until then what it gates, such as HLA
   and blood groups, is not assessed.
+- **A genetic score for a blood test now says that it is not one.** The scores for LDL and HDL cholesterol,
+  triglycerides, vitamin D, urate and apolipoprotein B read "Genetic score for ...", say first that nobody has measured
+  this in your blood, are never among what stands out, and call no end of the value good or bad. 27 more are added as
+  research scores: liver enzymes, blood counts, bilirubin, creatinine, glucose, HbA1c, CRP, TSH, PSA (for men) and others,
+  each with how much of the differences between people it explains, from 2 to 31%. A run already in the store has the
+  new wording after the next run.
 - **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
   now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
   `--sex`, both are not assessed and the reason says so (BR-238).

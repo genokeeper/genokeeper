@@ -81,6 +81,7 @@ publication = "Hassanin E et al., Front Genet 2023, doi:10.3389/fgene.2023.12865
 development_ancestry = "GWAS EUR 79.8%, EAS 8.9%, AFR 6%, AMR 2.9%, SAS 2.5%"
 evaluations = [["PPM019139", "EUR"], ["PPM019141", "EAS"], ["PPM019144", "EAS"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+lab_test = true
 
 # Multi-ancestry GWAS, evaluated in All of Us and Mass General Brigham, cohorts outside
 # its GWAS and UK Biobank training sample; GPS_BMI (PGS000027) has a European-only GWAS
@@ -279,6 +280,7 @@ development_ancestry = "GWAS EAS 100%"
 evaluations = [["PPM013336", "EUR"], ["PPM013290", "AFR"], ["PPM013313", "EAS"], ["PPM013359", "CSA"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 weak = true
+lab_test = true
 
 # Multi-ancestry GERA GWAS, ensembled in UK Biobank, evaluated in the Estonian Biobank and
 # HUNT (R² 0.08 and 0.13); the best of Monti's siblings on the same evaluations.
@@ -291,6 +293,7 @@ publication = "Monti R et al., Am J Hum Genet 2024, doi:10.1016/j.ajhg.2024.06.0
 development_ancestry = "GWAS EUR 87.3%, AMR 8.9%, AFR 3.4%, SAS 0.5%; development EUR 100%"
 evaluations = [["PPM019601", "EUR"], ["PPM019603", "EUR"], ["PPM019602", "CSA"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+lab_test = true
 
 # IAMDGC GWAS, evaluated in MVP Europeans outside it (OR 1.76 per SD); no multi-ancestry AMD
 # score has an independent evaluation.
@@ -546,6 +549,7 @@ publication = "Revez JA et al., Nat Commun 2020, doi:10.1038/s41467-020-15421-7"
 development_ancestry = "GWAS EUR 100%"
 evaluations = [["PPM021729", "EUR"], ["PPM002526", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+lab_test = true
 
 # Added on 2026-12-27 from the catalog's metadata of that day, by slice 3g's rule.
 
@@ -901,6 +905,7 @@ development_ancestry = "GWAS EUR 63.1%, EAS 27.5%, AFR 7.4%, SAS 2%, AMR 0.1%; d
 evaluations = [["PPM019856", "CSA"], ["PPM019857", "CSA"], ["PPM019858", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 why = "no European evaluation outside UK Biobank, its training cohort (R2 0.09 in Europeans; Monti 2024); its one other evaluation labelled European, in Genes & Health (R2 0.08), is a British Bangladeshi and Pakistani cohort"
+lab_test = true
 
 [[research_score]]
 pgs_id = "PGS003492"  # cont-decay-apoB, 979,739 variants, LDpred2-auto
@@ -911,6 +916,7 @@ development_ancestry = "development EUR 100%"
 evaluations = [["PPM017420", "EUR"], ["PPM017504", "EUR"], ["PPM017588", "EUR"], ["PPM017672", "mixed"], ["PPM017840", "CSA"], ["PPM017924", "EAS"], ["PPM018008", "AFR"], ["PPM018092", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 why = "trained and evaluated only in UK Biobank (partial R2 0.15 in Europeans; Ding 2023), so no independent evaluation"
+lab_test = true
 
 [[research_score]]
 pgs_id = "PGS004799"  # migraine_PRSmixPlus_eur, 4,319,950 variants, PRSmixPlus
@@ -1230,3 +1236,304 @@ evaluations = [["PPM020301", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 why = "only 16 variants, below the rule's 100,000, and its evaluation in UK Biobank (HR per SD 1.25; Kim 2023) may share samples with its GWAS"
 sex = "female"
+
+# What a laboratory measures in blood (2026-12-28): each explains the share its `why` gives, and
+# a laboratory measures the substance itself.
+
+[[research_score]]
+pgs_id = "PGS000816"  # GRS150_ALT, 150 variants, Variants associated with alanine transaminase levels
+condition = "alanine aminotransferase (ALT)"
+trait_efo = "OBA_2050062"  # serum alanine aminotransferase amount
+publication = "Pazoki R et al., Nat Commun 2021, doi:10.1038/s41467-021-22338-2"
+development_ancestry = "GWAS EUR 100%; development EUR 100%"
+evaluations = [["PPM002176", "EUR"], ["PPM002173", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it is associated with ALT in 3,620 Finns born in 1966, odds ratio 1.72 (Pazoki 2021), and the catalog does not say how much of the differences between people it explains; only 150 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000673"  # snpnet.Aspartate_aminotransferase, 12,829 variants, snpnet
+condition = "aspartate aminotransferase (AST)"
+trait_efo = "EFO_0004736"  # aspartate aminotransferase measurement
+publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM007294", "EUR"]]
+licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+why = "it explains about 3% of the differences between people, and was tested only in UK Biobank, the cohort it was built in (64,238 people kept out of the training; Sinnott-Armstrong 2021); only 12,829 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000815"  # GRS290_ALP, 290 variants, Variants associated with alkaline phosphatase levels.
+condition = "alkaline phosphatase (ALP)"
+trait_efo = "EFO_0004533"  # alkaline phosphatase measurement
+publication = "Pazoki R et al., Nat Commun 2021, doi:10.1038/s41467-021-22338-2"
+development_ancestry = "GWAS EUR 100%; development EUR 100%"
+evaluations = [["PPM002175", "EUR"], ["PPM002172", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it is associated with ALP in 3,620 Finns born in 1966, odds ratio 1.88 (Pazoki 2021), and the catalog does not say how much of the differences between people it explains; only 290 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000817"  # GRS200_GGT, 200 variants, Variants associated with gamma-glutamyl transferase levels
+condition = "gamma-glutamyl transferase (GGT)"
+trait_efo = "EFO_0004532"  # serum gamma-glutamyl transferase measurement
+publication = "Pazoki R et al., Nat Commun 2021, doi:10.1038/s41467-021-22338-2"
+development_ancestry = "GWAS EUR 100%; development EUR 100%"
+evaluations = [["PPM002177", "EUR"], ["PPM002174", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it is associated with GGT in 3,620 Finns born in 1966, odds ratio 1.96 (Pazoki 2021), and the catalog does not say how much of the differences between people it explains; only 200 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000697"  # snpnet.Total_bilirubin, 1,159 variants, snpnet
+condition = "total bilirubin"
+trait_efo = "EFO_0004570"  # bilirubin measurement
+publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM007414", "EUR"]]
+licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+why = "it explains about 31% of the differences between people, and was tested only in UK Biobank, the cohort it was built in (64,211 people kept out of the training; Sinnott-Armstrong 2021); only 1,159 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000669"  # snpnet.Albumin, 11,912 variants, snpnet
+condition = "albumin"
+trait_efo = "OBA_2050068"  # serum albumin amount
+publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM007274", "EUR"]]
+licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+why = "it explains about 7% of the differences between people, and was tested only in UK Biobank, the cohort it was built in (59,097 people kept out of the training; Sinnott-Armstrong 2021); only 11,912 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000698"  # snpnet.Total_protein, 16,420 variants, snpnet
+condition = "total protein"
+trait_efo = "EFO_0004536"  # total blood protein measurement
+publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM007419", "EUR"]]
+licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+why = "it explains about 8% of the differences between people, and was tested only in UK Biobank, the cohort it was built in (59,024 people kept out of the training; Sinnott-Armstrong 2021); only 16,420 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000675"  # snpnet.C_reactive_protein, 17,378 variants, snpnet
+condition = "C-reactive protein (CRP)"
+trait_efo = "EFO_0004458"  # C-reactive protein measurement
+publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM001593", "EUR"]]
+licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+why = "it explains about 6% of the differences between people (correlation 0.25 with the measured value in 2,128 Europeans of MESA; Sinnott-Armstrong 2021); only 17,378 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000678"  # snpnet.Creatinine, 21,027 variants, snpnet
+condition = "creatinine"
+trait_efo = "OBA_2050096"  # serum creatinine amount
+publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM001579", "EUR"]]
+licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+why = "it explains about 6% of the differences between people (correlation 0.24 with the measured value in 2,129 Europeans of MESA; Sinnott-Armstrong 2021); only 21,027 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000684"  # snpnet.Glucose, 3,313 variants, snpnet
+condition = "glucose"
+trait_efo = "EFO_0004468"  # glucose measurement
+publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM001583", "EUR"], ["PPM001584", "EUR"]]
+licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+why = "it explains about 2% of the differences between people (correlation 0.13 with the measured value in 2,129 Europeans of MESA; Sinnott-Armstrong 2021); only 3,313 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000685"  # snpnet.Glycated_haemoglobin_HbA1c, 14,658 variants, snpnet
+condition = "glycated haemoglobin (HbA1c)"
+trait_efo = "EFO_0004541"  # HbA1c measurement
+publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM001585", "EUR"]]
+licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+why = "it explains about 5% of the differences between people (correlation 0.22 with the measured value in 1,995 Europeans of MESA; Sinnott-Armstrong 2021); only 14,658 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000671"  # snpnet.Apolipoprotein_A, 19,324 variants, snpnet
+condition = "apolipoprotein A1"
+trait_efo = "EFO_0004614"  # apolipoprotein A 1 measurement
+publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM001580", "EUR"]]
+licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+why = "it explains about 6% of the differences between people (correlation 0.24 with the measured value in 1,378 Europeans of MESA; Sinnott-Armstrong 2021); only 19,324 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000676"  # snpnet.Calcium, 12,334 variants, snpnet
+condition = "calcium"
+trait_efo = "EFO_0004838"  # calcium measurement
+publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM001590", "EUR"]]
+licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+why = "it explains about 4% of the differences between people (correlation 0.20 with the measured value in 2,072 Europeans of MESA; Sinnott-Armstrong 2021); only 12,334 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000692"  # snpnet.Phosphate, 12,448 variants, snpnet
+condition = "phosphate"
+trait_efo = "EFO_0010968"  # phosphate measurement
+publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM001587", "EUR"]]
+licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+why = "it explains about 6% of the differences between people (correlation 0.25 with the measured value in 2,081 Europeans of MESA; Sinnott-Armstrong 2021); only 12,448 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000694"  # snpnet.SHBG, 19,328 variants, snpnet
+condition = "sex hormone-binding globulin (SHBG)"
+trait_efo = "EFO_0004696"  # sex hormone-binding globulin measurement
+publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM001571", "EUR"]]
+licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+why = "it explains about 4% of the differences between people (correlation 0.19 with the measured value in 2,129 Europeans of MESA; Sinnott-Armstrong 2021); only 19,328 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS012585"  # PRSTSH, 59 variants, Genome wide significant SNPs
+condition = "thyroid-stimulating hormone (TSH)"
+trait_efo = "OBA_1000983"  # amount of Thyroid stimulating hormone
+publication = "Kuś A et al., Thyroid 2024, doi:10.1089/thy.2024.0045"
+development_ancestry = "GWAS EUR 100%"
+evaluations = [["PPM030749", "EUR"], ["PPM030750", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains 9 to 11% of the differences between people without thyroid disease (6,834 people of the Rotterdam Study and 3,800 of a Nijmegen cohort; Kuś 2024); only 59 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS005101"  # psa2024_prs_joint, 1,070,230 variants, PRS-CSx
+condition = "prostate-specific antigen (PSA)"
+trait_efo = "OBA_2050200"  # prostate specific antigen amount
+publication = "Hoffmann TJ et al., Nat Genet 2025, doi:10.1038/s41588-024-02068-z"
+development_ancestry = "development EUR 75.7%, AFR 15.7%, AMR 6.8%, ASN 1.8%"
+evaluations = [["PPM022211", "EUR"], ["PPM022223", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains 14 to 15% of the differences between men (22,173 men of SELECT and 11,922 of All of Us; Hoffmann 2025); a laboratory measures it directly"
+lab_test = true
+sex = "male"
+
+[[research_score]]
+pgs_id = "PGS000110"  # rbc, 23,242 variants, Regularized Regression (Elastic Net)
+condition = "red blood cell count"
+trait_efo = "EFO_0004305"  # erythrocyte count
+publication = "Xu Y et al., Cell Genom 2022, doi:10.1016/j.xgen.2021.100086"
+development_ancestry = "GWAS EUR 100%; development EUR 100%"
+evaluations = [["PPM000253", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains about 18% of the differences between people (correlation 0.43 with the measured value in 40,262 blood donors of INTERVAL; Xu 2022); only 23,242 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000113"  # wbc, 28,383 variants, Regularized Regression (Elastic Net)
+condition = "white blood cell count"
+trait_efo = "OBA_VT0000217"  # leukocyte quantity
+publication = "Xu Y et al., Cell Genom 2022, doi:10.1016/j.xgen.2021.100086"
+development_ancestry = "GWAS EUR 100%; development EUR 100%"
+evaluations = [["PPM000259", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains about 15% of the differences between people (correlation 0.39 with the measured value in 40,466 blood donors of INTERVAL; Xu 2022); only 28,383 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000097"  # lymph, 24,646 variants, Regularized Regression (Elastic Net)
+condition = "lymphocyte count"
+trait_efo = "EFO_0004587"  # lymphocyte count
+publication = "Xu Y et al., Cell Genom 2022, doi:10.1016/j.xgen.2021.100086"
+development_ancestry = "GWAS EUR 100%; development EUR 100%"
+evaluations = [["PPM000227", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains about 16% of the differences between people (correlation 0.41 with the measured value in 39,191 blood donors of INTERVAL; Xu 2022); only 24,646 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000102"  # mono, 28,162 variants, Regularized Regression (Elastic Net)
+condition = "monocyte count"
+trait_efo = "EFO_0005091"  # monocyte count
+publication = "Xu Y et al., Cell Genom 2022, doi:10.1016/j.xgen.2021.100086"
+development_ancestry = "GWAS EUR 100%; development EUR 100%"
+evaluations = [["PPM000237", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains about 23% of the differences between people (correlation 0.48 with the measured value in 39,177 blood donors of INTERVAL; Xu 2022); only 28,162 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000105"  # neut, 23,864 variants, Regularized Regression (Elastic Net)
+condition = "neutrophil count"
+trait_efo = "EFO_0004833"  # neutrophil count
+publication = "Xu Y et al., Cell Genom 2022, doi:10.1016/j.xgen.2021.100086"
+development_ancestry = "GWAS EUR 100%; development EUR 100%"
+evaluations = [["PPM000243", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains about 12% of the differences between people (correlation 0.35 with the measured value in 39,138 blood donors of INTERVAL; Xu 2022); only 23,864 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000090"  # eo, 22,949 variants, Regularized Regression (Elastic Net)
+condition = "eosinophil count"
+trait_efo = "EFO_0004842"  # eosinophil count
+publication = "Xu Y et al., Cell Genom 2022, doi:10.1016/j.xgen.2021.100086"
+development_ancestry = "GWAS EUR 100%; development EUR 100%"
+evaluations = [["PPM000213", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains about 15% of the differences between people (correlation 0.39 with the measured value in 40,276 blood donors of INTERVAL; Xu 2022); only 22,949 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS012571"  # Omega_3_PplusT, 214 variants, Pruning and Thresholding (P+T)
+condition = "omega-3 fatty acids"
+trait_efo = "EFO_0010119"  # omega-3 polyunsaturated fatty acid measurement
+publication = "Xu H et al., Clin Nutr 2026, doi:10.1016/j.clnu.2026.106774"
+development_ancestry = "GWAS EUR 88.4%, SAS 8.3%, EAS 3.3%"
+evaluations = [["PPM030718", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains about 7% of the differences between people, and was tested only in UK Biobank, among the people it was built on (Xu 2026); only 214 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000281"  # RETN, 552,002 variants, LDpred
+condition = "resistin"
+trait_efo = "OBA_VT0005416"  # blood protein amount
+publication = "Folkersen L et al., Nat Metab 2020, doi:10.1038/s42255-020-00287-2"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM000709", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains about 3% of the differences between people (4,678 people of the Malmö Diet and Cancer study; Folkersen 2020); a laboratory measures it directly"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000227"  # CTSD, 552,134 variants, LDpred
+condition = "cathepsin D"
+trait_efo = "OBA_VT0005416"  # blood protein amount
+publication = "Folkersen L et al., Nat Metab 2020, doi:10.1038/s42255-020-00287-2"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM000695", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains about 2% of the differences between people (4,678 people of the Malmö Diet and Cancer study; Folkersen 2020); a laboratory measures it directly"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000242"  # Gal-3, 552,282 variants, LDpred
+condition = "galectin-3"
+trait_efo = "OBA_VT0005416"  # blood protein amount
+publication = "Folkersen L et al., Nat Metab 2020, doi:10.1038/s42255-020-00287-2"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM000721", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains about 5% of the differences between people (4,678 people of the Malmö Diet and Cancer study; Folkersen 2020); a laboratory measures it directly"
+lab_test = true

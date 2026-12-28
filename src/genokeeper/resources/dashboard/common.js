@@ -179,6 +179,9 @@ function headline(f) {
   }
   if (claim.type === "mito_haplogroup") return t("mito_haplogroup", { haplogroup: claim.haplogroup || t("unknown_f") });
   if (claim.type === "y_haplogroup") return t("y_haplogroup", { haplogroup: claim.haplogroup || t("unknown_f") });
+  // What a laboratory measures in blood: the line says that this is no measurement, and calls
+  // neither end of it good or bad (`LAB_MARK` in `genokeeper.sources.prs`).
+  if (claim.type === "pgs" && claim.lab_test) return t("lab_score", { test: claim.condition, decile: percentile(f.effect) });
   if (claim.type === "pgs") return `${claim.condition}: ${percentile(f.effect)}${claim.weak ? `, ${t("weak_power")}` : ""}${claim.unfavourable === "low" ? `, ${t("low_unfavourable")}` : ""}`;
   if (claim.type === "apoe_diplotype") return t("apoe", { diplotype: claim.diplotype || t("unknown_m") });
   if (claim.type === "predicted_variant") return joined(claim.classification, claim.consequence, claim.hgvsp || claim.hgvsc);

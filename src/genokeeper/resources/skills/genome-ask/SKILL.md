@@ -457,6 +457,8 @@ Each finding has these keys:
     cholesterol, vitamin D), else null; absent in a run before this key;
   - `sex`: `male` or `female` for a score that is for that sex only (a research score's
     too), else absent;
+  - `lab_test`: true for a score for what a laboratory measures in blood (a research score's
+    too), else absent;
 
   for APOE (`apoe_diplotype`, id `apoe:APOE`, topic `risks`), its `gene` and `diplotype`
   (e.g. `ε3/ε4`, null when unassessed) as for a gene result;
@@ -1064,12 +1066,20 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
 
 - A score whose `validity.reason` holds "weak predictive power" (`claim.weak` true): say
   so, in those words, before the percentile or decile.
+- A score for what a laboratory measures in blood (`claim.lab_test`; LDL and HDL cholesterol,
+  triglycerides, vitamin D, and 29 research scores such as urate, ALT, blood counts, TSH and PSA;
+  a run before the key has six of them without it) is **not a blood test**. Say that first, as
+  its reason does: nobody has measured this in the user's blood, it is a guess from DNA. Call it
+  "the genetic score for <test>" and give its decile. Never say "high", "low", "raised" or
+  "normal" of the blood value, nor a value or a unit, whatever `claim.unfavourable` says. Never
+  use it to explain or doubt a laboratory result, or as a reason to skip a test: the laboratory
+  test is the exact answer.
 - A condition with no qualifying score is an unassessed `pgsc_calc:not-covered:<slug>`
   statement, found with `--list-unassessed --text <condition> --min-validity limited`:
   answer "not covered: no score meets the criteria" with its reason, never with a
   percentile or a guess.
 - A score for one sex only (`claim.sex`: prostate and testicular cancer, pelvic organ
-  prolapse, and three research scores) is unassessed for the other, its reason starting `not applicable:`: say that the score is not for this
+  prolapse, and four research scores) is unassessed for the other, its reason starting `not applicable:`: say that the score is not for this
   person, never "unknown" and never a percentile. Where the reason starts `sex undetermined:`
   the sex chromosomes do not clearly show one sex: say that the score was not given for that
   reason, and that the sex-chromosome dosage (`dosage:sex-chromosomes`) says what was seen. A
@@ -1086,7 +1096,7 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   in its trait: a high percentile is more of the condition, and for a disease that is the
   unfavourable end. Where `claim.unfavourable` is `low` (HDL cholesterol, vitamin D, grip
   strength, fat-free mass, physical activity) the LOW percentile is the unfavourable end:
-  say so. A trait that is neither good nor bad (height, chronotype) has no such end; its
+  say so, but not for a blood test's score (above). A trait that is neither good nor bad (height, chronotype) has no such end; its
   condition says which way it counts where the name does not. The osteoporosis score
   (PGS002768) is built from bone density the other way round, so its HIGH percentile means
   lower bone density, the higher osteoporosis risk, as its condition says.
@@ -1111,7 +1121,7 @@ two SNPs), never a number for the user's risk of dementia. An unphased double he
 ## Research polygenic scores
 
 Scores outside the chosen set, not reviewed under the selection rule or not passing it
-(47 of them, `claim.why` says which, `pgsc_calc:research:<PGS ID>`, from
+(74 of them, `claim.why` says which, `pgsc_calc:research:<PGS ID>`, from
 `[[research_score]]` in `src/genokeeper/resources/pgs/scores.toml`) are computed in a second
 pgsc_calc run and stored as research: `limited`, topic `research`, never actionable, hidden
 from every query that names no gene, marker or text and from the dashboard's feed. Find one
@@ -1124,7 +1134,7 @@ can have several (ADHD has two; `claim.why` tells them apart).
   A research score says little about one person: say so, in those words, before anything
   else, and quote `claim.why`: why it is outside the chosen set.
 - `validity.reason` holds `claim.why`, the deciles wording and that sentence; it starts with
-  the overlap when the score's overlap is below 0.75. A low-overlap research score is still
+  the overlap when the score's overlap is below 0.75 (after the mark of a laboratory score). A low-overlap research score is still
   shown, with that overlap: give it, and say the number is less reliable for it.
 - Say what it was evaluated on, from `claim.why`, never the score's name: the ADHD and autism
   scores were evaluated on behaviour and cognition scales (and hearing difficulty), never on
