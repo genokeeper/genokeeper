@@ -1386,8 +1386,12 @@ uv run genokeeper genotype --marker rs80357906 --json
 Every statement in `query`, `show` and `genotype` carries three labels, computed when it is
 printed and stored nowhere, so an older run has them too: `audience` (`doctor`, `prescriber`,
 `family`, `interest` or `typical`; null for what is not a finding), `typical` (the result most
-people have) and `sensitive` (dementia and late-onset brain disease, from
-`src/genokeeper/resources/sensitive.tsv`). They sort results and never grade or withhold one.
+people have, worked out only for a drug gene, a repeat and APOE: false elsewhere says nothing) and
+`sensitive` (dementia and late-onset brain disease). `sensitive` is a hint: it goes by the gene and
+the disease the claim names, from a list that may change
+(`src/genokeeper/resources/sensitive.tsv`), and where a record names such a disease beside another
+one it stays false, so that a result a doctor can act on is not hidden. The values of `audience`
+may still change. The labels sort results and never grade or withhold one.
 
 Two groups of JSON fields follow what the run's own screens did:
 
@@ -1421,6 +1425,13 @@ nothing from the network: its Content-Security-Policy allows only its own inline
 style. Its search box narrows the current view to findings whose gene, condition,
 classification, id or drug names (what `genokeeper query --text` searches), or whose cached
 explanation, contain the typed text, ignoring case and reading `_` as a space.
+
+The page opens with the `sensitive` results closed: they are in no row, count, search or change,
+and one card, the same whatever was found, opens them until the page is loaded again. This is a
+convenience and no protection: the file holds them, and `query`, `show`, `genotype` and `changes`
+print them. Each row also says how accurate it is (the measured chance that the reading is wrong, a
+score's own limit, or that it was not measured) and, where there is one, which ordinary test
+answers better.
 
 `genokeeper explain` writes, per finding, a short "what it means" and a plain headline, in
 English unless `--lang ru` or `GENOKEEPER_LANG=ru` asks for Russian. The headline leads the

@@ -46,7 +46,16 @@ calibration table first (below). A new demo command also avoids an install that 
   `--sex`, both are not assessed and the reason says so (BR-238).
 - `genokeeper query`, `show` and `genotype` with `--json` say three more things about each result: whom it is for
   (`audience`), whether it is the one most people have (`typical`), and whether it is about dementia or another
-  late-onset brain disease (`sensitive`). Stored runs have them at once. The dashboard looks the same.
+  late-onset brain disease (`sensitive`). Stored runs have them at once. `typical` is worked out only for drug genes, repeats and
+  APOE; `sensitive` is a hint whose list may change, not a promise that every such result is marked.
+- **The dashboard opens with one topic closed: dementia and brain disease that starts late in life** (the APOE genotype,
+  Huntington disease, ALS, inherited ataxias, prion disease, the Alzheimer's and Parkinson's scores). While it is
+  closed, no list, count, search or change includes it. One card, the same on every page whatever was found, opens it
+  until the page is loaded again. It is no protection: the page's file still holds these results, and so do
+  `genokeeper query` and the other commands.
+- **Each row on the dashboard says how accurate it is and which ordinary test answers better**: the measured chance
+  that the reading is wrong, or that nobody measured it, and, for example, a cholesterol blood test beside the
+  cholesterol score or MLPA beside a deletion.
 - **PharmCAT is now 3.5.1 (was 3.4.0).** Run `bash scripts/bootstrap.sh` first: it fetches the new image (about
   2 GB) and PharmCAT's new list of positions (12 KB). Then run `uv run genokeeper calibrate --only slice3f`: that table
   was measured with the old list, and until it is rebuilt the results that rest on it are not assessed.

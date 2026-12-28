@@ -10,6 +10,19 @@
     "ru": "исследовательских ассоциаций (GWAS, PharmGKB уровня 3; о них спрашивайте genome-ask)"
   },
   "unknown_genotype": {"en": "{text}, genotype unknown", "ru": "{text}, генотип неизвестен"},
+  "topic_closed": {"en": "Closed topic: dementia and brain disease that starts late in life", "ru": "Тема закрыта: деменция и болезни мозга с поздним началом"},
+  "topic_opened": {"en": "Open topic: dementia and brain disease that starts late in life", "ru": "Тема открыта: деменция и болезни мозга с поздним началом"},
+  "topic_about": {
+    "en": "The APOE genotype (ε2, ε3, ε4), Huntington disease, ALS, inherited ataxias, prion disease, and the risk scores for Alzheimer's and Parkinson's disease. No treatment stops these diseases today, and not everyone wants to know. This card is on every page, whatever was found; while the topic is closed, no list and no count includes it. This is no protection: the page's file holds these results too.",
+    "ru": "Генотип APOE (ε2, ε3, ε4), болезнь Гентингтона, БАС, наследственные атаксии, прионные болезни и оценки риска болезней Альцгеймера и Паркинсона. Сейчас нет лечения, которое останавливает эти болезни, и не все хотят знать. Эта карточка есть на каждой странице, что бы ни нашлось. Пока тема закрыта, её нет ни в списках, ни в числах. Это не защита: в файле страницы эти результаты тоже есть."
+  },
+  "topic_open": {"en": "Open the topic", "ru": "Открыть тему"},
+  "topic_close": {"en": "Close the topic", "ru": "Закрыть тему"},
+  "topic_aside": {"en": "; the closed topic is not shown", "ru": "; закрытая тема не показана"},
+  "topic_empty": {
+    "en": "No result on this topic at these thresholds and in this search. That does not mean the risk is absent.",
+    "ru": "При этих порогах и этом поиске результатов по теме нет. Это не значит, что риска нет."
+  },
   "stands_out": {"en": "What stands out", "ru": "Что выделяется"},
   "typical": {
     "en": {"one": "{n} result in {topic} reads as typical", "other": "{n} results in {topic} read as typical"},
