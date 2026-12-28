@@ -2,6 +2,8 @@
 arguments, keys and folders stay as they were."""
 
 import hashlib
+import json
+import shutil
 from functools import partial
 from pathlib import Path
 
@@ -9,7 +11,7 @@ import pytest
 from fixtures.genome_mini import GenomeLab, write_calibration, write_lab
 
 from genokeeper import align as align_module
-from genokeeper import calibrate, pipeline
+from genokeeper import calibrate, containers, pipeline
 from genokeeper.align import DNBSEQ, ILLUMINA
 from genokeeper.calibrate import build, hg002, records, tables
 from genokeeper.calibrate import sample as calibrate_sample
@@ -281,3 +283,37 @@ def test_calibrate_takes_the_platform(
     assert main(["calibrate", "--platform", "illumina"]) == 0
     root = tmp_path / "lab" / "calibration"
     assert seen == [root, root / ILLUMINA]
+
+
+# --- the tables ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", tables.TABLES)
+@pytest.mark.parametrize(("made", "read"), [(DNBSEQ, ILLUMINA), (ILLUMINA, DNBSEQ)])
+def test_a_table_in_the_other_platform_s_folder_is_stale(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, made: str, read: str
+) -> None:
+    """A folder copied by hand: each table names Illumina itself, and DNBSEQ's stay as
+    they were."""
+    monkeypatch.setattr(containers, "AMD64", False)
+    monkeypatch.setattr(calibrate, "platform", made)
+    table = tables.write_table(tmp_path, name, lambda _s: None, {"v": "1"})
+    recorded = json.loads((table / tables.VERSIONS).read_text())
+    assert recorded == {"v": "1"} | ({} if made == DNBSEQ else {"platform": made})
+    current = tables.open_table(tmp_path, name, versions={"v": "1"})
+    assert isinstance(current, tables.Current)
+    monkeypatch.setattr(calibrate, "platform", read)
+    shutil.copytree(table, tables.folder(tmp_path, name))
+    found = tables.open_table(tmp_path, name, versions={"v": "1"})
+    assert found == tables.Stale(f"stale: platform changed; {tables.RUN}")
+
+
+def test_illumina_does_not_measure_the_ancestry_table_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It uses no reads, so the one beside DNBSEQ's tables serves both."""
+    monkeypatch.setattr("genokeeper.ancestry.build_fine.has_reference", lambda _: True)
+    assert "ancestry_fine" in tables.wanted_tables(tmp_path)
+    monkeypatch.setattr(calibrate, "platform", ILLUMINA)
+    assert "ancestry_fine" not in tables.wanted_tables(tmp_path)
+    assert len(tables.wanted_tables(tmp_path)) == len(tables.TABLES) - 1
