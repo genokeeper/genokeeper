@@ -158,23 +158,9 @@ def _one_line(error: BaseException) -> str:
     return " ".join(str(error).split())
 
 
-# A recorded hash or version that measures what today's does: key -> today's -> the
-# recorded one, for the run, `calibrate` and the refresh plan alike (`open_table`). No
-# measure reads either of the two files (the list of HLA statements and the traits'
-# wording are the run's), and the edit between the two is wording and one removed HLA
-# statement, so a slice 3f table of the releases up to 0.3.1 stays current. Any other
-# edit gives the file another hash, which is in no entry here, and the table is stale.
+# A recorded version that measures what today's does: key -> today's -> the recorded one, for
+# the run, `calibrate` and the refresh plan alike (`open_table`).
 SAME_MEASURE = {
-    "resources/hla/alleles.tsv": {
-        "25c16fa6b4dfe066bff199da416b8b3403c93506c5cd9a122329bc3d6ed49ae6": (
-            "83bb5ef8d63a0c84e5aa398b4fb5cce8be732ebbe5493b47464001997e735f59"
-        )
-    },
-    "resources/traits/traits.tsv": {
-        "07686b1602898c960c77cb5a21165448c81632e9d06f34c7be9c6c37bc5efae9": (
-            "888ef5ee8cdc1de7e8cfe6da7ef8c767bd97d2c32653f3705cab29301c6696d0"
-        )
-    },
     # Two versions with the same output on public HG002 (2026-12-27): samtools' fixmate, sort
     # and markdup on 7,123,543 reads, stats, collate with fastq, bedcov, coverage, `view -L`
     # and faidx; mosdepth on chr20. Not compared: samtools' merge, `view -N`, `view -c`,
