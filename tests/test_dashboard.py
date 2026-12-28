@@ -149,11 +149,11 @@ def test_items_hold_every_finding_once(con: duckdb.DuckDBPyConnection) -> None:
         {
             k: v
             for k, v in item.items()
-            if k not in ("explanation", "better_test", "search")
+            if k not in ("explanations", "better_test", "search")
         }
         for item in data["items"].values()
     ] == loosest.findings
-    assert {item["explanation"] for item in data["items"].values()} == {None}
+    assert not any(item["explanations"] for item in data["items"].values())
     assert {i for view in data["views"].values() for i in view["findings"]} == set(
         data["items"]
     )
@@ -211,7 +211,7 @@ def test_banner_shown_as_text(con: duckdb.DuckDBPyConnection) -> None:
     assert page.count("&lt;script&gt;alert(1)&lt;/script&gt;") == 1
     assert "<script>alert" not in page and "<b>Three" not in page
     assert (
-        '<details class="frame-note"><summary>Summary &lt;script&gt;alert(1)'
+        '<details class="frame-note" lang="en"><summary>Summary &lt;script&gt;alert(1)'
         "&lt;/script&gt;</summary><p>One &amp; two.</p><p>&lt;b&gt;Three&lt;/b&gt;</p>"
         "</details>"
     ) in page
@@ -223,7 +223,9 @@ def test_no_banner_page_unchanged(con: duckdb.DuckDBPyConnection) -> None:
     data = payload(con, None, NO_CACHE)
     page = render(data)
     assert render(data, None) == render(data, ()) == page
-    strip = '<details class="frame-note"><summary>S</summary><p>P</p></details>'
+    strip = (
+        '<details class="frame-note" lang="en"><summary>S</summary><p>P</p></details>'
+    )
     with_banner = render(data, ["S", "P"])
     assert with_banner.count(strip) == 1
     assert with_banner.replace(strip, "", 1) == page
@@ -250,7 +252,7 @@ def test_page_states_its_intended_use(
 ) -> None:
     """Every page, with a banner or none, says above its heading, as fixed text and not in
     the folded banner, that it is for research and education only."""
-    line = f'<p class="intended-use">{html.escape(INTENDED_USE[lang])}</p>'
+    line = f'<p class="intended-use" id="intended-use">{html.escape(INTENDED_USE[lang])}</p>'
     data = payload(con, None, NO_CACHE, lang=lang)
     for page in (render(data), render(data, ["S", "P"])):
         shown = _outside_data(page)
@@ -258,7 +260,7 @@ def test_page_states_its_intended_use(
         assert (
             shown.index("</details>" if "<details" in shown else "<main")
             < shown.index(line)
-            < shown.index("<h1>")
+            < shown.index("<h1 ")
         )
 
 
@@ -286,26 +288,26 @@ OLDER_SCALE_SAID = {
 
 @pytest.mark.parametrize("lang", LANGUAGES)
 def test_a_store_built_from_a_vcf_says_so_above_the_heading(
-    con: duckdb.DuckDBPyConnection, lang: Language
+    con: duckdb.DuckDBPyConnection, tmp_path: Path, lang: Language
 ) -> None:
-    """Fixed text between the intended use and the heading, not folded, the caller's
-    label escaped; a store built from reads has no such line."""
-    reads = _outside_data(render(payload(con, None, NO_CACHE, lang=lang)))
-    assert 'class="frame-note"' not in reads
-    tools = json.dumps({**TOOLS, "calls_from": "DeepVariant <1.10.0>"})
-    con.execute("UPDATE run SET tools = ?", [tools])
+    """Its line stands between the intended use and the heading, not folded, in the page's
+    language; a store built from reads has no such text."""
+    page = render(payload(con, None, NO_CACHE, lang=lang))
+    assert (
+        page.index("</p>") < page.index('<p class="frame-note" id="calls-note"></p>')
+    ) and page.index('id="calls-note"') < page.index("<h1 ")
 
-    shown = _outside_data(render(payload(con, None, NO_CACHE, lang=lang)))
+    def note(**tools: str) -> str:
+        said = json.dumps({**TOOLS, **tools})
+        con.execute("UPDATE run SET tools = ?", [said])
+        data = payload(con, None, NO_CACHE, lang=lang)
+        return _rendered(data, tmp_path)["calls-note"]["text"]
 
-    line = f'<p class="frame-note">{html.escape(CALLS_NOTE[lang])}</p>'
-    assert shown.count(line) == 1
-    assert shown.index('class="intended-use"') < shown.index(line) < shown.index("<h1>")
-    assert shown.replace(line, "", 1) == reads
-    older = json.dumps({**json.loads(tools), "calls_scale": OLDER_SCALE})
-    con.execute("UPDATE run SET tools = ?", [older])
-    shown = _outside_data(render(payload(con, None, NO_CACHE, lang=lang)))
-    said = html.escape(f"{CALLS_NOTE[lang]} {OLDER_SCALE_SAID[lang]}")
-    assert f'<p class="frame-note">{said}</p>' in shown
+    caller = {"calls_from": "DeepVariant <1.10.0>"}
+    assert note() == ""
+    assert note(**caller) == CALLS_NOTE[lang]
+    older = note(**caller, calls_scale=OLDER_SCALE)
+    assert older == f"{CALLS_NOTE[lang]} {OLDER_SCALE_SAID[lang]}"
 
 
 def test_written_dashboard_states_its_intended_use(
@@ -434,7 +436,7 @@ def test_cached_explanation_shown(
     ghr, cache = _explained(con, tmp_path)
     medlineplus = load_medlineplus(ghr)
     data = payload(con, None, cache, medlineplus)
-    assert data["items"]["clinvar:1"]["explanation"] == {
+    assert data["items"]["clinvar:1"]["explanations"]["en"] == {
         "title": "Объяснение.",
         "text": "Объяснение.",
         "cites": ["clinvar:1"],
@@ -457,8 +459,10 @@ def test_cached_explanation_shown(
     )
     assert str(ghr) in capsys.readouterr().err
     items = _page_data(out.read_text(encoding="utf-8"))["items"]
-    assert items["clinvar:1"]["explanation"] is None
-    assert items["pharmcat:CYP2D6"]["explanation"]["cites"] == ["pharmcat:CYP2D6"]
+    assert items["clinvar:1"]["explanations"] == {}
+    assert items["pharmcat:CYP2D6"]["explanations"]["en"]["cites"] == [
+        "pharmcat:CYP2D6"
+    ]
 
 
 def test_stale_explanation_not_shown(
@@ -485,7 +489,7 @@ def test_hostile_explanation_stays_data(
     page = render(data)
     assert "</script><img" not in page and "<b>X" not in page
     assert _page_data(page) == data
-    explanation = data["items"]["clinvar:1"]["explanation"]
+    explanation = data["items"]["clinvar:1"]["explanations"]["en"]
     assert explanation["title"] == explanation["text"] == HOSTILE_EXPLANATION
 
 
@@ -1130,6 +1134,8 @@ class Node {
 }
 const byId = {};
 const document = {
+  documentElement: new Node("html"),
+  querySelectorAll: (tag) => Object.values(byId).flatMap((n) => n.nodes()).filter((n) => n.tag === tag),
   createElement: (tag) => new Node(tag),
   getElementById: (id) => (byId[id] ??= new Node("div")),
   // A class looked up (the banner's) is there when the rendered page (argv) has it.
@@ -1140,7 +1146,9 @@ document.getElementById("data").textContent = fs.readFileSync(process.argv[3], "
 const urls = [];
 const location = { hash: process.argv[4] };
 const history = { replaceState: (state, title, url) => urls.push(url) };
-const window = new Node("window");
+const window = Object.assign(new Node("window"), { scrollY: 0 });
+const kept = process.argv[7] ? { "genokeeper-lang": process.argv[7] } : {};
+const localStorage = { getItem: (key) => kept[key] ?? null, setItem: (key, value) => { kept[key] = value; } };
 // Each read of an item's search string, counted (`#reads`): what typing or a click recomputes.
 let reads = 0;
 const parse = (text, reviver) => {
@@ -1151,25 +1159,29 @@ const parse = (text, reviver) => {
   }
   return data;
 };
-const sandbox = { document, location, history, window, JSON: { parse } };
+const sandbox = { document, location, history, window, localStorage, JSON: { parse } };
 vm.runInNewContext(fs.readFileSync(process.argv[2], "utf8"), sandbox);
 // Then each action (argv, JSON [id, value, event]): the control (or, for "window", the URL's
 // hash; for "<id>/<n>", the n-th button in it) takes the value, its event fires.
 for (const [spec, value, type] of JSON.parse(process.argv[5])) {
   const [id, at] = spec.split("/");
+  if (at === "open") {
+    for (const node of document.getElementById(id).nodes()) node.open = node.tag === "details";
+    continue;
+  }
   const found = id === "window" ? window : document.getElementById(id);
   const node = at ? found.nodes().filter((n) => n.tag === "button")[at] : found;
   if (node === window) location.hash = value;
   else node.value = value;
   for (const listener of node.listeners[type] ?? []) listener();
 }
-const out = { "#history": { urls }, "#reads": { count: reads } };
+const out = { "#history": { urls }, "#reads": { count: reads }, "#storage": kept, "#lang": document.documentElement.attrs };
 for (const [id, node] of Object.entries(byId)) {
   const { className, hidden, value } = node;
-  const kept = [(n) => n.tag === "button", (n) => n.attrs.title, (n) => n.tag === "details"];
-  const [buttons, titled, details] = kept.map((keep) => node.nodes().filter(keep)
+  const picked = [(n) => n.tag === "button", (n) => n.attrs.title, (n) => n.tag === "details", (n) => n.attrs.lang];
+  const [buttons, titled, details, foreign] = picked.map((keep) => node.nodes().filter(keep)
     .map((n) => ({ text: n.textContent, className: n.className, attrs: n.attrs, open: Boolean(n.open) })));
-  out[id] = { text: node.textContent, links: node.links(), className, hidden, value, buttons, titled, details };
+  out[id] = { text: node.textContent, links: node.links(), className, hidden, value, buttons, titled, details, foreign };
 }
 console.log(JSON.stringify(out));
 """
@@ -1181,6 +1193,7 @@ def _rendered(
     url_hash: str = "",
     actions: list[tuple[str, str, str]] | None = None,
     banner: list[str] | None = None,
+    stored: str = "",
 ) -> dict[str, dict[str, Any]]:
     node = shutil.which("node")
     if node is None:
@@ -1189,7 +1202,14 @@ def _rendered(
     (tmp_path / "page.js").write_text(dashboard.script())
     (tmp_path / "data.json").write_text(json.dumps(data, ensure_ascii=False))
     (tmp_path / "page.html").write_text(render(data, banner))
-    args = ["page.js", "data.json", url_hash, json.dumps(actions or []), "page.html"]
+    args = [
+        "page.js",
+        "data.json",
+        url_hash,
+        json.dumps(actions or []),
+        "page.html",
+        stored,
+    ]
     done = subprocess.run(
         [node, "dom.js", *args],
         cwd=tmp_path,
@@ -1470,7 +1490,7 @@ def test_english_not_covered_lists_are_the_carrier_ones(
 ) -> None:
     data = payload(con, None, NO_CACHE)
     listed = not_covered(assessed_sources(con, data["run_id"]))
-    assert data["not_covered"] == {"all": listed, "genes": load_mechanisms()}
+    assert data["not_covered"]["en"] == {"all": listed, "genes": load_mechanisms()}
     carrier = _rendered({**data, "default": "low|conflicting|carrier"}, tmp_path)
     shown = carrier["not-covered"]["text"]
     assert "does not mean “not a carrier”" in shown
@@ -1684,7 +1704,8 @@ def test_a_row_says_how_accurate_it_is_and_what_answers_better(tmp_path: Path) -
     ):  # fmt: skip
         item["reliability"].update(p_wrong=p, p_wrong_ci=None)
         item.update(claim=claim, better_test=test)
-        assert said in _rendered(data, tmp_path)["feed"]["text"], said
+        feed = _rendered(data, tmp_path)["feed"]["text"]
+        assert said in feed.replace("\n", ""), said
 
 
 @pytest.mark.parametrize(
@@ -1790,7 +1811,7 @@ def test_excluded_block_rendered(
     [csp] = re.findall(r'http-equiv="Content-Security-Policy" content="([^"]*)"', page)
     assert f"script-src 'sha256-{_sha256(script)}';" in csp
     assert _page_data(page)["excluded"][0]["gene"] == "HLA-DQ"
-    shown = _rendered(data, tmp_path)["excluded"]["text"]
+    shown = _rendered(data, tmp_path)["excluded"]["text"].replace("\n", "")
     assert "Исключено скринингом" in shown
     assert f"HLA-DQ: {RULED_OUT}; подтвердить: {CONFIRM}" in shown
     assert "HLA-B" not in shown and "HLA-C" not in shown
@@ -1875,7 +1896,7 @@ def test_screened_lists_stage3_watch_items_and_non_findings_apart(
                 "id": "expansionhunter:HTT",
                 "label": "HTT CAG 17/25",
                 "wording": SCREENED_ROWS[0].reason,
-                "explanation": None,
+                "explanations": {},
             }
         ],
         "normal": [
@@ -1886,7 +1907,7 @@ def test_screened_lists_stage3_watch_items_and_non_findings_apart(
     assert "HTT" not in _rendered(data, tmp_path)["screened"]["text"]
     shown = _rendered(data, tmp_path, actions=OPEN_TOPIC)["screened"]["text"]
     assert "Под наблюдением: ни норма, ни находка" in shown
-    assert f"HTT CAG 17/25: {SCREENED_ROWS[0].reason}" in shown
+    assert f"HTT CAG 17/25: \n{SCREENED_ROWS[0].reason}" in shown
     assert "Скрининг: не находка" in shown and "DMPK CAG 5/12" in shown
     assert "not a carrier" not in shown
     assert shown.index("HTT") < shown.index("Скрининг") < shown.index("DMPK")
@@ -1920,11 +1941,11 @@ def test_a_watch_items_cached_explanation_shown(
     assert explain([watch], None, cache, ask, lang="ru")["written"] == 1
     data = payload(con, None, cache, None, lang="ru")
     (listed,) = data["screened"]["watch"]
-    assert listed["explanation"]["text"] == "Не норма и не находка."
-    assert all("explanation" not in x for x in data["screened"]["normal"])
+    assert listed["explanations"]["ru"]["text"] == "Не норма и не находка."
+    assert all("explanations" not in x for x in data["screened"]["normal"])
     shown = _rendered(data, tmp_path, actions=OPEN_TOPIC)["screened"]["text"]
     assert "Не норма и не находка." in shown
-    assert payload(con, None, NO_CACHE)["screened"]["watch"][0]["explanation"] is None
+    assert payload(con, None, NO_CACHE)["screened"]["watch"][0]["explanations"] == {}
 
 
 def test_excluded_empty_run(con: duckdb.DuckDBPyConnection, tmp_path: Path) -> None:
@@ -2395,11 +2416,11 @@ def test_unknown_language_is_refused(
     assert not out.exists()
 
 
-def test_the_page_shows_the_explanations_of_its_own_language(
+def test_an_explanation_in_one_language_is_shown_in_it_and_marked(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:
-    """A Russian page shows the Russian cache's explanations, an English page none of them:
-    `payload` looks each finding up in the page's language."""
+    """Explanations of the Russian cache alone stand on both pages: unmarked on the Russian
+    one, marked `lang="ru"` on the English one; the English source texts the other way."""
     ghr = write_medlineplus(
         tmp_path / "lab" / "medlineplus" / "20261020" / MEDLINEPLUS_FILE,
         gene("BRCA1", "The BRCA1 gene makes a protein."),
@@ -2415,9 +2436,46 @@ def test_the_page_shows_the_explanations_of_its_own_language(
         return json.dumps({"title": "Заголовок", "text": "Текст.", "cites": [own[1]]})
 
     explain(findings, medlineplus, cache, ask, lang="ru")
-    ru = payload(con, None, cache, medlineplus, lang="ru")["items"]["clinvar:1"]
-    en = payload(con, None, cache, medlineplus, lang="en")["items"]["clinvar:1"]
-    assert (ru["explanation"]["text"], en["explanation"]) == ("Текст.", None)
+    data = payload(con, None, cache, medlineplus)
+    assert list(data["items"]["clinvar:1"]["explanations"]) == ["ru"]
+    for lang, marked in (("en", "ru"), ("ru", "en")):
+        feed = _rendered({**data, "lang": lang}, tmp_path)["feed"]
+        assert "Текст." in feed["text"]
+        assert {x["attrs"]["lang"] for x in feed["foreign"]} == {marked}
+        assert ("Текст." in [x["text"] for x in feed["foreign"]]) == (lang == "en")
+
+
+def test_the_switch_changes_the_language_in_place(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    """The switch turns every text and keeps the tab, the filters, the search, the opened
+    topic and rows; the page reads as one written in that language, the choice is kept where the
+    browser keeps one, and it wins over the language the page was written for."""
+    seed(con, SENSITIVE_ROWS)
+    data = payload(con, None, NO_CACHE)
+    assert data["lang"] == "en" and set(data["messages"]) == set(LANGUAGES)
+    view = "#tab=feed&rel=0&ev=0&q=a"
+    to_ru = ("lang-ru", "", "click")
+    texts = ("feed", "topic", "chips", "matrix", "count", "footer", "page-title", "tab-feed")  # fmt: skip
+    own = _rendered({**data, "lang": "ru"}, tmp_path, view, OPEN_TOPIC)
+    for actions in ([*OPEN_TOPIC, to_ru], [to_ru, *OPEN_TOPIC]):
+        shown = _rendered(data, tmp_path, view, actions)
+        for name in texts:
+            assert shown[name]["text"] == own[name]["text"], name
+        assert shown["#storage"] == {"genokeeper-lang": "ru"}
+        assert shown["#lang"] == {"lang": "ru"}
+    back = _rendered(data, tmp_path, view, [to_ru, ("lang-en", "", "click")])
+    first = _rendered(data, tmp_path, view)
+    assert all(back[k]["text"] == first[k]["text"] for k in first if k[0] != "#")
+    kept = _rendered(data, tmp_path, view, stored="ru")
+    assert kept["page-title"]["text"] == "Результаты генома"
+    assert _rendered(data, tmp_path, view, stored="xx")["#lang"] == {"lang": "en"}
+    changes = _rendered(data, tmp_path, "#tab=changes", [to_ru])
+    assert not changes["changes-view"]["hidden"] and changes["feed-view"]["hidden"]
+    [*_, last] = _rendered(data, tmp_path, view, [("feed/open", "", ""), to_ru])[
+        "feed"
+    ]["details"]
+    assert last["open"]
 
 
 # --- the HG002 demo: the view from the URL, and a demo lab -----------------------------------
@@ -2597,7 +2655,7 @@ def test_explanation_tooltip_names_the_model_and_a_demo(
     assert "демо" in dashboard.messages("ru")["for_this_demo"]
     # A dated model id reads as its name and version, without the date; a gist leads.
     for item in data["items"].values():
-        item["explanation"].update(
+        item["explanations"]["en"].update(
             model="claude-sonnet-4-20250514", gist="You likely X."
         )
     gisted = _rendered(data, tmp_path)["feed"]["titled"]

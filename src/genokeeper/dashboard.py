@@ -21,13 +21,15 @@ use (the `intended_use` message: research and education only, not a medical devi
 script takes its view from the URL's hash (`#tab=…&rel=…&ev=…&topic=…&q=…`) and writes it
 back when a control moves.
 
-The page is in one language, `genokeeper.lang.language()`'s: every text it shows is a message
-of the catalog (`catalog`), embedded in the data in that language
-and, for the page's own headings, filled into `page.html`. An English message stored as null
-is the analyser's own English text (`_english`), kept once.
+The page holds both languages and a switch between them; it opens in the reader's last choice,
+else in `genokeeper.lang.language()`'s. Every text it shows is a message of the catalog
+(`catalog`), embedded in the data in each language and, for the page's own headings, filled into
+`page.html`. An English message stored as null is the analyser's own English text (`_english`),
+kept once. A text stored in one language only (a source's words, an explanation written in one)
+is shown in it, marked with its `lang`; nothing is translated when the page is read.
 
 The carrier topic lists what the run did not look at (`carrier.not_covered`) and each gene whose main
-mechanism is not assessed (the packaged mechanisms file), in the page's language, less a gene
+mechanism is not assessed (the packaged mechanisms file), in each language, less a gene
 the run's own stage-3 statement assessed.
 
 Under the feed, the "Excluded by screening" block lists the run's flagged non-findings
@@ -72,7 +74,6 @@ from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE, MedlinePlus
 from genokeeper.explain import (
     LOOSEST,
     MODEL,
-    Explanation,
     Tone,
     lookup,
     newest_medlineplus,
@@ -452,22 +453,30 @@ def payload(
     lang: Language = "en",
     style: tuple[str, Tone] = (MODEL, "plain"),
 ) -> dict[str, Any]:
-    """The page's data in `lang` for `run_id` (None: the latest run): its messages
-    (`messages` less the carrier lists), every finding once, by id (`items`), each with its
-    explanation from `cache_dir` (by `style`'s model in its tone) or null, its search
-    string and its dates, and one view per reliability, validity and topic (or none);
+    """The page's data for `run_id` (None: the latest run), to open in `lang`: its messages by
+    language (`messages` less the carrier lists), every finding once, by id (`items`), each
+    with its explanations from `cache_dir` (by `style`'s model in its tone) by language, its
+    search string and its dates, and one view per reliability, validity and topic (or none);
     and `changes`, the Changes tab's, from `reports/snapshots` and the refresh log in
     `lab` (without `reports`, no comparison); `excluded`, the run's exclusions; `screened`,
-    its other stage-3 watch items, each with its explanation or null, and non-findings."""
+    its other stage-3 watch items, each with its explanations, and non-findings."""
     dates = history.dates(reports / "snapshots", run_id) if reports is not None else {}
     # The run read once; every view filters it.
     loaded = load(con, run_id, dates if reports is not None else None)
     loosest = query(con, run_id, LOOSEST, loaded=loaded)
 
-    def explained(finding: dict[str, Any]) -> Explanation | None:
-        return lookup(
-            finding, medlineplus, cache_dir, lang=lang, model=style[0], tone=style[1]
-        )
+    def explained(finding: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        """The finding's cached explanations by language; one without a gist has no such key."""
+        model, tone = style
+        found = {
+            to: lookup(finding, medlineplus, cache_dir, lang=to, model=model, tone=tone)
+            for to in LANGUAGES
+        }
+        return {
+            to: {k: v for k, v in asdict(e).items() if k != "gist" or v is not None}
+            for to, e in found.items()
+            if e is not None
+        }
 
     def _item(finding: dict[str, Any]) -> dict[str, Any]:
         found = explained(finding)
@@ -477,18 +486,13 @@ def payload(
             call.get("phenotype"),
         ]
         fields = text_fields(finding) + [str(r) for r in results if r is not None]
-        if found is not None:
-            fields += [found.title, found.text]
+        fields += [e[k] for e in found.values() for k in ("title", "text")]
         # One field per line, so that a search never matches across two of them; the
         # page reads the typed text as `searchable` does.
         search = searchable("\n".join(fields))
-        # An entry without a gist reads as before it had one.
-        explanation = None if found is None else asdict(found)
-        if explanation is not None and explanation["gist"] is None:
-            del explanation["gist"]
         return {
             **finding,
-            "explanation": explanation,
+            "explanations": found,
             "better_test": _better_test(finding),
             "search": search,
         }
@@ -511,15 +515,22 @@ def payload(
             "unassessed": result.unassessed,
             "closed": {"hidden": share.hidden, "unassessed": share.unassessed},
         }
-    text = messages(lang)
-    listed, mechanisms = text.pop("carrier_not_covered"), text.pop("carrier_mechanisms")
-    screens = text.pop("carrier_screens")
-    # A watch item carries the explanation `explain` wrote for it (BR-025), or null.
+    texts = {to: messages(to) for to in LANGUAGES}
+    uncovered = {
+        to: _not_covered(
+            con,
+            loosest.run_id,
+            text.pop("carrier_not_covered"),
+            text.pop("carrier_screens"),
+            text.pop("carrier_mechanisms"),
+        )
+        for to, text in texts.items()
+    }
+    # A watch item carries the explanations `explain` wrote for it (BR-025).
     screened = _screened(con, loosest.run_id)
     watch = {w["id"]: w for w in watch_items(con, loosest.run_id)}
     for item in screened["watch"]:
-        found = explained(watch[item["id"]])
-        item["explanation"] = None if found is None else asdict(found)
+        item["explanations"] = explained(watch[item["id"]])
     excluded = _excluded(con, loosest.run_id)
     listed_ids = [x["id"] for x in [*excluded, *screened["watch"], *screened["normal"]]]
     closed = {x["id"] for x in loosest.findings if x["sensitive"]}
@@ -529,7 +540,7 @@ def payload(
     changed = _changes(con, closed, reports, lab, loosest.run_id, dates)
     return {
         "lang": lang,
-        "messages": text,
+        "messages": texts,
         "run_id": loosest.run_id,
         "versions": loosest.versions,
         "items": {finding["id"]: _item(finding) for finding in loosest.findings},
@@ -537,7 +548,7 @@ def payload(
         "default": _key(_DEFAULT),
         "changes": changed,
         "demo": demo_lab(lab),
-        "not_covered": _not_covered(con, loosest.run_id, listed, screens, mechanisms),
+        "not_covered": uncovered,
         "excluded": excluded,
         # The ids no tab shows or counts until the topic is opened (`shows` in `common.js`).
         "closed": sorted(closed),
@@ -552,25 +563,12 @@ def csp_sha256(text: str) -> str:
 
 def _banner(banner: Sequence[str] | None) -> str:
     """The banner strip above the tabs: a `<details>` whose summary is the first string and
-    whose paragraphs are the rest, all escaped; none without strings."""
+    whose paragraphs are the rest, all escaped and in English; none without strings."""
     if not banner:
         return ""
     summary, *paragraphs = (html.escape(text) for text in banner)
     shown = "".join(f"<p>{p}</p>" for p in paragraphs)
-    return f'<details class="frame-note"><summary>{summary}</summary>{shown}</details>'
-
-
-def _calls_note(payload: dict[str, Any]) -> str:
-    """For a run built from a VCF (its tools name `calls_from`), the line that says so,
-    shown under the intended use, and whether its confidence numbers are on DRAGEN's older
-    scale (`calls_scale`); none for a run from reads."""
-    caller = payload["versions"].get("calls_from")
-    if caller is None:
-        return ""
-    text = payload["messages"]["calls_note"].replace("{caller}", caller)
-    if "calls_scale" in payload["versions"]:
-        text += f" {payload['messages']['calls_scale_note']}"
-    return f'<p class="frame-note">{html.escape(text)}</p>'
+    return f'<details class="frame-note" lang="en"><summary>{summary}</summary>{shown}</details>'
 
 
 def render(payload: dict[str, Any], banner: Sequence[str] | None = None) -> str:
@@ -579,9 +577,10 @@ def render(payload: dict[str, Any], banner: Sequence[str] | None = None) -> str:
     folder = _folder()
     css = folder.joinpath("dashboard.css").read_text(encoding="utf-8")
     js = script()
+    shown = payload["messages"][payload["lang"]]
     buttons = [
         f'<button type="button" class="tab" id="tab-{name}">'
-        f"{html.escape(payload['messages'][f'tab_{name}'])}</button>"
+        f"{html.escape(shown[f'tab_{name}'])}</button>"
         for name in TABS
     ]
     views = [folder.joinpath(f"tab-{name}.html").read_text("utf-8") for name in TABS]
@@ -597,8 +596,12 @@ def render(payload: dict[str, Any], banner: Sequence[str] | None = None) -> str:
         "data": json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c"),
         "lang": html.escape(payload["lang"]),
         "banner": _banner(banner),
-        "calls_note": _calls_note(payload),
-        **{key: html.escape(payload["messages"][key]) for key in _PAGE},
+        "languages": "".join(
+            f'<button type="button" class="chip" id="lang-{name}" lang="{name}">'
+            f"{name.upper()}</button>"
+            for name in LANGUAGES
+        ),
+        **{key: html.escape(shown[key]) for key in _PAGE},
     }
     # One pass over the template: a filled-in part is never searched for placeholders.
     page = folder.joinpath("page.html").read_text(encoding="utf-8")
@@ -723,6 +726,6 @@ def register(subparsers: Subparsers) -> None:
     d.add_argument(
         "--lang",
         choices=LANGUAGES,
-        help="the page's language (default: $GENOKEEPER_LANG, else en)",
+        help="the language the page first opens in (default: $GENOKEEPER_LANG, else en)",
     )
     d.set_defaults(handler=_dashboard_command)

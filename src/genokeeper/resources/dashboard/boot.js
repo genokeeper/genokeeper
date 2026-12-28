@@ -75,28 +75,22 @@ search.addEventListener("input", () => {
 // The matrix that sets both thresholds, as the demo's landing: genotype reliability down the
 // side, "high only" on top, strength of evidence across; `render` counts each cell's view.
 const matrix = document.getElementById("matrix");
-matrix.setAttribute("aria-label", t("matrix_axis"));
 // Each head in full, and short for a phone's width (`dashboard.css`).
 function head(long, short, className) {
   const span = el("span", className);
   span.append(el("span", "long", long), el("span", "short", short));
   return span;
 }
-matrix.append(el("span", "", t("matrix_axis")), ...SCALES.validity.map((v) => head(M.matrix_columns[v], M.matrix_columns_short[v], "ev")));
-const CELLS = [...SCALES.reliability].reverse().flatMap((r) => {
-  matrix.append(head(M.matrix_rows[r], M.matrix_rows_short[r], "rel"));
-  return SCALES.validity.map((v) => {
-    const cell = el("button", r === reliability && v === validity ? "default" : "");
-    cell.type = "button";
-    cell.addEventListener("click", () => {
-      Object.assign(state, { reliability: r, validity: v });
-      render();
-      writeHash();
-    });
-    matrix.append(cell);
-    return [cell, r, v];
+const CELLS = [...SCALES.reliability].reverse().flatMap((r) => SCALES.validity.map((v) => {
+  const cell = el("button", r === reliability && v === validity ? "default" : "");
+  cell.type = "button";
+  cell.addEventListener("click", () => {
+    Object.assign(state, { reliability: r, validity: v });
+    render();
+    writeHash();
   });
-});
+  return [cell, r, v];
+}));
 // An edited hash is the view, read from the defaults as on load; `replaceState` fires no
 // `hashchange`, so writing the view back never loops.
 window.addEventListener("hashchange", () => {
@@ -106,11 +100,50 @@ window.addEventListener("hashchange", () => {
   search.value = state.search;
   render();
 });
-// The footer's first line (the run, ClinVar's release, genokeeper's version); every version
-// and digest in a closed disclosure.
-const { clinvar, genokeeper } = data.versions;
-const first = [t("footer", { run: data.run_id }), clinvar && `ClinVar ${iso(clinvar)}`, genokeeper && `genokeeper ${genokeeper}`];
-const versions = el("details");
-versions.append(el("summary", "", t("versions_digests")), el("div", "", Object.entries(data.versions).map(([tool, version]) => `${tool} ${version}`).join(", ")));
-document.getElementById("footer").replaceChildren(el("div", "", first.filter(Boolean).join(" · ")), versions);
+// What stands outside the tabs, in the page's language; a title of the demo's own stays.
+const TITLES = Object.values(data.messages).map((m) => m.page_title);
+function renderFrame() {
+  document.documentElement.setAttribute("lang", lang);
+  if (TITLES.includes(document.title)) document.title = t("page_title");
+  document.getElementById("page-title").textContent = t("page_title");
+  document.getElementById("intended-use").textContent = t("intended_use");
+  // A run built from a VCF says so, and whether its confidence numbers are on DRAGEN's older scale.
+  const { clinvar, genokeeper, calls_from: caller, calls_scale: scale } = data.versions;
+  document.getElementById("calls-note").textContent = caller ? [t("calls_note", { caller }), scale && t("calls_scale_note")].filter(Boolean).join(" ") : "";
+  search.setAttribute("aria-label", t("search_label"));
+  search.setAttribute("placeholder", t("search_placeholder"));
+  document.getElementById("languages").setAttribute("aria-label", t("language"));
+  for (const name of Object.keys(data.messages)) {
+    document.getElementById(`lang-${name}`).setAttribute("aria-pressed", String(name === lang));
+  }
+  for (const name of Object.keys(TABS)) document.getElementById(`tab-${name}`).textContent = t(`tab_${name}`);
+  matrix.setAttribute("aria-label", t("matrix_axis"));
+  matrix.replaceChildren(el("span", "", t("matrix_axis")), ...SCALES.validity.map((v) => head(M.matrix_columns[v], M.matrix_columns_short[v], "ev")),
+    ...CELLS.flatMap(([cell, r], i) => (i % SCALES.validity.length ? [cell] : [head(M.matrix_rows[r], M.matrix_rows_short[r], "rel"), cell])));
+  // The run, ClinVar's release and genokeeper's version; every version and digest in a closed disclosure.
+  const first = [t("footer", { run: data.run_id }), clinvar && `ClinVar ${iso(clinvar)}`, genokeeper && `genokeeper ${genokeeper}`];
+  const versions = el("details");
+  versions.append(el("summary", "", t("versions_digests")), el("div", "", Object.entries(data.versions).map(([tool, version]) => `${tool} ${version}`).join(", ")));
+  document.getElementById("footer").replaceChildren(el("div", "", first.filter(Boolean).join(" · ")), versions);
+}
+// The other language, in place: the tab and the filters stay, and so do the open rows, by their
+// order, which no language changes, and the row at the top of the window.
+function switchTo(name) {
+  const rows = () => [...document.querySelectorAll("details")];
+  const open = rows().map((row) => row.open);
+  const at = window.scrollY ? rows().findIndex((row) => row.getBoundingClientRect().bottom > 0) : -1;
+  const top = at < 0 ? 0 : rows()[at].getBoundingClientRect().top;
+  speak(name);
+  renderFrame();
+  render();
+  rows().forEach((row, i) => { row.open = open[i]; });
+  if (at >= 0) window.scrollBy(0, rows()[at].getBoundingClientRect().top - top);
+  try {
+    localStorage.setItem(CHOICE, name);
+  } catch {} // as when it was read
+}
+for (const name of Object.keys(data.messages)) {
+  document.getElementById(`lang-${name}`).addEventListener("click", () => switchTo(name));
+}
+renderFrame();
 render();
