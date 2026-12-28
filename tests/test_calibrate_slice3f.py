@@ -2,6 +2,7 @@
 the versions it is measured under, and the table written whole and read back. Every input is
 synthetic: the calibration itself runs on the trio's data, never in a test."""
 
+import gzip
 import json
 import shutil
 from collections.abc import Callable, Mapping
@@ -902,7 +903,6 @@ def _fake_build(
         ),
         "run_tool": samtools,
         "het_snvs": lambda _vcf, _regions: set(),
-        "pharmcat_positions": lambda _path: [],
         "gene_regions": lambda _path: [],
         "phase_sites": lambda *_args: {},
         "truth_haplotypes": lambda _v, _b, _sites: {},
@@ -1078,3 +1078,37 @@ def test_truth_readers(tmp_path: Path) -> None:
     ours = {a: (1, 0), b: (1, 1), c: (2, 0)}
     assert build.compare_phase(ours, {a: 0, b: 1, c: 0}) == (1, 0)
     assert build.compare_phase(ours, {a: 0, b: 0, c: 0}) == (0, 1)
+
+
+def test_phase_compares_every_snv_of_the_genes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BR-036: PharmCAT's own positions gave one pair on HG002. Every heterozygous SNV of
+    its genes is compared, but CYP2D6's, which PharmCAT takes from outside alone."""
+    gvcf = tmp_path / "sample.g.vcf.gz"
+    gvcf.write_bytes(b"calls")
+    positions = positions_path(tmp_path)
+    positions.parent.mkdir(parents=True)
+    with gzip.open(positions, "wt") as out:
+        for chrom, pos, gene in (("chr1", 5000, "DPYD"), ("chr22", 9000, "CYP2D6")):
+            out.write(f"{chrom}\t{pos}\t.\tA\tG\t.\tPASS\tPX={gene}\tGT\t0/0\n")
+    snvs: list[Allele] = [("chr1", 5000 + n, "A", "G") for n in range(21)]
+
+    def het(_vcf: Path, regions: list[tuple[str, int, int]]) -> set[Allele]:
+        assert regions == [("chr1", 4000, 6000)]
+        return set(snvs)
+
+    def phase(*args: Any) -> dict[Allele, tuple[int, int]]:
+        assert args[3] == snvs
+        return dict.fromkeys(snvs, (1, 0))
+
+    monkeypatch.setattr(build, "het_snvs", het)
+    monkeypatch.setattr(build, "phase_sites", phase)
+    monkeypatch.setattr(build, "truth_haplotypes", lambda *_: dict.fromkeys(snvs, 1))
+    found = build._phase(
+        tmp_path,
+        (tmp_path / "s.cram", "key", {}, gvcf),
+        (tmp_path / "t.vcf.gz", tmp_path / "t.bed"),
+        fasta_sha="f",
+    )
+    assert found == (20, 0)

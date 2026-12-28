@@ -507,7 +507,9 @@ withheld:
   assumption, not a finding. Homoplasmic chrM calls and the haplogroup are not touched.
 
 PharmCAT's read-backed phase sets are not trusted: one pair of sites was compared with HG002's
-phased truth and agreed, and the table needs 20 (BR-036). PharmCAT therefore runs without them,
+phased truth and agreed, and the table needs 20 (BR-036). The next calibration compares every heterozygous SNV
+of the drug genes but CYP2D6's, which PharmCAT takes from other callers: on HG002 that is 415 pairs, none in disagreement. Until
+then PharmCAT runs without them,
 as before 3f; the phasing of compound-heterozygote candidates and of APOE is not gated by this
 table. The other measures:
 

@@ -62,6 +62,12 @@ calibration table first (below). A new demo command also avoids an install that 
     its call; two or three drug entries were added to each.
   - PharmCAT now also matches APOE but does not report it yet. Genokeeper leaves that out: its own APOE result
     stays the only one.
+- **Drug genes can use which copy a variant is on.** Two variants of one gene matter differently on one copy than on
+  both, and PharmCAT then answers "A or B". Genokeeper reads this from the DNA reads, but passed it on only once
+  calibration had compared 20 pairs of variants, and it compared one. It now compares all of them in the drug genes
+  (415 pairs on HG002, none wrong), so after the next `uv run genokeeper calibrate` PharmCAT gets it and some of
+  those answers can become one (BR-036). The table `slice3f` has to be built anew. The alignment and the variant calling
+  are not repeated.
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
   instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that
