@@ -5875,7 +5875,12 @@ def run_genome(
             for a, b, phase in json.loads(steps["phases"].path.read_text()):
                 phases[(_as_allele(a), _as_allele(b))] = Phase(phase)
 
-    one_sex = score_sex(sex, foundation.dosage, grading.dosage)
+    # On reads whose dosage step failed, two X are not known to be a woman's (BR-251).
+    one_sex = (
+        None
+        if cram is not None and foundation.dosage is None
+        else score_sex(sex, foundation.dosage, grading.dosage)
+    )
     prs_source = PrsSource(
         scores=prs.scores,
         results=prs_results,

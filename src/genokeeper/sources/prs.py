@@ -92,7 +92,7 @@ WEAK_REASON = (
 
 SEX_UNDETERMINED = (
     "sex undetermined: this score is for one sex, and the sex chromosomes do not clearly"
-    " show the run's (see the sex-chromosome dosage)"
+    " show the run's or were not measured (see the sex-chromosome dosage)"
 )
 _FOR = {"male": "men", "female": "women"}
 

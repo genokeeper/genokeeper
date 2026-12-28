@@ -3179,19 +3179,26 @@ def test_run_phases_and_states_an_apoe_double_heterozygote(
         ("male", ONE_X, "finding", "shown in deciles"),
         ("female", TWO_X, "unassessed", "not applicable: this score is for men"),
         ("female", (1.0, 0.5), "unassessed", "sex undetermined"),
+        ("female", None, "unassessed", "sex undetermined"),
     ],
 )
 def test_a_score_for_men_follows_the_sex_the_run_measured(
     genome: Genome,
     monkeypatch: pytest.MonkeyPatch,
     sex: Literal["male", "female"],
-    ratios: tuple[float, float],
+    ratios: tuple[float, float] | None,
     kind: str,
     reason: str,
 ) -> None:
-    run_id = _run_genome(
-        genome, sex=sex, grading=_dosage_at(genome, monkeypatch, ratios)
-    )
+    """`ratios` None: the dosage step failed, so nothing says that two X are a woman's."""
+    grading = _dosage_at(genome, monkeypatch, ratios or TWO_X)
+    if ratios is None:
+
+        def fail(*_a: object, **_k: object) -> None:
+            raise tools.ToolFailed(1, ["mosdepth"], "", "boom")
+
+        monkeypatch.setattr(pipeline, "measure_ratios", fail)
+    run_id = _run_genome(genome, sex=sex, grading=grading)
     with connect(genome.store) as con:
         rows = con.execute(
             "SELECT kind, reason, effect->'score'->>'percentile' FROM statement"

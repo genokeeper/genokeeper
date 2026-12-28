@@ -43,7 +43,8 @@ calibration table first (below). A new demo command also avoids an install that 
   stays so, and the default view leaves it out (BR-216).
 - **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
   now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
-  `--sex`, both are not assessed and the reason says so (BR-238).
+  `--sex`, or could not be measured, both are not assessed and the reason says so (BR-238, BR-251). A man with an
+  extra Y (47,XYY) gets both. A run already in the store keeps what it says until you run genokeeper again.
 - `genokeeper query`, `show` and `genotype` with `--json` say three more things about each result: whom it is for
   (`audience`), whether it is the one most people have (`typical`), and whether it is about dementia or another
   late-onset brain disease (`sensitive`). Stored runs have them at once. The dashboard looks the same.
