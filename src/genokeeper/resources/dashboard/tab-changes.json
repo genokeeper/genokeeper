@@ -1,4 +1,8 @@
 {
+  "topic_line": {
+    "en": "Changes on dementia and late-onset brain disease are not shown while that topic is closed; it is opened on the first tab.",
+    "ru": "Изменения по деменции и болезням мозга с поздним началом не показаны, пока тема закрыта. Открыть её можно на первой вкладке."
+  },
   "clinvar_citations": {"en": "ClinVar (articles)", "ru": "ClinVar (статьи)"},
   "statement_kinds": {
     "en": {"finding": "finding", "watch": "watched", "unassessed": "not assessed", "non_finding": "non-finding"},

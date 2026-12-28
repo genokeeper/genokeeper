@@ -1,25 +1,38 @@
 # The sensitive topic: dementia and brain disease that starts late in life and that no treatment stops.
-# `genokeeper.labels` reads it; a label only, nothing is withheld by it.
-# gene: any statement on the gene. repeat: only the gene's repeat, its other variants cause other diseases.
-# condition: a word of the claim's condition, for a score (no gene) and any other gene; it counts
-# only when every condition the claim names holds such a word.
+# `genokeeper.labels` reads it; a label only, nothing is withheld by it. A list that may change, not a promise that every such result is marked.
+# site: any statement at the rsID, as APOE's epsilon genotype itself tells the risk of Alzheimer's.
+# gene: a statement on the gene that names one of the diseases below, or names no disease at all; one that names only another disease (APOE's high cholesterol, LRRK2's lung disease) is not marked.
+# repeat: only the gene's repeat, its other variants cause other diseases.
+# condition: a regular expression looked for in each disease the claim names, in lower case; in any other gene it counts only when every named disease matches, so that a result a doctor can act on stays in view.
+# Left out on purpose: what a treatment changes or childhood brings (Wolff-Parkinson-White, dystonia-parkinsonism, recessive and childhood ataxias), and the small-vessel diseases, whose strokes are preventable in part.
 kind	value	disease
+site	rs429358	Alzheimer's disease
+site	rs7412	Alzheimer's disease
 gene	APOE	Alzheimer's disease
+gene	SOD1	ALS
+gene	ABCA7	Alzheimer's disease
 gene	APP	Alzheimer's disease
 gene	PSEN1	Alzheimer's disease
 gene	PSEN2	Alzheimer's disease
+gene	HTT	Huntington's disease
+gene	LRRK2	Parkinson's disease
+gene	PARK7	Parkinson's disease
+gene	PINK1	Parkinson's disease
+gene	PRKN	Parkinson's disease
+gene	SNCA	Parkinson's disease
+gene	VPS13C	Parkinson's disease
+gene	VPS35	Parkinson's disease
 gene	CHMP2B	frontotemporal dementia
 gene	GRN	frontotemporal dementia
 gene	MAPT	frontotemporal dementia
+gene	C9orf72	frontotemporal dementia and ALS
+gene	FUS	frontotemporal dementia and ALS
 gene	TARDBP	frontotemporal dementia and ALS
 gene	TBK1	frontotemporal dementia and ALS
+gene	UBQLN2	frontotemporal dementia and ALS
 gene	VCP	frontotemporal dementia and ALS
-gene	C9orf72	frontotemporal dementia and ALS
 gene	PRNP	prion disease
-gene	LRRK2	Parkinson's disease
-gene	SNCA	Parkinson's disease
-gene	VPS35	Parkinson's disease
-gene	HTT	Huntington's disease
+gene	PRKCG	spinocerebellar ataxia 14
 repeat	JPH3	Huntington's disease-like 2
 repeat	ATN1	dentatorubral-pallidoluysian atrophy
 repeat	ATXN1	spinocerebellar ataxia 1
@@ -36,9 +49,31 @@ repeat	RFC1	CANVAS
 repeat	TBP	spinocerebellar ataxia 17
 repeat	THAP11	spinocerebellar ataxia 51
 repeat	ZFHX3	spinocerebellar ataxia 4
+repeat	BEAN1	spinocerebellar ataxia 31
+repeat	DAB1	spinocerebellar ataxia 37
+repeat	EP400	spinocerebellar ataxia
+repeat	GOLGA8A	frontotemporal lobar degeneration
+repeat	NOTCH2NLC	neuronal intranuclear inclusion disease
 condition	alzheimer	Alzheimer's disease
-condition	amyotrophic lateral sclerosis	ALS
-condition	creutzfeldt	prion disease
 condition	dementia	dementia
+condition	frontotemporal	frontotemporal dementia
+condition	(?<![\w-])pick disease	frontotemporal dementia
+condition	primary progressive (non fluent )?aphasia	frontotemporal dementia
+condition	supranuclear (palsy|ophthalmoplegia)	progressive supranuclear palsy
+condition	corticobasal	corticobasal degeneration
+condition	neuronal ceroid lipofuscinosis type 11	GRN: one copy of the same variants causes frontotemporal dementia
+condition	amyotrophic lateral sclerosis	ALS
+condition	^(?!.*(childhood|spinal)).*(?<!lower )motor neuron disease	ALS
+condition	parkinson('s)? disease	Parkinson's disease
 condition	huntington	Huntington's disease
-condition	parkinson	Parkinson's disease
+condition	creutzfeldt	prion disease
+condition	gerstmann	prion disease
+condition	fatal familial insomnia	prion disease
+condition	spongiform encephalopathy	prion disease
+condition	kuru	prion disease
+condition	cerebral amyloid angiopathy	cerebral amyloid angiopathy
+condition	neuronal intranuclear inclusion	neuronal intranuclear inclusion disease
+condition	machado-joseph	spinocerebellar ataxia 3
+condition	dentatorubral	dentatorubral-pallidoluysian atrophy
+condition	vestibular areflexia	CANVAS
+condition	^(?!.*(recessive|childhood|infantile|early-onset|x-linked|deafness|sideroblastic|type 29|27a)).*spinocerebellar ataxia	a late dominant ataxia
