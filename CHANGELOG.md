@@ -48,7 +48,7 @@ calibration table first (below). A new demo command also avoids an install that 
   (`audience`), whether it is the one most people have (`typical`), and whether it is about dementia or another
   late-onset brain disease (`sensitive`). Stored runs have them at once. `typical` is worked out only for drug genes, repeats and
   APOE; `sensitive` is a hint whose list may change, not a promise that every such result is marked.
-- **The dashboard opens with one topic closed: dementia and brain disease that starts late in life** (APOE,
+- **The dashboard opens with one topic closed: dementia and brain disease that starts late in life** (the APOE genotype,
   Huntington disease, ALS, inherited ataxias, prion disease, the Alzheimer's and Parkinson's scores). While it is
   closed, no list, count, search or change includes it. One card, the same on every page whatever was found, opens it
   until the page is loaded again. It is no protection: the page's file still holds these results, and so do
