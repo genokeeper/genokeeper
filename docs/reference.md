@@ -336,7 +336,7 @@ calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where Stell
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
 stored as a gene call under drugs; and PharmGKB's level 1B, 2A and 2B clinical annotations
 on drugs PharmCAT's report does not name (outside PharmCAT's genes, whatever the drug), located at their rsID's ClinVar allele and graded on our call
-there ([how](#clinpgx-direction)). Then the polygenic scores, 45 scores (11 from slice 1d, 34 from slice 3g) beside 24
+there ([how](#clinpgx-direction)). Then the polygenic scores, 50 scores (11 from slice 1d, 34 from slice 3g, 5 added since) beside 26
 further conditions named not covered with the reason: pgsc_calc v2.3.0 (Nextflow, offline;
 every process in its pinned image with `--network none`, checked task by task after the run,
 which refuses results it cannot verify) on a VCF of our calls at every chosen score's and the
@@ -349,19 +349,19 @@ calls at rs429358 and rs7412. A score counts upwards in its trait; where the low
 unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity)
 its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
 percentile. pgsc_calc runs once per batch of scoring files, each batch as many
-variants as Docker's memory holds (1 kB for each), up to 16 GB: from there on three batches, for these scores and
-for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
+variants as Docker's memory holds (1 kB for each), up to 16 GB: from there on four batches for these scores and
+three for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
 results are refused. Which scores share a batch moves Z in the fourth decimal and can move a
 percentile by a fraction of a point (pgsc_calc adds rounded sums), so a score that moved by no more
 than 0.001 in Z and one percentile point is not listed as changed, even when its decile did.
 Once a score step's results are in place and have been read, the run deletes Nextflow's work folder beside them
 (`reports/work/pgsc/<key>/work`, and `pgsc_research` for the research scores): about 23.5 and 24.7 GB on public
-HG002, of 24.5 and 27.0 that the steps held. While a step runs it needs that room. A folder an earlier version left
+HG002, of 24.5 and 27.0 that the steps held, with 45 and 27 scores; not measured with today's 50 and 48. While a step runs it needs that room. A folder an earlier version left
 goes at the next run that reuses its results. One that cannot be deleted is named in one line and tried again at the
 next run. On a Mac Docker's virtual machine keeps deleted files open, so the run empties them first, and
 their space comes back without a restart of Docker Desktop (measured on DeepVariant's step, not on this one). What
 still needs a restart: [Freeing disk](operations.md#freeing-disk).
-27 more scores outside the chosen set (`[[research_score]]`
+47 more scores outside the chosen set (`[[research_score]]`
 in `src/genokeeper/resources/pgs/scores.toml`, each with `why`) run apart, in pgsc_calc runs of
 their own, so the chosen scores' cache stays as it was, and are stored as research: validity
 limited, topic research, never actionable, returned only to `--gene`, `--marker` or `--text`
@@ -476,9 +476,10 @@ and HHV-6B for inherited integrated HHV-6; bcftools roh reports runs of homozygo
 RBCeq2 2.4.4 types every blood group system but RhD and RHCE, MNS and the platelet antigens
 (its GRCh38 table holds GRCh37 positions for them), and a system with a no-call at any of
 its positions is unassessed; pgsc_calc's similarity, fastmixture's supervised admixture
-and hmmix's Neanderthal share describe ancestry; and eleven traits (lactase persistence,
-ADH1B, ACTN3, TAS2R38, CYP1A2, and slice 3g's six single-gene traits: FUT2, ABCC11, MC1R,
-HERC2, AMPD1 and CCR5Δ32) are read from our genotypes. The ancestry statements, the
+and hmmix's Neanderthal share describe ancestry; and the traits (lactase persistence,
+ADH1B, ACTN3, TAS2R38, CYP1A2, slice 3g's six single-gene traits: FUT2, ABCC11, MC1R,
+HERC2, AMPD1 and CCR5Δ32, and ALDH2's rs671) are read from our genotypes, and the genotype behind Gilbert
+syndrome from PharmCAT's UGT1A1 result. The ancestry statements, the
 blood group phenotypes, the HHV-6 band and the traits are information, not calibrated.
 PharmCAT gains read-backed phase sets and UGT1A1\*28 when the table trusts them, and the G6PD
 haplotypes it does not call are named; PharmGKB's level 3 and the HLA disease associations

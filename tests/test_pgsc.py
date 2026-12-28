@@ -1040,6 +1040,14 @@ def test_weak_score_carries_the_reason(tmp_path: Path) -> None:
     assert json.loads(row["claim"])["weak"] is True
 
 
+def test_a_caution_ends_the_reason_of_a_scored_row(tmp_path: Path) -> None:
+    score = replace(CAD, caution="a rare disease")
+    source = PrsSource(scores=[score], results={CAD.pgs_id: _result(0.9)}, apoe=())
+    con, _ = _store(tmp_path, source)
+    row = _statement(con, f"pgsc_calc:{CAD.pgs_id}")
+    assert row["reason"] == f"{DECILE_REASON}; a rare disease"
+
+
 def test_weak_score_below_overlap_keeps_both_reasons(tmp_path: Path) -> None:
     weak = replace(CAD, weak=True)
     source = PrsSource(scores=[weak], results={CAD.pgs_id: _result(0.6)}, apoe=())
@@ -1491,13 +1499,10 @@ def test_a_research_score_states_a_low_confidence_population(tmp_path: Path) -> 
     ]
 
 
-@pytest.mark.parametrize("failed", [None, "exit status 1"])
-def test_a_research_score_for_the_other_sex_is_not_applicable(
-    tmp_path: Path, failed: str | None
-) -> None:
+def test_a_research_score_for_the_other_sex_is_not_applicable(tmp_path: Path) -> None:
     score = replace(_ADHD, sex="female")
     result = ScoreResult(_ADHD.pgs_id, 90.0, 1.28, "EUR", False, 0.9, 0.4)
-    source = ResearchScoreSource([score], {_ADHD.pgs_id: result}, failed, sex="male")
+    source = ResearchScoreSource([score], {_ADHD.pgs_id: result}, sex="male")
     con, _ = _store(tmp_path, source)
     row = _statement(con, f"pgsc_calc:research:{_ADHD.pgs_id}")
     assert (row["kind"], row["effect"], row["reason"]) == (
