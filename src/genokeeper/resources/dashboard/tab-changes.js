@@ -241,6 +241,7 @@ function renderChanges() {
   const compared = changes.bases[tab.base];
   renderHead(compared);
   renderCheck();
+  document.getElementById("topic-line").textContent = topicOpen ? "" : t("topic_line");
   const banner = document.getElementById("banner");
   banner.replaceChildren(
     ...changes.failed.map((source) => {
@@ -338,8 +339,9 @@ function renderChanges() {
   }
   table.replaceChildren(head, body);
 
-  if (compared.research.length) {
-    const counts = compared.research.map((r) => {
+  const counted = compared.research.map((r) => ({ ...r, count: r.count - (topicOpen ? 0 : r.closed) })).filter((r) => r.count);
+  if (counted.length) {
+    const counts = counted.map((r) => {
       const why = r.causes.map(causeText).join("; ") || t("no_cause");
       return `${KINDS[r.kind][1]} — ${r.count} (${why})`;
     });
