@@ -698,10 +698,12 @@ def _landing(
     list of everything called and the list at the default thresholds; `explained` gives a
     result's shipped explanation."""
     run, g = runs[-1], load_grading()
-    # One query at the loosest filters; each cell keeps what its pair's filters keep.
+    # One query at the loosest filters; each cell keeps what its pair's filters keep, less the
+    # topic the dashboard opens closed.
     every = query(con, run["run_id"], LOOSEST)
     grid = [f for row in _grid() for f in row]
-    kept = {f: [x for x in every.findings if hidden_by(x, f) is None] for f in grid}
+    shown = [x for x in every.findings if not x["sensitive"]]
+    kept = {f: [x for x in shown if hidden_by(x, f) is None] for f in grid}
     counts = {f: len(found) for f, found in kept.items()}
     research = every.hidden.get(RESEARCH_ASSOCIATION, 0)
     hero = _hero(kept[LOOSEST], explained)
