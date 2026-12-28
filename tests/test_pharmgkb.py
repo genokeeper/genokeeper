@@ -943,7 +943,8 @@ def test_research_accounting_balances(tmp_path: Path) -> None:
 def test_aldh2_rs671_reaches_drugs(tmp_path: Path) -> None:
     """Slice 3f, "Traits": ALDH2 rs671 is in ClinPGx at 2B (annotation 1450810451,
     ethanol, Toxicity), outside PharmCAT's genes, so the existing path already gives a
-    statement under drugs; no trait statement repeats it. The source calls GG the worse."""
+    statement under drugs; the trait (`trait:ALDH2`) is about breaking alcohol down. The
+    source calls GG the worse."""
     aldh2 = Ann(
         "1450810451",
         "rs671",
