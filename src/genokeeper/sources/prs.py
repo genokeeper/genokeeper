@@ -12,8 +12,8 @@ its reason the rate, and what pgsc_calc computed is kept in the claim's `WITHHEL
 for the agent (`sources.withheld`); one pgsc_calc gave no percentile at a passing rate is
 unassessed for that reason. A score for one sex (`Score.sex`) is unassessed as not applicable
 to the other, and as undetermined where the run cannot tell (`sex.score_sex`), with no
-percentile kept in either case. A weak score (slice 3g) adds `WEAK_REASON` last, scored or not,
-and each condition no score qualifies for is one unassessed `pgsc_calc:not-covered:<slug>`.
+percentile kept in either case. A weak score (slice 3g) adds `WEAK_REASON`, scored or not, and a
+scored one its `Score.caution` last; each condition no score qualifies for is one unassessed `pgsc_calc:not-covered:<slug>`.
 
 A research score (`ResearchScoreSource`, a research layer: `sources.research`) is one
 `pgsc_calc:research:<PGS ID>` statement, limited and under the research topic, whatever its
@@ -162,6 +162,7 @@ def _score_row(
             why,
             None if unscored else DECILE_REASON,
             WEAK_REASON if score.weak else None,
+            None if unscored else score.caution,
         )
         if r
     ]
@@ -327,22 +328,18 @@ class ResearchScoreSource:
     sex: Sex | None = None
     tool: str = PRS_RESEARCH_TOOL
 
+    def _row(self, ctx: RunContext, score: ResearchScore) -> Row:
+        if self.failed is not None:
+            why = [f"research run failed: {self.failed}", score.why, RESEARCH_REASON]
+        elif wrong_sex := _wrong_sex(score, self.sex):
+            why = [wrong_sex]
+        else:
+            return _research_row(ctx, score, self.results[score.pgs_id])
+        return _research_statement(ctx, score, Kind.UNASSESSED, why, None)
+
     def collect(self, ctx: RunContext) -> Collected:
         """One statement per research score."""
-        rows = [
-            _research_statement(ctx, s, Kind.UNASSESSED, [wrong_sex], None)
-            if (wrong_sex := _wrong_sex(s, self.sex))
-            else _research_row(ctx, s, self.results[s.pgs_id])
-            if self.failed is None
-            else _research_statement(
-                ctx,
-                s,
-                Kind.UNASSESSED,
-                [f"research run failed: {self.failed}", s.why, RESEARCH_REASON],
-                None,
-            )
-            for s in self.scores
-        ]
+        rows = [self._row(ctx, score) for score in self.scores]
         return Collected(
             tool=self.tool, rows=rows, extra={}, input_rows=len(rows), dropped={}
         )
