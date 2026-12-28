@@ -162,6 +162,16 @@ def test_research_associations_are_counted_unless_named(tmp_path: Path) -> None:
     assert changes_of(tmp_path, lab, every=False, gene="PPARG")["changes"] == []
 
 
+def test_a_gene_finds_the_event_that_names_it(tmp_path: Path) -> None:
+    """A withheld deletion of a megabase is one line without a gene, as `query --gene` reads it."""
+    event = "deletions:large:chr1:1-2000000"
+    write(tmp_path, D1, [at("clinvar:1", 1001)], [1001])
+    row = statement(event, gene=None, claim={"genes_hit": ["DPYD", "RPE65"]})
+    write(tmp_path, D2, [at("clinvar:1", 1001), row], [1001])
+    r = changes_of(tmp_path, tmp_path / "lab", gene="dpyd")
+    assert [c["id"] for c in r["changes"]] == [event]
+
+
 def test_level_3_never_enters_change_feed(tmp_path: Path) -> None:
     """Two snapshots whose only difference is a new level-3 annotation: no row, one
     research association counted; named, it is listed as new."""

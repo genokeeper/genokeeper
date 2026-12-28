@@ -1337,14 +1337,14 @@ sample only). Ask for them with `--gene SMN1`, `--gene <gene>` or `--topic ances
 
 ## Stage 3b screening: deletions
 
-Deletions of 50 bp or more over an exon (± 20 bp) of a screen gene (759: ACMG SF, carrier Tier 3,
-ClinGen's haploinsufficient genes, and recessive genes with known deletions) are
+Deletions of 50 bp or more over an exon (± 20 bp) of a screen gene (774: ACMG SF, carrier Tier 3,
+ClinGen's haploinsufficient genes, 14 more dominant ones, and recessive genes with known deletions) are
 screened from two callers, DELLY and Dysgu, matched by Truvari: each shown deletion is a
 statement `deletions:<gene>:<chrom>:<pos>-<end>` (source `deletions`, `marker.grch38`
 ending in `<DEL>`), one per gene it hits; one of 1 Mb or more that the read depth contradicts is
 one unassessed statement `deletions:large:<chrom>:<pos>-<end>` without a gene, its genes under
-`claim.genes_hit` (`query --gene` finds it by each): most likely false, so say it was not
-graded and why, never that the genes are deleted. Deletions under 50 bp are the small-variant
+`claim.genes_hit` (`query --gene` finds it by each): most likely false, or in only some of
+the cells, so say it was not graded and why, never that the genes are deleted. Deletions under 50 bp are the small-variant
 track's; a deletion common in gnomAD-SV is not shown.
 
 - A deletion counts as a loss of function only where 1e's predicted ones do: in a carrier

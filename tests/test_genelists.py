@@ -46,6 +46,10 @@ def test_screen_genes_loaded() -> None:
         lists["carrier_tier3"].genes
     )
     assert not {"STRC", "SDHA", "SBDS", "SHANK3"} & set(screen)
+    # Dominant genes ClinGen's dosage file has no score 3 for, and the recessive GNE.
+    lost = {g.gene for g in screen.values() if g.placement == "dominant_loss"}
+    assert {"PAX6", "EHMT1", "RUNX2", "EPCAM", "SERPING1"} <= lost
+    assert screen["GNE"].inheritance == "AR"
     assert (screen["DPYD"].inheritance, screen["DPYD"].placement) == (
         "AR",
         "drug_response",

@@ -143,7 +143,7 @@ def cut_exons(
 
 
 def listed_genes() -> set[str]:
-    """The ACMG SF and carrier Tier 3 genes and the screen genes (760)."""
+    """The ACMG SF and carrier Tier 3 genes and the screen genes (775)."""
     lists = load_gene_lists()
     return (
         set(lists["acmg_sf"].genes)

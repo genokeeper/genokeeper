@@ -241,7 +241,8 @@ def deletion_versions(lab: Path, fasta_sha: str, grading: Grading) -> dict[str, 
         "deletions": json.dumps(
             {k: v for k, v in asdict(t).items() if k not in SHOWN_ONLY}, sort_keys=True
         ),
-        "megabase_rule": f"from {t.depth_decides_from} bp, over readable bases",
+        "megabase_rule": f"from {t.depth_decides_from} bp, over readable bases,"
+        " the fuller flank alone where both are short",
         "between_callers": " ".join(BETWEEN_CALLERS),
         "against_truth": " ".join(AGAINST_TRUTH),
         "delly_filter": caller_filter("delly", t.min_length),

@@ -43,10 +43,25 @@ CALLER_NAMES = {
 NO_DEPTH = "read depth does not support it"
 SHORT_DEPTH = "read depth does not show it, which a deletion this short often cannot"
 _NEAR_COPY = (
-    "{} of its exon sequence has a near copy elsewhere, where short reads cannot say which"
-    " copy lost a piece: a deletion there can be missed or belong to the copy, and MLPA with"
+    "{}% of its exon sequence has a near copy elsewhere, where short reads cannot say which"
+    " copy changed: a change there can be missed or belong to the copy, and MLPA with"
     " long-range PCR or long reads tell them apart"
 )
+# gene -> its caution: every screened gene with 20% or more of its exons (with their margins)
+# in UCSC's segmental duplications (CBS has its own line below).
+_SHARES = (
+    "CYP21A2:100 GBA1:100 SLC6A8:100 SMN1:100 HBA2:99 PMS2:88 HBA1:83 IKBKG:83 "
+    "FLG:82 SLC25A15:81 TIMM8A:78 PKD1:74 ANOS1:73 TRAPPC2:73 HYDIN:71 SOX2:64 "
+    "BCAP31:63 PTPN11:61 NUS1:58 SET:54 TBL1XR1:53 ABCD1:44 ODAD2:43 DIS3L2:42 "
+    "BPTF:41 RAD21:41 ARSL:40 DICER1:39 PKP2:39 TYR:39 FANCD2:38 HNRNPK:38 "
+    "TNXB:37 CHEK2:36 GK:35 LRP5:35 FXN:32 GATA4:31 NF1:31 PBX1:31 VWF:31 "
+    "DDX3X:30 CUL4B:28 IRF6:28 PARN:28 CALM1:27 BMPR1A:25 CP:24 HPS3:23 XIAP:23 "
+    "ANKRD11:22 KMT2C:22 ZEB2:21 "
+)
+NEAR_COPY = {
+    gene: _NEAR_COPY.format(share)
+    for gene, share in (pair.split(":") for pair in _SHARES.split())
+}
 _NO_UNIQUE_EXON = (
     "not covered: every exon has a near copy elsewhere, and short reads cannot say which"
     " copy lost a piece"
@@ -59,16 +74,13 @@ _NO_UNIQUE_EXON = (
 # homocystinuria allele is that common. A true deletion or depth loss sharing half of both
 # its length and either record's (reciprocal overlap, `min_reciprocal_overlap`) is `COMMON`.
 DELETION_SCREEN_LIMITS = {
+    **NEAR_COPY,
     "CBS": (
         "a deletion or depth loss of about 9 kb or more that shares half or more of both its"
         " length and that of one of gnomAD-SV's two common depth-only deletions over CBS (18"
         " kb and 126 kb; likely artefacts of GRCh38's false duplication of the region) is"
         " dropped as common, so the screens can miss a large deletion there"
     ),
-    # The share of a gene's exons (with their margins) in UCSC's segmental duplications.
-    "PMS2": _NEAR_COPY.format("88%"),
-    "PKD1": _NEAR_COPY.format("74%"),
-    "CHEK2": _NEAR_COPY.format("36%"),
     "STRC": _NO_UNIQUE_EXON + "; its copy number has a result of its own",
     "SDHA": _NO_UNIQUE_EXON,
     "SBDS": _NO_UNIQUE_EXON,
@@ -84,7 +96,8 @@ LABELS = frozenset({"scramble"})
 class Deletion:
     """One deletion either caller made; `callers` maps `"dysgu"` and/or `"delly"` to that
     caller's id and QUAL, `depth_ratio` is DELLY's inside read count over its two flanks'
-    together (None without a DELLY record). Of another `svtype` (`"DUP"`, `"INS"`), the same
+    together (None without a DELLY record), `depth_counts` those three read counts (inside,
+    left, right). Of another `svtype` (`"DUP"`, `"INS"`), the same
     shape: an insertion's `end` is `pos + 1` and `svlen` its inserted length, which
     `lower_bound` marks as only a minimum."""
 
@@ -98,6 +111,7 @@ class Deletion:
     svtype: str = "DEL"
     svlen: int | None = None
     lower_bound: bool = False
+    depth_counts: tuple[int, int, int] | None = None
 
     @property
     def length(self) -> int:

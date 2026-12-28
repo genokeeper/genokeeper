@@ -17,11 +17,13 @@ from genokeeper.deletions.screen import (
     PopulationSv,
     Shown,
 )
+from genokeeper.evidence.clinvar import X_LINKED_NOTE
 from genokeeper.evidence.predicted import (
     BOTH_COPIES,
     NOT_HAPLOINSUFFICIENT,
     ONE_RECESSIVE_COPY,
 )
+from genokeeper.genelists import load_screen_genes
 from genokeeper.sources import Collected, RunContext
 from genokeeper.sources.deletions import (
     CONFIRM_BY,
@@ -85,13 +87,14 @@ def _collect(
     haploinsufficient: frozenset[str] = HAPLOINSUFFICIENT,
     recall: Mapping[str, Mapping[str, tuple[int, int]]] = RECALL,
     inheritance: Mapping[str, str] | None = None,
+    male: bool = True,
 ) -> Collected:
     dropped = dropped or {}
     called = len(shown) + sum(dropped.values())
     source = DeletionSource(
         shown, called, dropped, not_run, p_wrong, haploinsufficient, recall
     )
-    ctx = replace(run_context(tmp_path), inheritance=dict(inheritance or {}))
+    ctx = replace(run_context(tmp_path, male=male), inheritance=dict(inheritance or {}))
     return source.collect(ctx)
 
 
@@ -597,6 +600,44 @@ def test_placement_override(tmp_path: Path) -> None:
     assert statement["reason"] == (
         f"{LIKELY_REASON}; a note; predicted, not classified; discuss with a geneticist"
     )
+
+
+def test_one_lost_x_linked_copy_in_a_woman_says_that_it_can_affect_her(
+    tmp_path: Path,
+) -> None:
+    """MECP2 is in carrier Tier 4, NSDHL in no list: each is placed as its small variants
+    are, with the same sentence. CASK is a screen gene for its recessive disease alone."""
+    genes = [("MECP2", "carrier"), ("NSDHL", "risks"), ("CASK", "carrier")]
+    for gene, topic in genes:
+        (row,) = _gene_rows(
+            _collect(
+                tmp_path,
+                [_shown(gene, chrom="chrX", pos=154_000_000, end=154_002_000)],
+                haploinsufficient=frozenset({"MECP2", "NSDHL"}),
+                male=False,
+            )
+        )
+        assert (row["kind"], row["topic"]) == ("finding", topic), gene
+        assert X_LINKED_NOTE in str(row["reason"]), gene
+
+
+def test_a_dominant_gene_clingen_has_not_scored_is_a_risk_that_says_why(
+    tmp_path: Path,
+) -> None:
+    (row,) = _gene_rows(
+        _collect(tmp_path, [_shown("PAX6")], haploinsufficient=frozenset())
+    )
+    assert (row["kind"], row["topic"]) == ("finding", "risks")
+    assert load_screen_genes()["PAX6"].reason in str(row["reason"])
+
+
+def test_a_near_copy_is_named_in_the_row(tmp_path: Path) -> None:
+    pkd1, nf1, atm = (
+        _gene_rows(_collect(tmp_path, [_shown(g)]))[0] for g in ("PKD1", "NF1", "ATM")
+    )
+    assert "74% of its exon sequence has a near copy" in str(pkd1["reason"])
+    assert "31% of its exon sequence has a near copy" in str(nf1["reason"])
+    assert "near copy" not in str(atm["reason"])
 
 
 def test_screen_genes_are_placed_by_the_list_they_came_from(tmp_path: Path) -> None:

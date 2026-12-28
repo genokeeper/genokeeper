@@ -15,7 +15,7 @@ loader's (`load_screen_genes`), not `parse_gene_list`'s. This module is a leaf: 
 no source and no evidence module, which import it.
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 from functools import cache
 from importlib.resources import files
@@ -39,7 +39,7 @@ SCREEN_GENES = "screen_genes.tsv"
 SCREEN_COLUMNS = ("gene", "inheritance", "placement", "reason")
 # How a loss in a screen gene is placed: through the gene gate, as any listed gene's
 # (`lof`), or as a drug-response finding instead (`drug_response`, A4).
-PLACEMENTS = frozenset({"lof", "drug_response"})
+PLACEMENTS = frozenset({"lof", "dominant_loss", "drug_response"})
 DPYD_NOTE = (
     "may reduce DPD activity: the EMA recommends a DPD test before systemic"
     " fluoropyrimidines and DPWG a DPYD test before any, and CPIC's guideline is for a"
@@ -192,15 +192,21 @@ def load_screen_genes() -> dict[str, ScreenGene]:
     return parse_screen_genes(folder.joinpath(SCREEN_GENES).read_text())
 
 
-def screen_lists(lists: Mapping[str, GeneList]) -> dict[str, GeneList]:
-    """`lists` as the structural screens place a loss by: a recessive screen gene is a
-    carrier gene there (in Tier 4), whichever way ACMG's lists or CGD leave it open, as
-    the file's rule took it for its recessive disease."""
+def screen_lists(
+    lists: Mapping[str, GeneList], haploinsufficient: Collection[str]
+) -> dict[str, GeneList]:
+    """`lists` as the structural screens place a loss by: a screen gene taken for its
+    recessive disease is a carrier gene there (in Tier 4), whichever way ACMG's lists or CGD
+    leave it open. An X-linked `haploinsufficient` one was not, and stays as listed."""
     tier4 = lists["carrier_tier4"]
     recessive = {
         g.gene: g.inheritance
         for g in load_screen_genes().values()
-        if g.placement == "lof" and g.inheritance != "AD"
+        if g.placement == "lof"
+        and (
+            g.inheritance == "AR"
+            or (g.inheritance == "XL" and g.gene not in haploinsufficient)
+        )
     }
     return {
         **lists,
