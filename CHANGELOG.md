@@ -3,10 +3,10 @@
 All notable changes to Genokeeper are listed here. Versions follow [Semantic
 Versioning](https://semver.org); until 1.0, a minor version may change commands and outputs.
 
-## [Unreleased]
+## [0.5.1] — 2026-12-29
 
 A new demo command avoids an install that seems to hang on Python 3.15. No result and no grade changes, so
-there is nothing to run again for it. Your next `genokeeper refresh` does assess the stored calls again, because the
+there is nothing to run again for this version. Your next `genokeeper refresh` does assess the stored calls again, because the
 program's code changed.
 
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
@@ -18,6 +18,10 @@ program's code changed.
   `uv sync --python 3.14`, or run the demo's new command again.
 - `genokeeper demo` prints a line once the manifest, the store and the refresh log have matched their sha256.
 - The README and the PyPI page give the demo's size on disk, about 880 MB for a download of 690 MB.
+- The public HG002 demo is still the one built with 0.4.0.
+
+Thanks to Muhammad Haseem Ajaz (@haseemajaz), who reported this from a first run on Linux: `uvx` took Python 3.15,
+DuckDB has no wheel for it, and the install ran on for a long time in silence.
 
 ## [0.5.0] — 2026-12-27
 
