@@ -582,6 +582,7 @@ development_ancestry = "GWAS EUR 64.6%, EAS 30.1%, ASN 2.6%, OTH 1.7%, AFR 1%"
 evaluations = [["PPM009295", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 weak = true
+caution = "a rare disease: a high decile still means a low chance of it"
 
 # Sun-damaged skin that can turn into squamous cell carcinoma: OR per SD 2.38 in QSKIN.
 [[score]]
@@ -592,6 +593,7 @@ publication = "Parasuraman A et al., Am J Transplant 2026, doi:10.1016/j.ajt.202
 development_ancestry = "GWAS EUR 100%"
 evaluations = [["PPM038281", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+caution = "it comes from sun exposure on fair skin first, and the score was tested in Australia"
 
 # The publication's own GWAS without the Estonian Biobank, evaluated there: HR per SD 1.31
 # over 2,517 new cases.
@@ -732,6 +734,11 @@ why = "evaluated only in UK Biobank or for COPD"
 condition = "intracranial aneurysm"
 topic = "risks"
 why = "the scores hardly tell who has an aneurysm (odds ratio per SD 1.09 to 1.12), and their authors advise against using them in care"
+
+[[not_covered]]
+condition = "uterine fibroids"
+topic = "risks"
+why = "the best open score for Europeans (PGS002263, AUROC 0.60) can use at most about 76% of its variants, whoever is scored: most of its insertions and deletions do not say which allele is the reference; the others tell less, or were built and tested only in Taiwan"
 
 # --- research scores -----------------------------------------------------------------------
 #
@@ -1190,7 +1197,7 @@ publication = "Roberts GHL et al., Am J Hum Genet 2019, doi:10.1016/j.ajhg.2019.
 development_ancestry = "GWAS EUR 100%"
 evaluations = [["PPM001761", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "only 48 variants, below the rule's 100,000, and the catalog does not say that its evaluation sample (1,827 cases of 4,008; Roberts 2019) lies outside the GWAS"
+why = "only 48 variants, below the rule's 100,000, and the catalog does not say that its evaluation sample (1,827 cases of 4,008; Roberts 2019) lies outside the GWAS; two of its variants, the heaviest among them (HLA-DQB1), are written in a form that matches no call, so everyone is scored without them"
 
 [[research_score]]
 pgs_id = "PGS000461"  # PRSWEB_PHECODE172.22_GWAS-Catalog-r2019-05-03-X172.22_P_5e-08_MGI_20200608, 13 variants, GWAS Hits
@@ -1201,17 +1208,6 @@ development_ancestry = "GWAS EUR 100%; development EUR 100%"
 evaluations = [["PPM001146", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 why = "only 13 variants, below the rule's 100,000, and evaluated in the cohort it was tuned in (OR per SD 1.49 in the Michigan Genomics Initiative; Fritsche 2020)"
-
-[[research_score]]
-pgs_id = "PGS002263"  # PRS_UF, 4,457 variants, PRSice
-condition = "uterine fibroids"
-trait_efo = "MONDO_0007886"  # uterine corpus leiomyoma
-publication = "Piekos JA et al., Hum Genet 2022, doi:10.1007/s00439-022-02442-z"
-development_ancestry = "GWAS EUR 100%; development NR 100%"
-evaluations = [["PPM012882", "EUR"]]
-licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "only 4,457 variants, below the rule's 100,000 (OR per SD 1.35 and AUROC 0.60 in 26,637 Europeans of eMERGE; Piekos 2022)"
-sex = "female"
 
 [[research_score]]
 pgs_id = "PGS003447"  # PRS14_endo, 14 variants, GWAS-significant variants

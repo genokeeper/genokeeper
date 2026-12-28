@@ -361,7 +361,7 @@ goes at the next run that reuses its results. One that cannot be deleted is name
 next run. On a Mac Docker's virtual machine keeps deleted files open, so the run empties them first, and
 their space comes back without a restart of Docker Desktop (measured on DeepVariant's step, not on this one). What
 still needs a restart: [Freeing disk](operations.md#freeing-disk).
-48 more scores outside the chosen set (`[[research_score]]`
+47 more scores outside the chosen set (`[[research_score]]`
 in `src/genokeeper/resources/pgs/scores.toml`, each with `why`) run apart, in pgsc_calc runs of
 their own, so the chosen scores' cache stays as it was, and are stored as research: validity
 limited, topic research, never actionable, returned only to `--gene`, `--marker` or `--text`

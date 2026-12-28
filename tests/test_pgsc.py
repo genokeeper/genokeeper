@@ -1040,6 +1040,14 @@ def test_weak_score_carries_the_reason(tmp_path: Path) -> None:
     assert json.loads(row["claim"])["weak"] is True
 
 
+def test_a_caution_ends_the_reason_of_a_scored_row(tmp_path: Path) -> None:
+    score = replace(CAD, caution="a rare disease")
+    source = PrsSource(scores=[score], results={CAD.pgs_id: _result(0.9)}, apoe=())
+    con, _ = _store(tmp_path, source)
+    row = _statement(con, f"pgsc_calc:{CAD.pgs_id}")
+    assert row["reason"] == f"{DECILE_REASON}; a rare disease"
+
+
 def test_weak_score_below_overlap_keeps_both_reasons(tmp_path: Path) -> None:
     weak = replace(CAD, weak=True)
     source = PrsSource(scores=[weak], results={CAD.pgs_id: _result(0.6)}, apoe=())

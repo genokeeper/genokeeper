@@ -118,6 +118,7 @@ NOT_COVERED = (
     ("hair colour", Topic.TRAITS),
     ("FEV1", Topic.WELLNESS),
     ("intracranial aneurysm", Topic.RISKS),
+    ("uterine fibroids", Topic.RISKS),
 )
 
 _SCORE = (
@@ -191,7 +192,6 @@ def test_a_score_names_the_one_sex_it_is_for() -> None:
     research = {s.condition: s.sex for s in load_research_scores() if s.sex is not None}
     assert research == {
         "male-pattern baldness": "male",
-        "uterine fibroids": "female",
         "endometriosis": "female",
         "endometrial cancer": "female",
     }
@@ -203,6 +203,17 @@ def test_weak_must_be_boolean() -> None:
     assert parse_scores(_SCORE + "weak = true\n")[0].weak is True
     with pytest.raises(ValueError, match="PGS000001"):
         parse_scores(_SCORE + 'weak = "yes"\n')
+
+
+def test_a_score_can_carry_a_caution() -> None:
+    """What a decile cannot say by itself: a rare disease, or one that mostly comes from the
+    sun, says so in the row and not only in the skill."""
+    cautions = {s.condition: s.caution for s in load_scores() if s.caution}
+    assert set(cautions) == {"idiopathic pulmonary fibrosis", "actinic keratosis"}
+    assert "rare" in cautions["idiopathic pulmonary fibrosis"]
+    assert "sun" in cautions["actinic keratosis"]
+    with pytest.raises(ValueError, match="PGS000001: caution"):
+        parse_scores(_SCORE + 'caution = " "\n')
 
 
 def test_not_covered_list() -> None:
@@ -230,7 +241,7 @@ def test_not_covered_ids_are_unique_slugs() -> None:
     assert NotCovered("lipoprotein(a)", Topic.WELLNESS, "w").slug == "lipoprotein-a"
     assert NotCovered("Crohn's disease", Topic.RISKS, "w").slug == "crohn-s-disease"
     slugs = [e.slug for e in load_not_covered()]
-    assert len(set(slugs)) == len(slugs) == 25
+    assert len(set(slugs)) == len(slugs) == 26
     assert all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug) for slug in slugs)
     with pytest.raises(ValueError, match="duplicate"):
         parse_not_covered(_not_covered("Hair colour") + _not_covered("hair-colour"))
@@ -309,7 +320,7 @@ def test_the_shipped_research_scores() -> None:
     """Every `[[research_score]]` of the packaged list parses (`why` included) and none
     repeats a chosen score."""
     research = load_research_scores()
-    assert len(research) == 48
+    assert len(research) == 47
     chosen = {s.pgs_id for s in load_scores()}
     assert not {s.pgs_id for s in research} & chosen
     assert all(s.why.strip() and s.evaluations for s in research)

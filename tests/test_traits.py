@@ -501,7 +501,9 @@ def test_aldh2_never_calls_alcohol_safe(tmp_path: Path) -> None:
                 (
                     "two inactive ALDH2 copies: the body can hardly clear acetaldehyde, made"
                     " from alcohol, so even a little alcohol usually brings a strong reaction"
-                    " (flushing, nausea, fast heartbeat)"
+                    " (flushing, nausea, fast heartbeat); few people with two copies can drink"
+                    " much, and only that keeps their risk of cancer of the oesophagus from"
+                    " alcohol low"
                 ),
             ),
         ),

@@ -12,8 +12,8 @@ its reason the rate, and what pgsc_calc computed is kept in the claim's `WITHHEL
 for the agent (`sources.withheld`); one pgsc_calc gave no percentile at a passing rate is
 unassessed for that reason. A score for one sex (`Score.sex`) is unassessed as not applicable
 to the other, and as undetermined where the run cannot tell (`sex.score_sex`), with no
-percentile kept in either case. A weak score (slice 3g) adds `WEAK_REASON` last, scored or not,
-and each condition no score qualifies for is one unassessed `pgsc_calc:not-covered:<slug>`.
+percentile kept in either case. A weak score (slice 3g) adds `WEAK_REASON`, scored or not, and a
+scored one its `Score.caution` last; each condition no score qualifies for is one unassessed `pgsc_calc:not-covered:<slug>`.
 
 A research score (`ResearchScoreSource`, a research layer: `sources.research`) is one
 `pgsc_calc:research:<PGS ID>` statement, limited and under the research topic, whatever its
@@ -162,6 +162,7 @@ def _score_row(
             why,
             None if unscored else DECILE_REASON,
             WEAK_REASON if score.weak else None,
+            None if unscored else score.caution,
         )
         if r
     ]
