@@ -27,11 +27,11 @@ calibration table first (below). A new demo command also avoids an install that 
   three variants, ClinVar's own record of it moves from "limited" to "not assessed" and points to the ClinPGx
   result (BR-232).
 - **ClinPGx's results for named alleles and HLA types now show, matched to the diplotype PharmCAT called.** ClinPGx writes
-  some results for alleles, such as `NAT2*5` or `HLA-B*15:02`, and not for a variant; they were dropped without a word.
+  some results for alleles, such as `NAT2*5` or `HLA-B*15:02`, and not for a variant; ClinPGx's results for them were dropped without a word.
   For the 15 of 30 such results whose drug PharmCAT does not name, you now see a statement with your diplotype. ClinPGx's
   texts speak of pairs of alleles, so only the sentence about your pair is shown, with ClinPGx's caveat after it. Where the
   source gives a direction for a risk of a toxic reaction (isoniazid and liver injury in NAT2; severe skin reactions
-  with HLA-B types), the statement is a finding or not; for every other result, where ClinPGx speaks of how the drug is handled
+  with HLA-B types, where both HLA callers agree on the type), the statement is a finding or not; for every other result, where ClinPGx speaks of how the drug is handled
   or of a dose, it says "direction unclear" and gives ClinPGx's level of evidence in its own words. On the public genome HG002 this
   adds 15 statements: 4 not-a-finding (isoniazid in NAT2 *4/*6, and 3 HLA types not carried) and 11 not assessed, 5 of them
   because CYP2D6 has no call. (BR-231)

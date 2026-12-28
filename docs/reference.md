@@ -700,7 +700,10 @@ by one allele: a sentence is kept only when its subject, read by a closed gramma
 allele") is not read, so a sentence that names one is not matched. All 113 texts of these 15 annotations were read by eye
 against the grammar. A direction is read only where the annotation is about a toxic reaction and the sentence has one
 outcome, a risk: isoniazid and the HLA types (methazolamide, "antiepileptics", sulfamethoxazole/trimethoprim). An increased
-risk is "less favourable", a decreased one "more favourable"; an HLA type the person does not carry is a non-finding. For the other
+risk is "less favourable", a decreased one "more favourable"; an HLA type the person does not carry is a non-finding. An HLA type is read
+only where OptiType and T1K agree on it, positive or negative (PharmCAT's diplotype is OptiType's alone, and the callers must
+agree only at `HLA-B*15:02`, `*57:01` and `*58:01`); where they differ, or one made no call, it is unassessed and says so
+(the store's `hla:` rows ask the same of the types they hold). For the other
 10 (how the drug is handled: oxycodone, bupropion, rabeprazole, clobazam and others) and for tramadol, whose texts all speak of
 a dose, the statement is unassessed, the reason says "direction unclear", and ClinPGx's level is
 given in its own words ("a moderate level of evidence"). It is also unassessed where PharmCAT gives no single

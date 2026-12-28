@@ -1034,7 +1034,7 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   `text` is only the sentence that is about this pair, with ClinPGx's caveat after it
   ("However, conflicting evidence has been reported."); say the caveat. The direction is read
   only for a risk of a toxic reaction (a non-finding for an HLA type the person does not carry, with no
-  text); for any other the reason says "direction unclear", with no sentence and the page: say
+  text), and only where OptiType and T1K agree on the type (else unassessed, "the two HLA callers do not agree"); for any other the reason says "direction unclear", with no sentence and the page: say
   that it is unclear and why, and never read a direction into how a drug is handled. The reason also
   gives ClinPGx's level in its own words ("a moderate level of evidence"): say it.
   Where PharmCAT gives no single diplotype with a phenotype for the gene, none of this is

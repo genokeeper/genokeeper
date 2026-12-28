@@ -21,12 +21,14 @@ from genokeeper.evidence.pharmgkb import (
     read_clinical_annotations,
 )
 from genokeeper.evidence.star_alleles import is_star, read_pair
+from genokeeper.pgx.hla import hla_outside
 from genokeeper.pgx.outside import OutsideCall
 from genokeeper.pgx.pharmcat import GeneResult
 from genokeeper.pipeline import check_calls
 from genokeeper.query import Filters, query, unassessed_reason
 from genokeeper.sources import Collected, write_collected
 from genokeeper.sources.pharmgkb import (
+    HLA_CALLERS_DIFFER,
     NO_DIPLOTYPE,
     NO_PAIR_TEXT,
     NOT_CARRIED,
@@ -88,6 +90,18 @@ ANTIEPILEPTICS = Ann(
     drugs="antiepileptics",
     phenotypes="Stevens-Johnson Syndrome",
     texts=(_SCAR.format(t="15:02"),),
+)
+# One annotation for two HLA types, neither of them one PharmCAT reads itself.
+COTRIMOXAZOLE = Ann(
+    "1451704000",
+    "HLA-B*13:01, HLA-B*38:02",
+    "HLA-B",
+    "2A",
+    ("*13:01", "*38:02"),
+    category="Toxicity",
+    drugs="sulfamethoxazole / trimethoprim",
+    phenotypes="Stevens-Johnson Syndrome",
+    texts=(_SCAR.format(t="13:01"), _SCAR.format(t="38:02")),
 )
 # The same texts without the word "risk" are about how a drug is handled.
 CLOBAZAM = Ann(
@@ -300,6 +314,17 @@ def _result(
     return GeneResult(gene, diplotype, phenotype, None, source, (), ())
 
 
+def _hla(optitype: str, t1k: str) -> OutsideCall:
+    """HLA-B's outside call from two callers' diplotypes (`*38:01/*07:02`), as the run makes it."""
+
+    def call(text: str) -> tuple[str, str]:
+        first, second = text.split("/")
+        return first, second
+
+    found = hla_outside({"HLA-B": call(optitype)}, {"HLA-B": call(t1k)})
+    return next(c for c in found if c.gene == "HLA-B")
+
+
 def _statement(
     tmp_path: Path,
     ann: Ann,
@@ -321,7 +346,10 @@ def _statement(
 
 def test_a_carried_hla_type_is_a_finding_in_the_sources_words(tmp_path: Path) -> None:
     s = _statement(
-        tmp_path, ANTIEPILEPTICS, _result("HLA-B", "*15:02/*38:01", "*15:02 positive")
+        tmp_path,
+        ANTIEPILEPTICS,
+        _result("HLA-B", "*15:02/*38:01", "*15:02 positive"),
+        _hla("*15:02/*38:01", "*15:02/*38:01"),
     )
     assert (s["kind"], s["vid"], s["topic"], s["validity"]) == (
         "finding",
@@ -347,7 +375,10 @@ def test_a_carried_hla_type_is_a_finding_in_the_sources_words(tmp_path: Path) ->
 
 def test_an_hla_type_not_carried_is_a_quiet_non_finding(tmp_path: Path) -> None:
     s = _statement(
-        tmp_path, ANTIEPILEPTICS, _result("HLA-B", "*35:08/*38:01", "*15:02 negative")
+        tmp_path,
+        ANTIEPILEPTICS,
+        _result("HLA-B", "*35:08/*38:01", "*15:02 negative"),
+        _hla("*35:08/*38:01", "*35:08/*38:01"),
     )
     assert s["kind"] == "non_finding"
     assert NOT_CARRIED in str(s["reason"])
@@ -449,7 +480,14 @@ def test_the_store_and_the_runs_check_take_a_gene_level_statement(
             _result("HLA-B", "*15:02/*38:01", "*15:02 positive"),
         ),  # a finding
     ]
-    star = [(_read(a, tmp_path), r, None) for a, r in sources]
+    star = [
+        (
+            _read(a, tmp_path),
+            r,
+            _hla("*15:02/*38:01", "*15:02/*38:01") if r.gene == "HLA-B" else None,
+        )
+        for a, r in sources
+    ]
     source = PharmGkbSource([], 2, {}, "20261205", star=star)
     called = Collected(
         tool="pharmcat",
@@ -488,3 +526,52 @@ def test_the_store_and_the_runs_check_take_a_gene_level_statement(
     (site,) = result["unassessed_sites"]
     assert (site["gene"], unassessed_reason(site)) == ("NAT2", NO_PAIR_TEXT)
     assert [f["gene"] for f in result["findings"]] == ["HLA-B"]
+
+
+@pytest.mark.parametrize(
+    ("optitype", "t1k"),
+    [
+        ("*38:01/*07:02", "*38:02/*07:02"),  # OptiType: not carried, T1K: carried
+        ("*38:02/*07:02", "*38:01/*07:02"),  # the other way
+        ("*13:02/*07:02", "*13:01,*13:02/*07:02"),  # T1K cannot tell which of two
+        ("*38:01/*07:02", "*38:01/?"),  # T1K dropped an allele
+    ],
+)
+def test_an_hla_verdict_needs_both_callers_to_agree_on_the_type(
+    tmp_path: Path, optitype: str, t1k: str
+) -> None:
+    """OptiType and T1K must agree only at the types PharmCAT reads (`PGX_HLA`); a type
+    ClinPGx's text is about may be one they differ on, and then there is no verdict."""
+    result = _result("HLA-B", optitype, "*15:02 negative")
+    outside = _hla(optitype, t1k)
+    assert outside.unresolved_reason is None  # the gene itself is resolved
+    s = _statement(tmp_path, COTRIMOXAZOLE, result, outside)
+    assert s["kind"] == "unassessed"
+    assert (
+        HLA_CALLERS_DIFFER in str(s["reason"]) and HLA_CALLERS_DIFFER in NOT_CONCLUDED
+    )
+    claim = json.loads(str(s["claim"]))
+    assert (claim["direction"], claim["text"]) == (None, None)
+
+
+def test_an_hla_verdict_is_unassessed_where_the_run_has_no_outside_call(
+    tmp_path: Path,
+) -> None:
+    s = _statement(
+        tmp_path,
+        ANTIEPILEPTICS,
+        _result("HLA-B", "*15:02/*38:01", "*15:02 positive"),
+    )
+    assert s["kind"] == "unassessed" and HLA_CALLERS_DIFFER in str(s["reason"])
+
+
+@pytest.mark.parametrize(
+    ("diplotype", "kind"),
+    [("*38:02/*07:02", "finding"), ("*38:01/*07:02", "non_finding")],
+)
+def test_an_hla_verdict_is_given_where_both_callers_agree(
+    tmp_path: Path, diplotype: str, kind: str
+) -> None:
+    result = _result("HLA-B", diplotype, "*15:02 negative")
+    s = _statement(tmp_path, COTRIMOXAZOLE, result, _hla(diplotype, diplotype))
+    assert s["kind"] == kind

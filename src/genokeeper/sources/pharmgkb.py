@@ -28,6 +28,7 @@ HGDP+1kGP panel (null where the panel has none). No dosing text reaches the stor
 """
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -42,6 +43,7 @@ from genokeeper.evidence.pharmgkb import (
 from genokeeper.evidence.star_alleles import read_pair
 from genokeeper.genotype.gvcf import Allele, Called
 from genokeeper.genotype.reliability import Reliability
+from genokeeper.pgx.hla import agree_on
 from genokeeper.pgx.outside import OutsideCall
 from genokeeper.pgx.pharmcat import GeneResult
 from genokeeper.sources import Collected, Fields, Row, RunContext, panel
@@ -72,6 +74,7 @@ PAIR_NOT_READ = (
 PAIR_NO_DIRECTION = (
     "direction unclear: ClinPGx's sentences for your pair give no single direction"
 )
+HLA_CALLERS_DIFFER = "direction unclear: the two HLA callers do not agree on the type ClinPGx's text is about"
 NOT_CARRIED = (
     "you do not carry the HLA type ClinPGx's text is about, as PharmCAT was given it"
 )
@@ -83,6 +86,7 @@ NOT_CONCLUDED = (
     NO_PAIR_TEXT,
     PAIR_NOT_READ,
     PAIR_NO_DIRECTION,
+    HLA_CALLERS_DIFFER,
 )
 
 
@@ -152,9 +156,20 @@ def _pair_reading(
         return Kind.UNASSESSED, None, None, NO_DIPLOTYPE
     if annotation.categories != ("Toxicity",):  # a direction is read for a risk only
         return Kind.UNASSESSED, None, None, PAIR_NOT_READ
+    hla = annotation.gene.startswith("HLA-")
+    if (
+        hla
+        and not (
+            outside is not None
+            and agree_on(
+                outside.callers, re.findall(r"\*\d+(?::\d+[A-Z]?)?", annotation.variant)
+            )
+        )
+    ):  # OptiType's diplotype alone is not a verdict on a type the callers need not agree on
+        return Kind.UNASSESSED, None, None, HLA_CALLERS_DIFFER
     reading = read_pair(annotation, diplotype.split("/"))
     if reading is None:
-        if annotation.gene.startswith("HLA-"):
+        if hla:
             return Kind.NON_FINDING, None, None, NOT_CARRIED
         return Kind.UNASSESSED, None, None, NO_PAIR_TEXT
     why = None if reading.direction else PAIR_NO_DIRECTION
