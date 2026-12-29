@@ -195,7 +195,8 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   commands, options, JSON fields, exit codes and settings that keep their name and meaning until 2.0. Your results are not
   promised: they change with the sources. What changes now, before that promise:
   - A new store is `reports/genokeeper.duckdb`. **You need not rename yours:** `reports/genomelab.duckdb` is found and used
-    under its name. With both there, the new name is used and a line says so. In the JSON, a new run's `claim.schema` is
+    under its name. With both there, the new name is used and a line says so. When the store is a link whose
+    disk is not connected, `run` and `refresh` refuse at once and say so. In the JSON, a new run's `claim.schema` is
     `genokeeper.claim/1`; your explanations are found as before, and none is asked for again because of it.
   - `run --gvcf` is the new name of `run --vcf`, which still works. A run from a gVCF, `explain` with a `gpt-` model and
     `calibrate --platform illumina` are now called experimental.

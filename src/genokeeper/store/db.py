@@ -109,6 +109,21 @@ def _say_both(new: Path, old: Path) -> None:
     )
 
 
+class StoreUnreachable(OSError):
+    """The store is a link whose target is not there; `cli.main` ends with 2 on it."""
+
+
+def check_link(store: Path) -> None:
+    """Refuse (`StoreUnreachable`) a store that is a link to nothing: DuckDB would make a new one
+    at its target, which the real one hides once its disk is back. A command that writes the
+    store calls this before anything else, and `connect` calls it again."""
+    if store.is_symlink() and not store.exists():
+        raise StoreUnreachable(
+            f"the findings store {store} is a link to {store.readlink()}, which is not there:"
+            " the disk that holds it may not be connected; nothing was written to the store"
+        )
+
+
 class StoreTooNew(RuntimeError):
     """The store was written by a newer genokeeper, whose schema this code does not know."""
 
@@ -175,6 +190,7 @@ def connect(path: Path) -> duckdb.DuckDBPyConnection:
     """Open (or create) the store at `path`, create its schema if missing and record
     `SCHEMA_VERSION` in a new one; refuse, untouched, a store another schema version
     wrote (`StoreTooNew`, `StoreTooOld`)."""
+    check_link(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(path))
     try:

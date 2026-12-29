@@ -673,6 +673,7 @@ from genokeeper.store.db import (
     RowType,
     StoreTooNew,
     StoreTooOld,
+    check_link,
     check_schema_version,
     connect,
     export_snapshots,
@@ -937,6 +938,7 @@ def _check_store(store: Path) -> None:
     process holding it read-only (a `genokeeper query`) passes here, as DuckDB lets a second
     reader in, and is refused only when the run opens the store to write. A missing store
     is fine: the run creates it."""
+    check_link(store)
     if not store.is_file():
         return
     try:
@@ -6678,6 +6680,7 @@ def _genome_command(args: argparse.Namespace) -> int:
 
 def _genome(args: argparse.Namespace) -> int:
     paths = load_paths()
+    check_link(store_path(paths.reports))
     accepted: calls.Accepted | None = None
     found: Path | tuple[Path, Path] | None = None
     try:

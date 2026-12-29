@@ -83,7 +83,7 @@ from genokeeper.pipeline import (
 )
 from genokeeper.query import Filters, open_store
 from genokeeper.refresh_log import RefreshRecord, SourceOutcome, SourceStatus
-from genokeeper.store.db import Kind, store_path
+from genokeeper.store.db import Kind, check_link, store_path
 
 if TYPE_CHECKING:
     from genokeeper.cli import Subparsers
@@ -627,6 +627,7 @@ def _command(args: argparse.Namespace) -> int:
 
         print("\n".join(plan(paths)))
         return 0
+    check_link(store_path(paths.reports))
     try:
         model, tone = style()  # refused before the run, not at its explain step
     except ValueError as e:

@@ -280,9 +280,24 @@ def test_a_store_under_the_old_name_is_used_and_not_renamed(
     assert not (reports / STORE_NAME).exists()
 
 
-def test_a_link_to_a_disk_not_mounted_is_a_store(tmp_path: Path) -> None:
-    (tmp_path / OLD_STORE_NAME).symlink_to(tmp_path / "gone" / "store.duckdb")
-    assert store_path(tmp_path) == tmp_path / OLD_STORE_NAME
+@pytest.mark.parametrize("name", [STORE_NAME, OLD_STORE_NAME])
+@pytest.mark.parametrize("mounted", ["", "disk"])  # its empty mount folder may stay
+def test_a_store_on_a_disk_not_connected_is_refused_before_anything(
+    home: Path, capsys: pytest.CaptureFixture[str], name: str, mounted: str
+) -> None:
+    """A new store at the link's target, or beside it, would split the results in two."""
+    (home / "reports").mkdir()
+    (home / mounted).mkdir(exist_ok=True)
+    store, target = home / "reports" / name, home / "disk" / "s.duckdb"
+    store.symlink_to(target)
+    before = sorted(home.rglob("*"))
+    for command in ("run", "refresh"):
+        assert cli.main([command]) is Exit.REFUSED
+        (line,) = capsys.readouterr().err.splitlines()
+        assert f"{store} is a link to {target}" in line and "disk" in line
+    with pytest.raises(db.StoreUnreachable):
+        connect(store)
+    assert sorted(home.rglob("*")) == before
 
 
 def test_only_store_path_knows_where_the_store_is() -> None:

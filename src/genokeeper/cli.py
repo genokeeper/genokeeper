@@ -26,6 +26,7 @@ from genokeeper.calibrate import build as calibrate
 from genokeeper.demo import install as demo
 from genokeeper.evidence import frequency
 from genokeeper.exits import Exit
+from genokeeper.store.db import StoreUnreachable
 
 type Subparsers = argparse._SubParsersAction[argparse.ArgumentParser]
 type Registrar = Callable[[Subparsers], None]
@@ -72,4 +73,8 @@ def main(argv: list[str] | None = None) -> int:
     if handler is None:
         parser.print_usage(sys.stderr)
         return Exit.REFUSED
-    return Exit(handler(args))
+    try:
+        return Exit(handler(args))
+    except StoreUnreachable as e:
+        print(f"genokeeper: {e}", file=sys.stderr)
+        return Exit.REFUSED
