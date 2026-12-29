@@ -1680,7 +1680,8 @@ The Doctor sheet is one page to print or save as a PDF, two sheets of paper for 
 every result of the groups for a doctor, a prescriber and family planning at the default thresholds, each with
 its accuracy and the cautions stored with it: the reason, the call's warnings, the note on a man's one X. A
 ClinVar result says what its copies usually mean, by the placement it was graded with (`labels.copies_mean`):
-a carrier, a risk, or not known. Under the results for a prescriber stand the genes not read or read in part, then
+a carrier, a risk, or not known, always of the gene and not of the disease named. Its title names the
+diseases as the list does (`recordDiseases` in `common.js`): where every disease of the record needs two copies, it says so of the record alone. Under the results for a prescriber stand the genes not read or read in part, then
 by its state on the Medicines tab every medicine whose result is not printed above; then the familiar tests of "What was checked", those not checked at all first. What is left out is
 named by kind and number, but for the closed topic, of which the page says to everybody only that it is never
 printed. The sheet is the same whatever the reader chose, searched or opened. It names the run, ClinVar's
@@ -1717,7 +1718,7 @@ convenience and no protection: the file holds them, and `query`, `show`, `genoty
 print them. A record that names a disease of the topic beside another one (`labels.aside`) keeps its row,
 without that name in any of its texts (the stored note, a warning, an explanation, ClinPGx's words), and one line, "This record says more, which not everyone
 wants to read", opens the rest for that row; opening the topic opens it for all. A line under "To watch" or "Excluded by screening" does the same. A search for the disease does not
-find such a row until then, and the Doctor sheet never prints the name or says that one was left out. Each row also says how accurate it is (the measured chance that the reading is wrong, a
+find such a row until then, and the Doctor sheet never prints the name; it says that the record says more only where no disease of one copy is left in it. Each row also says how accurate it is (the measured chance that the reading is wrong, a
 score's own limit, or that it was not measured) and, where there is one, which ordinary test
 answers better.
 

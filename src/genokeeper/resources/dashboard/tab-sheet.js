@@ -2,7 +2,8 @@
 
 // The same whatever the reader chose or opened: the default thresholds, no search, and never a
 // result of the closed topic (`closed`, not `shows`; `data.items`, not `item`, so that a record
-// naming one of its diseases beside another prints without it and without a word of it). No score is for a doctor (`audience`).
+// naming one of its diseases beside another prints without it; only where none is left that one copy
+// causes does the line say that the record says more). No score is for a doctor (`audience`).
 // One rule for paper: what is left out is named by kind and count (`leftOut`), and a printed
 // result carries every caution stored with it (`cautions`).
 const SHEET_GROUPS = ["doctor", "prescriber", "family"];
@@ -30,13 +31,10 @@ function sheetResult(f) {
   const evidence = `${t("evidence")}: ${M.levels[f.validity.level][0]}`;
   // A ClinVar finding as gene, disease, copies and what they usually mean; any other as its row.
   if (means) {
-    const named = [...new Set(f.diseases.map(diseaseName))];
     const [, said, stars] = /^(.*?)( \(\d★\))?$/.exec(readable(f.validity.source_level));
-    // The diseases that need two copies stand apart, as in the Results tab.
-    const two = f.claim.two_copies_condition;
-    const none = t(two ? "sheet_no_own_disease" : "sheet_no_disease");
-    const apart = two ? t("two_copies", { names: two.split("|").map((name) => diseaseName(readable(name))).join(", ") }) : "";
-    line.append(el("b", "", `${f.gene}: ${named.length ? firstThree(named) : none}${apart}`),
+    const held = namesHeld(f);
+    const named = recordDiseases(f, diseaseName) || (held ? "" : t("sheet_no_disease"));
+    line.append(el("b", "", [f.gene, named].filter(Boolean).join(": ")), ...(held ? [el("div", "note", t("held_back"))] : []),
       el("div", "", `${M.sheet_copies[f.genotype.dosage]}. ${means}`),
       el("div", "note", [`ClinVar: ${term(said)}${stars ?? ""}`, f.marker.rsid, `GRCh38 ${f.marker.grch38}`, evidence].filter(Boolean).join(" · ")));
   } else {

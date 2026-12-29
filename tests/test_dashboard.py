@@ -1784,7 +1784,7 @@ def test_a_disease_of_the_topic_beside_another_waits_for_the_click(
     names: list[str], lang: str, tmp_path: Path
 ) -> None:
     """The row stays, with its other diseases and one line that names nothing; the click, or
-    the topic opened, shows the rest, and the sheet never says a word of it."""
+    the topic opened, shows the rest, and the sheet, where a disease is left, never says a word of it."""
     data = {**_mixed(names, tmp_path), "lang": lang}
     own = dashboard.messages("ru" if lang == "ru" else "en")
     closed = _rendered(data, tmp_path)
@@ -1922,9 +1922,9 @@ def test_a_row_about_one_copy_names_apart_what_needs_two(
         ],
     )
     text = _rendered(payload(con, None, NO_CACHE), tmp_path)["feed"]["text"]
-    two = "only with two damaged copies: Saldino-Mainzer dysplasia, Retinitis pigmentosa 80"
-    assert f"Pathogenic, {claim['condition']}; {two}" in text
-    assert f"Pathogenic; {two}" in text
+    two = "two damaged copies: Saldino-Mainzer dysplasia, Retinitis pigmentosa 80"
+    assert f"Pathogenic, {claim['condition']}; only with {two}" in text
+    assert f"Pathogenic; ClinVar's record names only diseases that need {two}" in text
 
 
 def test_an_older_claim_on_the_topic_closes_nothing(tmp_path: Path) -> None:

@@ -43,7 +43,7 @@ def test_the_sheet_holds_every_result_for_a_doctor_and_no_other(
 ) -> None:
     text = _text(data, tmp_path)
     assert all(
-        f"G{i}: Hereditary breast ovarian cancer One copy. One copy can be enough"
+        f"G{i}: Hereditary breast ovarian cancer One copy. One changed copy of this"
         in text
         for i in range(1, 8)
     )
@@ -52,7 +52,7 @@ def test_the_sheet_holds_every_result_for_a_doctor_and_no_other(
         in text
     )
     assert "Chance that this reading is wrong: under 0.1%" in text
-    assert "One copy. A carrier, usually without signs" in text
+    assert "One copy. For the recessive disease of this gene, a carrier" in text
     assert "NAT2: *1/*2" in text and "Medicines: hydralazine" in text
     assert not any(
         name in text for name in ("WEAK", "LOWQ", "APP:", "Alzheimer", "gout")
@@ -132,25 +132,25 @@ def test_ivacaftor_has_its_own_sentence(
     assert own["sheet_medicine_lists"]["advice"] not in text
 
 
-def test_a_result_of_one_copy_names_apart_what_needs_two(tmp_path: Path) -> None:
-    late = "Idiopathic_Parkinsonism"
+def test_a_name_held_back_among_those_that_need_two_is_told_of(tmp_path: Path) -> None:
+    """Then the sheet does not call the names it prints all the record has."""
     claim = {
         "type": "clinvar_germline",
         "classification": "Pathogenic",
         "condition": None,
-        "two_copies_condition": f"Saldino-Mainzer_dysplasia|{late}",
+        "two_copies_condition": "Saldino-Mainzer_dysplasia|Idiopathic_Parkinsonism",
     }
     con = connect(tmp_path / "two.duckdb")
     seed(con, [Row("clinvar:9", gene="IFT140", claim=claim)])
     data = payload(con, None, NO_CACHE)
     two = "only with two damaged copies: Saldino-Mainzer dysplasia"
-    said = "IFT140: no source here names a disease that one copy causes; "
-    text = _text(data, tmp_path)
-    assert f"{said}{two}" in text and "Parkinsonism" not in text
+    text, held = _text(data, tmp_path), messages("en")["held_back"]
+    assert f"IFT140: {two} {held}" in text and "Parkinsonism" not in text
     shown = _rendered(data, tmp_path)["feed"]["text"]
-    assert two in shown and "Parkinsonism" not in shown
+    assert two in shown and held in shown and "Parkinsonism" not in shown
     opened = _rendered(data, tmp_path, "", [("feed/0", "", "click")])["feed"]["text"]
-    assert f"{two}, Idiopathic Parkinsonism" in opened
+    only = "names only diseases that need two damaged copies: Saldino-Mainzer dysplasia"
+    assert f"{only}, Idiopathic Parkinsonism" in opened
 
 
 def test_the_medicines_name_no_more_than_was_read(
@@ -223,7 +223,7 @@ def test_a_printed_result_carries_the_cautions_stored_with_it(tmp_path: Path) ->
     text = _text(data, tmp_path)
     assert "It is the only copy: a man has one X" in text
     assert re.search(r"Note: hemizygous \(haploid locus\); .*chrX", text)
-    assert "LDLR: ClinVar names no disease One copy. It is not known" in text
+    assert "LDLR: ClinVar names no disease One copy. This program does not know" in text
     assert "Note: inheritance unknown; few reads" in text
     assert "Note: a false zero is possible; one caller only " in text
     # In Russian too, the terms the program has.
