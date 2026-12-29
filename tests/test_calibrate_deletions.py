@@ -11,7 +11,7 @@ from typing import Any
 
 import pysam
 import pytest
-from fixtures.genome_mini import FakeDeletions, lab_paths
+from fixtures.genome_mini import FakeDeletions, dellys_ratio, lab_paths
 from fixtures.grch38_mini import write_reference
 
 from genokeeper import pipeline
@@ -64,6 +64,7 @@ from genokeeper.deletions.screen import (
     Deletion,
     PopulationSv,
     Screen,
+    depth_disagrees,
     population_spans,
     rare,
     screen,
@@ -596,6 +597,7 @@ def _steps(
     cram.write_bytes(b"")
     for module in (callers, truvari):
         monkeypatch.setattr(module, "run_container", fake)
+    monkeypatch.setattr(pipeline, "over_readable", dellys_ratio)
     return pipeline.deletion_steps(
         tmp_path / "work",
         cram=cram,
@@ -787,6 +789,7 @@ def _hg002_lab(
     fake = FakeDeletions()
     for module in (callers, truvari):
         monkeypatch.setattr(module, "run_container", fake)
+    monkeypatch.setattr(pipeline, "over_readable", dellys_ratio)
     return paths
 
 
@@ -800,7 +803,11 @@ def test_calibrate_deletions_writes_a_table_the_run_accepts(
     lab = paths.lab
     table = build_deletions(paths, threads=2)
     (both,) = (hg002_dir(lab) / "pcrfree").glob("deletions_union/*/both")
-    lengths = [d.length for d in read_union(both) if d.length >= T.min_length]
+    lengths = [
+        d.length
+        for d in read_union(both)
+        if d.length >= T.min_length and not depth_disagrees(d, T)
+    ]
     long = sum(n >= T.long_from for n in lengths)
     assert 0 < long < len(lengths)
     assert table.bands["long"].calls == 2 * long
@@ -819,20 +826,40 @@ def test_calibrate_deletions_writes_a_table_the_run_accepts(
     assert open_deletions(lab, versions) == (table, None)
 
 
+def test_calibration_leaves_out_what_the_run_withholds_by_depth(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BR-044: the rates are of the calls the run grades, so a call the depth contradicts
+    from `depth_decides_from` on is not judged."""
+    paths = _hg002_lab(tmp_path, monkeypatch, (2000, 200, 40))
+    grading = load_grading()
+    rule = replace(grading.deletions, depth_decides_from=T.long_from)
+    table = build_deletions(paths, grading=replace(grading, deletions=rule), threads=2)
+    (both,) = (hg002_dir(paths.lab) / "pcrfree").glob("deletions_union/*/both")
+    long = [d for d in read_union(both) if d.length >= T.long_from]
+    held = [
+        d
+        for d in long
+        if d.depth_ratio is not None and d.depth_ratio >= T.max_depth_ratio
+    ]
+    assert 0 < len(held) < len(long)
+    assert table.bands["long"].calls == 2 * (len(long) - len(held))
+
+
 def test_versions_leave_out_the_wording_rule(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`likely_below` words a shown deletion and `depth_decides_from` withholds one; the
-    table reads neither, so changing them leaves the versions alone; a threshold the table
-    reads changes them."""
+    """`likely_below` words a shown deletion, so changing it leaves the versions alone; a
+    threshold the table reads changes them, `depth_decides_from` under its own name."""
     lab = _hg002_lab(tmp_path, monkeypatch, (2000,)).lab
     grading, fasta = load_grading(), "f" * 64
     d = grading.deletions
     versions = deletion_versions(lab, fasta, grading)
-    wording = replace(
-        grading, deletions=replace(d, likely_below=0.4, depth_decides_from=2000)
-    )
+    wording = replace(grading, deletions=replace(d, likely_below=0.4))
     assert deletion_versions(lab, fasta, wording) == versions
+    megabase = replace(grading, deletions=replace(d, depth_decides_from=2000))
+    changed = deletion_versions(lab, fasta, megabase)
+    assert {k for k in versions if versions[k] != changed[k]} == {"megabase_rule"}
     assert not any(name in versions["deletions"] for name in SHOWN_ONLY)
     # A table measured before `cautions` read `extra` is stale, not read as all inside.
     assert versions["extra"] == OUTSIDE_VERSION

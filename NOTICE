@@ -78,11 +78,11 @@ carries them.
 
 RBCeq2 allele positions (MIT)
 -----------------------------
-src/genokeeper/resources/bloodgroups/rbceq2_2.4.4_positions.tsv is cut from the GRCh38 column
-of rbceq2/resources/db.tsv inside the rbceq2 2.4.4 wheel (https://github.com/limcintyre/RBCeq2),
+src/genokeeper/resources/bloodgroups/rbceq2_2.4.5_positions.tsv is cut from the GRCh38 column
+of rbceq2/resources/db.tsv inside the rbceq2 2.4.5 wheel (https://github.com/limcintyre/RBCeq2),
 Copyright 2025 Australian Red Cross Lifeblood, under the MIT License
 (https://opensource.org/license/mit), whose full text is that wheel's
-rbceq2-2.4.4.dist-info/licenses/LICENSE. Modified: systems and positions only, the platelet
+rbceq2-2.4.5.dist-info/licenses/LICENSE. Modified: systems and positions only, the platelet
 antigens, RH and MNS left out (the file's header says how).
 
 

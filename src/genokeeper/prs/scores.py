@@ -51,7 +51,8 @@ class Score:
     population code) the choice rests on, whether its predictive power is weak, and
     whether its low end is the unfavourable one (HDL cholesterol, vitamin D: a score reads
     "high = more of the trait", which is the unfavourable end unless this says otherwise),
-    and the one sex it is for (None: anyone)."""
+    the one sex it is for (None: anyone), and what its decile cannot say by itself (`caution`:
+    a rare disease, one that mostly comes from something else)."""
 
     pgs_id: str
     evaluations: tuple[tuple[str, str], ...]
@@ -64,6 +65,7 @@ class Score:
     weak: bool = False
     low_unfavourable: bool = False
     sex: Sex | None = None
+    caution: str | None = None
 
     @property
     def evaluation_ancestry(self) -> set[str]:
@@ -89,7 +91,7 @@ def topic_for(efo_id: str) -> Topic:
 
 
 def _score(entry: dict[str, Any]) -> Score:
-    if set(entry) - {*_FLAGS, "sex"} != set(_FIELDS):
+    if set(entry) - {*_FLAGS, "sex", "caution"} != set(_FIELDS):
         raise ValueError(f"score fields {sorted(entry)}: expected {sorted(_FIELDS)}")
     flags = {flag: entry.get(flag, False) for flag in _FLAGS}
     for flag, value in flags.items():
@@ -102,6 +104,9 @@ def _score(entry: dict[str, Any]) -> Score:
     sex = entry.get("sex")
     if sex not in (None, "male", "female"):
         raise ValueError(f"{entry['pgs_id']}: sex {sex!r} is not male or female")
+    caution = entry.get("caution")
+    if caution is not None and (not isinstance(caution, str) or not caution.strip()):
+        raise ValueError(f"{entry['pgs_id']}: caution {caution!r} is no text")
     return Score(
         pgs_id=entry["pgs_id"],
         evaluations=evaluations,
@@ -112,6 +117,7 @@ def _score(entry: dict[str, Any]) -> Score:
         development_ancestry=entry["development_ancestry"],
         licence=entry["licence"],
         sex=sex,
+        caution=caution,
         **flags,
     )
 
@@ -119,7 +125,7 @@ def _score(entry: dict[str, Any]) -> Score:
 def parse_scores(text: str) -> tuple[Score, ...]:
     """The scores of a `scores.toml` text; `ValueError` for a missing field, a duplicate
     PGS ID or condition, an evaluation outside `POPULATIONS` and `MIXED`, or a `weak` that
-    is not a boolean, or a `sex` that is none."""
+    is not a boolean, a `sex` that is none, or a blank `caution`."""
     scores = [_score(entry) for entry in tomllib.loads(text)["score"]]
     for key in ("pgs_id", "condition"):
         values = [getattr(s, key) for s in scores]

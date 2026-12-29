@@ -16,6 +16,9 @@ argument added here is `gvcf_gq_binsize=1`, which keeps every GQ value in the re
 blocks (spec, stage 2a "Calling"). A male sample gets chrX and chrY as haploid contigs outside
 the GRCh38 PARs of config/grading.toml [par].
 
+Illumina's reads (the calibration's libraries) are called with the WGS model the pinned image
+holds: the same arguments with no checkpoint (`checkpoint=None`).
+
 The container runs offline from the pinned image (genokeeper.containers) behind the core gate
 as `dna:call`. DeepVariant writes into a work directory; the VCF, the gVCF and their indexes
 reach the output directory only after the container exits 0 with all four written, so a
@@ -73,7 +76,7 @@ def deepvariant_args(
     fasta: Path,
     out_dir: Path,
     *,
-    checkpoint: Path,
+    checkpoint: Path | None,
     male: bool,
     par_bed: Path,
     threads: int,
@@ -86,7 +89,7 @@ def deepvariant_args(
     args = [
         RUN_DEEPVARIANT,
         model_type,
-        f"--customized_model=/model/{checkpoint.name}",
+        *([f"--customized_model=/model/{checkpoint.name}"] if checkpoint else []),
         f"--ref=/ref/{fasta.name}",
         f"--reads=/reads/{cram.name}",
         f"--output_vcf=/out/{vcf}",
@@ -104,12 +107,12 @@ def deepvariant_args(
 
 
 def _mounts(
-    cram: Path, fasta: Path, work: Path, checkpoint: Path, par_bed: Path | None
+    cram: Path, fasta: Path, work: Path, checkpoint: Path | None, par_bed: Path | None
 ) -> list[tuple[Path, str, bool]]:
     mounts = [
         (fasta.parent, "/ref", True),
         (cram.parent, "/reads", True),
-        (checkpoint.parent, "/model", True),
+        *([(checkpoint.parent, "/model", True)] if checkpoint else []),
         (work, "/out", False),
     ]
     if par_bed is not None:
@@ -135,7 +138,7 @@ def run_deepvariant(
     fasta: Path,
     out_dir: Path,
     *,
-    checkpoint: Path,
+    checkpoint: Path | None,
     male: bool,
     grading: Grading,
     threads: int,
@@ -146,8 +149,12 @@ def run_deepvariant(
     Raises `FileNotFoundError` when a checkpoint file is missing, `DockerUnavailable` when
     Docker is not running, `ToolFailed` when the container fails, and `RuntimeError` when it
     exits 0 without an output; in every case nothing is written to `out_dir`."""
-    absent = [n for n in CHECKPOINT_FILES if not (checkpoint.parent / n).is_file()]
-    if absent:
+    absent = [
+        n
+        for n in CHECKPOINT_FILES
+        if checkpoint and not (checkpoint.parent / n).is_file()
+    ]
+    if checkpoint and absent:
         raise FileNotFoundError(
             f"T7 checkpoint files missing in {checkpoint.parent}: {', '.join(absent)};"
             " run scripts/bootstrap.sh"

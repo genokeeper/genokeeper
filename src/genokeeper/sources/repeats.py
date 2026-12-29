@@ -66,6 +66,14 @@ BETWEEN = (
 # disease inside it, by locus. Here, not in `[repeat_loci]`'s `note`: the run keys its typing
 # steps by every grading value, so a wording there makes each person's next run repeat them.
 SOURCES_DIFFER = {
+    "ATXN2": (
+        "sources differ on where disease begins: GeneReviews says that affected people have"
+        " 33 or more repeats"
+    ),
+    "CACNA1A": (
+        "sources differ on where disease begins: GeneReviews says that affected people have"
+        " 20 to 33 repeats"
+    ),
     "ATXN3": (
         "sources differ on where disease begins: MedlinePlus puts spinocerebellar ataxia"
         " type 3 above 50 repeats"

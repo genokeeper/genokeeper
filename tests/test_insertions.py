@@ -208,7 +208,7 @@ def test_insertion_statement_wording(tmp_path: Path) -> None:
     assert statement["validity"] == "limited"
     assert statement["source"] == INSERTIONS_TOOL == "insertions"
     assert statement["source_level"] == (
-        "Dysgu 1.9.0 and INSurVeyor 1.1.3, matched by Truvari 5.5.0;"
+        "Dysgu 1.10.0 and INSurVeyor 1.1.3, matched by Truvari 5.5.0;"
         " Scramble 1.0.2 for mobile elements"
     )
     assert str(statement["reason"]).startswith(f"possible insertion, {CONFIRM}")

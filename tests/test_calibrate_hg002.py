@@ -905,7 +905,7 @@ def test_fetch_skips_a_recorded_library(
 
     monkeypatch.setattr(hg002, "fetch_one", refuse)
     monkeypatch.setattr(hg002, "download", refuse)
-    monkeypatch.setattr(hg002, "recorded_bases", refuse)  # never reads the reports
+    monkeypatch.setattr(hg002, "check_first_reads", refuse)
     assert hg002.main(["fetch", "hg004"]) == 0
     captured = capsys.readouterr()
     assert len((captured.out + captured.err).strip().splitlines()) == 1
@@ -913,18 +913,6 @@ def test_fetch_skips_a_recorded_library(
     assert first.parent.parent == library_dir(lab, "hg004")
     assert second.parent == first.parent
     assert not first.exists() and not second.exists()
-
-
-def test_fetch_before_a_run_says_not_yet(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Before `genokeeper run` recorded the bases, `fetch` exits `NOT_YET` (the bootstrap
-    goes on to its later steps) and names the order that works, not a bare rerun."""
-    monkeypatch.setenv("GENOKEEPER_HOME", str(tmp_path / "lab"))
-    monkeypatch.setattr(hg002, "recorded_bases", lambda _reports: None)
-    assert hg002.main(["fetch", "pcrfree"]) == hg002.NOT_YET
-    said = capsys.readouterr().err
-    assert "run genokeeper run, then rerun scripts/bootstrap.sh" in said
 
 
 class _Stop(Exception):

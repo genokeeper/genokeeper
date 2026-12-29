@@ -197,9 +197,8 @@ first opens in, and the language of the explanations and the update notices. The
 ## Quick start
 
 From a fresh Apple-silicon Mac to the dashboard and the agent skill, in the order that works.
-The order matters. The reference samples are cut down to the number of bases your own reads
-hold, so your FASTQ goes through a first `genokeeper run` before they are fetched. Times are
-rough, for a recent Mac that meets the requirements; downloads take as long as your connection
+Your FASTQ goes through a first `genokeeper run` before the reference samples are fetched, so
+that you know it passes the checks before 600 GB of downloads. Times are rough, for a recent Mac that meets the requirements; downloads take as long as your connection
 makes them. Every download step can be rerun: it resumes a cut transfer and skips what is done.
 Read [Terms you accept](#terms-you-accept) before step 5.
 
@@ -329,18 +328,16 @@ the same when you gave that flag. The lines for the reference samples (HG002, HG
 their truth sets) name no flag: they belong to step 7. It checks the container images only
 while Docker is running.
 
-Leave out `--with-hg002` and `--with-hg004` for now. They cut the samples down to your run's
-bases, so before step 6 they only wait for that run (the bootstrap says so and goes on).
+Leave out `--with-hg002` and `--with-hg004` for now: step 7 fetches those samples, once your own
+reads have passed step 6.
 
 **6. First run: alignment and QC.** Step 5 must be complete: `run` refuses without the gnomAD
 table that `--with-gnomad` builds, and names the flag. The run checks that the reads come from
 a T7, aligns them with bwa to GRCh38 (about 5 to 6 hours, a rough estimate, not measured by
 the code), refuses a sample whose alignment fails the QC gate (depth, mapping, duplicates,
-insert size, contamination), and records your run's bases. With no calibration table yet it
-then stops with exit code
-2. That is expected: "this run has recorded its … bases, which `genokeeper calibrate`
-downsamples HG003 to; the calibration table at … is not calibrated". The alignment is cached,
-and step 9 does not repeat it.
+insert size, contamination). With no calibration table yet it then stops with exit code
+2. That is expected: "this run is aligned (… bases) and keeps that; the calibration table at …
+is not calibrated". The alignment is cached, and step 9 does not repeat it.
 
 ```bash
 uv run genokeeper run
@@ -365,7 +362,7 @@ uv run python -m genokeeper.calibrate.hg002 accept hg004   # accepted at SNP F1 
 ```
 
 **8. Calibrate.** It builds every calibration table in order. The first, `small_variants`,
-cuts HG003 down to your bases, deletes the 147 GB download, aligns and calls HG003, and scores
+cuts HG003 down to 120 billion bases (about 39x), deletes the 147 GB download, aligns and calls HG003, and scores
 it against GIAB's truth. The others measure the structural, repeat, copy-number, sex-dosage and
 typing calls on the aligned samples. A table whose inputs are missing is skipped with one line
 naming the command that supplies them (exit code 2); a rerun builds only what is still stale.

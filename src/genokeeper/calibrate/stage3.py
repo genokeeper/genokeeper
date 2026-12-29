@@ -33,7 +33,13 @@ from genokeeper.calibrate.tables import RUN, Current, folder, open_table
 from genokeeper.config import Grading
 from genokeeper.containers import IMAGES
 from genokeeper.repeats.expansionhunter import catalog_sha256
-from genokeeper.repeats.loci import RepeatCall, RepeatLocus, Rule, classify
+from genokeeper.repeats.loci import (
+    RepeatCall,
+    RepeatClass,
+    RepeatLocus,
+    Rule,
+    classify,
+)
 from genokeeper.repeats.rfc1 import RFC1_LOCUS
 from genokeeper.smn import parascopy_md5s
 from genokeeper.sources.repeats import CFTR_GENE, graded_normal
@@ -223,6 +229,20 @@ def _size_error(
     return max(errors, default=0)
 
 
+def _as_expected(
+    locus: RepeatLocus, call: RepeatCall, truth: tuple[int, ...] | None
+) -> bool:
+    """Whether the run grades `call` as HG002 is: normal, or, where a true allele lies above
+    the normal range (ATXN2's 30), each interval wholly in its true allele's range."""
+    if truth is None or all(classify(locus, n) is RepeatClass.NORMAL for n in truth):
+        return graded_normal(locus, call.alleles)
+    alleles = sorted(call.alleles, key=lambda a: a.repeats)
+    return len(alleles) == len(truth) and all(
+        {classify(locus, end) for end in a.ci} == {classify(locus, n)}
+        for a, n in zip(alleles, sorted(truth), strict=True)
+    )
+
+
 def measure(
     results: Mapping[str, Stage3Results],
     truth: Mapping[str, tuple[int, ...] | None],
@@ -254,7 +274,7 @@ def measure(
             classes = [classify(locus, n) for n in counts]
             if call.low_depth:
                 withheld.setdefault(gene, LOW_DEPTH)
-            if not graded_normal(locus, call.alleles):
+            if not _as_expected(locus, call, known):
                 withheld[gene] = FALSE_CALL
             error = _size_error(locus, call, known)
             if (error is not None and error > MAX_SIZE_ERROR) or (

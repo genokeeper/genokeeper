@@ -1,7 +1,8 @@
 # source: stage 1 design ("Topics and ordering"): disease scores under risks, traits and wellness by the trait's EFO; a measurement (LDL cholesterol, body mass index) under wellness (builder's call)
 # source: the trait IDs are the PGS Catalog's trait_efo of each score in scores.toml (REST API, 2026-10-21)
 # source: slice 3g's additions are the PGS Catalog's trait_efo of each added score (REST API, release 2026-10-23); height under traits, a measurement under wellness, a disease under risks (closing design, "Slice 3g")
-# version: 2026-10-30
+# source: the additions of 2026-12-27 are the PGS Catalog's trait_efo of each added score
+# version: 2026-12-27
 efo_id	topic	label
 MONDO_0005010	risks	coronary artery disorder
 MONDO_0004981	risks	atrial fibrillation
@@ -48,3 +49,8 @@ MONDO_0002009	risks	major depressive disorder
 MONDO_0005090	risks	schizophrenia
 OBA_VT0001253	traits	body height
 OBA_1000968	wellness	amount of vitamin D
+MONDO_0006629	risks	osteoarthritis, hip
+MONDO_0005416	risks	osteoarthritis, knee
+EFO_0000768	risks	idiopathic pulmonary fibrosis
+MONDO_0005173	risks	actinic keratosis
+MONDO_0000082	risks	pelvic organ prolapse

@@ -60,7 +60,7 @@ RECORDED_VERSION = {
     "ipd_imgt_hla": "3.66.0",
     "ensembl_vep": "116.3",
     "haplogrep3": "3.3.2",
-    "strchive": "2.28.0",
+    "strchive": "2.31.0",
     "expansionhunter": "5.0.0",
     "yleaf": "4.1.6",
     "pgs_catalog": "20261023",

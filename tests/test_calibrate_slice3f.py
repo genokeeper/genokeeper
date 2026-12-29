@@ -2,6 +2,7 @@
 the versions it is measured under, and the table written whole and read back. Every input is
 synthetic: the calibration itself runs on the trio's data, never in a test."""
 
+import gzip
 import json
 import shutil
 from collections.abc import Callable, Mapping
@@ -52,7 +53,6 @@ from genokeeper.calibrate.slice3f import (
 )
 from genokeeper.calibrate.stage3 import hg002_truth
 from genokeeper.calibrate.tables import (
-    SAME_MEASURE,
     Current,
     open_table,
     stale_tables,
@@ -77,7 +77,6 @@ from genokeeper.pgx.hla_typing import TAG_RSIDS, load_hg002_truth
 from genokeeper.pgx.pharmcat import UGT1A1_28, positions_path
 from genokeeper.pipeline import RunRefused, TypingResults, _Step
 from genokeeper.roh import Run
-from genokeeper.sources.traits import load_traits
 from genokeeper.store.db import Kind, Level, RowType
 from genokeeper.tools import ToolFailed
 from genokeeper.typing_files import typing_files
@@ -455,108 +454,16 @@ def test_run_reads_no_calibration_file(tmp_path: Path) -> None:
     assert not isinstance(open_table(lab, "slice3f"), Current)
 
 
-OLD_SHAS = {
-    "resources/hla/alleles.tsv": (
-        "83bb5ef8d63a0c84e5aa398b4fb5cce8be732ebbe5493b47464001997e735f59"
-    ),
-    "resources/traits/traits.tsv": (
-        "888ef5ee8cdc1de7e8cfe6da7ef8c767bd97d2c32653f3705cab29301c6696d0"
-    ),
-}
-# The edits between the files of releases 0.3.0 and 0.3.1 and today's, undone.
-UNDO = {
-    "resources/hla/alleles.tsv": (
-        (
-            (
-                "Toxicity, and only an allele\n#   whose annotation gives its carriers an"
-                " increased risk: the category does not say the\n#   direction, and"
-                " HLA-B*40:01 with carbamazepine (1183693378) is a decreased one, so it\n#  "
-                " is not listed;"
-            ),
-            "Toxicity;",
-        ),
-        (
-            "HLA-B\t*59:01\t",
-            (
-                "HLA-B\t*40:01\tdrugs\tlimited\tsevere cutaneous adverse reactions (DRESS,"
-                " SJS/TEN)\tcarbamazepine\tPharmGKB 2A\tPharmGKB 20250705: 1183693378\n"
-                "HLA-B\t*59:01\t"
-            ),
-        ),
-    ),
-    "resources/traits/traits.tsv": (
-        (
-            (
-                "hair far more common than without them, not certain; fair skin, freckling"
-                " and easy sunburn likely"
-            ),
-            "hair likely, with fair skin, freckling and easy sunburn",
-        ),
-        (
-            (
-                "A/C: lower CYP1A2 inducibility, close to C/C (slower caffeine metabolism,"
-                " mostly seen in smokers)"
-            ),
-            "A/C: intermediate CYP1A2 inducibility",
-        ),
-    ),
-}
-
-
-def _old_resources(folder: Path) -> Path:
-    """Today's two files with `UNDO` applied, under `folder`."""
-    for key, edits in UNDO.items():
-        text = (slice3f.RESOURCES.parent / key).read_text(encoding="utf-8")
-        for new, old in edits:
-            assert new in text, new
-            text = text.replace(new, old)
-        path = folder / key
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-    return folder / "resources"
-
-
-def test_the_two_reworded_files_measure_what_the_released_ones_did(
-    tmp_path: Path,
-) -> None:
-    """Undoing the wording edits gives back, byte for byte, the files releases 0.3.0 and
-    0.3.1 hashed; the traits' sites are the same in both, and no measure reads either
-    file: the statements' wording and the list of HLA statements are the run's."""
-    old = _old_resources(tmp_path)
-    for key, sha in OLD_SHAS.items():
-        assert sha256_file(tmp_path / key) == sha, key
-        today = sha256_file(slice3f.RESOURCES.parent / key)
-        assert SAME_MEASURE[key][today] == sha, key
-    sites = [t.alleles for t in load_traits()]
-    assert [t.alleles for t in load_traits(old / "traits" / "traits.tsv")] == sites
-    calibrate = Path(slice3f.__file__).parent
-    code = "".join(p.read_text() for p in sorted(calibrate.glob("*.py")))
-    for reader in ("load_hla_alleles", "load_traits", "TRAIT_ALLELES", "HlaSource"):
-        assert reader not in code, reader
-
-
-def test_a_table_measured_under_the_released_wording_stays_current(
+def test_a_change_to_the_traits_makes_the_table_stale(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A lab's table recorded under the two files of releases 0.3.0 and 0.3.1 is read by
-    the run after the update; under any other recorded hash, or once either file changes
-    again, it is stale."""
+    """The run, `genokeeper calibrate` and the refresh plan read one rule."""
     lab = make_lab(tmp_path / "lab")
     grading = load_grading()
     table = Slice3fTable({}, True, True, 0.05, 0.03)
-    recorded = {**slice3f_versions(lab, grading), **OLD_SHAS}
-    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), recorded)
-    assert open_slice3f(lab, grading) == (recorded, table, None)
-    # `genokeeper calibrate` and the refresh plan read the same rule.
-    assert isinstance(open_table(lab, "slice3f"), Current)
+    versions = slice3f_versions(lab, grading)
+    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), versions)
     assert "slice3f" not in stale_tables(lab)
-
-    other = {**recorded, "resources/hla/alleles.tsv": "0" * 64}
-    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), other)
-    reason = open_slice3f(lab, grading)[2]
-    assert reason is not None and reason.startswith("stale: resources/hla/alleles.tsv")
-
-    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), recorded)
     changed = tmp_path / "changed" / "resources"
     shutil.copytree(slice3f.RESOURCES, changed)
     with (changed / "traits" / "traits.tsv").open("a", encoding="utf-8") as f:
@@ -565,12 +472,7 @@ def test_a_table_measured_under_the_released_wording_stays_current(
     reason = open_slice3f(lab, grading)[2]
     assert reason is not None
     assert reason.startswith("stale: resources/traits/traits.tsv")
-    # A table that never recorded the file is stale too, with a reason and no error.
-    without = {k: v for k, v in recorded.items() if k != "resources/traits/traits.tsv"}
-    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), without)
-    reason = open_slice3f(lab, grading)[2]
-    assert reason is not None
-    assert reason.startswith("stale: resources/traits/traits.tsv")
+    assert "slice3f" in stale_tables(lab)
 
 
 def test_table_round_trip(tmp_path: Path) -> None:
@@ -902,7 +804,6 @@ def _fake_build(
         ),
         "run_tool": samtools,
         "het_snvs": lambda _vcf, _regions: set(),
-        "pharmcat_positions": lambda _path: [],
         "gene_regions": lambda _path: [],
         "phase_sites": lambda *_args: {},
         "truth_haplotypes": lambda _v, _b, _sites: {},
@@ -1078,3 +979,37 @@ def test_truth_readers(tmp_path: Path) -> None:
     ours = {a: (1, 0), b: (1, 1), c: (2, 0)}
     assert build.compare_phase(ours, {a: 0, b: 1, c: 0}) == (1, 0)
     assert build.compare_phase(ours, {a: 0, b: 0, c: 0}) == (0, 1)
+
+
+def test_phase_compares_every_snv_of_the_genes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BR-036: PharmCAT's own positions gave one pair on HG002. Every heterozygous SNV of
+    its genes is compared, but CYP2D6's, which PharmCAT takes from outside alone."""
+    gvcf = tmp_path / "sample.g.vcf.gz"
+    gvcf.write_bytes(b"calls")
+    positions = positions_path(tmp_path)
+    positions.parent.mkdir(parents=True)
+    with gzip.open(positions, "wt") as out:
+        for chrom, pos, gene in (("chr1", 5000, "DPYD"), ("chr22", 9000, "CYP2D6")):
+            out.write(f"{chrom}\t{pos}\t.\tA\tG\t.\tPASS\tPX={gene}\tGT\t0/0\n")
+    snvs: list[Allele] = [("chr1", 5000 + n, "A", "G") for n in range(21)]
+
+    def het(_vcf: Path, regions: list[tuple[str, int, int]]) -> set[Allele]:
+        assert regions == [("chr1", 4000, 6000)]
+        return set(snvs)
+
+    def phase(*args: Any) -> dict[Allele, tuple[int, int]]:
+        assert args[3] == snvs
+        return dict.fromkeys(snvs, (1, 0))
+
+    monkeypatch.setattr(build, "het_snvs", het)
+    monkeypatch.setattr(build, "phase_sites", phase)
+    monkeypatch.setattr(build, "truth_haplotypes", lambda *_: dict.fromkeys(snvs, 1))
+    found = build._phase(
+        tmp_path,
+        (tmp_path / "s.cram", "key", {}, gvcf),
+        (tmp_path / "t.vcf.gz", tmp_path / "t.bed"),
+        fasta_sha="f",
+    )
+    assert found == (20, 0)

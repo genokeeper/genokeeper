@@ -53,6 +53,10 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   When `versions` also holds `calls_scale`, add to the opening once: "the file was made
   without DRAGEN's machine-learning step, so its confidence numbers are on an older scale,
   which genokeeper has checked on one public genome".
+- **A run of another depth says so once.** When `versions` holds `other_depth` (for example
+  `90 vs 120`), this run has 90 billion bases and the samples its error rates were measured on
+  120. Say it once in the answer, not beside each number: the rates stand as measured, and with
+  fewer bases here the true ones may be higher.
 - **A withheld value is never a result.** Where a calibration table withheld what a tool
   measured, the statement stays unassessed and its claim keeps the value under `withheld`.
   Report it with its reliability, the reason and its significance, never as the user's
@@ -489,19 +493,23 @@ Each finding has these keys:
   - `study_accession`: the GWAS Catalog study (`https://www.ebi.ac.uk/gwas/studies/<id>`);
 
   for a PharmGKB clinical annotation (`pharmgkb_clinical_annotation`, id
-  `pharmgkb:<annotation_id>`, topic `drugs`, at a marker), with its `gene`, `condition` and
+  `pharmgkb:<annotation_id>`, topic `drugs`, at a marker, or gene-level where ClinPGx keys it
+  by star alleles or HLA types), with its `gene`, `condition` and
   `drugs` as above:
   - `annotation_id`: ClinPGx's clinical annotation id
     (`https://www.clinpgx.org/clinicalAnnotation/<id>`);
   - `category`: what the evidence is about — `Efficacy`, `Toxicity`, `Metabolism/PK`,
     `Other`, joined by `; ` — or null (a category naming a dose is never kept);
   - `genotype_label`: the user's genotype as the source writes it (`CC`), or null (unknown, one X in
-    a man, or another allele);
+    a man, or another allele); for a gene-level annotation PharmCAT's diplotype (`*4/*6`),
+    null where it gave none;
   - `direction`: `less favourable` (worse than at least one other genotype) or `more
     favourable`: genokeeper's reading of the source's comparison, not the source's words; null
     when it reads none;
-  - `text`: ClinPGx's own text for that genotype; null when it speaks of a dose, never kept;
-  - `genotype_share`: the share of people worldwide expected to have that genotype, or null;
+  - `text`: ClinPGx's own text for that genotype; null when it speaks of a dose, never kept; for a
+    gene-level annotation the sentences about the user's pair and their caveat, or null;
+  - `genotype_share`: the share of people worldwide expected to have that genotype, or null (always
+    null for a diplotype);
 
   for a predicted finding (`predicted_variant`, id `predicted:<vid>:<transcript>`, source
   `vep`, at a marker), a variant ClinVar has not classified, with its `classification` always
@@ -725,11 +733,13 @@ Each finding has these keys:
 
   for a trait (`trait`, id `trait:<name>`, one of `trait:lactase`, `trait:ADH1B`,
   `trait:ACTN3`, `trait:TAS2R38`, `trait:CYP1A2`, `trait:FUT2`, `trait:ABCC11`,
-  `trait:MC1R`, `trait:HERC2`, `trait:AMPD1` and `trait:CCR5`, topic `traits`,
+  `trait:MC1R`, `trait:HERC2`, `trait:AMPD1`, `trait:CCR5`, `trait:ALDH2` and
+  `trait:Gilbert`, topic `traits`,
   gene-level: no marker), with its `gene` as above:
   - `trait`: the trait's name, as in its id;
   - `result`: `likely` or `unlikely` (lactase persistence), the copies of the effect
-    allele, 0–2 (ADH1B, ACTN3, CYP1A2, FUT2, ABCC11, HERC2, AMPD1, CCR5), `PAV/PAV`,
+    allele, 0–2 (ADH1B, ACTN3, CYP1A2, FUT2, ABCC11, HERC2, AMPD1, CCR5, ALDH2), the UGT1A1
+    copies with reduced function, 0–2 (Gilbert), `PAV/PAV`,
     `PAV/AVI` or `AVI/AVI` (TAS2R38), `two strong`, `one strong`, `weak only` or `none`
     (MC1R: two or more copies over its strong red-hair variants rs1805006, rs11547464,
     rs1805007, rs1110400, rs1805008 and rs1805009, one, none but a copy of a weak one,
@@ -737,8 +747,8 @@ Each finding has these keys:
   - `reliability`: the lowest reliability level over the sites the result reads (the
     carried sites for `likely`, the carried strong sites for `two strong`, every strong
     site for `one strong`, every strong and each carried weak site for `weak only`, every
-    site otherwise), null when unassessed; the reliability filter reads it;
-  - `sites`: each site the trait reads:
+    site otherwise), null when unassessed and for Gilbert; the reliability filter reads it;
+  - `sites`: each site the trait reads (none for Gilbert, read from PharmCAT's result):
     - `rsid`: its dbSNP id;
     - `vid`: its GRCh38 `chr:pos:ref:alt`;
     - `effect_allele`: the allele the result counts (for ADH1B the reference, T: His48;
@@ -829,7 +839,7 @@ Each finding has these keys:
     claim), `hhv6` (inherited integrated HHV-6, information), `roh` (runs of homozygosity,
     information), `rbceq2` (a blood group system, information), `ancestry` (the population
     similarity, admixture proportions or archaic share, information) or `traits` (one of
-    eleven trait statements, information);
+    the trait statements, information);
   - `id`: the source's own id, e.g. the variation id, the gene, the annotation id;
   - `version`: the source release, e.g. `20261011`.
 - `audience` — whom a finding is for: `doctor` (a disease risk that is no polygenic score),
@@ -1026,7 +1036,18 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   how common it is. Never say that ClinPGx calls a genotype favourable. With `direction`
   null it is unassessed: give its reason, the genotype, and `text` or the page, and draw no
   conclusion. It
-  is research-grade evidence, not a guideline; say so. For F2 and F5, PharmCAT's
+  is research-grade evidence, not a guideline; say so.
+  An annotation ClinPGx keys by star alleles or HLA types (isoniazid in NAT2, HLA-B*15:02 and
+  its antiepileptics) is a gene-level statement with no marker: its `genotype_label` is
+  PharmCAT's diplotype (`*4/*6`), never a genotype of two bases. Its text speaks of pairs, so
+  `text` is only the sentence that is about this pair, with ClinPGx's caveat after it
+  ("However, conflicting evidence has been reported."); say the caveat. The direction is read
+  only for a risk of a toxic reaction (a non-finding for an HLA type the person does not carry, with no
+  text), and only where OptiType and T1K agree on the type (else unassessed, "the two HLA callers do not agree"); for any other the reason says "direction unclear", with no sentence and the page: say
+  that it is unclear and why, and never read a direction into how a drug is handled. The reason also
+  gives ClinPGx's level in its own words ("a moderate level of evidence"): say it.
+  Where PharmCAT gives no single diplotype with a phenotype for the gene, none of this is
+  matched. For F2 and F5, PharmCAT's
   `pharmcat:<gene>` holds the gene call with no drugs (`claim.drugs` empty): name the call,
   and take the drugs from the PharmGKB annotations.
 - ClinVar's `drug_response` — a `clinvar:<variation_id>` claim with that classification,
@@ -1058,7 +1079,7 @@ The store holds no dosing text, and the answer gives none:
 ## Polygenic scores and APOE
 
 A question about a common disease's genetic risk ("my risk of diabetes?", "heart?") reads the
-polygenic scores (`pgsc_calc:<PGS ID>`, one per condition, 45 of them, listed in
+polygenic scores (`pgsc_calc:<PGS ID>`, one per condition, 50 of them, listed in
 `src/genokeeper/resources/pgs/scores.toml`), found with `--text` and the condition, all of
 them with `--text pgsc_calc` (research scores too, `pgsc_calc:research:<PGS ID>`, see Research
 polygenic scores); most are `limited`, so add `--min-validity limited`:
@@ -1069,10 +1090,10 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   statement, found with `--list-unassessed --text <condition> --min-validity limited`:
   answer "not covered: no score meets the criteria" with its reason, never with a
   percentile or a guess.
-- A score for one sex only (`claim.sex`: prostate and testicular cancer) is unassessed for
-  the other, its reason starting `not applicable:`: say that the score is not for this
+- A score for one sex only (`claim.sex`: prostate and testicular cancer, pelvic organ
+  prolapse, and three research scores) is unassessed for the other, its reason starting `not applicable:`: say that the score is not for this
   person, never "unknown" and never a percentile. Where the reason starts `sex undetermined:`
-  the sex chromosomes do not clearly show one sex: say that the score was not given for that
+  the sex chromosomes do not clearly show one sex, or were not measured: say that the score was not given for that
   reason, and that the sex-chromosome dosage (`dosage:sex-chromosomes`) says what was seen. A
   store from a run before `claim.sex` gives such a score to anyone: for the other sex, do not
   quote it.
@@ -1099,6 +1120,8 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   `match_rate`, `population`; reliability `low`): it is not a result, and no calibration
   table withheld it, the overlap did. Give it only as that, at the lowest reliability, never
   as the score's decile.
+- Where `validity.reason` ends with a caution (idiopathic pulmonary fibrosis is rare; actinic
+  keratosis comes from the sun first), say it beside the decile.
 - Alzheimer's score is built without the APOE region: APOE stands beside it, never in it.
 
 APOE (`apoe:APOE`) is the ε2/ε3/ε4 diplotype from the user's calls at rs429358 and rs7412,
@@ -1110,7 +1133,7 @@ two SNPs), never a number for the user's risk of dementia. An unphased double he
 ## Research polygenic scores
 
 Scores outside the chosen set, not reviewed under the selection rule or not passing it
-(27 of them, `claim.why` says which, `pgsc_calc:research:<PGS ID>`, from
+(47 of them, `claim.why` says which, `pgsc_calc:research:<PGS ID>`, from
 `[[research_score]]` in `src/genokeeper/resources/pgs/scores.toml`) are computed in a second
 pgsc_calc run and stored as research: `limited`, topic `research`, never actionable, hidden
 from every query that names no gene, marker or text and from the dashboard's feed. Find one
@@ -1340,10 +1363,14 @@ sample only). Ask for them with `--gene SMN1`, `--gene <gene>` or `--topic ances
 
 ## Stage 3b screening: deletions
 
-Deletions of 50 bp or more over an exon (± 20 bp) of an ACMG SF or carrier Tier 3 gene are
+Deletions of 50 bp or more over an exon (± 20 bp) of a screen gene (774: ACMG SF, carrier Tier 3,
+ClinGen's haploinsufficient genes, 14 more dominant ones, and recessive genes with known deletions) are
 screened from two callers, DELLY and Dysgu, matched by Truvari: each shown deletion is a
 statement `deletions:<gene>:<chrom>:<pos>-<end>` (source `deletions`, `marker.grch38`
-ending in `<DEL>`), one per gene it hits. Deletions under 50 bp are the small-variant
+ending in `<DEL>`), one per gene it hits; one of 1 Mb or more that the read depth contradicts is
+one unassessed statement `deletions:large:<chrom>:<pos>-<end>` without a gene, its genes under
+`claim.genes_hit` (`query --gene` finds it by each): most likely false, or in only some of
+the cells, so say it was not graded and why, never that the genes are deleted. Deletions under 50 bp are the small-variant
 track's; a deletion common in gnomAD-SV is not shown.
 
 - A deletion counts as a loss of function only where 1e's predicted ones do: in a carrier
@@ -1437,7 +1464,7 @@ Four checks of the run itself. None of them is actionable.
 ## Stage 3d screening: copy number, insertions, paralogs
 
 Slice 3d screens what the deletion screen leaves, over the same target exons (± 20 bp) of the
-screen genes (3b's, with DPYD and CHEK2): losses and gains of read depth of 1 kb or more
+screen genes (3b's): losses and gains of read depth of 1 kb or more
 (DELLY's `delly cnv` and CNVpytor), insertions of 50 bp or more (Dysgu and INSurVeyor matched
 by Truvari, and mobile elements labelled by Scramble on the target exons only), the paralog
 loci (Parascopy; Aldy for CYP2A6), GBA1 (Gauchian), Lp(a) (KILDA), and the GJB6-D13S1830
@@ -1517,7 +1544,7 @@ How to answer:
 ## Stage 3e screening: repeats beyond the eleven loci
 
 Slice 3e adds thirteen repeat loci to stage 3a's eleven, RFC1's motif call
-(`expansionhunter:RFC1`), CFTR's poly-T/TG (`expansionhunter:CFTR-polyT-TG`) and 22 loci stated as
+(`expansionhunter:RFC1`), CFTR's poly-T/TG (`expansionhunter:CFTR-polyT-TG`) and 23 loci stated as
 not covered. Every non-normal result stays a "screening result, needs confirmation"; none is
 actionable and none of the new ones is a watch item (TCF4's intermediate and PABPN1's single
 11 stay 3a's).
@@ -1550,8 +1577,7 @@ actionable and none of the new ones is a watch item (TCF4's intermediate and PAB
   motifs tested, AAGGG and ACAGG; STRchive also lists AAAGG and CAGGG as pathogenic, which
   the analysis does not test, so say a normal does not exclude those. "Expanded allele may
   exist but not observed" and "2 expanded alleles (possibly reference)" are unassessed.
-  A `reason` saying "not a clear normal" means the calibration's calls read normal but missed
-  an expanded allele HG002 is known to carry: say a normal here has not been shown to see
+  A `reason` saying that calibration missed HG002's harmless expanded allele: say a normal here has not been shown to see
   an expanded allele, even where the `withheld` value reads normal.
 - **CFTR's poly-T/TG** is a variable-penetrance allele: 5T with TG 12 or more is a
   "possible" finding, 5T with TG 11 or fewer "information" (low penetrance). One 5T alone
@@ -1565,7 +1591,7 @@ actionable and none of the new ones is a watch item (TCF4's intermediate and PAB
   typed apart, so the phase of the two tracts is not determined; say so.
 - **TCF4** (Fuchs endothelial corneal dystrophy) may be a finding at validity limited,
   confirmed by repeat-primed PCR and an eye examination: not a diagnosis.
-- **Not covered**: the 22 loci short reads cannot assess (NOTCH2NLC, ATXN8OS, the
+- **Not covered**: the 23 loci short reads cannot assess (NOTCH2NLC, ATXN8OS, the
   familial adult myoclonic epilepsy loci and the rest) answer "not covered: <reason>" from
   the statement's `reason`: never "normal" and never "none found".
 - A locus the calibration withholds is unassessed with its `reason` (libraries that
@@ -1647,8 +1673,8 @@ unassessed "not calibrated", never normal; a tool that failed leaves it unassess
   named in the reasons ("RBCeq2 allele … not checked"): the system is shown without it.
   Not covered, each its own unassessed statement: RhD and RHCE (`bloodgroup:RH`, copy
   number), MNS (`bloodgroup:MNS`, GYPA/GYPB hybrid genes) and the platelet antigens
-  (`bloodgroup:HPA`, `not covered: RBCeq2 2.4.4's platelet-antigen positions are GRCh37
-  coordinates in its GRCh38 table`). Never give a phenotype for a system not covered. A FUT2
+  (`bloodgroup:HPA`, `not covered: genokeeper has not checked RBCeq2 2.4.5's corrected
+  platelet-antigen positions against the truth genomes`). Never give a phenotype for a system not covered. A FUT2
   typed with a phenotype (secretor status) adds `the secretor-status trait reads rs601338
   alone; where they differ, this blood group is the fuller reading`. FUT1's Se part and an
   active FUT3's Lewis type come from FUT2's typing (RBCeq2 builds them from FUT2's alleles),
@@ -1667,7 +1693,9 @@ unassessed "not calibrated", never normal; a tool that failed leaves it unassess
   3g's six single-gene traits: FUT2 secretor status (rs601338), ABCC11 earwax type
   (rs17822931), MC1R red-hair variants (six strong, three weak; a strong site unknown
   leaves the result unassessed unless two strong copies are already known), HERC2 eye
-  colour (rs12913832), AMPD1 Q12X (rs17602729) and CCR5Δ32 (rs333). Each is the
+  colour (rs12913832), AMPD1 Q12X (rs17602729) and CCR5Δ32 (rs333); ALDH2 Glu504Lys
+  (rs671), which clears acetaldehyde after alcohol; and the Gilbert syndrome genotype, from
+  PharmCAT's UGT1A1 result. Each is the
   literature's expectation for the genotype, not a certainty or a diagnosis; quote its
   stored wording and caveat as they are: FUT2 `the common European and African null allele
   only; the rule does not hold in East Asian ancestry; the FUT2 blood group (validity
@@ -1679,7 +1707,13 @@ unassessed "not calibrated", never normal; a tool that failed leaves it unassess
   blond or light brown; melanoma risk is in its polygenic score`; HERC2 `one SNP, for
   European ancestry; it cannot tell green from hazel`; AMPD1 `a common, mostly harmless
   variant; it predicts neither sports ability nor muscle disease`; CCR5 `not protection
-  against HIV in general and no substitute for prevention`. The phenotype is the
+  against HIV in general and no substitute for prevention`; ALDH2 `one variant, common in
+  East Asian ancestry and very rare in others; no result here says that an amount of alcohol
+  is safe`; Gilbert `read from PharmCAT's UGT1A1 result; neither a diagnosis nor a bilirubin
+  level, which a blood test gives; for irinotecan and atazanavir see UGT1A1 under drugs`.
+  Never answer "can I drink" with yes from ALDH2 or ADH1B: they say how alcohol is broken
+  down, not that it does no harm. Never say that a person has Gilbert syndrome from
+  `trait:Gilbert`: a doctor tells it from bilirubin. The phenotype is the
   literature's, not checked here. Read both FUT2 statements by id (routing table), then
   answer secretor status from `bloodgroup:FUT2` when it is a finding with a phenotype,
   otherwise from `trait:FUT2`, and say which one answered; when both answer and differ,

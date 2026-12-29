@@ -16,7 +16,7 @@ import pytest
 
 from genokeeper.calibrate import build, repeat_rules, stage3, tables
 from genokeeper.calibrate.records import RECORDED, Record, library_dir, write_record
-from genokeeper.calibrate.repeat_rules import RFC1_WITHHELD
+from genokeeper.calibrate.repeat_rules import RFC1_MISSED
 from genokeeper.calibrate.stage3 import (
     FALSE_CALL,
     FORMAT,
@@ -106,6 +106,16 @@ def test_measure_withholds_what_the_run_would_not_grade_normal() -> None:
     withheld, _, measured = measure(results, _truth(hg002), LOCI)
     assert withheld["HTT"] == FALSE_CALL
     assert measured["pcr"]["repeats"]["HTT"]["alleles"] == [17, 31]
+
+
+def test_measure_keeps_an_exact_call_of_a_size_that_is_no_normal() -> None:
+    """HG002's own ATXN2 allele of 30 is above the normal range: calling it is no false call,
+    calling another range is (BR-038)."""
+    hg002 = _hg002()
+    truth = _truth(hg002) | {"ATXN2": (22, 30)}
+    exact, wrong = _sized(hg002, "ATXN2", 22, 30), _sized(hg002, "ATXN2", 22, 27)
+    assert "ATXN2" not in measure({"pcr": exact}, truth, LOCI)[0]
+    assert measure({"pcr": wrong}, truth, LOCI)[0]["ATXN2"] == FALSE_CALL
 
 
 def test_measure_caps_size_error() -> None:
@@ -571,7 +581,7 @@ def test_build_stage3_parents_run_repeats_only(
     assert table.withheld[SMN_KEY] == SMN_WITHHELD
     assert table.withheld[YLEAF_KEY] == YLEAF_WITHHELD
     # HG002's fixture does not see its benign ~115-unit AAAAG allele: RFC1 withheld.
-    assert table.withheld[RFC1_LOCUS] == RFC1_WITHHELD
+    assert table.withheld[RFC1_LOCUS] == RFC1_MISSED
     assert table.caps["HTT"] == Level.LOW and table.caps["TBP"] == Level.LOW
     assert set(table.measured) == {"pcrfree", "pcr", RULES}
     assert set(table.measured[RULES]) == set(RECORDED)

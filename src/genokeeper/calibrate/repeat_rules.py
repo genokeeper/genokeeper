@@ -64,7 +64,13 @@ MENDEL_TOLERANCE = 2
 _CFTR = ((CFTR_TG, "TG"), (CFTR_T, "T"))
 _CFTR_CHROM = "chr7"
 
-RFC1_WITHHELD = "not covered: the RFC1 motif call was not a clear normal on a healthy calibration sample"
+RFC1_MISSED = (
+    "not covered: calibration missed the harmless expanded RFC1 allele HG002 carries, so a"
+    " normal here is not shown to see an expanded allele"
+)
+RFC1_PARENT = (
+    "not covered: the RFC1 motif call of a healthy calibration parent was not a normal"
+)
 # HG002's RFC1 call on both libraries: its benign ~115-unit AAAAG allele seen (the closing
 # design, slice 3e; GIAB's v5.0q truth, R5). Its anchor comes from this constant, which an
 # ExpansionHunter build that misses the allele cannot move because the pair is code, not
@@ -96,12 +102,12 @@ WITHHOLD_ORDER = (
 # call and CFTR's tracts included; so does every trio grade here.
 _LOW_DEPTH = Graded(Kind.UNASSESSED, LOW_DEPTH_REASON, None)
 # Reasons each its key's only one: RFC1's, and 3a's SMN and Y haplogroup.
-_ONLY = frozenset({RFC1_WITHHELD, SMN_WITHHELD, YLEAF_WITHHELD})
+_ONLY = frozenset({RFC1_MISSED, RFC1_PARENT, SMN_WITHHELD, YLEAF_WITHHELD})
 
 
 def merge_withheld(*maps: Mapping[str, str]) -> dict[str, str]:
     """`maps` merged: per key the reason earliest in `WITHHOLD_ORDER`, or its key's only
-    reason (`RFC1_WITHHELD`, 3a's `SMN_WITHHELD` and `YLEAF_WITHHELD`). `ValueError` for any
+    reason (RFC1's, 3a's `SMN_WITHHELD` and `YLEAF_WITHHELD`). `ValueError` for any
     other reason, or an only reason beside another."""
     # A reason outside the order is refused, never ranked by a guess. Its anchor comes from
     # `WITHHOLD_ORDER` and `_ONLY`, this module's constants, which a caller's map cannot
@@ -349,7 +355,7 @@ def measure_repeat_rules(
         for key in (FATHER, MOTHER)
     )
     if not (seen and parents):
-        pairs.append((RFC1_LOCUS, RFC1_WITHHELD))
+        pairs.append((RFC1_LOCUS, RFC1_PARENT if seen else RFC1_MISSED))
     for key, call in rfc1.items():
         measured[key]["rfc1"] = (
             None

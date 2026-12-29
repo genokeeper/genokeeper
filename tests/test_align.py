@@ -7,8 +7,9 @@ import pytest
 from fixtures.grch38_mini import bwa_index, write_fastq_pair, write_reference
 
 from genokeeper import align as align_module
-from genokeeper import tools
+from genokeeper import pipeline, tools
 from genokeeper.align import (
+    ILLUMINA,
     AlignmentStopped,
     Platform,
     PlatformRefused,
@@ -177,9 +178,45 @@ def _renamed(fastq: Path, tmp_path: Path, name: str) -> Path:
 def test_illumina_names_with_an_e_instrument_refused(tmp_path: Path, name: str) -> None:
     fasta = write_reference(tmp_path / "ref.fa")
     fq1, _ = write_fastq_pair(tmp_path, fasta, qualities="#-7<AFJ")
-    with pytest.raises(PlatformRefused, match="Illumina read names") as refused:
+    with pytest.raises(PlatformRefused, match="Illumina reads") as refused:
         check_platform(_renamed(fq1, tmp_path, name))
     assert "flowcell prefix" not in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("name", "instrument"),
+    [
+        ("A00123:8:HABCDXX:1:1101:{n}:1000 1:N:0:ACGT", "A00123, a NovaSeq"),
+        ("LH00123:8:22ABCDLT3:1:1101:{n}:1000 1:N:0:ACGT", "LH00123, a NovaSeq X"),
+        ("NB501234:8:HABCDBGX5:1:11101:{n}:1000 1:N:0:1", "NB501234, a NextSeq"),
+        ("VH00123:8:AAABCDEM5:1:1101:{n}:1000 1:N:0:1", "VH00123, a NextSeq"),
+        ("E00123:8:HABCDCCXY:1:1101:{n}:1000 1:N:0:ACGT", "E00123, a HiSeq X"),
+        ("SRR1234567.{n} A00123:8:HABCDXX:1:1101:{n}:1000/1", "A00123, a NovaSeq"),
+        ("SRR1234567.{n} HWI-ST123:8:C0ABCACXX:1:1101:{n}:1000", "HWI-ST123"),
+    ],
+)
+def test_illumina_is_told_by_its_names_and_not_by_its_qualities(
+    tmp_path: Path, name: str, instrument: str
+) -> None:
+    """Refused as Illumina, whatever its first letter and however few its quality levels;
+    taken where Illumina's are asked for (the calibration's libraries)."""
+    fasta = write_reference(tmp_path / "ref.fa")
+    fq1, _ = write_fastq_pair(tmp_path, fasta, qualities="#,:F")
+    renamed = _renamed(fq1, tmp_path, name)
+    with pytest.raises(PlatformRefused) as refused:
+        check_platform(renamed)
+    assert str(refused.value) == (
+        f"{renamed}: Illumina reads (instrument {instrument}): not supported yet, see #75"
+    )
+    found = check_platform(renamed, wanted=ILLUMINA)
+    assert (found.kind, found.quality_levels) == (ILLUMINA, 4)
+
+
+def test_t7_reads_refused_where_illumina_s_are_asked_for(tmp_path: Path) -> None:
+    fasta = write_reference(tmp_path / "ref.fa")
+    fq1, _ = write_fastq_pair(tmp_path, fasta)
+    with pytest.raises(PlatformRefused, match="not Illumina reads"):
+        check_platform(fq1, wanted=ILLUMINA)
 
 
 @pytest.mark.parametrize(
@@ -534,6 +571,36 @@ def test_an_alignment_is_reused_whatever_the_threads_and_the_memory(
         )
     assert steps[0].key == steps[1].key
     assert (steps[0].reused, steps[1].reused) == (False, True)
+
+
+def test_an_alignment_is_reused_after_an_upgrade_with_the_same_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """samtools 1.24 and 1.25 write the same records: whichever aligned, the other reuses
+    it under its key, so the calls keyed on it stay. Another version aligns again."""
+
+    def aligned(_f1: Path, _f2: Path, _fa: Path, out: Path, **_k: object) -> None:
+        out.write_text("cram")
+
+    monkeypatch.setattr(pipeline, "align", aligned)
+
+    def step(work: str, samtools: str) -> tuple[str, bool]:
+        done = align_step(
+            tmp_path / work,
+            fastq1=tmp_path,
+            fastq2=tmp_path,
+            fasta=tmp_path,
+            shas=dict.fromkeys(("fastq1", "fastq2", "fasta"), "0" * 64),
+            versions={"bwa": "1", "samtools": samtools},
+            threads=1,
+        )
+        return done.key, done.reused
+
+    for first, then in (("1.24", "1.25"), ("1.25", "1.24")):
+        key, reused = step(first, first)
+        assert not reused
+        assert step(first, then) == (key, True)
+        assert step(first, "1.26")[1] is False
 
 
 def test_run_refuses_other_reads_before_any_table(tmp_path: Path) -> None:
