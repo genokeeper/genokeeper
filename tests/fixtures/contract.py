@@ -27,7 +27,7 @@ CONTRACT = {
     *("effect.relative.measure", "effect.relative.value", "effect.relative.ci"),
     *("effect.absolute.risk", "effect.absolute.baseline", "effect.absolute.population"),
     *("claim.schema", "claim.type", "claim.classification", "claim.review_status"),
-    *("claim.condition", "claim.variation_id"),
+    *("claim.condition", "claim.two_copies_condition", "claim.variation_id"),
     *("sources.source", "sources.id", "sources.version"),
     "gene_call",
     # Stage 4: the dates from the run snapshots, null without them.
