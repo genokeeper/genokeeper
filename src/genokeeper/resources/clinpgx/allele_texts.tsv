@@ -1,61 +1,61 @@
-text	gene	key	about	direction	sentences
-20fae9a83a5af4bb	CYP2B6	*1	*1+normal;*1+increased	none	0
-f015a33aba52917f	CYP2B6	*4	*4+normal;*4+increased	none	0
-90bd5506e0d3014a	CYP2B6	*5	*5+increased	none	0
-670aa3bedd17c344	CYP2B6	*6	*6+normal;*6+decreased;*6+no	none	0
-1dd0aeb78a7f28a4	CYP2B6	*18	*18+normal;*18+decreased	none	0
-0130be98ac8de016	CYP2B6	*22	*22+normal;*22+increased	none	0
-097125f79b82c4e4	CYP2B6	*30	*30+normal	none	0
-56daae084a8e6349	CYP2B6	*1	*1+normal	none	0,1
-d81758dd7e0c9479	CYP2B6	*4	*4+normal;*4+decreased	none	0
-6438f78acf8c6b63	CYP2B6	*6	*6+normal;*6+decreased	none	0,1
-47fb4ff392d45e0e	CYP2B6	*18	*18+normal;*18+decreased	none	0
-031701263eee8468	CYP2C19	*1	*1+normal	none	0,1
-2c26a04d7115bade	CYP2C19	*2	*2+normal	none	0,1
-2c26a04d7115bade	CYP2C19	*2	*2+no	none	2
-9a7f41d512da1414	CYP2C19	*3	*3+normal	none	0,1
-9a7f41d512da1414	CYP2C19	*3	*3+no	none	2
-fd0500ccfdef72ec	CYP2C19	*1	*1+normal;*1+no	none	0
-24564db4c5f49996	CYP2C19	*2	*2+no;*2+normal	none	0
-616841d8b3e80413	CYP2C19	*3	*3+no;*3+normal	none	0
-bbde218aa169a074	CYP3A4	*1	*1+*1	none	0,1,2
-d7715066cc7398d5	CYP3A4	*18	*18+*18;*18+*1	none	0
-757606d8bf3fd0e4	CYP3A4	*20	*20+*1	none	0
-49893b54fd34c6eb	CYP3A4	*22	*22+*22;*22+*1	none	0,1
-ff69563a59866987	CYP3A5	*1		none	
-70dbd73da2f9ade2	CYP3A5	*3		none	
-9d2e022863ddb637	CYP3A5	*1	*1+normal;*1+no	none	0,1
-f83d6dbd766e377c	CYP3A5	*3	*3+no;*3+normal	none	0,1
-8753e8f7cf0b79a5	HLA-A	*33:03	*33:03+*	less	0
-efb1ed21ae8d43e4	HLA-B	*13:01	*13:01+*	less	0
-fedc05120a891391	HLA-B	*40:01	*40:01+*	more	0,1
-502b0cb0f92c4407	HLA-B	*59:01	*59:01+*	less	0
-ffd1fa9f057de752	HLA-B	*15:02	*15:02+*	less	0,1
-c5e5a7235c79ff7e	HLA-B	*13:01	*13:01+*	less	0
-44faa8183bd881da	HLA-B	*15:02	*15:02+*	less	0
-f71c2a993eb84b2b	HLA-B	*38:02	*38:02+*	less	0
-051073d2971aab44	NAT2	*1	*1+*	more	0,1
-8fea60addef5987e	NAT2	*4	*4+*	more	0,1
-40e65606bf1f9cf8	NAT2	*5	*5+*5;*5+*6;*5+*7;*5+*14;*5+*16	less	0,1
-983ca294c5ebd881	NAT2	*6	*6+*5;*6+*6;*6+*7;*6+*14;*6+*16	less	0,1
-e9ce806d068e5fd1	NAT2	*7	*7+*5;*7+*6;*7+*7;*7+*14;*7+*16	less	0,1
-93c6b796d861d03e	NAT2	*14	*14+*5;*14+*6;*14+*7;*14+*14;*14+*16	less	0,1
-d80c69c1e6a6cc53	NAT2	*16	*16+*5;*16+*6;*16+*7;*16+*14;*16+*16	less	0,1
-caf3bc78daebe9e1	NAT2	*1	*1+*1;*1+*4	none	0
-fe6aa46452364415	NAT2	*4	*4+*4;*4+*1	none	0
-d27e5062f26e0da9	NAT2	*5	*5+*5;*5+*6;*5+*7;*5+*14;*5+*16;*5+*39	none	0
-882d9f51b2c5d68d	NAT2	*6	*6+*5;*6+*6;*6+*7;*6+*14;*6+*16;*6+*39	none	0
-b7c9e7c9103ba83f	NAT2	*6J	*6J+*5;*6J+*6;*6J+*7;*6J+*14;*6J+*16;*6J+*39;*6J+*6J	none	0
-8b059a646bbb98db	NAT2	*7	*7+*5;*7+*6;*7+*7;*7+*14;*7+*16;*7+*39	none	0
-50a3d1920a977a41	NAT2	*7G	*7G+*5;*7G+*6;*7G+*7;*7G+*14;*7G+*16;*7G+*39;*7G+*7G	none	0
-a4d9ea09fd657f02	NAT2	*14	*14+*5;*14+*6;*14+*7;*14+*14;*14+*16;*14+*39	none	0
-261d001d1ec31f79	NAT2	*16	*16+*5;*16+*6;*16+*7;*16+*14;*16+*16;*16+*39	none	0
-52385026ca94dbbf	NAT2	*39	*39+*39;*14+*5;*14+*6;*14+*7;*14+*14;*14+*16;*14+*39	none	0
-a85790f22ee3abf9	UGT1A1	*1	*1+normal	more	0,1
-ac9ba3c53b4a681b	UGT1A1	*6	*6+normal	none	0
-ec712dceba9f5aec	UGT1A1	*1	*1+normal	more	0,1
-4253a9e7e717bc39	UGT1A1	*6	*6+normal	none	0,1
-3ccdee9b3bd7fcc7	UGT1A1	*28	*28+normal	none	0,1
-0cb7679231b0a579	UGT1A1	*1	*1+normal	none	0
-87f372cc4b921ee4	UGT1A1	*6	*6+normal;*6+decreased	none	0
-cc3a58e0ec77cd5a	UGT1A1	*28	*28+normal;*28+decreased	none	0
+text	annotation	gene	key	about	direction	sentences	note
+20fae9a83a5af4bb	1445421156	CYP2B6	*1	*1+normal;*1+increased	none	0	
+f015a33aba52917f	1445421156	CYP2B6	*4	*4+normal;*4+increased	none	0	
+90bd5506e0d3014a	1445421156	CYP2B6	*5	*5+increased	none	0	
+670aa3bedd17c344	1445421156	CYP2B6	*6	*6+normal;*6+decreased;*6+no	none	0	
+1dd0aeb78a7f28a4	1445421156	CYP2B6	*18	*18+normal;*18+decreased	none	0	
+0130be98ac8de016	1445421156	CYP2B6	*22	*22+normal;*22+increased	none	0	
+097125f79b82c4e4	1445421156	CYP2B6	*30	*30+normal	none	0	
+56daae084a8e6349	1448104189	CYP2B6	*1	*1+normal	none	0,1	
+d81758dd7e0c9479	1448104189	CYP2B6	*4	*4+normal;*4+decreased	none	0	
+6438f78acf8c6b63	1448104189	CYP2B6	*6	*6+normal;*6+decreased	none	0,1	
+47fb4ff392d45e0e	1448104189	CYP2B6	*18	*18+normal;*18+decreased	none	0	
+031701263eee8468	1183629373	CYP2C19	*1	*1+normal	none	0,1	
+2c26a04d7115bade	1183629373	CYP2C19	*2	*2+normal	none	0,1	
+2c26a04d7115bade	1183629373	CYP2C19	*2	*2+no	none	2	
+9a7f41d512da1414	1183629373	CYP2C19	*3	*3+normal	none	0,1	
+9a7f41d512da1414	1183629373	CYP2C19	*3	*3+no	none	2	
+fd0500ccfdef72ec	1444695339	CYP2C19	*1	*1+normal;*1+no	none	0	
+24564db4c5f49996	1444695339	CYP2C19	*2	*2+no;*2+normal	none	0	
+616841d8b3e80413	1444695339	CYP2C19	*3	*3+no;*3+normal	none	0	
+bbde218aa169a074	1183689931	CYP3A4	*1	*1+*1	none	0,1,2	
+d7715066cc7398d5	1183689931	CYP3A4	*18	*18+*18;*18+*1	none	0	
+757606d8bf3fd0e4	1183689931	CYP3A4	*20	*20+*1	none	0	
+49893b54fd34c6eb	1183689931	CYP3A4	*22	*22+*22;*22+*1	none	0,1	
+ff69563a59866987	1451241780	CYP3A5	*1		none		
+70dbd73da2f9ade2	1451241780	CYP3A5	*3		none		
+9d2e022863ddb637	1184999911	CYP3A5	*1	*1+normal;*1+no	none	0,1	
+f83d6dbd766e377c	1184999911	CYP3A5	*3	*3+no;*3+normal	none	0,1	
+8753e8f7cf0b79a5	1183701210	HLA-A	*33:03	*33:03+*	less	0,1	the second sentence says the type is often inherited with HLA-B*58:01
+efb1ed21ae8d43e4	1183681792	HLA-B	*13:01	*13:01+*	less	0	
+fedc05120a891391	1183693378	HLA-B	*40:01	*40:01+*	more	0,1	
+502b0cb0f92c4407	1184997207	HLA-B	*59:01	*59:01+*	less	0	
+ffd1fa9f057de752	1451809140	HLA-B	*15:02	*15:02+*	less	0,1	
+c5e5a7235c79ff7e	1451704000	HLA-B	*13:01	*13:01+*	less	0	
+44faa8183bd881da	1451704000	HLA-B	*15:02	*15:02+*	less	0	
+f71c2a993eb84b2b	1451704000	HLA-B	*38:02	*38:02+*	less	0	
+051073d2971aab44	1451241420	NAT2	*1	*1+*	more	0,1	
+8fea60addef5987e	1451241420	NAT2	*4	*4+*	more	0,1	
+40e65606bf1f9cf8	1451241420	NAT2	*5	*5+*5;*5+*6;*5+*7;*5+*14;*5+*16	less	0,1	
+983ca294c5ebd881	1451241420	NAT2	*6	*6+*5;*6+*6;*6+*7;*6+*14;*6+*16	less	0,1	
+e9ce806d068e5fd1	1451241420	NAT2	*7	*7+*5;*7+*6;*7+*7;*7+*14;*7+*16	less	0,1	
+93c6b796d861d03e	1451241420	NAT2	*14	*14+*5;*14+*6;*14+*7;*14+*14;*14+*16	less	0,1	
+d80c69c1e6a6cc53	1451241420	NAT2	*16	*16+*5;*16+*6;*16+*7;*16+*14;*16+*16	less	0,1	
+caf3bc78daebe9e1	982030222	NAT2	*1	*1+*1;*1+*4	none	0	
+fe6aa46452364415	982030222	NAT2	*4	*4+*4;*4+*1	none	0	
+d27e5062f26e0da9	982030222	NAT2	*5	*5+*5;*5+*6;*5+*7;*5+*14;*5+*16;*5+*39	none	0	
+882d9f51b2c5d68d	982030222	NAT2	*6	*6+*5;*6+*6;*6+*7;*6+*14;*6+*16;*6+*39	none	0	
+b7c9e7c9103ba83f	982030222	NAT2	*6J	*6J+*5;*6J+*6;*6J+*7;*6J+*14;*6J+*16;*6J+*39;*6J+*6J	none	0	
+8b059a646bbb98db	982030222	NAT2	*7	*7+*5;*7+*6;*7+*7;*7+*14;*7+*16;*7+*39	none	0	
+50a3d1920a977a41	982030222	NAT2	*7G	*7G+*5;*7G+*6;*7G+*7;*7G+*14;*7G+*16;*7G+*39;*7G+*7G	none	0	
+a4d9ea09fd657f02	982030222	NAT2	*14	*14+*5;*14+*6;*14+*7;*14+*14;*14+*16;*14+*39	none	0	
+261d001d1ec31f79	982030222	NAT2	*16	*16+*5;*16+*6;*16+*7;*16+*14;*16+*16;*16+*39	none	0	
+52385026ca94dbbf	982030222	NAT2	*39	*39+*39;*14+*5;*14+*6;*14+*7;*14+*14;*14+*16;*14+*39	none	0	the source's sentence for *39 names the *14 allele for its single copy; kept as written
+a85790f22ee3abf9	1451329460	UGT1A1	*1	*1+normal	more	0,1	
+ac9ba3c53b4a681b	1451329460	UGT1A1	*6	*6+normal	none	0	
+ec712dceba9f5aec	1451215020	UGT1A1	*1	*1+normal	more	0,1	
+4253a9e7e717bc39	1451215020	UGT1A1	*6	*6+normal	none	0,1	
+3ccdee9b3bd7fcc7	1451215020	UGT1A1	*28	*28+normal	none	0,1	
+0cb7679231b0a579	1451208740	UGT1A1	*1	*1+normal	none	0	
+87f372cc4b921ee4	1451208740	UGT1A1	*6	*6+normal;*6+decreased	none	0	
+cc3a58e0ec77cd5a	1451208740	UGT1A1	*28	*28+normal;*28+decreased	none	0	

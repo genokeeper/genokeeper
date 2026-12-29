@@ -78,6 +78,15 @@ def readings() -> dict[str, list[Row]]:
 
 
 @cache
+def members() -> dict[str, frozenset[str]]:
+    """Each annotation's id, the digests of the texts the table holds for it."""
+    found: dict[str, set[str]] = {}
+    for r in _tsv("allele_texts.tsv"):
+        found.setdefault(r["annotation"], set()).add(r["text"])
+    return {k: frozenset(v) for k, v in found.items()}
+
+
+@cache
 def functions() -> dict[tuple[str, str], str]:
     """PharmCAT 3.5.1's function class of an allele, by gene and name."""
     return {
@@ -96,8 +105,13 @@ def is_star(annotation: Annotation) -> bool:
 
 
 def unread(annotation: Annotation) -> bool:
-    """Whether any of the annotation's texts is not in the table."""
-    return any(digest(text) not in readings() for text in annotation.texts.values())
+    """Whether the annotation's texts, as the file holds them, are not exactly those the
+    table holds for it: one text unknown, dropped for a dose, doubled or missing, and the
+    annotation is not read, whatever the callers saw."""
+    held = {digest(text) for text in annotation.texts.values()}
+    return len(annotation.genotypes) != len(annotation.texts) or held != members().get(
+        annotation.annotation_id, frozenset()
+    )
 
 
 def alleles(annotation: Annotation) -> list[str]:

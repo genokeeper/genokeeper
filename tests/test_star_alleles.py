@@ -77,12 +77,37 @@ HANDLING = _text(
     CAVEAT,
 )
 LOWER = _text("Patients with the NAT2*5 allele may have a decreased risk of rash.")
+# One annotation of three HLA types, as ClinPGx writes sulfamethoxazole/trimethoprim.
+TYPES = {
+    t: _text(
+        f"Patients with one or two copies of the HLA-B*99:0{t} allele may have an increased"
+        f" risk of rash as compared to patients with no HLA-B*99:0{t} alleles."
+    )
+    for t in "123"
+}
+# The annotation each invented text belongs to, in the invented table.
+IDS = {PAIR: "7", CARRIER: "8", HANDLING: "9", LOWER: "11"}
 
 
 def _ann(
-    gene: str, key: str, text: str, category: str = "Toxicity", id: str = "7"
+    gene: str, key: str, text: str, category: str = "Toxicity", id: str = ""
 ) -> Ann:
+    id = id or IDS.get(text, "7")
     return Ann(id, f"{gene}{key}", gene, "2A", (key,), category=category, texts=(text,))
+
+
+def _types(*rows: tuple[str, str]) -> Ann:
+    """The three-type annotation as the file holds it: a row (key, text) each, and its
+    variant naming the three types."""
+    return Ann(
+        "12",
+        "HLA-B*99:01, HLA-B*99:02, HLA-B*99:03",
+        "HLA-B",
+        "2A",
+        tuple(k for k, _ in rows),
+        category="Toxicity",
+        texts=tuple(t for _, t in rows),
+    )
 
 
 def _read(ann: Ann, tmp_path: Path) -> Annotation:
@@ -99,7 +124,19 @@ def table(monkeypatch: pytest.MonkeyPatch) -> None:
         digest(HANDLING): [parse_row("*1+normal", "none", "0,1")],
         digest(LOWER): [parse_row("*5+*6", "more", "0")],
     }
+    found |= {
+        digest(t): [parse_row(f"*99:0{k}+*", "less", "0")] for k, t in TYPES.items()
+    }
+    members = {
+        "7": {digest(PAIR)},
+        "8": {digest(CARRIER)},
+        "9": {digest(HANDLING)},
+        "10": {digest(PAIR), digest(LOWER)},
+        "11": {digest(LOWER)},
+        "12": {digest(t) for t in TYPES.values()},
+    }
     monkeypatch.setattr(star_alleles, "readings", lambda: found)
+    monkeypatch.setattr(star_alleles, "members", lambda: members)
     monkeypatch.setattr(
         star_alleles,
         "functions",
@@ -167,7 +204,7 @@ def test_a_function_class_is_read_from_the_functions_of_the_alleles(
 def test_rows_that_disagree_give_no_direction_and_both_sentences(
     tmp_path: Path,
 ) -> None:
-    ann = Ann("7", "NAT2*5", "NAT2", "2A", ("*5", "*4"), texts=(PAIR, LOWER))
+    ann = Ann("10", "NAT2*5", "NAT2", "2A", ("*5", "*4"), texts=(PAIR, LOWER))
     reading = read_pair(_read(ann, tmp_path), ("*5", "*6"))
     assert reading is not None and reading.direction is None
     assert "increased risk" in reading.text and "decreased risk" in reading.text
@@ -175,7 +212,7 @@ def test_rows_that_disagree_give_no_direction_and_both_sentences(
 
 def test_a_text_that_is_not_in_the_table_is_unread(tmp_path: Path) -> None:
     changed = CARRIER.replace("increased", "greatly increased")
-    assert unread(_read(_ann("HLA-B", "*99:01", changed), tmp_path))
+    assert unread(_read(_ann("HLA-B", "*99:01", changed, id="8"), tmp_path))
     assert not unread(_read(_ann("HLA-B", "*99:01", CARRIER), tmp_path))
 
 
@@ -289,7 +326,9 @@ def test_an_hla_text_that_is_not_read_is_never_a_type_not_carried(
 ) -> None:
     """BR-258: a carrier whose text the table does not hold (one word changed by a
     refresh) must not be told they do not carry the type."""
-    ann = _ann("HLA-B", "*99:01", CARRIER.replace("increased", "greatly increased"))
+    ann = _ann(
+        "HLA-B", "*99:01", CARRIER.replace("increased", "greatly increased"), id="8"
+    )
     s = _statement(
         tmp_path, ann, _result("HLA-B", "*99:01/*38:01", "*15:02 negative"), AGREE
     )
@@ -395,6 +434,65 @@ def test_where_no_pair_is_matched_it_says_why(
     assert claim["genotype_label"] == result.diplotype
 
 
+DOSE = "Patients with one or two copies of the HLA-B*99:03 allele may require a decreased dose."
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        # a dose in one text, which the reader drops before the table is asked
+        [("*99:01", TYPES["1"]), ("*99:02", TYPES["2"]), ("*99:03", DOSE)],
+        # a text removed from the file
+        [("*99:01", TYPES["1"]), ("*99:02", TYPES["2"])],
+        # a text added, for a type the table does not know
+        [(f"*99:0{k}", t) for k, t in [*TYPES.items(), ("4", _text("New."))]],
+        # a second text under a key the file already has
+        [
+            ("*99:01", TYPES["1"]),
+            ("*99:01", TYPES["1"]),
+            ("*99:02", TYPES["2"]),
+            ("*99:03", TYPES["3"]),
+        ],
+    ],
+)
+@pytest.mark.parametrize(
+    ("optitype", "t1k"),
+    [
+        ("*38:01/*07:02", "*38:01/*07:02"),  # both callers give no type of the three
+        ("*38:01/*07:02", "*38:01/*99:03"),  # only T1K gives the third type
+    ],
+)
+def test_not_carried_is_said_only_where_every_text_of_the_annotation_was_read(
+    tmp_path: Path,
+    rows: list[tuple[str, str]],
+    optitype: str,
+    t1k: str,
+) -> None:
+    """BR-258, B1 of the review of PR 214: one text dropped (a dose), missing, added or
+    doubled makes the whole annotation not read, whatever the callers saw."""
+    s = _statement(
+        tmp_path,
+        _types(*rows),
+        _result("HLA-B", optitype, "*15:02 negative"),
+        _hla(optitype, t1k),
+    )
+    assert s["kind"] == "unassessed"
+    assert TEXT_NOT_READ in str(s["reason"]) and NOT_CARRIED not in str(s["reason"])
+
+
+def test_an_annotation_whose_every_text_was_read_is_not_carried_where_no_type_is_held(
+    tmp_path: Path,
+) -> None:
+    rows = [(f"*99:0{k}", t) for k, t in TYPES.items()]
+    s = _statement(
+        tmp_path,
+        _types(*rows),
+        _result("HLA-B", "*38:01/*07:02", "*15:02 negative"),
+        _hla("*38:01/*07:02", "*38:01/*07:02"),
+    )
+    assert s["kind"] == "non_finding" and NOT_CARRIED in str(s["reason"])
+
+
 def test_the_store_and_the_runs_check_take_a_gene_level_statement(
     tmp_path: Path,
 ) -> None:
@@ -487,6 +585,41 @@ def test_the_pinned_release_has_an_entry_for_every_text_but_the_unread(
     assert len(readings()) == 58
 
 
+def test_the_table_holds_each_annotation_as_the_pinned_release_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An annotation is read only where the table holds every one of its texts: the
+    manifest's texts of each covered annotation are exactly the table's, and those of the
+    unread annotations are in no part of it."""
+    monkeypatch.undo()
+    by_id: dict[str, set[str]] = {}
+    for p in _pinned():
+        by_id.setdefault(p["id"], set()).add(p["text"])
+    covered = {k: v for k, v in by_id.items() if k not in UNREAD}
+    assert {k: set(v) for k, v in star_alleles.members().items()} == covered
+    assert not set(star_alleles.members()) & set(UNREAD)
+
+
+def test_the_function_table_is_of_the_pharmcat_this_build_runs() -> None:
+    from genokeeper.pgx.pharmcat import PHARMCAT_VERSION
+
+    rows = star_alleles._tsv("allele_function.tsv")  # pyright: ignore[reportPrivateUsage]
+    assert rows and {r["pharmcat"] for r in rows} == {PHARMCAT_VERSION}
+
+
+def test_the_two_odd_rows_are_as_the_source_has_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.undo()
+    rows = star_alleles._tsv("allele_texts.tsv")  # pyright: ignore[reportPrivateUsage]
+    (hla,) = (
+        r for r in rows if r["annotation"] == "1183701210" and r["key"] == "*33:03"
+    )
+    assert hla["sentences"] == "0,1"  # the allopurinol text's second sentence, too
+    (nat2,) = (r for r in rows if r["annotation"] == "982030222" and r["key"] == "*39")
+    assert "*14" in nat2["note"]  # the source's own slip, kept and said
+
+
 def test_the_tables_rows_are_well_formed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.undo()
     names = {name for rows in readings().values() for r in rows for name, _ in r.about}
@@ -526,6 +659,9 @@ def test_the_table_reads_the_release_it_was_made_from(
             shown = " ".join(sentences[i] for i in r.sentences)
             assert all(key in shown for key, _ in r.about)
     by_id = {a.annotation_id: a for a in annotations}
+    assert {k for k, a in by_id.items() if not star_alleles.unread(a)} == set(
+        star_alleles.members()
+    )  # the file's own texts, as it holds them, are what the table was made from
 
     def read(annotation: str, pair: tuple[str, str]) -> star_alleles.PairReading | None:
         return read_pair(by_id[annotation], pair)

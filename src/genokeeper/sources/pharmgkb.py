@@ -65,8 +65,8 @@ NO_TEXT = (
 NO_DIPLOTYPE = "direction unclear: PharmCAT gives no single diplotype with a phenotype for this gene"
 NO_PAIR_TEXT = "direction unclear: none of the ClinPGx sentences read is about your pair of alleles"
 TEXT_NOT_READ = (
-    "direction unclear: this ClinPGx text is not among those read for pairs of alleles (a"
-    " newer release may have changed it); read it at the source"
+    "direction unclear: genokeeper has not read this ClinPGx annotation's texts for pairs"
+    " of alleles (or one of them is new, changed or speaks of a dose); read it at the source"
 )
 PAIR_NO_DIRECTION = (
     "direction unclear: ClinPGx's sentences for your pair do not say the result is better or"

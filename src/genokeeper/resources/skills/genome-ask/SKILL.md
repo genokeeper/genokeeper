@@ -1045,8 +1045,8 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   PharmCAT's diplotype (`*4/*6`), never a genotype of two bases. Its text speaks of pairs, so
   `text` is only the sentence that is about this pair, with ClinPGx's caveat after it
   ("However, conflicting evidence has been reported."); say the caveat. Which sentence is about
-  the pair was read by hand into a table keyed by the text's hash; a text not in it is unassessed
-  ("not among those read"), never "you do not carry the HLA type". The direction is the sentence's
+  the pair was read by hand into a table keyed by the text's hash; an annotation any of whose texts is not in it is
+  unassessed ("genokeeper has not read this ClinPGx annotation's texts"), never "you do not carry the HLA type". The direction is the sentence's
   own, for a risk of a harm: "less favourable" (a finding) or "more favourable"; an HLA type the
   person does not carry is a non-finding with no text, read only where OptiType and T1K agree on
   the type (else unassessed, "the two HLA callers do not agree"). Where the sentence is about how a

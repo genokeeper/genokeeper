@@ -32,7 +32,7 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   For the 15 of 30 such results whose drug PharmCAT does not name, you now see a statement with your diplotype. ClinPGx's
   texts speak of pairs of alleles, so only the sentence about your pair is shown, with ClinPGx's caveat after it. Which pairs a
   sentence is about was read by hand, twice, for 58 texts and is kept in a table keyed by the text's hash, not parsed; a text a
-  refresh has changed is "not among those read", never "you do not carry" the HLA type. Where the source gives a direction
+  refresh has changed, or one of whose annotation's texts is new, missing or speaks of a dose, makes the whole annotation "not read", never "you do not carry" the HLA type. Where the source gives a direction
   for a risk of a harm (isoniazid and liver injury in NAT2; severe skin reactions with HLA-B types, where both HLA callers agree
   on the type), the statement is a finding or not; where ClinPGx speaks of how the drug is handled it shows the sentence for your
   pair, says "direction unclear" and gives ClinPGx's level of evidence in its own words. The texts of CYP2D6 and CYP2C9 are not

@@ -758,15 +758,17 @@ copy of the \*5 allele in combination with any of the \*5, \*6, \*7, \*14, or \*
 by one allele, and what a text says about which pairs is not parsed. The texts are a closed set, so 58 of the 129
 texts of these annotations (those of 22 of the 24 that have a text) were read by hand into `resources/clinpgx/allele_texts.tsv`,
 twice, the second time by a reader who saw the source text only (60 rows, 58 texts; the two readings differed on two rows,
-both omissions of "two copies of", and were reconciled). A row is `text` (the first 16 hex digits of the text's SHA-256),
+both omissions of "two copies of", and were reconciled). A row is `text` (the first 16 hex digits of the text's SHA-256), `annotation` (the annotation's id), `gene`, `key`,
 `about` (the pairs the sentence is about, `;`-joined, each `KEY+PARTNER`: an allele name, `*` for any partner, or a function class
 `normal`, `decreased`, `no`, `increased` from `allele_function.tsv`, PharmCAT 3.5.1's own function of the allele; empty where the
 sentence is about someone else, such as a donor), `direction` (`less` or `more` favourable where the sentence says the group has an
 increased or a decreased risk of a harm than its comparison group, `none` where it is about how a drug is handled, gives two
 outcomes in opposite directions or compares no harm) and `sentences` (the numbers of the sentences shown: the statement and the
 caveat after it). No ClinPGx text is stored: the sentences are cut from the person's own download, which the hash pins.
-A text that is not in the table, because a refresh changed it, is unassessed ("not among those read"), and for an HLA type is never
-"not carried". The texts without a row are those of CYP2D6 (oxycodone, mirtazapine, debrisoquine, dextromethorphan) and CYP2C9
+An annotation is read only where the table holds every one of its texts, counted as the file holds them (a column `annotation` names whose
+text a row is): one text unknown, changed, missing, doubled or dropped for a dose makes the whole annotation unassessed (a reason saying genokeeper
+has not read it), and for an HLA type never "not carried", whatever the callers saw. The `note` column says where a row follows the source's own
+slip (NAT2 `*39`). The texts without a row are those of CYP2D6 (oxycodone, mirtazapine, debrisoquine, dextromethorphan) and CYP2C9
 (acenocoumarol), whose function classes follow activity values in 3.5.1; tramadol's texts all speak of a dose and are not kept
 (`tests/test_star_alleles.py` lists them and checks the release against the table). An increased risk is "less favourable" and
 a decreased one "more favourable"; an HLA type the person does not carry is a non-finding, read only where OptiType and T1K agree on it,
