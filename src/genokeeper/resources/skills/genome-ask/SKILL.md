@@ -493,19 +493,23 @@ Each finding has these keys:
   - `study_accession`: the GWAS Catalog study (`https://www.ebi.ac.uk/gwas/studies/<id>`);
 
   for a PharmGKB clinical annotation (`pharmgkb_clinical_annotation`, id
-  `pharmgkb:<annotation_id>`, topic `drugs`, at a marker), with its `gene`, `condition` and
+  `pharmgkb:<annotation_id>`, topic `drugs`, at a marker, or gene-level where ClinPGx keys it
+  by star alleles or HLA types), with its `gene`, `condition` and
   `drugs` as above:
   - `annotation_id`: ClinPGx's clinical annotation id
     (`https://www.clinpgx.org/clinicalAnnotation/<id>`);
   - `category`: what the evidence is about — `Efficacy`, `Toxicity`, `Metabolism/PK`,
     `Other`, joined by `; ` — or null (a category naming a dose is never kept);
   - `genotype_label`: the user's genotype as the source writes it (`CC`), or null (unknown, one X in
-    a man, or another allele);
+    a man, or another allele); for a gene-level annotation PharmCAT's diplotype (`*4/*6`),
+    null where it gave none;
   - `direction`: `less favourable` (worse than at least one other genotype) or `more
     favourable`: genokeeper's reading of the source's comparison, not the source's words; null
     when it reads none;
-  - `text`: ClinPGx's own text for that genotype; null when it speaks of a dose, never kept;
-  - `genotype_share`: the share of people worldwide expected to have that genotype, or null;
+  - `text`: ClinPGx's own text for that genotype; null when it speaks of a dose, never kept; for a
+    gene-level annotation the sentences about the user's pair and their caveat, or null;
+  - `genotype_share`: the share of people worldwide expected to have that genotype, or null (always
+    null for a diplotype);
 
   for a predicted finding (`predicted_variant`, id `predicted:<vid>:<transcript>`, source
   `vep`, at a marker), a variant ClinVar has not classified, with its `classification` always
@@ -1032,7 +1036,18 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   how common it is. Never say that ClinPGx calls a genotype favourable. With `direction`
   null it is unassessed: give its reason, the genotype, and `text` or the page, and draw no
   conclusion. It
-  is research-grade evidence, not a guideline; say so. For F2 and F5, PharmCAT's
+  is research-grade evidence, not a guideline; say so.
+  An annotation ClinPGx keys by star alleles or HLA types (isoniazid in NAT2, HLA-B*15:02 and
+  its antiepileptics) is a gene-level statement with no marker: its `genotype_label` is
+  PharmCAT's diplotype (`*4/*6`), never a genotype of two bases. Its text speaks of pairs, so
+  `text` is only the sentence that is about this pair, with ClinPGx's caveat after it
+  ("However, conflicting evidence has been reported."); say the caveat. The direction is read
+  only for a risk of a toxic reaction (a non-finding for an HLA type the person does not carry, with no
+  text), and only where OptiType and T1K agree on the type (else unassessed, "the two HLA callers do not agree"); for any other the reason says "direction unclear", with no sentence and the page: say
+  that it is unclear and why, and never read a direction into how a drug is handled. The reason also
+  gives ClinPGx's level in its own words ("a moderate level of evidence"): say it.
+  Where PharmCAT gives no single diplotype with a phenotype for the gene, none of this is
+  matched. For F2 and F5, PharmCAT's
   `pharmcat:<gene>` holds the gene call with no drugs (`claim.drugs` empty): name the call,
   and take the drugs from the PharmGKB annotations.
 - ClinVar's `drug_response` — a `clinvar:<variation_id>` claim with that classification,

@@ -357,6 +357,7 @@ from genokeeper.evidence.pharmgkb import (
     read_clinical_annotations,
 )
 from genokeeper.evidence.predicted import homopolymer_runs, load_escapes, predicted_rule
+from genokeeper.evidence.star_alleles import is_star
 from genokeeper.genelists import LISTED, GeneList, load_gene_lists, screen_overrides
 from genokeeper.genotype.clonal import ClonalIndex
 from genokeeper.genotype.gvcf import Allele, Called, calls_at
@@ -1048,7 +1049,7 @@ def check_calls(con: duckdb.DuckDBPyConnection, run_id: str) -> None:
     annotated = con.execute(
         "SELECT s.vid, s.claim->>'genotype_label', s.claim->>'direction', s.kind, c.gt, c.dosage"
         " FROM statement s LEFT JOIN call c ON c.run_id = s.run_id AND c.vid = s.vid"
-        " WHERE s.run_id = ? AND s.source IN (?, ?)",
+        " WHERE s.run_id = ? AND s.vid IS NOT NULL AND s.source IN (?, ?)",
         [run_id, PHARMGKB_TOOL, PHARMGKB_RESEARCH_TOOL],
     ).fetchall()
     drugs = sum(
@@ -5366,11 +5367,16 @@ def run_genome(
     left, answered = left_by_drug(
         pgx.annotations.annotations, {d.drug for r in results for d in r.drugs}
     )
-    located, unlocated = locate(left, rsid_alleles)
+    by_outside = {call.gene: call for call in outside}
+    by_gene = {r.gene: r for r in results}
+    keyed, rest = [], []  # annotations keyed by alleles (BR-231), and the others
+    for a in left:
+        (keyed if is_star(a) and a.gene in by_gene else rest).append(a)
+    located, unlocated = locate(rest, rsid_alleles)
     unlocated["pharmcat_gene"] += answered
     pgx_source = PgxSource(
         results=results,
-        outside={call.gene: call for call in outside},
+        outside=by_outside,
         cpic_levels=pgx.cpic_levels,
         version=PHARMCAT_VERSION,
         ugt1a1_unread=ugt1a1_unread,
@@ -5385,6 +5391,7 @@ def run_genome(
         },
         version=pgx.annotations.created,
         frequencies=frequencies,
+        star=[(a, by_gene[a.gene], by_outside.get(a.gene)) for a in keyed],
     )
     # The level-3 annotations as research (slice 3f), left by gene, located as the first.
     research_left, research_answered = left_by_pharmcat(

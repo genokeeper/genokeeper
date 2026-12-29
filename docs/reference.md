@@ -747,6 +747,30 @@ mixture of 3,380 people (6,760 alleles) from everywhere, so your own population 
 the panel lacks the allele, and on chrX, nothing is said of it (36 of the 605 sites of level 3, 18
 of them on chrX).
 
+<a id="clinpgx-alleles"></a>**ClinPGx annotations keyed by star alleles and HLA types.** ClinPGx writes some annotations for named
+alleles (`NAT2*5`, `CYP2C19*2`, `HLA-B*15:02`) and not for an rsID, and for the genes PharmCAT calls the
+person's diplotype is PharmCAT's own (BR-231). Of the 60 annotations at levels 1B to 2B in those genes (download of 2026-12-05),
+30 are of this kind; PharmCAT names the drug in 15 and keeps them (BR-232). The other 15 each get a gene-level
+statement, with no marker, whose genotype is PharmCAT's diplotype (`*4/*6`). ClinPGx's texts speak of pairs ("one
+copy of the \*5 allele in combination with any of the \*5, \*6, \*7, \*14, or \*16 allele"), so a text is never looked up
+by one allele: a sentence is kept only when its subject, read by a closed grammar (an allele name, "two copies of",
+"one copy of ... in combination with" other allele names), is the person's pair. A function class ("a normal function
+allele") is not read, so a sentence that names one is not matched. All 113 texts of these 15 annotations were read by eye
+against the grammar. A direction is read only where the annotation is about a toxic reaction and the sentence has one
+outcome, a risk: isoniazid and the HLA types (methazolamide, "antiepileptics", sulfamethoxazole/trimethoprim). An increased
+risk is "less favourable", a decreased one "more favourable"; an HLA type the person does not carry is a non-finding. An HLA type is read
+only where OptiType and T1K agree on it, positive or negative (PharmCAT's diplotype is OptiType's alone, and the callers must
+agree only at `HLA-B*15:02`, `*57:01` and `*58:01`); where they differ, or one made no call, it is unassessed and says so
+(the store's `hla:` rows ask the same of the types they hold). For the other
+10 (how the drug is handled: oxycodone, bupropion, rabeprazole, clobazam and others) and for tramadol, whose texts all speak of
+a dose, the statement is unassessed, the reason says "direction unclear", and ClinPGx's level is
+given in its own words ("a moderate level of evidence"). It is also unassessed where PharmCAT gives no single
+diplotype with a phenotype (CYP2D6 on HG002), where no sentence is about the pair, or where the sentences
+give no single direction. The sentence shown carries ClinPGx's caveat after it. The names are
+compared as written: where the sources spell an allele differently (NAT2 `*6J`, CYP2D6 `*1x2` against
+ClinPGx's `*1xN`) no sentence is found and the statement says so. How common the diplotype is is not given. The 7 annotations
+of genes PharmCAT does not call (HLA-C, HLA-DRB1, HLA-DPB1, CYP2A6) and the 280 of level 3 are not matched.
+
 ### What has been run on Linux x86_64
 
 As of 2026-12-25, on one PC: WSL2, Ubuntu 24.04, rootless Docker, public GIAB data only. One 16 GiB memory
