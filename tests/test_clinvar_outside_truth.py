@@ -3,6 +3,7 @@ the record's class and stars as ClinVar's GRCh38 release of 2026-12-08 gives the
 v4.1's grpmax FAF95, and the page the class can be read on. No genotype here is a person's."""
 
 import json
+from dataclasses import replace
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -266,6 +267,33 @@ def test_a_claim_is_filed_under_the_gene_of_its_own_disease(tmp_path: Path) -> N
     claims = own_genes(_claims(tmp_path), CURATIONS)
     got = {c.variation_id: c.gene for c in claims.claims}
     assert got == {i: gene for i, _, _, gene in OWN_GENE}
+
+
+@pytest.mark.parametrize(
+    ("variation_id", "pos", "genes", "names", "consequence", "gene"),
+    [
+        # NM_001190274.2(FBXO11):c.2758G>T, past the last exon of MSH6.
+        (872795, 47808144, ("MSH6", "FBXO11"), "not_provided", NONSENSE, "FBXO11"),
+        # The disease's name holds the gene's, whatever the change does.
+        (4955028, 47808413, ("MSH6", "FBXO11"), "FBXO11-related_disorders",
+         "SO:0001627|intron_variant", "FBXO11"),
+        # At an exon of MSH6, by a change that is in no exon, and beside a gene nobody curates.
+        (9000003, 47806300, ("MSH6", "FBXO11"), "not_provided", NONSENSE, "MSH6"),
+        (9000004, 47809153, ("MSH6", "FBXO11"), "not_provided",
+         "SO:0001627|intron_variant", "MSH6"),
+        (9000005, 47808144, ("MSH6", "LOC129933706"), "not_provided", NONSENSE, "MSH6"),
+    ],
+)  # fmt: skip
+def test_a_record_of_no_curated_disease_goes_by_its_name_or_its_exon(
+    tmp_path: Path, variation_id: int, pos: int, genes: tuple[str, ...], names: str,
+    consequence: str, gene: str,
+) -> None:  # fmt: skip
+    """BR-204: 14 records of FBXO11 were shown as actionable MSH6 findings."""
+    known = {g: [Curation("MONDO:0032489", "Definitive")] for g in ("MSH6", "FBXO11")}
+    found = _claims(tmp_path)
+    own = replace(found.claims[0], variation_id=variation_id, pos=pos, genes=genes,
+                  gene=genes[0], condition=names, disease_ids=".", consequence=consequence)  # fmt: skip
+    assert own_genes(replace(found, claims=[own]), known).claims[0].gene == gene
 
 
 def test_a_disputed_curation_does_not_take_the_claim(tmp_path: Path) -> None:
