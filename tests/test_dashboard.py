@@ -1467,9 +1467,9 @@ def test_a_score_for_a_blood_test_says_so_in_an_older_run(
     said = page["weak"]["text"].replace("\n", " ")
     assert "more exact:  a blood test for urate" in said
     page = _rendered({**data, "lang": "ru"}, tmp_path)
-    assert "точнее:  анализ крови: мочевая кислота" in page["weak"]["text"].replace(
-        "\n", " "
-    )
+    assert "точнее:  анализ крови на показатель «мочевая кислота»" in page["weak"][
+        "text"
+    ].replace("\n", " ")
 
 
 def test_pgs_headline_without_weak_is_unchanged(
