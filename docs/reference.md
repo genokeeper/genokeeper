@@ -1547,13 +1547,40 @@ calls (`src/genokeeper/resources/drugs.tsv`), and any other that a PharmCAT, Cli
 or HLA result of the run names. Its state is the first that fits: `matters` (a result for whoever
 prescribes, `audience`), `note` (a ClinPGx annotation below level 1), `partly` (a gene not read beside
 one that was, a call of low reliability, an effect not known, or a doubt), `not_read` (no gene of its was
-read) and `typical` (every gene read and typical, and no doubt). A doubt is anything the run holds on the
-gene, or over the place where it lies, that `genokeeper.medicines.ordinary` does not name as saying
-nothing against a typical result: an event of any likelihood, withheld or not, a carried or unread ClinVar
-variant, a prediction, G6PD's known gap, a poorly read coding sequence, and any kind of result added
-later. It follows no
-threshold. ClinVar's drug records stay in the Results list: they are graded on the same sources or have no
-review. Results of the closed topic are never in this tab.
+read) and `typical`. A medicine is typical only if PharmCAT's result for each of its genes is an ordinary
+one, called whole, and every other statement that belongs to the gene is on a short closed list
+(`genokeeper.medicines._doubt`):
+
+- a ClinVar, MITOMAP or ClinPGx variant that was read and is not carried;
+- a carried variant that ClinVar calls benign or likely benign;
+- a GWAS association whose trait is not about a medicine, carried or not, read or not;
+- the gene's own statement (an HLA allele, a repeat) that found nothing.
+
+Anything else is a doubt, a kind of result added later included. A statement belongs to a gene by its place
+first: the variant's position, or any span its claim names, over the gene's body and 3,000 bases on either
+side (none in mitochondrial DNA, whose genes stand side by side). That margin takes in the promoter and every
+position PharmCAT reads outside a gene's body, the farthest being IFNL3's at 2.9 kb. The gene's name comes
+second, and never alone: ClinVar files variants of UGT1A1 under UGT1A, and of G6PD under IKBKG. The line says
+which of three doubts it is: something else in the gene was not read (a withheld HLA type, a coding sequence
+read poorly, a screen that failed), something is unconfirmed or of unknown effect, or long changes were not
+looked for at all. The last is so of every run from a VCF, which therefore never says "typical", and still
+shows the result that was read.
+
+A common variant tied to height or cholesterol says nothing about a medicine: its association is a small
+average difference between groups of people in that trait, not in how a medicine works, and nearly everyone
+carries such a variant in or beside almost every gene. If it counted, hardly any medicine could be typical,
+for a reason that has nothing to do with the medicine. An association does count where its trait is a response to a medicine, a reaction to
+one, a medicine's level or its dose. The catalog's mapped trait decides, by these words: "response to",
+"responsiveness to", "adverse", "side effect", "hypersensitivity", "toxicity", "toxic epidermal",
+"Stevens-Johnson", "anti-drug", "pharmaco…", "dose", "dosage", "dosing", "treatment", "therapy"; "drug",
+"medicine", "medication", "antibiotic", "chemotherapy", "asparaginase", "heparin" or "statin" before
+"induced", "related", "allergy", "reaction", "resistance", "tolerance", "metabolite", "measurement", "level" or
+"concentration"; and the name of a medicine in `drugs.tsv`, or "thiopurine". The catalog writes "response to" of
+exercise and of a diet too, and those count with the rest; so does an association that names no trait. "Use
+measurement" does not count: who takes a medicine is who has the disease.
+
+The tab follows no threshold. ClinVar's drug records stay in the Results list, and there is no line for a medicine that only they
+name: they are graded on the same sources or have no review. Results of the closed topic are never in this tab.
 
 The page holds English and Russian. The EN / RU switch at its top changes the language in place: the
 tab, the filters, the open rows and the scroll position stay, and the browser remembers the choice
