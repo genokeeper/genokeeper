@@ -67,10 +67,17 @@ class State(StrEnum):
     PARTLY = "partly"
     NOT_READ = "not_read"
     NOTE = "note"
-    ORDINARY = "ordinary"
+    NO_CHANGE = "no_change"
+    NO_RECOMMENDATION = "no_recommendation"
     NO_GUIDELINE = "no_guideline"
 
 
+# The state by what the guidelines ask for, where every gene they go by was read whole.
+_WHOLE = {
+    Asks.ADVICE: State.ADVICE,
+    Asks.NONE: State.NO_CHANGE,
+    Asks.SILENT: State.NO_RECOMMENDATION,
+}
 # The states of a line that say nothing of the medicine's: a gene's result as it was read, an
 # annotation whose text gives no direction, and one that speaks of a dose or a clearance.
 READ, UNSETTLED, DOSE = "read", "unsettled", "dose"
@@ -196,16 +203,16 @@ def _bears(row: dict[str, Any], claim: dict[str, Any]) -> tuple[State, set[str] 
     disease changes the gene's work, whatever the medicine, and is a note where it is one copy
     for a recessive disease; a carried drug-response record names its own. None for any other."""
     low = row["level"] == Level.LOW
+    known = claim.get("type") in ("clinvar_germline", "mitomap")
+    if known and row["kind"] == Kind.FINDING and not low and _harmful(claim):
+        firm = row["validity"] in (Validity.STRONG, Validity.MODERATE)
+        matters = firm and row["topic"] != Topic.CARRIER
+        return (State.MATTERS if matters else State.NOTE), None
     if _drug_response(claim) and row["dosage"] in ("1", "2"):
         said = str(claim.get("condition")).replace("_", " ")
         names = {name.lower() for name in _medicine_names().findall(said)}
         return (State.PARTLY if low else State.NOTE, names) if names else None
-    known = claim.get("type") in ("clinvar_germline", "mitomap")
-    if not known or row["kind"] != Kind.FINDING or low:
-        return None
-    firm = row["validity"] in (Validity.STRONG, Validity.MODERATE)
-    matters = firm and row["topic"] != Topic.CARRIER
-    return ((State.MATTERS if matters else State.NOTE), None) if _harmful(claim) else None  # fmt: skip
+    return None
 
 
 def _beside(row: dict[str, Any], claim: dict[str, Any]) -> Beside | None:
@@ -353,7 +360,7 @@ def _reading(row: dict[str, Any] | None, gaps: set[str]) -> tuple[str, set[str]]
     if row is None or row["kind"] == Kind.UNASSESSED:
         return State.NOT_READ, set()
     call = row["gene_call"] or {}
-    said = guidelines.results(call) if call.get("level") != Level.LOW else set()
+    said = guidelines.results(call, _claim(row["claim"])) if call.get("level") != Level.LOW else set()  # fmt: skip
     part = MISSING in (row["validity"]["reason"] or "") or row["gene"] in gaps
     return (READ if said and not part else State.PARTLY), said
 
@@ -385,8 +392,8 @@ def _by_guideline(
     if not used:
         return State.NO_GUIDELINE, [], lines, shown
     if states == {READ} and asked:
-        advice = by[Asks.ADVICE]
-        return State.ADVICE if advice else State.ORDINARY, advice or sorted(asked), lines, shown  # fmt: skip
+        what = next(asks for asks in _WHOLE if by[asks])
+        return _WHOLE[what], by[what], lines, shown
     return (State.NOT_READ if states == {State.NOT_READ} else State.PARTLY), [], lines, shown  # fmt: skip
 
 

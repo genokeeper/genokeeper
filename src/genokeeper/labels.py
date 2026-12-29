@@ -79,17 +79,23 @@ def _typical(statement: dict[str, Any], claim: dict[str, Any]) -> bool:
     reference = all(_REFERENCE_ALLELE.fullmatch(a) for a in alleles)
     if reference and _TYPICAL_AT_REFERENCE.fullmatch(phenotype):
         return True
-    # What a guideline asks for comes before the term: a normal CYP3A5 needs more tacrolimus.
-    asked = guidelines.of_gene(statement["gene"], call)
-    if guidelines.Asks.CHANGE in asked:
+    if not all(_TYPICAL.fullmatch(part) for part in phenotype.split("; ")):
         return False
-    usual = all(_TYPICAL.fullmatch(part) for part in phenotype.split("; "))
-    return usual or asked == {guidelines.Asks.NONE}
+    # What a guideline asks for comes before the term: a normal CYP3A5 needs more tacrolimus.
+    asked = guidelines.of_gene(statement["gene"], call, claim)
+    return guidelines.Asks.CHANGE not in asked
 
 
 @cache
 def _diseases() -> re.Pattern[str]:
     return re.compile("|".join(sorted(_listed()["condition"])))
+
+
+def named_conditions(claim: dict[str, Any]) -> str:
+    """Every disease a claim names, `|`-separated: its `condition`, then on a row about one
+    copy those that need two (`sources.panel.TWO_COPIES`)."""
+    both = (claim.get("condition"), claim.get("two_copies_condition"))
+    return "|".join(filter(None, both))
 
 
 def sensitive(
@@ -102,7 +108,7 @@ def sensitive(
     if gene in listed["repeat"] and source == REPEATS_TOOL:
         return True
     # ClinVar separates the diseases of a record with `|`, MITOMAP with ` / `.
-    read = (claim.get("condition") or "").lower().replace("_", " ")
+    read = named_conditions(claim).lower().replace("_", " ")
     named = [
         part
         for part in re.split(r"\|| / ", read)

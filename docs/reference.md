@@ -1467,26 +1467,33 @@ ClinGen's dosage score calls sufficient (3), or where an expert panel classified
 stars or more; in this release 16 variants, all in PIK3R1): laboratories file recessive losses of function
 under a gene's dominant disease too (SCN4A, COL7A1). In a gene ClinGen scores 3 that no ACMG list holds, a truncating
 variant is that risk whatever its record names: the CGD calls DEPDC5 and HNRNPU recessive, and most of DEPDC5's records
-name no disease curated as dominant alone (BR-254). The reason names the disease ClinGen gives for the gene, adds what
+name no disease curated as dominant alone (BR-254). So is one in IFT140, which has no score 3 but whose curation at ClinGen
+(Definitive) says that one lost copy causes polycystic kidneys by itself; the reason is the one a deletion there has, with the kidneys usually working on (BR-275).
+The reason names the disease ClinGen gives for the gene, adds what
 its curators say of carriers who stay well (DEPDC5), and on a variant there that ClinVar does not call truncating, which
 stays no finding, says that this does not rule the disease out. One truncating copy of ABCB4 stays carrier
-status, as ACMG's list has it, with a note that it can itself cause gallstones or cholestasis. These
-texts are chosen after the pairing, which knows how many copies of the gene are hit: in trans, or beside a variant at two
+status, as ACMG's list has it, with a note that it can itself cause gallstones or cholestasis.
+On a risk of one copy, a name of the record that needs two moves to `two_copies_condition`, and where one lost copy is enough, the variant loses it, the record names no
+dominant disease and the sources name exactly one, that one leads. Otherwise the row is headed with what is left, or with
+the classification alone. A name needs two only on positive evidence: it says "recessive" and not "dominant", or ClinGen curates its MONDO ID in this gene as
+recessive alone while no undisputed submission to GenCC calls that ID dominant or semidominant, and ClinGen no wider or narrower disease of the name. In IFT140 GenCC's submissions are
+enough where all say recessive. In any doubt the name stays in the heading (BR-282), so many diseases of two copies still stand there (BR-291).
+The reasons are chosen after the pairing, which knows how many copies of the gene are hit: in trans, or beside a variant at two
 copies, the reason speaks of both copies; with the phase unknown it says so and what one and both would mean (BR-269). One place counts
 the copies hit (`sources.copies`), from the gene's small variants and the deletions, depth losses, tandem duplications and
 insertions the screens call there; any other gain does not count. A truncating variant with conflicting reports, an unknown genotype, a
 call its table withholds, and a loss called on both copies (that is not calibrated) leave the number not known.
 Two small variants of one recessive gene are placed as possibly on different copies, as their reads show. A screen's loss beside a
-small variant moves neither, because it is not confirmed: each row stays what it is alone and says that both copies would be hit
+small variant moves neither, because it is not confirmed: each row stays what it is alone, its own sentence on one copy included, and says that both copies would be hit
 only if the loss is real and on the other copy. The variant's row gives the measured chance that such a call is false and what confirms
 it (BR-276). A small variant on one copy inside a deletion or a depth loss speaks against it, so nothing is said there; within 50 bases
-of a deletion's edge, or 1,000 of a depth loss's, it may lie outside, and the sentence stays. A loss of a megabase or more names no gene and is not read here.
+of a deletion's edge, or 1,000 of a depth loss's, it may lie outside, and the sentence stays. A loss of a megabase or more is no one gene's event and is not read here.
 The copy counts of SMN1, STRC and GBA1 are not paired so. This is the cautious side, and it misses
-true risks. In ClinVar's release of 2026-12-08, and before the expert panels' exception, 310 records whose every rated disease a source
-calls dominant are not shown as that risk at one copy: 198
+true risks. In ClinVar's release of 2026-12-08, and before the expert panels' exception, 297 records whose every rated disease a source
+calls dominant are not shown as that risk at one copy: 185
 are no finding and 112 carrier status, as before this rule. Many are real risks: PIK3R1's
 immunodeficiency 36 (15), DSG1's palmoplantar keratoderma (8), the cystic kidney or liver disease of
-IFT140 (13), ALG8 (6) and ALG9 (7), ROR2's brachydactyly B1 (5), KIDINS220's (16) and COCH's
+ALG8 (6) and ALG9 (7), ROR2's brachydactyly B1 (5), KIDINS220's (16) and COCH's
 dominant deafness (4, all missense: a submitter lists that disease as recessive too) among the
 first; ALX4's parietal foramina (5) and HBB's truncating dominant beta-thalassemia (3) among the
 second. PIK3R1's own count is higher now that a badly rated disease beside is passed over (below): 47
@@ -1582,7 +1589,9 @@ PharmCAT, ClinPGx (level 1A to 2B) or HLA result of the run, or a carried ClinVa
 
 A medicine's state starts from its guideline. `src/genokeeper/resources/clinpgx/guidelines.tsv` holds, for each guideline in the
 pinned PharmCAT, the genes and alleles it goes by and what it asks for at each result: another dose or medicine, advice
-only, or nothing. `scripts/drug_guidelines.py` writes it from the image, by PharmCAT's own flags. The store cannot
+only, no change, or that it gives no recommendation. `scripts/drug_guidelines.py` writes it from the image, by PharmCAT's own
+flags, and by the text where nothing is flagged. One answer is set by hand, with its reason in the file: ivacaftor at a CFTR without
+a variant it works on is advice, since it is only for people with cystic fibrosis who carry one. The store cannot
 answer this: it keeps the strength of a recommendation, which is as strong where it is to change nothing, and no medicine
 of a gene that was not read. An FDA text counts where it asks for a change and no guideline on the medicine goes by its
 gene. The first that fits:
@@ -1595,13 +1604,16 @@ gene. The first that fits:
 - `not_read`: none of its genes was read;
 - `note`: a ClinPGx annotation below level 1, a carried ClinVar drug-response record that names the medicine, a pathogenic
   variant at weaker evidence, or one copy of a variant for a recessive disease;
-- `ordinary`: PharmCAT read each of the guideline's genes whole, and the guideline asks for no change. The page says
-  "ordinary result for the variants the guideline names", because it is about nothing else in the gene;
+- `no_change`: PharmCAT read each of the guideline's genes whole, and "the guideline asks for no change at this result", an
+  ultrarapid one among them. It is said of the variants the guideline names, not of the gene;
+- `no_recommendation`: the same, but no guideline on it answers: the text says "no recommendation" or that the evidence is
+  insufficient, or it speaks only of who carries an HLA allele;
 - `no_guideline`: no CPIC or DPWG guideline covers it; the lines say what was read.
 
 So one gene can matter for one medicine and change nothing for another: a normal CYP3A5 asks for more tacrolimus, and
-HLA-B\*57:01 is about abacavir, not allopurinol. A drug gene's result is `ordinary` in the Results tab only when no guideline asks
-for a change at it, except a CFTR gene with no variant, since ivacaftor is for people with cystic fibrosis. An annotation whose text gives no direction for the genotype, or speaks only of a dose or of
+HLA-B\*57:01 is about abacavir, not allopurinol. The Results tab folds a drug gene only when its phenotype is itself normal and no
+guideline asks for a change at it, or when it is the reference (VKORC1, CFTR). An activity score is read from the claim's text,
+where `≥3.0` and `1.0 or 2.0` stand as PharmCAT writes them. An annotation whose text gives no direction for the genotype, or speaks only of a dose or of
 clearance, says so in its line and changes no state.
 
 Under the genes, "Also on this gene" counts what else the run holds there (`genokeeper.medicines.held`), and each

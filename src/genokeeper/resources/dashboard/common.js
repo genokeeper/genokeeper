@@ -144,7 +144,10 @@ function clinvarHeadline(f) {
   }
   const named = parts.map((part) => readable(part)).filter((part) => part && !PLACEHOLDERS.has(part.toLowerCase()));
   const more = named.length > 3 ? t("more", { n: named.length - 3 }) : "";
-  return joined(readable(classification), named.slice(0, 3).join(", ")) + more;
+  // On a row about one copy, what the record names that needs two (`evidence.clinvar.Heading`).
+  const two = f.claim.two_copies_condition;
+  return joined(readable(classification), named.slice(0, 3).join(", ")) + more
+    + (two ? t("two_copies", { names: readable(two) }) : "");
 }
 
 // A slice 3f claim's result (HLA, MITOMAP, HHV-6, ROH, blood groups, ancestry, traits), or

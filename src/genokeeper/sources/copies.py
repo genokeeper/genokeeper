@@ -1,13 +1,14 @@
 """How many copies of a gene the run's losses hit: the one place that answers it.
 
 A gene's hits (`gene_hits`) are its ClinVar and predicted small variants, and the deletions,
-depth losses and insertions the structural screens call in it. A gain is none. Each is `sure`
-or not: a truncating variant with conflicting reports, an unknown genotype and a call its
-table withholds are not. `copies_hit` says one, two or not known (None). The screens measure
-no zygosity, so a loss they call on both copies is "not known", as is any loss beside one, whose phase
-no read shows. A small variant on one copy inside a deletion speaks against it (`_against`). Not
-read here: the copies of genes with a near copy (SMN1, STRC, GBA1), and a megabase loss, which
-names no gene and would hold every variant of one.
+depth losses and insertions the structural screens call in it. A gain is none. A small variant
+is `sure` or not: a truncating one with conflicting reports and an unknown genotype are not.
+`copies_hit` says one, two or not known (None). The screens measure no zygosity, so a loss
+they call on both copies is "not known". A small variant and a screen's loss are never counted
+together: the variant's row says apart what the loss would mean if it is real
+(`promote._loss_beside`). A variant on one copy inside a deletion speaks against it (`_against`). Not
+read here: the copies of genes with a near copy (SMN1, STRC, GBA1), and a loss of a megabase or
+more beside another hit: it is no one gene's event.
 """
 
 import json
@@ -23,7 +24,6 @@ from genokeeper.sources import Collected, Fields, Row
 from genokeeper.sources.cnv import CNV_TOOL, GAIN_WORDING, LOSS_WORDING
 from genokeeper.sources.deletions import DELETION_WORDING, DELETIONS_TOOL
 from genokeeper.sources.predicted import PREDICTED_TOOL
-from genokeeper.store.db import Kind
 
 SMALL = "small variant"
 _SMALL_TOOLS = frozenset({"clinvar", PREDICTED_TOOL})
@@ -41,6 +41,7 @@ _LOSSES = {
 # From this length on, a small variant and a screen's call within as many bases of each other
 # are one event told twice: the screens start here, and their breakpoints are not exact.
 _SAME_EVENT = 50
+_MEGABASE = 1_000_000
 # How far inside a deletion's called span a variant must lie to be in it: the edges of a call
 # from split reads are near exact, a depth caller's off by a bin or two of 500. Nearer the edge it
 # may be outside, so the pair, which is told with an "if", is still told.
@@ -51,8 +52,9 @@ _EDGE = {DELETION_WORDING.noun: _SAME_EVENT, LOSS_WORDING.noun: 1_000}
 class Hit:
     """A loss in a gene: the row it is `at` (source, row), its `noun`, its `key` (a small
     variant's vid, else its span), its GRCh38 span, the `copies` it hits (None: not known),
-    whether it is `sure`, and whether it `counts` beside another: a conflicting variant that
-    does not truncate is read for its own row alone."""
+    whether it is `sure` (never a screen's), and whether it `counts` beside another: a
+    conflicting variant that does not truncate and a loss of a megabase are read for their
+    own rows alone."""
 
     at: tuple[int, int]
     noun: str
@@ -130,11 +132,11 @@ def _structural(
     if noun is None or (kind == GAIN_WORDING.claim_type and not row.truncates):
         return
     copies = 1 if calls.get(s.get("vid"), {}).get("dosage") == "1" else None
-    sure = s.get("kind") != Kind.UNASSESSED
     chrom, start, end = claim["chrom"], claim["start"], claim["end"]
+    counts = end - start < _MEGABASE
     key = f"{chrom}:{start}-{end}"
     for gene in claim.get("genes_hit") or [s.get("gene")]:
-        yield str(gene), Hit(at, noun, key, chrom, start, end, copies, sure)
+        yield str(gene), Hit(at, noun, key, chrom, start, end, copies, False, counts)
 
 
 def _one_event(a: Hit, b: Hit) -> bool:
