@@ -984,7 +984,7 @@ def test_a_failure_is_announced_at_the_next_check_that_can(tmp_path: Path) -> No
     for d in range(3):
         days.check(d, "cpic", notify=False)
     days.notifier_code = 1
-    assert days.check(3, "cpic") == 1
+    assert days.check(3, "cpic") == 3
     days.notifier_code = 0
     assert days.check(4, "cpic") == 0
     assert days.check(5, "cpic") == 0
@@ -1096,7 +1096,7 @@ def test_command_notifies_once_and_retries_a_failed_notifier(
         return code[0]
 
     monkeypatch.setattr(schedule, "notify", notifier)
-    assert cli.main(["check-updates", "--notify"]) == 1  # the notifier failed
+    assert cli.main(["check-updates", "--notify"]) == 3  # the notifier failed
     assert len(sent) == 1 and "ClinVar" in sent[0]
     assert check.read_state(lab)["notified"] == {}  # type: ignore[index]
     code[0] = 0
@@ -1163,6 +1163,12 @@ def test_check_json_is_written_through_a_name_of_its_own_process(
     )
     run_check(tmp_path / "lab", replay, NOW)
     assert moved == [f"check.json.{os.getpid()}.part"]
+
+
+def test_a_check_in_which_every_source_failed_is_1(tmp_path: Path) -> None:
+    for names, expected in ((BOTH, 0), (tuple(p.name for p in check.PROBES), 1)):
+        _, code = check.run(tmp_path, broken(*names), NOW, notifier=None)
+        assert code == expected
 
 
 def test_command_without_notify_only_writes_check_json(

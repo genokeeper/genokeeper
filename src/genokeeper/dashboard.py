@@ -71,7 +71,7 @@ from genokeeper.carrier import (
     not_covered,
 )
 from genokeeper.checks import checks, disease_names
-from genokeeper.config import Paths, demo_lab, load_paths
+from genokeeper.config import Paths, demo_lab, load_paths, repo_folder
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE, MedlinePlus
 from genokeeper.explain import (
     LOOSEST,
@@ -97,6 +97,7 @@ from genokeeper.query import (
     OWNS_GENE_CALL,
     Filters,
     RunNotFound,
+    add_db,
     hidden_by,
     load,
     open_store,
@@ -107,7 +108,7 @@ from genokeeper.query import (
 from genokeeper.schedule import STALE_DAYS
 from genokeeper.sources.research import is_research_layer
 from genokeeper.sources.withheld import CONFIRM_TYPE
-from genokeeper.store.db import Kind, Level, Topic, Validity
+from genokeeper.store.db import Kind, Level, Topic, Validity, store_path
 from genokeeper.weak import blood_tests, weak
 
 if TYPE_CHECKING:
@@ -754,13 +755,13 @@ def write_dashboard(
     banner: Sequence[str] | None = None,
     style: tuple[str, Tone] | None = None,
 ) -> Path:
-    """Write the page for `run_id` (None: the latest run) of `reports/genomelab.duckdb`,
+    """Write the page for `run_id` (None: the latest run) of the store in `reports/`,
     with both tabs and `banner` (`render`'s), to `out` (default `reports/dashboard.html`)
     in `lang` (default `language()`'s), its explanations by `style`'s model in its tone
     (default `explain.style()`'s); return its path. Raises `RunNotFound`."""
     reports = paths.reports
     return _write(
-        reports / "genomelab.duckdb",
+        store_path(reports),
         run_id,
         reports / "explanations",
         out if out is not None else reports / "dashboard.html",
@@ -793,14 +794,9 @@ def _dashboard_command(args: argparse.Namespace) -> int:
 
 def register(subparsers: Subparsers) -> None:
     """Add the `dashboard` sub-command."""
-    reports = load_paths().reports
+    reports = repo_folder() / "reports"
     d = subparsers.add_parser("dashboard", help="write the findings page")
-    d.add_argument(
-        "--db",
-        type=Path,
-        default=reports / "genomelab.duckdb",
-        help="the findings store (default: reports/genomelab.duckdb)",
-    )
+    add_db(d)
     d.add_argument("--run", metavar="RUN_ID", help="a run id (default: the latest run)")
     d.add_argument(
         "--cache",

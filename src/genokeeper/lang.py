@@ -11,7 +11,7 @@ from genokeeper.env import getenv
 
 type Language = Literal["en", "ru"]
 LANGUAGES: tuple[Language, ...] = ("en", "ru")
-ENV = "GENOKEEPER_LANG"  # `$GENOMELAB_LANG` before the rename (`genokeeper.env`)
+ENV = "GENOKEEPER_LANG"
 
 
 def language(chosen: str | None = None) -> Language:

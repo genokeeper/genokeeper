@@ -2537,7 +2537,7 @@ def register(subparsers: Subparsers) -> None:
         "--platform",
         choices=(DNBSEQ, ILLUMINA),
         default=DNBSEQ,
-        help="whose reads the tables are for; no run reads Illumina's yet (default: %(default)s)",
+        help="experimental: whose reads the tables are for; no run reads Illumina's yet (default: %(default)s)",
     )
     g.add_argument(
         "--report",

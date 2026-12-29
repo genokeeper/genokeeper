@@ -59,6 +59,7 @@ from genokeeper.genotype.sites import risk_copies
 from genokeeper.insertions import INSERTIONS_TOOL
 from genokeeper.labels import own_condition
 from genokeeper.query import (
+    JSON_FORMAT,
     RunNotFound,
     _common,
     _finding,
@@ -476,6 +477,7 @@ class GenotypeResult:
 
     def to_json(self) -> dict[str, Any]:
         return {
+            "format": JSON_FORMAT,
             "run_id": self.run_id,
             "assessed": self.assessed,
             "sites": self.sites,

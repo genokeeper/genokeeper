@@ -28,10 +28,16 @@ import duckdb
 from genokeeper import check, history, refresh_log
 from genokeeper.config import demo_lab, load_paths
 from genokeeper.history import REFERENCE_CAUSE, Change, ChangeKind, Dates, State
-from genokeeper.query import Filters, _marker_matches, _text_matches, names_gene
+from genokeeper.query import (
+    JSON_FORMAT,
+    Filters,
+    _marker_matches,
+    _text_matches,
+    names_gene,
+)
 from genokeeper.schedule import STALE_DAYS
 from genokeeper.sources.research import is_research_layer
-from genokeeper.store.db import Level, Validity
+from genokeeper.store.db import Level, Validity, store_path
 
 if TYPE_CHECKING:
     from genokeeper.cli import Subparsers
@@ -232,6 +238,7 @@ def report(
         base = refresh_log.default_base(lab, root, run)
     refresh = refresh_of(lab, run)
     document: dict[str, Any] = {
+        "format": JSON_FORMAT,
         "base": base,
         "run": run,
         "refresh": None if refresh is None else refresh_log.as_json(refresh),
@@ -321,6 +328,7 @@ def _text(document: dict[str, Any]) -> str:
 
 def _command(args: argparse.Namespace) -> int:
     paths = load_paths()
+    store_path(paths.reports)  # names the store in use where there are two
     try:
         document = report(
             paths.reports,

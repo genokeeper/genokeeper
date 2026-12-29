@@ -11,10 +11,11 @@ version, the store's schema version, the runs and each file's sha256.
 from pathlib import Path
 
 from genokeeper.config import Paths
+from genokeeper.store.db import STORE_NAME
 
 DEMO_ROOT = Path("demo/hg002")
 MANIFEST = "manifest.json"
-STORE_FILE = "genomelab.duckdb"
+STORE_FILE = STORE_NAME
 REFRESH_LOG_FILE = "refresh-log.jsonl"
 SITE_FILES = ("index.html", "dashboard.html", "calibration.html", "sources.html")
 SHIPPED = (STORE_FILE, *SITE_FILES, REFRESH_LOG_FILE)  # the files `MANIFEST` names

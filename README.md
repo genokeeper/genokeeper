@@ -38,7 +38,8 @@ when a newer release is out. It never runs the refresh for you.
   the results of a public reference genome, in your browser, with nothing to install.
 
 **Status:** alpha (0.5.x), one maintainer; a whole genome has been run in full only on Apple-silicon
-Macs; until 1.0 a minor version may change commands and outputs ([CHANGELOG](CHANGELOG.md)). **Use:** the code is
+Macs; until 1.0 a minor version may change commands and outputs ([CHANGELOG](CHANGELOG.md)),
+and from 1.0 on [these stay](docs/stable-interface.md). **Use:** the code is
 AGPL-3.0-or-later, but five components the bootstrap fetches are non-commercial only, so the
 pipeline as a whole is for non-commercial use ([Licence](#licence)).
 
@@ -291,7 +292,7 @@ aligned to, for the check below too: without it the run asks for the flag and ju
 [Reads from a BAM or CRAM](docs/reference.md#reads-from-a-bam-or-cram) says what is
 checked, how long it takes and how much disk it needs.
 
-With calls and no reads, `genokeeper run --vcf FILE` builds a run from one person's GRCh38
+With calls and no reads, `genokeeper run --gvcf FILE` (experimental) builds a run from one person's GRCh38
 gVCF from DeepVariant (or put the file alone in `data/raw/`) or, with `--sex male|female`,
 from DRAGEN (its `*.hard-filtered.gvcf.gz`). A plain VCF, another caller's
 file or another build is refused in one line. With a BAM or CRAM, use `--reads`: reads give
@@ -371,7 +372,7 @@ uv run python -m genokeeper.calibrate.hg002 accept hg004   # accepted at SNP F1 
 cuts HG003 down to 120 billion bases (about 39x), deletes the 147 GB download, aligns and calls HG003, and scores
 it against GIAB's truth. The others measure the structural, repeat, copy-number, sex-dosage and
 typing calls on the aligned samples. A table whose inputs are missing is skipped with one line
-naming the command that supplies them (exit code 2); a rerun builds only what is still stale.
+naming the command that supplies them (exit code 3, or 2 when it built none); a rerun builds only what is still stale.
 Expect a day or more.
 
 ```bash
@@ -384,7 +385,7 @@ grades the small variants, and every structural, repeat, copy-number, sex-dosage
 statement reads "not calibrated" until the rest is done. It saves about 450 GB of downloads.
 
 **9. Second run.** It reuses the alignment, then calls, phases, annotates and grades
-everything into `reports/genomelab.duckdb`, printing the identity verdict and an accounting of
+everything into `reports/genokeeper.duckdb`, printing the identity verdict and an accounting of
 every source. Most of a day. SpliceAI is the slowest part, and its time grows with the number
 of your variants in the genes it scores: the code measured one SpliceAI process at 1,224 s on
 1,757 of HG003's sites, and four at 597 s (`src/genokeeper/annotate/vep.py`). A run starts one
@@ -423,15 +424,17 @@ notification, and `genokeeper changes` and the dashboard show what the check fou
 
 ## Commands
 
-Each command prints its options with `--help`. The ones a new user meets:
+Each command prints its options with `--help`.
+[What stays the same from version 1.0 on](docs/stable-interface.md) names the commands and options that keep working. The ones
+a new user meets:
 
 | Command | Does |
 |---|---|
-| `run` | aligns, calls and grades `data/raw/`'s FASTQ pair into the store. `--fastq1` and `--fastq2` name other files (both or neither); `--reads FILE` takes a BAM or CRAM of the whole run in their place, and `--reference FASTA` the FASTA a CRAM was compressed against; `--vcf FILE` takes one person's GRCh38 gVCF from DeepVariant or DRAGEN in place of the reads, for a run without measured error rates or anything read from the alignment; `--clinvar38 PATH` grades on that ClinVar GRCh38 VCF instead of the newest in the lab; `--genotypes PATH` names the 23andMe-format file; `--sex male\|female` overrides the sex read from chrX depth, and is required with a DRAGEN gVCF; `--threads N` |
+| `run` | aligns, calls and grades `data/raw/`'s FASTQ pair into the store. `--fastq1` and `--fastq2` name other files (both or neither); `--reads FILE` takes a BAM or CRAM of the whole run in their place, and `--reference FASTA` the FASTA a CRAM was compressed against; `--gvcf FILE` (experimental) takes one person's GRCh38 gVCF from DeepVariant or DRAGEN in place of the reads, for a run without measured error rates or anything read from the alignment; `--clinvar38 PATH` grades on that ClinVar GRCh38 VCF instead of the newest in the lab; `--genotypes PATH` names the 23andMe-format file; `--sex male\|female` overrides the sex read from chrX depth, and is required with a DRAGEN gVCF; `--threads N` |
 | `query`, `show`, `genotype` | read the store: the findings at the filters, one statement in full, the answer at a gene's or marker's sites; `--json` prints what the skill reads |
 | `dashboard` | writes `reports/dashboard.html` |
 | `demo` | downloads the public HG002 demo into `~/genokeeper-demo`, checks it, and writes its dashboard; `--dir PATH` names another folder |
-| `explain` | asks Claude Code, or Codex for a `gpt-` model, for a plain explanation of each finding not explained yet; `--dry-run` prints every prompt and the call count and sends nothing |
+| `explain` | asks Claude Code, or Codex for a `gpt-` model (experimental), for a plain explanation of each finding not explained yet; `--dry-run` prints every prompt and the call count and sends nothing |
 | `refresh` | fetches the newest knowledge-base releases and grades your calls on them; `--explain` also explains the new findings |
 | `changes` | what changed between two snapshots (one per run). By default it compares the latest run with the previous refresh's run; `--base RUN_ID` compares with another snapshot, `--run RUN_ID` picks the newer one. It lists only what entered or left the trusted findings; `--all` lists every change |
 | `check-updates` | the update check by hand; `--notify` sends the notification |
@@ -716,7 +719,7 @@ one pair of FASTQ files, or one BAM or CRAM that holds every read of the run, wh
 written back as a FASTQ pair and aligned again. Reads from another sequencer, Illumina
 included, are refused with the reason, because the variant caller's model and every calibration
 sample are T7's. With calls and no reads, one person's GRCh38 gVCF from DeepVariant or DRAGEN
-(`run --vcf`) gives a run whose genotypes carry no measured error rate and in which whatever
+(`run --gvcf`, experimental) gives a run whose genotypes carry no measured error rate and in which whatever
 needs reads is not assessed.
 
 Seven guides go further:

@@ -83,6 +83,7 @@ from genokeeper.store.db import (
     connect,
     export_snapshots,
     sql_string,
+    store_path,
 )
 
 DOI = "10.5281/zenodo.24134245"
@@ -906,7 +907,7 @@ def package(
         )
         scratch.reports.mkdir(parents=True)
         store = scratch.reports / STORE_FILE
-        shutil.copyfile(root.reports / STORE_FILE, store)
+        shutil.copyfile(store_path(root.reports), store)
         con = connect(store)
         try:
             scrub(con, replacements)
