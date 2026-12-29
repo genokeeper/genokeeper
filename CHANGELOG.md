@@ -104,6 +104,10 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   a sample's first million read pairs before the whole of it, and refuses one whose fragments are too short or
   whose duplicates are too many.
 - A calibration table made on Linux says so, and a Mac does not use one. Tables you have stay valid.
+- The slice 3f calibration table no longer goes stale when T1K's HLA index is built again, on the same machine or
+  another: T1K writes the same alleles in a new order each time, and the order no longer counts. Nor does the way a
+  machine compresses the allele frequencies behind the runs of homozygosity. A table you have must be built once more
+  for this version, as said above for the new versions of the tools (BR-261, BR-263).
 - Illumina reads are still refused, now by name: the message gives the instrument and the issue to follow
   ([#75](https://github.com/genokeeper/genokeeper/issues/75)). The calibration commands take `--platform illumina`, to
   measure the error rates those reads need. Nothing changes for a DNBSEQ-T7 genome.
