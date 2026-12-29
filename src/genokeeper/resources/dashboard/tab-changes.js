@@ -1,17 +1,15 @@
 // --- the Changes tab ------------------------------------------------------------------------
 
 const changes = data.changes;
-// Each change kind's cell, chip and cell class, in the order the table sorts them.
-const KINDS = bare(Object.fromEntries(
-  Object.entries({ entered: "up", left: "down", level: "mid", new: "mid", gone: "mid", details: "mid", publications: "mid" })
-    .map(([kind, className]) => [kind, [...M.kinds[kind], className]]),
-));
+// Each change kind's cell class, in the order the table sorts them; `M.kinds` holds its cell and chip.
+const KINDS = bare({ entered: "up", left: "down", level: "mid", new: "mid", gone: "mid", details: "mid", publications: "mid" });
 // Run inputs (in a cause), refreshed sources (in the banner) and the update check's
-// sources, by their names.
+// sources, by their names; a name in `NAMED` is a message's key.
+const NAMED = ["cause_analyser", "cause_genotype", "cause_reference", "clinvar_citations"];
 const SOURCES = bare({
   clinvar38: "ClinVar",
   clinvar: "ClinVar",
-  clinvar_citations: t("clinvar_citations"),
+  clinvar_citations: "clinvar_citations",
   gene_validity: "ClinGen",
   clingen: "ClinGen",
   clingen_dosage: "ClinGen dosage",
@@ -35,8 +33,7 @@ const SOURCES = bare({
   pgs_catalog: "PGS Catalog",
   gnomad: "gnomAD",
 });
-const STATEMENT_KINDS = M.statement_kinds;
-const FIELDS = M.fields;
+const sourceName = (name) => (NAMED.includes(SOURCES[name] || name) ? t(SOURCES[name] || name) : SOURCES[name] || name);
 const tab = {
   base: changes.default_base,
   tier: "first",
@@ -50,14 +47,15 @@ const tab = {
 
 function causeGroup(cause) {
   const own = bare({ analyser: "cause_analyser", genotype: "cause_genotype", reference: "cause_reference" })[cause];
-  if (own) return t(own);
+  if (own) return own;
   const input = cause.replace(/^source:/, "").split("@")[0];
   return SOURCES[input] || input;
 }
 
 function causeText(cause) {
   const release = cause.startsWith("source:") ? cause.split("@").slice(1).join("@") : "";
-  return release ? `${causeGroup(cause)} ${release}` : causeGroup(cause);
+  const name = sourceName(causeGroup(cause));
+  return release ? `${name} ${release}` : name;
 }
 
 function validityText(side, source) {
@@ -83,15 +81,15 @@ function dated(row, name) {
 
 // The table's columns: a title and a cell's text, which is also what a click sorts by.
 const COLUMNS = [
-  [M.columns.change, (row, kind) => KINDS[kind][0]],
-  [M.columns.gene, (row) => `${row.gene || t("no_gene")} · ${marker(row)}`],
-  [M.columns.topic, (row) => TOPICS[row.topic] || row.topic || "—"],
-  [M.columns.validity, (row) => `${validityText(row.before, row.source)} → ${validityText(row.after, row.source)}`],
-  [M.columns.reliability, reliabilityText],
-  [M.columns.cause, (row) => row.causes.map(causeText).join("; ") || "—"],
-  [M.columns.found, (row) => dated(row, "first_found")],
-  [M.columns.changed, (row) => dated(row, "last_changed")],
-  [M.columns.assessed, (row) => dated(row, "assessment_changed")],
+  ["change", (row, kind) => M.kinds[kind][0]],
+  ["gene", (row) => `${row.gene || t("no_gene")} · ${marker(row)}`],
+  ["topic", (row) => M.topics[row.topic] || row.topic || "—"],
+  ["validity", (row) => `${validityText(row.before, row.source)} → ${validityText(row.after, row.source)}`],
+  ["reliability", reliabilityText],
+  ["cause", (row) => row.causes.map(causeText).join("; ") || "—"],
+  ["found", (row) => dated(row, "first_found")],
+  ["changed", (row) => dated(row, "last_changed")],
+  ["assessed", (row) => dated(row, "assessment_changed")],
 ];
 
 function pubmed(pmid) {
@@ -113,7 +111,7 @@ function sideValue(side, name, source) {
   if (value === null || value === undefined) return "—";
   if (name === "validity" || name === "level") return level(value);
   if (name === "actionable") return t(value ? "yes" : "no");
-  if (name === "kind") return STATEMENT_KINDS[value] || value;
+  if (name === "kind") return M.statement_kinds[value] || value;
   if (name === "source_level") return readable(value, source);
   return String(value);
 }
@@ -124,7 +122,7 @@ function expanded(row) {
     const fields = el("ul");
     for (const name of row.fields) {
       const text = `${sideValue(row.before, name, row.source)} → ${sideValue(row.after, name, row.source)}`;
-      fields.append(el("li", "", `${FIELDS[name] || name}: ${text}`));
+      fields.append(el("li", "", `${M.fields[name] || name}: ${text}`));
     }
     box.append(el("b", "", t("what_changed")), fields);
   } else if (!row.before || !row.after) {
@@ -134,7 +132,7 @@ function expanded(row) {
   for (const h of row.history) {
     const parts = h.kind === null
       ? [t("none")]
-      : [STATEMENT_KINDS[h.kind] || h.kind, t("history_evidence", { level: level(h.validity) }), t("history_genotype", { level: level(h.level) })];
+      : [M.statement_kinds[h.kind] || h.kind, t("history_evidence", { level: level(h.validity) }), t("history_genotype", { level: level(h.level) })];
     timeline.append(el("li", "", `${h.date} (${h.run}): ${parts.join(", ")}`));
   }
   box.append(el("b", "", t("history")), timeline);
@@ -171,7 +169,7 @@ function chipGroup(label, options, key) {
 function present(values, selected, order) {
   const found = new Set(values);
   if (selected) found.add(selected);
-  return [...found].sort((a, b) => order(a) - order(b) || a.localeCompare(b, data.lang));
+  return [...found].sort((a, b) => order(a) - order(b) || a.localeCompare(b, lang));
 }
 
 // The head: the two runs by their dates (their ids in tooltips) and the source versions
@@ -179,7 +177,7 @@ function present(values, selected, order) {
 function renderHead(compared) {
   const head = document.getElementById("changes-head");
   // The source versions that differ lead; the two run dates follow, their ids as tooltips.
-  const differ = (compared ? compared.sources : []).map((s) => `${SOURCES[s.name] || s.name} ${iso(s.before)} → ${iso(s.after)}`);
+  const differ = (compared ? compared.sources : []).map((s) => `${sourceName(s.name)} ${iso(s.before)} → ${iso(s.after)}`);
   head.replaceChildren(...(differ.length ? [el("div", "", t("sources_differ", { sources: differ.join(", ") }))] : []));
   const update = el("span", "", t("update_head", { date: changes.date || "—" }));
   update.setAttribute("title", changes.run);
@@ -223,7 +221,7 @@ function renderCheck() {
     );
     notes.push(warning);
   } else {
-    const named = (items) => items.map((s) => `${SOURCES[s.name] || s.name} ${s.upstream}`).join(", ");
+    const named = (items) => items.map((s) => `${sourceName(s.name)} ${s.upstream}`).join(", ");
     const line = el("div", "note");
     line.textContent = t("check_ran", { n: days }) +
       (info.newer.length ? t("check_newer", { sources: named(info.newer) }) : t("check_none_newer"));
@@ -231,7 +229,7 @@ function renderCheck() {
   }
   if (info.failed.length && days !== null) {
     const unchecked = el("div", "note");
-    unchecked.textContent = t("check_failed", { sources: info.failed.map((name) => SOURCES[name] || name).join(", ") });
+    unchecked.textContent = t("check_failed", { sources: info.failed.map((name) => sourceName(name)).join(", ") });
     notes.push(unchecked);
   }
   box.replaceChildren(...notes);
@@ -248,7 +246,7 @@ function renderChanges() {
       const box = el("div", "banner");
       const since = source.before ? t("since_old", { version: source.before }) : t("since_previous");
       box.append(
-        el("b", "", t("not_updated", { source: SOURCES[source.name] || source.name })),
+        el("b", "", t("not_updated", { source: sourceName(source.name) })),
         t("not_updated_detail", { since }),
       );
       return box;
@@ -280,12 +278,12 @@ function renderChanges() {
       (!tab.topic || row.topic === tab.topic) &&
       (!tab.cause || row.causes.some((cause) => causeGroup(cause) === tab.cause)),
   );
-  const topics = Object.keys(TOPICS);
+  const topics = Object.keys(M.topics);
   chipsBox.replaceChildren(
     chipGroup(t("chip_level"), [["first", t("tier_first", { n: first.length })], ["all", t("tier_all", { n: rows.length })]], "tier"),
-    chipGroup(M.columns.change, [["", t("chip_all")], ...present(tiered.map((row) => kinds[row.id]), tab.kind, kindOrder).map((k) => [k, KINDS[k][1]])], "kind"),
-    chipGroup(M.columns.topic, [["", t("chip_all")], ...present(tiered.map((row) => row.topic || ""), tab.topic, (name) => topics.indexOf(name)).filter((name) => name).map((name) => [name, TOPICS[name] || name])], "topic"),
-    chipGroup(M.columns.cause, [["", t("chip_all")], ...present(tiered.flatMap((row) => row.causes.map(causeGroup)), tab.cause, () => 0).map((c) => [c, c])], "cause"),
+    chipGroup(M.columns.change, [["", t("chip_all")], ...present(tiered.map((row) => kinds[row.id]), tab.kind, kindOrder).map((k) => [k, M.kinds[k][1]])], "kind"),
+    chipGroup(M.columns.topic, [["", t("chip_all")], ...present(tiered.map((row) => row.topic || ""), tab.topic, (name) => topics.indexOf(name)).filter((name) => name).map((name) => [name, M.topics[name] || name])], "topic"),
+    chipGroup(M.columns.cause, [["", t("chip_all")], ...present(tiered.flatMap((row) => row.causes.map(causeGroup)), tab.cause, () => 0).map((c) => [c, sourceName(c)])], "cause"),
   );
 
   const cells = (row) => COLUMNS.map(([, text]) => text(row, kinds[row.id]));
@@ -293,12 +291,12 @@ function renderChanges() {
     shown.sort((a, b) => kindOrder(kinds[a.id]) - kindOrder(kinds[b.id]));
   } else {
     const sign = tab.descending ? -1 : 1;
-    shown.sort((a, b) => sign * cells(a)[tab.sort].localeCompare(cells(b)[tab.sort], data.lang));
+    shown.sort((a, b) => sign * cells(a)[tab.sort].localeCompare(cells(b)[tab.sort], lang));
   }
   const header = el("tr");
   COLUMNS.forEach(([title], i) => {
     const arrow = tab.sort === i ? (tab.descending ? " ▼" : " ▲") : "";
-    const th = el("th", "", title + arrow);
+    const th = el("th", "", M.columns[title] + arrow);
     th.addEventListener("click", () => {
       tab.descending = tab.sort === i && !tab.descending;
       tab.sort = i;
@@ -312,7 +310,7 @@ function renderChanges() {
   for (const row of shown) {
     const line = el("tr", "line");
     cells(row).forEach((text, i) => {
-      const className = i === 0 ? KINDS[kinds[row.id]][2] : i >= 6 ? "date" : "";
+      const className = i === 0 ? KINDS[kinds[row.id]] : i >= 6 ? "date" : "";
       line.append(el("td", className, text));
     });
     line.addEventListener("click", () => {
@@ -343,7 +341,7 @@ function renderChanges() {
   if (counted.length) {
     const counts = counted.map((r) => {
       const why = r.causes.map(causeText).join("; ") || t("no_cause");
-      return `${KINDS[r.kind][1]} — ${r.count} (${why})`;
+      return `${M.kinds[r.kind][1]} — ${r.count} (${why})`;
     });
     research.textContent = t("research_counts", { counts: counts.join(", ") });
   }
