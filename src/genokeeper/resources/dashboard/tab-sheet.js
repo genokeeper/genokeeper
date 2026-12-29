@@ -11,7 +11,7 @@ const openly = (ids) => ids.filter((id) => !closed.has(id)).map((id) => data.ite
 
 function cautions(f) {
   const warnings = [...(f.reliability.warnings ?? []), ...(f.gene_call?.warnings ?? [])].filter((w) => !w.startsWith("heteroplasmy"));
-  const parts = [f.validity.reason, ...warnings].filter(Boolean).map((text) => text.split("; ").map(term).join("; "));
+  const parts = [f.validity.reason, ...warnings].filter(Boolean).map(said);
   if (["chrX", "chrY"].includes(contig(f))) parts.push(t("haploid_note"));
   return [...new Set(parts)];
 }
@@ -22,17 +22,16 @@ function sheetResult(f) {
   const evidence = `${t("evidence")}: ${M.levels[f.validity.level][0]}`;
   // A ClinVar finding as gene, disease, copies and what they usually mean; any other as its row.
   if (means) {
-    const [, said, stars] = /^(.*?)( \(\d★\))?$/.exec(readable(f.validity.source_level));
     const held = namesHeld(f);
     const named = recordDiseases(f) || (held ? "" : t("sheet_no_disease"));
     line.append(el("b", "", [f.gene, named].filter(Boolean).join(": ")), ...(held ? [el("div", "note", t("held_back"))] : []),
       el("div", "", `${M.sheet_copies[f.genotype.dosage]}. ${means}`),
-      accuracy(f, [`ClinVar: ${term(said)}${stars ?? ""}`, f.marker.rsid, `GRCh38 ${f.marker.grch38}`, evidence].filter(Boolean).join(" · ")));
+      accuracy(f, [`ClinVar: ${graded(f.validity.source_level)}`, f.marker.rsid, `GRCh38 ${f.marker.grch38}`, evidence].filter(Boolean).join(" · ")));
   } else {
     line.append(el("b", "", f.gene ? `${f.gene}: ${headline(f)}` : headline(f)), accuracy(f, `${markerLine(f)} · ${evidence}`));
   }
-  const said = clinpgxText(f.claim || {});
-  if (said) line.append(said);
+  const clinpgx = clinpgxText(f.claim || {});
+  if (clinpgx) line.append(clinpgx);
   const medicines = data.medicines.filter((m) => m.state === "matters" && m.genes.some((g) => g.id === f.id)).map((m) => term(m.name));
   if (medicines.length) line.append(labelled(t("sheet_medicines"), medicines.join(", ")));
   const notes = cautions(f);
@@ -78,8 +77,8 @@ function sheetTests() {
       const why = Object.entries(c.reasons).filter(([reason]) => !shared.includes(reason)).map(([reason, genes]) => unreadText(c, reason, genes)).join("; ");
       return el("li", "", `${name(c)}${why && `: ${why}`}. ${t("check_better")}: ${c.better[lang]}`);
     }));
-    const said = shared.length ? [el("p", "", t("sheet_shared", { reasons: shared.map((reason) => M.check_reasons[reason]).join("; ") }))] : [];
-    return [el("h3", "", M.sheet_tests[state]), ...said, box];
+    const once = shared.length ? [el("p", "", t("sheet_shared", { reasons: shared.map((reason) => M.check_reasons[reason]).join("; ") }))] : [];
+    return [el("h3", "", M.sheet_tests[state]), ...once, box];
   });
 }
 

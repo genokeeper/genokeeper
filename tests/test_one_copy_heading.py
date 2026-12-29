@@ -14,8 +14,12 @@ from genokeeper.evidence.clinvar import (
     INHERITANCE_REASON,
     NOT_MATCHED_REASON,
     ONE_COPY_NOTE,
+    _one_copy_known,
+    screened_loss,
 )
+from genokeeper.evidence.disease import Dominance
 from genokeeper.evidence.gencc import gene_diseases
+from genokeeper.genelists import load_screen_genes
 from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim, ClaimSet
@@ -140,9 +144,9 @@ def _claims(
         (3337414, "NUS1", LOST, True, "", ENOUGH_NOTE.format("a disease")),
         (4167793, "ATM", LOST, True, "", ENOUGH_NOTE.format("a disease")),
         # No such score: the screen's own reason, SLC4A1's spherocytosis and not the acidosis.
-        (5023759, "LZTR1", LOST, False, "", "one lost copy can cause schwannomatosis, though ClinGen's dosage list does not say so"),
-        (958392, "COL4A3", LOST, False, "", "one lost copy can cause Alport syndrome, though ClinGen's dosage list does not say so"),
-        (2815953, "SLC4A1", LOST, False, "", "one lost copy can cause hereditary spherocytosis, though ClinGen's dosage list does not say so"),
+        (5023759, "LZTR1", LOST, False, "", "one lost copy can cause schwannomatosis, though ClinGen's dosage list does not say so; without a family history fewer than 1 in 100 people with one fall ill"),
+        (958392, "COL4A3", LOST, False, "", "one lost copy can cause Alport syndrome, though ClinGen's dosage list does not say so; often it shows as blood in the urine alone"),
+        (2815953, "SLC4A1", LOST, False, "", "one lost copy can cause hereditary spherocytosis, though ClinGen's dosage list does not say so; it is mostly mild"),
         (958392, "COL4A3", MISSENSE, False, "", INHERITANCE_REASON),
         # Neither: the record's own disease, which is one of an overactive protein.
         (3754825, "CARD11", LOST, False, "BENTA_disease", ONE_COPY_NOTE.format("BENTA disease")),
@@ -167,6 +171,17 @@ def test_one_lost_copy_is_enough_only_by_who_says_so(
     called = Called("0/1", "1", RowType.PASS, 50, 30, (15, 15), 0.5, ())
     reason = str(grade_claim(claim, called, ctx, None).reason)
     assert reason.removeprefix(f"{NOT_MATCHED_REASON}; ") == said
+
+
+def test_a_truncating_variant_says_what_a_deletion_does_of_a_milder_disease() -> None:
+    """Both halves come from the gene's own row of the screen's table."""
+    lost = Dominance(enough=(), loses=True)
+    genes = {g: s for g, s in load_screen_genes().items() if s.truncation_is_enough}
+    assert any(s.milder for s in genes.values())
+    for gene, screened in genes.items():
+        said = _one_copy_known(gene, lost)
+        assert said and screened_loss(screened).single.startswith(said), gene
+        assert (screened.milder or "") in said, gene
 
 
 CILIOPATHY = ("24 24", "Saldino-Mainzer_dysplasia|Retinitis_pigmentosa_80")

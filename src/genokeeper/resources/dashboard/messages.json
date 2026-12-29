@@ -34,7 +34,7 @@
   },
   "topics": {
     "en": {"risks": "Risks", "carrier": "Carrier status", "drugs": "Drugs", "traits": "Traits", "wellness": "Wellness", "ancestry": "Ancestry", "research": "Research associations"},
-    "ru": {"risks": "Риски", "carrier": "Носительство", "drugs": "Лекарства", "traits": "Признаки", "wellness": "Wellness", "ancestry": "Происхождение", "research": "Исследовательские ассоциации"}
+    "ru": {"risks": "Риски", "carrier": "Носительство", "drugs": "Лекарства", "traits": "Признаки", "wellness": "Самочувствие", "ancestry": "Происхождение", "research": "Исследовательские ассоциации"}
   },
   "haploid_note": {
     "en": null,
@@ -246,6 +246,7 @@
   "bar_evidence": {"en": "evidence", "ru": "данные"},
   "drug_response": {"en": "response to {drugs}", "ru": "ответ на лечение: {drugs}"},
   "drug_response_clinpgx": {"en": "response to {drugs}, ClinPGx level {level}", "ru": "ответ на лечение: {drugs}; уровень ClinPGx {level}"},
+  "note_level": {"en": "level {level}: {drugs}", "ru": "уровень {level}: {drugs}"},
   "more": {"en": " +{n} more", "ru": " и ещё {n}"},
   "two_copies": {"en": "only with two damaged copies: {names}", "ru": "только при двух повреждённых копиях: {names}"},
   "two_copies_only": {"en": "ClinVar's record names only diseases that need two damaged copies: {names}", "ru": "в записи ClinVar названы только болезни, для которых нужны две повреждённые копии: {names}"},

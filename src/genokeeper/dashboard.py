@@ -183,15 +183,27 @@ def messages(lang: Language) -> dict[str, Any]:
     }
 
 
+def _translated(table: str) -> list[list[str]]:
+    """The English and Russian texts of a packaged table."""
+    text = files("genokeeper").joinpath("resources", table).read_text("utf-8")
+    lines = [line for line in text.splitlines() if not line.startswith("#")][1:]
+    return [line.split("\t") for line in lines]
+
+
+@cache
+def notes() -> dict[Language, list[list[str]]]:
+    """The notes the program writes beside a result, each with its text in each other language
+    (`resources/notes_ru.tsv`), the longest first; the page alone translates them (`said` in
+    `common.js`), so the store and the JSON keep the English."""
+    return {"ru": sorted(_translated("notes_ru.tsv"), key=lambda own: -len(own[0]))}
+
+
 @cache
 def names() -> dict[Language, dict[str, str]]:
     """The sources' English terms, in lower case, in each other language: the lines of
     `resources/names_ru.tsv`, the medicines' names and the diseases of "What was checked"."""
-    text = files("genokeeper").joinpath("resources", "names_ru.tsv").read_text("utf-8")
-    lines = [line for line in text.splitlines() if not line.startswith("#")][1:]
-    terms = [line.split("\t") for line in lines]
     return {
-        "ru": {name.lower(): ru for name, ru in terms}
+        "ru": {name.lower(): ru for name, ru in _translated("names_ru.tsv")}
         | russian_names()
         | disease_names()
     }
@@ -628,6 +640,7 @@ def payload(
         "lang": lang,
         "messages": texts,
         "names": names(),
+        "notes": notes(),
         "run_id": loosest.run_id,
         "versions": loosest.versions,
         "items": {finding["id"]: _item(finding) for finding in loosest.findings},

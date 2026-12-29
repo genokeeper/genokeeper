@@ -8,11 +8,11 @@ let medState = "";
 // test that answers better. Of an HLA result, only the alleles this medicine's guideline names.
 function medicineGene({ gene, id, state: known, alleles }, asks) {
   const f = data.items[id] && item(id);
-  const said = M.medicine_lines[known === "not_read" && gene.includes("*") ? "allele" : known] ?? M.medicine_states[known];
+  const words = M.medicine_lines[known === "not_read" && gene.includes("*") ? "allele" : known] ?? M.medicine_states[known];
   const typed = alleles && phenotypeText(alleles);
-  if (!f) return el("div", "", `${gene}: ${said}`);
-  if (known === "read" && !asks) return el("div", "", `${gene}: ${said}, ${typed || f.gene_call.diplotype}`);
-  const line = el("div", "", `${gene}: ${typed || headline(f)}${known === "partly" ? `; ${said}` : ""}`);
+  if (!f) return el("div", "", `${gene}: ${words}`);
+  if (known === "read" && !asks) return el("div", "", `${gene}: ${words}, ${typed || f.gene_call.diplotype}`);
+  const line = el("div", "", `${gene}: ${typed || headline(f)}${known === "partly" ? `; ${words}` : ""}`);
   line.append(el("div", "note", markerLine(f)), accuracy(f), ...heldBack(f));
   return line;
 }
@@ -49,7 +49,7 @@ function besideGene(gene) {
   const box = el("div", "note");
   box.append(el("b", "", t("beside", { gene })), ...kinds.map(([kind, { n, rows }]) => {
     const list = el("ul");
-    list.append(...rows.map((x) => el("li", "", [term(x.name), readable(x.says), x.marker, term(x.reason ?? "")].filter(Boolean).join(" · "))));
+    list.append(...rows.map((x) => el("li", "", [term(readable(x.name)), graded(x.says), x.marker, said(x.reason)].filter(Boolean).join(" · "))));
     if (n > rows.length) list.append(el("li", "", t("beside_more", { n: number(n - rows.length) })));
     const fold = el("details");
     fold.append(el("summary", "", `${M.beside_kinds[kind]}: ${number(n)}`), list);

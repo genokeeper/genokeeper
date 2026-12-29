@@ -1506,7 +1506,7 @@ def test_not_covered_is_not_shown_as_genotype_unknown(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:
     """A not-covered condition is unassessed: the heading allows for it, and its line
-    carries its stored reason, which the skill keys on (`not covered:`)."""
+    carries its stored reason, whose beginning the page has in Russian."""
     reason = (
         "not covered: no score meets the criteria (evaluated only in its own cohort)"
     )
@@ -1518,7 +1518,9 @@ def test_not_covered_is_not_shown_as_genotype_unknown(
     data = {**payload(con, None, NO_CACHE, lang="ru"), "default": "low|conflicting|"}
     shown = _rendered(data, tmp_path)["unassessed"]["text"].split("\n")
     assert "генотип не определён или условие не покрыто, см. причину" in shown[0]
-    assert f"без гена: 1; {reason} (1)" in shown
+    assert (
+        f"без гена: 1; {reason.replace('not covered', 'не проверяется')} (1)" in shown
+    )
 
 
 def test_pgs_line_shows_decile(con: duckdb.DuckDBPyConnection, tmp_path: Path) -> None:
@@ -1802,7 +1804,8 @@ def test_a_disease_of_the_topic_beside_another_waits_for_the_click(
     for click in (reveal, OPEN_TOPIC[0]):
         shown = _rendered(data, tmp_path, actions=[click])["feed"]["text"]
         assert "Parkinson disease, late-onset" in shown, click
-        assert own["held_back"] not in shown and "dominant condition" in shown
+        told = {"en": "dominant condition (", "ru": "доминантная болезнь ("}
+        assert own["held_back"] not in shown and told[lang] in shown
         if names != OPEN_NAMES:
             assert "Lewy" in shown
     sheet = [("tab-sheet", "", "click")]
@@ -2100,7 +2103,9 @@ def test_excluded_block_rendered(
     shown = _rendered(data, tmp_path)["excluded"]["text"].replace("\n", "")
     assert "Исключено скринингом" in shown
     assert (
-        f"HLA-DQ: {RULED_OUT}; подтвердить: типирование HLA-DQ в лаборатории" in shown
+        "HLA-DQ: целиакия практически исключена: HLA-DQ2 и -DQ8 нет; маркерные варианты"
+        " проверены на европейцах; подтвердить: типирование HLA-DQ в лаборатории"
+        in shown
     )
     assert "HLA-B" not in shown and "HLA-C" not in shown
 
@@ -2947,6 +2952,7 @@ def test_an_explanation_in_one_language_is_shown_in_it_and_marked(
     explain(findings, medlineplus, cache, ask, lang="ru")
     data = payload(con, None, cache, medlineplus)
     assert list(data["items"]["clinvar:1"]["explanations"]) == ["ru"]
+    data["items"]["clinvar:1"]["validity"]["reason"] = "a source's own words"
     for lang, marked in (("en", "ru"), ("ru", "en")):
         feed = _rendered({**data, "lang": lang}, tmp_path)["feed"]
         assert "Текст." in feed["text"]

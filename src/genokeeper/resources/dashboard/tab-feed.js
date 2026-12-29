@@ -115,7 +115,7 @@ function renderExcluded() {
   const excluded = data.excluded.filter((x) => shows(x.id)).map(whole);
   const aside = topicOpen ? "" : t("topic_aside");
   for (const x of excluded) {
-    const item = labelledItem(x.gene || t("no_gene"), x.wording ?? "", `; ${t("confirm_by")}: `, term(x.confirm));
+    const item = labelledItem(x.gene || t("no_gene"), said(x.wording), `; ${t("confirm_by")}: `, said(x.confirm));
     item.append(...heldBack(x));
     list.append(item);
   }
@@ -134,7 +134,7 @@ function renderScreened() {
     const list = el("ul");
     const screened = data.screened[kind].filter((x) => shows(x.id)).map(whole);
     for (const x of screened) {
-      const item = x.wording === null ? el("li", "", x.label) : labelledItem(x.label, x.wording);
+      const item = x.wording === null ? el("li", "", x.label) : labelledItem(x.label, said(x.wording));
       // A watch item's explanation, written as one (`genokeeper.explain.WATCH_NOTE`).
       const e = explained(x);
       if (e) item.append(el("div", "", e.text), el("span", "note", t("written_by", { model: e.model, cites: e.cites.join(", ") })));
@@ -165,7 +165,7 @@ function weakLine(x) {
   if (test) line.append(" · ", labelled(t("better_test"), test));
   if (x.why) {
     const why = el("details");
-    why.append(el("summary", "", t("weak_why")), el("div", "", x.why));
+    why.append(el("summary", "", t("weak_why")), el("div", "", said(x.why)));
     line.append(why);
   }
   return line;
@@ -253,7 +253,7 @@ function renderFeed() {
   if (sites) {
     const list = el("ul");
     for (const [gene, entry] of Object.entries(genes).filter(([, entry]) => entry.sites)) {
-      const reasons = Object.entries(entry.reasons).map(([reason, n]) => `${reason} (${n})`);
+      const reasons = Object.entries(entry.reasons).map(([reason, n]) => `${said(reason)} (${n})`);
       list.append(el("li", "", `${gene || t("no_gene")}: ${entry.sites}; ${reasons.join("; ")}`));
     }
     unassessed.append(

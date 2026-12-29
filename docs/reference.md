@@ -1482,7 +1482,7 @@ status, as ACMG's list has it, with a note that it can itself cause gallstones o
 Where no list and not the CGD state one inheritance for the gene, one copy is a risk, and its reason says what is known: a disease of the
 record that is curated dominant or semidominant, with the words that the record does not say which condition the variant causes; or, on a variant
 that loses the copy, that ClinGen's dosage score (3) calls one lost copy enough, with no disease named, since the gene's dominant one may come from an altered
-protein; or the reason of `screen_genes.tsv` for a gene it places as `dominant_loss` without that score. Where none of these holds it reads "inheritance unknown" (BR-300).
+protein; or the reason of `screen_genes.tsv`, with its `milder` half, for a gene it places as `dominant_loss` without that score. Where none of these holds it reads "inheritance unknown" (BR-300).
 On a risk of one copy, a name of the record that needs two moves to `two_copies_condition`, and where one lost copy is enough, the variant loses it, the record names no
 dominant disease and the sources name exactly one, that one leads. Otherwise the row is headed with what is left, or with
 the classification alone. A name needs two only on positive evidence: it says "recessive" and not "dominant", or ClinGen curates its MONDO ID in this gene as
@@ -1714,7 +1714,8 @@ where it allows a page to store one. `--lang` and `GENOKEEPER_LANG` set only the
 first opening. A source's fixed terms (a CPIC phenotype, a medicine, a score's condition, an HLA allele's condition, the
 name of a test) read in Russian on the Russian page, by `src/genokeeper/resources/names_ru.tsv`,
 `drugs.tsv` and the names of "What was checked", and the search finds them in either language. Genes, alleles, diplotypes and identifiers
-are never translated. Any other text that exists in one language (a source's own words, an
+are never translated. The program's own notes read in Russian by `src/genokeeper/resources/notes_ru.tsv`: the page alone translates them, so the
+store, `query` and `show` keep the English, and a note without a translation is shown in English. Any other text that exists in one language (a source's own words, an
 explanation written in one) is shown in it on both pages and marked with its `lang`.
 
 The page opens with the `sensitive` results closed: they are in no row, count, search or change,
