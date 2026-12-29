@@ -232,4 +232,4 @@ function renderFeed() {
   }
 }
 
-TABS.feed = { render: renderFeed, search: true };
+TABS.feed = { render: renderFeed, controls: ["search", "chips", "groups", "matrix"] };

@@ -51,7 +51,8 @@ const PUBMED = "https://pubmed.ncbi.nlm.nih.gov/";
 const CLINPGX = "https://www.clinpgx.org/clinicalAnnotation/";
 
 const [reliability, validity, topic] = data.default.split("|");
-// Each tab by its name: `render` draws its view, `search` keeps the search box and the topic chips.
+// Each tab by its name: `render` draws its view, `controls` are those of the page's own
+// (`CONTROLS` in `boot.js`) that it keeps.
 const TABS = bare({});
 // The one filter of every tab: a statement of the closed topic (`data.closed`) is in no row
 // and no count until the reader opens it, which lasts until the page is loaded again.
@@ -272,6 +273,15 @@ function accuracyText(f) {
   return t(key, { p: SHARE.format(key === "accuracy" ? p : p < 0.001 ? 0.001 : 0.99) });
 }
 
+// How accurate the result is and the ordinary test that answers better: by a score's trait,
+// else the one its source names.
+function accuracy(f) {
+  const test = M.better_tests[f.claim?.trait_efo] ?? f.better_test;
+  const line = el("div", "note", accuracyText(f));
+  if (test) line.append(` · ${t("better_test")}: `, el("span", "", test));
+  return line;
+}
+
 function effectText(effect) {
   const parts = [];
   const { relative, absolute, score } = effect;
@@ -368,11 +378,7 @@ function row(f) {
   if (e) main.append(el("b", "", named ? e.title : `${f.gene}: ${e.title}`), el("div", "note", raw));
   else main.append(el("b", "", raw));
   main.append(el("div", "sub", markerLine(f)));
-  // The ordinary test that answers better: by a score's trait, else the one its source names.
-  const test = M.better_tests[f.claim?.trait_efo] ?? f.better_test;
-  const accuracy = el("div", "note", accuracyText(f));
-  if (test) accuracy.append(` · ${t("better_test")}: `, el("span", "", test));
-  main.append(accuracy);
+  main.append(accuracy(f));
   if (["chrX", "chrY"].includes(contig(f))) main.append(el("div", "warn", t("haploid_note")));
   const pair = el("div", "pair");
   const level = f.reliability.level || (f.gene_call && f.gene_call.level);

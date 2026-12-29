@@ -1,5 +1,6 @@
 // --- the page: its tabs, its hash and its controls ------------------------------------------
 
+const CONTROLS = ["search", "chips", "groups", "matrix"];
 function render() {
   for (const [cell, r, v] of CELLS) {
     const n = count(`${r}|${v}|${state.topic}`);
@@ -13,8 +14,8 @@ function render() {
     document.getElementById(`tab-${name}`).className = name === state.tab ? "tab on" : "tab";
     document.getElementById(`${name}-view`).hidden = name !== state.tab;
   }
-  const { render: draw, search: searches } = TABS[state.tab];
-  for (const id of ["search", "chips", "groups"]) document.getElementById(id).hidden = !searches;
+  const { render: draw, controls } = TABS[state.tab];
+  for (const id of CONTROLS) document.getElementById(id).hidden = !controls.includes(id);
   draw();
 }
 

@@ -1513,6 +1513,15 @@ a prescriber's show their first five rows, family planning and interest a count 
 result is in none, nor is a closed one. Each group's button narrows the list to it (`for=<group>` in
 the link), and a link that carries a filter opens with the groups folded to one line.
 
+The Medicines tab lists every medicine that CPIC pairs, at level A, A/B or B, with a gene PharmCAT
+calls (`src/genokeeper/resources/drugs.tsv`), and any other that a PharmCAT, ClinPGx (level 1A to 2B)
+or HLA result of the run names. Its state is the first that fits: `matters` (a result for whoever
+prescribes, `audience`), `note` (a ClinPGx annotation below level 1), `partly` (a gene not read beside one
+that was, a call of low reliability, an effect not known, G6PD's known gap, a possible deletion),
+`not_read` (no gene of its was read) and `typical` (every gene read and typical). It follows no
+threshold. ClinVar's drug records stay in the Results list: they are graded on the same sources or have no
+review. Results of the closed topic are never in this tab.
+
 The page holds English and Russian. The EN / RU switch at its top changes the language in place: the
 tab, the filters, the open rows and the scroll position stay, and the browser remembers the choice
 where it allows a page to store one. `--lang` and `GENOKEEPER_LANG` set only the language of the

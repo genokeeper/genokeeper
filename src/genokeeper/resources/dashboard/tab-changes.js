@@ -347,4 +347,4 @@ function renderChanges() {
   }
 }
 
-TABS.changes = { render: renderChanges, search: false };
+TABS.changes = { render: renderChanges, controls: ["matrix"] };

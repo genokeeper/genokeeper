@@ -158,7 +158,8 @@ doctor, what to show whoever prescribes your medicines, what matters for family 
 is only of interest. Below them is a 3x4 matrix of thresholds,
 genotype reliability down the side and strength of evidence across, each cell counting the
 findings it keeps and choosing them on a click; topic chips; and a search box.
-Below the list, the page counts what the chosen cell hides and why.
+Below the list, the page counts what the chosen cell hides and why. A second tab, Medicines, answers
+by a medicine's name, in English or Russian, and says plainly when its gene was not read.
 
 A whole genome yields thousands of candidate findings, and most rest on an uncertain genotype or
 weak evidence. Each finding carries two measures:

@@ -107,9 +107,16 @@ table.changes td.date { white-space: nowrap; font-family: ui-monospace, Menlo, m
 .up { color: var(--ev); font-weight: 600; white-space: nowrap; }
 .down { color: var(--warn); font-weight: 600; white-space: nowrap; }
 .mid { color: var(--muted); white-space: nowrap; }
+table.meds { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.meds td { border-top: 1px solid var(--rule); padding: 8px 12px 8px 0; vertical-align: top;
+  overflow-wrap: anywhere; }
+table.meds td:first-child { width: 22%; }
+table.meds td:nth-child(2) { width: 24%; }
 select { font: inherit; }
 @media (max-width: 600px) {
   .filters, .row > summary { grid-template-columns: 1fr; }
+  table.meds tr { display: block; border-top: 1px solid var(--rule); padding: 8px 0; }
+  table.meds td, table.meds td:first-child, table.meds td:nth-child(2) { display: block; width: auto; border: 0; padding: 0; }
   /* Column heads short, so none breaks inside a word at 375 px. */
   .matrix { grid-template-columns: minmax(0, 5em) repeat(4, minmax(0, 1fr)); font-size: 11px; }
   .matrix > span { padding: 4px 2px; }

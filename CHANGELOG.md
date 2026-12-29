@@ -81,6 +81,10 @@ calibration tables first (below).
   its results in the list below. An empty group says that it rules nothing out. A link that carries a search or a
   topic opens with the groups folded to one line. They replace the "What stands out" lines, so a score in the top or
   bottom tenth is no longer named above the list.
+- **The dashboard has a new tab, Medicines.** Type a medicine's name in English or Russian, or a gene, and it says what
+  your run knows: a result that matters for it, a research note, read only in part, gene not read, or a typical result.
+  A gene that was not read is never called typical: for codeine, no answer on CYP2D6 reads "gene not read". A medicine
+  that is not in the list was not checked, and the page says so. It gives no dose and no advice.
 - **Each row on the dashboard says how accurate it is and which ordinary test answers better**: the measured chance
   that the reading is wrong, or that nobody measured it, and, for example, a cholesterol blood test beside the
   cholesterol score or MLPA beside a deletion.

@@ -1568,6 +1568,7 @@ def test_a_message_two_files_hold_is_refused(tmp_path: Path) -> None:
     """Each tab's messages are a file of their own, and no file replaces another's text."""
     (tmp_path / "messages.json").write_text('{"a": {"en": "A", "ru": "A"}}')
     (tmp_path / "tab-feed.json").write_text('{"a": {"en": "B", "ru": "B"}}')
+    (tmp_path / "tab-meds.json").write_text("{}")
     (tmp_path / "tab-changes.json").write_text("{}")
     with pytest.raises(ValueError, match=r"tab-feed\.json: a"):
         dashboard.catalog(tmp_path)
@@ -2331,6 +2332,43 @@ def test_an_empty_group_rules_nothing_out(tmp_path: Path) -> None:
             text = shown["groups"]["text"]
             assert text.count(own["group_empty"].replace("{aside}", aside)) == 3
             assert text.count(own["group_empty_family"].replace("{aside}", aside)) == 1
+
+
+def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
+    """The search finds a medicine by its name in either language or by its gene; a chip keeps
+    one state; one not in the list "was not checked"; an unread gene is never typical."""
+    rows = [Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs", claim=PGX_CLAIM,
+                gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer"}),
+            Row("pharmcat:NAT2", gene="NAT2", level=None, topic="drugs", claim=PGX_CLAIM,
+                gene_call=GENE_CALL)]  # fmt: skip
+    con = connect(tmp_path / "meds.duckdb")
+    seed(con, rows)
+    data = payload(con, None, NO_CACHE)
+
+    def lines(query: str, *actions: tuple[str, str, str]) -> str:
+        shown = _rendered(data, tmp_path, f"#tab=meds&q={query}", list(actions))
+        return shown["meds"]["text"].replace("\n", " ")
+
+    codeine = "codeine кодеин gene not read CYP2D6: gene not read"
+    assert lines("codeine") == lines("Кодеин") == codeine
+    assert "CYP2C9: typical result (*1/*2)" in lines("celecoxib")
+    hydralazine = lines("nat2")
+    assert "a result that matters for it NAT2: *1/*2, Intermediate" in hydralazine
+    assert "Chance of error not measured" in hydralazine
+    to_ru = ("lang-ru", "", "click")
+    assert lines("codeine", to_ru).startswith("кодеин codeine ген не прочитан")
+
+    page = _rendered(data, tmp_path, "#tab=meds&q=aspirin")
+    assert page["meds"]["text"] == "" and "was not checked" in page["meds-none"]["text"]
+    assert not page["search"]["hidden"]
+    assert page["matrix"]["hidden"] and page["groups"]["hidden"]
+    page = _rendered(data, tmp_path, "#tab=meds")
+    chips = [b["text"] for b in page["meds-chips"]["buttons"]]
+    assert chips[0] == f"all: {len(data['medicines'])}"
+    counts = [int(chip.rsplit(": ", 1)[1]) for chip in chips]
+    assert counts[0] == sum(counts[1:])
+    one = _rendered(data, tmp_path, "#tab=meds", [("meds-chips/1", "", "click")])
+    assert "NAT2" in one["meds"]["text"] and "CYP2D6" not in one["meds"]["text"]
 
 
 def test_the_hidden_line_names_each_reason_once(

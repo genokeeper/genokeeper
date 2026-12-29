@@ -1,0 +1,162 @@
+# The medicines `genokeeper.medicines` knows by name, in lower case, each with its Russian name.
+# genes: every gene PharmCAT calls that CPIC pairs with the medicine at level A, A/B or B (CPIC's pair list, CC0, read 2026-12-13).
+# Without genes: a name only, for a medicine that PharmCAT, ClinPGx (levels 1A to 2B, release of 2026-12-05) or an HLA allele can name.
+name	name_ru	genes
+abacavir	абакавир	HLA-B
+acenocoumarol	аценокумарол	CYP2C9 CYP4F2
+allopurinol	аллопуринол	HLA-B
+amikacin	амикацин	MT-RNR1
+aminoglycoside antibacterials	аминогликозидные антибиотики	
+amitriptyline	амитриптилин	CYP2C19 CYP2D6
+anthracyclines and related substances	антрациклины	
+antiepileptics	противоэпилептические препараты	
+aripiprazole	арипипразол	CYP2D6
+aspirin	аспирин (ацетилсалициловая кислота)	
+atazanavir	атазанавир	UGT1A1
+atazanavir / ritonavir	атазанавир/ритонавир	
+atomoxetine	атомоксетин	CYP2D6
+atorvastatin	аторвастатин	SLCO1B1
+azathioprine	азатиоприн	NUDT15 TPMT
+belinostat	белиностат	UGT1A1
+boceprevir	боцепревир	
+brivaracetam	бриварацетам	CYP2C19
+bupropion	бупропион	
+capecitabine	капецитабин	DPYD
+captopril	каптоприл	
+carbamazepine	карбамазепин	HLA-A HLA-B
+celecoxib	целекоксиб	CYP2C9
+citalopram	циталопрам	CYP2C19
+clobazam	клобазам	
+clomipramine	кломипрамин	CYP2C19 CYP2D6
+clopidogrel	клопидогрел	CYP2C19
+co-trimoxazole	ко-тримоксазол	
+codeine	кодеин	CYP2D6
+dapsone	дапсон	G6PD
+daunorubicin	даунорубицин	
+debrisoquine	дебризохин	
+desflurane	десфлуран	CACNA1S RYR1
+desipramine	дезипрамин	CYP2D6
+dexlansoprazole	декслансопразол	CYP2C19
+dextromethorphan	декстрометорфан	
+dibekacin	дибекацин	MT-RNR1
+doxepin	доксепин	CYP2C19 CYP2D6
+doxorubicin	доксорубицин	
+drugs for treatment of tuberculosis	противотуберкулёзные препараты	
+efavirenz	эфавиренз	CYP2B6
+elexacaftor / tezacaftor / ivacaftor	элексакафтор/тезакафтор/ивакафтор	
+eliglustat	элиглустат	CYP2D6
+enflurane	энфлуран	CACNA1S RYR1
+erlotinib	эрлотиниб	
+escitalopram	эсциталопрам	CYP2C19
+etanercept	этанерцепт	
+ethanol	этанол (алкоголь)	
+fentanyl	фентанил	
+flecainide	флекаинид	
+flucloxacillin	флуклоксациллин	
+flucytosine	флуцитозин	
+fluorouracil	фторурацил	DPYD
+flurbiprofen	флурбипрофен	CYP2C9
+fluvastatin	флувастатин	CYP2C9 SLCO1B1
+fluvoxamine	флувоксамин	CYP2D6
+folfiri	FOLFIRI (иринотекан, фторурацил, лейковорин)	
+fosphenytoin	фосфенитоин	CYP2C9 HLA-B
+gefitinib	гефитиниб	
+gentamicin	гентамицин	MT-RNR1
+haloperidol	галоперидол	
+halothane	галотан	CACNA1S RYR1
+hmg-coa reductase inhibitors	статины	
+hormonal contraceptives for systemic use	гормональные контрацептивы	
+hydralazine	гидралазин	NAT2
+hydrochlorothiazide	гидрохлоротиазид	
+hydrocodone	гидрокодон	CYP2D6
+ibuprofen	ибупрофен	CYP2C9
+imipramine	имипрамин	CYP2C19 CYP2D6
+interferons	интерфероны	
+irinotecan	иринотекан	UGT1A1
+isoflurane	изофлуран	CACNA1S RYR1
+isoniazid	изониазид	
+ivacaftor	ивакафтор	CFTR
+ivacaftor / lumacaftor	ивакафтор/лумакафтор	
+ivacaftor / tezacaftor	ивакафтор/тезакафтор	
+kanamycin	канамицин	MT-RNR1
+lamotrigine	ламотриджин	
+lansoprazole	лансопразол	CYP2C19
+lornoxicam	лорноксикам	CYP2C9
+lovastatin	ловастатин	SLCO1B1
+lovastatin acid	ловастатиновая кислота	
+mavacamten	мавакамтен	
+meloxicam	мелоксикам	CYP2C9
+mercaptopurine	меркаптопурин	NUDT15 TPMT
+methadone	метадон	
+methazolamide	метазоламид	
+methotrexate	метотрексат	
+methoxyflurane	метоксифлуран	CACNA1S RYR1
+methylene blue	метиленовый синий	G6PD
+metoprolol	метопролол	CYP2D6
+mirtazapine	миртазапин	
+neomycin	неомицин	MT-RNR1
+netilmicin	нетилмицин	MT-RNR1
+nevirapine	невирапин	
+nicotine	никотин	
+nitrofurantoin	нитрофурантоин	G6PD
+norclobazam	норклобазам	
+nortriptyline	нортриптилин	CYP2D6
+oliceridine	олицеридин	CYP2D6
+omeprazole	омепразол	CYP2C19
+ondansetron	ондансетрон	CYP2D6
+oxcarbazepine	окскарбазепин	HLA-B
+oxycodone	оксикодон	
+pantoprazole	пантопразол	CYP2C19
+paromomycin	паромомицин	MT-RNR1
+paroxetine	пароксетин	CYP2D6
+peginterferon alfa-2a	пэгинтерферон альфа-2a	
+peginterferon alfa-2b	пэгинтерферон альфа-2b	
+pegloticase	пеглотиказа	G6PD
+phenprocoumon	фенпрокумон	CYP4F2
+phenytoin	фенитоин	CYP2C9 HLA-B
+pimozide	пимозид	CYP2D6
+piroxicam	пироксикам	CYP2C9
+pitavastatin	питавастатин	SLCO1B1
+pitolisant	питолизант	CYP2D6
+platinum compounds	препараты платины	
+plazomicin	плазомицин	MT-RNR1
+pravastatin	правастатин	SLCO1B1
+primaquine	примахин	G6PD
+propafenone	пропафенон	
+quetiapine	кветиапин	
+rabeprazole	рабепразол	
+rasburicase	расбуриказа	G6PD
+ribavirin	рибавирин	
+ribostamycin	рибостамицин	MT-RNR1
+risperidone	рисперидон	CYP2D6
+rituximab	ритуксимаб	
+rosuvastatin	розувастатин	ABCG2 SLCO1B1
+sacituzumab govitecan	сацитузумаб говитекан	
+salmeterol	сальметерол	
+sertraline	сертралин	CYP2B6 CYP2C19
+sevoflurane	севофлуран	CACNA1S RYR1
+simvastatin	симвастатин	SLCO1B1
+simvastatin acid	симвастатиновая кислота	
+siponimod	сипонимод	CYP2C9
+sn-38	SN-38 (активная форма иринотекана)	
+streptomycin	стрептомицин	MT-RNR1
+succinylcholine	суксаметоний	CACNA1S RYR1
+sulfamethoxazole / trimethoprim	сульфаметоксазол/триметоприм	
+tacrolimus	такролимус	CYP3A5
+tafenoquine	тафенохин	G6PD
+tamoxifen	тамоксифен	CYP2D6
+tegafur	тегафур	
+telaprevir	телапревир	
+tenoxicam	теноксикам	CYP2C9
+tetrabenazine	тетрабеназин	CYP2D6
+thioguanine	тиогуанин	NUDT15 TPMT
+tobramycin	тобрамицин	MT-RNR1
+toluidine blue	толуидиновый синий	G6PD
+tramadol	трамадол	CYP2D6
+trimipramine	тримипрамин	CYP2C19 CYP2D6
+tropisetron	трописетрон	CYP2D6
+venlafaxine	венлафаксин	CYP2D6
+voriconazole	вориконазол	CYP2C19
+vortioxetine	вортиоксетин	CYP2D6
+warfarin	варфарин	CYP2C9 CYP4F2 VKORC1
+zuclopenthixol	зуклопентиксол	
