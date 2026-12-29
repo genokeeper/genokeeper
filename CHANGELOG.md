@@ -7,10 +7,10 @@ Versioning](https://semver.org); until 1.0, a minor version may change commands 
 
 Factor V Leiden and 15 more variants that ClinVar's file lists only under a drug now also show the disease ClinVar
 names for them, and a few ClinVar records that name a disease ClinGen rates badly are now read by their other
-diseases. Three ClinPGx drug results that were lost are back. **Run `genokeeper run` or `genokeeper refresh` again**
-to see all three changes: ClinVar's claims are built and looked up in your stored calls again; the alignment and the
-variant calling are not repeated. PharmCAT is updated too, and its new version needs the bootstrap and one
-calibration table first (below). A new demo command also avoids an install that seems to hang on Python 3.15.
+diseases. Three ClinPGx drug results that were lost are back, and ClinPGx's results for named alleles show. **Run `genokeeper run` or `genokeeper refresh` again**
+to see these changes: ClinVar's claims are built and looked up in your stored calls again; the alignment and the
+variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, and the new versions need the bootstrap and four
+calibration tables first (below).
 
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
@@ -25,7 +25,16 @@ calibration table first (below). A new demo command also avoids an install that 
   skin reactions to nevirapine, says which genotype is less favourable; the other two are listed as not assessed.
   Which results come back for you can differ, because PharmCAT names drugs by genotype. If you carry one of these
   three variants, ClinVar's own record of it moves from "limited" to "not assessed" and points to the ClinPGx
-  result. Results ClinPGx writes for named alleles, such as `NAT2*5`, are still not shown (BR-232, BR-231).
+  result (BR-232).
+- **ClinPGx's results for named alleles and HLA types now show, matched to the diplotype PharmCAT called.** ClinPGx writes
+  some results for alleles, such as `NAT2*5` or `HLA-B*15:02`, and not for a variant; ClinPGx's results for them were dropped without a word.
+  For the 15 of 30 such results whose drug PharmCAT does not name, you now see a statement with your diplotype. ClinPGx's
+  texts speak of pairs of alleles, so only the sentence about your pair is shown, with ClinPGx's caveat after it. Where the
+  source gives a direction for a risk of a toxic reaction (isoniazid and liver injury in NAT2; severe skin reactions
+  with HLA-B types, where both HLA callers agree on the type), the statement is a finding or not; for every other result, where ClinPGx speaks of how the drug is handled
+  or of a dose, it says "direction unclear" and gives ClinPGx's level of evidence in its own words. On the public genome HG002 this
+  adds 15 statements: 4 not-a-finding (isoniazid in NAT2 *4/*6, and 3 HLA types not carried) and 11 not assessed, 5 of them
+  because CYP2D6 has no call. (BR-231)
 - A disease that ClinGen rates below Moderate for the gene no longer keeps one copy of a variant at "no finding"
   when every other disease its ClinVar record names is dominant: the copy is now a risk, and the reason names the
   disease left out. The limits on such a risk stay: none for a truncating variant unless ClinGen says that
@@ -58,10 +67,20 @@ calibration table first (below). A new demo command also avoids an install that 
   new wording after the next run.
 - **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
   now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
-  `--sex`, both are not assessed and the reason says so (BR-238).
+  `--sex`, or could not be measured, both are not assessed and the reason says so (BR-238, BR-251). A man with an
+  extra Y (47,XYY) gets both. A run already in the store keeps what it says until you run genokeeper again.
 - `genokeeper query`, `show` and `genotype` with `--json` say three more things about each result: whom it is for
   (`audience`), whether it is the one most people have (`typical`), and whether it is about dementia or another
-  late-onset brain disease (`sensitive`). Stored runs have them at once. The dashboard looks the same.
+  late-onset brain disease (`sensitive`). Stored runs have them at once. `typical` is worked out only for drug genes, repeats and
+  APOE; `sensitive` is a hint whose list may change, not a promise that every such result is marked.
+- **The dashboard opens with one topic closed: dementia and brain disease that starts late in life** (the APOE genotype,
+  Huntington disease, ALS, inherited ataxias, prion disease, the Alzheimer's and Parkinson's scores). While it is
+  closed, no list, count, search or change includes it. One card, the same on every page whatever was found, opens it
+  until the page is loaded again. It is no protection: the page's file still holds these results, and so do
+  `genokeeper query` and the other commands.
+- **Each row on the dashboard says how accurate it is and which ordinary test answers better**: the measured chance
+  that the reading is wrong, or that nobody measured it, and, for example, a cholesterol blood test beside the
+  cholesterol score or MLPA beside a deletion.
 - **PharmCAT is now 3.5.1 (was 3.4.0).** Run `bash scripts/bootstrap.sh` first: it fetches the new image (about
   2 GB) and PharmCAT's new list of positions (12 KB). Then run `uv run genokeeper calibrate --only slice3f`: that table
   was measured with the old list, and until it is rebuilt the results that rest on it are not assessed.
@@ -77,6 +96,79 @@ calibration table first (below). A new demo command also avoids an install that 
     its call; two or three drug entries were added to each.
   - PharmCAT now also matches APOE but does not report it yet. Genokeeper leaves that out: its own APOE result
     stays the only one.
+- **The calibration samples are now cut to one fixed depth, 120 billion bases (about 39x)**, not to the depth of your
+  own reads. A table records its samples' bases, and a run far from them (under 0.8 or over 1.25 times) says so once. Tables you have stay valid and are not built again; they hold no
+  bases, so they give no such warning. The samples can now be fetched before your first run.
+- A lab moved to another folder no longer computes the runs of homozygosity, the blood groups and the ancestry again.
+  **Your next run computes these once more**, because their key changed: about 1 hour 45 minutes on one public
+  genome, nearly all of it the runs of homozygosity (BR-166).
+- A run no longer grades with HG002's cells once the regions they were cut by, or the alignment they came from,
+  changed; it says that they are stale (BR-143).
+- The bootstrap checks the first reads of HG002's and HG004's files before it downloads them (BR-045), and a sample
+  is not cut down when the installed seqtk would pick other reads than the tested version (BR-070). It also aligns
+  a sample's first million read pairs before the whole of it, and refuses one whose fragments are too short or
+  whose duplicates are too many.
+- A calibration table made on Linux says so, and a Mac does not use one. Tables you have stay valid.
+- Illumina reads are still refused, now by name: the message gives the instrument and the issue to follow
+  ([#75](https://github.com/genokeeper/genokeeper/issues/75)). The calibration commands take `--platform illumina`, to
+  measure the error rates those reads need. Nothing changes for a DNBSEQ-T7 genome.
+- **Dysgu is now 1.10.0 (was 1.9.0) and RBCeq2 2.4.5 (was 2.4.4).** Run `bash scripts/bootstrap.sh` first: it builds the
+  two images (about 0.3 GB). Then run `uv run genokeeper calibrate` (without `--only`; it
+  builds every table this version needs anew): the tables `deletions`, `cnv`, `insertions` and
+  `slice3f` were measured with the old versions, and until they are rebuilt their results are not assessed. The
+  alignment and the variant calling are not repeated.
+  - Dysgu, on chromosomes 16 to 22 of public HG002, against GIAB's v5.0q truth. Deletions: 804 calls, 823 before; 158
+    false, 166 before; 565 of 2,185 true ones found, 567 before; the genotype is right in 463 of 565, before in 430
+    of 567. Insertions: 445 of 3,323 true ones found, 458 before; 367 false, 383 before; the genotype is right in 330
+    of 445, before in 282 of 458. It takes 2.7 times as long, about 50 minutes for a genome instead of 18.
+  - RBCeq2: no allele position Genokeeper reads changed, and all 51 blood group systems of HG002 read as before.
+    2.4.5 corrects the positions of the platelet antigens. Genokeeper has not checked those yet and still reports them as
+    not covered, now with that reason.
+- samtools 1.25 and mosdepth 0.3.15, which Homebrew installs now, count as 1.24 and 0.3.14: their output was the
+  same on public HG002 in every step that was compared, those of the alignment among them. An upgrade no longer repeats the alignment, the calls or a calibration
+  table. The quality check and a few short steps still run again. On Linux the bootstrap stays with samtools and
+  bcftools 1.24, because no mosdepth package is built for 1.25 there yet.
+- **A false deletion of a large piece of a chromosome is no longer shown gene by gene.** A real deletion of a million
+  letters or more halves the number of reads along it. The check for that counted places no read can cover, such
+  as the middle of a chromosome, and so let one false call through on the public genome HG002: a deletion of
+  52.7 million letters that read as a possible loss of DPYD, a drug gene. The check now leaves those places out, and
+  each such call is one "not graded" line that names its genes. On HG002, 97 lines become 25, and the DPYD one is
+  gone (BR-044). A real loss of a chromosome's end, which the check held back, is now shown. The first
+  `genokeeper refresh` after the update lists the old lines as removed; `changes --gene` finds the new one by any of its
+  genes.
+- **Large deletions, copy-number changes and insertions are now looked for in 774 genes, before 191.** Added are the
+  genes where ClinGen says that losing one copy causes disease (NF1, ATM, BRIP1, RAD51C, RAD51D, CDH1, SPAST and
+  MECP2 among them), 14 more where a lost copy is a known cause of disease though ClinGen's list has no such rating
+  (PAX6, EHMT1, RUNX2, EPCAM, SERPING1 among them), and the recessive genes for which ClinVar has at least two disease-causing deletions; one lost
+  copy of the latter reads as possible carrier status. Expect a few more "possible, needs confirmation" lines, most
+  of them false: the public genome HG002 gets five more, two deletions and three copy-number changes. Each line gives its
+  chance of being false and the test that would confirm it. STRC, SDHA, SBDS and SHANK3 cannot be checked
+  this way, and where much of a gene has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and others) the result says so.
+- The calibration of large deletions no longer counts the calls that check withholds, and the calibration of
+  insertions treats an insertion as one point, whatever its length, so its rates of false calls come out slightly
+  lower (BR-037). **Run `uv run genokeeper calibrate` again**: the `deletions`, `insertions` and `cnv` tables have to
+  be built anew, and until then those three screens are not assessed. The alignment and the variant calling
+  are not repeated.
+- **The repeat sizes follow STRchive 2.31.0 (was 2.28.0).** 36 repeats in ATXN7 now read as in-between, no longer as
+  borderline. In-between sizes in ATXN2 and CACNA1A now say that GeneReviews has affected people at sizes this
+  program does not call disease. BIN1 (multiple system atrophy) joins the repeat genes named as not covered. The reason RFC1 is not
+  graded now says what happened: calibration missed a harmless long allele that HG002 is known to carry (BR-038,
+  BR-190, BR-191). Run `uv run genokeeper calibrate` again: the table `stage3` has to be built anew, and until then the
+  repeat genes, SMN1 and the Y haplogroup are not assessed. The next run repeats the typing steps, among them the
+  search for runs of homozygosity (73 to 102 minutes on HG002); the alignment and the variant calling stay.
+- **Drug genes can use which copy a variant is on.** Two variants of one gene matter differently on one copy than on
+  both, and PharmCAT then answers "A or B". Genokeeper reads this from the DNA reads, but passed it on only once
+  calibration had compared 20 pairs of variants, and it compared one. It now compares all of them in the drug genes
+  (415 pairs on HG002, none wrong), so after the next `uv run genokeeper calibrate` PharmCAT gets it and some of
+  those answers can become one (BR-036). The table `slice3f` has to be built anew. The alignment and the variant calling
+  are not repeated.
+
+## [0.5.1] — 2026-12-29
+
+A new demo command avoids an install that seems to hang on Python 3.15. No result and no grade changes, so
+there is nothing to run again for this version. Your next `genokeeper refresh` does assess the stored calls again, because the
+program's code changed.
+
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
   instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that
@@ -86,6 +178,10 @@ calibration table first (below). A new demo command also avoids an install that 
   `uv sync --python 3.14`, or run the demo's new command again.
 - `genokeeper demo` prints a line once the manifest, the store and the refresh log have matched their sha256.
 - The README and the PyPI page give the demo's size on disk, about 880 MB for a download of 690 MB.
+- The public HG002 demo is still the one built with 0.4.0.
+
+Thanks to Muhammad Haseem Ajaz (@haseemajaz), who reported this from a first run on Linux: `uvx` took Python 3.15,
+DuckDB has no wheel for it, and the install ran on for a long time in silence.
 
 ## [0.5.0] — 2026-12-27
 

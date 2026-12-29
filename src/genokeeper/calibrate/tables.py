@@ -31,12 +31,20 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from genokeeper import calibrate as calibrate_package
+from genokeeper import containers
+from genokeeper.align import DNBSEQ
 from genokeeper.calibrate import calibration_dir
+from genokeeper.calibrate.table import PLATFORM_KEY
 
 VERSIONS = "versions.json"
 REPORT = "report.txt"
+BASES = "bases.json"  # each library's bases, beside the versions and in none of them
 RUN = "run `genokeeper calibrate`"
 NOT_CALIBRATED = f"not calibrated: {RUN}"
+# The mark of the machine in `versions.json`, which only a table made on Linux x86_64 carries:
+# a Mac's, and every table of an earlier release, has none and stays valid.
+MACHINE = "machine"
 
 
 @dataclass(frozen=True)
@@ -51,6 +59,8 @@ class Table:
     # default `calibrate`, of `stale_tables` and of the counts, so an optional table never
     # changes what the command does on a lab that did not ask for it. `--only` still runs it.
     wanted: Callable[[Path], bool] = lambda lab: True
+    # The calibration libraries (`records.RECORDED`) it is measured on.
+    libraries: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -70,6 +80,7 @@ class Stale:
 
 def _row(
     name: str,
+    libraries: tuple[str, ...],
     needs: tuple[str, ...] = (),
     wanted: Callable[[Path], bool] = lambda lab: True,
 ) -> Table:
@@ -83,28 +94,31 @@ def _row(
 
         ROWS[name][1](lab, threads)
 
-    return Table(name, needs, versions, build, wanted)
+    return Table(name, needs, versions, build, wanted, libraries)
 
 
 def _has_fine_reference(lab: Path) -> bool:
     from genokeeper.ancestry.build_fine import has_reference
 
-    return has_reference(lab)
+    # It uses no reads: the table beside DNBSEQ's is every platform's.
+    return calibrate_package.platform == DNBSEQ and has_reference(lab)
 
 
+_HG002 = ("pcrfree", "pcr")
+_TRIO = (*_HG002, "hg003", "hg004")
 TABLES: dict[str, Table] = {
     table.name: table
     for table in (
-        _row("small_variants"),
-        _row("hg002_cells", ("small_variants",)),
-        _row("stage3"),
-        _row("deletions"),
-        _row("cnv"),
-        _row("insertions"),
-        _row("paralogs"),
-        _row("foundation"),
-        _row("slice3f"),
-        _row("ancestry_fine", wanted=_has_fine_reference),
+        _row("small_variants", ("hg003",)),
+        _row("hg002_cells", ("pcrfree",), needs=("small_variants",)),
+        _row("stage3", _TRIO),
+        _row("deletions", _HG002),
+        _row("cnv", _TRIO),
+        _row("insertions", _HG002),
+        _row("paralogs", _TRIO),
+        _row("foundation", _TRIO),
+        _row("slice3f", ("pcrfree", "hg003", "hg004")),
+        _row("ancestry_fine", (), wanted=_has_fine_reference),
     )
 }
 
@@ -129,11 +143,50 @@ def table_files(lab: Path) -> dict[str, Path]:
     }
 
 
+def library_bases(table: Path) -> dict[str, int]:
+    """The bases of each library the table in the folder `table` was measured on; empty for
+    a table an earlier release wrote."""
+    path = table / BASES
+    return json.loads(path.read_text()) if path.is_file() else {}
+
+
+def _recorded_bases(lab: Path, name: str) -> dict[str, int]:
+    from genokeeper.calibrate.records import read_record  # it imports the pipeline
+
+    found = {
+        key: read_record(lab, key)
+        for key in (TABLES[name].libraries if name in TABLES else ())
+    }
+    return {
+        key: int(record.metrics["total_bases"])
+        for key, record in found.items()
+        if record is not None and "total_bases" in record.metrics
+    }
+
+
+def _platform_mark() -> dict[str, str]:
+    """The sequencer in the versions of every table of another platform than DNBSEQ."""
+    platform = calibrate_package.platform
+    return {} if platform == DNBSEQ else {PLATFORM_KEY: platform}
+
+
+def _marks() -> dict[str, str]:
+    """What `write_table` adds to the versions of every table made here."""
+    return _platform_mark() | (
+        {MACHINE: containers.PLATFORM} if containers.AMD64 else {}
+    )
+
+
+def made_elsewhere(recorded: Mapping[str, str]) -> bool:
+    """Whether versions were `recorded` on Linux x86_64 and this is another machine."""
+    return MACHINE in recorded and not containers.AMD64
+
+
 def write_table(
     lab: Path, name: str, write: Callable[[Path], None], versions: Mapping[str, str]
 ) -> Path:
     """`write(staging)` into a hidden staging folder beside the table's folder, then
-    `versions.json`, swapped in whole: a reader sees the old table or the new one, never
+    `versions.json` and the libraries' bases (`BASES`), swapped in whole: a reader sees the old table or the new one, never
     half of one, and a writer that fails leaves the old one. Returns the folder."""
     target = folder(lab, name)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -141,8 +194,10 @@ def write_table(
     staging.mkdir()
     try:
         write(staging)
+        if bases := _recorded_bases(lab, name):
+            (staging / BASES).write_text(json.dumps(bases, indent=1, sort_keys=True))
         (staging / VERSIONS).write_text(
-            json.dumps(dict(versions), indent=1, sort_keys=True)
+            json.dumps({**versions, **_marks()}, indent=1, sort_keys=True)
         )
         old = target.with_name(f".{name}.old-{secrets.token_hex(4)}")
         if target.exists():
@@ -158,12 +213,59 @@ def _one_line(error: BaseException) -> str:
     return " ".join(str(error).split())
 
 
+# The tables measured on Linux x86_64 that a Mac takes as its own: none until the two
+# machines' results have been compared on the same reads and found equal. `MACHINE` tells them
+# apart. In a named table the pairs of pins in the code (`containers.AMD64_IMAGES` and
+# `ARM64_IMAGES`) count as equal; everything else in the versions is compared as before.
+LINUX_TABLES_ON_A_MAC: frozenset[str] = frozenset()
+
+
+def _linux_build(name: str, recorded: str, ours: str) -> bool:
+    """Whether `recorded` is the Linux x86_64 build of the image this machine runs as `ours`,
+    in a table (`name`) that may be read across."""
+    return (
+        name in LINUX_TABLES_ON_A_MAC
+        and not containers.AMD64
+        and any(
+            (recorded, ours) == (linux, containers.ARM64_IMAGES[image])
+            for image, linux in containers.AMD64_IMAGES.items()
+        )
+    )
+
+
+# A recorded version that measures what today's does: key -> today's -> the recorded one, for
+# the run, `calibrate` and the refresh plan alike (`open_table`).
+SAME_MEASURE = {
+    # Two versions with the same output on public HG002 (2026-12-27): samtools' fixmate, sort
+    # and markdup on 7,123,543 reads, stats, collate with fastq, bedcov, coverage, `view -L`
+    # and faidx; mosdepth on chr20. Not compared: samtools' merge, `view -N`, `view -c`,
+    # index, head, dict and quickcheck. Either version may have been installed first.
+    "samtools": {"1.25": "1.24", "1.24": "1.25"},
+    "mosdepth": {"0.3.15": "0.3.14", "0.3.14": "0.3.15"},
+}
+
+
+def differing(recorded: Mapping[str, str], versions: Mapping[str, str]) -> list[str]:
+    """The keys whose `recorded` version is not today's of `versions`, sorted; one
+    `SAME_MEASURE` pairs with today's counts as today's."""
+    return sorted(
+        key
+        for key in {*recorded, *versions}
+        if recorded.get(key) != versions.get(key)
+        and (
+            key not in recorded
+            or recorded[key] != SAME_MEASURE.get(key, {}).get(versions.get(key, ""))
+        )
+    )
+
+
 def open_table(
     lab: Path, name: str, *, versions: Mapping[str, str] | None = None
 ) -> Current | Stale:
     """The table `name` when it was measured under `versions` (default: its row's,
     `TABLES[name].versions(lab)`; a run passes the ones it computed itself); otherwise why
-    not. Versions that cannot be computed (an input missing) make it stale with the cause."""
+    not. Versions that cannot be computed (an input missing) make it stale with the cause;
+    what `SAME_MEASURE` pairs with today's counts as today's (`differing`)."""
     target = folder(lab, name)
     try:
         recorded = json.loads((target / VERSIONS).read_text())
@@ -176,12 +278,18 @@ def open_table(
             versions = TABLES[name].versions(lab)
         except (RuntimeError, OSError, ValueError) as e:  # RuntimeError: RunRefused
             return Stale(f"versions not computed ({_one_line(e)}); {RUN}")
-    differ = sorted(
-        key for key in {*recorded, *versions} if recorded.get(key) != versions.get(key)
-    )
+    versions = {**versions, **_platform_mark()}
+    differ = [
+        key
+        for key in differing(recorded, versions)
+        if key != MACHINE
+        and not _linux_build(name, recorded.get(key, ""), versions.get(key, ""))
+    ]
+    if made_elsewhere(recorded) and name not in LINUX_TABLES_ON_A_MAC:
+        differ.append(MACHINE)
     if differ:
         return Stale(f"stale: {', '.join(differ)} changed; {RUN}")
-    return Current(target, dict(recorded))
+    return Current(target, {k: v for k, v in recorded.items() if k != MACHINE})
 
 
 def _unreadable(lab: Path, name: str) -> str | None:

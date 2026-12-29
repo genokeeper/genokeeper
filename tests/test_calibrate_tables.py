@@ -120,6 +120,24 @@ def test_open_table_reasons(fakes: Fakes) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("tool", "measured", "installed", "current"),
+    [
+        ("samtools", "1.24", "1.25", True),
+        ("samtools", "1.25", "1.24", True),
+        ("samtools", "1.24", "1.26", False),
+        ("mosdepth", "0.3.14", "0.3.15", True),
+        ("bcftools", "1.24", "1.25", False),
+    ],
+)
+def test_a_tool_version_with_the_same_output_keeps_a_table(
+    fakes: Fakes, tool: str, measured: str, installed: str, current: bool
+) -> None:
+    write_table(fakes.lab, "a", lambda _s: None, {tool: measured})
+    found = open_table(fakes.lab, "a", versions={tool: installed})
+    assert isinstance(found, Current) is current
+
+
 def test_write_table_is_whole_or_nothing(fakes: Fakes) -> None:
     def old(staging: Path) -> None:
         (staging / "data.txt").write_text("old\n")
@@ -134,7 +152,7 @@ def test_write_table_is_whole_or_nothing(fakes: Fakes) -> None:
     with pytest.raises(OSError, match="disk full"):
         write_table(fakes.lab, "a", broken, {"v": "2"})
     assert (target / "data.txt").read_text() == "old\n"
-    assert json.loads((target / "versions.json").read_text()) == {"v": "1"}
+    assert json.loads((target / "versions.json").read_text())["v"] == "1"
     assert [p.name for p in target.parent.iterdir()] == ["a"]
 
 

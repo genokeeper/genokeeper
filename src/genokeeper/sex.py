@@ -290,6 +290,7 @@ def karyotype(d: Dosage, t: DosageThresholds) -> Karyotype:
 _SHOWS: dict[str, Sex] = {
     "46,XY": "male",
     "possible mosaic loss of Y": "male",
+    "47,XYY": "male",
     "46,XX": "female",
 }
 
@@ -297,7 +298,7 @@ _SHOWS: dict[str, Sex] = {
 def score_sex(sex: Sex, dosage: Dosage | None, t: DosageThresholds) -> Sex | None:
     """The sex a polygenic score for one sex goes by. The run's `sex` is the X copy count's,
     for calling, so 47,XXY is "female" and 45,X "male" there: it holds only when the
-    measured X and Y show it too, else None. Without a dosage (no reads, or not measured)
+    measured X and Y show it too, else None. Without a dosage (no reads)
     the run's sex is all there is."""
     if dosage is None:
         return sex

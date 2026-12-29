@@ -28,7 +28,7 @@ the user guide; read it first. A "stage" or a "slice" below is a step of the bui
    GRCh38, a sample identity check, per-gene coverage, sex-chromosome dosage and an
    allele-fraction guard; **3d** copy number from read depth, insertions
    of 50 bp or more, the paralog loci, GBA1 and Lp(a); **3e** thirteen more repeat loci,
-   RFC1 and CFTR's poly-T/TG, with 22 loci stated as not covered;
+   RFC1 and CFTR's poly-T/TG, with 23 loci stated as not covered;
    inversions and translocations are not covered.
 4. **The knowledge-base refresh** and its change feed.
 
@@ -40,8 +40,8 @@ walks through it step by step):
 ```bash
 bash scripts/bootstrap.sh --check          # list what is missing; changes nothing
 bash scripts/bootstrap.sh --with-gnomad --with-vep --with-masked-reference --with-sv --with-typing
-uv run genokeeper run                      # aligns, records your bases, stops: not calibrated
-bash scripts/bootstrap.sh --with-calibration --with-hg002 --with-hg004  # downsampled to your bases
+uv run genokeeper run                      # aligns, checks quality, stops: not calibrated
+bash scripts/bootstrap.sh --with-calibration --with-hg002 --with-hg004  # cut to 120 billion bases
 uv run python -m genokeeper.calibrate.hg002 align pcrfree  # also pcr, and hg004 (refused unless female)
 uv run python -m genokeeper.calibrate.hg002 accept hg004   # accepted at SNP F1 0.99 or more
 uv run genokeeper calibrate [--only NAME]  # every stale calibration table, in order
@@ -55,9 +55,28 @@ On Linux x86_64 the images are native linux/amd64 builds of the same tool versio
 (`AMD64_IMAGES` in `src/genokeeper/containers.py`, their locks in `docker/amd64/`). Parascopy
 1.19.0 runs on htslib 1.24 there and on 1.21 on a Mac: bioconda's builds differ. An image's name
 is in its steps' cache keys and in the versions of the tables measured with it, so a table that
-names an image with two builds is stale on the other platform. `small_variants`,
-`hg002_cells` and `foundation` name no such image (DeepVariant's is the same on both), so nothing
-marks one copied from a Mac as stale. Calibrate on each platform.
+names an image with two builds is stale on the other platform. Every table made on Linux x86_64 also
+records that (`machine` in its `versions.json`), and a Mac calls it stale until the results of both
+machines have been compared (`LINUX_TABLES_ON_A_MAC` in `src/genokeeper/calibrate/tables.py`, empty
+today). A Mac's table, and any that an earlier release made, holds no such mark, so nothing marks a
+copied one as stale where it names no image with two builds: `small_variants`, `hg002_cells` and
+`foundation`. Calibrate on each platform.
+
+A table copied to another machine needs its whole folder, `versions.json` and `bases.json` with it.
+Two tables are also compared with the records of the libraries they were measured on, and read as
+stale without them:
+
+| Table | Records to copy, under the lab's `calibration/` |
+|---|---|
+| `foundation` | `hg002/pcrfree/aligned.json`, `hg002/pcr/aligned.json`, `hg003/aligned.json`, `hg004/pcrfree/aligned.json` |
+| `slice3f` | the same but `hg002/pcr/aligned.json` |
+
+Illumina's records lie under `calibration/illumina/` in the same folders. No CRAM or gVCF has to come along. A record names its CRAM by the path on the machine that wrote it:
+on a machine with alignments of its own, keep a copy of its four records first, because `calibrate`
+needs them back before it can measure from those alignments. A run needs no record for the other
+tables; `hg002_cells` is refused only where the machine's own record of `pcrfree` is of another
+alignment, and a Linux table that a Mac may read is not held to the Mac's record at all.
+
 [What has been run there](#what-has-been-run-on-linux-x86_64) is listed below.
 
 The bootstrap fills `~/genome-lab/`: the ClinVar GRCh38 weekly VCF, ClinGen's gene-disease
@@ -118,8 +137,7 @@ differs from ExpansionHunter's), `smncaller` (SMNCopyNumberCaller 1.1.2), `paras
 precomputed data (52 MB, Zenodo record 15019940, md5-checked). `--with-hg002` fetches GIAB's
 HG002 v5.0q GRCh38 truth and the two public HG002 libraries (ENA, PRJNA1465120): each FASTQ is
 downloaded whole and resumably over parallel range requests (one raw file, about 150 GB, on
-disk at a time), md5-checked, downsampled to the bases of your own run (which a first
-`genokeeper run` records; before one, the libraries wait and the bootstrap goes on) and deleted, so about 170 GB of
+disk at a time), md5-checked, downsampled to 120 billion bases (`TARGET_BASES`, about 39x) and deleted, so about 170 GB of
 downsampled FASTQ stay under `calibration/`. `uv run genokeeper calibrate` (or `--only
 stage3`) runs both libraries through the run's own align, QC gate and the three tools and
 writes the stage-3 calibration table under `calibration/`; a run refuses a table made with
@@ -130,7 +148,7 @@ apart, with its call and its stored reason where it has one (CFTR's poly-T/TG as
 normal flagged as an exclusion in its own block).
 
 Slice 3b's callers run from images built the same way: `delly` (DELLY 2.7.0, one container
-per primary chromosome, as it parallelises over samples only), `dysgu` (Dysgu 1.9.0) and
+per primary chromosome, as it parallelises over samples only), `dysgu` (Dysgu 1.10.0) and
 `truvari` (Truvari 5.5.0), each with `--network none`. The bootstrap's `sv` step moves
 gnomAD v4.1's SV sites VCF (1.74 GB) and its index into `sv/` from `prefetch/3b/` when the
 copy there has the pinned sha256, or downloads them with `--with-sv` (without it the step
@@ -142,7 +160,20 @@ genes' exons. A run without the `sv` files, or without a current deletion table,
 deletion screen unassessed with the reason and goes on; the run's tools name DELLY, Dysgu
 and Truvari only when the screen ran.
 
-Slice 3d screens the same exons, with DPYD and CHEK2 added, for what the deletion screen
+The genes these screens read are ACMG's SF v3.3 and carrier Tier 3 lists and
+`resources/genelists/screen_genes.tsv`, 774 with exons to screen: DPYD, CHEK2, every gene ClinGen gives
+haploinsufficiency score 3, 14 dominant genes it has no such score for though a lost copy is known to cause their
+disease (PAX6, EHMT1, EPCAM, SERPING1 and others; the result says why), and every recessive gene with two or more pathogenic or likely pathogenic single-gene
+deletions of 50 bp or more in ClinVar (a gene's reason is in its row; NPHP1, RUNX2 and CCM2 are added by name). STRC, SDHA and SBDS
+are left out because every exon has a near copy, SLC37A4 and SHANK3 because MANE has no exon of theirs on a primary
+chromosome. Where 20% or more of a gene's exon sequence has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and some 50
+others), its results and `genotype --gene` say so. One lost
+copy of a recessive gene of that file is carrier status; one lost X-linked copy in a woman is placed as a small variant of
+that gene is, and says that it can affect her too. On public HG002 (PCR-free) the 568 genes added on 2026-12-27
+bring 2 deletion findings (both false: GIAB's benchmark covers them and has no such deletion), 3 depth findings,
+no insertion finding, and 25 more statements on withheld events of 1 Mb or more.
+
+Slice 3d screens the same exons for what the deletion screen
 leaves. Losses and gains of read depth of 1 kb or more come from DELLY's `delly cnv` (the
 3b image, one whole-genome run) and CNVpytor 1.3.2 (`cnvpytor`). Insertions of 50 bp or
 more come from Dysgu and INSurVeyor 1.1.3 (`insurveyor`), matched by Truvari, with mobile
@@ -201,7 +232,8 @@ never as a result.
 
 Every class's point estimate stays above `[deletions] likely_below` (0.1), so every event with
 a rate reads "possible", none "likely". No call is weak evidence of no event: the found column is the screen's reach. The
-insertion rates are if anything high (BR-037). Eight classes have an interval wider than 0.5
+insertion rates are if anything high: that table widened each target by the inserted length, which the next
+build does not (BR-037). Eight classes have an interval wider than 0.5
 and are kept as measured: the depth gains of 1-5 kb called by both callers with an end masked,
 and by DELLY alone with a junction, masked or not; the depth gains of 5-500 kb with a
 junction, by both callers with an end masked and by DELLY alone with none; and the deletions of
@@ -211,8 +243,14 @@ or not.
 From `[deletions] depth_decides_from` (1 Mb) the depth decides: a heterozygous deletion that
 long halves the read depth along it, so a call whose DELLY depth ratio does not drop below
 `max_depth_ratio` is withheld (unassessed, its value under `claim.withheld`) whatever its
-class's rate; in a gene the gene gate stops it stays a non-finding. On HG002's demo run it withheld 24 of the 25 shown calls of 1 Mb or more (up to
-223 Mb, DELLY's alone, ratios 0.88 to 8.3), which made about 80 per-gene results.
+class's rate. From that length the ratio is taken over the bases a read can cover: DELLY counts the
+centromere and other gaps too, which can make a false call look like a loss (BR-044). The correction only ever
+raises a ratio, except where the call reaches a chromosome's end or a gap, and even a true loss would not read below
+the bound: there the inside is compared with the better-covered side alone. Such an event is one statement,
+`deletions:large:<chrom>:<pos>-<end>`, which names every gene it hits under `claim.genes_hit`, and `query --gene`
+finds it by any of them. A call the depth supports keeps a statement per gene. On public HG002 (PCR-free) all 25
+shown calls of 1 Mb or more are withheld (up to 223 Mb, ratios 0.89 to 8.3; the lowest was 0.69 before): 25
+statements where there were 97. The deletion table leaves such calls out of its rates.
 
 Slice 3e's repeat loci run from the one `expansionhunter` image, now built from source:
 `uv run python -m genokeeper.containers build expansionhunter` (or the bootstrap), then `uv
@@ -243,7 +281,7 @@ the store. PCR-free and PCR are HG002's two libraries.
 | PPP2R2B | the rule never gave a normal on a healthy calibration sample | All four samples read 10/10. Two alleles of one length are unassessed under the exclusion rule. |
 | ZFHX3 | the rule never gave a normal on a healthy calibration sample | All four samples read 20/20, unassessed the same way. |
 | THAP11 | the rule never gave a normal on a healthy calibration sample | All four samples read 29/29, unassessed the same way. |
-| RFC1 | the RFC1 motif call was not a clear normal on a healthy calibration sample | All four samples read normal, "no expanded allele", but HG002 carries a benign expanded AAAAG allele (GIAB's v5.0q truth) that both libraries had to see. They missed it, so a normal here has not been shown to see an expanded allele (BR-038). |
+| RFC1 | calibration missed the harmless expanded RFC1 allele HG002 carries | All four samples read normal, "no expanded allele", but HG002 carries a benign expanded AAAAG allele (GIAB's v5.0q truth) that both libraries had to see. They missed it, so a normal here has not been shown to see an expanded allele (BR-038). |
 
 While FMR1 and AFF2 are withheld as genes, a two-X sample's statement carries the gene's reason
 rather than its branch's.
@@ -253,7 +291,8 @@ puts spinocerebellar ataxia type 3 (ATXN3) above 50 repeats where the table's mi
 says people with 29 to about 39 JPH3 repeats "may or may not" develop symptoms, and gives 66
 or more for Friedreich ataxia (FXN) where the table has 56. So a size between the normal
 range and the table's minimum is never worded as below the disease range: it is a watch or
-unassessed. ATXN3's watch names MedlinePlus's line, and an unassessed size at a locus graded
+unassessed. ATXN3's watch names MedlinePlus's line, ATXN2's and CACNA1A's GeneReviews' (33 or more, and 20 to
+33), and an unassessed size at a locus graded
 by exclusion says that other sources place the start of disease lower at some loci. A finding also says how many copies
 are expanded where that changes its meaning: on the X (AR), one expanded copy of a two-X
 sample's two is filed under carrier status, since women with one are typically unaffected;
@@ -282,10 +321,11 @@ supplies them (exit 2). `--only NAME` builds that table alone (`small_variants`,
 `slice3f`, `ancestry_fine`) and refuses while one it needs is stale. `ancestry_fine` is optional:
 a lab without the reference of `genokeeper build-fine-panel` leaves it out of the default
 command, of "tables current" counts and of the refresh plan, and only `--only ancestry_fine`
-asks for it (and refuses, naming that command). The `small_variants` table downsamples HG003's FASTQ by bases to your run's (the total
-a `genokeeper run` recorded in its QC; it refuses before one has) into
+asks for it (and refuses, naming that command). The `small_variants` table downsamples HG003's FASTQ to 120 billion bases into
 `calibration/hg003/downsampled/`, runs it through the run's
-own align, QC gate, sex (refusing unless male) and call steps, scores its gVCF against GIAB's truth with rtg (given an 8 GiB Java heap and at most 8 threads: rtg alone would take 90% of the machine's memory, and be killed where the job is allowed less), and writes the
+own align, QC gate, sex (refusing unless male) and call steps (every reference library's first
+million read pairs are aligned first, and one whose insert size or duplicates already fail the gate
+is refused before its hours of alignment; duplicates made by PCR show only at full depth), scores its gVCF against GIAB's truth with rtg (given an 8 GiB Java heap and at most 8 threads: rtg alone would take 90% of the machine's memory, and be killed where the job is allowed less), and writes the
 calibration table (`calibration/small_variants/`): genotype error per GQ bin, row type, SNV or indel
 and easy or difficult region, with the versions of the pipeline it measured (bwa, samtools,
 the DeepVariant image, the checkpoint's and reference's md5, the DeepVariant flags).
@@ -307,9 +347,18 @@ aligns it again; `clean` then deletes what the new record replaced. On a new lab
 pcrfree` and `align pcr` align HG002's downsampled pairs, and `genokeeper calibrate` aligns
 HG003 itself. `--with-hg004` fetches
 HG004's v4.2.1 truth and downloads its PCR-free library (CNGB `CNR1441269`, from the lane
-of 2b's HG003; ENA's trio runs are mislabelled), downsampled to your run's bases; `align hg004` aligns and calls it, refused unless its
+of 2b's HG003; ENA's trio runs are mislabelled), downsampled to the same 120 billion bases; `align hg004` aligns and calls it, refused unless its
 sex is female, and records it not yet accepted; `accept hg004` then scores it against
 HG004's truth and accepts it only when its SNP F1 reaches 0.99.
+
+**Illumina's tables, for the maintainer.** `genokeeper run` refuses Illumina reads until their tables
+exist. The calibration can already work on them: `python -m genokeeper.calibrate.hg002 --platform
+illumina fetch pcrfree` (also `pcr`, `hg003`, `hg004`; `align` and `accept` as above) takes Google's
+public NovaSeq 6000 libraries of the trio (353 GB), and `genokeeper calibrate --platform illumina`
+builds the tables, `small_variants` aligning HG003 itself. Reads are aligned under `PL:ILLUMINA` and
+called with the WGS model in DeepVariant's own image. Everything lies under `calibration/illumina/`,
+and every table there records its platform, so none is taken for a DNBSEQ-T7's, wherever it is copied.
+`ancestry_fine` uses no reads and is not measured again.
 The `foundation` table then measures, on HG002's two libraries, HG003 and HG004, the X and
 Y depth ratios and the chrX allele balance a normal karyotype gives, and HG002's true
 heterozygotes' allele fractions; `--report` proposes the `[dosage]` and `[af_guard]`
@@ -343,8 +392,8 @@ which refuses results it cannot verify) on a VCF of our calls at every chosen sc
 panel's ancestry positions (an unknown or low call has no row there), each score a finding with
 its percentile against the population you are closest to (one below 0.75 overlap is
 unassessed, what pgsc_calc computed kept under `claim.withheld`; one for the other sex, as prostate cancer's is
-for a woman, is "not applicable", and "sex undetermined" where the X and Y depths do not clearly show one sex or
-contradict the run's, with no percentile kept in either case), and APOE's diplotype from our
+for a woman, is "not applicable", and "sex undetermined" where the X and Y depths do not clearly show one sex,
+contradict the run's or could not be measured, with no percentile kept in either case), and APOE's diplotype from our
 calls at rs429358 and rs7412. A score counts upwards in its trait; where the low end is the
 unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity)
 its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
@@ -432,7 +481,13 @@ chrX call with two X chromosomes among them, is marked "outside calibrated regio
 to start without a complete FAF table (naming `--with-gnomad`), with a calibration table
 measured under other pipeline versions (naming `genokeeper calibrate`), or without any other
 input the bootstrap supplies (naming `scripts/bootstrap.sh`); with no calibration table it
-aligns and measures QC, recording the bases the calibration needs, then refuses.
+aligns and measures QC, then refuses.
+
+Each table's folder holds `bases.json`, the bases of each library it was measured on. A run whose own
+bases are under 0.8 or over 1.25 times those (a design value) keeps the rates and says once
+"error rates measured at another depth": at the end of the run, above the answers of
+`genokeeper query` and at the top of the dashboard. A table an earlier release wrote holds no
+`bases.json` and gives no such warning.
 
 Slice 3c's checks run on every run. After the call, the run compares its genotypes at the
 GWAS Catalog SNPs with the delivered 23andMe-format file in `data/raw/` (the one `*.txt`,
@@ -475,8 +530,8 @@ but never lower), MITOMAP's Confirmed variants join ClinVar's, and haplocheck's
 contamination check withholds the heteroplasmies (so does haplocheck failing, its image
 missing on a lab bootstrapped before 3f among the causes). The unmapped reads are aligned to HHV-6A
 and HHV-6B for inherited integrated HHV-6; bcftools roh reports runs of homozygosity;
-RBCeq2 2.4.4 types every blood group system but RhD and RHCE, MNS and the platelet antigens
-(its GRCh38 table holds GRCh37 positions for them), and a system with a no-call at any of
+RBCeq2 2.4.5 types every blood group system but RhD and RHCE, MNS and the platelet antigens
+(their positions, corrected in 2.4.5, are not checked here yet), and a system with a no-call at any of
 its positions is unassessed; pgsc_calc's similarity, fastmixture's supervised admixture
 and hmmix's Neanderthal share describe ancestry; and the traits (lactase persistence,
 ADH1B, ACTN3, TAS2R38, CYP1A2, slice 3g's six single-gene traits: FUT2, ABCC11, MC1R,
@@ -510,7 +565,9 @@ withheld:
   assumption, not a finding. Homoplasmic chrM calls and the haplogroup are not touched.
 
 PharmCAT's read-backed phase sets are not trusted: one pair of sites was compared with HG002's
-phased truth and agreed, and the table needs 20 (BR-036). PharmCAT therefore runs without them,
+phased truth and agreed, and the table needs 20 (BR-036). The next calibration compares every heterozygous SNV
+of the drug genes but CYP2D6's, which PharmCAT takes from other callers: on HG002 that is 415 pairs, none in disagreement. Until
+then PharmCAT runs without them,
 as before 3f; the phasing of compound-heterozygote candidates and of APOE is not gated by this
 table. The other measures:
 
@@ -571,7 +628,7 @@ findings. A predicted finding is not a diagnosis.
 **Stage 3a terms.** ExpansionHunter 5.0.0 (Apache-2.0 at tag v5.0.0), SMNCopyNumberCaller
 1.1.2 (Apache-2.0) and Parascopy 1.19.0 (MIT) are permissive. REViewer 0.2.7 is GPL-3 at its
 tag, and Yleaf 4.1.6's LICENSE.txt says GPL-3 while its setup.py says MIT: both are run here
-for you, never redistributed. The repeat catalog is cut from Illumina's ExpansionHunter v5.0.0 catalog, its thresholds are STRchive v2.28.0's, and
+for you, never redistributed. The repeat catalog is cut from Illumina's ExpansionHunter v5.0.0 catalog, its thresholds are STRchive v2.31.0's, and
 Parascopy's data is Zenodo record 15019940's. Illumina has since moved ExpansionHunter,
 REViewer, SMNCopyNumberCaller, Cyrius and SpliceAI to the PolyForm Strict License 1.0.0 on
 their main branches, so a newer version of any of them is read for its licence before use.
@@ -586,14 +643,14 @@ names now redirects), spdlog 1.6.1, abseil 20210324.2 and googletest 1.10.0. The
 in the lab, never redistributed. The catalog is Illumina's v5.0.0 GRCh38 one plus four
 entries cut to whole repeat units from STRchive v2.28.0's ExpansionHunter asset (PABPN1,
 ZFHX3, THAP11, FGF14) and CFTR's poly-T/TG, read off GRCh38 and ClinVar; the thresholds are
-STRchive v2.28.0's. Out by design: TRGT (long reads only, and a PacBio-only licence),
+STRchive v2.31.0's. Out by design: TRGT (long reads only, and a PacBio-only licence),
 ScatTR (validated on simulations alone) and genome-wide repeat screening (thousands of
 alleles nobody can interpret without a cohort on the same platform). Every non-normal result
 is a screening result that needs confirmation, never a diagnosis; a normal at FMR1, AFF2 or
 an exclusion-only locus says nothing about anyone but the sample.
 
-**Stage 3b terms.** DELLY 2.7.0 (BSD-3-Clause at tag v2.7.0), Dysgu 1.9.0 (MIT at tag
-v1.9.0) and Truvari 5.5.0 (MIT at tag v5.5.0) are permissive. The exons are cut from NCBI's
+**Stage 3b terms.** DELLY 2.7.0 (BSD-3-Clause at tag v2.7.0), Dysgu 1.10.0 (MIT at tag
+v1.10.0) and Truvari 5.5.0 (MIT at tag v5.5.0) are permissive. The exons are cut from NCBI's
 MANE v1.5 (`src/genokeeper/resources/deletions/SOURCE.md`), the population frequencies are
 gnomAD v4.1's SV sites, and the truth is GIAB's HG002 v5.0q. A shown deletion counts as a
 loss of function only where 1e's predicted ones do (a carrier Tier 3 or ClinGen
@@ -613,7 +670,7 @@ exons in segmental duplications without a Parascopy model, GSTT1, UGT2B17 (Paras
 UGT2B15 model covers 21% of its MANE span), where an extra whole-gene copy lies, and
 inversions and translocations (short-read inversion recall is 0.12-0.17 at 30x).
 
-**Slice 3f terms.** haplocheck 1.3.3 and RBCeq2 2.4.4 are MIT. fastmixture 1.3.0 is
+**Slice 3f terms.** haplocheck 1.3.3 and RBCeq2 2.4.5 are MIT. fastmixture 1.3.0 is
 GPL-3.0, and hmmix 0.9.2's wheel ships the GPL-3.0 text while PyPI and its repository say
 MIT: both are run here for you, never redistributed. hmmix's helper files and the
 archaic genomes are CC BY 4.0 (Zenodo records 11212339 and 13368126). MITOMAP's Confirmed
@@ -691,6 +748,30 @@ that genotype is worldwide: expected from the allele's frequency in the HGDP+1kG
 mixture of 3,380 people (6,760 alleles) from everywhere, so your own population can differ a lot. Where
 the panel lacks the allele, and on chrX, nothing is said of it (36 of the 605 sites of level 3, 18
 of them on chrX).
+
+<a id="clinpgx-alleles"></a>**ClinPGx annotations keyed by star alleles and HLA types.** ClinPGx writes some annotations for named
+alleles (`NAT2*5`, `CYP2C19*2`, `HLA-B*15:02`) and not for an rsID, and for the genes PharmCAT calls the
+person's diplotype is PharmCAT's own (BR-231). Of the 60 annotations at levels 1B to 2B in those genes (download of 2026-12-05),
+30 are of this kind; PharmCAT names the drug in 15 and keeps them (BR-232). The other 15 each get a gene-level
+statement, with no marker, whose genotype is PharmCAT's diplotype (`*4/*6`). ClinPGx's texts speak of pairs ("one
+copy of the \*5 allele in combination with any of the \*5, \*6, \*7, \*14, or \*16 allele"), so a text is never looked up
+by one allele: a sentence is kept only when its subject, read by a closed grammar (an allele name, "two copies of",
+"one copy of ... in combination with" other allele names), is the person's pair. A function class ("a normal function
+allele") is not read, so a sentence that names one is not matched. All 113 texts of these 15 annotations were read by eye
+against the grammar. A direction is read only where the annotation is about a toxic reaction and the sentence has one
+outcome, a risk: isoniazid and the HLA types (methazolamide, "antiepileptics", sulfamethoxazole/trimethoprim). An increased
+risk is "less favourable", a decreased one "more favourable"; an HLA type the person does not carry is a non-finding. An HLA type is read
+only where OptiType and T1K agree on it, positive or negative (PharmCAT's diplotype is OptiType's alone, and the callers must
+agree only at `HLA-B*15:02`, `*57:01` and `*58:01`); where they differ, or one made no call, it is unassessed and says so
+(the store's `hla:` rows ask the same of the types they hold). For the other
+10 (how the drug is handled: oxycodone, bupropion, rabeprazole, clobazam and others) and for tramadol, whose texts all speak of
+a dose, the statement is unassessed, the reason says "direction unclear", and ClinPGx's level is
+given in its own words ("a moderate level of evidence"). It is also unassessed where PharmCAT gives no single
+diplotype with a phenotype (CYP2D6 on HG002), where no sentence is about the pair, or where the sentences
+give no single direction. The sentence shown carries ClinPGx's caveat after it. The names are
+compared as written: where the sources spell an allele differently (NAT2 `*6J`, CYP2D6 `*1x2` against
+ClinPGx's `*1xN`) no sentence is found and the statement says so. How common the diplotype is is not given. The 7 annotations
+of genes PharmCAT does not call (HLA-C, HLA-DRB1, HLA-DPB1, CYP2A6) and the 280 of level 3 are not matched.
 
 ### What has been run on Linux x86_64
 
@@ -1389,8 +1470,12 @@ uv run genokeeper genotype --marker rs80357906 --json
 Every statement in `query`, `show` and `genotype` carries three labels, computed when it is
 printed and stored nowhere, so an older run has them too: `audience` (`doctor`, `prescriber`,
 `family`, `interest` or `typical`; null for what is not a finding), `typical` (the result most
-people have) and `sensitive` (dementia and late-onset brain disease, from
-`src/genokeeper/resources/sensitive.tsv`). They sort results and never grade or withhold one.
+people have, worked out only for a drug gene, a repeat and APOE: false elsewhere says nothing) and
+`sensitive` (dementia and late-onset brain disease). `sensitive` is a hint: it goes by the gene and
+the disease the claim names, from a list that may change
+(`src/genokeeper/resources/sensitive.tsv`), and where a record names such a disease beside another
+one it stays false, so that a result a doctor can act on is not hidden. The values of `audience`
+may still change. The labels sort results and never grade or withhold one.
 
 Two groups of JSON fields follow what the run's own screens did:
 
@@ -1424,6 +1509,13 @@ nothing from the network: its Content-Security-Policy allows only its own inline
 style. Its search box narrows the current view to findings whose gene, condition,
 classification, id or drug names (what `genokeeper query --text` searches), or whose cached
 explanation, contain the typed text, ignoring case and reading `_` as a space.
+
+The page opens with the `sensitive` results closed: they are in no row, count, search or change,
+and one card, the same whatever was found, opens them until the page is loaded again. This is a
+convenience and no protection: the file holds them, and `query`, `show`, `genotype` and `changes`
+print them. Each row also says how accurate it is (the measured chance that the reading is wrong, a
+score's own limit, or that it was not measured) and, where there is one, which ordinary test
+answers better.
 
 `genokeeper explain` writes, per finding, a short "what it means" and a plain headline, in
 English unless `--lang ru` or `GENOKEEPER_LANG=ru` asks for Russian. The headline leads the

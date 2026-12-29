@@ -167,10 +167,10 @@ ARM64_IMAGES: dict[str, str] = {
     # /opt/delly/human.hg38.excl.tsv.
     "delly": "genomelab/delly:2.7.0-"
     "2eb0c82c51c084ff964e7dcb70c24fb40537afc995ecb66aa5307348be9cfb96",
-    # Dysgu 1.9.0 (github.com/kcleal/dysgu tag v1.9.0): built here from docker/ (`BUILT`) for
+    # Dysgu 1.10.0 (github.com/kcleal/dysgu tag v1.10.0): built here from docker/ (`BUILT`) for
     # linux/arm64 (`PLATFORMS`), from an explicit conda lockfile.
-    "dysgu": "genomelab/dysgu:1.9.0-"
-    "6e14f4246365e22b84d2259e62bb1f486aba81e41781bbcd69b4972e4ba74568",
+    "dysgu": "genomelab/dysgu:1.10.0-"
+    "ec3245ddbe8021131ce428efbc2ede74094172b9d6389a99d1a29947cdd9573e",
     # Truvari 5.5.0 (github.com/ACEnglish/truvari tag v5.5.0): built here from docker/
     # (`BUILT`) for linux/arm64 (`PLATFORMS`), from an explicit conda lockfile; it carries
     # bcftools and tabix.
@@ -204,11 +204,11 @@ ARM64_IMAGES: dict[str, str] = {
     # from an explicit conda lockfile.
     "haplocheck": "genomelab/haplocheck:1.3.3-"
     "1eb4f00b4d73c5e2927a078892fc0ecdce9bfd378f9edf67495f34adb3067d08",
-    # RBCeq2 2.4.4 (github.com/limcintyre/RBCeq2 tag v2.4.4): no image upstream or at
+    # RBCeq2 2.4.5 (github.com/limcintyre/RBCeq2 tag v2.4.5): no image upstream or at
     # BioContainers, so built here from docker/ (`BUILT`) for linux/arm64 (`PLATFORMS`), from
     # a hashed wheel list; the image carries its ISBT allele table (LABEL rbceq2.db).
-    "rbceq2": "genomelab/rbceq2:2.4.4-"
-    "44e37c5bbfb52fb91e0f3745c071c3cb9b8dbe2fc6f29c2caf07e12448427885",
+    "rbceq2": "genomelab/rbceq2:2.4.5-"
+    "22b06881fe842168bc71826f244faa6a3a0dba157e7d8f82931bfc807811da23",
     # fastmixture 1.3.0 (github.com/Rosemeis/fastmixture tag v1.3.0; GPL-3.0: run, never
     # redistributed): no image upstream or at BioContainers, so built here from docker/
     # (`BUILT`) for linux/arm64 (`PLATFORMS`), from its PyPI sdist by sha256.
@@ -333,8 +333,8 @@ AMD64_IMAGES: dict[str, str] = {
     "30cc11e9f2168f3493343bb7c9529b2787d889f22ff87a3295d95a70454ec349",
     "delly": "genomelab/delly:2.7.0-"
     "247c4e3c4297a746c7ab93a0205da66a49f747b99070c9fa100684335402dee6",
-    "dysgu": "genomelab/dysgu:1.9.0-"
-    "1ed9633f6d378e4a949af1873b6d1bcc76c7b51dfe39691b21b62f49e140ebd0",
+    "dysgu": "genomelab/dysgu:1.10.0-"
+    "11b1be070f9131c98aa1bd713de220e49412ba8e0066c13358f250bc00c2ea60",
     "truvari": "genomelab/truvari:5.5.0-"
     "d0d42fb0d64c020b30c8e8221067ecf59ad4783851969b4583a70f0fb3431e12",
     "cnvpytor": "genomelab/cnvpytor:1.3.2-"
@@ -349,8 +349,8 @@ AMD64_IMAGES: dict[str, str] = {
     "e62931259f5cca109e496ed18b3cf28eb95be4cea5399d2c1e95b26e9f9d7e18",
     "haplocheck": "genomelab/haplocheck:1.3.3-"
     "3471598dfa88139d8875a66684e780536a8347153c784a8bf43c0f5404bfd5c7",
-    "rbceq2": "genomelab/rbceq2:2.4.4-"
-    "7164214f8f026066cc57cb61b292271361092385010a68103327824d1ad85e05",
+    "rbceq2": "genomelab/rbceq2:2.4.5-"
+    "7e48955b320a1499263c3f00a771d20360119a9e98c19fd7ce82c4c3f8455b2d",
     "fastmixture": "genomelab/fastmixture:1.3.0-"
     "422111cd64aab63ad618674ef0c7ebe519a79937f7b467b827ae113910c90cf9",
     "hmmix": "genomelab/hmmix:0.9.2-"

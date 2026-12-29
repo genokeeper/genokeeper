@@ -44,9 +44,17 @@ const CLINPGX = "https://www.clinpgx.org/clinicalAnnotation/";
 const [reliability, validity, topic] = data.default.split("|");
 // Each tab by its name: `render` draws its view, `search` keeps the search box and the topic chips.
 const TABS = bare({});
-// The one filter of every tab: a statement in `data.closed` is in no row and no count.
+// The one filter of every tab: a statement of the closed topic (`data.closed`) is in no row
+// and no count until the reader opens it, which lasts until the page is loaded again.
 const closed = new Set(data.closed);
-const shows = (id) => !closed.has(id);
+let topicOpen = false;
+const shows = (id) => topicOpen || !closed.has(id);
+// `counts` less the closed topic's `share` of them, a count that falls to 0 left out.
+function less(counts, share) {
+  if (topicOpen) return counts;
+  const left = Object.entries(counts).map(([key, n]) => [key, typeof n === "number" ? n - (share?.[key] ?? 0) : less(n, share?.[key])]);
+  return bare(Object.fromEntries(left.filter(([, n]) => n !== 0)));
+}
 // `chosen`: a hash or a tier chip set the Changes tab's thresholds or tier.
 const state = { reliability, validity, topic, search: "", tab: "feed", chosen: false };
 
@@ -93,8 +101,8 @@ function joined(...parts) {
   return parts.filter((part) => part !== null && part !== undefined && part !== "").join(", ");
 }
 
-// ClinVar's condition names that name no condition, as read (`readable`) and lower-cased.
-const PLACEHOLDERS = new Set(["not provided", "not specified", "see cases", "none provided", "not applicable"]);
+// ClinVar's condition names that name no condition (`genokeeper.labels.PLACEHOLDERS`).
+const PLACEHOLDERS = new Set(data.placeholders);
 
 // A ClinVar claim's subtitle: a drug-response row's drugs (its conditions `<drug>_response…`)
 // and what grades it (A3s: never its stars); else its classification and first three named conditions.
@@ -247,6 +255,16 @@ function genotypeText(f) {
   ].filter((part) => part !== null).join(", ");
 }
 
+// How accurate the row really is: the measured chance that the reading is wrong, a score's
+// own limit, or that nobody measured it.
+const SHARE = new Intl.NumberFormat(data.lang, { style: "percent", maximumSignificantDigits: 2 });
+function accuracyText(f) {
+  const p = f.reliability.p_wrong;
+  if (p === null) return t((f.claim || {}).type === "pgs" ? "accuracy_score" : "accuracy_unmeasured");
+  const key = p < 0.001 ? "accuracy_under" : p > 0.99 ? "accuracy_over" : "accuracy";
+  return t(key, { p: SHARE.format(key === "accuracy" ? p : p < 0.001 ? 0.001 : 0.99) });
+}
+
 function effectText(effect) {
   const parts = [];
   const { relative, absolute, score } = effect;
@@ -341,6 +359,9 @@ function row(f) {
   if (e) main.append(el("b", "", named ? e.title : `${f.gene}: ${e.title}`), el("div", "note", raw));
   else main.append(el("b", "", raw));
   main.append(el("div", "sub", markerLine(f)));
+  // The ordinary test that answers better: by a score's trait, else the one its source names.
+  const test = M.better_tests[f.claim?.trait_efo] ?? f.better_test;
+  main.append(el("div", "note", accuracyText(f) + (test ? ` · ${t("better_test", { test })}` : "")));
   if (["chrX", "chrY"].includes(contig(f))) main.append(el("div", "warn", t("haploid_note")));
   const pair = el("div", "pair");
   const level = f.reliability.level || (f.gene_call && f.gene_call.level);

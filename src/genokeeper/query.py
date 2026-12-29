@@ -39,7 +39,7 @@ from typing import TYPE_CHECKING, Any
 
 import duckdb
 
-from genokeeper.calls import NEEDS_READS, OLDER_SCALE_NOTE, built_from
+from genokeeper.calls import NEEDS_READS, OLDER_SCALE_NOTE, built_from, depth_said
 from genokeeper.config import load_paths
 from genokeeper.evidence.clinvar import NO_CONCLUSION
 from genokeeper.evidence.pgx import GENE_UNRESOLVED
@@ -413,13 +413,20 @@ def hidden_by(
         return f"validity_below:{f.min_validity}"
     if f.topic is not None and finding["topic"] != f.topic:
         return "topic"
-    if f.gene is not None and (finding["gene"] or "").lower() != f.gene.lower():
+    if f.gene is not None and not names_gene(finding, f.gene):
         return "gene"
     if f.marker is not None and not _marker_matches(finding, f.marker):
         return "marker"
     if f.text is not None and not _text_matches(finding, f.text):
         return "text"
     return None
+
+
+def names_gene(finding: dict[str, Any], gene: str) -> bool:
+    """Whether the statement is on `gene` (case-insensitive): its own, or one of the genes an
+    event's claim names (`genes_hit`, a withheld deletion of a megabase or more)."""
+    genes = [finding["gene"] or "", *(finding["claim"] or {}).get("genes_hit", ())]
+    return gene.lower() in (g.lower() for g in genes)
 
 
 def _descending(value: float | None) -> tuple[bool, float]:
@@ -474,10 +481,15 @@ def unassessed_reason(site: dict[str, Any]) -> str:
 
     A gene-level claim (no marker) waits on its gene call instead: its first warning
     starting with `GENE_UNRESOLVED` (`ValueError` for a gene call without one, as for a
-    call). A ClinPGx annotation without a verdict on this genotype, and a ClinVar
-    drug-response record beside one, say why on a known call. Without a gene call, it says itself why it is unassessed (a polygenic score below
+    call). A ClinPGx annotation without a verdict on this genotype or diplotype (a
+    gene-level one too: an annotation keyed by alleles), and a ClinVar drug-response record
+    beside one, say why on a known call. Without a gene call, it says itself why it is unassessed (a polygenic score below
     its overlap, an APOE double heterozygote unphased): its stored reason, else
     `NO_GENE_CALL`."""
+    stored = site["validity"]["reason"] or ""
+    for why in NOT_CONCLUDED:
+        if why in stored:
+            return why
     if site["marker"]["grch38"] is None:
         gene_call = site["gene_call"]
         if gene_call is None:
@@ -491,12 +503,8 @@ def unassessed_reason(site: dict[str, Any]) -> str:
                 f" {GENE_UNRESOLVED!r} warning: the store is inconsistent"
             )
         return unresolved
-    stored = site["validity"]["reason"] or ""
     if NO_CONCLUSION in stored:
         return stored
-    for why in NOT_CONCLUDED:
-        if why in stored:
-            return why
     warnings = site["reliability"]["warnings"]
     if warnings is None:
         return NO_CALL_REASON
@@ -785,6 +793,8 @@ def _query_command(args: argparse.Namespace) -> int:
         print(built_from(calls_from))
     if "calls_scale" in result.versions:
         print(OLDER_SCALE_NOTE)
+    if "other_depth" in result.versions:
+        print(depth_said(result.versions["other_depth"]))
     for finding in result.findings:
         print()
         print(_text_block(finding))
