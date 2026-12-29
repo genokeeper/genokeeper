@@ -10,8 +10,7 @@ codes, so a catalog category written as it stands ("European") cannot reach the
 comparison, where it would never match and leave the grade silently limited.
 
 A score may carry `weak` (slice 3g) and `sex`, the only sex it is for (`sources.prs` keeps it from the
-other), and the same file names the conditions no score
-qualifies for (`load_not_covered`), each refused if a chosen score also names it.
+other).
 
 The same file's `research_score` tables (`load_research_scores`) are scores outside the
 chosen set (not reviewed under the selection rule, or not passing it) and are computed anyway:
@@ -20,7 +19,6 @@ condition can hold several.
 """
 
 import functools
-import re
 import tomllib
 from dataclasses import dataclass
 from importlib.resources import files
@@ -41,6 +39,7 @@ _FIELDS = (
     "evaluations",
     "licence",
 )
+_OPTIONAL = ("sex", "caution", "uncounted_evaluations", "heaviest_unread", "exact_test")
 _FLAGS = ("weak", "low_unfavourable", "lab_test")  # optional, false when absent
 
 
@@ -53,7 +52,12 @@ class Score:
     "high = more of the trait", which is the unfavourable end unless this says otherwise),
     the one sex it is for (None: anyone), what its decile cannot say by itself (`caution`:
     a rare disease, one that mostly comes from something else), and whether its condition is
-    what a laboratory measures in blood (`lab_test`: the score is no such measurement)."""
+    what a laboratory measures in blood (`lab_test`: the score is no such measurement).
+    `uncounted_evaluations` (PPM ID, population code, why) do not raise the grade: too few
+    people, or a result that does not exclude chance;
+    `heaviest_unread` is the percent of the score's squared weights that its heaviest variant
+    holds, when pgsc_calc never reads that variant (None: it does);
+    `exact_test` says, for a weak score, which test is more exact, or that there is none."""
 
     pgs_id: str
     evaluations: tuple[tuple[str, str], ...]
@@ -68,6 +72,9 @@ class Score:
     sex: Sex | None = None
     caution: str | None = None
     lab_test: bool = False
+    uncounted_evaluations: tuple[tuple[str, str, str], ...] = ()
+    heaviest_unread: int | None = None
+    exact_test: str | None = None
 
     @property
     def evaluation_ancestry(self) -> set[str]:
@@ -93,22 +100,30 @@ def topic_for(efo_id: str) -> Topic:
 
 
 def _score(entry: dict[str, Any]) -> Score:
-    if set(entry) - {*_FLAGS, "sex", "caution"} != set(_FIELDS):
+    if set(entry) - {*_FLAGS, *_OPTIONAL} != set(_FIELDS):
         raise ValueError(f"score fields {sorted(entry)}: expected {sorted(_FIELDS)}")
     flags = {flag: entry.get(flag, False) for flag in _FLAGS}
     for flag, value in flags.items():
         if value is not True and value is not False:
             raise ValueError(f"{entry['pgs_id']}: {flag} {value!r} is not a boolean")
     evaluations = tuple((str(p), str(a)) for p, a in entry["evaluations"])
-    wrong = [a for _, a in evaluations if a not in (*POPULATIONS, MIXED)]
+    uncounted = tuple(
+        (str(p), str(a), str(n)) for p, a, n in entry.get("uncounted_evaluations", ())
+    )
+    named = [a for _, a in evaluations] + [a for _, a, _ in uncounted]
+    wrong = [a for a in named if a not in (*POPULATIONS, MIXED)]
     if not evaluations or wrong:
         raise ValueError(f"{entry['pgs_id']}: evaluation ancestry {wrong}")
     sex = entry.get("sex")
     if sex not in (None, "male", "female"):
         raise ValueError(f"{entry['pgs_id']}: sex {sex!r} is not male or female")
-    caution = entry.get("caution")
-    if caution is not None and (not isinstance(caution, str) or not caution.strip()):
-        raise ValueError(f"{entry['pgs_id']}: caution {caution!r} is no text")
+    for key in ("caution", "exact_test"):
+        text = entry.get(key)
+        if text is not None and (not isinstance(text, str) or not text.strip()):
+            raise ValueError(f"{entry['pgs_id']}: {key} {text!r} is no text")
+    unread = entry.get("heaviest_unread")
+    if unread is not None and (type(unread) is not int or not 0 < unread <= 100):
+        raise ValueError(f"{entry['pgs_id']}: heaviest_unread {unread!r} is no percent")
     return Score(
         pgs_id=entry["pgs_id"],
         evaluations=evaluations,
@@ -119,7 +134,10 @@ def _score(entry: dict[str, Any]) -> Score:
         development_ancestry=entry["development_ancestry"],
         licence=entry["licence"],
         sex=sex,
-        caution=caution,
+        caution=entry.get("caution"),
+        uncounted_evaluations=uncounted,
+        heaviest_unread=unread,
+        exact_test=entry.get("exact_test"),
         **flags,
     )
 
@@ -171,45 +189,3 @@ def parse_research_scores(text: str) -> tuple[ResearchScore, ...]:
 def load_research_scores() -> tuple[ResearchScore, ...]:
     """The packaged research scores, in their order."""
     return parse_research_scores(_resource("scores.toml"))
-
-
-@dataclass(frozen=True)
-class NotCovered:
-    """A condition no PGS Catalog score qualifies for, its topic, and why."""
-
-    condition: str
-    topic: Topic
-    why: str
-
-    @property
-    def slug(self) -> str:
-        """The condition in lower case, each run of other characters one hyphen."""
-        return re.sub(r"[^a-z0-9]+", "-", self.condition.lower()).strip("-")
-
-
-def parse_not_covered(text: str) -> tuple[NotCovered, ...]:
-    """The not-covered conditions of a `scores.toml` text; `ValueError` for fields other
-    than condition, topic and why, an unknown topic, a duplicate condition or slug, or a
-    condition whose slug a score in the same text names."""
-    data = tomllib.loads(text)
-    chosen = {
-        NotCovered(e["condition"], Topic.RISKS, "").slug for e in data.get("score", [])
-    }
-    entries: list[NotCovered] = []
-    for entry in data.get("not_covered", []):
-        if set(entry) != {"condition", "topic", "why"}:
-            raise ValueError(f"not-covered fields {sorted(entry)}")
-        entries.append(
-            NotCovered(entry["condition"], Topic(entry["topic"]), entry["why"])
-        )
-        if entries[-1].slug in chosen:
-            raise ValueError(f"{entry['condition']}: a chosen score names it")
-    slugs = [e.slug for e in entries]
-    if len(set(slugs)) != len(slugs):
-        raise ValueError(f"a duplicate condition or slug among {slugs}")
-    return tuple(entries)
-
-
-def load_not_covered() -> tuple[NotCovered, ...]:
-    """The packaged not-covered conditions, in their order."""
-    return parse_not_covered(_resource("scores.toml"))

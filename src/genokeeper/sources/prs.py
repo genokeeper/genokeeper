@@ -14,7 +14,9 @@ unassessed for that reason. A score for one sex (`Score.sex`) is unassessed as n
 to the other, and as undetermined where the run cannot tell (`sex.score_sex`), with no
 percentile kept in either case. A weak score (slice 3g) adds `WEAK_REASON`, scored or not, and a
 scored one its `Score.caution` last; one for what a laboratory measures in blood
-(`Score.lab_test`) opens with `LAB_MARK`; each condition no score qualifies for is one unassessed `pgsc_calc:not-covered:<slug>`.
+(`Score.lab_test`) opens with `LAB_MARK`. One whose heaviest variant pgsc_calc never reads says
+so, with the share of the weight it holds (`Score.heaviest_unread`, BR-268). A score whose
+scoring file pgsc_calc cannot read (`faults`) is unassessed alone, saying what is wrong with it.
 
 A research score (`ResearchScoreSource`, a research layer: `sources.research`) is one
 `pgsc_calc:research:<PGS ID>` statement, limited and under the research topic, whatever its
@@ -33,8 +35,10 @@ drug-response claims only, drops it, counted as `apoe_no_clinvar_claim`.
 
 import json
 import math
+import re
+import textwrap
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from genokeeper.evidence.clinvar import clnsig_class
 from genokeeper.genotype.gvcf import Allele, Called
@@ -49,7 +53,7 @@ from genokeeper.prs.pgsc import (
     ScoreResult,
     apoe_genotype,
 )
-from genokeeper.prs.scores import MIXED, NotCovered, ResearchScore, Score
+from genokeeper.prs.scores import MIXED, ResearchScore, Score
 from genokeeper.sex import Sex
 from genokeeper.sources import Collected, Fields, Row, RunContext
 from genokeeper.sources.panel import (
@@ -113,9 +117,31 @@ def _wrong_sex(score: Score, sex: Sex | None) -> str | None:
     return f"not applicable: this score is for {_FOR[score.sex]}, and the run's sex is {sex}"
 
 
+def _unreadable(fault: str) -> str:
+    fault = textwrap.shorten(fault, 120, placeholder="...")  # it can quote the file
+    return f"the scoring program cannot read this score's file ({fault})"
+
+
+def _heaviest(score: Score) -> str | None:
+    if score.heaviest_unread is None:
+        return None
+    return (
+        f"its heaviest variant was not read, {score.heaviest_unread}% of the score's"
+        " weight (squared weights), so it can tell less here than where it was tested"
+    )
+
+
 def decile(percentile: float) -> int:
     """The decile (1..10) a percentile (0..100) falls in; 100 is the tenth."""
     return min(10, math.floor(percentile / 10) + 1)
+
+
+def _mostly_built_on(score: Score, population: str) -> bool:
+    """Whether half or more of the GWAS or development sample is of `population`, by the
+    catalog's codes (`development_ancestry`)."""
+    code = {"CSA": "SAS", "MID": "GME"}.get(population, population)
+    shares = re.findall(rf"\b{code} ([\d.]+)%", score.development_ancestry)
+    return any(float(share) >= 50 for share in shares)
 
 
 def prs_validity(score: Score, result: ScoreResult) -> tuple[Validity, str | None]:
@@ -124,12 +150,22 @@ def prs_validity(score: Score, result: ScoreResult) -> tuple[Validity, str | Non
     if result.population not in score.evaluation_ancestry:
         # Of the evaluations listed, not of the catalog: it may hold one this list leaves out.
         known = sorted(score.evaluation_ancestry - {MIXED})
+        there = (
+            "the ancestry it was mostly built on"
+            if _mostly_built_on(score, result.population)
+            else "where it is likely less accurate"
+        )
+        uncounted = "".join(
+            f"; the one in {group} does not count for the grade: {why}"
+            for _, group, why in score.uncounted_evaluations
+            if group == result.population
+        )
         return Validity.LIMITED, (
             f"the evaluations listed for it are in {', '.join(known)}, none in"
-            f" {result.population}, where it is likely less accurate"
+            f" {result.population}, {there}{uncounted}"
             if known
             else "the evaluations listed for it are in samples of mixed ancestry, none in"
-            f" {result.population} alone"
+            f" {result.population} alone{uncounted}"
         )
     if result.low_confidence:
         return Validity.LIMITED, (
@@ -157,34 +193,8 @@ def _score_effect(result: ScoreResult, scored: bool) -> dict[str, object]:
     }
 
 
-def _score_row(
-    ctx: RunContext, score: Score, result: ScoreResult, sex: Sex | None
-) -> Row:
-    validity, why = prs_validity(score, result)
-    wrong_sex = _wrong_sex(score, sex)
-    unscored = wrong_sex or (
-        f"score overlap {result.match_rate:.2f}, below {MIN_OVERLAP}"
-        if result.match_rate < MIN_OVERLAP
-        else "pgsc_calc gave no percentile"
-        if result.percentile is None
-        else None
-    )
-    scored = unscored is None
-    reasons = [
-        r
-        for r in (
-            LAB_MARK if score.lab_test else None,
-            unscored,
-            why,
-            None if unscored else DECILE_REASON,
-            WEAK_REASON if score.weak else None,
-            None if unscored else score.caution,
-        )
-        if r
-    ]
-    if wrong_sex:
-        reasons = [wrong_sex]
-    claim: Fields = {
+def _claim(score: Score) -> Fields:
+    return {
         "schema": CLAIM_SCHEMA,
         "type": "pgs",
         "pgs_id": score.pgs_id,
@@ -199,6 +209,73 @@ def _score_row(
         **({} if score.sex is None else {"sex": score.sex}),
         **({"lab_test": True} if score.lab_test else {}),
     }
+
+
+def _statement(
+    ctx: RunContext,
+    score: Score,
+    claim: Fields,
+    validity: Validity,
+    reasons: Sequence[str],
+    effect: str | None,
+    kind: Kind = Kind.UNASSESSED,
+) -> Row:
+    statement: Fields = {
+        "run_id": ctx.run_id,
+        "statement_id": f"{PRS_TOOL}:{score.pgs_id}",
+        "kind": str(kind),
+        "vid": None,
+        "gene": None,
+        "claim": json.dumps(claim, ensure_ascii=False),
+        "validity": str(validity),
+        "source_level": "PGS Catalog evaluations in "
+        + ", ".join(sorted(score.evaluation_ancestry)),
+        "reason": "; ".join(reasons) or None,
+        "effect": effect,
+        "actionable": False,
+        "topic": str(score.topic),
+        "source": PRS_TOOL,
+        "source_id": score.pgs_id,
+        "source_version": PGSC_CALC_VERSION,
+        "points": None,
+    }
+    return Row(None, None, statement)
+
+
+def _score_row(
+    ctx: RunContext, score: Score, result: ScoreResult | str, sex: Sex | None
+) -> Row:
+    """The statement of `score`: `result` is pgsc_calc's, or its scoring file's fault."""
+    wrong_sex = _wrong_sex(score, sex)
+    if isinstance(result, str):
+        reasons = [wrong_sex or _unreadable(result)]
+        return _statement(ctx, score, _claim(score), Validity.LIMITED, reasons, None)
+    validity, why = prs_validity(score, result)
+    unscored = wrong_sex or (
+        f"score overlap {result.match_rate:.2f}, below {MIN_OVERLAP}"
+        if result.match_rate < MIN_OVERLAP
+        else "pgsc_calc gave no percentile"
+        if result.percentile is None
+        else None
+    )
+    scored = unscored is None
+    reasons = [
+        r
+        for r in (
+            LAB_MARK if score.lab_test else None,
+            unscored,
+            why,
+            _heaviest(score),
+            None if unscored else DECILE_REASON,
+            WEAK_REASON if score.weak else None,
+            score.exact_test,
+            None if unscored else score.caution,
+        )
+        if r
+    ]
+    if wrong_sex:
+        reasons = [wrong_sex]
+    claim = _claim(score)
     if unscored is not None and wrong_sex is None and result.percentile is not None:
         claim[WITHHELD] = [
             withheld_entry(
@@ -214,27 +291,13 @@ def _score_row(
                 confirm=None,
             )
         ]
-    effect = _score_effect(result, scored)
-    statement: Fields = {
-        "run_id": ctx.run_id,
-        "statement_id": f"{PRS_TOOL}:{score.pgs_id}",
-        "kind": str(Kind.FINDING if scored else Kind.UNASSESSED),
-        "vid": None,
-        "gene": None,
-        "claim": json.dumps(claim, ensure_ascii=False),
-        "validity": str(validity),
-        "source_level": "PGS Catalog evaluations in "
-        + ", ".join(sorted(score.evaluation_ancestry)),
-        "reason": "; ".join(reasons) or None,
-        "effect": json.dumps(effect),
-        "actionable": False,
-        "topic": str(score.topic),
-        "source": PRS_TOOL,
-        "source_id": score.pgs_id,
-        "source_version": PGSC_CALC_VERSION,
-        "points": None,
-    }
-    return Row(None, None, statement)
+    effect = json.dumps(_score_effect(result, scored))
+    kind = Kind.FINDING if scored else Kind.UNASSESSED
+    return _statement(ctx, score, claim, validity, reasons, effect, kind)
+
+
+def _why(score: ResearchScore) -> list[str]:
+    return [score.why, *([score.exact_test] if score.exact_test else [])]
 
 
 def _research_row(ctx: RunContext, score: ResearchScore, result: ScoreResult) -> Row:
@@ -251,7 +314,8 @@ def _research_row(ctx: RunContext, score: ResearchScore, result: ScoreResult) ->
             overlap,
             None if scored else "pgsc_calc gave no percentile",
             prs_validity(score, result)[1],
-            score.why,
+            _heaviest(score),
+            *_why(score),
             DECILE_REASON if scored else None,
             RESEARCH_REASON,
         )
@@ -284,6 +348,7 @@ def _research_statement(
         "evaluations": [list(e) for e in score.evaluations],
         "licence": score.licence,
         "why": score.why,
+        **({"unfavourable": "low"} if score.low_unfavourable else {}),
         **({} if score.sex is None else {"sex": score.sex}),
         **({"lab_test": True} if score.lab_test else {}),
     }
@@ -308,50 +373,26 @@ def _research_statement(
     return Row(None, None, statement)
 
 
-def _not_covered_row(ctx: RunContext, entry: NotCovered) -> Row:
-    claim = {
-        "schema": CLAIM_SCHEMA,
-        "type": "pgs_not_covered",
-        "condition": entry.condition,
-    }
-    statement: Fields = {
-        "run_id": ctx.run_id,
-        "statement_id": f"{PRS_TOOL}:not-covered:{entry.slug}",
-        "kind": str(Kind.UNASSESSED),
-        "vid": None,
-        "gene": None,
-        "claim": json.dumps(claim, ensure_ascii=False),
-        "validity": str(Validity.LIMITED),
-        "source_level": "no qualifying PGS Catalog score",
-        "reason": f"not covered: no score meets the criteria ({entry.why})",
-        "effect": None,
-        "actionable": False,
-        "topic": str(entry.topic),
-        "source": PRS_TOOL,
-        "source_id": entry.slug,
-        "source_version": PGSC_CALC_VERSION,
-        "points": None,
-    }
-    return Row(None, None, statement)
-
-
 @dataclass(frozen=True)
 class ResearchScoreSource:
     """pgsc_calc's result for each research score (`pgsc.parse_results`, pgs_id -> result),
     or what failed of the research run (`failed`, one line): then every score is unassessed.
-    `sex`: `sex.score_sex`'s."""
+    `faults`: the scores whose file cannot be read, with why. `sex`: `sex.score_sex`'s."""
 
     scores: Sequence[ResearchScore]
     results: Mapping[str, ScoreResult]
     failed: str | None = None
     sex: Sex | None = None
+    faults: Mapping[str, str] = field(default_factory=dict)
     tool: str = PRS_RESEARCH_TOOL
 
     def _row(self, ctx: RunContext, score: ResearchScore) -> Row:
         if self.failed is not None:
-            why = [f"research run failed: {self.failed}", score.why, RESEARCH_REASON]
+            why = [f"research run failed: {self.failed}", *_why(score), RESEARCH_REASON]
         elif wrong_sex := _wrong_sex(score, self.sex):
             why = [wrong_sex]
+        elif fault := self.faults.get(score.pgs_id):
+            why = [_unreadable(fault), *_why(score), RESEARCH_REASON]
         else:
             return _research_row(ctx, score, self.results[score.pgs_id])
         return _research_statement(ctx, score, Kind.UNASSESSED, why, None)
@@ -368,30 +409,28 @@ class ResearchScoreSource:
 class PrsSource:
     """pgsc_calc's result for each chosen score (`pgsc.parse_results`, pgs_id -> result,
     one for every score), and APOE: the graded ClinVar claims at its two SNPs (`apoe`, as
-    the run grades every claim) and the read-backed phase of a double heterozygote; and
-    the conditions no score qualifies for (`not_covered`). `sex`: `sex.score_sex`'s."""
+    the run grades every claim) and the read-backed phase of a double heterozygote.
+    `faults`: the scores with no result because their file cannot be read, with why.
+    `sex`: `sex.score_sex`'s."""
 
     scores: Sequence[Score]
     results: Mapping[str, ScoreResult]
     apoe: Sequence[tuple[Claim, Called, Reliability]]
     apoe_phase: Phase | None = None
-    not_covered: Sequence[NotCovered] = ()
     sex: Sex | None = None
+    faults: Mapping[str, str] = field(default_factory=dict)
     tool: str = PRS_TOOL
 
     def collect(self, ctx: RunContext) -> Collected:
-        """One statement per score and per not-covered condition, and APOE's statement
-        and gene call."""
-        rows = [
-            _score_row(ctx, s, self.results[s.pgs_id], self.sex) for s in self.scores
-        ]
-        rows += [_not_covered_row(ctx, n) for n in self.not_covered]
+        """One statement per score, and APOE's statement and gene call."""
+        found = {**self.results, **self.faults}
+        rows = [_score_row(ctx, s, found[s.pgs_id], self.sex) for s in self.scores]
         apoe, gene_calls = self._apoe(ctx)
         return Collected(
             tool=self.tool,
             rows=rows + apoe,
             extra={"gene_call": gene_calls},
-            input_rows=len(self.scores) + 1 + len(self.not_covered),
+            input_rows=len(self.scores) + 1,
             dropped={APOE_DROPPED: 1 - len(apoe)},
         )
 
