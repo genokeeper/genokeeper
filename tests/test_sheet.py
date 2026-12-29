@@ -100,11 +100,10 @@ def test_what_was_not_read_stands_by_its_kind(
     state.update(gene="NAT2")
     assert "not printed here" not in _text(data, tmp_path)
     # Nor is one named so whose result is printed for a doctor.
-    printed = next(i for i, f in data["items"].items() if f["audience"] == "doctor")
-    state.update(gene="G1", id=printed)
+    state.update(gene="G1", id="clinvar:1")
     assert "not printed here" not in _text(data, tmp_path)
     # An ordinary result is in the usual view and is not printed, so its gene is named.
-    data["items"][printed]["audience"] = "typical"
+    data["items"]["clinvar:1"]["audience"] = "typical"
     state.update(gene="CYP2C9", state="ordinary")
     text = _text(data, tmp_path)
     assert "Ordinary result for the variants the guideline names: CYP2C9" in text
