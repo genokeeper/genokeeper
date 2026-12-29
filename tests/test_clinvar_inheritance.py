@@ -177,7 +177,7 @@ def test_a_disease_called_recessive_is_not_dominant() -> None:
     ids = [frozenset({"MONDO:0013978"})]
     name = "Autosomal_recessive_nonsyndromic_hearing_loss_70"
     known = [Curation("MONDO:0013978", "Strong", frozenset({"AD"}))]
-    assert dominance(ids, name, known) == Dominance()
+    assert dominance(ids, name, known) == Dominance(recessive=(name,))
 
 
 def test_a_general_name_is_not_dominant_where_a_form_of_it_is_recessive() -> None:
@@ -404,7 +404,7 @@ def test_a_disease_clingen_rates_badly_does_not_speak_against_a_dominant_one() -
     known = [AGM7, SHORT]
     passed = ("Limited for agammaglobulinemia 7, autosomal recessive",)
     assert dominance(named, names, known, [AGM7]) == Dominance(
-        True, ("SHORT syndrome",), passed
+        True, ("SHORT syndrome",), passed, recessive=(names.split("|")[1],)
     )
     unrated = [*named, frozenset({"MONDO:0014222"})]
     assert not dominance(unrated, names, known, [AGM7]).only

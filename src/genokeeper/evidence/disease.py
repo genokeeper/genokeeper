@@ -153,7 +153,8 @@ class Dominance:
     """What the diseases a record names say of one copy: `only`, whether each of them that
     ClinGen does not rate badly is curated dominant and nothing else, the `names` of
     those curated dominant or semidominant at all, and, where `only`, ClinGen's ratings of
-    the ones `passed` over. Beside them, what the caller knows of the gene and the variant:
+    the ones `passed` over; `recessive` are the record's own names, as it writes them, that need
+    two copies in this gene. Beside them, what the caller knows of the gene and the variant:
     `enough`, the dominant diseases ClinGen names for a gene whose one lost copy it calls
     enough (None for any other gene), and `loses`, whether the variant loses the copy."""
 
@@ -162,6 +163,7 @@ class Dominance:
     passed: tuple[str, ...] = ()
     enough: tuple[str, ...] | None = None
     loses: bool = False
+    recessive: tuple[str, ...] = ()
 
 
 def dominance(
@@ -180,10 +182,13 @@ def dominance(
     modes: list[frozenset[str]] = []
     dominant: list[str] = []
     passed: list[str] = []
+    recessive: list[str] = []
     for ids, name in zip(diseases, names.split("|"), strict=False):
+        own = [c for c in supported if c.mondo in ids]
+        if "recessive" in name.lower() or own and all(c.modes == {"AR"} for c in own):
+            recessive.append(name)
         if not ids:
             continue
-        own = [c for c in supported if c.mondo in ids]
         if not own and (bad := [c for c in rated if c.mondo in ids]):
             passed += [f"{c.classification} for {c.name}" for c in bad]
             continue
@@ -202,4 +207,9 @@ def dominance(
         if modes[-1] & {"AD", "SD"}:
             dominant.append(name.replace("_", " "))
     only = bool(modes) and all(m == {"AD"} for m in modes)
-    return Dominance(only, tuple(dominant), tuple(passed) if only else ())
+    return Dominance(
+        only,
+        tuple(dominant),
+        tuple(passed) if only else (),
+        recessive=tuple(recessive),
+    )

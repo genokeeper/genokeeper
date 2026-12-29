@@ -27,7 +27,7 @@ from genokeeper.sources.copies import (
     pair,
     phase,
 )
-from genokeeper.sources.panel import WITHHELD
+from genokeeper.sources.panel import TWO_COPIES, WITHHELD
 from genokeeper.sources.predicted import PREDICTED_TOOL
 from genokeeper.store.db import Kind, Topic
 
@@ -112,7 +112,17 @@ def _loss_beside(loss: Hit, row: Row) -> str:
         confirm=confirm[1],
     )
     # The visible row of a DPYD pair is not the loss's, whose advice is on the drugs.
-    return _joined(note, DPYD_NOTE if row.statement["gene"] == "DPYD" else None)
+    dpyd = row.statement["gene"] == "DPYD"
+    return _joined(note, f"a lost copy of DPYD {DPYD_NOTE}" if dpyd else None)
+
+
+def _about_two(row: Row) -> Row:
+    """`row` headed with what two copies cause, where it was headed with what one does."""
+    claim = json.loads(str(row.statement["claim"]))
+    if (two := claim.pop(TWO_COPIES, None)) is None:
+        return row
+    claim["condition"] = two
+    return replace(row, statement={**row.statement, "claim": json.dumps(claim)})
 
 
 def _joined(*reasons: object) -> str:
@@ -204,8 +214,13 @@ def promote_compound_hets(
         if row.copies is not None:
             mine = hits.get(str(row.statement.get("gene")), [])
             own = next((h for h in mine if h.at == at), None)
+            if own is not None and at in notes:
+                # What the other sort of hit would mean is said by its note, with its doubt.
+                mine = [h for h in mine if (h.noun == SMALL) == (own.noun == SMALL)]
             number = 1 if own is None else copies_hit(own, mine, known)
             why.insert(0, _means(row.copies, number))
+            if number == 2:
+                row = _about_two(row)
         return _noted(row, *why) if why else row
 
     return [

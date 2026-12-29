@@ -65,13 +65,19 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **One copy of a truncating variant in IFT140 is now a risk of polycystic kidney disease, no longer "no finding".** ClinGen says
   that one lost copy of the gene causes it by itself, and a deletion there was already shown so. The reason adds that
   the kidneys usually keep working and that not every carrier falls ill. In that release this changes 230 records: 227
-  pathogenic ones, and 3 with conflicting classifications, which stay graded as conflicting (BR-275).
+  pathogenic ones, and 3 with conflicting classifications, which stay graded as conflicting. A variant there that stays no
+  finding now says that this does not rule the kidney disease out (BR-275).
+- **A risk of one copy is no longer headed with a disease that needs two.** Many ClinVar records name both, or only the
+  second: one copy of a pathogenic *ATM* variant read "Ataxia-telangiectasia". Such a row is now headed with what one copy can cause, and the
+  other names follow after "only with two damaged copies". Where no source names a disease of one copy for the variant, the
+  heading is ClinVar's class alone. In that release this changes the heading of 35,656 records in 475 genes, and no result's
+  grade (BR-282).
 - **One copy in DEPDC5 or HNRNPU now comes with its explanation.** The reason names the disease ClinGen gives for the
   gene (focal epilepsy; complex neurodevelopmental disorder), also where ClinVar's own record names none. For DEPDC5
   it adds that not everyone with such a copy falls ill. A variant there that stays no finding says that this does not
   rule the disease out. And one lost copy of ABCB4, still carrier status, says that it can itself cause gallstones, or
   cholestasis, for example in pregnancy, though most people with one never fall ill. With a second
-  variant, a deletion, a copy-number loss or an insertion in one of these genes, the reason speaks of both copies when both are hit, and
+  variant in one of these genes, the reason speaks of both copies when both are hit, and
   when the data cannot tell, it says so and what each would mean. For DEPDC5 both copies are linked to a childhood
   epilepsy that also affects development (BR-269).
 - **A small variant now says when a possible deletion was called in the same recessive gene.** Before, nothing said that the two

@@ -164,6 +164,12 @@ class ScreenGene:
         """Whether one lost copy counts here whatever ClinGen's dosage score."""
         return self.placement == "dominant_loss"
 
+    @property
+    def truncation_is_enough(self) -> bool:
+        """The same of a truncating small variant: not in EPCAM, where only the loss of its
+        last exons silences MSH2."""
+        return self.one_is_enough and self.gene != "EPCAM"
+
 
 def parse_screen_genes(text: str) -> dict[str, ScreenGene]:
     """Parse `screen_genes.tsv`; refuse an unknown inheritance or placement, an empty

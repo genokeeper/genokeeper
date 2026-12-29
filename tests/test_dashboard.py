@@ -1704,6 +1704,29 @@ def test_a_closed_topic_shows_no_sign_of_what_it_holds(tmp_path: Path) -> None:
         assert all(again[k]["text"] == first[k]["text"] for k in first if k[0] != "#")
 
 
+def test_a_row_about_one_copy_names_apart_what_needs_two(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    claim = {
+        "type": "clinvar_germline",
+        "classification": "Pathogenic",
+        "condition": "autosomal dominant polycystic kidney disease",
+        "two_copies_condition": "Saldino-Mainzer_dysplasia|Retinitis_pigmentosa_80",
+    }
+    one = Row("clinvar:9", gene="IFT140", pos=1009, claim=claim)
+    seed(
+        con,
+        [
+            one,
+            replace(one, id="clinvar:8", pos=1008, claim={**claim, "condition": None}),
+        ],
+    )
+    text = _rendered(payload(con, None, NO_CACHE), tmp_path)["feed"]["text"]
+    two = "only with two damaged copies: Saldino-Mainzer dysplasia, Retinitis pigmentosa 80"
+    assert f"Pathogenic, {claim['condition']}; {two}" in text
+    assert f"Pathogenic; {two}" in text
+
+
 def test_an_older_claim_on_the_topic_closes_nothing(tmp_path: Path) -> None:
     """A finding goes by the run's own claim, so one whose older record named only the topic
     is in the feed; a changed statement the run no longer holds goes by its gene."""
