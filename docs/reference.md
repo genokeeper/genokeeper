@@ -1422,7 +1422,11 @@ ClinGen's dosage score calls sufficient (3), or where an expert panel classified
 stars or more; in this release 16 variants, all in PIK3R1): laboratories file recessive losses of function
 under a gene's dominant disease too (SCN4A, COL7A1). In a gene ClinGen scores 3 that no ACMG list holds, a truncating
 variant is that risk whatever its record names: the CGD calls DEPDC5 and HNRNPU recessive, and most of DEPDC5's records
-name no disease curated as dominant alone (BR-254). This is the cautious side, and it misses
+name no disease curated as dominant alone (BR-254). The reason names the disease ClinGen gives for the gene, adds what
+its curators say of carriers who stay well (DEPDC5), and on a variant there that ClinVar does not call truncating, which
+stays no finding, says that this does not rule the disease out. One truncating copy of ABCB4 stays carrier
+status, as ACMG's list has it, with a note that it can itself cause gallstones or cholestasis in pregnancy
+(BR-269). This is the cautious side, and it misses
 true risks. In ClinVar's release of 2026-12-08, and before the expert panels' exception, 310 records whose every rated disease a source
 calls dominant are not shown as that risk at one copy: 198
 are no finding and 112 carrier status, as before this rule. Many are real risks: PIK3R1's

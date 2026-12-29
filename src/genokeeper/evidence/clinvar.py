@@ -136,6 +136,29 @@ PASSED_NOTE = (
     "ClinGen rates the gene {}; one copy is read by the other diseases the record names, all"
     " dominant"
 )
+# One copy in a gene whose one lost copy ClinGen calls enough (dosage score 3): of a variant
+# that loses it, and of one ClinVar does not say loses it.
+ENOUGH_NOTE = "ClinGen says that one lost copy of this gene is enough to cause {}"
+NOT_RULED_OUT_NOTE = (
+    "one lost copy of this gene is enough to cause {}, and ClinVar does not say whether this"
+    " variant loses the copy: this result does not rule that disease out"
+)
+# What the curators say of the people who carry one lost copy. DEPDC5: ClinGen's gene
+# validity curation, "reduced penetrance in families with disease" and "variable foci across
+# affected family members" (PMID 23542697, 24283814, 23542701). ABCB4: ClinGen's curation of
+# its recessive cholestasis sets the disease of one copy apart, "adult onset, low
+# penetrance"; GenCC's Strong ratings name it, gallbladder disease 1 and intrahepatic
+# cholestasis of pregnancy 3.
+ONE_LOST_COPY_NOTES = {
+    "DEPDC5": (
+        "not everyone with one lost copy of DEPDC5 falls ill (reduced penetrance), and the"
+        " seizures can differ between relatives"
+    ),
+    "ABCB4": (
+        "one lost copy of ABCB4 can itself cause gallstones, or cholestasis in pregnancy, in"
+        " an adult; most people with one never fall ill (low penetrance)"
+    ),
+}
 # CFTR's 5T allele by its ClinVar variation ID, and what its statement says beside its class
 # (https://www.ncbi.nlm.nih.gov/clinvar/variation/242535/: "not associated with cystic
 # fibrosis when detected in isolation"; a longer TG tract raises the risk, PMID 14685937).
@@ -397,9 +420,10 @@ def _claim_placement(
 
     A claim whose every disease is dominant is placed as a dominant gene's, though its gene
     is listed recessive: HBB's erythrocytosis, HNRNPU's epilepsy (a truncating variant only
-    where ClinGen or an expert panel says that one lost copy is enough, and there, off the
-    ACMG lists, by ClinGen's word alone: `sources.panel.grade_claim`). Not in an ACMG SF gene,
-    whose list reports two variants there. A record that names dominant and recessive
+    where ClinGen or an expert panel says that one lost copy is enough:
+    `sources.panel.grade_claim`). So is a truncating one where ClinGen says so and no ACMG
+    list holds the gene, whatever the record names (DEPDC5, which the CGD calls recessive;
+    BR-254). Neither in an ACMG SF gene, whose list reports two variants there. A record that names dominant and recessive
     diseases stays carrier status, with DOMINANT_NOTE: GJB2's 35delG and R75W name both.
     A woman's one X-linked copy is carrier status with X_LINKED_NOTE, but a risk in the genes
     whose every heterozygote ACMG SF reports (Table 1, footnote a: GLA and OTC).
@@ -430,14 +454,19 @@ def _claim_placement(
     if mode not in INHERITANCE:
         why = MATERNAL_REASON if gene.startswith("MT-") else INHERITANCE_REASON
         return Kind.FINDING, Topic.RISKS, [why, *unknown]
-    if mode == "AR" and dominance.only and gene not in sf:
+    unlisted = gene not in sf and gene not in carrier_genes(lists)
+    enough = dominance.enough if mode == "AR" and unlisted else None
+    disease = " / ".join(enough or ()) or "disease"
+    lost = [ONE_LOST_COPY_NOTES[gene]] if gene in ONE_LOST_COPY_NOTES else []
+    one_lost = enough is not None and dominance.loses
+    if mode == "AR" and gene not in sf and (dominance.only or one_lost):
         mode = "AD"
-        if dosage == "1" and dominance.passed:
-            return (
-                Kind.FINDING,
-                Topic.RISKS,
-                [PASSED_NOTE.format(" and ".join(dominance.passed))],
-            )
+        if dosage == "1":
+            passed = " and ".join(dominance.passed)
+            notes = [PASSED_NOTE.format(passed)] if passed else []
+            if one_lost:
+                notes += [ENOUGH_NOTE.format(disease), *lost]
+            return Kind.FINDING, Topic.RISKS, notes
     reported = lists["acmg_sf"].report.get(gene) == REPORT_ALL
     carrier = gene in carrier_genes(lists) and (
         mode == "AR" or (mode == "XL" and not male and not reported)
@@ -454,7 +483,13 @@ def _claim_placement(
         named = [DOMINANT_NOTE.format(" / ".join(names[:2]) + more)] if names else []
         # Outside the carrier lists a single het in a recessive gene is no finding.
         if carrier:
-            return Kind.FINDING, Topic.CARRIER, named
+            return (
+                Kind.FINDING,
+                Topic.CARRIER,
+                named + (lost if dominance.loses else []),
+            )
+        if enough is not None:
+            named.append(NOT_RULED_OUT_NOTE.format(disease))
         return Kind.NON_FINDING, None, named
     # An XL het in a female, outside the carrier lists or in a gene ACMG SF reports.
     return Kind.FINDING, Topic.RISKS, [X_LINKED_NOTE]

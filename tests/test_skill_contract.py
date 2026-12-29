@@ -28,7 +28,12 @@ from genokeeper.calibrate.tables import NOT_CALIBRATED as DOSAGE_NOT_CALIBRATED
 from genokeeper.carrier import genotype
 from genokeeper.changes import report
 from genokeeper.config import load_grading
-from genokeeper.evidence.clinvar import DOMINANT_NOTE
+from genokeeper.evidence.clinvar import (
+    DOMINANT_NOTE,
+    ENOUGH_NOTE,
+    NOT_RULED_OUT_NOTE,
+    ONE_LOST_COPY_NOTES,
+)
 from genokeeper.evidence.predicted import GATE_NO_MANE
 from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import AF_CLONAL, AF_LOW, Reliability
@@ -1295,6 +1300,14 @@ def test_skill_explains_the_dominant_note_wherever_it_stands() -> None:
     start = text.index("`" + DOMINANT_NOTE.split("(")[0])
     passage = text[start : start + 400]
     assert "carrier finding" in passage and "`non_finding`" in passage
+
+
+def test_skill_explains_the_notes_on_one_lost_copy() -> None:
+    text = " ".join(SKILL.read_text().split())
+    for note in (ENOUGH_NOTE, NOT_RULED_OUT_NOTE):
+        assert "`" + note.split("{")[0].strip() in text
+    for note in ONE_LOST_COPY_NOTES.values():
+        assert "`" + " ".join(note.split()[:6]) in text
 
 
 def test_commands_block_names_real_subcommands_and_flags() -> None:

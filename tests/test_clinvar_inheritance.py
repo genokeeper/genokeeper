@@ -13,8 +13,11 @@ from genokeeper.config import load_grading
 from genokeeper.evidence.clingen import Curation
 from genokeeper.evidence.clinvar import (
     DOMINANT_NOTE,
+    ENOUGH_NOTE,
     INHERITANCE_REASON,
     MATERNAL_REASON,
+    NOT_RULED_OUT_NOTE,
+    ONE_LOST_COPY_NOTES,
     PASSED_NOTE,
     X_LINKED_NOTE,
     ValidityGrade,
@@ -240,6 +243,42 @@ def test_a_lost_copy_clingen_calls_enough_is_a_risk_whatever_the_record_names(
     """BR-254: the record names no disease anybody rates."""
     grade = _one_copy(tmp_path, gene, consequence, [], [])
     assert (str(grade.kind), str(grade.topic)) == (kind, topic)
+
+
+FOCAL = Curation("MONDO:0005384", "Definitive", frozenset({"AD"}), "focal epilepsy")
+
+
+def test_one_lost_copy_names_the_disease_and_who_falls_ill(tmp_path: Path) -> None:
+    """BR-269: ClinVar 817281's condition is "not provided"; ClinGen names the disease."""
+    nonsense = "SO:0001587|nonsense"
+    badly = replace(FOCAL, classification="Limited", name="another epilepsy")
+    grade = _one_copy(tmp_path, "DEPDC5", nonsense, [FOCAL, badly], [])
+    assert ENOUGH_NOTE.format("focal epilepsy") in str(grade.reason)
+    assert ONE_LOST_COPY_NOTES["DEPDC5"] in str(grade.reason)
+    # No source we hold says that a carrier of a lost HNRNPU may stay well.
+    grade = _one_copy(tmp_path, "HNRNPU", nonsense, [], [])
+    assert str(grade.reason).endswith(ENOUGH_NOTE.format("disease"))
+
+
+def test_a_variant_that_may_not_lose_the_copy_does_not_rule_the_disease_out(
+    tmp_path: Path,
+) -> None:
+    """BR-269: ClinVar 934987, a missense in DEPDC5, stays no finding."""
+    note = NOT_RULED_OUT_NOTE.format("focal epilepsy")
+    missense = "SO:0001583|missense_variant"
+    grade = _one_copy(tmp_path, "DEPDC5", missense, [FOCAL], [])
+    assert (str(grade.kind), note in str(grade.reason)) == ("non_finding", True)
+    # ALG9 has no score 3.
+    grade = _one_copy(tmp_path, "ALG9", missense, [FOCAL], [])
+    assert "one lost copy" not in str(grade.reason)
+
+
+def test_one_lost_copy_of_abcb4_is_not_only_carrier_status(tmp_path: Path) -> None:
+    note = ONE_LOST_COPY_NOTES["ABCB4"]
+    lost = _one_copy(tmp_path, "ABCB4", "SO:0001587|nonsense", [], [])
+    assert (str(lost.topic), note in str(lost.reason)) == ("carrier", True)
+    other = _one_copy(tmp_path, "ABCB4", "SO:0001583|missense_variant", [], [])
+    assert (str(other.topic), note in str(other.reason)) == ("carrier", False)
 
 
 def test_clingens_bad_rating_reaches_the_claims_dominance(tmp_path: Path) -> None:

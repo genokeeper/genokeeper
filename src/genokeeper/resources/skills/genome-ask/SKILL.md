@@ -387,7 +387,13 @@ Each finding has these keys:
     inheritance (mitochondrial DNA)` marks a chrM claim. `ClinGen rates the gene … for A;
     one copy is read by the other diseases …`: speak of those, not of A. `ClinGen rates
     the gene … for A; graded by another disease the record names, B (…)`: speak of B, and say that the
-    gene's link to A is not established.
+    gene's link to A is not established. `ClinGen says that one lost copy of this gene is
+    enough to cause …`: name that disease, also where ClinVar's condition is "not provided".
+    `not everyone with one lost copy of DEPDC5 falls ill …`: always say so beside the risk.
+    `one lost copy of ABCB4 can itself cause …`: the user is not only a carrier; say what it
+    can cause and how rarely. `one lost copy of this gene is enough to cause …, and ClinVar
+    does not say whether this variant loses the copy`, on one copy that is no finding: never
+    read it as "no risk"; a geneticist can judge the variant.
 - `effect` — null when the source gives none (ClinVar findings); any part may
   be null. Never derive an absolute risk from a relative one, or from a score:
   - `relative`: the effect as the source gives it:
