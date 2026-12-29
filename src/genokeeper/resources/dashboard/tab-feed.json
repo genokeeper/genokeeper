@@ -19,12 +19,12 @@
     "ru": {"one": "Показать {count} результат в списке", "few": "Показать все {count} результата в списке", "other": "Показать все {count} результатов в списке"}
   },
   "group_empty": {
-    "en": "No results at these thresholds. That rules nothing out: not every cause was checked.",
-    "ru": "При этих порогах результатов нет. Это ничего не исключает: проверены не все причины."
+    "en": "No results at these thresholds{aside}. That rules nothing out: not every cause was checked.",
+    "ru": "При этих порогах результатов нет{aside}. Это ничего не исключает: проверены не все причины."
   },
   "group_empty_family": {
-    "en": "No results at these thresholds. That does not mean you are not a carrier: not every cause was checked.",
-    "ru": "При этих порогах результатов нет. Это не значит, что вы не носитель: проверены не все причины."
+    "en": "No results at these thresholds{aside}. That does not mean you are not a carrier: not every cause was checked.",
+    "ru": "При этих порогах результатов нет{aside}. Это не значит, что вы не носитель: проверены не все причины."
   },
   "topic_closed": {"en": "Closed topic: dementia and brain disease that starts late in life", "ru": "Тема закрыта: деменция и болезни мозга с поздним началом"},
   "topic_opened": {"en": "Open topic: dementia and brain disease that starts late in life", "ru": "Тема открыта: деменция и болезни мозга с поздним началом"},

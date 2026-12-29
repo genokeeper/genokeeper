@@ -85,7 +85,7 @@ function renderGroups() {
   box.replaceChildren(el("summary", "", line), ...held.map(([name, ids]) => {
     const group = el("section", "audience");
     group.append(el("h2", "", `${t(GROUPS[name])}: ${number(ids.length)}`));
-    if (!ids.length) group.append(el("p", "note", t(name === "family" ? "group_empty_family" : "group_empty")));
+    if (!ids.length) group.append(el("p", "note", t(name === "family" ? "group_empty_family" : "group_empty", { aside: topicOpen ? "" : t("topic_aside") })));
     else if (LISTED.includes(name)) group.append(...ids.slice(0, HANDFUL).map((id) => row(data.items[id])));
     else group.append(el("p", "note", byTopic(ids).map(([topic, list]) => `${M.topics[topic] || topic}: ${number(list.length)}`).join(", ")));
     if (ids.length > (LISTED.includes(name) ? HANDFUL : 0)) {

@@ -1205,7 +1205,7 @@ for (const [id, node] of Object.entries(byId)) {
   const picked = [(n) => n.tag === "button", (n) => n.attrs.title, (n) => n.tag === "details", (n) => n.attrs.lang];
   const [buttons, titled, details, foreign] = picked.map((keep) => node.nodes().filter(keep)
     .map((n) => ({ text: n.textContent, className: n.className, attrs: n.attrs, open: Boolean(n.open) })));
-  out[id] = { text: node.textContent, links: node.links(), className, hidden, value, attrs, buttons, titled, details, foreign };
+  out[id] = { text: node.textContent, links: node.links(), className, hidden, value, attrs, open: node.open, buttons, titled, details, foreign };
 }
 console.log(JSON.stringify(out));
 """
@@ -2259,6 +2259,7 @@ def test_the_groups_say_whom_each_result_is_for(tmp_path: Path) -> None:
     first five rows, the others a count by topic; each button opens the list it counted. They
     follow the thresholds only, and a closed or typical result is in none."""
     rows = [Row(f"clinvar:{30 + i}", gene=f"G{i}", pos=1030 + i) for i in range(7)]
+    rows[6] = replace(rows[6], level="low")
     rows += [Row("clinvar:40", gene="CFTR", pos=1040, topic="carrier"),
              Row("pharmcat:CYP2D6", gene="CYP2D6", level=None, topic="drugs",
                  gene_call=GENE_CALL, claim=PGX_CLAIM),
@@ -2298,8 +2299,25 @@ def test_the_groups_say_whom_each_result_is_for(tmp_path: Path) -> None:
     changes = _rendered(data, tmp_path, "#tab=changes")
     assert changes["groups"]["hidden"] and not page["groups"]["hidden"]
 
+    # A click in the matrix moves the counts, a topic does not, and a button drops both filters.
+    strict = _rendered(data, tmp_path, actions=[("matrix/3", "", "click")])
+    assert strict["groups"]["text"].startswith(f"Show a doctor: {doctor - 1} · ")
+    assert _rendered(data, tmp_path, "#topic=drugs")["groups"]["text"] == text
+    dropped = _rendered(
+        data, tmp_path, "#topic=risks&q=G3", [("groups/0", "", "click")]
+    )
+    assert dropped["count"]["text"] == listed["count"]["text"]
+    # A link carries the group and folds the groups; an edited link forgets it.
+    linked = _rendered(data, tmp_path, "#for=doctor")
+    assert linked["count"]["text"] == listed["count"]["text"]
+    assert page["groups"]["open"] and not linked["groups"]["open"]
+    edited = _rendered(data, tmp_path, "#for=doctor", [("window", "", "hashchange")])
+    assert edited["count"]["text"] == page["count"]["text"]
+
 
 def test_an_empty_group_rules_nothing_out(tmp_path: Path) -> None:
+    """Nor does it deny a closed result: until the topic is opened each says that the topic
+    is not shown, whatever was found."""
     con = connect(tmp_path / "empty.duckdb")
     seed(con, [Row("traits:LCT", gene="LCT", level=None, topic="traits",
                    claim={"type": "trait", "trait": "lactase"})])  # fmt: skip
@@ -2307,10 +2325,12 @@ def test_an_empty_group_rules_nothing_out(tmp_path: Path) -> None:
     for item in data["items"].values():
         item["audience"] = None
     for lang in LANGUAGES:
-        text = _rendered({**data, "lang": lang}, tmp_path)["groups"]["text"]
         own = dashboard.messages(lang)
-        assert text.count(own["group_empty"]) == 3
-        assert text.count(own["group_empty_family"]) == 1
+        for actions, aside in (([], own["topic_aside"]), (OPEN_TOPIC, "")):
+            shown = _rendered({**data, "lang": lang}, tmp_path, actions=actions)
+            text = shown["groups"]["text"]
+            assert text.count(own["group_empty"].replace("{aside}", aside)) == 3
+            assert text.count(own["group_empty_family"].replace("{aside}", aside)) == 1
 
 
 def test_the_hidden_line_names_each_reason_once(
