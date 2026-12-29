@@ -270,7 +270,7 @@ the store. PCR-free and PCR are HG002's two libraries.
 
 | Withheld | The table's reason | What was measured |
 |---|---|---|
-| ATXN2 | false call in calibration | Truth 22/30. PCR sized it exactly; PCR-free called 22/27 (interval 26–64), 3 off and not Mendelian. HG002's 30 is above the normal maximum of 28, so even an exact call is not a normal. |
+| ATXN2 | false call in calibration | Truth 22/30. PCR sized it exactly; PCR-free called 22/27 (interval 26–64), 3 off and not Mendelian. HG002's 30 is above the normal maximum of 28; an exact call of it was withheld too, and is not from the next table on. |
 | CACNA1A | false call in calibration | Truth 11/11. PCR-free's interval reached 19, past the normal maximum of 18; PCR called 10/11. |
 | FMR1 | false call in calibration | Truth 31. PCR-free was exact; PCR called 24 with interval 19–60 and no spanning read. |
 | AFF2 | false call in calibration | Truth 19. PCR-free was exact, but no allele of HG004's is within 2 repeats of it; PCR called 16 with interval 16–79 and no spanning read. |
@@ -281,7 +281,7 @@ the store. PCR-free and PCR are HG002's two libraries.
 | PPP2R2B | the rule never gave a normal on a healthy calibration sample | All four samples read 10/10. Two alleles of one length are unassessed under the exclusion rule. |
 | ZFHX3 | the rule never gave a normal on a healthy calibration sample | All four samples read 20/20, unassessed the same way. |
 | THAP11 | the rule never gave a normal on a healthy calibration sample | All four samples read 29/29, unassessed the same way. |
-| RFC1 | calibration missed the harmless expanded RFC1 allele HG002 carries | All four samples read normal, "no expanded allele", but HG002 carries a benign expanded AAAAG allele (GIAB's v5.0q truth) that both libraries had to see. They missed it, so a normal here has not been shown to see an expanded allele (BR-038). |
+| RFC1 | calibration did not see the harmless expanded RFC1 allele HG002 carries | All four samples read normal, "no expanded allele", but HG002 carries a benign expanded AAAAG allele (GIAB's v5.0q truth) that both libraries had to see. They missed it, so a normal here has not been shown to see an expanded allele (BR-038). |
 
 While FMR1 and AFF2 are withheld as genes, a two-X sample's statement carries the gene's reason
 rather than its branch's.
