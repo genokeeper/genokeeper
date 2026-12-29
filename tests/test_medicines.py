@@ -439,7 +439,7 @@ def test_the_tab_says_no_word_that_clears_a_reader(tab: str) -> None:
         said += folder.joinpath("checks", "checks.tsv").read_text("utf-8")
     assert said and told.findall(said) == []
     assert messages("en")["beside_kinds"].keys() == set(Beside)
-    assert messages("en")["medicine_states"].keys() == set(State)
+    assert list(messages("en")["medicine_states"]) == list(State)
 
 
 def test_every_fixed_term_has_its_russian_name() -> None:
