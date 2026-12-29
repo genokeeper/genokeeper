@@ -1479,6 +1479,9 @@ The reason names the disease ClinGen gives for the gene, adds what
 its curators say of carriers who stay well (DEPDC5), and on a variant there that ClinVar does not call truncating, which
 stays no finding, says that this does not rule the disease out. One truncating copy of ABCB4 stays carrier
 status, as ACMG's list has it, with a note that it can itself cause gallstones or cholestasis.
+Where no list and not the CGD state one inheritance for the gene, one copy is a risk, and its reason says what is known: a disease of the
+record that is curated dominant or semidominant, or that ClinGen calls one lost copy enough and the variant loses it; only where neither is known does it read
+"inheritance unknown" (BR-300).
 On a risk of one copy, a name of the record that needs two moves to `two_copies_condition`, and where one lost copy is enough, the variant loses it, the record names no
 dominant disease and the sources name exactly one, that one leads. Otherwise the row is headed with what is left, or with
 the classification alone. A name needs two only on positive evidence: it says "recessive" and not "dominant", or ClinGen curates its MONDO ID in this gene as
@@ -1680,7 +1683,7 @@ The Doctor sheet is one page to print or save as a PDF, two sheets of paper for 
 every result of the groups for a doctor, a prescriber and family planning at the default thresholds, each with
 its accuracy and the cautions stored with it: the reason, the call's warnings, the note on a man's one X. A
 ClinVar result says what its copies usually mean, by the placement it was graded with (`labels.copies_mean`):
-a carrier, a risk, or not known, always of the gene and not of the disease named. Its title names the
+a carrier, a risk, or not known, never of the disease named. Its title names the
 diseases as the list does (`recordDiseases` in `common.js`): where every disease of the record needs two copies, it says so of the record alone. Under the results for a prescriber stand the genes not read or read in part, then
 by its state on the Medicines tab every medicine whose result is not printed above; then the familiar tests of "What was checked", those not checked at all first. What is left out is
 named by kind and number, but for the closed topic, of which the page says to everybody only that it is never

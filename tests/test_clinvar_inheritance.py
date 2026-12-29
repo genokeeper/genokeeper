@@ -15,9 +15,11 @@ from genokeeper.evidence.clinvar import (
     BOTH_COPIES_NOTES,
     DOMINANT_NOTE,
     ENOUGH_NOTE,
+    GENOTYPE_REASON,
     INHERITANCE_REASON,
     MATERNAL_REASON,
     NOT_RULED_OUT_NOTE,
+    ONE_COPY_NOTE,
     ONE_LOST_COPY_NOTES,
     PASSED_NOTE,
     X_LINKED_NOTE,
@@ -127,6 +129,41 @@ def test_a_mixed_record_stays_carrier_and_names_the_dominant_disease() -> None:
         _grade("GJB2", "2", dominance=_of("GJB2", MIXED_IDS, MIXED_NAMES)).reason
         is None
     )
+
+
+ENOUGH = Dominance(enough=("cancer",), loses=True)
+
+
+@pytest.mark.parametrize(
+    ("dominance", "dosage", "reason"),
+    [
+        (Dominance(names=("b", "a", "c")), "1", ONE_COPY_NOTE.format("a / b and 1 more")),
+        # The record's own disease comes first; a gene with several is not named.
+        (replace(ENOUGH, names=("a",)), "1", ONE_COPY_NOTE.format("a")),
+        (ENOUGH, "1", ENOUGH_NOTE.format("cancer")),
+        (replace(ENOUGH, enough=("a", "b")), "1", ENOUGH_NOTE.format("a disease")),
+        (replace(ENOUGH, enough=()), "1", ENOUGH_NOTE.format("a disease")),
+        # Nothing is known where the variant may not lose the copy, or no source says enough.
+        (replace(ENOUGH, loses=False), "1", INHERITANCE_REASON),
+        (Dominance(loses=True), "1", INHERITANCE_REASON),
+        (Dominance(), "1", INHERITANCE_REASON),
+        # It is of one copy alone.
+        (Dominance(names=("a",)), "2", INHERITANCE_REASON),
+        (Dominance(names=("a",)), "unknown", f"{INHERITANCE_REASON}; {GENOTYPE_REASON}"),
+    ],
+)  # fmt: skip
+def test_a_gene_of_no_one_inheritance_says_what_is_known_of_one_copy(
+    dominance: Dominance, dosage: str, reason: str
+) -> None:
+    before = _grade("ATM", dosage)
+    grade = _grade("ATM", dosage, dominance=dominance)
+    assert grade.reason == reason
+    assert (grade.kind, grade.topic, grade.level) == (before.kind, before.topic, before.level)  # fmt: skip
+
+
+def test_a_mitochondrial_variant_keeps_its_reason() -> None:
+    grade = _grade("MT-TL1", dominance=Dominance(names=("a",)))
+    assert grade.reason == MATERNAL_REASON
 
 
 def test_dominance_needs_every_named_disease() -> None:

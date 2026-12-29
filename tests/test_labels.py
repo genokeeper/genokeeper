@@ -9,6 +9,7 @@ from genokeeper.evidence.clinvar import (
     DOMINANT_NOTE,
     HEMIZYGOUS_REASON,
     INHERITANCE_REASON,
+    ONE_COPY_NOTE,
     X_LINKED_NOTE,
 )
 from genokeeper.labels import aside, copies_mean, diseases, labels
@@ -150,6 +151,7 @@ NOTE = f"no ClinGen gene validity; {DOMINANT_NOTE.format('deafness')}"
         ("carrier", "1", X_LINKED_NOTE, {}, "x_linked"),
         ("carrier", "1", IN_CIS_REASON, {}, "carrier"),
         ("risks", "1", None, {}, "one_enough"),
+        ("risks", "1", ONE_COPY_NOTE.format("deafness"), {}, "one_enough"),
         ("risks", "1", X_LINKED_NOTE, {}, "x_linked"),
         ("risks", "1", f"no assertion criteria; {INHERITANCE_REASON}", {}, "unknown"),
         ("risks", "1", HEMIZYGOUS_REASON, {}, "only_copy"),
