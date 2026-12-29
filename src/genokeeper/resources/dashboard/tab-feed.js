@@ -141,37 +141,43 @@ function renderScreened() {
   }
 }
 
-// The section "Weak or unchecked" (`genokeeper.weak`), closed until the reader opens it: each
-// line's value, how accurate it is or why nobody checked it, and the test that answers better.
-// Its lines are not findings, so only the search and the closed topic narrow them.
+// The section "Weak or unchecked" (`genokeeper.weak`), closed until the reader opens it. Its
+// lines stand under why they are weak (`weak_groups`, each heading one sentence): what a line
+// is worth reads before its value, and a reason that thirty lines share is said once. A
+// score's own reason, in the source's words, is folded. The lines are not findings, so only
+// the search and the closed topic narrow them.
 function weakLine(x) {
   const line = el("li");
-  const id = x.group === "scores" ? ` (${x.id.split(":").pop()})` : "";
-  const value = x.score ? percentile(x)
+  const id = x.score ? ` (${x.id.split(":").pop()})` : "";
+  const value = x.score ? joined(percentile(x), x.part && t("weak_part", { share: percent(x.part) }))
     : x.sizes ? t("weak_repeats", { sizes: x.sizes.map(({ repeats, ci: [low, high] }) => (low === high ? repeats : `${repeats} (${low}–${high})`)).join(", ") })
     : x.copies ? t("weak_copies", { n: x.copies.join(", ") })
     : x.family ? t("weak_insertion", x)
-    : x.blood ? joined(x.blood.phenotype, x.blood.genotype)
+    : x.blood ? joined(x.blood.phenotype, x.blood.genotype) + (x.partly ? `; ${t("weak_blood_partly")}` : "")
     : t("mitomap_level", { level: percent(x.level) });
-  line.append(el("b", "", `${x.name}${id}`), ": ", el("span", "", value));
-  const said = [x.part && t("weak_part", { share: percent(x.part) }), ...x.marks.map((mark) => M.weak_marks[mark]), x.why];
-  const test = M.better_tests[x.trait_efo] ?? x.test;
-  for (const text of said) if (text) line.append(el("div", "", text));
-  if (test) line.append(labelled(t("better_test"), test));
+  line.append(el("b", "", `${term(x.name)}${id}`), ": ", el("span", "", value));
+  const test = M.better_tests[x.trait_efo] ?? term(x.test);
+  if (test) line.append(" · ", labelled(t("better_test"), test));
+  if (x.why) {
+    const why = el("details");
+    why.append(el("summary", "", t("weak_why")), el("div", "", x.why));
+    line.append(why);
+  }
   return line;
 }
 
 function renderWeak() {
   const q = state.search.trim().toLowerCase();
-  const lines = data.weak.filter((x) => shows(x.id)).map((x) => [x.group, weakLine(x)]).filter(([, line]) => line.textContent.toLowerCase().includes(q));
-  const parts = Object.entries(M.weak_groups).map(([name, heading]) => [heading, lines.filter(([group]) => group === name).map(([, line]) => line)]);
+  const lines = data.weak.filter((x) => shows(x.id)).map((x) => [x, weakLine(x)])
+    .filter(([x, line]) => `${x.name}\n${line.textContent}`.toLowerCase().includes(q));
+  const parts = Object.entries(M.weak_groups).map(([name, heading]) => [heading, lines.filter(([x]) => x.group === name).map(([, line]) => line)]);
   document.getElementById("weak").replaceChildren(
     el("summary", "", t("weak", { n: number(lines.length), aside: topicOpen ? "" : t("topic_aside") })),
     el("p", "", t("weak_about")),
     ...parts.filter(([, list]) => list.length).flatMap(([heading, list]) => {
       const box = el("ul");
       box.append(...list);
-      return [el("b", "", heading), box];
+      return [el("b", "", `${heading}: ${number(list.length)}`), box];
     }),
   );
 }

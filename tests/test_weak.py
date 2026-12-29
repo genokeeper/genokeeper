@@ -4,9 +4,10 @@ from typing import Any
 
 import pytest
 
-from genokeeper.dashboard import messages
+from genokeeper.dashboard import messages, names
 from genokeeper.lang import LANGUAGES
-from genokeeper.weak import BLOOD, REPEATS, weak
+from genokeeper.prs.scores import load_research_scores, load_scores
+from genokeeper.weak import REPEATS, _reasons, weak
 
 NOT_COVERED = "not covered: false call in calibration"
 SCORE = {"decile": 3, "percentile": 22.0, "match_rate": 0.99}
@@ -51,31 +52,30 @@ def _low(reason: str, score: dict[str, Any], kind: str = "pgs") -> dict[str, Any
 
 def _research(kind: str = "finding") -> dict[str, Any]:
     claim = {"type": "pgs_research", "condition": "urate", "trait_efo": "EFO_0004531", "why": "one cohort"}  # fmt: skip
-    return {"id": "pgsc_calc:research:PGS2", "kind": kind, "gene": None, "claim": claim,
+    return {"id": "pgsc_calc:research:PGS002231", "kind": kind, "gene": None, "claim": claim,
             "sources": [{"source": "pgsc_calc_research"}], "effect": {"score": SCORE}}  # fmt: skip
 
 
 @pytest.mark.parametrize(
     ("row", "said"),
     [
-        (_research(), {"score": SCORE, "part": None, "marks": [], "why": "one cohort"}),
-        (_low("score overlap 0.71, below 0.75", {**SCORE, "match_rate": 0.71}), {"part": 0.71}),
-        (_repeat("ZFHX3", 20, 20), {"marks": ["repeat_same_length"]}),
-        (_repeat("ZFHX3", 20, 21), {"marks": ["repeat_unproven"]}),
-        (_repeat("TBP", 37, 36), {"marks": ["repeat_few_reads"]}),
-        (_repeat("ATXN2", 22, 22), {"marks": ["repeat_off_by_3"],
+        (_research(), {"score": SCORE, "part": None, "group": "same_study", "why": "one cohort"}),
+        (_low("score overlap 0.71, below 0.75", {**SCORE, "match_rate": 0.71}), {"group": "score_part", "part": 0.71}),
+        (_repeat("ZFHX3", 20, 20), {"group": "repeat_same_length"}),
+        (_repeat("ZFHX3", 20, 21), {"group": "repeat_unproven"}),
+        (_repeat("TBP", 37, 36), {"group": "repeat_few_reads"}),
+        (_repeat("ATXN2", 22, 22), {"group": "repeat_off_by_3",
                                     "sizes": [{"repeats": 22, "ci": [22, 23]}] * 2}),
-        (_blood("XG"), {"marks": ["blood"], "test": "the exact test"}),
-        (_blood("ABO", "unassessed"), {"marks": ["blood", "blood_partly"]}),
-        (_held("paralogs:AMY1", {"type": "paralog_copy_number"}, {"P": {"copies": 6}}), {"copies": [6]}),
-        (_insertion(scramble="Alu Plus 5"), {"family": "Alu", "marks": ["insertion"]}),
-        (_mito(0.60), {"level": 0.60, "marks": ["mito"]}),
+        (_blood("XG"), {"group": "blood", "partly": False, "test": "the exact test"}),
+        (_blood("ABO", "unassessed"), {"group": "blood", "partly": True}),
+        (_held("paralogs:AMY1", {"type": "paralog_copy_number"}, {"P": {"copies": 6}}), {"group": "amy1", "copies": [6]}),
+        (_insertion(scramble="Alu Plus 5"), {"family": "Alu", "group": "insertion"}),
+        (_mito(0.60), {"level": 0.60, "group": "mito"}),
     ],
 )  # fmt: skip
 def test_a_shown_value_has_its_mark_and_no_verdict(row: dict[str, Any], said: dict[str, Any]) -> None:  # fmt: skip
     [line] = weak([row])
     assert {k: line[k] for k in said} == said
-    assert line["marks"] or line["part"] or line["why"]
     assert "normal" not in str(line)
 
 
@@ -103,14 +103,19 @@ def test_anything_not_listed_stays_hidden(row: dict[str, Any]) -> None:
     assert weak([row]) == []
 
 
-def test_each_line_has_its_words() -> None:
-    """Every mark and group a line can carry is in the catalog, in each language."""
-    rows = [_repeat("ZFHX3", 1, 1), *(_repeat(g, 1, 2) for g in REPEATS), _research(),
-            *(_blood(s, "unassessed") for s in BLOOD), _mito(0.9), _insertion(scramble="L1 Plus 5"),
-            _held("paralogs:AMY1", {"type": "paralog_copy_number"}, {"P": {"copies": 6}})]  # fmt: skip
-    lines = weak(rows)
-    assert len(lines) == len(rows)
+def test_every_research_score_says_why_it_is_weak() -> None:
+    """Each has its one reason, and every reason a line can carry is a heading in each
+    language; a score this version no longer lists reads as not chosen."""
+    listed = {s.pgs_id for s in load_research_scores()}
+    assert set(_reasons()) == listed
+    reasons = {*_reasons().values(), "not_chosen", "score_part", "repeat_same_length"}
+    reasons |= {*REPEATS.values(), "blood", "amy1", "insertion", "mito"}
     for lang in LANGUAGES:
-        said = messages(lang)
-        assert {m for x in lines for m in x["marks"]} == set(said["weak_marks"])
-        assert {x["group"] for x in lines} == set(said["weak_groups"])
+        assert set(messages(lang)["weak_groups"]) == reasons
+    gone = {**_research(), "id": "pgsc_calc:research:PGS9"}
+    assert [x["group"] for x in weak([gone])] == ["not_chosen"]
+
+
+def test_every_score_has_its_russian_name() -> None:
+    conditions = {s.condition for s in (*load_scores(), *load_research_scores())}
+    assert {c for c in conditions if c.lower() not in names()["ru"]} == set()

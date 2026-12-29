@@ -1356,7 +1356,7 @@ def test_rows_show_each_claim_types_result(
     for shown in (
         "Y-гаплогруппа R1b-M269",
         "митохондриальная гаплогруппа H1a",
-        "Coronary artery disease: 91.5-й перцентиль",
+        "ишемическая болезнь сердца: 91.5-й перцентиль",
         "z 1.37 (популяция EUR",
         "stop_gained, ENSP1:p.Arg41Ter",
         "HTT: CAG 17/20, норма",
@@ -1385,7 +1385,7 @@ def test_pgs_headline_names_weak_power(
     seed(con, [weak])
     data = {**payload(con, None, NO_CACHE, lang="ru"), "default": "low|conflicting|"}
     lines = _rendered(data, tmp_path)["feed"]["text"].split("\n")
-    assert f"depression: 91.5-й перцентиль, {WEAK}" in lines
+    assert f"депрессия: 91.5-й перцентиль, {WEAK}" in lines
 
 
 def test_pgs_headline_says_which_end_is_unfavourable_only_where_it_is_the_low_one(
@@ -1421,7 +1421,7 @@ def test_pgs_headline_without_weak_is_unchanged(
     seed(con, [r for r in RESULT_ROWS if r.id == "pgsc_calc:PGS000018"])
     data = {**payload(con, None, NO_CACHE, lang="ru"), "default": "low|conflicting|"}
     text = _rendered(data, tmp_path)["feed"]["text"]
-    assert "Coronary artery disease: 91.5-й перцентиль" in text.split("\n")
+    assert "ишемическая болезнь сердца: 91.5-й перцентиль" in text.split("\n")
     assert WEAK not in text
 
 
@@ -1465,7 +1465,7 @@ def test_pgs_line_shows_decile(con: duckdb.DuckDBPyConnection, tmp_path: Path) -
     seed(con, [row])
     data = {**payload(con, None, NO_CACHE, lang="ru"), "default": "low|conflicting|"}
     text = _rendered(data, tmp_path)["feed"]["text"]
-    assert "Coronary artery disease: 10-й дециль" in text
+    assert "ишемическая болезнь сердца: 10-й дециль" in text
     assert "перцентиль" not in text
     assert "z 1.37, Z_norm2 1.2 (популяция EUR" in text
 
@@ -2394,8 +2394,8 @@ def test_the_weak_section_is_no_finding(tmp_path: Path) -> None:
     seed(con, rows)
     data = payload(con, None, NO_CACHE)
     score = {"decile": 8, "percentile": 74.0, "match_rate": 0.71}
-    data["weak"].append({"id": "pgsc_calc:PGS7", "group": "scores", "name": "BMI", "marks": [],
-                         "trait_efo": "EFO_0004340", "score": score, "part": 0.71, "why": None})  # fmt: skip
+    data["weak"].append({"id": "pgsc_calc:PGS7", "group": "score_part", "name": "gout",
+                         "trait_efo": "EFO_0004340", "score": score, "part": 0.71, "why": "in 916 twins"})  # fmt: skip
     assert "expansionhunter:CACNA1A" in data["closed"]
     page = _rendered(data, tmp_path)
     without = _rendered({**data, "weak": []}, tmp_path)
@@ -2403,11 +2403,16 @@ def test_the_weak_section_is_no_finding(tmp_path: Path) -> None:
         assert page[part] == without[part]
     text = page["weak"]["text"].replace("\n", " ")
     assert "Weak or unchecked: 2. None of it is a finding; the closed topic" in text
-    assert "ABO :  AB, ABO*A.01/ABO*B.01 read from DNA, never checked" in text
-    assert "BMI (PGS7) :  8th decile only 71% of the score could be read" in text
+    assert "Blood groups read from DNA, never checked against a known answer;" in text
+    assert "ABO :  AB, ABO*A.01/ABO*B.01  ·  more exact:  serology" in text
+    assert (
+        "under 75% could be read: 1 gout (PGS7) :  8th decile, 71% of the score read"
+        in text
+    )
     assert "more exact:  height, weight and waist measurement" in text
-    assert "more exact:  serology" in text and "CACNA1A" not in text
+    assert "How it was checked in 916 twins" in text and "CACNA1A" not in text
     assert not page["weak"].get("open")
+    assert not any(d["open"] for d in page["weak"]["details"])
     assert '<details class="note" id="weak"></details>' in render(data)
     opened = _rendered(data, tmp_path, actions=OPEN_TOPIC)["weak"]["text"]
     assert "unchecked: 3. None of it is a finding\n" in opened
@@ -2417,6 +2422,10 @@ def test_the_weak_section_is_no_finding(tmp_path: Path) -> None:
     russian = _rendered(data, tmp_path, "#q=abo", [("lang-ru", "", "click")])["weak"]
     assert "Слабое или непроверенное: 1." in russian["text"]
     assert "не для переливания" in russian["text"]
+    assert "серологическое исследование" in russian["text"]
+    for name in ("подагра", "gout"):  # a name is found in either language
+        switched = _rendered(data, tmp_path, f"#q={name}", [("lang-ru", "", "click")])
+        assert "меньше чем на 75%: 1\nподагра (PGS7)" in switched["weak"]["text"]
     assert "@media print { #weak { display: none; } }" in _resource("dashboard.css")
 
 

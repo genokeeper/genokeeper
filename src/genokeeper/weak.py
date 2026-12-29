@@ -5,9 +5,12 @@ calibration table withheld that may be shown with a mark (how accurate, or why u
 value known to mislead (FMR1, AFF2 and RFC1, a long deletion the read depth contradicts, a
 mitochondrial level under `MITO_SHOWN`, PharmCAT's read-backed phase) and a score for the other
 sex. No line carries a verdict: what the statement would be were its value true stays with the
-agent (`claim.withheld`). A line is not a finding, so no view, count or group holds it."""
+agent (`claim.withheld`). Each line has the one reason it is weak (`group`, a heading of
+`weak_groups` in the catalog). A line is not a finding, so no view, count or group holds it."""
 
 from collections.abc import Iterable
+from functools import cache
+from importlib.resources import files
 from typing import Any
 
 from genokeeper.sources.prs import MIN_OVERLAP
@@ -15,7 +18,7 @@ from genokeeper.store.db import Kind
 
 # Below this level the calibration libraries gave heteroplasmies that count as false.
 MITO_SHOWN = 0.60
-# The withheld repeat sizes that may be shown, each with its mark (`weak_marks` in the catalog).
+# The withheld repeat sizes that may be shown, each with why it is weak.
 REPEATS = {
     "ZFHX3": "repeat_unproven",
     "THAP11": "repeat_unproven",
@@ -28,17 +31,27 @@ REPEATS = {
 BLOOD = {"ABO", "FUT3", "C4A", "C4B", "CTL2", "MAM", "PIGG", "XG"}
 
 
-def _score(claim: dict[str, Any], score: dict[str, Any]) -> dict[str, Any] | None:
+@cache
+def _reasons() -> dict[str, str]:
+    """Why each research score is weak, by its PGS Catalog id."""
+    path = files("genokeeper").joinpath("resources", "pgs", "weak_reasons.tsv")
+    lines = path.read_text("utf-8").splitlines()
+    rows = [line.split("\t") for line in lines if not line.startswith("#")][1:]
+    return {pgs_id: reason for pgs_id, reason in rows}
+
+
+def _score(
+    claim: dict[str, Any], score: dict[str, Any], group: str
+) -> dict[str, Any] | None:
     if score.get("decile") is None and score.get("percentile") is None:
         return None
     rate = score["match_rate"]
     return {
-        "group": "scores",
+        "group": group,
         "name": claim["condition"],
         "trait_efo": claim.get("trait_efo"),
         "score": score,
         "part": rate if rate < MIN_OVERLAP else None,
-        "marks": [],
         "why": claim.get("why"),
     }
 
@@ -48,40 +61,39 @@ def _line(row: dict[str, Any]) -> dict[str, Any] | None:
     claim = row["claim"] or {}
     source, kind = row["sources"][0]["source"], claim.get("type")
     if kind == "pgs_research" and row["kind"] == Kind.FINDING:
-        return _score(claim, row["effect"]["score"])
+        # A score an older run holds and the list no longer does has no reason of its own.
+        group = _reasons().get(row["id"].split(":")[-1], "not_chosen")
+        return _score(claim, row["effect"]["score"], group)
     if row["kind"] != Kind.UNASSESSED or not claim.get("withheld"):
         return None
     held = claim["withheld"][0]
     value, reason = held["value"], held["reason"]
     test = (held["confirm"] or "").removeprefix("needs confirmation by ")
     if source == "pgsc_calc" and kind == "pgs" and reason.startswith("score overlap"):
-        return _score(claim, value)
+        return _score(claim, value, "score_part")
     if kind == "insertion" and set(value["callers"]) == {"scramble"}:
         family = value["callers"]["scramble"].split()[0]
-        found = {"group": "other", "name": row["gene"], "family": family}
-        return {**found, "marks": ["insertion"], "test": test}
-    # The marks below say what the calibration found, so they hold for its reasons only.
+        found = {"group": "insertion", "name": row["gene"], "family": family}
+        return {**found, "test": test}
+    # The other reasons say what the calibration found, so they hold for its own only.
     if not reason.startswith("not covered: "):
         return None
     if kind == "repeat_expansion" and row["gene"] in REPEATS:
-        mark = REPEATS[row["gene"]]
+        group = REPEATS[row["gene"]]
         sizes = [{k: a[k] for k in ("repeats", "ci")} for a in value["alleles"]]
-        if mark == "repeat_unproven" and len({a["repeats"] for a in sizes}) == 1:
-            mark = "repeat_same_length"
-        found = {"group": "repeats", "name": row["gene"], "sizes": sizes}
-        return {**found, "marks": [mark], "test": test}
+        if group == "repeat_unproven" and len({a["repeats"] for a in sizes}) == 1:
+            group = "repeat_same_length"
+        return {"group": group, "name": row["gene"], "sizes": sizes, "test": test}
     if row["id"] == "paralogs:AMY1":
         copies = sorted({v["copies"] for v in value.values()})
-        found = {"group": "other", "name": "AMY1", "copies": copies}
-        return {**found, "marks": ["amy1"], "test": test}
+        return {"group": "amy1", "name": "AMY1", "copies": copies, "test": test}
     if kind == "blood_group" and claim["system"] in BLOOD:
         partly = held["would_be"] == Kind.UNASSESSED
-        marks = ["blood", *(["blood_partly"] if partly else [])]
         found = {"group": "blood", "name": claim["system"], "blood": value}
-        return {**found, "marks": marks, "test": test}
+        return {**found, "partly": partly, "test": test}
     if kind == "mitomap" and value["level"] >= MITO_SHOWN:
-        found = {"group": "other", "name": claim["allele"], "level": value["level"]}
-        return {**found, "marks": ["mito"], "test": test}
+        level = value["level"]
+        return {"group": "mito", "name": claim["allele"], "level": level, "test": test}
     return None
 
 
