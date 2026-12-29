@@ -578,7 +578,11 @@ def _site_block(site: dict[str, Any]) -> str:
     lines = [_text_block(site)]
     if site["id"] == CFTR_REPEAT_ID:
         return "\n".join([*lines, f"  {CFTR_REPEAT_LINE}"])
-    lines.append(f"  claim: {site['classification']}; condition: {site['condition']}")
+    two = (site["claim"] or {}).get("two_copies_condition")
+    lines.append(
+        f"  claim: {site['classification']}; condition: {site['condition']}"
+        + (f"; only with two damaged copies: {two}" if two else "")
+    )
     panel = _source(site) == PANELAPP_TOOL
     text = PANEL_ANSWER_TEXT if panel else _ANSWER_TEXT[Answer(site["answer"])]
     lines.append(f"  answer: {text}")

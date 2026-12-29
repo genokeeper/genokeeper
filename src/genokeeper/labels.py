@@ -85,6 +85,13 @@ def _diseases() -> re.Pattern[str]:
     return re.compile("|".join(sorted(_listed()["condition"])))
 
 
+def named_conditions(claim: dict[str, Any]) -> str:
+    """Every disease a claim names, `|`-separated: its `condition`, then on a row about one
+    copy those that need two (`sources.panel.TWO_COPIES`)."""
+    both = (claim.get("condition"), claim.get("two_copies_condition"))
+    return "|".join(filter(None, both))
+
+
 def sensitive(
     gene: str | None, source: str | None, claim: dict[str, Any], rsid: str | None
 ) -> bool:
@@ -95,7 +102,7 @@ def sensitive(
     if gene in listed["repeat"] and source == REPEATS_TOOL:
         return True
     # ClinVar separates the diseases of a record with `|`, MITOMAP with ` / `.
-    read = (claim.get("condition") or "").lower().replace("_", " ")
+    read = named_conditions(claim).lower().replace("_", " ")
     named = [
         part
         for part in re.split(r"\|| / ", read)

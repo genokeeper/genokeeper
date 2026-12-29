@@ -95,6 +95,8 @@ class RunContext:
     validity_source: Mapping[str, str] = field(default_factory=dict)
     # Gene -> its diseases by ClinGen and GenCC both (`evidence.gencc.gene_diseases`).
     diseases: Mapping[str, list[Curation]] = field(default_factory=dict)
+    # Gene -> GenCC's submissions as filed (`evidence.gencc.load_gencc`).
+    submissions: Mapping[str, list[Curation]] = field(default_factory=dict)
     # The genes ClinGen's dosage score says one lost copy of is enough (score 3).
     haploinsufficient: Collection[str] = frozenset()
 

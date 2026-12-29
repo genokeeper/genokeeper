@@ -347,6 +347,18 @@ def test_possible_carrier_3b_deletion(con: duckdb.DuckDBPyConnection) -> None:
     assert risk["answer"] == Answer.NEEDS_CONFIRMATION
 
 
+def test_the_text_names_apart_what_needs_two_copies(
+    con: duckdb.DuckDBPyConnection,
+) -> None:
+    claim = {"type": "clinvar_germline", "condition": None}
+    seed(
+        con,
+        [Row("clinvar:1", gene="ATM", claim={**claim, "two_copies_condition": "A-T"})],
+    )
+    (site,) = genotype(con, None, gene="ATM").to_json()["sites"]
+    assert "condition: None; only with two damaged copies: A-T" in _site_block(site)
+
+
 def test_possible_carrier_text(con: duckdb.DuckDBPyConnection) -> None:
     """The text output says a possible carrier needs confirmation, and its deletion line
     names each way a deletion is confirmed."""

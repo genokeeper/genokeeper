@@ -52,6 +52,7 @@ from genokeeper.evidence.medlineplus import (
     MedlinePlus,
     load_medlineplus,
 )
+from genokeeper.labels import named_conditions
 from genokeeper.lang import LANGUAGES, Language, language
 from genokeeper.parallel import map_until_failure
 from genokeeper.pipeline import _newest_dated
@@ -261,7 +262,7 @@ def grounding(finding: dict[str, Any], medlineplus: MedlinePlus | None) -> list[
     if medlineplus is None:
         return sources
     summaries = [medlineplus.genes.get(finding["gene"] or "")]
-    for part in ((finding["claim"] or {}).get("condition") or "").split("|"):
+    for part in named_conditions(finding["claim"] or {}).split("|"):
         summaries.append(medlineplus.condition(part))
     for summary in summaries:
         if summary is not None and summary.id not in {s.id for s in sources}:

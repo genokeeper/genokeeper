@@ -62,12 +62,24 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   recessive. In ClinVar's release of 2026-12-08 this changes 445 records: 393 pathogenic ones in DEPDC5 and 46 in HNRNPU, and 6 with
   conflicting classifications, which stay graded as conflicting. Another 14 pathogenic records there, half of them changes of
   one amino acid, stay no finding at one copy, which does not rule the epilepsy out (BR-254).
+- **One copy of a truncating variant in IFT140 is now a risk of polycystic kidney disease, no longer "no finding".** ClinGen says
+  that one lost copy of the gene causes it by itself, and a deletion there was already shown so. The reason adds that
+  the kidneys usually keep working and that not every carrier falls ill. In that release this changes 230 records: 227
+  pathogenic ones, and 3 with conflicting classifications, which stay graded as conflicting. A variant there that stays no
+  finding now says that this does not rule the kidney disease out (BR-275).
+- **A risk of one copy is headed with what one copy can cause, where the sources tell the two apart.** Many ClinVar records name both, or only the
+  second: one copy of a pathogenic *ATM* variant read "Ataxia-telangiectasia". Such a row is now headed with what one copy can cause, and the
+  other names follow after "only with two damaged copies". Where no source names a disease of one copy for the variant, the
+  heading is ClinVar's class alone. A name moves only where it says "recessive" itself or ClinGen calls the disease recessive
+  alone and nothing speaks against it; in *IFT140* agreeing submissions to GenCC are enough. In that release this changes the
+  heading of 24,552 records in 255 genes, and no result's grade. Where the evidence is thinner the name stays at the head: 13,576
+  records still name there a disease that the sources call only recessive (BR-282, BR-291).
 - **One copy in DEPDC5 or HNRNPU now comes with its explanation.** The reason names the disease ClinGen gives for the
   gene (focal epilepsy; complex neurodevelopmental disorder), also where ClinVar's own record names none. For DEPDC5
   it adds that not everyone with such a copy falls ill. A variant there that stays no finding says that this does not
   rule the disease out. And one lost copy of ABCB4, still carrier status, says that it can itself cause gallstones, or
   cholestasis, for example in pregnancy, though most people with one never fall ill. With a second
-  variant, a deletion, a copy-number loss or an insertion in one of these genes, the reason speaks of both copies when both are hit, and
+  variant in one of these genes, the reason speaks of both copies when both are hit, and
   when the data cannot tell, it says so and what each would mean. For DEPDC5 both copies are linked to a childhood
   epilepsy that also affects development (BR-269).
 - **A small variant now says when a possible deletion was called in the same recessive gene.** Before, nothing said that the two
@@ -110,9 +122,14 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **Thirteen polygenic scores say that their heaviest variant is not read, and how much of the score's weight it holds.** It is
   most for SHBG (75%), psoriasis (68%), gallstones (60%), chronic lymphocytic leukaemia and light brown hair (40%). The grade
   does not change (BR-268).
+- **An evaluation of a polygenic score counts only when the people tested took no part in building the score, and each one now has a
+  record of how that is known.** One did not pass and is gone (prostate cancer, the MCCS cohort; another cohort keeps the grade). Two
+  grades fall from "moderate" to "limited", because it is not known whether the people tested took part: hypertension (European) and
+  type 2 diabetes (East Asian). The reason says so, and both scores name the more exact test (BR-290).
+- **A run goes on when no chosen polygenic score's file can be read.** It stopped; now it says so and leaves these scores unassessed.
 - **Every weak polygenic score names the more exact test, or says that there is none**, such as an ultrasound for fibroids or
-  antibodies in blood for coeliac disease. A score for a blood value sends you to the laboratory, as before. The coeliac text says that your HLA-DQ result can say the opposite, and that it is then the one to go
-  by. The texts for fibroids, fatty liver, glioma and five others say more exactly what was measured, and the FEV1/FVC score now
+  antibodies in blood for coeliac disease. A score for a blood value sends you to the laboratory, as before. A score whose file cannot be
+  read names it too. The coeliac text gives your HLA-DQ result first and says that most people with HLA-DQ2 or -DQ8 never get the disease. The texts for fibroids, fatty liver, glioma and five others say more exactly what was measured, and the FEV1/FVC score now
   tells the assistant that its low end is the unfavourable one.
 - **One broken scoring file no longer leaves a whole set of polygenic scores unassessed.** Only its own score is not assessed, with
   what is wrong with the file, and the bootstrap keeps an earlier readable file. The next run reads all scoring files
