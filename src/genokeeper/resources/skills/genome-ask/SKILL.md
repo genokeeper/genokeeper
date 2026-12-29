@@ -387,7 +387,18 @@ Each finding has these keys:
     inheritance (mitochondrial DNA)` marks a chrM claim. `ClinGen rates the gene … for A;
     one copy is read by the other diseases …`: speak of those, not of A. `ClinGen rates
     the gene … for A; graded by another disease the record names, B (…)`: speak of B, and say that the
-    gene's link to A is not established.
+    gene's link to A is not established. `ClinGen says that one lost copy of this gene is
+    enough to cause …`: name that disease, also where ClinVar's condition is "not provided".
+    `not everyone with one lost copy of DEPDC5 falls ill …`: always say so beside the risk.
+    `one lost copy of ABCB4 can itself cause …`: the user is not only a carrier; say what it
+    can cause and that most people with one never fall ill, with no number: the sources give
+    none. `it is not known whether one or both copies are hit; if one: …; if both: …`: give
+    both cases and pick neither; testing a parent can settle it. `two damaged copies of ABCB4
+    are linked to …`, `two damaged copies of DEPDC5 are linked to …` and `no source used here
+    says what losing both copies changes`: both copies are hit, so never speak of one lost
+    copy. `one lost copy of this gene is enough to cause …, and ClinVar
+    does not say whether this variant loses the copy`, on one copy that is no finding: never
+    read it as "no risk"; a geneticist can judge the variant.
 - `effect` — null when the source gives none (ClinVar findings); any part may
   be null. Never derive an absolute risk from a relative one, or from a score:
   - `relative`: the effect as the source gives it:
@@ -1438,8 +1449,11 @@ track's; a deletion common in gnomAD-SV is not shown.
   deletions the screen found, per band; validity `limited`); without
   them say "deletions were not screened in this run", and give the reason of the unassessed
   `deletions:screen` statement (`show deletions:screen --json`). Never "no deletion".
-- A deletion is not paired with a small variant in the same gene for compound
-  heterozygosity: each stands on its own.
+- `a possible … was called in this gene as well; it is not confirmed, and …; only if it is real
+  and on the other copy would both copies be hit; …`, on a small variant: the result stays what it
+  is alone, so a carrier is a carrier. Say that a possible deletion (or other loss) was called too,
+  with its chance of being false and what confirms it, and never that both copies are hit. The
+  loss's own row says `a small variant was found in this gene as well; …`.
 
 ## Stage 3c: identity, coverage, sex chromosomes, allele fraction
 
