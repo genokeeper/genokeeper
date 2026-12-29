@@ -536,6 +536,7 @@ def cnv_versions(lab: Path, fasta_sha: str, grading: Grading) -> dict[str, str]:
             [spikein.SEED, spikein.N_PER, spikein.EXON_COUNTS, spikein.FLANK_CAP]
             + [spikein.MIN_SPIKE, spikein.SPACING]
         ),
+        "pairing": "most overlap first",  # `cnv.screen.merge_depth` (BR-211)
         "cnv_step": CNV_STEP_VERSION,
         "cnvpytor_step": CNVPYTOR_STEP_VERSION,
         "dysgu_step": DYSGU_STEP_VERSION,
@@ -560,6 +561,7 @@ def insertion_versions(lab: Path, fasta_sha: str, grading: Grading) -> dict[str,
         "repeats": sha256_file(giab / grading.strata["low_complexity"]),
         "gnomad_sv": sha256_file(sv_files(lab).gnomad),
         "insertions": _thresholds(grading.insertions),
+        "reach": "one base",  # an insertion's over the targets (BR-037)
         "scramble_margin": str(SCRAMBLE_MARGIN),
         "between_callers": " ".join(BETWEEN_CALLERS),
         "against_truth": " ".join(AGAINST_TRUTH),

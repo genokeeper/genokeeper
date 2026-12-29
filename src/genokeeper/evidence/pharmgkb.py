@@ -33,7 +33,8 @@ is (`panel.build.normalise_records`) (builder's call). Single-base variants only
 annotation's genotypes (`AG`) must hold both the allele's REF and ALT, which, PharmGKB
 writing them on GRCh38's plus strand, also refuses an allele read on the other strand; and
 exactly one of the rsID's alleles must match. An annotation of haplotypes (`CYP2A6*1,
-CYP2A6*2`, an HLA allele) has no caller here: it is counted, not located.
+CYP2A6*2`, an HLA allele) is not located: in a gene PharmCAT calls it is matched to PharmCAT's
+diplotype instead (`evidence.star_alleles`, BR-231); in any other it is counted.
 
 An annotation holds one text per genotype (`Annotation Text`), and which genotype it calls
 the worse one is its own: often the reference homozygote (ITPA rs1127354: "CC ... increased
@@ -104,6 +105,12 @@ _LAYOUTS = (
     ),
 )
 LEVELS = {"1B": Validity.STRONG, "2A": Validity.MODERATE, "2B": Validity.MODERATE}
+# ClinPGx's own words for what a level says (clinpgx.org/page/clinAnnLevels, read 2026-11-13).
+LEVEL_WORDS = {
+    "1B": "a high level of evidence",
+    "2A": "a moderate level of evidence",
+    "2B": "a moderate level of evidence",
+}
 # The level the research layer reads (slice 3f); limited, as every research association is.
 RESEARCH_LEVEL = "3"
 # ClinPGx's name for the statins as a class, and those PharmCAT 3.5.1 names one by one.
@@ -384,7 +391,7 @@ def read_clinical_annotations(path: Path) -> ClinicalAnnotations:
         if level in LEVELS or level == RESEARCH_LEVEL:
             said = genotypes.get(row[id_column], [])
             texts = {
-                _label(g): t
+                (g if g.startswith("*") else _label(g)): t  # sorted, *10 would read *01
                 for g, t in said
                 if not DOSING.search(t) and not _AMOUNT.search(t)
             }

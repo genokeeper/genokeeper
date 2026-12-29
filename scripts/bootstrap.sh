@@ -45,7 +45,7 @@
 #               md5checksums.txt, unpacked with a .fai to genokeeper.config.unmasked_fasta
 #               (the one definition of the path, where `genokeeper build-faf` reads it and
 #               CRAMs written before the masked reference decode);
-#   tools38     bwa 0.7.19 and mosdepth 0.3.14 (brew), rtg-tools 3.13 (its release zip,
+#   tools38     bwa 0.7.19 and mosdepth 0.3.15 (brew), rtg-tools 3.13 (its release zip,
 #               sha256-pinned, with Homebrew's openjdk) in tools/rtg-tools-3.13/; each
 #               version checked (another bwa or mosdepth version is a warning); no
 #               manifest row;
@@ -235,7 +235,10 @@ grch38_name=GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.gz
 # Versions and checksums are pinned here: a file that differs is refused, a bwa or mosdepth
 # version that differs is a warning.
 bwa_version=0.7.19
-mosdepth_version=0.3.14
+# Homebrew's. Bioconda has no 0.3.15 and builds 0.3.14 on htslib 1.24, so the Linux lock keeps
+# both, and samtools and bcftools 1.24 with them (2026-12-27): the output is the same.
+mosdepth_version=0.3.15
+if [ "$host" = Linux-x86_64 ]; then mosdepth_version=0.3.14; fi
 rtg_version=3.13
 rtg_url=https://github.com/RealTimeGenomics/rtg-tools/releases/download/$rtg_version/rtg-tools-$rtg_version-nojre.zip
 # sha256 of the release zip, computed on its download of 2026-10-19 (GitHub publishes none).
@@ -325,14 +328,18 @@ PGS001789 PGS002768 PGS002378 PGS004156 PGS004606 PGS004884
 PGS019980 PGS001794 PGS012555 PGS004873 PGS000754 PGS002726
 PGS004254 PGS004253 PGS000820 PGS001787 PGS002755 PGS001788
 PGS000705 PGS004614 PGS019967 PGS019973 PGS019983 PGS004885
-PGS000134 PGS002802 PGS000882"
+PGS000134 PGS002802 PGS000882 PGS004882 PGS004883 PGS001791
+PGS020001 PGS002288"
 # The research scores (genokeeper.prs.scores.load_research_scores): scores outside the chosen
 # set, a separate step so that adding one never re-fetches a chosen file.
 pgs_research_ids="PGS002746 PGS003753 PGS002790 PGS003724 PGS004427 PGS003573
 PGS002231 PGS002786 PGS000133 PGS002342 PGS004451 PGS002209
 PGS000205 PGS000908 PGS004161 PGS003492 PGS004799 PGS002143
 PGS002254 PGS002255 PGS002168 PGS002193 PGS002133 PGS003485
-PGS002201 PGS002813 PGS002033"
+PGS002201 PGS002813 PGS002033 PGS005265 PGS005262 PGS004465
+PGS004463 PGS004471 PGS004473 PGS004472 PGS004468 PGS004933
+PGS002092 PGS002093 PGS002225 PGS002204 PGS001259 PGS000947
+PGS002292 PGS000738 PGS000461 PGS003447 PGS004244"
 # The HGDP+1kGP reference panel (15,953,388,718 B, 2023-10-05), md5 as the PGS Catalog's
 # resources/md5s.txt publishes it (read 2026-10-21).
 pgs_panel_name='pgsc_HGDP+1kGP_v1.tar.zst'
@@ -882,6 +889,7 @@ rtg_ok() {
 warn_version() {
   local v
   v=$(tool_version "$1")
+  case "$1 $v" in "mosdepth 0.3.14" | "mosdepth 0.3.15") return 0 ;; esac # the same output
   [ "$v" = "$(pinned_version "$1")" ] ||
     say "warning: $1 ${v:-of an unknown version} is not the tested $(pinned_version "$1")"
 }

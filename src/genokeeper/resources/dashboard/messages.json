@@ -13,6 +13,10 @@
     "en": "This file was made without DRAGEN's machine-learning step. Its confidence numbers are on an older scale, which genokeeper has checked on one public genome.",
     "ru": "Файл получен без шага машинного обучения DRAGEN. Его оценки уверенности — в старой шкале, которую genokeeper проверил на одном публичном геноме."
   },
+  "other_depth_note": {
+    "en": "Error rates were measured at another depth: {ours} billion bases in this run, {measured} in the calibration samples. With fewer bases the true rates may be higher.",
+    "ru": "Вероятности ошибки измерены при другой глубине: {ours} млрд оснований в этом запуске, {measured} в калибровочных образцах. Если оснований меньше, ошибок на деле может быть больше."
+  },
   "tab_feed": {"en": "Feed", "ru": "Лента"},
   "tab_changes": {"en": "Changes", "ru": "Изменения"},
   "search_label": {"en": "Search", "ru": "Поиск"},
@@ -46,8 +50,8 @@
   },
   "no_percentile": {"en": "percentile not determined", "ru": "перцентиль не определён"},
   "traits": {
-    "en": {"lactase": "lactase persistence in adults", "ADH1B": "Arg48His, alcohol breakdown rate", "ACTN3": "R577X, fast-twitch muscle fibre protein", "TAS2R38": "bitter taste perception", "CYP1A2": "−163C>A, caffeine breakdown rate", "FUT2": "secretor status", "ABCC11": "earwax type", "MC1R": "red-hair variants", "HERC2": "eye colour", "AMPD1": "Q12X, muscle AMPD1 enzyme", "CCR5": "Δ32, HIV-1 co-receptor"},
-    "ru": {"lactase": "сохранение лактазы у взрослых", "ADH1B": "Arg48His, скорость распада алкоголя", "ACTN3": "R577X, белок быстрых мышечных волокон", "TAS2R38": "восприятие горького вкуса", "CYP1A2": "−163C>A, скорость распада кофеина", "FUT2": "статус секретора", "ABCC11": "тип ушной серы", "MC1R": "варианты рыжих волос", "HERC2": "цвет глаз", "AMPD1": "Q12X, мышечный фермент AMPD1", "CCR5": "Δ32, корецептор ВИЧ-1"}
+    "en": {"lactase": "lactase persistence in adults", "ADH1B": "Arg48His, alcohol breakdown rate", "ACTN3": "R577X, fast-twitch muscle fibre protein", "TAS2R38": "bitter taste perception", "CYP1A2": "−163C>A, caffeine breakdown rate", "FUT2": "secretor status", "ABCC11": "earwax type", "MC1R": "red-hair variants", "HERC2": "eye colour", "AMPD1": "Q12X, muscle AMPD1 enzyme", "CCR5": "Δ32, HIV-1 co-receptor", "ALDH2": "Glu504Lys, acetaldehyde breakdown after alcohol", "Gilbert": "UGT1A1, Gilbert syndrome genotype"},
+    "ru": {"lactase": "сохранение лактазы у взрослых", "ADH1B": "Arg48His, скорость распада алкоголя", "ACTN3": "R577X, белок быстрых мышечных волокон", "TAS2R38": "восприятие горького вкуса", "CYP1A2": "−163C>A, скорость распада кофеина", "FUT2": "статус секретора", "ABCC11": "тип ушной серы", "MC1R": "варианты рыжих волос", "HERC2": "цвет глаз", "AMPD1": "Q12X, мышечный фермент AMPD1", "CCR5": "Δ32, корецептор ВИЧ-1", "ALDH2": "Glu504Lys, распад ацетальдегида после алкоголя", "Gilbert": "UGT1A1, генотип синдрома Жильбера"}
   },
   "trait_results": {
     "en": {"likely": "likely", "unlikely": "unlikely", "two strong": "two copies with a strong variant", "one strong": "one strong variant", "weak only": "weak variants only", "none": "no red-hair variant found"},
@@ -163,7 +167,7 @@
       "MONDO_0005041": "an eye examination",
       "MONDO_0005150": "an eye examination",
       "MONDO_0005346": "an abdominal ultrasound",
-      "MONDO_0005350": "an abdominal ultrasound"
+      "MONDO_0005350": "an ultrasound of the abdominal aorta"
     },
     "ru": {
       "EFO_0004340": "измерение роста, веса и талии",

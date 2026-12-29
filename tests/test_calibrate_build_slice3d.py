@@ -21,6 +21,7 @@ from fixtures.genome_mini import (
     LARGE_REGION,
     FakeDeletions,
     FakeSlice3d,
+    dellys_ratio,
     lab_paths,
     write_clingen_regions,
     write_paralog_models,
@@ -28,7 +29,7 @@ from fixtures.genome_mini import (
 )
 from test_calibrate_deletions import _gnomad, _hg002_lab, _strata
 
-from genokeeper import insertions, paralogs, smn, tools
+from genokeeper import insertions, paralogs, pipeline, smn, tools
 from genokeeper.calibrate import build, calibration_dir, tables
 from genokeeper.calibrate.build import (
     ROWS,
@@ -40,6 +41,7 @@ from genokeeper.calibrate.build import (
 from genokeeper.calibrate.classes import (
     OUTSIDE_BENCHMARK,
     OUTSIDE_VERSION,
+    geometry,
     open_class_table,
 )
 from genokeeper.calibrate.records import (
@@ -71,6 +73,7 @@ from genokeeper.evidence.clingen import DOSAGE_FILE
 from genokeeper.masking import masked_bed
 from genokeeper.pgx import cyp2d6
 from genokeeper.pipeline import RunRefused
+from genokeeper.regions import read_bed
 
 SLICE3D_TABLES = ("cnv", "insertions", "paralogs")
 # The scratch lab's GRCh38 contigs: chr20 holds every HG002 fixture call, chrX and chrY tell
@@ -169,6 +172,7 @@ class Lab:
         self.recorded = Recorded(lab, self.slice3d.over(self.deletions))
         for module in (deletion_callers, deletion_truvari, cnv_callers, smn, cyp2d6):
             monkeypatch.setattr(module, "run_container", self.recorded)
+        monkeypatch.setattr(pipeline, "over_readable", dellys_ratio)
         for module in (insertions, paralogs):
             monkeypatch.setattr(module, "run_container", self.recorded)
             monkeypatch.setattr(module, "run_tool", self.slice3d.tool)
@@ -297,7 +301,8 @@ def test_build_deletions_uses_judge_library(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """3b's table, its judging moved into `judge_library` (once per library), is the table
-    3b's own loop measured on its fixture library (its digest taken at bb93de1)."""
+    3b's own loop measured on its fixture library less its one call of 1 Mb or more that the
+    depth contradicts (BR-044). `h` reads the screen genes' exons: a new list moves it alone."""
     paths = _hg002_lab(tmp_path, monkeypatch, (2000, 200, 40))
     judged: list[Path] = []
     judge = build.judge_library
@@ -318,10 +323,10 @@ def test_build_deletions_uses_judge_library(
         sort_keys=True,
     )
     assert hashlib.sha256(document.encode()).hexdigest() == (
-        "18c847d75386b6820713fc3d747e5fed2dbef4dc05e0cbea2b794671e15eb080"
+        "540fb280ea13ad29416538aff541de7ee22b51254defca763f0f93a60788df35"
     )
     assert {band: terms.calls for band, terms in table.bands.items()} == {
-        "long": 68,
+        "long": 66,
         "short": 186,
     }
 
@@ -469,6 +474,10 @@ def test_pcr_library_read_as_cram_only(lab: Lab) -> None:
     }
     short = ins.measured["pcrfree"]["short"]
     assert short["calls"] > 0 and (short["truth"], short["found"]) == (2, 2)
+    # An insertion is a point, whatever its inserted length (BR-037).
+    bench = truth_files(lab.lab)[1]
+    g = geometry(targets(load_exons(), grading.insertions.exon_margin), read_bed(bench))
+    assert ins.bands["short"].h == pytest.approx(g.reach(1) / g.region_bp)
     assert [(cram, threads) for cram, _, _, threads in lab.spiked] == [
         ("pcrfree", 2),
         ("pcr", 2),

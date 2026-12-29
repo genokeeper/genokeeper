@@ -1,6 +1,6 @@
 """The repeat loci's thresholds and ExpansionHunter's calls as the grading reads them.
 
-The thresholds are STRchive v2.28.0's, written into `[repeat_loci]` of config/grading.toml;
+The thresholds are STRchive v2.31.0's, written into `[repeat_loci]` of config/grading.toml;
 a repeat count between two of a locus's classes is a `GAP`, which the grading treats as
 borderline. Each locus is graded by its `Rule`: slice 3a's eleven and TCF4 and PABPN1 by
 the standard one, the rest (slice 3e) exclusion-only.

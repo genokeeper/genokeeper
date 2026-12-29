@@ -3,7 +3,8 @@
 `stage3a.GRCh38.json` is the variant catalog ExpansionHunter and REViewer read for the repeat
 loci (the `locus_id`s of `[repeat_loci]` in config/grading.toml: slice 3a's eleven and slice
 3e's thirteen) and for RFC1 and CFTR. The name is slice 3a's, kept so the paths that name it
-stay valid.
+stay valid. The thresholds are STRchive v2.31.0's (`data/STRchive-loci.json` at that tag, sha256
+`c71c5c8d4b4c1f83d95f855b6b4def44bee305c176edac7b7a4ccae7e244903a`, read 2026-12-28).
 
 - Source: Illumina's ExpansionHunter GRCh38 variant catalog at tag v5.0.0 (the version the
   image runs), `variant_catalog/grch38/variant_catalog.json`,
@@ -52,8 +53,8 @@ stay valid.
 
 ## Out
 
-STRchive v2.28.0 lists 79 genes. Twenty-four are `[repeat_loci]` rows, RFC1 is graded by its
-motif analysis, and 22 are written as not covered (`genokeeper.repeats.not_covered`). These 32
+STRchive v2.31.0 lists 80 genes. Twenty-four are `[repeat_loci]` rows, RFC1 is graded by its
+motif analysis, and 23 are written as not covered (`genokeeper.repeats.not_covered`). These 32
 are left out, with the reason:
 
 | Gene | Reason |

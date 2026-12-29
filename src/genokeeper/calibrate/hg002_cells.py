@@ -24,6 +24,7 @@ refusing. The version check's anchor comes from the versions the run computes it
 because the run never reads its own versions from the part.
 """
 
+import json
 import shutil
 import tempfile
 from collections.abc import Mapping, Sequence
@@ -34,6 +35,7 @@ from genokeeper.calibrate import tables as registry
 from genokeeper.calibrate.measure import measure
 from genokeeper.calibrate.stage3 import hg002_truth
 from genokeeper.calibrate.table import GENOTYPE, MANIFEST, CalibrationTable, CellKey
+from genokeeper.checksum import sha256_file
 from genokeeper.config import load_grading
 from genokeeper.genotype.reliability import ExtraCells, StrataIndex
 from genokeeper.masking import masked_bed, without_correct_copies
@@ -164,11 +166,34 @@ def write_cells(
         _write_bed(folder / part / REGIONS, regions[part])
 
 
+def _regions_changed(lab: Path) -> set[str]:
+    """What `genokeeper calibrate` would call changed beyond the pipeline's versions and a
+    run can compute: `[par]`, HG003's benchmark and HG002's alignment, where its record is
+    here. v5.0q's files are left to `calibrate`: a run needs neither (BR-143). Cells made on
+    Linux are refused on a Mac until `LINUX_TABLES_ON_A_MAC` holds them, and are then not held
+    to this Mac's own alignment, which they were not cut from."""
+    from genokeeper.calibrate.records import read_record  # it imports the pipeline
+
+    path = cells_dir(lab) / registry.VERSIONS
+    recorded = json.loads(path.read_text()) if path.is_file() else {}
+    bench, pcrfree = layout(lab)["truth"] / BENCH_BED, read_record(lab, "pcrfree")
+    ours = {"par": json.dumps(load_grading().par, sort_keys=True)}
+    if bench.is_file():
+        ours["hg003_benchmark"] = sha256_file(bench)
+    foreign = registry.made_elsewhere(recorded)
+    refused = foreign and "hg002_cells" not in registry.LINUX_TABLES_ON_A_MAC
+    if pcrfree is not None and (refused or not foreign):
+        ours["pcrfree"] = pcrfree.key
+    if refused:
+        ours[registry.MACHINE] = "this one"
+    return {k for k, v in ours.items() if k in recorded and recorded[k] != v}
+
+
 def open_cells(
     lab: Path, versions: Mapping[str, str]
 ) -> tuple[tuple[ExtraCells, ...], str | None]:
     """The haploid and only parts, when both were measured under `versions` (the run's
-    own, `pipeline.calibration_versions`); otherwise `()` and why. Never a refusal: the
+    own, `pipeline.calibration_versions`) and in today's regions; otherwise `()` and why. Never a refusal: the
     run grades without them."""
     folder = cells_dir(lab)
     parts = ((HAPLOID, True), (ONLY, False))
@@ -182,12 +207,9 @@ def open_cells(
             regions = StrataIndex.from_beds({part: folder / part / REGIONS})
         except (OSError, ValueError, KeyError) as e:
             return (), f"HG002 cells unreadable ({' '.join(str(e).split())})"
-        differ |= {
-            key
-            for key in {*table.versions, *versions}
-            if table.versions.get(key) != versions.get(key)
-        }
+        differ.update(registry.differing(table.versions, versions))
         extra.append(ExtraCells(table=table, regions=regions, haploid=haploid))
+    differ |= _regions_changed(lab)
     if differ:
         return (
             (),

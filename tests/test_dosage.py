@@ -152,6 +152,7 @@ def test_karyotype_table(
     [
         ("male", 0.5, 0.5, "male"),
         ("male", 0.5, 0.25, "male"),  # possible mosaic loss of Y, common with age
+        ("male", 0.5, 1.0, "male"),  # 47,XYY: one X and a Y
         ("female", 1.0, 0.0, "female"),
         ("female", 1.0, 0.49, None),  # 47,XXY: called with two X, and has a Y
         ("male", 0.5, 0.0, None),  # 45,X: called with one X, and has no Y

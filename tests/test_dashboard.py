@@ -310,6 +310,19 @@ def test_a_store_built_from_a_vcf_says_so_above_the_heading(
     assert older == f"{CALLS_NOTE[lang]} {OLDER_SCALE_SAID[lang]}"
 
 
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_a_run_of_another_depth_says_so_once(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path, lang: Language
+) -> None:
+    tools = json.dumps({**TOOLS, "other_depth": "90 vs 85-120"})
+    con.execute("UPDATE run SET tools = ?", [tools])
+    data = payload(con, None, NO_CACHE, lang=lang)
+    text = dashboard.messages(lang)["other_depth_note"]
+    said = str(text).replace("{ours}", "90").replace("{measured}", "85-120")
+    assert "{" not in said
+    assert _rendered(data, tmp_path)["calls-note"]["text"] == said
+
+
 def test_written_dashboard_states_its_intended_use(
     con: duckdb.DuckDBPyConnection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1131,11 +1144,16 @@ class Node {
   links() { return [...(this.tag === "a" ? [this.href] : []), ...this.kids.flatMap((k) => k.links())]; }
   setAttribute(name, value) { this.attrs[name] = String(value); }
   addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
+  // A row stands as many lines down as rows stand before it, a line higher in Russian.
+  getBoundingClientRect() {
+    const top = document.querySelectorAll("details, tr").indexOf(this) * (document.documentElement.attrs.lang === "ru" ? 30 : 20) - window.scrollY;
+    return { top, bottom: top + 20 };
+  }
 }
 const byId = {};
 const document = {
   documentElement: new Node("html"),
-  querySelectorAll: (tag) => Object.values(byId).flatMap((n) => n.nodes()).filter((n) => n.tag === tag),
+  querySelectorAll: (tags) => Object.values(byId).flatMap((n) => n.nodes()).filter((n) => tags.split(", ").includes(n.tag)),
   createElement: (tag) => new Node(tag),
   getElementById: (id) => (byId[id] ??= new Node("div")),
   // A class looked up (the banner's) is there when the rendered page (argv) has it.
@@ -1146,9 +1164,11 @@ document.getElementById("data").textContent = fs.readFileSync(process.argv[3], "
 const urls = [];
 const location = { hash: process.argv[4] };
 const history = { replaceState: (state, title, url) => urls.push(url) };
-const window = Object.assign(new Node("window"), { scrollY: 0 });
+const window = Object.assign(new Node("window"), { scrollY: 0, scrollBy: (x, y) => { window.scrollY += y; } });
 const kept = process.argv[7] ? { "genokeeper-lang": process.argv[7] } : {};
-const localStorage = { getItem: (key) => kept[key] ?? null, setItem: (key, value) => { kept[key] = value; } };
+// "refused": a browser that keeps nothing for a page and throws when asked.
+const allowed = () => { if (process.argv[7] === "refused") throw new Error("SecurityError"); };
+const localStorage = { getItem: (key) => (allowed(), kept[key] ?? null), setItem: (key, value) => { allowed(); kept[key] = value; } };
 // Each read of an item's search string, counted (`#reads`): what typing or a click recomputes.
 let reads = 0;
 const parse = (text, reviver) => {
@@ -1165,6 +1185,10 @@ vm.runInNewContext(fs.readFileSync(process.argv[2], "utf8"), sandbox);
 // hash; for "<id>/<n>", the n-th button in it) takes the value, its event fires.
 for (const [spec, value, type] of JSON.parse(process.argv[5])) {
   const [id, at] = spec.split("/");
+  if (at === "scroll") {
+    window.scrollY = Number(value);
+    continue;
+  }
   if (at === "open") {
     for (const node of document.getElementById(id).nodes()) node.open = node.tag === "details";
     continue;
@@ -1175,13 +1199,13 @@ for (const [spec, value, type] of JSON.parse(process.argv[5])) {
   else node.value = value;
   for (const listener of node.listeners[type] ?? []) listener();
 }
-const out = { "#history": { urls }, "#reads": { count: reads }, "#storage": kept, "#lang": document.documentElement.attrs };
+const out = { "#scroll": { y: window.scrollY }, "#history": { urls }, "#reads": { count: reads }, "#storage": kept, "#lang": document.documentElement.attrs };
 for (const [id, node] of Object.entries(byId)) {
-  const { className, hidden, value } = node;
+  const { className, hidden, value, attrs } = node;
   const picked = [(n) => n.tag === "button", (n) => n.attrs.title, (n) => n.tag === "details", (n) => n.attrs.lang];
   const [buttons, titled, details, foreign] = picked.map((keep) => node.nodes().filter(keep)
     .map((n) => ({ text: n.textContent, className: n.className, attrs: n.attrs, open: Boolean(n.open) })));
-  out[id] = { text: node.textContent, links: node.links(), className, hidden, value, buttons, titled, details, foreign };
+  out[id] = { text: node.textContent, links: node.links(), className, hidden, value, attrs, buttons, titled, details, foreign };
 }
 console.log(JSON.stringify(out));
 """
@@ -1534,7 +1558,6 @@ def test_catalog_has_every_message_in_every_language() -> None:
         "carrier_not_covered",
         "carrier_screens",
         "carrier_mechanisms",
-        "calls_scale_note",
     }
     assert set(catalog) - filled <= used | page
     called = set(re.findall(r'\bt\("(\w+)"', js)) | set(re.findall(r"\bM\.(\w+)", js))
@@ -2490,6 +2513,29 @@ def test_the_switch_changes_the_language_in_place(
         "feed"
     ]["details"]
     assert last["open"]
+    refused = _rendered(data, tmp_path, view, [to_ru], stored="refused")
+    for page in (refused, _rendered(data, tmp_path, view, [to_ru])):
+        ru = dashboard.messages("ru")
+        assert page["intended-use"]["text"] == ru["intended_use"]
+        assert page["search"]["attrs"]["placeholder"] == ru["search_placeholder"]
+        assert "меньше 0,1\xa0%" in page["feed"]["text"]
+        pressed = [page[f"lang-{name}"]["attrs"]["aria-pressed"] for name in LANGUAGES]
+        assert pressed == ["false", "true"]
+
+
+@pytest.mark.parametrize("tab", ["feed", "changes"])
+def test_the_switch_keeps_the_readers_place(tmp_path: Path, tab: str) -> None:
+    """The row at the top of the window stays there, on the Changes tab a table's row too."""
+    reports, lab = tmp_path / "reports", tmp_path / "lab"
+    _history(reports)
+    with open_store(reports / "genomelab.duckdb") as con:
+        data = payload(con, None, NO_CACHE, reports=reports, lab=lab)
+    moved = [("window/scroll", "65", ""), ("lang-ru", "", "click")]
+    shown = _rendered(data, tmp_path, f"#tab={tab}&rel=0&ev=0&tier=all", moved)
+    assert shown["#scroll"] == {"y": 95}  # 5 px into the fourth row, now 90 px down
+    if tab == "changes":
+        chips = [b["text"] for b in shown["change-chips"]["buttons"]]
+        assert "генотип" in chips and not any("cause_" in chip for chip in chips)
 
 
 # --- the HG002 demo: the view from the URL, and a demo lab -----------------------------------

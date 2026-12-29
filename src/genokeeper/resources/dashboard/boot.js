@@ -111,9 +111,12 @@ function renderFrame() {
   if (TITLES.includes(document.title)) document.title = t("page_title");
   document.getElementById("page-title").textContent = t("page_title");
   document.getElementById("intended-use").textContent = t("intended_use");
-  // A run built from a VCF says so, and whether its confidence numbers are on DRAGEN's older scale.
-  const { clinvar, genokeeper, calls_from: caller, calls_scale: scale } = data.versions;
-  document.getElementById("calls-note").textContent = caller ? [t("calls_note", { caller }), scale && t("calls_scale_note")].filter(Boolean).join(" ") : "";
+  // A run built from a VCF says so, and whether its confidence numbers are on DRAGEN's older
+  // scale; a run from reads says a depth far from the calibration's (`other_depth`).
+  const { clinvar, genokeeper, calls_from: caller, calls_scale: scale, other_depth: depth } = data.versions;
+  const [ours, measured] = (depth || "").split(" vs ");
+  const calls = caller ? t("calls_note", { caller }) : depth && t("other_depth_note", { ours, measured });
+  document.getElementById("calls-note").textContent = [calls, scale && t("calls_scale_note")].filter(Boolean).join(" ");
   search.setAttribute("aria-label", t("search_label"));
   search.setAttribute("placeholder", t("search_placeholder"));
   document.getElementById("languages").setAttribute("aria-label", t("language"));
@@ -135,13 +138,14 @@ function renderFrame() {
 function switchTo(name) {
   const rows = () => [...document.querySelectorAll("details")];
   const open = rows().map((row) => row.open);
-  const at = window.scrollY ? rows().findIndex((row) => row.getBoundingClientRect().bottom > 0) : -1;
-  const top = at < 0 ? 0 : rows()[at].getBoundingClientRect().top;
+  const places = () => [...document.querySelectorAll("details, tr")].map((row) => row.getBoundingClientRect());
+  const at = window.scrollY ? places().findIndex((place) => place.bottom > 0) : -1;
+  const top = at < 0 ? 0 : places()[at].top;
   speak(name);
   renderFrame();
   render();
   rows().forEach((row, i) => { row.open = open[i]; });
-  if (at >= 0) window.scrollBy(0, rows()[at].getBoundingClientRect().top - top);
+  if (at >= 0) window.scrollBy(0, places()[at].top - top);
   try {
     localStorage.setItem(CHOICE, name);
   } catch {} // as when it was read
