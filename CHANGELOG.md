@@ -9,8 +9,9 @@ Factor V Leiden and 15 more variants that ClinVar's file lists only under a drug
 names for them, and a few ClinVar records that name a disease ClinGen rates badly are now read by their other
 diseases. Three ClinPGx drug results that were lost are back, and ClinPGx's results for named alleles show. **Run `genokeeper run` or `genokeeper refresh` again**
 to see these changes: ClinVar's claims are built and looked up in your stored calls again; the alignment and the
-variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, and the new versions need the bootstrap and four
-calibration tables first (below).
+variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so run `bash scripts/bootstrap.sh` first.
+**Then run `uv run genokeeper calibrate`, without `--only`: five calibration tables have to be built again**, `deletions`,
+`cnv`, `insertions`, `stage3` and `slice3f`. Until then what rests on them is not assessed. The other tables stay valid.
 
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
@@ -114,6 +115,10 @@ calibration tables first (below).
   a sample's first million read pairs before the whole of it, and refuses one whose fragments are too short or
   whose duplicates are too many.
 - A calibration table made on Linux says so, and a Mac does not use one. Tables you have stay valid.
+- The slice 3f calibration table no longer goes stale when T1K's HLA index is built again, on the same machine or
+  another: T1K writes the same alleles in a new order each time, and the order no longer counts. Nor does the way a
+  machine compresses the allele frequencies behind the runs of homozygosity. A table you have must be built once more
+  for this version, as said above for the new versions of the tools (BR-261, BR-263).
 - Illumina reads are still refused, now by name: the message gives the instrument and the issue to follow
   ([#75](https://github.com/genokeeper/genokeeper/issues/75)). The calibration commands take `--platform illumina`, to
   measure the error rates those reads need. Nothing changes for a DNBSEQ-T7 genome.
