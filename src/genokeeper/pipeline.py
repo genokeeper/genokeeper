@@ -4734,7 +4734,13 @@ def run_genome(
     # statement it gates is unassessed with the reason, and the run goes on.
     # Imported here: the calibration's modules import the pipeline.
     from genokeeper.calibrate.ancestry_fine import open_ancestry_fine
-    from genokeeper.calibrate.slice3f import CHRM_KEY, HHV6_KEY, ROH_KEY, open_slice3f
+    from genokeeper.calibrate.slice3f import (
+        CHRM_KEY,
+        HHV6_KEY,
+        ROH_KEY,
+        open_slice3f,
+        phase_key,
+    )
 
     slice3f_calibrated, slice3f_table, slice3f_reason = open_slice3f(lab, grading)
     withheld3f = {} if slice3f_table is None else slice3f_table.withheld
@@ -5322,14 +5328,25 @@ def run_genome(
         for a in UGT1A1_28
     )
     pgx_phases: dict[Allele, tuple[int, int]] | None = None
+    phase_withheld: dict[str, str] = {}  # drug gene -> why its sites stay unphased
     phase_reason = slice3f_reason
     if cram is None:
         phase_reason = calls.NEEDS_READS
     elif slice3f_table is not None and not slice3f_table.phase_trusted:
         phase_reason = PHASE_UNTRUSTED
     elif slice3f_table is not None:
-        het = phase_candidates({a: pgx_graded[a][0] for a in pgx.alleles}, haploid)
-        regions = [(c, start, end) for _, c, start, end in gene_regions(pgx.positions)]
+        genes = gene_regions(pgx.positions)
+        phase_withheld = {
+            g: withheld3f[phase_key(g)] for g, *_ in genes if phase_key(g) in withheld3f
+        }
+        regions = [(c, s, e) for g, c, s, e in genes if g not in phase_withheld]
+        het = [
+            a
+            for a in phase_candidates(
+                {a: pgx_graded[a][0] for a in pgx.alleles}, haploid
+            )
+            if any(c == a[0] and s <= a[1] <= e for c, s, e in regions)
+        ]
 
         def build_pgx_phases(out: Path) -> None:
             found = phase_sites(cram, fasta, vcf, het, regions)
@@ -6018,6 +6035,7 @@ def run_genome(
         "pgx": {
             **pgx.record(),
             "phase": phase_reason,
+            "phase_withheld": phase_withheld,
             "ugt1a1_28_trusted": bool(trusted),
         },
         "prs": prs.record(shas["pgs_panel"]),

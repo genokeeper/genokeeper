@@ -198,6 +198,7 @@ from genokeeper.calibrate.slice3f import (
     measure_roh,
     measure_ugt1a1,
     mixture_level,
+    phase_report,
     slice3f_versions,
     ta_genotype,
     write_slice3f,
@@ -1712,11 +1713,40 @@ def truth_haplotypes(
     return found
 
 
+def trio_haplotypes(
+    sites: Sequence[Allele],
+    *,
+    parent: tuple[Path, Path],
+    other: tuple[Path, Path],
+    child: tuple[Path, Path],
+) -> dict[Allele, int]:
+    """Each site `parent` is heterozygous at, 0 where its ALT is on the copy `child` got and
+    1 where it is on the one it did not, from the three truths (VCF, benchmark): the child's
+    ALTs less what the `other` parent can have given leave one answer, or the site is left
+    out (all three heterozygous, a genotype outside its benchmark, or three that cannot be a
+    family's). Two sites close enough for reads to join came on one copy but for a
+    crossover or a gene conversion between them, which would count as a disagreement."""
+    calls = [
+        truth_calls(vcf, bench, sites, haploid=lambda _chrom, _pos: False)
+        for vcf, bench in (parent, other, child)
+    ]
+    gives = {"0": {0}, "1": {0, 1}, "2": {1}}
+    found: dict[Allele, int] = {}
+    for site in sites:
+        mine, theirs, got = (c[site].dosage for c in calls)
+        if mine != "1" or theirs not in gives or got not in gives:
+            continue
+        passed = {alt for alt in (0, 1) if int(got) - alt in gives[theirs]}
+        if len(passed) == 1:
+            found[site] = 1 - passed.pop()
+    return found
+
+
 def compare_phase(
     ours: Mapping[Allele, tuple[int, int]], truth: Mapping[Allele, int]
 ) -> tuple[int, int]:
-    """Agreeing and disagreeing cis/trans judgements against the phased truth: each two
-    sites next to each other in one of our phase sets, both phased in the truth."""
+    """Agreeing and disagreeing cis/trans judgements against the truth: each two sites next
+    to each other in one of our phase sets among those whose haplotype the truth gives."""
     agree = disagree = 0
     sets: dict[int, list[Allele]] = defaultdict(list)
     for site, (ps, _) in ours.items():
@@ -2047,29 +2077,28 @@ def _mixtures(
     }
 
 
-def _phase(
-    lab: Path, record: _Record, truth: tuple[Path, Path], *, fasta_sha: str
-) -> tuple[int, int]:
-    """WhatsHap on HG002 PCR-free at every heterozygous SNV of the PharmCAT genes' spans, the
-    chain the run links PharmCAT's own positions by (`phasing.phase_sites`), against HG002's
-    phased truth (`compare_phase`). Those positions alone gave one pair (BR-036). Not
-    CYP2D6's: PharmCAT takes that gene from outside calls only (`pharmcat_args` asks for no
-    more), and reads of its near copy CYP2D7 mix into it."""
+def _phased_genes(
+    lab: Path, key: str, record: _Record, *, fasta_sha: str
+) -> dict[str, dict[Allele, tuple[int, int]]]:
+    """WhatsHap on one library at every heterozygous SNV of the PharmCAT genes' spans, the
+    chain the run links PharmCAT's own positions by (`phasing.phase_sites`), by gene. Those
+    positions alone gave one pair (BR-036). Not CYP2D6's: PharmCAT takes that gene from
+    outside calls only (`pharmcat_args` asks for no more), and reads of its near copy CYP2D7
+    mix into it."""
     cram, cram_key, _, gvcf = record
     fasta = grch38_fasta(lab)
     vcf = gvcf.with_name(f"{GENOME_SAMPLE}.vcf.gz")
     positions = positions_path(lab)
+    genes = [g for g in gene_regions(positions) if g[0] != "CYP2D6"]
 
     def build(out: Path) -> None:
-        regions = [
-            (c, s, e) for gene, c, s, e in gene_regions(positions) if gene != "CYP2D6"
-        ]
+        regions = [(c, s, e) for _, c, s, e in genes]
         sites = sorted(het_snvs(vcf, regions))
         phased = phase_sites(cram, fasta, vcf, sites, regions)
         rows = [[list(site), ps, hap] for site, (ps, hap) in phased.items()]
         (out / "phased.json").write_text(json.dumps(rows))
 
-    work = library_dir(lab, "pcrfree")
+    work = library_dir(lab, key)
     with run_lock(work):
         try:
             step = _cached(
@@ -2087,13 +2116,47 @@ def _phase(
         (s[0], int(s[1]), s[2], s[3]): (int(ps), int(hap))
         for s, ps, hap in json.loads(step.path.read_text())
     }
-    return compare_phase(phased, truth_haplotypes(truth[0], truth[1], list(phased)))
+    return {
+        gene: {
+            a: p for a, p in phased.items() if a[0] == chrom and start <= a[1] <= end
+        }
+        for gene, chrom, start, end in genes
+    }
+
+
+def _phase(
+    lab: Path,
+    records: Mapping[str, _Record],
+    truth: Mapping[str, tuple[Path, Path]],
+    *,
+    fasta_sha: str,
+) -> dict[str, dict[str, tuple[int, int]]]:
+    """Each library's agreeing and disagreeing pairs by drug gene (`compare_phase`): HG002
+    PCR-free against its phased truth, HG003 and HG004, whose truth holds no phase there,
+    against what each passed on to HG002 (`trio_haplotypes`)."""
+    parents = {"hg003": "hg004", "hg004": "hg003"}
+    counts: dict[str, dict[str, tuple[int, int]]] = {}
+    for key in SLICE3F_LIBRARIES:
+        genes = _phased_genes(lab, key, records[key], fasta_sha=fasta_sha)
+        sites = [site for phased in genes.values() for site in phased]
+        known = (
+            trio_haplotypes(
+                sites,
+                parent=truth[key],
+                other=truth[parents[key]],
+                child=truth["pcrfree"],
+            )
+            if key in parents
+            else truth_haplotypes(*truth[key], sites)
+        )
+        counts[key] = {g: compare_phase(phased, known) for g, phased in genes.items()}
+    return counts
 
 
 def slice3f_table(
     measured: Mapping[str, _Library],
     mixtures: Mapping[float, tuple[list[MitoCall], Haplocheck]],
-    phase: tuple[int, int],
+    phase: Mapping[str, Mapping[str, tuple[int, int]]],
     grading: Grading,
 ) -> Slice3fTable:
     """The measures over the trio's results (`genokeeper.calibrate.slice3f`)."""
@@ -2124,7 +2187,17 @@ def slice3f_table(
         }
         for lib in libs
     }
-    report["phase"] = {"agree": phase[0], "disagree": phase[1]}
+    phase_trusted, phase_withheld = measure_phase(
+        {
+            gene: (
+                sum(phase[lib][gene][0] for lib in libs),
+                sum(phase[lib][gene][1] for lib in libs),
+            )
+            for gene in phase["pcrfree"]
+        }
+    )
+    withheld |= phase_withheld
+    report["phase"] = phase_report(phase)
     # chrM: HG003's homoplasmies HG002 lacks are what each mixture must show.
     unmixed = {lib: measured[lib].mito for lib in libs}
     homoplasmy = grading.mito.min_homoplasmy
@@ -2218,7 +2291,7 @@ def slice3f_table(
     return Slice3fTable(
         withheld=withheld,
         ugt1a1_trusted=ugt1a1,
-        phase_trusted=measure_phase(*phase),
+        phase_trusted=phase_trusted,
         chrm_floor=floor,
         hhv6_background=background,
         report=report,
@@ -2238,8 +2311,8 @@ def build_slice3f(
     outside the benchmark, so not measured there), `bcftools roh` on our sites, the truth's
     and our sites spiked with `SPIKE`, all restricted to the benchmark (on the EUR AF file,
     `TRIO_POPULATION`), mutserve and haplocheck on each library and on HG003's chrM reads
-    mixed into HG002 PCR-free's (`_mixtures`), and WhatsHap at the drug genes' SNVs on HG002
-    PCR-free against its phased truth (`_phase`). Every step is cached. `grading` defaults
+    mixed into HG002 PCR-free's (`_mixtures`), and WhatsHap at the drug genes' SNVs on each
+    library against HG002's phased truth and the trio's genotypes (`_phase`). Every step is cached. `grading` defaults
     to config/grading.toml, `threads` to this machine's CPUs.
 
     Raises `RunRefused` before anything runs for a library not aligned or not called
@@ -2293,9 +2366,7 @@ def build_slice3f(
     mixtures = _mixtures(
         lab, records, fasta_sha=versions["fasta"], tools=tools, threads=threads
     )
-    phase = _phase(
-        lab, records["pcrfree"], truth["pcrfree"], fasta_sha=versions["fasta"]
-    )
+    phase = _phase(lab, records, truth, fasta_sha=versions["fasta"])
     table = slice3f_table(measured, mixtures, phase, grading)
     return write_table(
         lab, "slice3f", lambda staging: write_slice3f(staging, table), versions

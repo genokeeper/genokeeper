@@ -13,8 +13,10 @@ and hands each its per-library results.
   matching call: an ungraded tag never backs the coeliac rule-out.
 - UGT1A1*28 (`measure_ugt1a1`): trusted only when every library's site is inside its
   benchmark and its call agrees with its truth, and some truth carries TA7.
-- Phase (`measure_phase`): trusted with no cis/trans disagreement against HG002's phased
-  truth over at least `MIN_PHASE_PAIRS` pairs.
+- Phase (`measure_phase`): each drug gene's pairs of neighbouring sites, cis or trans, on
+  HG002 against its phased truth and on HG003 and HG004 against what they passed on to
+  HG002; trusted over at least `MIN_PHASE_PAIRS` pairs. A disagreement withholds its gene
+  (`phase_key`), and phase everywhere only when they are too many for the pairs.
 - chrM (`measure_chrm_floor`, `measure_haplocheck`): HG003's chrM reads mixed into HG002
   PCR-free's at levels near `GRID`, each keyed by its level from the two parts' read counts
   (`mixture_level`); the floor is the lowest grid step from which every mixture calls
@@ -31,7 +33,7 @@ and hands each its per-library results.
   on our calls and on the truth's, or measured on no library, is withheld.
 
 `withheld` is keyed as each source reads it: an HLA gene or `DQ_KEY`, a blood-group system,
-`CHRM_KEY`, `HHV6_KEY`, `ROH_KEY`, `ARCHAIC_KEY`. The versions (`slice3f_versions`) cover
+`CHRM_KEY`, `HHV6_KEY`, `ROH_KEY`, `ARCHAIC_KEY`, `phase_key` of a drug gene. The versions (`slice3f_versions`) cover
 every input a measure reads; `tables.open_table` compares them with the run's own, and its
 anchor is that computation, which a table measured under others cannot move.
 """
@@ -83,7 +85,7 @@ SLICE3F_IMAGES = (
     "truvari",
 )
 # Bump when a measure's arithmetic changes: a table measured by other code is stale.
-MEASURE_VERSION = "4"  # 4: phase over every SNV of the drug genes (BR-036)
+MEASURE_VERSION = "5"  # 5: phase by gene, on the parents too (BR-265)
 NAME = "slice3f"
 TABLE = "table.json"
 FORMAT = 1
@@ -207,10 +209,80 @@ def measure_ugt1a1(
     return any("TA7" in (truth.get(lib) or "").split("/") for lib in LIBRARIES)
 
 
-def measure_phase(agree: int, disagree: int) -> bool:
-    """Whether read-backed phase is trusted: no cis/trans disagreement with HG002's phased
-    truth over at least `MIN_PHASE_PAIRS` compared pairs."""
-    return disagree == 0 and agree >= MIN_PHASE_PAIRS
+def phase_key(gene: str) -> str:
+    """`gene`'s key in `withheld` when its read-backed phase is not trusted."""
+    return f"phase:{gene}"
+
+
+def phase_bound(agree: int, disagree: int = 0) -> float:
+    """The highest error rate that still gives `disagree` wrong pairs or fewer one time in
+    20 (the exact one-sided 95% bound; with none wrong about 3 / `agree`), the pairs taken
+    as independent."""
+    n = agree + disagree
+    low, high = disagree / n if n else 1.0, 1.0
+    while high - low > 1e-9:
+        p = (low + high) / 2
+        chance = sum(
+            math.comb(n, k) * p**k * (1 - p) ** (n - k) for k in range(disagree + 1)
+        )
+        low, high = (p, high) if chance > 0.05 else (low, p)
+    return high
+
+
+def measure_phase(genes: Mapping[str, tuple[int, int]]) -> tuple[bool, dict[str, str]]:
+    """Whether read-backed phase is trusted, and the genes it is withheld in, from each
+    gene's agreeing and disagreeing pairs over the three libraries.
+
+    A wrong pair has a cause at its place: reads of a near copy (CYP2D7's in CYP2D6,
+    BR-036), or a false heterozygous call beside a repeat that the chain runs through
+    (BR-265). It says phase can fail there again, so its gene is withheld; another gene has
+    its own sites, compared for themselves. What it does say of every gene is a rate, so
+    the whole is withheld when that may be higher (`phase_bound`) than `MIN_PHASE_PAIRS`
+    pairs with none wrong leave possible, which too few pairs do as well."""
+    agree, disagree = (sum(n[i] for n in genes.values()) for i in (0, 1))
+    if phase_bound(agree, disagree) > phase_bound(MIN_PHASE_PAIRS):
+        return False, {}
+    return True, {
+        phase_key(
+            gene
+        ): f"{bad} of {good + bad} pairs of sites phased against the truth"
+        for gene, (good, bad) in genes.items()
+        if bad
+    }
+
+
+def phase_report(
+    counts: Mapping[str, Mapping[str, tuple[int, int]]],
+) -> dict[str, Any]:
+    """The phase measure's numbers, from each library's pairs by gene: `genes` (each
+    library's agreeing and disagreeing pairs, and `phase_bound` of them all), `all` (the
+    same over every gene), `no_pair` (the genes nothing was compared in: trusted on the others' word) and
+    `hg002_alone`, what the rule before the parents were read would have said."""
+    alone = counts["pcrfree"].values()
+    agree, disagree = sum(n[0] for n in alone), sum(n[1] for n in alone)
+    genes: dict[str, Any] = {}
+    for gene in counts["pcrfree"]:
+        found = {lib: list(counts[lib][gene]) for lib in LIBRARIES}
+        good, bad = (sum(n[i] for n in found.values()) for i in (0, 1))
+        if good + bad:
+            genes[gene] = {**found, "error_at_most": round(phase_bound(good, bad), 4)}
+    good, bad = (
+        sum(n[i] for lib in LIBRARIES for n in counts[lib].values()) for i in (0, 1)
+    )
+    return {
+        "genes": genes,
+        "all": {
+            "agree": good,
+            "disagree": bad,
+            "error_at_most": round(phase_bound(good, bad), 4),
+        },
+        "no_pair": sorted(set(counts["pcrfree"]) - set(genes)),
+        "hg002_alone": {
+            "agree": agree,
+            "disagree": disagree,
+            "trusted": disagree == 0 and agree >= MIN_PHASE_PAIRS,
+        },
+    }
 
 
 # --- chrM ---------------------------------------------------------------------------------

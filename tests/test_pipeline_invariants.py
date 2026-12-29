@@ -5727,6 +5727,35 @@ def test_rule_out_stored_flagged(
     )
 
 
+def test_a_gene_whose_phase_is_withheld_stays_unphased(genome: Genome) -> None:
+    """BR-265: the slice 3f table withholds phase in one drug gene: PharmCAT's heterozygous
+    positions there get no phase set, those of another gene do, and the run says which gene
+    and why."""
+    chrom, pos = "chr1", BRCA1_HET[1]
+    ref = genome_bases(genome.lab.fasta, chrom, pos)
+    path = positions_path(genome.lab.paths.lab)
+    row = f"{chrom}\t{pos}\t.\t{ref}\t{_alt(ref)}\t.\tPASS\tPX=TPMT\tGT\t0/0\n"
+    path.write_bytes(gzip.compress(gzip.decompress(path.read_bytes()) + row.encode()))
+    seen: dict[str, tuple[str, dict[str, str]]] = {}
+    for gene in ("CYP2C19", "TPMT"):
+        write_slice3f(
+            genome.lab, phase_trusted=True, withheld={f"phase:{gene}": "1 of 9 pairs"}
+        )
+        run_id = _run_genome(genome)
+        with connect(genome.store) as con:
+            told = _inputs_json(con, run_id)["pgx"]
+        assert told["phase"] is None
+        fields = next(f for f in map(_fields, genome.pgx.vcf) if f[1] == str(pos))
+        seen[gene] = fields[9], told["phase_withheld"]
+    assert seen["CYP2C19"] == ("0|1:1", {"CYP2C19": "1 of 9 pairs"})
+    assert seen["TPMT"][0].startswith("0/1")
+    assert seen["TPMT"][1] == {"TPMT": "1 of 9 pairs"}
+
+
+def _fields(line: str) -> list[str]:
+    return line.split("\t")
+
+
 def test_a_whatshap_failure_leaves_the_pairs_unphased(
     genome: Genome, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

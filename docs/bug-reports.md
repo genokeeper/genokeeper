@@ -142,8 +142,8 @@ files, not this one. How to file, close and reference an entry:
 | [BR-260](bugs/BR-260.md) | low | evidence/star_alleles, sources/pharmgkb | The ClinPGx rows for HLA-B*13:01, *38:02 and *59:01 double the hla: rows for the same types | 2026-12-28 |
 | [BR-262](bugs/BR-262.md) | low | ancestry/build_fine | The ancestry_fine table is stale on a machine that holds GIAB's truth sets when it was measured on one that does not, and the other way round | 2026-12-29 |
 | [BR-264](bugs/BR-264.md) | medium | polygenic scores | Seven chosen scores leave out evaluations the PGS Catalog has in other ancestries, so their grade there may be too low | 2026-12-29 |
-| [BR-265](bugs/BR-265.md) | low | calibrate | Read-backed phase is trusted in every drug gene, though 12 of the 22 compared genes give the measure no pair | 2026-12-29 |
 | [BR-268](bugs/BR-268.md) | medium | prs | A polygenic score can lose its heaviest variant and nothing says so | 2026-12-29 |
+| [BR-274](bugs/BR-274.md) | medium | phasing | A false heterozygous call beside a repeat links WhatsHap's chain wrongly, so two real sites come out in the wrong phase | 2026-12-29 |
 
 ## Partially fixed (12)
 
@@ -173,7 +173,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (93)
+## Fixed (94)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -268,6 +268,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-258](bugs/BR-258.md) | An HLA type is called "not carried" whenever no sentence of ClinPGx's text is read, so a carrier's unread text says they do not carry it | `fix/star-allele-texts-table` |
 | [BR-259](bugs/BR-259.md) | "None of ClinPGx's sentences is about your pair" is said where the sentence uses a function class, which the grammar does not read | `fix/star-allele-texts-table` |
 | [BR-261](bugs/BR-261.md) | The slice3f table measured on one machine is stale on every other, because T1K's index comes out in another order at each build | `fix/slice3f-key` |
+| [BR-265](bugs/BR-265.md) | Read-backed phase is trusted in every drug gene, though 12 of the 22 compared genes give the measure no pair | `feature/trio-phase` |
 | [BR-266](bugs/BR-266.md) | A woman with 47,XXX got no score for women | `fix/score-sex-xxx` |
 | [BR-267](bugs/BR-267.md) | T1K's answer can depend on the order of its index, which is another at each build | `fix/t1k-index-order` |
 
