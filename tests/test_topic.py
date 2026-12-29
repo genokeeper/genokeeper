@@ -26,6 +26,7 @@ from genokeeper.evidence.clinvar import (
 )
 from genokeeper.explain import Explanation
 from genokeeper.labels import _listed, on_topic, text_aside, value_aside
+from genokeeper.sources.paralogs import GBA_REASON
 from genokeeper.sources.smn import SMN_TOOL
 from genokeeper.store.db import connect
 
@@ -214,6 +215,8 @@ def test_no_tab_and_no_sheet_shows_a_closed_name(
     rows += [_row(n, f"{name}|Gaucher_disease", name) for n, name in enumerate(CLOSED, 1)]  # fmt: skip
     drug = {"gene": "DPYD", "kind": "watch", "classification": "Uncertain_significance"}
     rows += [_row(1000 + n, names, "Idiopathic_Parkinsonism", **drug) for n, names in enumerate(GBA1.values())]  # fmt: skip
+    copies = {"type": "paralog_copy_number", "gene": "GBA1"}
+    rows += [Row("paralogs:GBA1", gene="GBA1", topic="carrier", pos=5000, reason=f"few reads; {GBA_REASON}", claim=copies)]  # fmt: skip
     con = connect(tmp_path / "topic.duckdb")
     seed(con, rows)
     data = {**payload(con, None, NO_CACHE), "lang": lang}
@@ -224,7 +227,7 @@ def test_no_tab_and_no_sheet_shows_a_closed_name(
         "meds": _rendered(data, tmp_path, "#tab=meds&q=fluorouracil")["meds"]["text"],
         "sheet": _rendered(data, tmp_path, everything, [*OPEN_TOPIC, ("tab-sheet", "", "click")])["sheet"]["text"],
     }  # fmt: skip
-    assert seen["feed"].count(own["held_back"]) == len(CLOSED) + len(GBA1)
+    assert seen["feed"].count(own["held_back"]) == len(CLOSED) + len(GBA1) + 1
     assert "GBA1: " in seen["sheet"] and own["sheet_closed"] in seen["sheet"]
     assert seen["meds"].count("Gaucher") >= len(GBA1)
     for tab, text in seen.items():

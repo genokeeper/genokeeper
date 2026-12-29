@@ -362,6 +362,12 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   an activity score of 1 it says that PharmCAT already counts both copies as lowered, and at 0.0 as without function. Six missense or start-codon records stay no finding
   and say that no source settles their effect. **Run `genokeeper run` or `genokeeper refresh` again** to see it: a stored run keeps
   the old rows.
+- **A ClinVar record in two overlapping genes is filed under the right one more often.** Fourteen harmful records of *FBXO11* were
+  shown as findings of *MSH6*, a Lynch syndrome gene that a doctor would act on. Where none of a record's diseases tells its genes apart, the
+  gene in the disease's name now does ("FBXO11-related disorders"), or the listed gene's exons: a change in a protein that lies
+  outside them is the other gene's. In ClinVar's release of 2026-12-08 this moves 379 records, and with one copy 137 of them become a
+  finding or stop being one, because the right gene has another inheritance (BR-204).
+- **The demo's landing page no longer counts or quotes changes of the topic the dashboard keeps closed** (BR-247).
 
 ## [0.5.1] — 2026-12-29
 
