@@ -204,10 +204,6 @@
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-if [ -n "${GENOMELAB_HOME:-}" ] && [ -z "${GENOKEEPER_HOME:-}" ]; then
-  echo "bootstrap: GENOMELAB_HOME is no longer read: set GENOKEEPER_HOME instead" >&2
-  exit 1
-fi
 lab=${GENOKEEPER_HOME:-$HOME/genome-lab}
 manifest=$lab/bootstrap-manifest.tsv
 host=$(uname -s)-$(uname -m)
@@ -2425,6 +2421,10 @@ parse_args() {
 
 main() {
   parse_args "$@"
+  if [ -n "${GENOMELAB_HOME:-}" ] && [ -z "${GENOKEEPER_HOME:-}" ]; then
+    echo "bootstrap: GENOMELAB_HOME is no longer read: set GENOKEEPER_HOME instead" >&2
+    exit 2
+  fi
   [ "$check" = 1 ] || mkdir -p "$lab"
   if [ -n "$refresh" ]; then
     "step_$refresh"

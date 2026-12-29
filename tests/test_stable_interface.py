@@ -4,6 +4,7 @@ or named."""
 
 import argparse
 import json
+import re
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -18,7 +19,10 @@ from genokeeper.calibrate import hg002
 from genokeeper.carrier import Answer
 from genokeeper.demo import install as demo
 from genokeeper.exits import Exit
+from genokeeper.explain import style
 from genokeeper.history import ChangeKind
+from genokeeper.lang import language
+from genokeeper.store import db
 from genokeeper.store.db import (
     OLD_STORE_NAME,
     STORE_NAME,
@@ -146,6 +150,16 @@ def test_the_promised_json_is_printed(
         assert sorted(n for n in named if f"`{n}`" not in page) == [], argv
 
 
+def test_the_promised_settings(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GENOKEEPER_LANG", "ru")
+    monkeypatch.setenv("GENOKEEPER_MODEL", "m")
+    monkeypatch.setenv("GENOKEEPER_TONE", "engaging")
+    assert config.load_paths().lab == home / "lab"  # GENOKEEPER_HOME
+    assert (language(), style()) == ("ru", ("m", "engaging"))
+    page = _parsers()["dashboard"].get_default("out")
+    assert page == home / "reports" / "dashboard.html"
+
+
 def test_the_promised_words() -> None:
     """A word may be added; none of these goes or is renamed."""
     page = PAGE.read_text()
@@ -266,6 +280,21 @@ def test_a_store_under_the_old_name_is_used_and_not_renamed(
     assert not (reports / STORE_NAME).exists()
 
 
+def test_a_link_to_a_disk_not_mounted_is_a_store(tmp_path: Path) -> None:
+    (tmp_path / OLD_STORE_NAME).symlink_to(tmp_path / "gone" / "store.duckdb")
+    assert store_path(tmp_path) == tmp_path / OLD_STORE_NAME
+
+
+def test_only_store_path_knows_where_the_store_is() -> None:
+    """Each command that reads or writes a store asks it, so none misses a store under the
+    old name; `demo.package` names its own scratch copy."""
+    folder = re.compile(r"(\S+) / (?:STORE_NAME|STORE_FILE|\"\w+\.duckdb\")")
+    sources = Path(config.__file__).parent.rglob("*.py")
+    named = {(p.name, n) for p in sources for n in folder.findall(p.read_text())}
+    scratch = {("package.py", n) for n in ("scratch.reports", "work")}
+    assert {(p, n.split("(")[-1]) for p, n in named} == {("db.py", "reports"), *scratch}
+
+
 def test_of_two_stores_the_new_name_is_read_and_the_other_is_named(
     home: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -275,28 +304,44 @@ def test_of_two_stores_the_new_name_is_read_and_the_other_is_named(
     assert cli.main(["show", "clinvar:2"]) == 0
     (line,) = capsys.readouterr().err.splitlines()
     assert OLD_STORE_NAME in line and "--db" in line
+    db._say_both.cache_clear()
+    assert cli.main(["changes"]) == 0
+    assert capsys.readouterr().err.startswith(line)
     old = str(reports / OLD_STORE_NAME)
     assert cli.main(["show", "clinvar:1", "--db", old]) == 0
     assert capsys.readouterr().err == ""
 
 
-def test_an_old_lab_variable_stops_every_command(
+def test_an_old_lab_variable_stops_what_would_use_the_default_lab(
     home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Going on would read, or fill, another lab folder than the user's."""
+    """Going on would read, or fill, another lab folder than the user's; what uses no lab,
+    or a demo folder's own, goes on."""
     env.say_old.cache_clear()
     monkeypatch.delenv("GENOKEEPER_HOME")
     monkeypatch.setenv("GENOMELAB_HOME", str(home / "lab"))
     for command in (cli.main, hg002.main):  # the second as `python -m` runs it
         with pytest.raises(SystemExit) as stopped:
-            command(["query"] if command is cli.main else ["layout"])
+            command(["changes"] if command is cli.main else ["layout"])
         assert stopped.value.code == Exit.REFUSED
     err = capsys.readouterr().err
     assert "GENOMELAB_HOME is no longer read" in err and "GENOKEEPER_HOME" in err
-    assert "no findings store" not in err
-    monkeypatch.setenv("GENOKEEPER_HOME", str(home / "lab"))
-    assert cli.main(["query"]) is Exit.REFUSED
-    assert "no findings store" in capsys.readouterr().err
+    assert "snapshot" not in err
+    monkeypatch.setattr(schedule, "uninstall", lambda **_k: True)
+    monkeypatch.setattr(schedule, "uninstall_timer", lambda **_k: True)
+    _store(home / "s.duckdb", "clinvar:1")
+    for argv in (
+        ["--version"],
+        ["schedule", "uninstall"],
+        ["query", "--db", "s.duckdb"],
+    ):
+        assert cli.main(argv) == 0
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["--help"])
+    assert stopped.value.code == 0
+    (home / config.DEMO_MARKER).write_text("{}")
+    assert config.load_paths().lab == home / "lab"
+    assert capsys.readouterr().err == ""
 
 
 # --- the gVCF option ------------------------------------------------------------------------
@@ -310,6 +355,9 @@ def test_vcf_is_a_hidden_name_of_gvcf(
         assert cli.main(["run", flag, "none.g.vcf.gz"]) is Exit.REFUSED
         said.append(capsys.readouterr().err)
     assert said[0] == said[1]
+    with pytest.raises(SystemExit) as both:
+        cli.main(["run", "--gvcf", "a.vcf", "--vcf", "b.vcf"])
+    assert both.value.code == Exit.REFUSED
     text = _parsers()["run"].format_help()
     assert "--gvcf" in text and "--vcf" not in text
 
@@ -326,13 +374,21 @@ def test_experimental_parts_say_so() -> None:
 
 def test_the_bootstrap_stops_on_the_old_lab_variable(tmp_path: Path) -> None:
     script = Path(__file__).parents[1] / "scripts" / "bootstrap.sh"
-    done = subprocess.run(
-        ["bash", str(script), "--check"],
-        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "GENOMELAB_HOME": "/old"},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert done.returncode == 1
-    assert "GENOKEEPER_HOME" in done.stderr
+    for option, code, said in (
+        ("--check", 2, "GENOKEEPER_HOME"),
+        ("--help", 64, "usage"),
+    ):
+        done = subprocess.run(
+            ["bash", str(script), option],
+            env={
+                "PATH": "/usr/bin:/bin",
+                "HOME": str(tmp_path),
+                "GENOMELAB_HOME": "/x",
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert done.returncode == code
+        assert said in done.stderr
     assert not (tmp_path / "genome-lab").exists()

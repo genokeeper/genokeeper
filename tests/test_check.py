@@ -1165,6 +1165,12 @@ def test_check_json_is_written_through_a_name_of_its_own_process(
     assert moved == [f"check.json.{os.getpid()}.part"]
 
 
+def test_a_check_in_which_every_source_failed_is_1(tmp_path: Path) -> None:
+    for names, expected in ((BOTH, 0), (tuple(p.name for p in check.PROBES), 1)):
+        _, code = check.run(tmp_path, broken(*names), NOW, notifier=None)
+        assert code == expected
+
+
 def test_command_without_notify_only_writes_check_json(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

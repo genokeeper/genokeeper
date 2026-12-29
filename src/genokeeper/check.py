@@ -887,7 +887,8 @@ def run(
     lang: Language = "en",
 ) -> tuple[dict[str, Any], int]:
     """`check`, then (with a `notifier`) announce what is news once, in `lang`: exit code 0,
-    or `Exit.PARTLY` when the notifier failed (the same text is then tried again at the next check)."""
+    `Exit.PARTLY` when the notifier failed (the same text is then tried again at the next check),
+    or `Exit.FAILED` when no source could be read."""
     code = 0
     with _one_check(lab):
         state = check(lab, fetch, now)
@@ -902,6 +903,8 @@ def run(
                         "genokeeper check-updates: the notifier failed", file=sys.stderr
                     )
                     code = Exit.PARTLY
+        if all(s["status"] == "failed" for s in state["sources"]):
+            code = Exit.FAILED
     return state, code
 
 

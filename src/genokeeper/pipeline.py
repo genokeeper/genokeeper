@@ -691,7 +691,6 @@ if TYPE_CHECKING:
     from genokeeper.calibrate.slice3f import Slice3fTable
     from genokeeper.cli import Subparsers
 
-# The store keeps its name from before the rename to genokeeper: the user's runs are in it.
 # Under reports/work: held (flock) by the one run that may write the store and the cache.
 LOCK_NAME = ".run.lock"
 _CLINVAR_DATE = re.compile(r"\d{8}")
@@ -6850,7 +6849,8 @@ def register(subparsers: Subparsers) -> None:
         help="the FASTA a --reads CRAM was compressed against (its provider's"
         " reference); the only source of the reference, and not needed for a BAM",
     )
-    g.add_argument(
+    calls_file = g.add_mutually_exclusive_group()
+    calls_file.add_argument(
         "--gvcf",
         type=Path,
         help="experimental: one person's GRCh38 gVCF from DeepVariant or DRAGEN (which needs --sex),"
@@ -6859,7 +6859,7 @@ def register(subparsers: Subparsers) -> None:
         " default: the one data/raw/*.vcf.gz or *.vcf when there are no reads",
     )
     # Its name before 1.0.
-    g.add_argument("--vcf", dest="gvcf", type=Path, help=argparse.SUPPRESS)
+    calls_file.add_argument("--vcf", dest="gvcf", type=Path, help=argparse.SUPPRESS)
     g.add_argument(
         "--clinvar38",
         type=Path,

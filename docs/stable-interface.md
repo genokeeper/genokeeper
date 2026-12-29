@@ -31,7 +31,7 @@ They work as described, and may change or go in any release.
 
 `query`, `show`, `genotype` and `changes` print JSON with `--json`. Its first field, `format`, is 1. It becomes 2 if a
 field or word below goes or changes meaning. New fields and new words can appear at any time: skip what you do not know.
-`null` means not measured or not applicable. It never means that nothing was found.
+`null` means not measured or not applicable.
 
 - `query`: `run_id`, `versions`, `findings`, `hidden`, `unassessed` (`total` and `by_gene`, with `sites`, `withheld`,
   `topics` and `reasons`), `unassessed_sites` with `--list-unassessed`, `coverage` with `--gene`.
@@ -67,11 +67,16 @@ change. The other fields are described in the
 | Code | Meaning |
 |---|---|
 | 0 | done, also when nothing matches |
-| 1 | it tried and failed, or `show` did not find the id |
+| 1 | it tried and failed, or `show` did not find the id. `explain`: no answer could be used; `check-updates`: no source could be read |
 | 2 | refused: a wrong option, a missing file, a store in use. The error output says why |
 | 3 | partly done: the output names what is missing |
 
 Errors are plain text on the error output, also with `--json`.
+
+- `check-updates` ends with 0 when only some sources could not be read: its output names them.
+- Ctrl-C ends a command by the signal, with no code of this table.
+- The codes of `build-faf` and `build-fine-panel`, two commands not promised here, may change.
+- The setup script `scripts/bootstrap.sh` has codes of its own.
 
 ## Your files and settings
 

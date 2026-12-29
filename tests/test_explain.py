@@ -49,6 +49,7 @@ from genokeeper.explain import (
 from genokeeper.lang import LANGUAGES, Language
 from genokeeper.query import HAPLOID_DOSAGE_NOTE, Filters, query
 from genokeeper.repeats.loci import Allele, RepeatCall
+from genokeeper.sources.panel import CLAIM_SCHEMA
 from genokeeper.sources.repeats import grade
 from genokeeper.store.db import Kind, Level, Validity, connect
 
@@ -1018,6 +1019,18 @@ def test_dry_run_prints_the_prompts_of_the_chosen_language(
     assert "invalid choice" in capsys.readouterr().err
 
 
+def test_a_claims_new_schema_name_asks_nothing_again(
+    findings: dict[str, dict[str, Any]], medlineplus: MedlinePlus, tmp_path: Path
+) -> None:
+    """The prompt keeps the name it had, and so the cache key: an explanation written before
+    the rename is found for the same claim stored under the new name."""
+    old = findings["pharmcat:CYP2D6"]
+    assert old["claim"]["schema"] == "genomelab.claim/1"
+    new = {**old, "claim": {**old["claim"], "schema": CLAIM_SCHEMA}}
+    assert explain([old], medlineplus, tmp_path, Recorder())["written"] == 1
+    assert lookup(new, medlineplus, tmp_path) is not None
+
+
 def test_explain_exits_1_when_a_call_failed(
     store: Path,
     tmp_path: Path,
@@ -1030,10 +1043,15 @@ def test_explain_exits_1_when_a_call_failed(
     def fail(_: str, **__: Any) -> str:
         raise ExplainError("claude exited 1: Failed to authenticate")
 
-    counts = {"cached": 0, "written": 1, "failed": 2}
-    with monkeypatch.context() as partly:
-        partly.setattr(explainer, "explain", lambda *_a, **_k: counts)
-        assert main(["explain", "--db", str(store)]) == 3
+    for written, code in ((1, 3), (0, 1)):
+        for lost in (
+            "failed",
+            "rejected:no_cites",
+        ):  # a rejected answer explains nothing
+            counts = {"cached": 4, "failed": 0, "written": written, lost: 2}
+            with monkeypatch.context() as stub:
+                stub.setattr(explainer, "explain", lambda *_a, c=counts, **_k: c)
+                assert main(["explain", "--db", str(store)]) == code
     capsys.readouterr()
     monkeypatch.setattr(explainer, "ask_model", fail)
     cache = tmp_path / "explanations"

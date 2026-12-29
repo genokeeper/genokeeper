@@ -372,7 +372,7 @@ uv run python -m genokeeper.calibrate.hg002 accept hg004   # accepted at SNP F1 
 cuts HG003 down to 120 billion bases (about 39x), deletes the 147 GB download, aligns and calls HG003, and scores
 it against GIAB's truth. The others measure the structural, repeat, copy-number, sex-dosage and
 typing calls on the aligned samples. A table whose inputs are missing is skipped with one line
-naming the command that supplies them (exit code 2); a rerun builds only what is still stale.
+naming the command that supplies them (exit code 3, or 2 when it built none); a rerun builds only what is still stale.
 Expect a day or more.
 
 ```bash

@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING, Any
 import duckdb
 
 from genokeeper.calls import NEEDS_READS, OLDER_SCALE_NOTE, built_from, depth_said
-from genokeeper.config import load_paths
+from genokeeper.config import repo_folder
 from genokeeper.evidence.clinvar import NO_CONCLUSION
 from genokeeper.evidence.pgx import GENE_UNRESOLVED
 from genokeeper.insertions import INSERTIONS_TOOL
@@ -56,7 +56,6 @@ from genokeeper.sources.research import is_research_layer
 from genokeeper.sources.smn import SMN_TOOL
 from genokeeper.sources.yleaf import YLEAF_TOOL
 from genokeeper.store.db import (
-    OLD_STORE_NAME,
     STORE_NAME,
     Kind,
     Level,
@@ -748,12 +747,6 @@ def open_store(path: Path, *, files: bool = False) -> duckdb.DuckDBPyConnection:
     except (StoreTooNew, StoreTooOld) as e:
         con.close()
         raise RunNotFound(str(e)) from e
-    if path.name == STORE_NAME and (old := path.with_name(OLD_STORE_NAME)).is_file():
-        print(
-            f"genokeeper: reading {path}, not {old} beside it, a store under its name"
-            f" before 1.0; --db {old} reads that one",
-            file=sys.stderr,
-        )
     return con
 
 
@@ -864,16 +857,28 @@ def _show_command(args: argparse.Namespace) -> int:
     return 0
 
 
-DB_HELP = f"the findings store (default: reports/{STORE_NAME})"
+_DEFAULT_DB = "\0"  # what no argument can hold
+
+
+def _db(value: str) -> Path:
+    if value == _DEFAULT_DB:
+        return store_path(repo_folder() / "reports")
+    return Path(value)
+
+
+def add_db(parser: argparse.ArgumentParser) -> None:
+    """Add `--db`. argparse converts a text default only for the command that runs without the
+    option, so the default store is looked for, and named beside an old one, only then."""
+    parser.add_argument(
+        "--db",
+        type=_db,
+        default=_DEFAULT_DB,
+        help=f"the findings store (default: reports/{STORE_NAME})",
+    )
 
 
 def _common(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "--db",
-        type=Path,
-        default=store_path(load_paths().reports),
-        help=DB_HELP,
-    )
+    add_db(parser)
     parser.add_argument(
         "--run", metavar="RUN_ID", help="a run id (default: the latest run)"
     )

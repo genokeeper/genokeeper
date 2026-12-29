@@ -66,6 +66,7 @@ from genokeeper.explain import (
     newest_medlineplus,
     style,
     to_explain,
+    unanswered,
 )
 from genokeeper.history import Snapshot
 from genokeeper.identity import analyser_identity
@@ -689,9 +690,9 @@ def _command(args: argparse.Namespace) -> int:
             model=model,
             tone=tone,
         )
-        if counts["failed"]:
+        if missing := unanswered(counts):
             # As `genokeeper explain` ends with an error: the step fails and the refresh records it.
-            raise ExplainError(f"{counts['failed']} explain calls failed")
+            raise ExplainError(f"{missing} explain calls failed or were rejected")
 
     record = refresh(
         paths,

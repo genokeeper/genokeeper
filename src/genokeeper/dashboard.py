@@ -71,7 +71,7 @@ from genokeeper.carrier import (
     not_covered,
 )
 from genokeeper.checks import checks
-from genokeeper.config import Paths, demo_lab, load_paths
+from genokeeper.config import Paths, demo_lab, load_paths, repo_folder
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE, MedlinePlus
 from genokeeper.explain import (
     LOOSEST,
@@ -93,11 +93,11 @@ from genokeeper.labels import (
 from genokeeper.lang import LANGUAGES, Language, language
 from genokeeper.medicines import held, medicines, russian_names, searched
 from genokeeper.query import (
-    DB_HELP,
     HAPLOID_DOSAGE_NOTE,
     OWNS_GENE_CALL,
     Filters,
     RunNotFound,
+    add_db,
     hidden_by,
     load,
     open_store,
@@ -789,14 +789,9 @@ def _dashboard_command(args: argparse.Namespace) -> int:
 
 def register(subparsers: Subparsers) -> None:
     """Add the `dashboard` sub-command."""
-    reports = load_paths().reports
+    reports = repo_folder() / "reports"
     d = subparsers.add_parser("dashboard", help="write the findings page")
-    d.add_argument(
-        "--db",
-        type=Path,
-        default=store_path(reports),
-        help=DB_HELP,
-    )
+    add_db(d)
     d.add_argument("--run", metavar="RUN_ID", help="a run id (default: the latest run)")
     d.add_argument(
         "--cache",

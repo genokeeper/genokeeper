@@ -321,7 +321,7 @@ read (a damaged or missing file, a format this version does not know) is built a
 says why, that it can take hours, and where a copy of the old table is kept
 (`calibration/<name>.unreadable-…`, yours to delete); a disk error stops the command instead. A
 table whose inputs are missing is skipped with one line naming them and the command that
-supplies them (exit 2). `--only NAME` builds that table alone (`small_variants`,
+supplies them (exit 3 when another table was built, else 2). `--only NAME` builds that table alone (`small_variants`,
 `hg002_cells`, `stage3`, `deletions`, `cnv`, `insertions`, `paralogs`, `foundation`,
 `slice3f`, `ancestry_fine`) and refuses while one it needs is stale. `ancestry_fine` is optional:
 a lab without the reference of `genokeeper build-fine-panel` leaves it out of the default
@@ -1756,8 +1756,8 @@ one is counted and not kept. It asks four findings at a time (`--jobs` sets how 
 one after another), and each finding asked prints one stderr line, in the order the answers
 arrive and tagged with the finding's id, with its outcome, and a rejected answer's text or a
 failed call's reason (an expired login: run `claude` and log in again; a usage or rate limit
-shows as `API error 429 …`, after Claude Code's own retries). The command exits 1 when a call
-failed; a rerun asks only the findings without an answer.
+shows as `API error 429 …`, after Claude Code's own retries). The command exits 3 when some
+of the findings asked got no explanation and 1 when none got one; a rerun asks only the findings without an answer.
 Accepted answers are cached in `reports/explanations/` (`--cache` moves it) under a sha256 of
 the model, the prompt version and the prompt, so a rerun asks only for findings whose claim,
 sources' text, model or prompt changed (a new release of a source alone does not). The page shows an explanation only while its key
@@ -1881,8 +1881,8 @@ distribution is up.
 The project was called genomelab before 2026-11. An agent installed then
 (`local.genomelab.check-updates`) runs a command that no longer exists: `genokeeper schedule
 install` removes it and installs the new one, so run it once after updating. A
-`GENOMELAB_*` variable is no longer read: a line names the `GENOKEEPER_*` one to set. With `GENOMELAB_HOME` alone set, every
-command and the bootstrap stop there, as they would otherwise read or fill another lab.
+`GENOMELAB_*` variable is no longer read: a line names the `GENOKEEPER_*` one to set. With `GENOMELAB_HOME` alone set, the
+bootstrap and every command that uses the lab stop there, as they would otherwise read or fill another one.
 
 A notification names source names, versions and days, never a gene or a variant, and fires
 once per new set of newer versions: when the last refresh is 30 days old or more and a

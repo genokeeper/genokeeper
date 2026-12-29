@@ -62,7 +62,7 @@ from genokeeper.deletions.exons import Exon
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE
 from genokeeper.genotype.reliability import StrataIndex
 from genokeeper.pipeline import SEX_FROM_CALLS, RunRefused
-from genokeeper.store.db import STORE_NAME, connect
+from genokeeper.store.db import OLD_STORE_NAME, STORE_NAME, connect
 
 pytestmark = pytest.mark.tools
 
@@ -596,6 +596,35 @@ def test_a_store_file_without_a_table_is_a_new_store(
 
     with connect(store) as con:
         assert con.execute("SELECT run_id FROM run").fetchall() == [(run_id,)]
+
+
+def test_a_run_goes_into_the_store_under_the_old_name(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Never into a second store beside it, also where the old one is a link to a disk not
+    mounted; with both there, a run says which one it uses."""
+    gvcf = _gvcf(genome, tmp_path / "in")
+    new = genome.lab.paths.reports / STORE_NAME
+    old = new.with_name(OLD_STORE_NAME)
+    first = _run_calls(genome, gvcf)
+    new.rename(old)
+    second = _run_calls(genome, gvcf)
+    assert not new.exists()
+    with connect(old) as con:
+        rows = con.execute("SELECT run_id FROM run").fetchall()
+    assert {r for (r,) in rows} == {first, second}
+
+    old.rename(tmp_path / "aside")
+    old.symlink_to(tmp_path / "gone" / "store.duckdb")
+    with pytest.raises(RunRefused):
+        _run_calls(genome, gvcf)
+    assert not new.exists() and "using" not in capsys.readouterr().err
+
+    connect(new).close()
+    _run_calls(genome, gvcf)
+    assert capsys.readouterr().err.count(f"using {new}, not {old}") == 1
 
 
 def test_phase_written_in_the_file_is_not_this_runs(

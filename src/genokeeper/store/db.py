@@ -9,14 +9,17 @@ the run repeated; every run's Parquet snapshot keeps the history.
 
 import collections.abc
 import json
+import os
 import re
 import secrets
 import shutil
+import sys
 import weakref
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from enum import StrEnum
+from functools import cache
 from importlib.resources import files
 from pathlib import Path
 
@@ -84,10 +87,26 @@ OLD_STORE_NAME = "genomelab.duckdb"  # before the project was renamed
 def store_path(reports: Path) -> Path:
     """The findings store of the folder `reports`: `STORE_NAME`, or the file under its old
     name where only that one is there. Nothing is renamed; with both, the new name is the
-    store and `query.open_store` names the other."""
+    store and a line names the other. A link counts as there also when its target is not (a
+    disk not mounted), so a run never starts a second store beside it."""
     old = reports / OLD_STORE_NAME
     new = reports / STORE_NAME
-    return old if old.is_file() and not new.is_file() else new
+    if not os.path.lexists(old):
+        return new
+    if not os.path.lexists(new):
+        return old
+    _say_both(new, old)
+    return new
+
+
+@cache
+def _say_both(new: Path, old: Path) -> None:
+    """Name the store in use on stderr, once per process."""
+    print(
+        f"genokeeper: using {new}, not {old} beside it, a store under its name before 1.0;"
+        " --db, where a command has it, reads that one",
+        file=sys.stderr,
+    )
 
 
 class StoreTooNew(RuntimeError):

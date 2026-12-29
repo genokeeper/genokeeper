@@ -37,7 +37,7 @@ from genokeeper.query import (
 )
 from genokeeper.schedule import STALE_DAYS
 from genokeeper.sources.research import is_research_layer
-from genokeeper.store.db import Level, Validity
+from genokeeper.store.db import Level, Validity, store_path
 
 if TYPE_CHECKING:
     from genokeeper.cli import Subparsers
@@ -328,6 +328,7 @@ def _text(document: dict[str, Any]) -> str:
 
 def _command(args: argparse.Namespace) -> int:
     paths = load_paths()
+    store_path(paths.reports)  # names the store in use where there are two
     try:
         document = report(
             paths.reports,

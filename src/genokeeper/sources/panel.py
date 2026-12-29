@@ -37,8 +37,8 @@ from genokeeper.sources import Collected, Fields, Row, RunContext
 from genokeeper.store.db import Kind, Level, Topic
 
 CLAIMS_TOOL = "clinvar"
-# Written into every stored claim since before the rename to genokeeper; a new name would be
-# a new schema, read beside this one.
+# Written into every stored claim; `genomelab.claim/1`, in a run from before 1.0, is the same
+# schema under the project's old name.
 CLAIM_SCHEMA = "genokeeper.claim/1"
 # The claim key of what a calibration table withheld (`withheld_entry`, `sources.withheld`).
 WITHHELD = "withheld"
