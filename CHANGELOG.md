@@ -199,6 +199,8 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   parkinsonism and parkinsonism-plus now belong to the topic by name; two ataxias of childhood no longer do.
 - A ClinVar row no longer lists "Inborn genetic diseases" and names such as "F11-related disorder", which name no
   disease.
+- **The dashboard has a Guide**: 27 terms of the page in plain language, and seven things it leaves out on purpose, each with
+  the reason, such as doses, your own chance of a disease in per cent, advice on diet and sport by genes, and biological age.
 - **The dashboard has a closed section, "Weak or unchecked", under the list.** It holds the research scores, the scores
   read only in part, and values that no test sample could confirm: some repeat sizes, some blood groups, AMY1 copies,
   a mobile element seen by one tool, and a mitochondrial variant in 60% or more of the DNA. They stand under the

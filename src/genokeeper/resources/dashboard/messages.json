@@ -22,6 +22,7 @@
   "tab_checks": {"en": "What was checked", "ru": "Что проверено"},
   "tab_changes": {"en": "Changes", "ru": "Изменения"},
   "tab_sheet": {"en": "Doctor sheet", "ru": "Для врача"},
+  "tab_guide": {"en": "Guide", "ru": "Справка"},
   "search_label": {"en": "Search", "ru": "Поиск"},
   "search_placeholder": {
     "en": "Search: a drug, a disease, a gene…",

@@ -1689,6 +1689,9 @@ release and genokeeper's version, and no person. Its address is `#tab=sheet` alo
 leaves Chrome no margin for the header and footer in which it prints the file's path; in another browser,
 switch "Headers and footers" off. Send the print and not `dashboard.html`, which holds every result.
 
+The Guide says in plain words what the terms of the page mean, and names what the page leaves out on
+purpose, each with its reason. It is static text in `tab-guide.json`.
+
 Under the list, the section "Weak or unchecked" is closed until it is opened. It holds the research
 scores, the scores read below the overlap, and the withheld values that `genokeeper.weak` names: the
 repeat sizes of ZFHX3, THAP11, PPP2R2B, NOP56, TBP, CACNA1A and ATXN2, AMY1's copies, a mobile element

@@ -116,6 +116,12 @@ table.meds td:nth-child(2) { width: 24%; }
 #checks-view h2:empty { display: none; }
 select { font: inherit; }
 #weak > b { display: block; margin-top: 12px; }
+/* Two tabs keep none of the controls, so not their frame either. */
+.frame:has(#sheet-view:not([hidden]), #guide-view:not([hidden])) .filters { display: none; }
+#guide h2 { font-size: 15px; margin: 16px 0 4px; }
+#guide dl { margin: 0; max-width: 72ch; }
+#guide dt { font-weight: 600; margin-top: 10px; }
+#guide dd { margin: 0; }
 #sheet-view h2 { font-size: 17px; margin: 0; }
 #sheet-view h3 { font-size: 14px; margin: 12px 0 4px; break-after: avoid; }
 #sheet-view p, #sheet-view ul { margin: 0; }

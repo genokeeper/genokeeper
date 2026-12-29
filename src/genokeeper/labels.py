@@ -1,6 +1,6 @@
 """Three labels of a statement, computed from its query shape and stored nowhere, so that an
-older run has them too: `audience`, whom a finding is for; `typical`, a result most people
-have, which the dashboard folds (known only for a drug gene, a repeat and APOE; false
+older run has them too: `audience`, whom a finding is for; `typical`, the usual result by
+its source's words, which the dashboard folds (known only for a drug gene, a repeat and APOE; false
 elsewhere says nothing); `sensitive`, a topic a reader may not want to meet unasked
 (`resources/sensitive.tsv`). The query and the dashboard both take them from here.
 
