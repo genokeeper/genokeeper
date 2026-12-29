@@ -85,6 +85,8 @@ calibration tables first (below).
   your run knows: a result that matters for it, a research note, read only in part, gene not read, or a typical result.
   A gene that was not read is never called typical: for codeine, no answer on CYP2D6 reads "gene not read". A medicine
   that is not in the list was not checked, and the page says so. It gives no dose and no advice.
+- On the Russian page, medicines, drug-response phenotypes ("Intermediate Metabolizer") and the names of tests now read
+  in Russian, and the search finds them in either language. Genes and alleles stay as the source writes them.
 - **The dashboard has a closed section, "Weak or unchecked", under the list.** It holds the research scores, the scores
   read only in part, and values that no test sample could confirm: some repeat sizes, some blood groups, AMY1 copies,
   a mobile element seen by one tool, and a mitochondrial variant in 60% or more of the DNA. Each line says how accurate

@@ -234,8 +234,8 @@
   "no_gene": {"en": "no gene", "ru": "без гена"},
   "bar_genotype": {"en": "genotype", "ru": "генотип"},
   "bar_evidence": {"en": "evidence", "ru": "данные"},
-  "drug_response": {"en": "response to {drugs}", "ru": "ответ на {drugs}"},
-  "drug_response_clinpgx": {"en": "response to {drugs}, ClinPGx level {level}", "ru": "ответ на {drugs}, уровень ClinPGx {level}"},
+  "drug_response": {"en": "response to {drugs}", "ru": "ответ на лечение: {drugs}"},
+  "drug_response_clinpgx": {"en": "response to {drugs}, ClinPGx level {level}", "ru": "ответ на лечение: {drugs}; уровень ClinPGx {level}"},
   "more": {"en": " +{n} more", "ru": " и ещё {n}"},
   "excluded": {"en": "Excluded by screening", "ru": "Исключено скринингом"},
   "count": {

@@ -39,6 +39,11 @@ def _index() -> dict[str, tuple[str, tuple[str, ...]]]:
     return {name: (name_ru, tuple(genes.split())) for name, name_ru, genes in rows}
 
 
+def russian_names() -> dict[str, str]:
+    """Each medicine of the index with its Russian name."""
+    return {name: name_ru for name, (name_ru, _) in _index().items()}
+
+
 def _gene_state(row: dict[str, Any], doubted: set[str]) -> State:
     """The state of a PharmCAT gene result; `doubted`, the genes with a known gap or a
     possible deletion, which a typical result does not rule out."""

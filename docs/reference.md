@@ -1534,8 +1534,11 @@ RFC1, a long deletion the read depth contradicts, or a score for the other sex.
 The page holds English and Russian. The EN / RU switch at its top changes the language in place: the
 tab, the filters, the open rows and the scroll position stay, and the browser remembers the choice
 where it allows a page to store one. `--lang` and `GENOKEEPER_LANG` set only the language of the
-first opening. A text that exists in one language (a source's own words, an explanation written in
-one) is shown in it on both pages and marked with its `lang`; nothing is translated on the page.
+first opening. A source's fixed terms (a CPIC phenotype, a medicine, an HLA allele's condition, the
+name of a test) read in Russian on the Russian page, by `src/genokeeper/resources/names_ru.tsv` and
+`drugs.tsv`, and the search finds them in either language. Genes, alleles, diplotypes and identifiers
+are never translated. Any other text that exists in one language (a source's own words, an
+explanation written in one) is shown in it on both pages and marked with its `lang`.
 
 The page opens with the `sensitive` results closed: they are in no row, count, search or change,
 and one card, the same whatever was found, opens them until the page is loaded again. This is a

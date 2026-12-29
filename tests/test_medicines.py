@@ -1,15 +1,22 @@
 """What a run says about each medicine (`genokeeper.medicines`), from invented statements."""
 
 import re
+from importlib.resources import files
 from typing import Any
 
 import pytest
 
-from genokeeper.dashboard import messages
+from genokeeper.dashboard import messages, names
+from genokeeper.insertions import INSERTION_WORDING
 from genokeeper.labels import labels
 from genokeeper.lang import LANGUAGES
 from genokeeper.medicines import _index, medicines
 from genokeeper.pgx.pharmcat import PHARMCAT_GENES
+from genokeeper.sources.cnv import LARGE_CONFIRM
+from genokeeper.sources.deletions import CONFIRM_BY
+from genokeeper.sources.pgx import UGT1A1_28_CONFIRM
+from genokeeper.sources.repeats import CONFIRM_TEST, RFC1_CONFIRM
+from genokeeper.sources.withheld import CONFIRM_TYPE
 
 NORMAL = "Normal Metabolizer"
 
@@ -122,3 +129,30 @@ def test_the_tab_says_no_word_that_clears_a_reader() -> None:
         texts = messages(lang)
         said = [*texts["medicine_states"].values(), texts["meds_about"], texts["meds_none"]]  # fmt: skip
         assert not [text for text in said if told.search(text)]
+
+
+def test_every_fixed_term_has_its_russian_name() -> None:
+    """The packaged HLA conditions, the tests a claim type or a repeat names, and nothing of
+    a gene or an allele, which no page translates."""
+    known = names()["ru"]
+    folder = files("genokeeper").joinpath("resources")
+    alleles = folder.joinpath("hla", "alleles.tsv").read_text("utf-8").splitlines()
+    rows = [line.split("\t") for line in alleles if not line.startswith("#")]
+    at = rows[0].index("condition")
+    tests = {
+        *CONFIRM_TYPE.values(),
+        *CONFIRM_TEST.values(),
+        RFC1_CONFIRM,
+        LARGE_CONFIRM,
+    }
+    terms = {row[at] for row in rows[1:]} | tests | {UGT1A1_28_CONFIRM}
+    terms |= {
+        c.removeprefix("needs confirmation by ")
+        for c in (CONFIRM_BY, INSERTION_WORDING.confirm_by)
+    }
+    assert {term for term in terms if term.lower() not in known} == set()
+    lines = folder.joinpath("names_ru.tsv").read_text("utf-8").splitlines()
+    terms_ru = [line.split("\t") for line in lines if not line.startswith("#")][1:]
+    assert all(len(x) == 2 and re.search("[а-яё]", x[1]) for x in terms_ru)
+    assert len({x[0].lower() for x in terms_ru}) == len(terms_ru)
+    assert not [x for x in terms_ru if re.search(r"\*\d|\brs\d", x[0])]

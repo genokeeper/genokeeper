@@ -1837,7 +1837,9 @@ def test_excluded_block_rendered(
     assert _page_data(page)["excluded"][0]["gene"] == "HLA-DQ"
     shown = _rendered(data, tmp_path)["excluded"]["text"].replace("\n", "")
     assert "Исключено скринингом" in shown
-    assert f"HLA-DQ: {RULED_OUT}; подтвердить: {CONFIRM}" in shown
+    assert (
+        f"HLA-DQ: {RULED_OUT}; подтвердить: типирование HLA-DQ в лаборатории" in shown
+    )
     assert "HLA-B" not in shown and "HLA-C" not in shown
 
 
@@ -2116,8 +2118,8 @@ def test_headline_for_every_3f_claim_type(
     data = {**payload(con, None, NO_CACHE, lang="ru"), "default": "low|conflicting|"}
     feed = _rendered(data, tmp_path)["feed"]["text"]
     for shown in (
-        "HLA-B: аллель HLA-B*27, ankylosing spondylitis",
-        "HLA-C: исследовательская ассоциация HLA-C*06:02, psoriasis",
+        "HLA-B: аллель HLA-B*27, анкилозирующий спондилит",
+        "HLA-C: исследовательская ассоциация HLA-C*06:02, псориаз",
         "HLA-DQ: целиакия: найден DQ8 — результат скрининга",
         "таблица HLA: 2 гена",
         "MT-TL1: MITOMAP m.3243A>G, MELAS, уровень 30%",
@@ -2416,6 +2418,50 @@ def test_the_weak_section_is_no_finding(tmp_path: Path) -> None:
     assert "Слабое или непроверенное: 1." in russian["text"]
     assert "не для переливания" in russian["text"]
     assert "@media print { #weak { display: none; } }" in _resource("dashboard.css")
+
+
+def test_the_russian_page_names_a_sources_terms_in_russian(tmp_path: Path) -> None:
+    """A phenotype, a medicine, a condition and a test of the packaged lists read in Russian,
+    and are found by it; an allele, a diplotype and an unlisted text stay as written."""
+    cyp4f2 = {"diplotype": "*4/*5", "phenotype": "warfarin, unlisted response"}
+    hla = {
+        "diplotype": "*15:02/*58:01",
+        "phenotype": "*15:02 positive; *57:01 negative",
+    }
+    rows = [Row("pharmcat:NAT2", gene="NAT2", level=None, topic="drugs", claim=PGX_CLAIM,
+                gene_call=GENE_CALL),
+            Row("pharmcat:CYP4F2", gene="CYP4F2", level=None, topic="drugs", claim=PGX_CLAIM,
+                gene_call={**GENE_CALL, **cyp4f2}),
+            Row("pharmcat:HLA-B", gene="HLA-B", level=None, topic="drugs", claim=PGX_CLAIM,
+                gene_call={**GENE_CALL, **hla}),
+            Row("hla:HLA-C*04:01", gene="HLA-C", level=None, topic="drugs",
+                claim={"type": "hla_allele", "gene": "HLA-C", "allele": "*04:01",
+                       "condition": "drug hypersensitivity (SJS)", "drugs": ["nevirapine"],
+                       "confirm": "HLA typing in a laboratory"})]  # fmt: skip
+    con = connect(tmp_path / "names.duckdb")
+    seed(con, rows)
+    data = payload(con, None, NO_CACHE)
+    to_ru = ("lang-ru", "", "click")
+
+    def text(url_hash: str, *actions: tuple[str, str, str]) -> str:
+        page = _rendered(data, tmp_path, url_hash, list(actions))
+        return (page["meds"] if "meds" in url_hash else page["feed"])["text"].replace(
+            "\n", " "
+        )
+
+    shown = text("#tab=meds", to_ru)
+    for said in (
+        "NAT2: *1/*2, промежуточный метаболизатор",
+        "CYP4F2: *4/*5, ответ на лечение: варфарин, unlisted",
+        "HLA-B: *15:02/*58:01, *15:02 есть; *57:01 нет",
+        "аллель HLA-C*04:01, лекарственная гиперчувствительность (синдром Стивенса",
+        "точнее:  HLA-типирование в лаборатории",
+    ):
+        assert said in shown
+    english = text("#tab=meds")
+    assert "Intermediate Metabolizer" in english and "warfarin, unlisted response" in english  # fmt: skip
+    assert not re.search("[а-я]{4}ый метаб", english)
+    assert "HLA-C" in text("#q=гиперчувств", to_ru)
 
 
 def test_the_hidden_line_names_each_reason_once(
