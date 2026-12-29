@@ -232,7 +232,7 @@ def _noted(names: str) -> str:
         (_noted("Lewy body dementia / Parkinson disease, late-onset and 2 more"), None),
         (_noted("deafness / Parkinson disease and 1 more"), _noted("deafness and 1 more")),
         (_noted("deafness / keratoderma"), _noted("deafness / keratoderma")),
-        (f"no assertion criteria; {_noted('ALS / Parkinson disease')}; few reads", f"no assertion criteria; {_noted('ALS')}; few reads"),
+        (f"no assertion criteria; {_noted('ataxia / Parkinson disease')}; few reads", f"no assertion criteria; {_noted('ataxia')}; few reads"),
         ("few reads; read as Alzheimer disease", "few reads"),
         (_noted("deafness, autosomal recessive / spinocerebellar ataxia type 40"), _noted("deafness, autosomal recessive")),
         ("a recessive form; read as spinocerebellar ataxia type 40", "a recessive form"),

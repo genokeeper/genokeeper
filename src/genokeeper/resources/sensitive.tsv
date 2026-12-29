@@ -81,21 +81,37 @@ condition	machado-joseph	spinocerebellar ataxia 3
 condition	dentatorubral	dentatorubral-pallidoluysian atrophy
 condition	vestibular areflexia	CANVAS
 condition	spinocerebellar ataxia	a late dominant ataxia
+condition	\bals\b	ALS
+condition	lewy bod(y|ies)	dementia
 condition	альцгеймер	Alzheimer's disease
 condition	деменци	dementia
-condition	лобно-височн	frontotemporal dementia
+condition	тел\w+ леви\b	dementia
+condition	лобно-височн|фронтотемпоральн	frontotemporal dementia
+condition	болезн\w+ пика\b	frontotemporal dementia
+condition	первичн\w+ прогрессирующ\w+ (\w+ )?афази	frontotemporal dementia
+condition	(надъядерн|супрануклеарн)\w+ (паралич|офтальмоплеги)	progressive supranuclear palsy
+condition	кортико-?базальн	corticobasal degeneration
+condition	цероидн\w+ липофусциноз\w* (тип\w* )?11\b	GRN: one copy of the same variants causes frontotemporal dementia
+condition	амиотрофическ\w+ (боков|латеральн)\w+ склероз|боков\w+ амиотрофическ\w+ склероз	ALS
+condition	\bбас\b	ALS
+condition	болезн\w+ (двигательного нейрона|мотонейрона)	ALS
 condition	паркинсон	Parkinson's disease
-condition	боков\w+ амиотрофическ\w+ склероз	ALS
-condition	[гх]ентингтон	Huntington's disease
-condition	прионн\w+ болезн	prion disease
-condition	крейтцфельдт	prion disease
-condition	надъядерн\w+ паралич	progressive supranuclear palsy
-condition	дентаторубр	dentatorubral-pallidoluysian atrophy
-condition	мультисистемн\w+ атрофи	multiple system atrophy
-condition	спиноцеребеллярн\w+ атакси	a late dominant ataxia
+condition	(мультисистемн|множественн\w+ системн)\w+ атрофи	multiple system atrophy
+condition	(ген|хен|хан)тингтон	Huntington's disease
+condition	прионн\w+ (болезн|заболевани)	prion disease
+condition	кре[йи]т?цфельдт	prion disease
+condition	герстман	prion disease
+condition	(фатальн|смертельн)\w+ семейн\w+ бессонниц|семейн\w+ (фатальн|смертельн)\w+ бессонниц	prion disease
+condition	(губчат|губкообразн|спонгиоформн)\w+ энцефалопати	prion disease
+condition	\bкуру\b	prion disease
+condition	амилоидн\w+ ангиопати	cerebral amyloid angiopathy
+condition	нейрональн\w+ внутриядерн\w+ включени|болезн\w+ внутриядерн\w+ (нейрональн\w+ )?включени	neuronal intranuclear inclusion disease
+condition	мачадо	spinocerebellar ataxia 3
+condition	дентато-?рубр	dentatorubral-pallidoluysian atrophy
+condition	вестибулярн\w+ арефлекси	CANVAS
+condition	(спиноцеребеллярн|спиномозжечков)\w+ атакси	a late dominant ataxia
 other	niemann-pick( disease)?	Niemann-Pick disease
 other	wolff-parkinson-white	a heart rhythm disease
-other	вольфа ?- ?паркинсона ?- ?уайта	a heart rhythm disease
 other	lower motor neuron disease	a childhood muscle weakness
 other	dystonia[- ]parkinsonism	dystonia-parkinsonism
 other	parkinsonism-dystonia	dystonia-parkinsonism
@@ -111,7 +127,6 @@ other	vascular parkinsonism	a small-vessel disease
 other	autosomal recessive (slowly progressive )?spinocerebellar ataxia	a recessive ataxia
 other	spinocerebellar ataxia, autosomal recessive(?=,? (\d|with))	a recessive ataxia
 other	spinocerebellar ataxia with axonal neuropathy	a recessive ataxia
-other	аутосомно-рецессивн\w+ спиноцеребеллярн\w+ атакси	a recessive ataxia
 other	infantile[- ]onset spinocerebellar ataxia	a childhood ataxia
 other	spinocerebellar ataxia 42, early-onset	a childhood ataxia
 other	spinocerebellar ataxia (type )?(27a|29)\b	a childhood ataxia
@@ -119,3 +134,15 @@ other	spinocerebellar ataxia, x-linked	an X-linked ataxia
 other	sideroblastic anemia (with|and) spinocerebellar ataxia	an X-linked anemia
 other	[a-z]+-induced parkinsonism	a medicine's side effect
 other	tardive dyskinesia(,| or) parkinsonism	a medicine's side effect
+other	motor neuron disease (of|in) (childhood|children|infancy|infants)	spinal muscular atrophy
+other	spinal muscular atrophy( \(sma\))?(,| is) an? (\w+ ){0,2}motor neuron disease	spinal muscular atrophy
+other	спинальн\w+ мышечн\w+ атрофи\w+( \(сма\))?(,| -)( это)? (\w+ ){0,2}болезн\w+ (двигательного нейрона|мотонейрона)	spinal muscular atrophy
+other	вольфа ?- ?паркинсона ?- ?уайта	a heart rhythm disease
+other	дистони\w+[- ]паркинсонизм\w*|паркинсонизм\w*-дистони\w+	dystonia-parkinsonism
+other	(ранн|ювенильн|x-сцепленн)\w+ паркинсонизм\w*	a parkinsonism that starts early
+other	сосудист\w+ паркинсонизм\w*	a small-vessel disease
+other	(лекарственн|нейролептическ)\w+ паркинсонизм\w*	a medicine's side effect
+other	(рецессивн|x-сцепленн|младенческ|инфантильн|детск)\w+ (спиноцеребеллярн|спиномозжечков)\w+ атакси\w*	a recessive, X-linked or childhood ataxia
+other	(спиноцеребеллярн|спиномозжечков)\w+ атакси\w* с (младенческим началом|аксональной нейропатией)	a recessive or childhood ataxia
+other	(спиноцеребеллярн|спиномозжечков)\w+ атакси\w* (типа? )?(27[aа]|29)\b	a childhood ataxia
+other	may als influence	a misprint of "may also" in ClinPGx's texts

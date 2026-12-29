@@ -3,6 +3,7 @@ ClinVar's release that holds a word of the topic, in each form the store writes 
 
 import csv
 import re
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,7 @@ from genokeeper.evidence.clinvar import (
 )
 from genokeeper.explain import Explanation
 from genokeeper.labels import _listed, on_topic, text_aside, value_aside
+from genokeeper.sources.smn import SMN_TOOL
 from genokeeper.store.db import connect
 
 NAMES = Path(__file__).parent / "fixtures" / "clinvar_topic_names.tsv"
@@ -137,6 +139,50 @@ def test_the_russian_names_answer_as_the_english_ones() -> None:
     assert [x for x in pairs if on_topic(x[0]) != on_topic(x[1])] == []
 
 
+def _russian(topic: str) -> dict[str, list[str]]:
+    text = NAMES.with_name("topic_names_ru.tsv").read_text("utf-8")
+    lines = [x for x in text.splitlines() if x[0] != "#"]
+    rows = csv.DictReader(lines, delimiter="\t")
+    return {x["name"]: x["forms"].split("|") for x in rows if x["topic"] == topic}
+
+
+def test_every_listed_disease_has_its_russian_names() -> None:
+    english = [x for x in _listed()["condition"] if not re.search("[а-я]", x)]
+    names = [name.lower() for name in _russian("1")]
+    assert [x for x in english if not any(re.search(x, name) for name in names)] == []
+
+
+def test_no_russian_text_shows_a_closed_name() -> None:
+    """In each case, whatever other disease stands beside it, which keeps its name."""
+    closed = [form for forms in _russian("1").values() for form in forms]
+    others = [form for forms in _russian("0").values() for form in forms]
+    assert (len(closed), len(others)) == (81, 26)
+    told = []
+    for name in closed:
+        for own in (name, name.upper(), unicodedata.normalize("NFD", name)):
+            for text in (own, f"({own})", f"Другие изменения этого гена связаны с {own}, но не ваше."):  # fmt: skip
+                if text_aside(text):
+                    told.append(text)
+        for beside in others:
+            kept = f"Другая болезнь: {beside}."
+            for text in (f"{kept} Здесь о {name}.", f"Здесь о {name}. {kept}"):
+                if text_aside(text) != kept:
+                    told.append(text)
+            if text_aside(f"{name} / {beside}") != beside:
+                told.append(f"{name} / {beside}")
+    assert told == []
+    assert [text for text in others if text_aside(text) != text] == []
+
+
+def test_a_childs_motor_neuron_disease_is_not_the_topics() -> None:
+    for text in (
+        "Spinal muscular atrophy is an inherited motor neuron disease of childhood.",
+        "Spinal muscular atrophy (SMA), a motor neuron disease, needs both copies lost.",
+    ):
+        assert text_aside(text) == text
+    assert on_topic("Spinal muscular atrophy is not ALS, the motor neuron disease.")
+
+
 # ClinVar's own names of three GBA1 records, whose stored note names the closed one.
 GBA1 = {
     "4322": "Adult_Gaucher_disease|Idiopathic_Parkinsonism|Perinatal_lethal_Gaucher_disease|Gaucher_disease_type_I",
@@ -204,3 +250,32 @@ def test_a_drug_text_about_the_topics_patients_waits_whole(tmp_path: Path) -> No
     assert "DRD2" in shown and held in shown
     assert "Parkinson" not in shown and "Other factors" not in shown
     assert text in _rendered(data, tmp_path, "", OPEN_TOPIC)["feed"]["text"]
+
+
+def test_a_line_to_watch_says_that_something_waits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its wording and its explanation come back with the click and with the topic opened, and
+    so does an excluded line's wording."""
+    late = "It bears on Parkinson disease."
+    said = Explanation("Of note", f"Kept back too. {late}", [], "claude-x")
+    monkeypatch.setattr(dashboard, "lookup", lambda *_args, **_kwargs: said)
+    call = {"diplotype": "SMN1 2, SMN2 2", "phenotype": None, "level": "high", "callers": {}, "warnings": []}  # fmt: skip
+    con = connect(tmp_path / "watch.duckdb")
+    seed(con, [
+        Row("smn:SMN1", kind="watch", gene="SMN1", level=None, claim={"type": "smn"}, gene_call=call, reason=f"few reads; {late}"),
+        Row("expansionhunter:DMPK", kind="non_finding", gene="DMPK", level=None, claim={"type": "repeat_expansion", "confirm": "PCR"}, reason=late),
+    ])  # fmt: skip
+    con.execute("UPDATE statement SET source = ? WHERE gene = 'SMN1'", [SMN_TOOL])
+    con.execute("UPDATE statement SET source = 'expansionhunter', exclusion = true WHERE gene = 'DMPK'")  # fmt: skip
+    data = payload(con, None, NO_CACHE)
+    held = dashboard.messages("en")["held_back"]
+    shown = _rendered(data, tmp_path)
+    for block, own in (("screened", "few reads"), ("excluded", "PCR")):
+        text = shown[block]["text"]
+        assert own in text and text.count(held) == 1
+        assert not re.search("Parkinson|Kept back|null|Written by", text)
+        for click in ((f"{block}/0", "", "click"), OPEN_TOPIC[0]):
+            opened = _rendered(data, tmp_path, actions=[click])[block]["text"]
+            assert late in opened and held not in opened, click
+    assert "Kept back too." in _rendered(data, tmp_path, actions=OPEN_TOPIC)["screened"]["text"]  # fmt: skip
