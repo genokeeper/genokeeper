@@ -99,13 +99,13 @@ function renderScreened() {
 }
 
 // What a reader would act on or ask about: ClinVar and predicted findings, a non-typical drug
-// or carrier result, a score in the top or bottom decile; never a trait or ancestry (the
-// haplogroups' topic).
+// or carrier result, a score in the top or bottom decile (but none for a blood test, whose
+// result it is not); never a trait or ancestry (the haplogroups' topic).
 const HANDFUL = 5;
 function standsOut(f) {
   const claim = f.claim || {};
   if (f.typical || f.kind !== "finding" || ["traits", "ancestry"].includes(f.topic)) return false;
-  if (claim.type === "pgs") return [1, 10].includes(f.effect?.score?.decile);
+  if (claim.type === "pgs") return !claim.lab_test && [1, 10].includes(f.effect?.score?.decile);
   // Every non-typical result under risks (APOE, a repeat, a deletion) is one a reader asks about.
   return ["clinvar_germline", "predicted_variant"].includes(claim.type) || ["risks", "drugs", "carrier"].includes(f.topic);
 }
