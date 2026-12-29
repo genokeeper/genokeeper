@@ -41,7 +41,7 @@ _FIELDS = (
     "evaluations",
     "licence",
 )
-_FLAGS = ("weak", "low_unfavourable")  # optional, false when absent
+_FLAGS = ("weak", "low_unfavourable", "lab_test")  # optional, false when absent
 
 
 @dataclass(frozen=True)
@@ -51,8 +51,9 @@ class Score:
     population code) the choice rests on, whether its predictive power is weak, and
     whether its low end is the unfavourable one (HDL cholesterol, vitamin D: a score reads
     "high = more of the trait", which is the unfavourable end unless this says otherwise),
-    the one sex it is for (None: anyone), and what its decile cannot say by itself (`caution`:
-    a rare disease, one that mostly comes from something else)."""
+    the one sex it is for (None: anyone), what its decile cannot say by itself (`caution`:
+    a rare disease, one that mostly comes from something else), and whether its condition is
+    what a laboratory measures in blood (`lab_test`: the score is no such measurement)."""
 
     pgs_id: str
     evaluations: tuple[tuple[str, str], ...]
@@ -66,6 +67,7 @@ class Score:
     low_unfavourable: bool = False
     sex: Sex | None = None
     caution: str | None = None
+    lab_test: bool = False
 
     @property
     def evaluation_ancestry(self) -> set[str]:
@@ -124,7 +126,7 @@ def _score(entry: dict[str, Any]) -> Score:
 
 def parse_scores(text: str) -> tuple[Score, ...]:
     """The scores of a `scores.toml` text; `ValueError` for a missing field, a duplicate
-    PGS ID or condition, an evaluation outside `POPULATIONS` and `MIXED`, or a `weak` that
+    PGS ID or condition, an evaluation outside `POPULATIONS` and `MIXED`, or a flag that
     is not a boolean, a `sex` that is none, or a blank `caution`."""
     scores = [_score(entry) for entry in tomllib.loads(text)["score"]]
     for key in ("pgs_id", "condition"):

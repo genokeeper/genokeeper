@@ -410,11 +410,13 @@ goes at the next run that reuses its results. One that cannot be deleted is name
 next run. On a Mac Docker's virtual machine keeps deleted files open, so the run empties them first, and
 their space comes back without a restart of Docker Desktop (measured on DeepVariant's step, not on this one). What
 still needs a restart: [Freeing disk](operations.md#freeing-disk).
-47 more scores outside the chosen set (`[[research_score]]`
+74 more scores outside the chosen set (`[[research_score]]`
 in `src/genokeeper/resources/pgs/scores.toml`, each with `why`) run apart, in pgsc_calc runs of
 their own, so the chosen scores' cache stays as it was, and are stored as research: validity
 limited, topic research, never actionable, returned only to `--gene`, `--marker` or `--text`
-and never on the dashboard's feed. A research score says little about one person, and one
+and never on the dashboard's feed. A score for what a laboratory measures in blood (`lab_test`: 4 chosen,
+29 research) opens its reason with "not a blood test", the dashboard names it "Genetic score for" the test and
+never puts it among what stands out, and nothing says that the blood value is high or low. A research score says little about one person, and one
 below the 0.75 overlap is still shown with its overlap: nothing is hidden, its reliability is
 stated. The target of both runs, the chosen scores' and the research scores', writes each allele on a row of
 its own: a person who carries another ALT of a position has a no-call for this one. A no-call

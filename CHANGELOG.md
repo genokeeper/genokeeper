@@ -62,9 +62,20 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   `trait:Gilbert` reads the genotype behind Gilbert syndrome from PharmCAT's UGT1A1 result; it is neither a diagnosis
   nor a bilirubin level. The research scores, such as Graves' disease, varicose veins and endometriosis, come back only
   when you ask for one. Intracranial aneurysm and uterine fibroids are named as not covered, with the reason. **Run `scripts/bootstrap.sh`
-  first**: it downloads all 97 scoring files again, about 2.1 GB, of which 25 (608 MB) are new. The score steps run again and take longer, and the slice 3f
+  first**: it downloads all 124 scoring files again, about 2.2 GB, of which 52 (658 MB) are new. The score steps run again and take longer, and the slice 3f
   calibration table must be built again (`genokeeper calibrate --only slice3f`): until then what it gates, such as HLA
   and blood groups, is not assessed.
+- **A genetic score for a blood test now says that it is not one.** The scores for LDL and HDL cholesterol,
+  triglycerides, vitamin D, urate and apolipoprotein B read "Genetic score for ...", say first that nobody has measured
+  this in your blood, are never among what stands out, and call no end of the value good or bad. 27 more are added as
+  research scores: liver enzymes, blood counts, bilirubin, creatinine, glucose, HbA1c, CRP, TSH, PSA (for men) and others,
+  each with how much of the differences between people it explains, in Europeans from 1.4% (glucose) to 31% (bilirubin),
+  and for people of other ancestry where that was published. An explanation asked of a model calls such a score no blood
+  value either. A run already in the store has the new wording after the next run.
+- **A polygenic score no longer says that the PGS Catalog has no evaluation in your ancestry group.** For some scores it
+  has one that our list left out. The reason now says where the listed evaluations were made and that the score is likely
+  less accurate elsewhere. Sixteen more research scores now list those evaluations or give the accuracy measured in
+  other groups (BR-264 for the chosen ones).
 - **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
   now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
   `--sex`, or could not be measured, both are not assessed and the reason says so (BR-238, BR-251). A man with an
