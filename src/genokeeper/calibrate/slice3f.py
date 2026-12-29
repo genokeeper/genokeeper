@@ -48,7 +48,12 @@ from genokeeper.calibrate import BENCH_BED, TRUTH_VCF, hg004_truth, layout, tabl
 from genokeeper.calibrate.records import caller_mark, hg002_dir, read_record
 from genokeeper.calibrate.stage3 import hg002_truth
 from genokeeper.calibrate.tables import RUN, Current, open_table
-from genokeeper.checksum import sha256_cached, sha256_file
+from genokeeper.checksum import (
+    bgzf_text_sha256_cached,
+    fasta_records_sha256,
+    sha256_cached,
+    sha256_file,
+)
 from genokeeper.config import (
     Grading,
     Hhv6Thresholds,
@@ -545,30 +550,37 @@ def slice3f_versions(
     recorded: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
     """The versions the table is measured under: the images, `MEASURE_VERSION`, the
-    FASTA's, T1K's index's and PharmCAT's positions' sha256, every resource file's
-    (`resource_shas`), the typing files' (`TypingFiles.required`), each library's align
+    FASTA's and PharmCAT's positions' sha256, T1K's index's over its sorted records (each
+    build writes them in another order, BR-261), every resource file's
+    (`resource_shas`), the typing files' (`TypingFiles.required`; of a ROH frequency file
+    its text's, as each zlib compresses in its own way, and of its index, whose offsets
+    follow, nothing, once it is found whole: BR-263), each library's align
     and call step keys from its record (never its CRAM or gVCF: "" without one), each
     truth VCF's and benchmark BED's sha256 (the run takes them from the table's
     `recorded` versions, ruling R22), the values of `[hhv6]`, `[roh]`, `[mito]` and
-    `p_low`. `FileNotFoundError` for a missing file."""
+    `p_low`. `FileNotFoundError` for a missing file, `ValueError` for a damaged one."""
     grading = grading if grading is not None else load_grading()
     identities = hg002_dir(lab).parent / IDENTITIES
+    typing = typing_files(lab)
 
     def sha(path: Path) -> str:
         if not path.is_file():
             raise FileNotFoundError(f"{path} is missing")
-        return sha256_cached(path, identities)
+        digest = (
+            bgzf_text_sha256_cached if path.parent == typing.roh_af else sha256_cached
+        )
+        return digest(path, identities)
 
     versions = {name: IMAGES[name] for name in SLICE3F_IMAGES}
     versions["measures"] = MEASURE_VERSION
     versions["fasta"] = sha(grch38_fasta(lab))
-    versions["t1k_index"] = sha(t1k_index(lab))
+    versions["t1k_index"] = fasta_records_sha256(t1k_index(lab))
     versions["pharmcat_positions"] = sha(positions_path(lab))
     versions |= resource_shas()
-    versions |= {
-        f"typing:{path.relative_to(lab).as_posix()}": sha(path)
-        for path in typing_files(lab).required()
-    }
+    for path in typing.required():
+        digest = sha(path)
+        if path.suffix != ".tbi":
+            versions[f"typing:{path.relative_to(lab).as_posix()}"] = digest
     for lib in LIBRARIES:
         record = read_record(lab, lib)
         gvcf = None if record is None else record.gvcf
