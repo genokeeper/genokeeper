@@ -192,6 +192,8 @@ POOR, BETWEEN, RAPID = (f"{x} Metabolizer" for x in ("Poor", "Intermediate", "Ul
         (("DPYD", "*2A/*2A", POOR, "0.0"), {"fluorouracil": "matters", "capecitabine": "matters"}),
         (("DPYD", "Reference/*2A", BETWEEN, "1.0"), {"fluorouracil": "matters", "capecitabine": "matters"}),
         (("CYP2C9", "*3/*3", POOR, "0.0"), {"celecoxib": "matters", "siponimod": "matters"}),
+        # DPWG's word on the pair comes before the one on its score, which asks for a change.
+        (("CYP2C9", "*1/*2", BETWEEN, "1.5"), {"siponimod": "no_change"}),
         (("CYP2D6", "*4/*4", POOR, "0.0"), {"codeine": "matters", "tramadol": "matters", "tamoxifen": "matters", "ondansetron": "no_recommendation"}),
         (("CYP2D6", "*4/*41", BETWEEN, "0.5"), {"codeine": "matters", "tropisetron": "no_recommendation", "haloperidol": "no_change"}),
         (("CYP2D6", "*1/*4", BETWEEN, "1.0"), {"codeine": "matters", "ondansetron": "no_recommendation"}),
