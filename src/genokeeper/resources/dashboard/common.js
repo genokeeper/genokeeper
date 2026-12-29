@@ -154,6 +154,20 @@ function joined(...parts) {
 
 const firstThree = (names) => names.slice(0, 3).join(", ") + (names.length > 3 ? t("more", { n: names.length - 3 }) : "");
 
+// Whether the closed topic took a name away and left the record none that one copy can cause:
+// then nothing is said of what the record does not name.
+const namesHeld = (f) => !f.diseases.length && Boolean((f.behind ?? f.opened)?.names.length || f.behind?.claim);
+
+// What a ClinVar record names, for the feed and the Doctor sheet both: what one copy can cause, and
+// apart what needs two (`evidence.clinvar.Heading`); empty where it names nothing. It speaks of the
+// record alone, never of what the sources know. `name` gives a disease in the page's language.
+function recordDiseases(f, name = readable) {
+  const own = [...new Set(f.diseases.map(name))];
+  const names = (f.claim.two_copies_condition ?? "").split("|").filter(Boolean).map((one) => name(readable(one))).join(", ");
+  if (own.length) return [firstThree(own), names && t("two_copies", { names })].filter(Boolean).join("; ");
+  return names && t(namesHeld(f) ? "two_copies" : "two_copies_only", { names });
+}
+
 // A ClinVar claim's subtitle: a drug-response row's drugs (its conditions `<drug>_response…`)
 // and what grades it (A3s: never its stars); else its classification and the first three of its `diseases` (`genokeeper.labels`).
 function clinvarHeadline(f) {
@@ -164,9 +178,7 @@ function clinvarHeadline(f) {
   if (classification === "drug_response" && drugs.length) {
     return [t("drug_response", { drugs: drugs.map(term).join(", ") }), f.validity.reason].filter(Boolean).join("; ");
   }
-  // On a row about one copy, what the record names that needs two (`evidence.clinvar.Heading`).
-  const two = f.claim.two_copies_condition;
-  return joined(readable(classification), firstThree(f.diseases)) + (two ? t("two_copies", { names: readable(two) }) : "");
+  return [readable(classification), recordDiseases(f)].filter(Boolean).join(f.diseases.length ? ", " : "; ");
 }
 
 // A slice 3f claim's result (HLA, MITOMAP, HHV-6, ROH, blood groups, ancestry, traits), or

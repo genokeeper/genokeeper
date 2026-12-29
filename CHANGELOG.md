@@ -69,8 +69,8 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   finding now says that this does not rule the kidney disease out (BR-275).
 - **A risk of one copy is headed with what one copy can cause, where the sources tell the two apart.** Many ClinVar records name both, or only the
   second: one copy of a pathogenic *ATM* variant read "Ataxia-telangiectasia". Such a row is now headed with what one copy can cause, and the
-  other names follow after "only with two damaged copies". Where no source names a disease of one copy for the variant, the
-  heading is ClinVar's class alone. A name moves only where it says "recessive" itself or ClinGen calls the disease recessive
+  other names follow after "only with two damaged copies". Where the record names
+  only such diseases, the heading says that of the record. A name moves only where it says "recessive" itself or ClinGen calls the disease recessive
   alone and nothing speaks against it; in *IFT140* agreeing submissions to GenCC are enough. In that release this changes the
   heading of 24,552 records in 255 genes, and no result's grade. Where the evidence is thinner the name stays at the head: 13,352
   records still name there a disease that the sources call only recessive (BR-282, BR-291).
