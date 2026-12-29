@@ -8,7 +8,7 @@ let medState = "";
 // test that answers better. Of an HLA result, only the alleles this medicine's guideline names.
 function medicineGene({ gene, id, state: known, alleles }, asks) {
   const f = data.items[id] && item(id);
-  const said = M.medicine_lines[known] ?? M.medicine_states[known];
+  const said = M.medicine_lines[known === "not_read" && gene.includes("*") ? "allele" : known] ?? M.medicine_states[known];
   const typed = alleles && phenotypeText(alleles);
   if (!f) return el("div", "", `${gene}: ${said}`);
   if (known === "read" && !asks) return el("div", "", `${gene}: ${said}, ${typed || f.gene_call.diplotype}`);
