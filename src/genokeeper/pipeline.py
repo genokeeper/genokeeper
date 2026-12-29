@@ -2791,7 +2791,7 @@ SV_MISSING = "gnomAD-SV missing: run scripts/bootstrap.sh --with-sv"
 @dataclass(frozen=True)
 class DeletionResults:
     """The two callers' union (`read_union`), or None when a step failed; each failed step
-    (`delly`, `dysgu`, `truvari`) -> one line."""
+    (`delly`, `dysgu`, `truvari`, `samtools` for the long calls' depth) -> one line."""
 
     called: list[Deletion] | None
     failed: dict[str, str]
@@ -2799,6 +2799,21 @@ class DeletionResults:
 
 # In a female sample's caller keys: its shards leave chrY out (`deletion_steps`).
 NO_CHRY = "shards without chrY"
+
+
+def shared_x(grading: Grading) -> list[Interval]:
+    """The regions chrX shares with chrY ([par], as 0-based intervals)."""
+    return [("chrX", start - 1, end) for start, end in grading.par["chrX"]]
+
+
+def x_copies(male: bool, dosage: Dosage | None, tolerance: float) -> tuple[int, int]:
+    """The copies of chrX and of `shared_x`, which chrY adds to: as the measured `dosage`
+    counts them (XXY 2 and 3, XYY 1 and 3), else a man's 1 and 2 or a woman's 2 and 2."""
+    if dosage is not None:
+        x, y = copies(dosage.x_ratio, tolerance), copies(dosage.y_ratio, tolerance)
+        if x and y is not None:
+            return x, x + y
+    return (1, 2) if male else (2, 2)
 
 
 def deletion_steps(
@@ -2811,6 +2826,7 @@ def deletion_steps(
     grading: Grading,
     threads: int,
     male: bool,
+    dosage: Dosage | None = None,
 ) -> tuple[DeletionResults, dict[str, _Step]]:
     """The three deletion steps on `cram` (its align step's key `cram_key`), each cached:
     `delly` and `dysgu` at the same time (DELLY's chromosome shards one core each, at most
@@ -2827,6 +2843,9 @@ def deletion_steps(
     sample: on a female one's chrY DELLY finds too few reads to estimate its library and
     fails the step. A female sample's caller keys also hold `NO_CHRY`, as the sex may be
     given rather than read from the CRAM; a male one's keys are as before.
+
+    Then each long call's depth is read (`over_readable`; samtools, not cached), chrX's by
+    the sex chromosomes `dosage` measured (`x_copies`).
 
     A step that fails is in the results' `failed` and nothing after it runs; nothing of it
     is cached. Docker not running or an image missing refuses (`RunRefused`)."""
@@ -2890,8 +2909,21 @@ def deletion_steps(
     )
     if union is None:
         return DeletionResults(None, failed), steps
-    called = read_union(union.path.parent)
-    called = over_readable(called, cram, fasta, t)
+    both = _recorded(failed, "truvari", lambda: read_union(union.path.parent))
+    if both is None:
+        return DeletionResults(None, failed), steps
+    called = _recorded(
+        failed,
+        "samtools",
+        lambda: over_readable(
+            both,
+            cram,
+            fasta,
+            t,
+            shared=shared_x(grading),
+            x_copies=x_copies(male, dosage, grading.dosage.tolerance),
+        ),
+    )
     return DeletionResults(called, failed), steps
 
 
@@ -3134,6 +3166,23 @@ REGIONS_MISSING = (
 SLICE3D_PARTS = ("cnv", "insertions", PARALOGS)
 
 
+def _recorded[T](failed: dict[str, str], tool: str, make: Callable[[], T]) -> T | None:
+    """What `make()` gives; a failure of the deletion steps' class (a tool exiting non-zero
+    or missing, a reader refusing its output, a missing or unwritable file, `_cached`'s
+    "wrote no" `RuntimeError`) is recorded in `failed` (`tool` -> one line) instead, so its
+    part is unassessed and the run goes on. Docker not running or an image missing refuses
+    the run (`RunRefused`), as every container step does."""
+    try:
+        return make()
+    except DockerUnavailable as e:
+        raise RunRefused(_one_line(e)) from e
+    except RunRefused:
+        raise
+    except (ToolFailed, ToolMissing, ValueError, KeyError, OSError, RuntimeError) as e:
+        failed[tool] = _failure(e)
+        return None
+
+
 def _attempt(
     steps: dict[str, _Step],
     failed: dict[str, str],
@@ -3141,23 +3190,13 @@ def _attempt(
     make: Callable[[], _Step],
     tool: str | None = None,
 ) -> _Step | None:
-    """The step `make()` builds or reuses, recorded in `steps` under `name`; a failure of
-    the deletion steps' class (a tool exiting non-zero or missing, a reader refusing its output, a
-    missing or unwritable file, `_cached`'s "wrote no" `RuntimeError`) is recorded in
-    `failed` (`tool`, default the step -> one line) instead and nothing of it is cached, so
-    its part is unassessed and the run goes on. Docker not running or an image missing
-    refuses the run (`RunRefused`), as every container step does. Every stage-3 part runs
-    its steps through here."""
-    try:
-        steps[name] = make()
-    except DockerUnavailable as e:
-        raise RunRefused(_one_line(e)) from e
-    except RunRefused:
-        raise
-    except (ToolFailed, ToolMissing, ValueError, KeyError, OSError, RuntimeError) as e:
-        failed[tool or name] = _failure(e)
-        return None
-    return steps[name]
+    """The step `make()` builds or reuses, recorded in `steps` under `name`; a failure is in
+    `failed` (`_recorded`, under `tool`, default the step) and nothing of it is cached.
+    Every stage-3 part runs its steps through here."""
+    step = _recorded(failed, tool or name, make)
+    if step is not None:
+        steps[name] = step
+    return step
 
 
 def _cached_step(
@@ -5722,6 +5761,7 @@ def run_genome(
             grading=grading,
             threads=threads,
             male=male,
+            dosage=ratios,
         )
         steps |= found
         if deletions.called is None:

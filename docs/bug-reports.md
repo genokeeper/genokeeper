@@ -108,7 +108,6 @@ files, not this one. How to file, close and reference an entry:
 | [BR-208](bugs/BR-208.md) | low | gwas | Two GWAS rows of one study tied at the smallest p-value are kept by row order | 2026-12-25 |
 | [BR-209](bugs/BR-209.md) | low | prs | A score's variant named on the reverse strand loses its target row where another score guesses the alleles as written | 2026-12-25 |
 | [BR-210](bugs/BR-210.md) | medium | sources | A deleted exon in TTN, DSC2 or DSG2 is not read by the rules small variants there have | 2026-12-25 |
-| [BR-212](bugs/BR-212.md) | low | sources | Two small gaps beside the predicted and depth rules, in the report limit of HFE and in equal DELLY events | 2026-12-25 |
 | [BR-215](bugs/BR-215.md) | medium | evidence | Records that name a badly rated disease beside a general name nobody rates stay hidden, 53 of them BRIP1's | 2026-12-25 |
 | [BR-217](bugs/BR-217.md) | medium | evidence | A ClinVar drug-response record without a ClinPGx annotation is a finding for whoever carries the variant | 2026-12-25 |
 | [BR-219](bugs/BR-219.md) | low | sources | A file called without the mask turns hundreds of CBS variants of uncertain significance into single watch items | 2026-12-25 |
@@ -145,8 +144,9 @@ files, not this one. How to file, close and reference an entry:
 | [BR-268](bugs/BR-268.md) | medium | prs | A polygenic score can lose its heaviest variant and nothing says so | 2026-12-29 |
 | [BR-273](bugs/BR-273.md) | low | dashboard | After a group's button the keyboard focus falls to the page, and the chip that clears the group is named only by a × | 2026-12-29 |
 | [BR-274](bugs/BR-274.md) | medium | phasing | A false heterozygous call beside a repeat links WhatsHap's chain wrongly, so two real sites come out in the wrong phase | 2026-12-29 |
+| [BR-275](bugs/BR-275.md) | medium | grading | In IFT140 a truncating ClinVar variant at one copy is "no finding", while a deletion there is a risk of kidney disease | 2026-12-29 |
 
-## Partially fixed (11)
+## Partially fixed (13)
 
 | ID | Sev | Area | Title | Found |
 |---|---|---|---|---|
@@ -158,9 +158,11 @@ files, not this one. How to file, close and reference an entry:
 | [BR-120](bugs/BR-120.md) | medium | containers | On a Mac, the space of files deleted in a folder shared with a container stays taken until Docker is restarted | 2026-12-24 |
 | [BR-145](bugs/BR-145.md) | low | dashboard | A dashboard row whose claim has no condition shows the claim type's code name, as in 'LPA: lpa_kiv2' | 2026-12-24 |
 | [BR-200](bugs/BR-200.md) | high | evidence | A ClinVar record in two overlapping genes is filed under the ACMG-listed one, not its own | 2026-12-25 |
+| [BR-212](bugs/BR-212.md) | low | sources | Two small gaps beside the predicted and depth rules, in the report limit of HFE and in equal DELLY events | 2026-12-25 |
 | [BR-216](bugs/BR-216.md) | medium | evidence | A record lifted over a badly rated disease is placed and paired by its gene, not by the disease that lifted it | 2026-12-25 |
 | [BR-231](bugs/BR-231.md) | medium | evidence | ClinPGx's star-allele and HLA annotations are never matched to the diplotype, so isoniazid and clobazam give no result | 2026-12-27 |
 | [BR-263](bugs/BR-263.md) | low | calibrate/slice3f | Two kinds of built file in the slice3f key are equal between machines only as far as was tried: fastmixture's P file and the ROH frequency files | 2026-12-29 |
+| [BR-271](bugs/BR-271.md) | medium | deletions | A failing samtools stops the whole run when a long deletion call's depth is read | 2026-12-29 |
 
 ## Rejected (6)
 
@@ -173,7 +175,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (95)
+## Fixed (97)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -272,6 +274,8 @@ files, not this one. How to file, close and reference an entry:
 | [BR-265](bugs/BR-265.md) | Read-backed phase is trusted in every drug gene, though 12 of the 22 compared genes give the measure no pair | `feature/trio-phase` |
 | [BR-266](bugs/BR-266.md) | A woman with 47,XXX got no score for women | `fix/score-sex-xxx` |
 | [BR-267](bugs/BR-267.md) | T1K's answer can depend on the order of its index, which is another at each build | `fix/t1k-index-order` |
+| [BR-270](bugs/BR-270.md) | In a man, a long deletion call beside the part of chrX shared with chrY reads as a loss with nothing lost | `fix/gene-lists-dominant` |
+| [BR-272](bugs/BR-272.md) | Eleven genes where one lost copy causes disease were unscreened or read as carrier status | `fix/gene-lists-dominant` |
 
 ## Void identifiers (0)
 

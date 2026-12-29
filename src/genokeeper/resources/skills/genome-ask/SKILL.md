@@ -1380,8 +1380,8 @@ sample only). Ask for them with `--gene SMN1`, `--gene <gene>` or `--topic ances
 
 ## Stage 3b screening: deletions
 
-Deletions of 50 bp or more over an exon (± 20 bp) of a screen gene (774: ACMG SF, carrier Tier 3,
-ClinGen's haploinsufficient genes, 14 more dominant ones, and recessive genes with known deletions) are
+Deletions of 50 bp or more over an exon (± 20 bp) of a screen gene (811: ACMG SF, carrier Tier 3,
+ClinGen's haploinsufficient genes, 25 more dominant ones, and recessive genes with known deletions) are
 screened from two callers, DELLY and Dysgu, matched by Truvari: each shown deletion is a
 statement `deletions:<gene>:<chrom>:<pos>-<end>` (source `deletions`, `marker.grch38`
 ending in `<DEL>`), one per gene it hits; one of 1 Mb or more that the read depth contradicts is
@@ -1413,7 +1413,8 @@ track's; a deletion common in gnomAD-SV is not shown.
   class: its chance of being false is extrapolated`, `touches a target part outside the
   benchmark region where its chance of being false was measured`, or both; and on every
   deletion `its consequence (whole or partial exon, in frame, last exon, decay escape) is
-  not assessed`, plus `both copies called; zygosity is not calibrated` on a two-copy call.
+  not assessed`, plus `both copies called; zygosity is not calibrated` on a two-copy call
+  (where `validity.reason` names a disease of one lost copy and one of both, give both: which holds is not known).
   Repeat every one in the answer.
   A gene's `validity.reason` adds `touches only the bases beside an exon, not the exon
   itself` where the deletion reaches that gene's exons only within the 20 bp margin.
