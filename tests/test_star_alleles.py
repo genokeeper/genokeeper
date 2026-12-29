@@ -9,6 +9,7 @@ release (2026-12-05) and says which of its texts the table has no entry for.
 
 import csv
 import json
+import re
 import shutil
 import subprocess
 from dataclasses import replace
@@ -19,6 +20,7 @@ from fixtures.pharmgkb_mini import Ann
 from test_pharmgkb import _context, _download
 
 from genokeeper.evidence import star_alleles
+from genokeeper.evidence.pgx import cpic_actionable, load_cpic_levels
 from genokeeper.evidence.pharmgkb import (
     LESS,
     MORE,
@@ -51,7 +53,7 @@ from genokeeper.sources.pharmgkb import (
     TEXT_NOT_READ,
     PharmGkbSource,
 )
-from genokeeper.store.db import connect, start_run, transaction
+from genokeeper.store.db import Kind, connect, start_run, transaction
 from genokeeper.store.writer import StoreWriter
 
 CAVEAT = "However, conflicting evidence has been reported."
@@ -85,6 +87,12 @@ COPIES = _text(
     " have increased clearance of the drug as compared to patients with two normal function"
     " alleles."
 )
+# A text that names an allele of unknown function itself, and asks a class of its partner.
+NAMED = _text(
+    "Patients with the CYP2B6*22 allele in combination with a normal function allele may"
+    " have decreased clearance of the drug as compared to patients with two normal function"
+    " alleles."
+)
 LOWER = _text("Patients with the NAT2*5 allele may have a decreased risk of rash.")
 # One annotation of three HLA types, as ClinPGx writes sulfamethoxazole/trimethoprim.
 TYPES = {
@@ -95,7 +103,7 @@ TYPES = {
     for t in "123"
 }
 # The annotation each invented text belongs to, in the invented table.
-IDS = {PAIR: "7", CARRIER: "8", HANDLING: "9", LOWER: "11", COPIES: "13"}
+IDS = {PAIR: "7", CARRIER: "8", HANDLING: "9", LOWER: "11", COPIES: "13", NAMED: "14"}
 
 
 def _ann(
@@ -133,6 +141,7 @@ def table(monkeypatch: pytest.MonkeyPatch) -> None:
         digest(HANDLING): [parse_row("*1+normal", "none", "0,1")],
         digest(LOWER): [parse_row("*5+*6", "more", "0")],
         digest(COPIES): [parse_row("*1xN+normal", "none", "0")],
+        digest(NAMED): [parse_row("*22+normal", "none", "0")],
     }
     found |= {
         digest(t): [parse_row(f"*99:0{k}+*", "less", "0")] for k, t in TYPES.items()
@@ -144,6 +153,7 @@ def table(monkeypatch: pytest.MonkeyPatch) -> None:
         "10": {("*5", digest(PAIR)), ("*4", digest(LOWER))},
         "11": {("*5", digest(LOWER))},
         "13": {("*1xN", digest(COPIES))},
+        "14": {("*22", digest(NAMED))},
         "12": {(f"*99:0{k}", digest(t)) for k, t in TYPES.items()},
     }
     monkeypatch.setattr(star_alleles, "readings", lambda: found)
@@ -157,6 +167,7 @@ def table(monkeypatch: pytest.MonkeyPatch) -> None:
             ("CYP2D6", "*1"): "normal",
             ("CYP2D6", "*1x2"): "increased",
             ("CYP2D6", "*1x≥3"): "increased",
+            ("CYP2B6", "*1"): "normal",  # *22 has no class
         },
     )
 
@@ -334,6 +345,29 @@ CARRIER_ANN = _ann("HLA-B", "*99:01", CARRIER, id="8")
 AGREE = _hla("*99:01/*38:01", "*99:01/*38:01")
 
 
+def test_a_gene_level_statement_beside_pharmcats_names_both_sources(
+    tmp_path: Path,
+) -> None:
+    """A carrier's ClinPGx finding where PharmCAT reports the drug for another gene: its
+    reason says so, with ClinPGx's own level."""
+    note = "PharmCAT's report for this run also gives somedrug under HLA-B (CPIC): a separate result"
+    read = _read(CARRIER_ANN, tmp_path)
+    source = PharmGkbSource(
+        [],
+        input_rows=1,
+        dropped={},
+        version="20261205",
+        star=[
+            (read, _result("HLA-B", "*99:01/*38:01", "*15:02 negative"), AGREE),
+        ],
+        beside={read.annotation_id: note},
+    )
+    (row,) = source.collect(_context(tmp_path)).rows
+    reason = str(row.statement["reason"])
+    assert row.statement["kind"] == "finding"
+    assert note in reason and "ClinPGx level 2A" in reason
+
+
 def test_a_carried_hla_type_is_a_finding_in_the_sources_words(tmp_path: Path) -> None:
     s = _statement(
         tmp_path,
@@ -482,6 +516,18 @@ def test_an_allele_with_no_function_class_leaves_the_pair_undecided(
     # an annotation whose rows name alleles, not classes, has nothing to leave undecided
     named = _statement(tmp_path, _ann("NAT2", "*5", PAIR), _result("NAT2", "*7/*7"))
     assert NO_PAIR_TEXT in str(named["reason"])
+
+
+def test_an_allele_the_text_names_itself_needs_no_class(tmp_path: Path) -> None:
+    """CYP2B6 *22 has uncertain function, but ClinPGx's text names it and asks a class only
+    of its partner: *1/*22 is read; another allele with no class and no row is not."""
+    ann = _ann("CYP2B6", "*22", NAMED, "Metabolism/PK")
+    named = _statement(tmp_path, ann, _result("CYP2B6", "*1/*22"))
+    assert ALLELE_NO_CLASS not in str(named["reason"])
+    assert PAIR_NO_DIRECTION in str(named["reason"])
+    assert json.loads(str(named["claim"]))["text"].startswith("Patients with the")
+    other = _statement(tmp_path, ann, _result("CYP2B6", "*1/*12"))
+    assert ALLELE_NO_CLASS in str(other["reason"])
 
 
 @pytest.mark.parametrize(
@@ -832,6 +878,25 @@ def test_the_table_reads_the_release_it_was_made_from(
         assert "However, conflicting evidence has been reported." in reading.text
     assert star_alleles.unclassified(bleeding, ("*1", "*7"))  # *7: function not known
     assert not star_alleles.unclassified(bleeding, ("*1", "*3"))
+    # an allele a text names itself needs no class (CYP2B6 *22, bupropion)
+    bupropion = by_id["1445421156"]
+    assert not star_alleles.unclassified(bupropion, ("*1", "*22"))
+    assert read_pair(bupropion, ("*1", "*22")) is not None
+    # a row with a direction shows every sentence that qualifies it ("no recommendation" by
+    # DPWG, "not clinically actionable"), and the medicines that appear beside PharmCAT's
+    # result show the pharmacokinetic caveat too
+    qualifying = re.compile(r"actionable|no recommendation", re.IGNORECASE)
+    for a in annotations:
+        for key, text in a.texts.items():
+            for row in star_alleles._tsv("allele_texts.tsv"):  # pyright: ignore[reportPrivateUsage]
+                if (row["annotation"], row["key"]) != (a.annotation_id, key):
+                    continue
+                shown = {int(i) for i in row["sentences"].split(",") if i}
+                for i, sentence in enumerate(star_alleles.split_sentences(text)):
+                    if row["direction"] != "none" and qualifying.search(sentence):
+                        assert i in shown, (a.annotation_id, key, sentence)
+                    if a.annotation_id == "1183689931" and "only covers" in sentence:
+                        assert i in shown, (a.annotation_id, key)
     # CYP2D6 and oxycodone: *1xN covers *1x2; a normal and a no function allele is no pair
     oxycodone = by_id["1183617979"]
     copies = read_pair(oxycodone, ("*1x2", "*1"))
@@ -846,3 +911,78 @@ def test_the_table_reads_the_release_it_was_made_from(
         for t in by_id[a].texts.values()
         for r in readings()[digest(t)]
     )
+
+
+# --- what "actionable" says -------------------------------------------------------------
+
+NO_REC = (
+    " This drug-variant pair has been assigned a “no recommendation” by DPWG, as it was"
+    " determined to be not clinically actionable."
+)
+KINDS = (Kind.FINDING, Kind.NON_FINDING, Kind.UNASSESSED)
+CPIC_PAIRS = Path.home() / "genome-lab" / "cpic" / "20261213" / "cpic_pairs.json"
+
+
+def _flag(
+    tmp_path: Path,
+    annotation: Annotation,
+    kind: Kind,
+    levels: dict[tuple[str, str], str],
+) -> object:
+    source = PharmGkbSource([], input_rows=0, dropped={}, version="20261205")
+    ctx = replace(_context(tmp_path), cpic_levels=levels)
+    return source._statement(ctx, annotation, kind, None, "{}", [])["actionable"]  # pyright: ignore[reportPrivateUsage]
+
+
+def test_a_row_is_actionable_only_where_a_guideline_tells_the_prescriber_something(
+    tmp_path: Path,
+) -> None:
+    """A finding in a CPIC level A or B pair is actionable; a typical pair or an unassessed
+    one is not, nor is a row whose own text says CPIC or DPWG gives no recommendation."""
+    levels = {("HLA-B", "somedrug"): "B"}
+    plain = _read(CARRIER_ANN, tmp_path)
+    assert _flag(tmp_path, plain, Kind.FINDING, levels) is True
+    assert _flag(tmp_path, plain, Kind.NON_FINDING, levels) is False
+    assert _flag(tmp_path, plain, Kind.UNASSESSED, levels) is False
+    texts = {k: t + NO_REC for k, t in plain.texts.items()}
+    said = replace(plain, texts=texts)
+    assert all(_flag(tmp_path, said, k, levels) is False for k in KINDS)
+    assert _flag(tmp_path, plain, Kind.FINDING, {("HLA-B", "somedrug"): "C"}) is False
+
+
+@pytest.mark.skipif(
+    not (LAB.exists() and CPIC_PAIRS.exists()),
+    reason="the ClinPGx download or CPIC's pair list is not on this machine",
+)
+def test_no_row_with_a_no_recommendation_sentence_is_actionable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Over the whole release: whatever the pair and CPIC's level for gene and medicine, an
+    annotation one of whose texts says no recommendation, or not clinically actionable, is
+    never actionable, and nothing but a finding is."""
+    monkeypatch.undo()
+    levels = load_cpic_levels(CPIC_PAIRS)
+    says = re.compile(r"no recommendation|not clinically actionable", re.IGNORECASE)
+    annotations = read_clinical_annotations(LAB).annotations
+    said = [a for a in annotations if any(says.search(t) for t in a.texts.values())]
+    assert {a.annotation_id for a in said} >= {"1449269868", "1449188570", "1183617979"}
+    for a in annotations:
+        for kind in KINDS:
+            flag = _flag(tmp_path, a, kind, levels)
+            if a in said or kind is not Kind.FINDING:
+                assert flag is False, (a.annotation_id, kind)
+            else:
+                assert flag == cpic_actionable(a.gene, "; ".join(a.drugs), levels)
+    # CPIC's list does give CYP2C9 and acenocoumarol a level; DPWG's own sentence wins
+    assert levels[("CYP2C9", "acenocoumarol")] in ("A", "B")
+    (acenocoumarol,) = (a for a in annotations if a.annotation_id == "1449269868")
+    source = PharmGkbSource(
+        [],
+        input_rows=1,
+        dropped={},
+        version="20261205",
+        star=[(acenocoumarol, _result("CYP2C9", "*1/*2"), None)],
+    )
+    ctx = replace(_context(tmp_path), cpic_levels=levels)
+    (row,) = source.collect(ctx).rows
+    assert row.statement["kind"] == "finding" and row.statement["actionable"] is False

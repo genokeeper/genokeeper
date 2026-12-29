@@ -18,9 +18,14 @@ from genokeeper.evidence.clinvar import (
     stars,
     truncates,
 )
-from genokeeper.evidence.disease import dominance, match_curation, parse_clndisdb
+from genokeeper.evidence.disease import (
+    dominance,
+    dominant_names,
+    match_curation,
+    parse_clndisdb,
+)
 from genokeeper.evidence.pgx import cpic_actionable
-from genokeeper.genelists import GeneList, carrier_genes
+from genokeeper.genelists import GeneList
 from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim, ClaimSet
@@ -185,8 +190,8 @@ def grade_claim(
     (`disease.dominance`, on `ctx.diseases`; a recessive one that outweighs a bad rating)
     before its gene's: a truncating variant is a dominant disease's risk only where ClinGen
     scores one lost copy as enough or an expert panel classified it (3 stars, PIK3R1's 16;
-    design decision, 2026-12-27), and in a gene on no carrier list ClinGen's score is enough
-    whatever the record names (DEPDC5, which the CGD calls recessive; BR-254). SCN4A's periodic paralysis is a gain of function, and a
+    design decision, 2026-12-27; `clinvar.placement` says where ClinGen's score is enough
+    whatever the record names). SCN4A's periodic paralysis is a gain of function, and a
     submitter files a recessive loss of function under it (ClinVar 2133553)."""
     named = parse_clndisdb(claim.disease_ids)
     known = ctx.diseases.get(claim.gene, [])
@@ -194,12 +199,11 @@ def grade_claim(
     by_gencc = claim.gene in ctx.validity_source
     rated = [] if by_gencc else ctx.curations.get(claim.gene, [])
     dominant = dominance(named, claim.condition, known, rated)
-    known_loss = claim.gene in ctx.haploinsufficient or stars(claim.clnrevstat) >= 3
-    if truncates(claim.consequence):
-        if not known_loss:
-            dominant = replace(dominant, only=False)
-        elif claim.gene in ctx.haploinsufficient - carrier_genes(ctx.lists).keys():
-            dominant = replace(dominant, only=True)
+    loses = truncates(claim.consequence)
+    enough = dominant_names(rated) if claim.gene in ctx.haploinsufficient else None
+    if loses and enough is None and stars(claim.clnrevstat) < 3:
+        dominant = replace(dominant, only=False)
+    dominant = replace(dominant, enough=enough, loses=loses)
     inheritance = ctx.inheritance.get(claim.gene)
     if claim.variation_id == FACTOR_V_LEIDEN:
         inheritance = "AD"  # its thrombophilia's; F5 is in no list and not in CGD
@@ -280,6 +284,8 @@ class ClaimsSource:
                     call_row(ctx.run_id, claim.vid, called, reliability),
                     statement,
                     inheritance=grade.inheritance,
+                    copies=grade.copies,
+                    truncates=truncates(claim.consequence),
                 )
             )
         return Collected(

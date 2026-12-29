@@ -1,18 +1,33 @@
 {
   "medicine_states": {
-    "en": {"matters": "a result that matters for it", "note": "a research note", "partly": "read in part, or its effect is not known", "not_read": "gene not read", "typical": "typical result"},
-    "ru": {"matters": "есть результат, важный для препарата", "note": "есть исследовательская запись", "partly": "прочитано не всё или влияние неизвестно", "not_read": "ген не прочитан", "typical": "результат типичный"}
+    "en": {"matters": "a result that matters for it", "note": "a research note", "partly": "read in part, or its effect is not known", "not_read": "gene not read", "ordinary": "ordinary result for the variants the guideline names"},
+    "ru": {"matters": "есть результат, важный для препарата", "note": "есть исследовательская запись", "partly": "прочитано не всё или влияние неизвестно", "not_read": "ген не прочитан", "ordinary": "обычный результат по вариантам, названным в руководстве"}
   },
   "meds_about": {
-    "en": "Medicines in the list: {n}. For each, a source names a gene that genokeeper reads. Of a medicine that is not here this tab says nothing. “Typical” is about the genes read, not about whether the medicine suits you. There are no doses and no advice here: show the line to whoever prescribes your medicines. A result of the closed topic is only in the tab “{tab}”.",
-    "ru": "Препаратов в списке: {n}. Для каждого в источниках назван ген, который genokeeper умеет читать. Если препарата здесь нет, эта вкладка о нём ничего не говорит. «Типичный» говорит о прочитанных генах, а не о том, подходит ли вам препарат. Доз и советов здесь нет: покажите строку тому, кто выписывает лекарства. Результаты закрытой темы есть только во вкладке «{tab}»."
+    "en": "Medicines in the list: {n}. For each, a source names a gene that genokeeper reads. Of a medicine that is not here this tab says nothing. An ordinary result is about the variants that the dosing guideline names, not about the whole gene, and not about whether the medicine suits you. There are no doses and no advice here: show the line to whoever prescribes your medicines. A result of the closed topic is only in the tab “{tab}”.",
+    "ru": "Препаратов в списке: {n}. Для каждого в источниках назван ген, который genokeeper умеет читать. Если препарата здесь нет, эта вкладка о нём ничего не говорит. «Обычный результат» говорит о вариантах, которые названы в руководстве по дозам, а не обо всём гене и не о том, подходит ли вам препарат. Доз и советов здесь нет: покажите строку тому, кто выписывает лекарства. Результаты закрытой темы есть только во вкладке «{tab}»."
   },
   "meds_none": {
     "en": "“{q}” is not in this list, so this tab says nothing about it. The tab “{tab}” may still hold weak records that name it: search there with the lowest thresholds.",
     "ru": "«{q}» нет в этом списке, поэтому эта вкладка о нём ничего не говорит. Во вкладке «{tab}» могут быть слабые записи, где он назван: поищите там с самыми низкими порогами."
   },
-  "medicine_doubts": {
-    "en": {"unread": "something else in this gene was not read", "unsettled": "this gene also holds a result that is not confirmed or whose effect is not known", "unscreened": "long changes were not looked for in this run"},
-    "ru": {"unread": "что-то ещё в этом гене не прочитано", "unsettled": "в этом гене есть и результат, который не подтверждён или влияние которого неизвестно", "unscreened": "длинные изменения в этом запуске не искали"}
+  "meds_unsettled": {"en": "the source's text gives no direction for this result", "ru": "текст источника не говорит, что значит этот результат"},
+  "meds_searched_listed": {
+    "en": "Of the {n} genes behind these medicines, this run searched these for long deletions: {genes}. In the others a lost piece of the gene may be missed.",
+    "ru": "Длинные делеции в этом запуске искали в таких генах из {n}: {genes}. В остальных потерянный кусок гена можно пропустить."
+  },
+  "meds_searched_unrecorded": {
+    "en": "This run looked for long deletions but kept no list of the genes it searched, so a lost piece of a gene may be missed.",
+    "ru": "Длинные делеции в этом запуске искали, но список генов он не сохранил. Потерянный кусок гена можно пропустить."
+  },
+  "meds_searched_none": {
+    "en": "This run searched none of these genes for long deletions, so a lost piece of a gene would be missed. A run from a VCF or gVCF file cannot search for them.",
+    "ru": "Длинные делеции в этом запуске не искали ни в одном из этих генов, поэтому потерянный кусок гена здесь не виден. Запуск из файла VCF или gVCF искать их не может."
+  },
+  "beside": {"en": "Also on this gene ({gene}):", "ru": "Ещё в этом гене ({gene}):"},
+  "beside_more": {"en": "and {n} more", "ru": "и ещё {n}"},
+  "beside_kinds": {
+    "en": {"weak": "weak or unconfirmed notes about medicines", "unread": "sites that were not read", "unsettled": "results whose effect is not settled", "long": "unconfirmed long changes", "other": "other results"},
+    "ru": {"weak": "слабые или неподтверждённые записи о препаратах", "unread": "непрочитанные места", "unsettled": "результаты с неясным влиянием", "long": "неподтверждённые длинные изменения", "other": "другие результаты"}
   }
 }

@@ -2396,11 +2396,13 @@ def test_an_empty_group_rules_nothing_out(tmp_path: Path) -> None:
 
 def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
     """The search finds a medicine by its name in either language or by its gene; a chip keeps
-    one state; of one not in the list nothing is claimed; an unread gene is never typical."""
+    one state; of one not in the list nothing is claimed; an unread gene is never ordinary."""
     rows = [Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs", claim=PGX_CLAIM,
                 gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer"}),
             Row("pharmcat:NAT2", gene="NAT2", level=None, topic="drugs", claim=PGX_CLAIM,
                 gene_call=GENE_CALL)]  # fmt: skip
+    vus = {"type": "clinvar_germline", "classification": "Uncertain_significance"}
+    rows.append(Row("clinvar:7", gene="CYP2C9", kind="watch", claim=vus))
     con = connect(tmp_path / "meds.duckdb")
     seed(con, rows)
     data = payload(con, None, NO_CACHE)
@@ -2411,15 +2413,22 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
 
     codeine = "codeine кодеин gene not read CYP2D6: gene not read"
     assert lines("codeine") == lines("Кодеин") == codeine
-    # What was read is said whether or not the run looked for long changes; only then "typical".
-    unscreened = lines("celecoxib")
-    assert "*1/*2, Normal Metabolizer; long changes were not looked for" in unscreened
-    assert "typical" not in unscreened
-    screens = [Row(f"{name}:all", kind="non_finding", gene=None, level=None, claim={"type": name})
-               for name in ("copy_number_screen", "deletion_screen", "insertion_screen")]  # fmt: skip
-    seed(con, screens)
-    data = payload(con, None, NO_CACHE)
-    assert "CYP2C9: typical result (*1/*2)" in lines("celecoxib")
+    ordinary = "CYP2C9: ordinary result for the variants the guideline names (*1/*2)"
+    assert ordinary in lines("celecoxib") and "Also on this gene" not in codeine
+    assert (
+        "Also on this gene (CYP2C9): results whose effect is not settled: 1"
+        in lines("celecoxib")
+    )
+    assert "typical" not in lines("celecoxib")
+    data["beside"]["CYP2C9"]["unsettled"]["n"] = 3
+    assert "settled: 3" in lines("celecoxib") and "and 2 more" in lines("celecoxib")
+    for state, said in (
+        ("listed", "these for long deletions: DPYD"),
+        ("unrecorded", "kept no list"),
+        ("none", "searched none"),
+    ):
+        data["searched"] = {"state": state, "genes": ["DPYD"], "n": 25}
+        assert said in _rendered(data, tmp_path, "#tab=meds")["meds-searched"]["text"]
     hydralazine = lines("nat2")
     assert "a result that matters for it NAT2: *1/*2, Intermediate" in hydralazine
     assert "Chance of error not measured" in hydralazine
