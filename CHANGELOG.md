@@ -27,6 +27,15 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   Which results come back for you can differ, because PharmCAT names drugs by genotype. If you carry one of these
   three variants, ClinVar's own record of it moves from "limited" to "not assessed" and points to the ClinPGx
   result (BR-232).
+- **ClinPGx's results on a drug PharmCAT names for another gene now show beside PharmCAT's.** PharmCAT's report replaces a
+  ClinPGx result only for the same drug and the same gene. Tacrolimus in CYP3A4 (PharmCAT names it under CYP3A5), acenocoumarol
+  in CYP2C9 and CYP4F2 (under VKORC1), allopurinol in HLA-A, dapsone in HLA-B (and sulfamethoxazole with trimethoprim in HLA-B, where PharmCAT reports it) now show, and each says which
+  PharmCAT result stands beside it, with its gene and source. On the public genome HG002 this adds 10 statements; none contradicts
+  PharmCAT's. A ClinPGx result is now marked actionable only when it is a finding in a CPIC level A or B pair and its own text does not say
+  that CPIC or DPWG gives no recommendation: acenocoumarol and CYP2C9, which DPWG calls "not clinically actionable", is no longer marked so, and
+  neither is a typical pair or an unassessed one. The note also names PharmCAT's result for the same gene where ClinPGx's drug is a class or an active form of it
+  (antiepileptics, SN-38), and quotes ClinPGx's own sentence where it links an allele to another gene's result (HLA-A and HLA-C with allopurinol).
+  **Run `genokeeper run` or `genokeeper refresh` again** to see them.
 - **ClinPGx's results for named alleles and HLA types now show, matched to the diplotype PharmCAT called.** ClinPGx writes
   some results for alleles, such as `NAT2*5` or `HLA-B*15:02`, and not for a variant; ClinPGx's results for them were dropped without a word.
   For the 15 of 30 such results whose drug PharmCAT does not name, you now see a statement with your diplotype. ClinPGx's
@@ -50,9 +59,22 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   not rule those diseases out (BR-216).
 - **One copy of a truncating variant in DEPDC5 or HNRNPU is now a risk of epilepsy, no longer "no finding".** ClinGen
   says that one lost copy of either gene is enough, but the table Genokeeper takes the inheritance from calls both
-  recessive. In ClinVar's release of 2026-12-08 this changes 449 records: 397 pathogenic ones in DEPDC5 and 46 in HNRNPU, and 6 with
+  recessive. In ClinVar's release of 2026-12-08 this changes 445 records: 393 pathogenic ones in DEPDC5 and 46 in HNRNPU, and 6 with
   conflicting classifications, which stay graded as conflicting. Another 14 pathogenic records there, half of them changes of
   one amino acid, stay no finding at one copy, which does not rule the epilepsy out (BR-254).
+- **One copy in DEPDC5 or HNRNPU now comes with its explanation.** The reason names the disease ClinGen gives for the
+  gene (focal epilepsy; complex neurodevelopmental disorder), also where ClinVar's own record names none. For DEPDC5
+  it adds that not everyone with such a copy falls ill. A variant there that stays no finding says that this does not
+  rule the disease out. And one lost copy of ABCB4, still carrier status, says that it can itself cause gallstones, or
+  cholestasis, for example in pregnancy, though most people with one never fall ill. With a second
+  variant, a deletion, a copy-number loss or an insertion in one of these genes, the reason speaks of both copies when both are hit, and
+  when the data cannot tell, it says so and what each would mean. For DEPDC5 both copies are linked to a childhood
+  epilepsy that also affects development (BR-269).
+- **A small variant now says when a possible deletion was called in the same recessive gene.** Before, nothing said that the two
+  may lie on different copies, which would mean the disease and not carrier status. The variant stays what it is alone, a
+  carrier result for example, because the deletion is not confirmed. Its reason now gives the measured chance that such a call is
+  false, what can confirm it, and that testing the parents or long reads can settle the phase. The same holds for a copy-number loss, a
+  tandem duplication that may break the gene, and an insertion. In DPYD the reason also gives the advice on a DPD test (BR-276).
 - Two different pathogenic ClinVar variants in one gene are now read as a possible pair, "two heterozygous
   variants; phase unknown", when one of them was graded on a recessive disease its record names, also in a gene
   no list calls recessive. Before, that one stayed "no finding". In that release this concerns RAD50, ROBO1,
@@ -78,14 +100,33 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **A polygenic score no longer says that the PGS Catalog has no evaluation in your ancestry group.** For some scores it
   has one that our list left out. The reason now says where the listed evaluations were made and that the score is likely
   less accurate elsewhere. Sixteen more research scores now list those evaluations or give the accuracy measured in
-  other groups (BR-264 for the chosen ones).
+  other groups. No score is called less accurate in the ancestry it was mostly built on.
+- **A polygenic score is "moderate" in your ancestry group only where at least 100 cases (1,000 people for a measured trait)
+  were tested and the result excludes chance.** The bound is our choice. Four chosen scores rise from "limited" to "moderate": diverticular disease (South Asian,
+  African), stroke and lupus (East Asian) and height (South and East Asian). Six fall to "limited", because the only test there
+  was smaller or showed no clear effect: atrial fibrillation and Parkinson's disease (South Asian), peripheral artery disease (South Asian, Middle
+  Eastern, East Asian), gout (African), triglycerides (East Asian) and stroke (Latin American). The reason names that test and its
+  numbers (BR-264, BR-278).
+- **Thirteen polygenic scores say that their heaviest variant is not read, and how much of the score's weight it holds.** It is
+  most for SHBG (75%), psoriasis (68%), gallstones (60%), chronic lymphocytic leukaemia and light brown hair (40%). The grade
+  does not change (BR-268).
+- **Every weak polygenic score names the more exact test, or says that there is none**, such as an ultrasound for fibroids or
+  antibodies in blood for coeliac disease. A score for a blood value sends you to the laboratory, as before. The coeliac text says that your HLA-DQ result can say the opposite, and that it is then the one to go
+  by. The texts for fibroids, fatty liver, glioma and five others say more exactly what was measured, and the FEV1/FVC score now
+  tells the assistant that its low end is the unfavourable one.
+- **One broken scoring file no longer leaves a whole set of polygenic scores unassessed.** Only its own score is not assessed, with
+  what is wrong with the file, and the bootstrap keeps an earlier readable file. The next run reads all scoring files
+  once, which can take minutes, and says so first.
+- **Ten conditions are no longer listed as "not covered", because each has a research score**: urate, apolipoprotein B, migraine, anxiety, insomnia,
+  bipolar disorder, chronotype, neuroticism, risk tolerance and educational attainment.
+  A run already in the store changes after the next run.
 - **Sixteen conditions that had no score now have a research score, each with how weak it is.** They are coeliac disease,
   basal cell carcinoma, psoriasis, the FEV1/FVC ratio, hair colour (four scores), lipoprotein(a), intraocular pressure,
   fatty liver disease, glioma, enlarged prostate (for men), kidney stones, sleep duration, hearing loss, cataract,
   intracranial aneurysm and uterine fibroids (for women). They were "not covered" before. The strong ones are few: coeliac
   disease, red hair and, in Europeans, lipoprotein(a). The fibroid score reads only about three quarters of its variants. The
   aneurysm score hardly tells who has one, and its authors advise against using it in care. The psoriasis, light brown hair
-  and fatty liver scores lose their most telling variant, and say so (BR-268).
+  and fatty liver scores lose their most telling variant, and say so.
 - **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
   now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
   `--sex`, or could not be measured, both are not assessed and the reason says so (BR-238, BR-251). A man with an
@@ -110,11 +151,12 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   topic opens with the groups folded to one line. They replace the "What stands out" lines, so a score in the top or
   bottom tenth is no longer named above the list.
 - **The dashboard has a new tab, Medicines.** Type a medicine's name in English or Russian, or a gene, and it says what
-  your run knows: a result that matters for it, a research note, read only in part, gene not read, or a typical result.
-  A gene that was not read is never called typical: for codeine, no answer on CYP2D6 reads "gene not read". Nor is a
-  gene in which the run holds anything unconfirmed or unread, such as a possible deletion in DPYD for fluorouracil, a
-  large copy-number change over the gene, or a ClinVar variant of unknown effect: it reads "read in part". Of a medicine
-  that is not in the list the tab says nothing. It gives no dose and no advice.
+  your run found: a result that matters for it, a research note, read only in part, gene not read, or an ordinary
+  result for the variants the dosing guideline names. A gene that was not read is never called ordinary: for codeine,
+  no answer on CYP2D6 reads "gene not read". "Also on this gene" counts what else the run holds there, such as a possible
+  deletion in DPYD for fluorouracil, and opens it. The tab says in which genes the run searched for long deletions, and
+  that a run from a VCF searched none. Of a medicine that is not in the list the tab says nothing. It gives no dose and
+  no advice.
 - On the Russian page, scores, medicines, drug-response phenotypes ("Intermediate Metabolizer") and the names of tests now read
   in Russian, and the search finds them in either language. Genes and alleles stay as the source writes them.
 - **The dashboard has a new tab, What was checked.** Type a disease in English or Russian, or a gene, and it says
@@ -130,6 +172,9 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   page leaves out, by kind and number; of the closed topic it says only that it is never printed. The page is the same
   whatever you chose or opened. Chrome prints no address on it, and the address of this tab holds no search. Send the
   print, not `dashboard.html`, which holds every result.
+- **A ClinVar record that names dementia or another disease of the closed topic beside a different disease no longer
+  shows that name until you open it.** The row stays, with its other diseases, and one line opens the rest. The search
+  does not find the row by that disease before then, and the Doctor sheet never prints it.
 - A ClinVar row no longer lists "Inborn genetic diseases" and names such as "F11-related disorder", which name no
   disease.
 - **The dashboard has a Guide**: 26 words of the page in plain language, and seven things it leaves out on purpose, each with
@@ -176,8 +221,8 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   for this version, as said above for the new versions of the tools (BR-261, BR-263).
 - T1K now always reads its HLA index in the same order. Before, between two alleles that fit the reads equally well, its
   answer depended on the order in which your index happened to be built. You need not build or download anything: **your
-  next run types HLA with T1K once more**, from the reads it has already picked out, and the drug report after it. The
-  alignment, the calls and OptiType are not repeated (BR-267).
+  next run types HLA with T1K once more**, from the reads it has already picked out. The drug report is made again too,
+  because PharmCAT is new in this version. The alignment, the calls and OptiType are not repeated (BR-267).
 - Illumina reads are still refused, now by name: the message gives the instrument and the issue to follow
   ([#75](https://github.com/genokeeper/genokeeper/issues/75)). The calibration commands take `--platform illumina`, to
   measure the error rates those reads need. Nothing changes for a DNBSEQ-T7 genome.
@@ -213,7 +258,7 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   MECP2 among them), 25 more where a lost copy is a known cause of disease though ClinGen's list has no such rating
   (PAX6, EHMT1, EPCAM, OPA1, and SERPINC1 and PROS1, which raise the risk of blood clots, among them), and the recessive genes for which ClinVar has at least two disease-causing deletions; one lost
   copy of the latter reads as possible carrier status, and 21 of them also have a dominant disease, on which the line says
-  what a lost copy means. Where both copies are called lost, the line names the disease of one lost copy and that of two, as the number of copies is not measured well, and says nothing that would play it down (BR-272). Expect a few more "possible, needs confirmation" lines, most
+  what a lost copy means. Where both copies are called lost, the line says that the number of copies is not known, names the disease of one lost copy and that of two, and says nothing that would play it down (BR-272). Expect a few more "possible, needs confirmation" lines, most
   of them false: the public genome HG002 gets five more, two deletions and three copy-number changes. Each line gives its
   chance of being false and the test that would confirm it. STRC, SDHA, SBDS and SHANK3 cannot be checked
   this way, and where much of a gene has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and others) the result says so.

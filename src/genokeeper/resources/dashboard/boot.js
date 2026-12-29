@@ -137,19 +137,25 @@ function renderFrame() {
   versions.append(el("summary", "", t("versions_digests")), el("div", "", Object.entries(data.versions).map(([tool, version]) => `${tool} ${version}`).join(", ")));
   document.getElementById("footer").replaceChildren(el("div", "", first.filter(Boolean).join(" · ")), versions);
 }
-// The other language, in place: the tab and the filters stay, and so do the open rows, by their
-// order, which no language changes, and the row at the top of the window.
-function switchTo(name) {
+// The page drawn again in place: the open rows stay open, by their order, which `draw` does not
+// change, and so does the row at the top of the window.
+function redraw(draw) {
   const rows = () => [...document.querySelectorAll("details")];
   const open = rows().map((row) => row.open);
   const places = () => [...document.querySelectorAll("details, tr")].map((row) => row.getBoundingClientRect());
   const at = window.scrollY ? places().findIndex((place) => place.bottom > 0) : -1;
   const top = at < 0 ? 0 : places()[at].top;
-  speak(name);
-  renderFrame();
-  render();
+  draw();
   rows().forEach((row, i) => { row.open = open[i]; });
   if (at >= 0) window.scrollBy(0, places()[at].top - top);
+}
+// The other language, in place: the tab and the filters stay.
+function switchTo(name) {
+  redraw(() => {
+    speak(name);
+    renderFrame();
+    render();
+  });
   try {
     localStorage.setItem(CHOICE, name);
   } catch {} // as when it was read

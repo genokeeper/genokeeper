@@ -54,15 +54,15 @@
   "sheet_genes": {
     "en": {
       "not_read": "Genes not read",
-      "partly": "Genes read in part, or with an unconfirmed result or one of unknown effect",
+      "partly": "Genes read in part, or whose result has an unknown effect",
       "weaker": "Genes with a result of weak evidence, not printed here",
-      "typical": "Genes with a typical result"
+      "ordinary": "Ordinary result for the variants the guideline names"
     },
     "ru": {
       "not_read": "Гены не прочитаны",
-      "partly": "Гены прочитаны не полностью, либо результат не подтверждён или его влияние неизвестно",
+      "partly": "Гены прочитаны не полностью или влияние результата неизвестно",
       "weaker": "Гены, где есть результат со слабыми данными, здесь он не напечатан",
-      "typical": "Гены с типичным результатом"
+      "ordinary": "Обычный результат по вариантам, названным в руководстве"
     }
   },
   "sheet_tests": {
@@ -78,7 +78,7 @@
       "unread": "places and checks without an answer",
       "unchecked": "weak scores and values that nobody could check",
       "watched": "values that are only watched, such as a repeat of borderline length",
-      "typical": "typical results",
+      "ordinary": "ordinary results",
       "scores": "polygenic scores",
       "interest": "results of interest only (traits, ancestry, blood groups, research notes)",
       "research": "research associations"
@@ -89,7 +89,7 @@
       "unread": "места и проверки без ответа",
       "unchecked": "слабые оценки и значения, которые никто не смог проверить",
       "watched": "значения, за которыми только наблюдают, например повтор пограничной длины",
-      "typical": "типичные результаты",
+      "ordinary": "обычные результаты",
       "scores": "полигенные оценки",
       "interest": "результаты просто для интереса (признаки, происхождение, группы крови, исследовательские записи)",
       "research": "исследовательские ассоциации"

@@ -4,14 +4,17 @@ pgsc_calc's first step reads every scoring file of a batch and stops at the firs
 cannot read, so one bad file leaves every score of its layer unassessed. The rules are those
 of `pgscatalog.core`'s `CatalogScoreVariant` and `ScoreHeader` in the pygscatalog image
 `containers.IMAGES` pins, read 2026-12-29: read them again with another image. A file that
-passes can still hold variants that are never matched.
+passes can still hold variants that are never matched. One rule is ours: a weight that is not
+finite is refused, because the program reads it and the score's sum is then no number.
 
 `python -m genokeeper.prs.scorefile FILE...` prints each file's fault (scripts/bootstrap.sh
-runs it on what it downloaded, as a warning).
+runs it on what it downloaded); a run leaves a file with a fault out of its batch
+(`pipeline.readable_scores`).
 """
 
 import csv
 import gzip
+import math
 import sys
 import zlib
 from collections.abc import Callable, Mapping, Sequence
@@ -42,6 +45,11 @@ def _at_least(least: int) -> Callable[[str], None]:
     return check
 
 
+def _finite(text: str) -> None:
+    if not math.isfinite(float(text)):
+        raise ValueError(text)
+
+
 def _frequency(text: str) -> None:
     if not float(text) >= 0:
         raise ValueError(text)
@@ -49,7 +57,7 @@ def _frequency(text: str) -> None:
 
 # Each column the program parses, and whether it takes a blank there.
 _PARSED: dict[str, tuple[Callable[[str], object], bool]] = {
-    "effect_weight": (float, False),
+    "effect_weight": (_finite, False),
     **dict.fromkeys(("OR", "HR"), (float, True)),
     _FREQUENCY: (_frequency, True),
     "chr_position": (_at_least(1), True),

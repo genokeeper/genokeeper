@@ -1,7 +1,8 @@
 // --- the Doctor sheet: one page to print ------------------------------------------------------
 
 // The same whatever the reader chose or opened: the default thresholds, no search, and never a
-// result of the closed topic (`closed`, not `shows`). No score is for a doctor (`audience`).
+// result of the closed topic (`closed`, not `shows`; `data.items`, not `item`, so that a record
+// naming one of its diseases beside another prints without it and without a word of it). No score is for a doctor (`audience`).
 // One rule for paper: what is left out is named by kind and count (`leftOut`), and a printed
 // result carries every caution stored with it (`cautions`).
 const SHEET_GROUPS = ["doctor", "prescriber", "family"];
@@ -54,10 +55,11 @@ function sheetPart(title, lines, empty) {
 }
 
 // The drug genes by what the Medicines tab says of them, under the medicines' results; one whose
-// result is not among the `printed` is named too, so that a prescriber knows to ask.
-function drugGenes(printed) {
-  const known = data.medicines.flatMap((m) => m.genes).filter((g) => !closed.has(g.id) && !printed.includes(g.gene));
-  const states = { not_read: ["not_read"], partly: ["partly"], weaker: ["matters", "note"], typical: ["typical"] };
+// result is not among those `found` for a prescriber is named too, so that they know to ask.
+function drugGenes(found) {
+  const printed = (g) => found.some((f) => f.id === g.id || (f.audience === "prescriber" && f.gene === g.gene));
+  const known = data.medicines.flatMap((m) => m.genes).filter((g) => !closed.has(g.id) && !printed(g));
+  const states = { not_read: ["not_read"], partly: ["partly"], weaker: ["matters", "note"], ordinary: ["ordinary"] };
   return Object.entries(states).flatMap(([name, own]) => {
     const genes = [...new Set(known.filter((g) => own.includes(g.state)).map((g) => g.gene))].sort();
     return genes.length ? [labelled(M.sheet_genes[name], genes.join(", "))] : [];
@@ -103,7 +105,7 @@ function leftOut() {
     unread: own(loosest.unassessed.total, loosest.closed.unassessed.total),
     unchecked: apart(data.weak),
     watched: apart(data.screened.watch),
-    typical: all.filter((f) => f.audience === "typical").length + apart(data.screened.normal) + apart(data.excluded),
+    ordinary: all.filter((f) => f.audience === "typical").length + apart(data.screened.normal) + apart(data.excluded),
     scores: scores.length,
     interest: others.length - scores.length,
     research: ["research_association", "unassessed:research_association"].reduce((n, key) => n + own(loosest.hidden[key], loosest.closed.hidden[key]), 0),
@@ -123,7 +125,7 @@ function renderSheet() {
   document.getElementById("sheet").replaceChildren(
     ...SHEET_GROUPS.flatMap((name) => [
       ...sheetPart(M.sheet_groups[name], found.filter((f) => f.audience === name).map(sheetResult), t("sheet_empty")),
-      ...(name === "prescriber" ? drugGenes(found.filter((f) => f.audience === name).map((f) => f.gene)) : []),
+      ...(name === "prescriber" ? drugGenes(found) : []),
     ]),
     ...sheetTests(),
     el("p", "", t("checks_unseen_always")),

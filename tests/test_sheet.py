@@ -92,13 +92,21 @@ def test_what_was_not_read_stands_by_its_kind(
     # A reason of some genes only names them.
     assert "F8: the commonest cause was not looked at" in text
     state = data["medicines"][0]["genes"][0]
-    state.update(gene="DPYD", state="partly")
-    assert "unknown effect: DPYD" in _text(data, tmp_path)
+    state.update(gene="DPYD", state="partly", id=None)
+    assert "has an unknown effect: DPYD" in _text(data, tmp_path)
     # A result below the usual thresholds is not printed, so its gene is named.
     state.update(gene="HLA-C", state="matters")
     assert "not printed here: HLA-C" in _text(data, tmp_path)
     state.update(gene="NAT2")
     assert "not printed here" not in _text(data, tmp_path)
+    # Nor is one named so whose result is printed for a doctor.
+    printed = next(i for i, f in data["items"].items() if f["audience"] == "doctor")
+    state.update(gene="G1", id=printed)
+    assert "not printed here" not in _text(data, tmp_path)
+    state.update(gene="CYP2C9", state="ordinary", id=None)
+    text = _text(data, tmp_path)
+    assert "Ordinary result for the variants the guideline names: CYP2C9" in text
+    assert "typical" not in text
 
 
 def test_what_is_left_out_is_named_by_kind_and_count(
@@ -116,7 +124,7 @@ def test_what_is_left_out_is_named_by_kind_and_count(
         return _text(data, tmp_path).split("Left out of this page")[1]
 
     kinds = ("read unreliably: 1", "conflicting evidence: 1", "without an answer: 6",
-             "nobody could check: 2", "borderline length: 2", "typical results: 1",
+             "nobody could check: 2", "borderline length: 2", "ordinary results: 1",
              "polygenic scores: 1", "research associations: 11")  # fmt: skip
     said = left()
     assert [k for k in kinds if k not in said] == []
@@ -127,7 +135,7 @@ def test_what_is_left_out_is_named_by_kind_and_count(
     said = left()
     kinds = ("answer: 1", "check: 1", "length: 1", "associations: 7", "evidence: 1")
     assert [k for k in kinds if k not in said] == []
-    assert "unreliably" not in said and "typical" not in said
+    assert "unreliably" not in said and "ordinary" not in said
     assert "dementia" in said
 
 

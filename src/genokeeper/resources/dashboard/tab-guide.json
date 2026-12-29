@@ -12,7 +12,7 @@
       "genotype": ["Genotype", "What was read at one place in both copies, one from each parent. “Copies of T: 1” means that T stands in one copy of the two; an opened row writes the same as 0/1, and T in both copies as 1/1."],
       "carrier": ["Carrier", "A person with one copy of a variant that causes its disease only in two copies. A carrier is usually not ill, but a child can be, if both parents pass such a variant on."],
       "finding": ["Result", "A statement that this run stands behind at the thresholds you chose. It is not a diagnosis."],
-      "typical": ["Typical result", "The source that grades this gene counts the result as its usual function. It need not be the commonest result, and it says nothing about the rest of the genes."],
+      "ordinary": ["Ordinary result", "The source for this gene (for medicines, the dosing guideline) calls for no change because of it. It covers only the variants that the source names, not the whole gene and not other genes, and it need not be the commonest result."],
       "reliability": ["Genotype reliability", "How sure the program is that it read the DNA letters right. It is not the chance of falling ill."],
       "evidence": ["Strength of evidence", "How well studies prove that a variant is linked to the disease. It is not the chance of falling ill either."],
       "clinvar": ["ClinVar", "A public database in which laboratories and researchers publish how they class genetic variants. More stars mean that more of them, or an expert panel, have checked the class."],
@@ -32,7 +32,7 @@
       "calibration": ["Calibration", "The program was run on public genomes whose right answers are known (Genome in a Bottle: HG002, HG003, HG004), and its mistakes were counted. That is where the chances of error come from."],
       "better": ["More exact", "An ordinary test that answers the same question better than the genome does, such as cholesterol in blood or MLPA for a deletion."],
       "unchecked": ["Weak or unchecked", "The closed section under the list. It holds values that few studies support or that nobody could check here, each under the reason why."],
-      "closed_topic": ["Closed topic", "Dementia and brain disease that starts late in life. The page leaves these results out until you open the topic, and says so to everybody in the same words, whatever was found."]
+      "closed_topic": ["Closed topic", "Dementia and brain disease that starts late in life. The page leaves these results out until you open the topic, and says so to everybody in the same words, whatever was found. A result that names such a disease beside another one stays in the list, and a button in it opens the rest."]
     },
     "ru": {
       "gene": ["Ген", "Участок ДНК с инструкцией для одной части работы организма, обычно для одного белка. Гены обозначают короткими кодами, например BRCA1."],
@@ -40,7 +40,7 @@
       "genotype": ["Генотип", "Что прочитано в одном месте в обеих копиях, по одной от каждого из родителей. «Копий T: 1» значит, что T стоит в одной копии из двух; в открытой строке то же записано как 0/1, а T в обеих копиях — как 1/1."],
       "carrier": ["Носитель", "Человек с одной копией варианта, который вызывает болезнь только в двух копиях. Сам носитель обычно не болеет, но ребёнок может заболеть, если такой вариант передадут оба родителя."],
       "finding": ["Результат", "Утверждение, за которое этот запуск ручается при выбранных порогах. Это не диагноз."],
-      "typical": ["Типичный результат", "Источник, который оценивает этот ген, считает такую его работу обычной. Это не обязательно самый частый результат, и о других генах он ничего не говорит."],
+      "ordinary": ["Обычный результат", "Источник для этого гена (для лекарств это руководство по дозам) не требует из-за него изменений. Он говорит только о вариантах, которые названы в источнике, а не обо всём гене и не о других генах, и это не обязательно самый частый результат."],
       "reliability": ["Надёжность генотипа", "Насколько программа уверена, что прочитала буквы ДНК верно. Это не вероятность заболеть."],
       "evidence": ["Сила доказательств", "Насколько хорошо исследования доказали связь варианта с болезнью. Это тоже не вероятность заболеть."],
       "clinvar": ["ClinVar", "Открытая база, где лаборатории и исследователи публикуют свои оценки генетических вариантов. Чем больше звёзд, тем лучше оценка проверена: несколькими лабораториями или группой экспертов."],
@@ -60,7 +60,7 @@
       "calibration": ["Калибровка", "Программу запустили на открытых геномах, для которых известны верные ответы (Genome in a Bottle: HG002, HG003, HG004), и посчитали её ошибки. Отсюда и берутся вероятности ошибки."],
       "better": ["Точнее", "Обычный анализ, который отвечает на тот же вопрос лучше, чем геном: например, холестерин в крови или MLPA для делеции."],
       "unchecked": ["Слабое или непроверенное", "Закрытый раздел под списком. В нём значения, которые мало подтверждены или которые здесь никто не смог проверить, и у каждого названа причина."],
-      "closed_topic": ["Закрытая тема", "Деменция и болезни мозга с поздним началом. Страница не показывает эти результаты, пока вы не откроете тему, и пишет об этом всем одними словами, что бы ни было найдено."]
+      "closed_topic": ["Закрытая тема", "Деменция и болезни мозга с поздним началом. Страница не показывает эти результаты, пока вы не откроете тему, и пишет об этом всем одними словами, что бы ни было найдено. Результат, где такая болезнь названа рядом с другой, остаётся в списке, а остальное в нём открывает кнопка."]
     }
   },
   "guide_reasons": {

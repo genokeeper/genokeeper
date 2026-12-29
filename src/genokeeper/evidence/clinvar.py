@@ -136,6 +136,45 @@ PASSED_NOTE = (
     "ClinGen rates the gene {}; one copy is read by the other diseases the record names, all"
     " dominant"
 )
+# One copy in a gene whose one lost copy ClinGen calls enough (dosage score 3): of a variant
+# that loses it, and of one ClinVar does not say loses it.
+ENOUGH_NOTE = "ClinGen says that one lost copy of this gene is enough to cause {}"
+MAY_NOT_LOSE_NOTE = (
+    "one lost copy of this gene is enough to cause {}, and ClinVar does not say whether this"
+    " variant loses the copy"
+)
+NOT_RULED_OUT_NOTE = f"{MAY_NOT_LOSE_NOTE}: this result does not rule that disease out"
+# What the curators say of the people who carry one lost copy. DEPDC5: ClinGen's gene
+# validity curation, "reduced penetrance in families with disease" and "variable foci across
+# affected family members" (PMID 23542697, 24283814, 23542701). ABCB4: ClinGen's curation of
+# its recessive cholestasis sets the disease of one copy apart, "low penetrance"; its dosage
+# page (ISCA-14023, 2024-04-16) names gallstones and cholestasis in pregnancy or
+# under contraceptives, and cholestasis in children too.
+ONE_LOST_COPY_NOTES = {
+    "DEPDC5": (
+        "not everyone with one lost copy of DEPDC5 falls ill (reduced penetrance), and the"
+        " seizures can differ between relatives"
+    ),
+    "ABCB4": (
+        "one lost copy of ABCB4 can itself cause gallstones, or cholestasis, for example in"
+        " pregnancy; most people with one never fall ill (low penetrance)"
+    ),
+}
+# Both copies hit. ABCB4: ClinGen's dosage page, "biallelic ... progressive familial
+# intrahepatic cholestasis type 3". DEPDC5: ClinGen's dosage page gives its recessive form as
+# developmental and epileptic encephalopathy 111 (OMIM 620504), and so does the CGD. HNRNPU:
+# ClinGen names no recessive form, and calls the one the CGD lists dominant.
+BOTH_COPIES_NOTES = {
+    "DEPDC5": (
+        "two damaged copies of DEPDC5 are linked to developmental and epileptic encephalopathy"
+        " 111, an epilepsy of childhood that also affects development"
+    ),
+    "ABCB4": (
+        "two damaged copies of ABCB4 are linked to progressive familial intrahepatic"
+        " cholestasis type 3, a severe liver disease"
+    ),
+}
+BOTH_COPIES_NOTE = "ClinGen names {} for this gene; no source used here says what losing both copies changes"
 # CFTR's 5T allele by its ClinVar variation ID, and what its statement says beside its class
 # (https://www.ncbi.nlm.nih.gov/clinvar/variation/242535/: "not associated with cystic
 # fibrosis when detected in isolation"; a longer TG tract raises the risk, PMID 14685937).
@@ -190,10 +229,22 @@ NO_CONCLUSION = f"no conclusion: {NO_DIRECTION}; ClinPGx says it for each drug a
 
 
 @dataclass(frozen=True)
+class LostCopies:
+    """What one copy of a variant means in a gene whose one lost copy ClinGen calls enough:
+    where it is the only copy hit (`single`), and, where a second variant may hit the other,
+    `if_one` and `if_both` copies are. Grading sees one variant, so it is `sources.promote`
+    that says which applies."""
+
+    single: str
+    if_one: str
+    if_both: str
+
+
+@dataclass(frozen=True)
 class ValidityGrade:
     """A ClinVar claim's kind, mapped level, the source's own level, reason, topic and alert,
     and the `inheritance` it was given, its gene's or its own disease's, which the gene
-    lists win over (`gene_mode`)."""
+    lists win over (`gene_mode`). `copies` is not yet in the reason (`LostCopies`)."""
 
     kind: Kind
     level: Validity | None
@@ -202,6 +253,7 @@ class ValidityGrade:
     topic: Topic | None
     alert: str | None
     inheritance: str | None = None
+    copies: LostCopies | None = None
 
 
 def stars(clnrevstat: str) -> int:
@@ -397,9 +449,10 @@ def _claim_placement(
 
     A claim whose every disease is dominant is placed as a dominant gene's, though its gene
     is listed recessive: HBB's erythrocytosis, HNRNPU's epilepsy (a truncating variant only
-    where ClinGen or an expert panel says that one lost copy is enough, and there, off the
-    ACMG lists, by ClinGen's word alone: `sources.panel.grade_claim`). Not in an ACMG SF gene,
-    whose list reports two variants there. A record that names dominant and recessive
+    where ClinGen or an expert panel says that one lost copy is enough:
+    `sources.panel.grade_claim`). So is a truncating one where ClinGen says so and no ACMG
+    list holds the gene, whatever the record names (DEPDC5, which the CGD calls recessive;
+    BR-254). Neither in an ACMG SF gene, whose list reports two variants there. A record that names dominant and recessive
     diseases stays carrier status, with DOMINANT_NOTE: GJB2's 35delG and R75W name both.
     A woman's one X-linked copy is carrier status with X_LINKED_NOTE, but a risk in the genes
     whose every heterozygote ACMG SF reports (Table 1, footnote a: GLA and OTC).
@@ -430,14 +483,14 @@ def _claim_placement(
     if mode not in INHERITANCE:
         why = MATERNAL_REASON if gene.startswith("MT-") else INHERITANCE_REASON
         return Kind.FINDING, Topic.RISKS, [why, *unknown]
-    if mode == "AR" and dominance.only and gene not in sf:
+    unlisted = gene not in carrier_genes(lists)
+    one_lost = dominance.enough is not None and dominance.loses and unlisted
+    if mode == "AR" and gene not in sf and (dominance.only or one_lost):
         mode = "AD"
-        if dosage == "1" and dominance.passed:
-            return (
-                Kind.FINDING,
-                Topic.RISKS,
-                [PASSED_NOTE.format(" and ".join(dominance.passed))],
-            )
+        if dosage == "1":
+            passed = " and ".join(dominance.passed)
+            notes = [PASSED_NOTE.format(passed)] if passed else []
+            return Kind.FINDING, Topic.RISKS, notes
     reported = lists["acmg_sf"].report.get(gene) == REPORT_ALL
     carrier = gene in carrier_genes(lists) and (
         mode == "AR" or (mode == "XL" and not male and not reported)
@@ -458,6 +511,30 @@ def _claim_placement(
         return Kind.NON_FINDING, None, named
     # An XL het in a female, outside the carrier lists or in a gene ACMG SF reports.
     return Kind.FINDING, Topic.RISKS, [X_LINKED_NOTE]
+
+
+def lost_copies(
+    gene: str, lists: Mapping[str, GeneList], kind: Kind, dominance: Dominance
+) -> LostCopies | None:
+    """What one copy, placed at `kind` in a recessive gene, says of the gene's lost copies;
+    None in a gene whose one lost copy ClinGen does not call enough, and in one on an ACMG
+    list that has no note of its own (ABCB4 has)."""
+    known = ONE_LOST_COPY_NOTES.get(gene)
+    if dominance.enough is None or gene in lists["acmg_sf"].genes:
+        return None
+    if gene in carrier_genes(lists):
+        if known is None or not dominance.loses:
+            return None
+        return LostCopies(known, known, BOTH_COPIES_NOTES[gene])
+    disease = " / ".join(dominance.enough) or "disease"
+    both = BOTH_COPIES_NOTES.get(gene, BOTH_COPIES_NOTE.format(disease))
+    if dominance.loses:
+        one = "; ".join(filter(None, (ENOUGH_NOTE.format(disease), known)))
+        return LostCopies(one, one, both)
+    if kind is not Kind.NON_FINDING:
+        return None
+    may_not = MAY_NOT_LOSE_NOTE.format(disease)
+    return LostCopies(NOT_RULED_OUT_NOTE.format(disease), may_not, both)
 
 
 def truncates(consequence: str) -> bool:
@@ -621,6 +698,8 @@ def grade_clinvar(
     if cls == "drug_response" and vid in (clinpgx or {}) and dosage != "unknown":
         kind, topic, kind_reasons = Kind.UNASSESSED, Topic.DRUGS, []
     reasons = level_reasons + kind_reasons
+    single = dosage == "1" and not haploid and cls in ("pathogenic", "conflicting")
+    recessive = gene_mode(gene, lists, inheritance) == "AR"
     return ValidityGrade(
         kind=kind,
         level=level,
@@ -629,4 +708,7 @@ def grade_clinvar(
         topic=topic,
         alert=f"unmapped CLNSIG: {clnsig}" if cls is None else None,
         inheritance=inheritance,
+        copies=lost_copies(gene, lists, kind, dominance)
+        if single and recessive
+        else None,
     )

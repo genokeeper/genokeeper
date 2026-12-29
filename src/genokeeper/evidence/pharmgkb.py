@@ -19,10 +19,12 @@ ID`); an id has the same grades in both. An annotation is kept
   and filtered alike, for the research layer (slice 3f), which grades it limited; the
   `level_3` count still says where those rows went from the 1B–2B statements' tally;
 - in a gene PharmCAT calls (`pharmcat.PHARMCAT_GENES`), a 1B-2B one only when PharmCAT's
-  report for the run names none of its drugs under any gene (`left_by_drug`, BR-232): a drug
-  it names has PharmCAT's verdict, which may stand under another gene (tacrolimus: CYP3A5,
-  not CYP3A4), and a second one is not shown beside it. A level-3 one only when the report
-  gives its gene no drug at all (`left_by_pharmcat`: F2, F5 and IFNL3 on 3.5.1).
+  report for the run names none of its drugs under the annotation's own gene (`left_by_drug`,
+  BR-232): that drug and gene have PharmCAT's verdict, and a second one is not shown beside
+  it. A drug it names under another gene (tacrolimus under CYP3A5, not CYP3A4; acenocoumarol
+  under VKORC1, not CYP2C9) is that gene's result: the annotation is shown, and its reason
+  says which result stands beside it (`beside`). A level-3 one only when the report gives its
+  gene no drug at all (`left_by_pharmcat`: F2, F5 and IFNL3 on 3.5.1).
 
 Every other row is counted by why (`PHARMGKB_DROP_REASONS`); `pharmcat_gene` once the
 report is read.
@@ -419,21 +421,120 @@ def read_clinical_annotations(path: Path) -> ClinicalAnnotations:
     )
 
 
+# What PharmCAT's report gives: a drug, under a gene, from a source (`CPIC`, `DPWG`, ...).
+Reported = tuple[str, str, str]  # (gene, drug, source)
+
+
+def _named_by_gene(reported: Collection[Reported]) -> dict[str, set[str]]:
+    """Each gene's drugs in PharmCAT's report (lowercase), the statin class among them where
+    the gene has a statin."""
+    named: dict[str, set[str]] = {}
+    for gene, drug, _ in reported:
+        named.setdefault(gene, set()).add(drug.lower())
+    for drugs in named.values():
+        if drugs & _STATINS:
+            drugs.add(_STATIN_CLASS)
+    return named
+
+
 def left_by_drug(
-    annotations: Sequence[Annotation], named: Collection[str]
+    annotations: Sequence[Annotation], reported: Collection[Reported]
 ) -> tuple[list[Annotation], int]:
-    """The `annotations` PharmCAT's report leaves to PharmGKB, those outside its genes or on
-    none of the drugs it names in this run (`named`, whatever their gene; a statin stands
-    for its class), and how many it answers (`pharmcat_gene`)."""
-    drugs = {d.lower() for d in named}
-    if drugs & _STATINS:
-        drugs.add(_STATIN_CLASS)
+    """The `annotations` PharmCAT's report leaves to PharmGKB, and how many it answers
+    (`pharmcat_gene`). It answers one only for the same drug and the same gene: the report
+    gives one of the annotation's drugs under each gene of the annotation that PharmCAT calls
+    (a statin stands for its class). A drug it gives under another gene (tacrolimus under
+    CYP3A5, acenocoumarol under VKORC1) is that gene's result, and the annotation stays
+    beside it (`beside`); an annotation in no gene of PharmCAT's is always left."""
+    named = _named_by_gene(reported)
     left = [
         a
         for a in annotations
-        if not a.pharmcat_genes or drugs.isdisjoint(d.lower() for d in a.drugs)
+        if not a.pharmcat_genes
+        or not all(
+            named.get(gene, set()).intersection(d.lower() for d in a.drugs)
+            for gene in a.pharmcat_genes
+        )
     ]
     return left, len(annotations) - len(left)
+
+
+# A ClinPGx "drug" that is a class or an active form of drugs PharmCAT names under the same gene:
+# what it is, and the drugs of PharmCAT's it holds.
+_RELATED = {
+    "antiepileptics": (
+        "a class that holds",
+        frozenset({"carbamazepine", "fosphenytoin", "oxcarbazepine", "phenytoin"}),
+    ),
+    "sn-38": ("the active form of", frozenset({"irinotecan"})),
+}
+_LINKED = re.compile(r"[^.]*linkage disequilibrium[^.]*\.")
+
+
+def _sources(found: dict[str, set[str]]) -> list[str]:
+    """`gene (sources)` groups of a drug's genes, genes of the same sources together."""
+    by_sources: dict[tuple[str, ...], list[str]] = {}
+    for gene, sources in sorted(found.items()):
+        by_sources.setdefault(tuple(sorted(sources)), []).append(gene)
+    return [
+        f"{', '.join(genes)} ({', '.join(src)})" for src, genes in by_sources.items()
+    ]
+
+
+def beside(annotation: Annotation, reported: Collection[Reported]) -> str | None:
+    """The note of an annotation left beside PharmCAT's result, naming the drug, the genes
+    and the sources (None where there is none), so that the two results are never read as
+    one: on one of its drugs under another gene; or, in its own gene, on the drugs of which
+    ClinPGx's drug is the class or the active form (`_RELATED`). Where ClinPGx's text links
+    its allele to the other gene's, the note gives the source's sentence, not "separate"."""
+    drugs = {d.lower() for d in annotation.drugs}
+    found: dict[str, dict[str, set[str]]] = {}  # drug -> gene -> sources
+    for gene, drug, source in reported:
+        if drug.lower() in drugs and gene not in annotation.pharmcat_genes:
+            found.setdefault(drug.lower(), {}).setdefault(gene, set()).add(source)
+    parts = [
+        f"{drug} under {where}"
+        for drug, genes in sorted(found.items())
+        for where in _sources(genes)
+    ]
+    notes: list[str] = []
+    if parts:
+        link = next(
+            (
+                m.group().strip()
+                for t in annotation.texts.values()
+                if (m := _LINKED.search(t))
+            ),
+            None,
+        )
+        end = (
+            ": a separate result, for another gene"
+            if link is None
+            else f", for another gene; ClinPGx's text says of this one: \u201c{link}\u201d"
+        )
+        notes.append(
+            f"PharmCAT's report for this run also gives {', '.join(parts[:-1])}"
+            f"{' and ' if len(parts) > 1 else ''}{parts[-1]}{end}"
+        )
+    for drug in annotation.drugs:
+        relation = _RELATED.get(drug.lower())
+        if relation is None:
+            continue
+        phrase, members = relation
+        for gene in sorted(annotation.pharmcat_genes):
+            named: dict[str, set[str]] = {}
+            for g, d, source in reported:
+                if g == gene and d.lower() in members:
+                    named.setdefault(d.lower(), set()).add(source)
+            if named:
+                sources = sorted({x for v in named.values() for x in v})
+                names = ", ".join(sorted(named))
+                notes.append(
+                    f"PharmCAT's report for this run also gives {names} under {gene}"
+                    f" ({', '.join(sources)}): ClinPGx's {drug} is {phrase} {names},"
+                    " so the two answer one question"
+                )
+    return "; ".join(notes) or None
 
 
 def left_by_pharmcat(
@@ -443,6 +544,18 @@ def left_by_pharmcat(
     gives a drug in this run (`drugged`), and how many it answers (`pharmcat_gene`)."""
     left = [a for a in annotations if not a.pharmcat_genes & set(drugged)]
     return left, len(annotations) - len(left)
+
+
+_NO_RECOMMENDATION = re.compile(
+    r"no recommendation|not clinically actionable", re.IGNORECASE
+)
+
+
+def says_no_recommendation(annotation: Annotation) -> bool:
+    """Whether one of the annotation's own texts says CPIC or DPWG gives no recommendation
+    for the pair ("not clinically actionable"). Its rows are never actionable, whatever
+    CPIC's level for the gene and medicine."""
+    return any(_NO_RECOMMENDATION.search(t) for t in annotation.texts.values())
 
 
 def validity(level: str) -> Validity:

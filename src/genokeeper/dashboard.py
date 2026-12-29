@@ -83,9 +83,16 @@ from genokeeper.explain import (
 )
 from genokeeper.explain import style as explain_style
 from genokeeper.history import Change, ChangeKind, Dates, Snapshot
-from genokeeper.labels import copies_mean, diseases, sensitive
+from genokeeper.labels import (
+    aside,
+    copies_mean,
+    diseases,
+    on_topic,
+    sensitive,
+    side_aside,
+)
 from genokeeper.lang import LANGUAGES, Language, language
-from genokeeper.medicines import doubted, medicines, russian_names
+from genokeeper.medicines import held, medicines, russian_names, searched
 from genokeeper.query import (
     HAPLOID_DOSAGE_NOTE,
     OWNS_GENE_CALL,
@@ -117,6 +124,8 @@ TABS = ("feed", "meds", "checks", "changes", "sheet", "guide")
 _PAIRS = [Filters(min_reliability=r, min_validity=v) for r in Level for v in Validity]
 # The claim's and gene call's result fields a row shows, which its search string holds too.
 _RESULTS = ("haplogroup", "class", "consequence", "hgvsc", "hgvsp")
+# What a record holds back while the closed topic is closed, beside the names themselves.
+_BEHIND = ("validity", "explanations", "search")
 # The test a finding's reason asks for ("needs confirmation by <test>: ..."); the claim types
 # whose reason names none and whose ordinary test (`CONFIRM_TYPE`) still says more.
 _NEEDS = re.compile(r"needs (?:confirmation by |(?=a |repeat-))([^:;]+)")
@@ -351,6 +360,15 @@ def _changes(
             for key, kind in kinds.items():
                 views[key][sid] = str(kind)
             listed = changes.row(sid, change, default, dates, publications)
+            before, after = side_aside(listed["before"]), side_aside(listed["after"])
+            sides: dict[str, Any] = {"before": before, "after": after}
+            held = {k: listed[k] for k in sides if listed[k] != sides[k]}
+            # A reason is printed only where it changed.
+            if held and "reason" in listed["fields"] and sid not in own:
+                if before and after and before["reason"] == after["reason"]:
+                    sides["fields"] = [k for k in listed["fields"] if k != "reason"]
+                    held["fields"] = listed["fields"]
+                listed = {**listed, **sides, "behind": {"names": [], **held}}
             rows.append({**listed, "source": state.source})
             names = {sid} | ({change.before.statement_id} if change.before else set())
             ids.setdefault(sid, set()).update(names)
@@ -495,7 +513,22 @@ def payload(
         }
 
     def _item(finding: dict[str, Any]) -> dict[str, Any]:
-        found = explained(finding)
+        """The finding as the page shows it while the topic is closed (`labels.aside`), and
+        `behind`: what the reader gets of it once it is opened, the topic's diseases it
+        `names` and the fields that then read otherwise (None: nothing is held back). An
+        explanation was written from the whole record, so it waits with the rest."""
+        found, shown = explained(finding), aside(finding)
+        told = any(on_topic(str(text)) for e in found.values() for text in e.values())
+        if finding["sensitive"] or (shown == finding and not told):
+            return {**_shown(finding, found), "behind": None}
+        full, item = _shown(finding, found), _shown(shown, {})
+        names = [name for name in full["diseases"] if name not in item["diseases"]]
+        later = {k: full[k] for k in _BEHIND if full[k] != item[k]}
+        return {**item, "behind": {"names": names, **later}}
+
+    def _shown(
+        finding: dict[str, Any], found: dict[str, dict[str, Any]]
+    ) -> dict[str, Any]:
         claim, call = finding["claim"] or {}, finding["gene_call"] or {}
         results = [claim.get(k) for k in _RESULTS] + [
             call.get("diplotype"),
@@ -569,6 +602,7 @@ def payload(
     checked = checks(con, loosest.run_id)
     closed |= {x["id"] for lines in checked.values() for x in lines if x["sensitive"]}
     changed = _changes(con, closed, reports, lab, loosest.run_id, dates)
+    beside = held(con, loosest.run_id)
     return {
         "lang": lang,
         "messages": texts,
@@ -577,7 +611,9 @@ def payload(
         "versions": loosest.versions,
         "items": {finding["id"]: _item(finding) for finding in loosest.findings},
         "views": views,
-        "medicines": medicines(statements, doubted(con, loosest.run_id)),
+        "medicines": medicines(statements, beside.bearing),
+        "beside": beside.others,
+        "searched": searched(con, loosest.run_id),
         "weak": unchecked,
         "checks": checked,
         "default": _key(_DEFAULT),

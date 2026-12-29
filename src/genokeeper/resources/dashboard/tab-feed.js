@@ -86,7 +86,7 @@ function renderGroups() {
     const group = el("section", "audience");
     group.append(el("h2", "", `${t(GROUPS[name])}: ${number(ids.length)}`));
     if (!ids.length) group.append(el("p", "note", t(name === "family" ? "group_empty_family" : "group_empty", { aside: topicOpen ? "" : t("topic_aside") })));
-    else if (LISTED.includes(name)) group.append(...ids.slice(0, HANDFUL).map((id) => row(data.items[id])));
+    else if (LISTED.includes(name)) group.append(...ids.slice(0, HANDFUL).map((id) => row(item(id))));
     else group.append(el("p", "note", byTopic(ids).map(([topic, list]) => `${M.topics[topic] || topic}: ${number(list.length)}`).join(", ")));
     if (ids.length > (LISTED.includes(name) ? HANDFUL : 0)) {
       const all = el("button", "link", t("group_all", { n: ids.length, count: number(ids.length) }));
@@ -187,6 +187,7 @@ function renderWeak() {
 const toggle = document.getElementById("topic-toggle");
 function setTopic(open) {
   topicOpen = open;
+  revealed.clear();
   matched.search = null; // the counts kept for the other state
   render();
 }
@@ -210,7 +211,7 @@ function renderFeed() {
   const total = Object.keys(data.items).filter(shows).length;
   document.getElementById("count").textContent = t("count", { shown: number(shown.length), n: total, total: number(total) });
   // Typical results (`typical`) fold into one line per topic, open while a search runs.
-  const rows = new Map(shown.map((id) => [id, row(data.items[id])]));
+  const rows = new Map(shown.map((id) => [id, row(item(id))]));
   const standing = shown.filter((id) => !data.items[id].typical);
   renderTopic(shown.filter((id) => closed.has(id)).map((id) => rows.get(id)));
   const folds = byTopic(shown.filter((id) => data.items[id].typical && !closed.has(id))).map(([name, ids]) => {

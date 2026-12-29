@@ -59,6 +59,29 @@ const TABS = bare({});
 const closed = new Set(data.closed);
 let topicOpen = false;
 const shows = (id) => topicOpen || !closed.has(id);
+// What a record says of the closed topic beside something else is in its `behind`
+// (`genokeeper.labels.aside`): every tab but the sheet asks for a record here, and has it
+// whole once the topic, or that record alone (`revealed`), is opened.
+const revealed = new Set();
+const whole = (f) => (f.behind && (topicOpen || revealed.has(f.id)) ? { ...f, ...f.behind, behind: null, opened: f.behind } : f);
+const item = (id) => whole(data.items[id]);
+// The one line of a record with something held back: it names nothing, and opens the rest. Then
+// the line says what was held back: the diseases, else the note that names them.
+function heldBack(f) {
+  if (f.opened?.names.length) return [el("div", "note", t("held_back_names", { names: f.opened.names.map(term).join(", ") }))];
+  if (f.opened?.validity) return [el("div", "note", f.validity.reason)];
+  if (!f.behind) return [];
+  const line = el("div", "note", `${t("held_back")} `);
+  const open = el("button", "link", t("held_back_open"));
+  open.type = "button";
+  open.addEventListener("click", () => {
+    revealed.add(f.id);
+    matched.search = null;
+    redraw(render);
+  });
+  line.append(open);
+  return [line];
+}
 // `counts` less the closed topic's `share` of them, a count that falls to 0 left out.
 function less(counts, share) {
   if (topicOpen) return counts;
@@ -394,7 +417,7 @@ function row(f) {
   if (e) main.append(el("b", "", named ? e.title : `${f.gene}: ${e.title}`), el("div", "note", raw));
   else main.append(el("b", "", raw));
   main.append(el("div", "sub", markerLine(f)));
-  main.append(accuracy(f));
+  main.append(accuracy(f), ...heldBack(f));
   if (["chrX", "chrY"].includes(contig(f))) main.append(el("div", "warn", t("haploid_note")));
   const pair = el("div", "pair");
   const level = f.reliability.level || (f.gene_call && f.gene_call.level);
@@ -414,7 +437,7 @@ function searched(view) {
   if (stale()) {
     const { search, group } = state;
     const q = search.toLowerCase().replaceAll("_", " ").replaceAll("|", ", ");
-    const ids = new Set(Object.keys(data.items).filter((id) => (!group || data.items[id].audience === group) && data.items[id].search.includes(q)));
+    const ids = new Set(Object.keys(data.items).filter((id) => (!group || data.items[id].audience === group) && item(id).search.includes(q)));
     matched = { search, group, ids, counts: new Map() };
   }
   return view.findings.filter((id) => shows(id) && matched.ids.has(id));
