@@ -22,7 +22,8 @@ _ANY, _NO = "Any Result", "No Result"
 class Asks(StrEnum):
     CHANGE = "change"
     ADVICE = "advice"
-    NONE = "none"
+    SILENT = "silent"  # it gives no recommendation
+    NONE = "none"  # it asks for no change
 
 
 class _Row(NamedTuple):
@@ -61,14 +62,16 @@ def used(medicine: str) -> dict[str, set[str]]:
     return genes
 
 
-def results(call: Mapping[str, Any]) -> set[str]:
+def results(call: Mapping[str, Any], claim: Mapping[str, Any]) -> set[str]:
     """Every word of the table that a stored gene call answers to; none where PharmCAT does
-    not know what the call means."""
+    not know what the call means. The call holds an activity score as a number, 0.0 among them;
+    a bin (`≥3.0`) and alternatives (`1.0 or 2.0`) are only in the claim's text."""
     if "Indeterminate" in (call.get("phenotype") or ""):
         return set()
     phenotypes = (call.get("phenotype") or "n/a").split(" or ")
     said = {part for phenotype in phenotypes for part in phenotype.split("; ")}
-    said |= set(str(call.get("activity_score") or "").split(" or "))
+    scores = (claim.get("activity_score"), call.get("activity_score"))
+    said |= {part for s in scores if s is not None for part in str(s).split(" or ")}
     pairs = (call.get("diplotype") or "").split(" or ")
     return (said | {"/".join(sorted(pair.split("/"))) for pair in pairs}) - {""}
 
@@ -89,7 +92,7 @@ def asks(medicine: str, read: Mapping[str, set[str]]) -> dict[str, tuple[Asks, s
         fit = [row for row in fit if any("/" in r for r in row.result.values())] or fit
         carried = all(gene.startswith("HLA-") and gene in read for gene in genes)
         # A guideline on carried alleles speaks only of those who carry one.
-        silent = [Asks.NONE] if carried and source not in CHANGE_ONLY else []
+        silent = [Asks.SILENT] if carried and source not in CHANGE_ONLY else []
         if said := [row.asks for row in fit] or silent:
             new = (min(said, key=list(Asks).index), set(genes))
             old = found.get(source, new)
@@ -97,10 +100,10 @@ def asks(medicine: str, read: Mapping[str, set[str]]) -> dict[str, tuple[Asks, s
     return found
 
 
-def of_gene(gene: str, call: Mapping[str, Any]) -> set[Asks]:
+def of_gene(gene: str, call: Mapping[str, Any], claim: Mapping[str, Any]) -> set[Asks]:  # fmt: skip
     """What the guidelines ask for by one gene's result alone, whatever the medicine. One that
     has advice whatever was read (warfarin's) counts as advice: it does not judge the result."""
-    read = {gene: results(call)}
+    read = {gene: results(call, claim)}
     found: set[Asks] = set()
     for name, table in _table().items():
         if any(gene in genes for _, genes in table):

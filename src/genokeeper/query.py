@@ -366,6 +366,7 @@ def text_fields(finding: dict[str, Any]) -> list[str]:
     haystack = [
         finding["gene"],
         claim.get("condition"),
+        claim.get("two_copies_condition"),
         claim.get("classification"),
         finding["id"],
         # A pharmacogenomic claim's drugs (slice 1b).

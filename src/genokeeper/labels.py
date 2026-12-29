@@ -113,12 +113,11 @@ def _typical(statement: dict[str, Any], claim: dict[str, Any]) -> bool:
     reference = all(_REFERENCE_ALLELE.fullmatch(a) for a in alleles)
     if reference and _TYPICAL_AT_REFERENCE.fullmatch(phenotype):
         return True
-    # What a guideline asks for comes before the term: a normal CYP3A5 needs more tacrolimus.
-    asked = guidelines.of_gene(statement["gene"], call)
-    if guidelines.Asks.CHANGE in asked:
+    if not all(_TYPICAL.fullmatch(part) for part in phenotype.split("; ")):
         return False
-    usual = all(_TYPICAL.fullmatch(part) for part in phenotype.split("; "))
-    return usual or asked == {guidelines.Asks.NONE}
+    # What a guideline asks for comes before the term: a normal CYP3A5 needs more tacrolimus.
+    asked = guidelines.of_gene(statement["gene"], call, claim)
+    return guidelines.Asks.CHANGE not in asked
 
 
 @cache
@@ -179,6 +178,13 @@ def copies_mean(finding: dict[str, Any]) -> str | None:
     return "carrier_or_ill" if DOMINANT_NOTE.split("{}")[0] in reason else "carrier"
 
 
+def named_conditions(claim: dict[str, Any]) -> str:
+    """Every disease a claim names, `|`-separated: its `condition`, then on a row about one
+    copy those that need two (`sources.panel.TWO_COPIES`)."""
+    both = (claim.get("condition"), claim.get("two_copies_condition"))
+    return "|".join(filter(None, both))
+
+
 def sensitive(
     gene: str | None, source: str | None, claim: dict[str, Any], rsid: str | None
 ) -> bool:
@@ -188,7 +194,7 @@ def sensitive(
         return True
     if gene in listed["repeat"] and source == REPEATS_TOOL:
         return True
-    named = diseases(claim)
+    named = diseases({"condition": named_conditions(claim)})
     about = [on_topic(part) for part in named]
     if gene in listed["gene"]:
         return not named or any(about)

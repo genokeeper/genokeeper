@@ -62,12 +62,24 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   recessive. In ClinVar's release of 2026-12-08 this changes 445 records: 393 pathogenic ones in DEPDC5 and 46 in HNRNPU, and 6 with
   conflicting classifications, which stay graded as conflicting. Another 14 pathogenic records there, half of them changes of
   one amino acid, stay no finding at one copy, which does not rule the epilepsy out (BR-254).
+- **One copy of a truncating variant in IFT140 is now a risk of polycystic kidney disease, no longer "no finding".** ClinGen says
+  that one lost copy of the gene causes it by itself, and a deletion there was already shown so. The reason adds that
+  the kidneys usually keep working and that not every carrier falls ill. In that release this changes 230 records: 227
+  pathogenic ones, and 3 with conflicting classifications, which stay graded as conflicting. A variant there that stays no
+  finding now says that this does not rule the kidney disease out (BR-275).
+- **A risk of one copy is headed with what one copy can cause, where the sources tell the two apart.** Many ClinVar records name both, or only the
+  second: one copy of a pathogenic *ATM* variant read "Ataxia-telangiectasia". Such a row is now headed with what one copy can cause, and the
+  other names follow after "only with two damaged copies". Where no source names a disease of one copy for the variant, the
+  heading is ClinVar's class alone. A name moves only where it says "recessive" itself or ClinGen calls the disease recessive
+  alone and nothing speaks against it; in *IFT140* agreeing submissions to GenCC are enough. In that release this changes the
+  heading of 24,552 records in 255 genes, and no result's grade. Where the evidence is thinner the name stays at the head: 13,576
+  records still name there a disease that the sources call only recessive (BR-282, BR-291).
 - **One copy in DEPDC5 or HNRNPU now comes with its explanation.** The reason names the disease ClinGen gives for the
   gene (focal epilepsy; complex neurodevelopmental disorder), also where ClinVar's own record names none. For DEPDC5
   it adds that not everyone with such a copy falls ill. A variant there that stays no finding says that this does not
   rule the disease out. And one lost copy of ABCB4, still carrier status, says that it can itself cause gallstones, or
   cholestasis, for example in pregnancy, though most people with one never fall ill. With a second
-  variant, a deletion, a copy-number loss or an insertion in one of these genes, the reason speaks of both copies when both are hit, and
+  variant in one of these genes, the reason speaks of both copies when both are hit, and
   when the data cannot tell, it says so and what each would mean. For DEPDC5 both copies are linked to a childhood
   epilepsy that also affects development (BR-269).
 - **A small variant now says when a possible deletion was called in the same recessive gene.** Before, nothing said that the two
@@ -157,14 +169,14 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   bottom tenth is no longer named above the list.
 - **The dashboard has a new tab, Medicines.** Type a medicine's name in English or Russian, or a gene, and it says what
   your run found, starting from the CPIC or DPWG guideline on that medicine: a result that matters for it, advice only,
-  read in part, gene not read, a research note, an ordinary result for the variants the guideline names, or that no
-  guideline here covers it. A gene that was not read is never called ordinary: for codeine,
-  no answer on CYP2D6 reads "gene not read". "Also on this gene" counts what else the run holds there, such as a possible
+  read in part, gene not read, a research note, that the guideline asks for no change at this result, that it gives no
+  recommendation for it, or that no guideline here covers it. Nothing of the kind is said of a gene that was not read:
+  for codeine, no answer on CYP2D6 reads "gene not read". "Also on this gene" counts what else the run holds there, such as a possible
   deletion in DPYD for fluorouracil, and opens it. The tab says in which genes the run searched for long deletions, and
   that a run from a VCF searched none. Of a medicine that is not in the list the tab says nothing. It gives no dose and
   no advice.
 - **A drug gene's result is no longer called ordinary where a guideline asks for a change at it**: a normal CYP3A5
-  (tacrolimus), a normal CYP2C19 (omeprazole and three like it). CYP3A5 \*3/\*3, which asks for none, now is ordinary.
+  (tacrolimus), a normal CYP2C19 (omeprazole and three like it).
 - On the Russian page, scores, medicines, drug-response phenotypes ("Intermediate Metabolizer") and the names of tests now read
   in Russian, and the search finds them in either language. Genes and alleles stay as the source writes them.
 - **The dashboard has a new tab, What was checked.** Type a disease in English or Russian, or a gene, and it says
@@ -187,7 +199,7 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   parkinsonism and parkinsonism-plus now belong to the topic by name; two ataxias of childhood no longer do.
 - A ClinVar row no longer lists "Inborn genetic diseases" and names such as "F11-related disorder", which name no
   disease.
-- **The dashboard has a Guide**: 26 words of the page in plain language, and seven things it leaves out on purpose, each with
+- **The dashboard has a Guide**: 27 terms of the page in plain language, and seven things it leaves out on purpose, each with
   the reason, such as doses, your own chance of a disease in per cent, advice on diet and sport by genes, and biological age.
 - **The dashboard has a closed section, "Weak or unchecked", under the list.** It holds the research scores, the scores
   read only in part, and values that no test sample could confirm: some repeat sizes, some blood groups, AMY1 copies,

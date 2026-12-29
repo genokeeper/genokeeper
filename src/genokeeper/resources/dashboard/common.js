@@ -164,7 +164,9 @@ function clinvarHeadline(f) {
   if (classification === "drug_response" && drugs.length) {
     return [t("drug_response", { drugs: drugs.map(term).join(", ") }), f.validity.reason].filter(Boolean).join("; ");
   }
-  return joined(readable(classification), firstThree(f.diseases));
+  // On a row about one copy, what the record names that needs two (`evidence.clinvar.Heading`).
+  const two = f.claim.two_copies_condition;
+  return joined(readable(classification), firstThree(f.diseases)) + (two ? t("two_copies", { names: readable(two) }) : "");
 }
 
 // A slice 3f claim's result (HLA, MITOMAP, HHV-6, ROH, blood groups, ancestry, traits), or

@@ -247,6 +247,7 @@
   "drug_response": {"en": "response to {drugs}", "ru": "ответ на лечение: {drugs}"},
   "drug_response_clinpgx": {"en": "response to {drugs}, ClinPGx level {level}", "ru": "ответ на лечение: {drugs}; уровень ClinPGx {level}"},
   "more": {"en": " +{n} more", "ru": " и ещё {n}"},
+  "two_copies": {"en": "; only with two damaged copies: {names}", "ru": "; только при двух повреждённых копиях: {names}"},
   "excluded": {"en": "Excluded by screening", "ru": "Исключено скринингом"},
   "count": {
     "en": {"one": "Showing {shown} of {total} result · actionable first", "other": "Showing {shown} of {total} results · actionable first"},

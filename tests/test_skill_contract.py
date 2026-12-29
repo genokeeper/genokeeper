@@ -66,7 +66,7 @@ from genokeeper.sources.dosage import DosageSource
 from genokeeper.sources.hhv6 import Hhv6Source
 from genokeeper.sources.hla import HlaSource
 from genokeeper.sources.mitomap import MitomapSource
-from genokeeper.sources.panel import withheld_entry
+from genokeeper.sources.panel import clinvar_claim, withheld_entry
 from genokeeper.sources.promote import COPIES_UNKNOWN_NOTE
 from genokeeper.sources.repeats import RepeatSource
 from genokeeper.sources.roh import RohSource
@@ -426,6 +426,15 @@ def test_contract_list_matches_the_query_and_show_output(tmp_path: Path) -> None
         "UPDATE statement SET source = 'panelapp' WHERE statement_id LIKE 'panelapp:%'"
     )
     seed(con, [_dosage_row(tmp_path)])
+    # A risk of one copy whose record also names what two cause.
+    one_copy = clinvar_claim(
+        variation_id=3,
+        clnsig="Pathogenic",
+        clnrevstat="criteria_provided,_single_submitter",
+        condition=None,
+        two_copies="Ataxia-telangiectasia_syndrome",
+    )
+    seed(con, [Row("clinvar:1010", gene="ATM", pos=1010, claim=json.loads(one_copy))])
     # One finding per slice 3f claim type, as its source writes the claim.
     claims = _slice3f_claims(tmp_path / "3f")
     seed(

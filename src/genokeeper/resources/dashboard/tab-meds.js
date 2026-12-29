@@ -54,7 +54,7 @@ function renderMeds() {
   }));
   document.getElementById("meds").replaceChildren(...found.filter((m) => !medState || m.state === medState).map((m) => {
     const line = el("tr");
-    const [name, known, genes] = [el("td"), el("td", "", M.medicine_states[m.state]), el("td")];
+    const [name, known, genes] = [el("td"), el("td", "", (m.state === "advice" && M.medicine_notes[m.name]) || M.medicine_states[m.state]), el("td")];
     // The page's language first; an English page names the Russian one too, since both are searched.
     const [first, second] = lang === "ru" && m.name_ru ? [m.name_ru, m.name] : [m.name, m.name_ru];
     name.append(el("b", "", first), ...(second ? [el("div", "note", second)] : []));

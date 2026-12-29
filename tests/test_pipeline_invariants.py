@@ -183,7 +183,7 @@ from genokeeper.deletions.screen import (
 from genokeeper.evidence.clingen import DOSAGE_FILE
 from genokeeper.evidence.clinvar import INHERITANCE_REASON, NO_CONCLUSION
 from genokeeper.evidence.frequency import FafTable, faf_folder
-from genokeeper.evidence.gencc import GENCC_FILE
+from genokeeper.evidence.gencc import GENCC_FILE, load_gencc
 from genokeeper.evidence.gwas import DOWNLOAD as GWAS_DOWNLOAD
 from genokeeper.evidence.pgx import CPIC_FILES, GENE_UNRESOLVED
 from genokeeper.evidence.pharmgkb import DOWNLOADS as PHARMGKB_DOWNLOADS
@@ -221,7 +221,7 @@ from genokeeper.repeats.expansionhunter import EH_VERSION
 from genokeeper.repeats.loci import Rule
 from genokeeper.repeats.not_covered import NOT_COVERED
 from genokeeper.sample_identity import IDENTITY_TOOL
-from genokeeper.sources import INFORMATION_NOTE
+from genokeeper.sources import INFORMATION_NOTE, Collected, RunContext
 from genokeeper.sources import panel as panel_source
 from genokeeper.sources import panelapp as panelapp_module
 from genokeeper.sources import prs as prs_source
@@ -233,7 +233,7 @@ from genokeeper.sources.hhv6 import BELOW as HHV6_BELOW
 from genokeeper.sources.hhv6 import BETWEEN as HHV6_BETWEEN
 from genokeeper.sources.hla import KIR_REASON
 from genokeeper.sources.mitomap import load_mitomap
-from genokeeper.sources.panel import CLAIM_SCHEMA
+from genokeeper.sources.panel import CLAIM_SCHEMA, ClaimsSource
 from genokeeper.sources.panelapp import PANEL_VERSION, panelapp_path
 from genokeeper.sources.paralogs import GBA1_CONTRADICTED
 from genokeeper.sources.paralogs import NOT_COVERED as PARALOG_NOT_COVERED
@@ -1252,6 +1252,24 @@ def test_a_claim_is_stored_under_the_gene_its_disease_names(genome: Genome) -> N
     )
     row = _statements(genome, _run_genome(genome, clinvar38=release))["clinvar:8099"]
     assert (row["gene"], row["validity"]) == ("NTHL1", "strong")
+
+
+def test_a_run_grades_on_genccs_submissions_as_filed(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both times the claims are graded: a submission that calls a disease dominant keeps it
+    in a heading (BR-282), and without them nothing would say that it is missing."""
+    path = _write_gencc(genome, [("BRCA1", "MONDO:0100502", "Limited")])
+    seen: list[object] = []
+    collect = ClaimsSource.collect
+
+    def spy(self: ClaimsSource, ctx: RunContext) -> Collected:
+        seen.append(ctx.submissions)
+        return collect(self, ctx)
+
+    monkeypatch.setattr(ClaimsSource, "collect", spy)
+    _run_genome(genome)
+    assert seen == [load_gencc(path)] * 2
 
 
 @pytest.mark.parametrize(
@@ -4056,6 +4074,8 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     expected -= SLICE3F_FINDING_CONTRACT - similarity
     # The panel layer's claim keys appear only on its statements, which this run has none of.
     expected -= PANELAPP_CONTRACT
+    # No record here names a disease of one copy and one of two.
+    expected -= {"claim.two_copies_condition"}
     expected -= finding_only | (smn_keys - {"claim.callers"})
     assert key_paths(keyed) == expected
     assert PGX_CONTRACT <= key_paths(result)

@@ -10,7 +10,7 @@ import pytest
 from fixtures.store_mini import Row, seed
 from test_dashboard import GENE_CALL, NO_CACHE, OPEN_TOPIC, PGX_CLAIM, _rendered
 
-from genokeeper.dashboard import payload
+from genokeeper.dashboard import messages, payload
 from genokeeper.store.db import connect
 
 SHEET = ("tab-sheet", "", "click")
@@ -111,10 +111,46 @@ def test_the_medicines_stand_by_their_own_state(
     printed = told("matters", "G1", "clinvar:1")
     assert "Medicines: codeine" in printed and "not printed here" not in printed
     # Printed for another medicine: this one is not among those it matters for.
-    assert "Medicines: " not in told("ordinary", "G1", "clinvar:1")
-    assert "guideline names: codeine" in told("ordinary", "CYP2C9")
+    assert "Medicines: " not in told("no_change", "G1", "clinvar:1")
+    assert "asks for no change at this result: codeine" in told("no_change", "CYP2C9")
+    silent = told("no_recommendation", "CYP2C9")
+    assert "The guideline gives no recommendation for this result: codeine" in silent
     assert "adds advice: codeine" in told("advice", "MT-RNR1")
     assert "guideline here covers: codeine" in told("no_guideline", "UGT1A1")
+
+
+@pytest.mark.parametrize("lang", ["en", "ru"])
+def test_ivacaftor_has_its_own_sentence(
+    lang: str, data: dict[str, Any], tmp_path: Path
+) -> None:
+    """And is not among the medicines whose guideline adds advice."""
+    lines = [{"gene": "CFTR", "id": None, "state": "read", "alleles": None}]
+    data["medicines"] = [{"name": "ivacaftor", "state": "advice", "guidelines": [], "genes": lines}]  # fmt: skip
+    own = messages("ru" if lang == "ru" else "en")
+    text = _text({**data, "lang": lang}, tmp_path)
+    assert own["medicine_notes"]["ivacaftor"] in text
+    assert own["sheet_medicine_lists"]["advice"] not in text
+
+
+def test_a_result_of_one_copy_names_apart_what_needs_two(tmp_path: Path) -> None:
+    late = "Idiopathic_Parkinsonism"
+    claim = {
+        "type": "clinvar_germline",
+        "classification": "Pathogenic",
+        "condition": None,
+        "two_copies_condition": f"Saldino-Mainzer_dysplasia|{late}",
+    }
+    con = connect(tmp_path / "two.duckdb")
+    seed(con, [Row("clinvar:9", gene="IFT140", claim=claim)])
+    data = payload(con, None, NO_CACHE)
+    two = "only with two damaged copies: Saldino-Mainzer dysplasia"
+    said = "IFT140: no source here names a disease that one copy causes; "
+    text = _text(data, tmp_path)
+    assert f"{said}{two}" in text and "Parkinsonism" not in text
+    shown = _rendered(data, tmp_path)["feed"]["text"]
+    assert two in shown and "Parkinsonism" not in shown
+    opened = _rendered(data, tmp_path, "", [("feed/0", "", "click")])["feed"]["text"]
+    assert f"{two}, Idiopathic Parkinsonism" in opened
 
 
 def test_the_medicines_name_no_more_than_was_read(
@@ -157,7 +193,7 @@ def test_what_is_left_out_is_named_by_kind_and_count(
         return _text(data, tmp_path).split("Left out of this page")[1]
 
     kinds = ("read unreliably: 1", "conflicting evidence: 1", "without an answer: 6",
-             "nobody could check: 2", "borderline length: 2", "ordinary results: 1",
+             "nobody could check: 2", "borderline length: 2", "without a finding: 1",
              "polygenic scores: 1", "research associations: 11")  # fmt: skip
     said = left()
     assert [k for k in kinds if k not in said] == []
@@ -168,7 +204,7 @@ def test_what_is_left_out_is_named_by_kind_and_count(
     said = left()
     kinds = ("answer: 1", "check: 1", "length: 1", "associations: 7", "evidence: 1")
     assert [k for k in kinds if k not in said] == []
-    assert "unreliably" not in said and "ordinary" not in said
+    assert "unreliably" not in said and "folds" not in said
     assert "dementia" in said
 
 

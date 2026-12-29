@@ -32,7 +32,11 @@ function sheetResult(f) {
   if (means) {
     const named = [...new Set(f.diseases.map(diseaseName))];
     const [, said, stars] = /^(.*?)( \(\d★\))?$/.exec(readable(f.validity.source_level));
-    line.append(el("b", "", `${f.gene}: ${named.length ? firstThree(named) : t("sheet_no_disease")}`),
+    // The diseases that need two copies stand apart, as in the Results tab.
+    const two = f.claim.two_copies_condition;
+    const none = t(two ? "sheet_no_own_disease" : "sheet_no_disease");
+    const apart = two ? t("two_copies", { names: two.split("|").map((name) => diseaseName(readable(name))).join(", ") }) : "";
+    line.append(el("b", "", `${f.gene}: ${named.length ? firstThree(named) : none}${apart}`),
       el("div", "", `${M.sheet_copies[f.genotype.dosage]}. ${means}`),
       el("div", "note", [`ClinVar: ${term(said)}${stars ?? ""}`, f.marker.rsid, `GRCh38 ${f.marker.grch38}`, evidence].filter(Boolean).join(" · ")));
   } else {
@@ -61,8 +65,12 @@ function otherMedicines(found) {
   const genes = (state) => data.medicines.flatMap((m) => m.genes).filter((g) => g.state === state && !closed.has(g.id) && !printed.has(g.id)).map((g) => g.gene);
   const named = (...states) => data.medicines.filter((m) => states.includes(m.state) && !(m.state === "matters" && m.genes.some((g) => printed.has(g.id)))).map((m) => term(m.name));
   const unread = genes("not_read");
-  const lists = { not_read: unread, partly: genes("partly").filter((gene) => !unread.includes(gene)), apart: named("matters", "note"), advice: named("advice"), ordinary: named("ordinary"), no_guideline: named("no_guideline") };
-  return Object.entries(lists).filter(([, own]) => own.length).map(([name, own]) => labelled(M.sheet_medicine_lists[name], [...new Set(own)].sort((a, b) => a.localeCompare(b, lang)).join(", ")));
+  // A medicine whose advice has its own sentence (`medicine_notes`) is not in the list of advice.
+  const own = new Map(data.medicines.filter((m) => m.state === "advice" && M.medicine_notes[m.name]).map((m) => [term(m.name), M.medicine_notes[m.name]]));
+  const lists = { not_read: unread, partly: genes("partly").filter((gene) => !unread.includes(gene)), apart: named("matters", "note"), advice: named("advice").filter((name) => !own.has(name)), no_change: named("no_change"), no_recommendation: named("no_recommendation"), no_guideline: named("no_guideline") };
+  const title = (state) => M.sheet_medicine_lists[state] ?? M.medicine_states[state].replace(/^./, (first) => first.toUpperCase());
+  const told = Object.entries(lists).filter(([, names]) => names.length).map(([state, names]) => labelled(title(state), [...new Set(names)].sort((a, b) => a.localeCompare(b, lang)).join(", ")));
+  return [...told, ...[...own].map(([name, note]) => labelled(name, note))];
 }
 
 // The tests people ask about, what was not checked at all first; a reason that holds for every
@@ -104,7 +112,7 @@ function leftOut() {
     unread: own(loosest.unassessed.total, loosest.closed.unassessed.total),
     unchecked: apart(data.weak),
     watched: apart(data.screened.watch),
-    ordinary: all.filter((f) => f.audience === "typical").length + apart(data.screened.normal) + apart(data.excluded),
+    folded: all.filter((f) => f.audience === "typical").length + apart(data.screened.normal) + apart(data.excluded),
     scores: scores.length,
     interest: others.length - scores.length,
     research: ["research_association", "unassessed:research_association"].reduce((n, key) => n + own(loosest.hidden[key], loosest.closed.hidden[key]), 0),
