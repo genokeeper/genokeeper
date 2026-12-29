@@ -213,10 +213,11 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   public genome HG002 (412 pairs, none wrong) and on both its parents, so after the next `uv run genokeeper calibrate`
   PharmCAT gets it and some of those answers can become one (BR-036). A gene in which the reads and the known answer
   disagree once stays as it is now: on HG002's father that is DPYD, 1 of 160 pairs. Where a result rests on this, its reason
-  says on how many pairs of variants it was checked in that gene, or on none (BR-265). A doubtful call (a chance of more
-  than 1% of being wrong) no longer joins two variants, here and for two disease-causing variants of one gene; now and
-  then such a pair reads "phase unknown" where it had an answer (BR-274). The table `slice3f` has to be built anew. The alignment and the variant calling
-  are not repeated.
+  says on how many pairs of variants it was checked in that gene, or on none (BR-265). A variant whose own call is
+  doubtful (a chance of more than 1% of being wrong) is no longer placed on a copy, nor used to join two others, here
+  and for two disease-causing variants of one gene. On public genomes this cut the wrong answers by more than a third; about 2 in 100
+  pairs that had a right answer now read "phase unknown" (BR-274). The table `slice3f` has to be built anew. The alignment and the variant
+  calling are not repeated.
 
 ## [0.5.1] — 2026-12-29
 
