@@ -28,7 +28,7 @@ documents it links to.
   thresholds, REViewer images) and the Y haplogroup (Yleaf), each gated by a stage-3 table
   measured on HG002's two libraries (`genokeeper calibrate --only stage3`).
 - Stage 3, slice 3b delivered (2026-10-29): deletions of 50 bp or more in the exons of
-  774 screen genes (`genelists/screen_genes.tsv` beside ACMG's lists) from DELLY and Dysgu
+  805 genes (`genelists/screen_genes.tsv` beside ACMG's lists) from DELLY and Dysgu
   (each run one chromosome at a time), matched by Truvari, each class's chance of being false measured on HG002's two libraries
   (`genokeeper calibrate --only deletions`); every shown deletion needs confirmation by MLPA, a
   microarray, qPCR or long reads.
@@ -41,7 +41,7 @@ documents it links to.
 - Slice 3g (2026-10-30): 34 more polygenic scores by 1d's rule read strictly, 24 named not covered,
   a weak-power wording; six single-gene traits (2026-11-02: FUT2, ABCC11, MC1R, HERC2, AMPD1, CCR5Δ32).
   Its research layer: scores outside the chosen ones, labelled. Since 2026-12-27: 50 chosen (three for one
-  sex), 74 research (29 for blood tests), 26 not covered, and the ALDH2 and Gilbert traits.
+  sex), 93 research (30 for blood tests), 10 not covered, and the ALDH2 and Gilbert traits.
 - Stage 3, slice 3d calibrated (2026-11-06): depth copy number (DELLY cnv, CNVpytor),
   insertions (INSurVeyor, Dysgu, Scramble), paralog loci (Parascopy, Gauchian for GBA1, KILDA for
   Lp(a)) and the Tier 4 carrier list. AMY1 is withheld and a mobile element only Scramble called

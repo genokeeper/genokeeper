@@ -56,12 +56,14 @@ def test_a_score_whose_low_end_is_the_unfavourable_one_says_so_in_its_claim() ->
     # deficiency can lead to a loss of bone density". The PGS Catalog's scores for them
     # (PGS004156 "HDL cholesterol", PGS000882 "25-hydroxyvitamin D") count upwards, as do
     # hand grip strength (PGS002143), fat-free mass and the two physical-activity scores.
+    # PGS003862 counts up in FEV1/FVC, which COPD lowers (GOLD: below 0.7 after a
+    # bronchodilator): every weight in its file is negative, each on a lowering allele.
     low = {
         s.pgs_id
         for s in (*load_scores(), *load_research_scores())
         if s.low_unfavourable
     }
-    assert {"PGS004156", "PGS000882", "PGS002143"} <= low and len(low) == 6
+    assert {"PGS004156", "PGS000882", "PGS002143", "PGS003862"} <= low and len(low) == 7
     # The osteoporosis score is built high = risk, so it is not one of them.
     assert "PGS002768" not in low
     skill = re.sub(r"\s+", " ", SKILL.read_text(encoding="utf-8"))

@@ -54,7 +54,7 @@ _SHARES = (
     "FLG:82 SLC25A15:81 TIMM8A:78 PKD1:74 ANOS1:73 TRAPPC2:73 HYDIN:71 SOX2:64 "
     "BCAP31:63 PTPN11:61 NUS1:58 SET:54 TBL1XR1:53 ABCD1:44 ODAD2:43 DIS3L2:42 "
     "BPTF:41 RAD21:41 ARSL:40 DICER1:39 PKP2:39 TYR:39 FANCD2:38 HNRNPK:38 "
-    "TNXB:37 CHEK2:36 GK:35 LRP5:35 FXN:32 GATA4:31 NF1:31 PBX1:31 VWF:31 "
+    "TNXB:37 CHEK2:36 GK:35 LRP5:35 OTOA:35 FXN:32 GATA4:31 NF1:31 PBX1:31 VWF:31 "
     "DDX3X:30 CUL4B:28 IRF6:28 PARN:28 CALM1:27 BMPR1A:25 CP:24 HPS3:23 XIAP:23 "
     "ANKRD11:22 KMT2C:22 ZEB2:21 "
 )
@@ -96,9 +96,9 @@ LABELS = frozenset({"scramble"})
 class Deletion:
     """One deletion either caller made; `callers` maps `"dysgu"` and/or `"delly"` to that
     caller's id and QUAL, `depth_ratio` is DELLY's inside read count over its two flanks'
-    together (None without a DELLY record), `depth_counts` those three read counts (inside,
-    left, right). Of another `svtype` (`"DUP"`, `"INS"`), the same
-    shape: an insertion's `end` is `pos + 1` and `svlen` its inserted length, which
+    together (None without a DELLY record, but for a long call: `callers.over_readable`),
+    `depth_counts` those three read counts (inside, left, right). Of another `svtype`
+    (`"DUP"`, `"INS"`), the same shape: an insertion's `end` is `pos + 1` and `svlen` its inserted length, which
     `lower_bound` marks as only a minimum."""
 
     chrom: str
@@ -239,16 +239,23 @@ def key(c: CallClass) -> str:
     return f"{c.band}:{c.evidence}:{repeat}:{masked}:{junction}"
 
 
-def warnings(c: CallClass, callers: tuple[str, str] = ("dysgu", "delly")) -> list[str]:
+def warnings(
+    c: CallClass,
+    callers: tuple[str, str] = ("dysgu", "delly"),
+    *,
+    measured: bool = False,
+) -> list[str]:
     """One line per feature of the class that lowers confidence; the depth lines only where
-    DELLY is one of the `callers` (its depth ratio, 3b's one depth feature)."""
+    DELLY is one of the `callers` (its depth ratio, 3b's one depth feature). `measured`: the
+    call has a depth ratio, which without DELLY only a long one gets (`over_readable`)."""
     lines: list[str] = []
     found = c.evidence.removesuffix("+depth")
     if found != "both":
         lines.append(f"found by one caller ({CALLER_NAMES[found]})")
     if "delly" in callers:
         if found not in ("both", "delly"):
-            lines.append("read depth not measured")
+            if not measured:
+                lines.append("read depth not measured")
         elif not c.evidence.endswith("+depth"):
             lines.append(SHORT_DEPTH if c.band == "short" else NO_DEPTH)
     if c.repeat:
