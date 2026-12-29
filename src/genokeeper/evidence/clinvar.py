@@ -223,9 +223,15 @@ HEMIZYGOUS_REASON = "hemizygous (haploid locus)"
 NO_DIRECTION = (
     "ClinVar's record does not say which genotype it means or in which direction"
 )
+_STARS_ONLY = f"{NO_DIRECTION}; its stars are the submitter's review status"
 NO_CLINPGX_REASON = (
-    f"{NO_DIRECTION}; its stars are the submitter's review status, and no ClinPGx annotation"
-    " at levels 1B–3 is located at this variant"
+    f"{_STARS_ONLY}, and no ClinPGx annotation at levels 1B–3 is shown at this variant"
+)
+# Begins the reason of one beside annotations none of which takes it over
+# (`evidence.pharmgkb.on_the_medicine`), which it then names with their genes and drugs.
+APART_CLINPGX_REASON = (
+    f"{_STARS_ONLY}; no ClinPGx annotation at levels 1B–3 shown at this variant names both"
+    " this record's gene and a medicine the record names. Those shown there: "
 )
 # Begins the reason of one beside ClinPGx's annotations, which it then names (`by_vid`).
 NO_CONCLUSION = f"no conclusion: {NO_DIRECTION}; ClinPGx says it for each drug apart: "
@@ -637,15 +643,18 @@ def drug_response_reason(
     vid: str | None,
     clinpgx: Mapping[str, str],
     gene_calls: Collection[str],
+    apart: str = "",
 ) -> str:
     """What a drug_response claim in `gene` at allele `vid` rests on (A3s): the ClinPGx
     annotations `clinpgx` names there (`evidence.pharmgkb.by_vid`), else the run's PharmCAT
-    call of the gene, when `gene_calls` holds it."""
+    call of the gene, when `gene_calls` holds it, else that no annotation is shown at the
+    allele, or, where `apart` names those there, that none is on the record's gene and
+    medicine."""
     if vid is not None and vid in clinpgx:
         return f"{NO_CONCLUSION}{clinpgx[vid]}"
     if gene in gene_calls:
         return f"graded on the {gene} gene call; {NO_DIRECTION}"
-    return NO_CLINPGX_REASON
+    return f"{APART_CLINPGX_REASON}{apart}" if apart else NO_CLINPGX_REASON
 
 
 def grade_clinvar(
@@ -666,6 +675,7 @@ def grade_clinvar(
     validity_matched: bool = False,
     validity_source: str | None = None,
     clinpgx: Mapping[str, str] | None = None,
+    clinpgx_apart: str = "",
     gene_calls: Collection[str] = frozenset(),
     dominance: Dominance = _NO_DOMINANCE,
     condition: str = "",
@@ -699,7 +709,9 @@ def grade_clinvar(
     elif cls in _UNGRADED:
         level, level_reasons = None, []
     elif cls == "drug_response":
-        reason = drug_response_reason(gene, vid, clinpgx or {}, gene_calls)
+        reason = drug_response_reason(
+            gene, vid, clinpgx or {}, gene_calls, clinpgx_apart
+        )
         level, level_reasons = Validity.LIMITED, [reason]
     elif parsed.risk_part:
         # CLNREVSTAT reviews the germline part, not the risk term: grade with no stars.

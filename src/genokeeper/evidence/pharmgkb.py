@@ -595,11 +595,13 @@ def on_the_medicine(
     return [a for a in found if gene in a.gene.split(";") and _names_one(a, named)]
 
 
-def in_words(found: Sequence[Annotation]) -> str:
+def in_words(found: Sequence[Annotation], *, genes: bool = False) -> str:
     """Annotations in words for the reason of ClinVar's drug_response record: the strongest
-    `NAMED` (1B, 2A, 2B, 3), each with its level and drugs, and how many more."""
+    `NAMED` (1B, 2A, 2B, 3), each with its level, drugs and, with `genes`, its gene, and how
+    many more."""
     text = ", ".join(
-        f"{a.annotation_id} (level {a.level}: {', '.join(a.drugs)})"
+        f"{a.annotation_id} (level {a.level}{f', {a.gene}' if genes and a.gene else ''}:"
+        f" {', '.join(a.drugs)})"
         for a in found[:NAMED]
     )
     return text + (f" and {len(found) - NAMED} more" if len(found) > NAMED else "")

@@ -736,8 +736,14 @@ the research layer); the ClinVar record of that variant stays a limited row whos
 the annotations. ClinVar's record does not say which genotype it means or in which direction, so
 beside ClinPGx annotations it draws no conclusion, whether you carry the variant or not: it is
 unassessed and names them with their drugs, and the verdicts are theirs alone. A ClinVar
-drug-response record with no ClinPGx annotation is a limited finding when carried, and its reason
-says the same of its direction (BR-217). ClinVar's VCF holds one class per variant, and an expert
+drug-response record that no annotation takes over is a limited finding when carried, and its reason
+says the same of its direction (BR-217). In a gene PharmCAT calls it says it is graded on the gene's
+call. In any other it says which of two holds: annotations are shown at the variant, none naming both
+the record's gene and a medicine the record names, and it names them with their genes and drugs
+(`clinvar:828226`, tramadol in UGT2B7, beside results on codeine, morphine and others); or no ClinPGx
+annotation is shown at the variant. Names are compared as written (a statin also by its class), so a
+gene or a class written otherwise (UGT1A for UGT1A1, "opioids" for tramadol) does not take a record
+over (BR-293). ClinVar's VCF holds one class per variant, and an expert
 panel's drug class outranks the laboratories' class for a disease. For 16 such variants (Factor V
 Leiden, five in CFTR, six in DPYD, two each in RYR1 and CACNA1S) a list in the package
 (`clinvar_disease_classes.tsv`) holds ClinVar's own class for the disease, pathogenic or likely

@@ -210,7 +210,8 @@ def grade_claim(
     design decision, 2026-12-27; `clinvar.placement` says where ClinGen's score is enough
     whatever the record names). SCN4A's periodic paralysis is a gain of function, and a
     submitter files a recessive loss of function under it (ClinVar 2133553)."""
-    found = on_the_medicine(ctx.clinpgx.get(claim.vid, ()), claim.gene, claim.condition)
+    at = ctx.clinpgx.get(claim.vid, ())
+    found = on_the_medicine(at, claim.gene, claim.condition)
     named = parse_clndisdb(claim.disease_ids)
     known = ctx.diseases.get(claim.gene, [])
     # ClinGen's alone: in a gene it does not curate, `ctx.curations` holds GenCC's.
@@ -265,6 +266,7 @@ def grade_claim(
         male=ctx.male,
         haploid=ctx.haploid(claim.chrom, claim.pos),
         clinpgx={claim.vid: in_words(found)} if found else {},
+        clinpgx_apart="" if found else in_words(at, genes=True),
         gene_calls=ctx.gene_calls,
         dominance=dominant,
         condition=claim.condition,

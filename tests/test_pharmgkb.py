@@ -22,6 +22,7 @@ from fixtures.pharmgkb_mini import Ann, Layout, write_annotations
 
 from genokeeper.config import load_grading
 from genokeeper.evidence.clinvar import (
+    APART_CLINPGX_REASON,
     NO_CLINPGX_REASON,
     NO_CONCLUSION,
 )
@@ -1347,4 +1348,88 @@ def test_only_a_clinpgx_annotation_on_the_same_medicine_and_gene_takes_a_clinvar
     else:
         assert grade.kind == "finding"
         assert row.statement["actionable"] is True
-        assert "1448615589" not in str(row.statement["reason"])
+        assert row.statement["reason"] == (
+            f"{APART_CLINPGX_REASON}1448615589 (level 3, {annotation_gene}:"
+            f" {annotation_drug})"
+        )
+
+
+# Real records of ClinVar 2026-12-08 beside real annotations of ClinPGx 2026-12-05 (id, level,
+# gene, drug): none at the allele, ones about other medicines, one under another gene's name,
+# and one that takes the record over.
+REAL_RECORDS = [
+    (
+        635267,
+        "DPYD",
+        "Dihydropyrimidine_dehydrogenase_deficiency|fluorouracil_response_-_Other",
+        "GRCh38:chr1:97079071:C:A",
+        [],
+        ("finding", NO_CLINPGX_REASON),
+    ),
+    (
+        828226,
+        "UGT2B7",
+        "Tramadol_response",
+        "GRCh38:chr4:69098620:T:C",
+        [
+            ("1446903007", "3", "UGT2B7", "codeine"),
+            ("1451124486", "3", "UGT2B7", "morphine"),
+        ],
+        (
+            "finding",
+            f"{APART_CLINPGX_REASON}1446903007 (level 3, UGT2B7: codeine)"
+            + ", 1451124486 (level 3, UGT2B7: morphine)",
+        ),
+    ),
+    (
+        810732,
+        "UGT1A",
+        "irinotecan_response_-_Toxicity|Gilbert_syndrome",
+        "GRCh38:chr2:233757136:G:A",
+        [("982030836", "2A", "UGT1A1", "irinotecan")],
+        (
+            "finding",
+            f"{APART_CLINPGX_REASON}982030836 (level 2A, UGT1A1: irinotecan)",
+        ),
+    ),
+    (
+        29671,
+        "CYP2B6",
+        "efavirenz_response_-_Toxicity|nevirapine_response_-_Metabolism/PK",
+        "GRCh38:chr19:41006936:G:T",
+        [
+            ("981202294", "2A", "CYP2B6", "nevirapine"),
+            ("1183491044", "3", "CYP2B6", "mitotane"),
+        ],
+        ("unassessed", f"{NO_CONCLUSION}981202294 (level 2A: nevirapine)"),
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("variation_id", "gene", "condition", "vid", "annotations", "expected"),
+    REAL_RECORDS,
+)
+def test_a_drug_response_record_says_what_clinpgx_holds_at_its_variant(
+    tmp_path: Path,
+    variation_id: int,
+    gene: str,
+    condition: str,
+    vid: str,
+    annotations: list[tuple[str, str, str, str]],
+    expected: tuple[str, str],
+) -> None:
+    chrom, pos, ref, alt = vid.split(":")[1:]
+    allele = (chrom, int(pos), ref, alt)
+    made = [
+        Ann(ann_id, "rs900001", of_gene, level, drugs=drug)
+        for ann_id, level, of_gene, drug in annotations
+    ]
+    located = []
+    if made:
+        read = read_clinical_annotations(_download(tmp_path, made))
+        located = [(a, allele) for a in (*read.annotations, *read.research)]
+    claim = replace(_carried_record(condition, gene, vid), variation_id=variation_id)
+    ctx = replace(_context(tmp_path), clinpgx=by_vid(located))
+    grade = grade_claim(claim, _called("1"), ctx, None)
+    assert (grade.kind, grade.reason) == expected
