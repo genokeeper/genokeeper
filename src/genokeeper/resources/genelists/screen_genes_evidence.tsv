@@ -9,7 +9,7 @@ gene	rests_on	vcf	web	lost_copy
 AARS1	both	4716513	663409	two lost copies; ClinGen: missense, gain of function
 ABCA4	vcf	225695 813146 856501 929305 1074771 4820047	225695 813146 856501 929305 1074771 3250251 4820047	-
 ABCB11	too few	289254	289254	-
-ABCC6	vcf	433424 433447 433482	6573 433424 433447 433482	unclear; ClinGen: loss of function; whether one copy is enough is debated (PMID 40725385, 29722917)
+ABCC6	vcf	433424 433447 433482	6573 433424 433447 433482	unclear; ClinGen: loss of function; whether one copy is enough for mild signs is debated (PMID 40725385, 29722917; the second also finds a higher risk of ischaemic stroke with one changed copy)
 ABCG5	too few	943877	-	-
 ABCG8	too few	499853	-	-
 ABHD12	too few	1684636	-	-
@@ -127,7 +127,7 @@ CNNM4	too few	2853	2853	-
 CNTN1	too few	1348320	-	-
 CNTNAP2	web	2006464	148273 148276 468413 468414 640453 648528 2006464	-
 COL18A1	vcf	1348869 1416390 2043948 2088270	438236	-
-COL1A2	vcf	17238 447149 2692408 4685003	17238 447149 456800 526903 2692408 4685003	two lost copies; ClinGen: skipping of exon 6 for Ehlers-Danlos; no lost copy named for either
+COL1A2	vcf	17238 447149 2692408 4685003	17238 447149 456800 526903 2692408 4685003	two lost copies; ClinGen: for Ehlers-Danlos "loss of function", but by variants that skip exon 6 and keep the frame; no lost copy named for either disease
 COL4A1	vcf	1450480 2502317 2741718	1450480 2502317 2741718	one lost copy; ClinGen: loss of function; PMID 23065703 (haploinsufficiency)
 COL4A3	vcf	857806 2824581 3256699 4526719	-	one lost copy; ClinGen: loss of function, one or both copies
 COL4A4	vcf	242441 3237350 3647615 4817289 4884707	242441 3237350 3647615 4884707	one lost copy; ClinGen: loss of function, one or both copies
@@ -278,14 +278,14 @@ HYCC1	too few	21725	21725	-
 HYDIN	vcf	3027477 3027480 4846814	3027477 3027480 4846814	-
 IBA57	too few	2130852	2130852	-
 ICOS	too few	5501	5501	-
-IFT140	vcf	523185 5038126	5038126	one lost copy; ClinGen: haploinsufficiency (PMID 34890546)
+IFT140	vcf	523185 5038126	5038126	one lost copy; ClinGen: haploinsufficiency, incompletely penetrant, kidney function usually preserved (PMID 34890546)
 IFT172	too few	2953843	2953843	-
 IFT74	vcf	984954 4857534	431748 4857534	-
 IGHMBP2	web	2943560	9120 2943560	-
 IL10RA	vcf	1047917 1048075	-	-
 IL2RG	too few	-	463377	-
 IL7R	too few	-	533085	-
-IMPG1	vcf	1398728 2034497	1398728 2034497	one lost copy; ClinGen: loss of one copy; carriers in families with the recessive form had only slight signs
+IMPG1	vcf	1398728 2034497	1398728 2034497	one lost copy; ClinGen: loss of one copy, incompletely penetrant; carriers in families with the recessive form had only slight signs
 IMPG2	vcf	3547 978984	3547 978984	-
 INPPL1	too few	2809541	2809541	-
 INSR	web	430587	14696 430587	unclear; ClinGen: mostly missense; families with one lost copy are reported, how often it causes disease is not settled

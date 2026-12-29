@@ -73,6 +73,7 @@ from genokeeper.deletions.screen import key as class_key
 from genokeeper.deletions.truvari import read_union
 from genokeeper.pipeline import RunRefused
 from genokeeper.regions import giab38_dir
+from genokeeper.sex import Dosage
 from genokeeper.tools import ToolMissing
 
 T = DeletionThresholds()
@@ -668,8 +669,8 @@ def test_a_failed_depth_count_leaves_the_screen_unassessed(
     regions chrX shares with chrY reach the count."""
     asked: list[object] = []
 
-    def fail(*_: object, two_copies: object) -> list[Deletion]:
-        asked.append(two_copies)
+    def fail(*_: object, shared: object, x_copies: object) -> list[Deletion]:
+        asked.append((shared, x_copies))
         raise ToolMissing("samtools")
 
     for male in (True, False):
@@ -679,10 +680,45 @@ def test_a_failed_depth_count_leaves_the_screen_unassessed(
         assert results.called is None
         assert "samtools is not on PATH" in results.failed["samtools"]
         assert "samtools" not in steps
-    assert asked == [
-        [("chrX", 10000, 2781479), ("chrX", 155701382, 156030895)],
-        [],
-    ]
+    shared = [("chrX", 10000, 2781479), ("chrX", 155701382, 156030895)]
+    assert asked == [(shared, (1, 2)), (shared, (2, 2))]
+
+
+@pytest.mark.parametrize(
+    ("male", "x_ratio", "y_ratio", "found"),
+    [
+        (True, 0.49, 0.51, (1, 2)),
+        (False, 1.01, 0.01, (2, 2)),
+        (False, 1.0, 0.5, (2, 3)),  # XXY, called as two X
+        (True, 0.5, 1.0, (1, 3)),  # XYY
+        (True, 0.5, 0.01, (1, 1)),  # one X and no Y
+        (True, 0.5, 0.25, (1, 2)),  # Y lost in some cells: by the sex
+        (False, 0.75, 0.0, (2, 2)),  # X between counts: by the sex
+    ],
+)
+def test_the_copies_of_x_are_counted_from_the_measured_dosage(
+    male: bool, x_ratio: float, y_ratio: float, found: tuple[int, int]
+) -> None:
+    tolerance = load_grading().dosage.tolerance
+    dosage = Dosage(x_ratio, y_ratio, None, 0)
+    assert pipeline.x_copies(male, dosage, tolerance) == found
+
+
+def test_a_damaged_union_is_not_blamed_on_samtools(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The two callers' merged file read back: cached by an earlier run and damaged since."""
+    _steps(tmp_path, monkeypatch, FakeDeletions())
+
+    def damaged(_: Path) -> list[Deletion]:
+        raise ValueError("truncated file")
+
+    with monkeypatch.context() as m:
+        m.setattr(pipeline, "read_union", damaged)
+        results, _ = _steps(tmp_path, m, FakeDeletions())
+    assert results.called is None
+    assert set(results.failed) == {"truvari"}
+    assert "truncated file" in results.failed["truvari"]
 
 
 def test_calibration_judges_what_the_run_does_not_drop_as_common(

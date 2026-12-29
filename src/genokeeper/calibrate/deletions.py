@@ -244,7 +244,7 @@ def deletion_versions(lab: Path, fasta_sha: str, grading: Grading) -> dict[str, 
         "megabase_rule": f"from {t.depth_decides_from} bp, over readable bases,"
         " the fuller flank alone where both are short,"
         " read from the alignment where DELLY has no record,"
-        " a man's bases that chrX shares with chrY twice",
+        " chrX's bases shared with chrY by the copies of X and Y",
         "between_callers": " ".join(BETWEEN_CALLERS),
         "against_truth": " ".join(AGAINST_TRUTH),
         "delly_filter": caller_filter("delly", t.min_length),

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from fixtures.run_context import run_context
 
+from genokeeper.deletions.exons import load_exons
 from genokeeper.deletions.screen import (
     NO_EXON,
     SHORT,
@@ -28,6 +29,7 @@ from genokeeper.sources import Collected, RunContext
 from genokeeper.sources.deletions import (
     CONFIRM_BY,
     CONSEQUENCE_WARNING,
+    COPIES_NOT_MEASURED,
     DELETION_WORDING,
     DELETIONS_TOOL,
     DEPTH_DISAGREES,
@@ -671,6 +673,44 @@ def test_one_lost_copy_speaks_of_the_genes_dominant_disease_too(
         reason = load_screen_genes()[gene].reason
         assert (reason in str(row["reason"])) == said, (gene, gt)
     assert "Mitchell syndrome" in load_screen_genes()["ACOX1"].reason
+
+
+def test_a_loss_on_both_copies_is_never_told_what_one_lost_copy_does(
+    tmp_path: Path,
+) -> None:
+    """The milder disease of one lost copy is false comfort where both are called lost: the
+    row names the disease of two, or says that the sources name none, and that the number
+    of copies is not measured well. Every screened gene, in a man and a woman."""
+    genes = dict.fromkeys(sorted(load_exons()), (1,))
+    for male in (True, False):
+        rows = _gene_rows(
+            _collect(
+                tmp_path,
+                [_shown(gt="1/1", exons=genes)],
+                haploinsufficient=frozenset(),
+                male=male,
+            )
+        )
+        assert len(rows) == len(genes)
+        for row in rows:
+            gene, reason = str(row["gene"]), str(row["reason"])
+            assert "one lost copy" not in reason, gene
+            assert "one copy" not in reason and "a lost copy" not in reason, gene
+            screened = load_screen_genes().get(gene)
+            if screened is not None and screened.placement == "dominant_loss":
+                assert COPIES_NOT_MEASURED in reason, gene
+                named = screened.two_copies or "do not say what losing both does"
+                assert named in reason, gene
+    (lztr1,) = _gene_rows(_collect(tmp_path, [_shown("LZTR1", gt="1/1")]))
+    assert "two lost copies can cause Noonan syndrome" in str(lztr1["reason"])
+
+
+def test_one_lost_copy_says_what_two_do_to_a_child(tmp_path: Path) -> None:
+    for gene, said in (("SLC4A1", True), ("PAX6", False)):
+        (row,) = _gene_rows(_collect(tmp_path, [_shown(gene)]))
+        reason = str(row["reason"])
+        assert "one lost copy can cause" in reason
+        assert ("a child who gets a lost copy from both parents" in reason) == said
 
 
 def test_a_near_copy_is_named_in_the_row(tmp_path: Path) -> None:

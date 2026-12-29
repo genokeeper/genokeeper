@@ -177,13 +177,14 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   `genokeeper refresh` after the update lists the old lines as removed; `changes --gene` finds the new one by any of its
   genes. A call that long which only Dysgu made is now checked the same way, with the reads counted from the alignment;
   before, nothing checked it. A call with nothing beside it to compare says so (BR-253). In a man, a call beside the part of X that Y shares
-  is compared fairly: there he has two copies, and a call with nothing lost could look like a loss.
+  is compared fairly: there he has two copies, and a call with nothing lost could look like a loss. With an extra X or Y the copies
+  are counted as measured (BR-270).
 - **Large deletions, copy-number changes and insertions are now looked for in 811 genes, before 191.** Added are the
   genes where ClinGen says that losing one copy causes disease (NF1, ATM, BRIP1, RAD51C, RAD51D, CDH1, SPAST and
   MECP2 among them), 25 more where a lost copy is a known cause of disease though ClinGen's list has no such rating
   (PAX6, EHMT1, EPCAM, OPA1, and SERPINC1 and PROS1, which raise the risk of blood clots, among them), and the recessive genes for which ClinVar has at least two disease-causing deletions; one lost
   copy of the latter reads as possible carrier status, and 21 of them also have a dominant disease, on which the line says
-  what a lost copy means. Expect a few more "possible, needs confirmation" lines, most
+  what a lost copy means. Where both copies are called lost, the line names the disease of two lost copies, not the milder one of one (BR-272). Expect a few more "possible, needs confirmation" lines, most
   of them false: the public genome HG002 gets five more, two deletions and three copy-number changes. Each line gives its
   chance of being false and the test that would confirm it. STRC, SDHA, SBDS and SHANK3 cannot be checked
   this way, and where much of a gene has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and others) the result says so.

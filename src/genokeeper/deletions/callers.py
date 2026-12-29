@@ -347,7 +347,8 @@ def over_readable(
     fasta: Path,
     t: DeletionThresholds,
     *,
-    two_copies: Sequence[Interval] = (),
+    shared: Sequence[Interval] = (),
+    x_copies: tuple[int, int] = (2, 2),
 ) -> list[Deletion]:
     """`calls`, the `depth_ratio` of those of `depth_decides_from` or more taken over the
     bases a read can cover (BR-044). DELLY counts reads over the whole call and over half its
@@ -360,21 +361,33 @@ def over_readable(
     ratio below `max_depth_ratio` (a call that reaches a chromosome's end), the flank with
     more of them is compared alone. A call with nothing readable to compare stays DELLY's.
 
-    A base in `two_copies` counts twice: where a man's chrX is shared with chrY
-    (`pipeline.shared_x`), he has two copies beside the one of the rest, so twice the reads.
+    `x_copies` are the sample's copies of chrX and of its part `shared` with chrY
+    (`pipeline.x_copies`), whose reads all align to chrX: a base there counts as many times
+    more as it has copies more. A man has two beside one, so twice the reads. Of three copies
+    one lost leaves two thirds, not half, which the test for too few bases allows for.
 
     A call only Dysgu made has no DELLY counts: they are read from `cram` (`_read_depth`)."""
     with pysam.FastaFile(str(fasta)) as reference:
 
-        def readable(chrom: str, start: int, end: int) -> int:
-            total = 0
+        def bases(chrom: str, start: int, end: int) -> int:
+            read = reference.fetch(chrom, start, end) if start < end else ""
+            return len(read) - read.count("N") - read.count("n")
+
+        def readable(chrom: str, start: int, end: int) -> float:
             again = (
-                (max(start, s), min(end, e)) for c, s, e in two_copies if c == chrom
+                bases(chrom, max(start, s), min(end, e))
+                for c, s, e in shared
+                if c == chrom
             )
-            for s, e in ((max(start, 0), end), *again):
-                bases = reference.fetch(chrom, s, e) if s < e else ""
-                total += len(bases) - bases.count("N") - bases.count("n")
-            return total
+            rest, both = x_copies
+            return bases(chrom, max(start, 0), end) + (both / rest - 1) * sum(again)
+
+        def left_of_one_lost(d: Deletion, inside: float) -> float:
+            """The share of a call's reads one lost copy leaves; half at two copies or one."""
+            copies = 2.0
+            if d.chrom == "chrX":
+                copies = x_copies[0] * inside / bases(d.chrom, d.pos, d.end)
+            return max(0.5, 1 - 1 / copies)
 
         def corrected(d: Deletion) -> Deletion:
             if d.length < t.depth_decides_from:
@@ -393,11 +406,11 @@ def over_readable(
                 return d
             assert d.depth_counts is not None
             reads, *beside = d.depth_counts
-            if sum(flanks) * t.max_depth_ratio <= inside / 2:
-                bases, count = max(zip(flanks, beside, strict=True))
+            if sum(flanks) * t.max_depth_ratio <= inside * left_of_one_lost(d, inside):
+                most, count = max(zip(flanks, beside, strict=True))
                 if not count:
                     return d
-                return replace(d, depth_ratio=reads / inside / (count / bases))
+                return replace(d, depth_ratio=reads / inside / (count / most))
             if d.depth_ratio is None:
                 return d
             ratio = d.depth_ratio * max(sum(flanks) / inside, 1)

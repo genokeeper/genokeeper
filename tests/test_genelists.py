@@ -59,6 +59,9 @@ def test_screen_genes_loaded() -> None:
     )
     assert (screen["CHEK2"].inheritance, screen["CHEK2"].placement) == ("AD", "lof")
     assert all(g.reason for g in screen.values())
+    # The disease of two lost copies, asked of the genes where one is enough.
+    two = {g.gene for g in screen.values() if g.two_copies}
+    assert two < lost and {"COL4A3", "IFT140", "IMPG1", "LZTR1", "SLC4A1"} <= two
     assert screen_overrides() == {"DPYD": ("drug_response", DPYD_NOTE)}
     code = (
         "import sys, genokeeper.genelists;"
@@ -117,11 +120,11 @@ def test_each_counted_screen_gene_names_its_clinvar_records() -> None:
 def test_screen_genes_refuse_an_unknown_placement() -> None:
     head = "# source: x\n# version: 1\ngene\tinheritance\tplacement\treason\n"
     with pytest.raises(ValueError, match="placement"):
-        parse_screen_genes(head + "DPYD\tAR\tdrugs\twhy\n")
+        parse_screen_genes(head + "DPYD\tAR\tdrugs\twhy\t-\n")
     with pytest.raises(ValueError, match="inheritance"):
-        parse_screen_genes(head + "DPYD\tAD/AR\tlof\twhy\n")
+        parse_screen_genes(head + "DPYD\tAD/AR\tlof\twhy\t-\n")
     with pytest.raises(ValueError, match="reason"):
-        parse_screen_genes(head + "DPYD\tAR\tlof\t\n")
+        parse_screen_genes(head + "DPYD\tAR\tlof\t\t-\n")
 
 
 def test_tier4_list_loaded() -> None:

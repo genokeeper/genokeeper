@@ -2802,9 +2802,18 @@ NO_CHRY = "shards without chrY"
 
 
 def shared_x(grading: Grading) -> list[Interval]:
-    """The regions chrX shares with chrY ([par], as 0-based intervals), where a man has
-    two copies."""
+    """The regions chrX shares with chrY ([par], as 0-based intervals)."""
     return [("chrX", start - 1, end) for start, end in grading.par["chrX"]]
+
+
+def x_copies(male: bool, dosage: Dosage | None, tolerance: float) -> tuple[int, int]:
+    """The copies of chrX and of `shared_x`, which chrY adds to: as the measured `dosage`
+    counts them (XXY 2 and 3, XYY 1 and 3), else a man's 1 and 2 or a woman's 2 and 2."""
+    if dosage is not None:
+        x, y = copies(dosage.x_ratio, tolerance), copies(dosage.y_ratio, tolerance)
+        if x and y is not None:
+            return x, x + y
+    return (1, 2) if male else (2, 2)
 
 
 def deletion_steps(
@@ -2817,6 +2826,7 @@ def deletion_steps(
     grading: Grading,
     threads: int,
     male: bool,
+    dosage: Dosage | None = None,
 ) -> tuple[DeletionResults, dict[str, _Step]]:
     """The three deletion steps on `cram` (its align step's key `cram_key`), each cached:
     `delly` and `dysgu` at the same time (DELLY's chromosome shards one core each, at most
@@ -2834,7 +2844,8 @@ def deletion_steps(
     fails the step. A female sample's caller keys also hold `NO_CHRY`, as the sex may be
     given rather than read from the CRAM; a male one's keys are as before.
 
-    Then each long call's depth is read (`over_readable`; samtools, not cached).
+    Then each long call's depth is read (`over_readable`; samtools, not cached), chrX's by
+    the sex chromosomes `dosage` measured (`x_copies`).
 
     A step that fails is in the results' `failed` and nothing after it runs; nothing of it
     is cached. Docker not running or an image missing refuses (`RunRefused`)."""
@@ -2898,15 +2909,19 @@ def deletion_steps(
     )
     if union is None:
         return DeletionResults(None, failed), steps
+    both = _recorded(failed, "truvari", lambda: read_union(union.path.parent))
+    if both is None:
+        return DeletionResults(None, failed), steps
     called = _recorded(
         failed,
         "samtools",
         lambda: over_readable(
-            read_union(union.path.parent),
+            both,
             cram,
             fasta,
             t,
-            two_copies=shared_x(grading) if male else [],
+            shared=shared_x(grading),
+            x_copies=x_copies(male, dosage, grading.dosage.tolerance),
         ),
     )
     return DeletionResults(called, failed), steps
@@ -5724,6 +5739,7 @@ def run_genome(
             grading=grading,
             threads=threads,
             male=male,
+            dosage=ratios,
         )
         steps |= found
         if deletions.called is None:

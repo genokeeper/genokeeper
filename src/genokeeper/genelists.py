@@ -36,7 +36,7 @@ _FILES = {
     "carrier_tier4": "acmg_carrier_tier4.tsv",
 }
 SCREEN_GENES = "screen_genes.tsv"
-SCREEN_COLUMNS = ("gene", "inheritance", "placement", "reason")
+SCREEN_COLUMNS = ("gene", "inheritance", "placement", "reason", "two_copies")
 # How a loss in a screen gene is placed: through the gene gate, as any listed gene's
 # (`lof`), the same with the row's reason beside one lost copy, on the gene's dominant
 # disease (`recessive_only`), as a loss that counts whatever ClinGen's score
@@ -141,12 +141,14 @@ def gene_mode(
 @dataclass(frozen=True)
 class ScreenGene:
     """A gene the structural screens read beyond the ACMG lists: its inheritance, how a
-    loss there is placed (`PLACEMENTS`) and why the screen reads it."""
+    loss there is placed (`PLACEMENTS`), why the screen reads it, and for a
+    `dominant_loss` gene the disease of two lost copies ("": the sources name none)."""
 
     gene: str
     inheritance: str
     placement: str
     reason: str
+    two_copies: str
 
 
 def parse_screen_genes(text: str) -> dict[str, ScreenGene]:
@@ -167,7 +169,7 @@ def parse_screen_genes(text: str) -> dict[str, ScreenGene]:
             continue
         if len(fields) != len(SCREEN_COLUMNS):
             raise ValueError(f"{SCREEN_GENES}:{number}: expected {SCREEN_COLUMNS}")
-        gene, inheritance, placement, reason = fields
+        gene, inheritance, placement, reason, two_copies = fields
         if inheritance not in INHERITANCE:
             raise ValueError(
                 f"{SCREEN_GENES}:{number}: unknown inheritance {inheritance!r}"
@@ -180,7 +182,9 @@ def parse_screen_genes(text: str) -> dict[str, ScreenGene]:
             raise ValueError(f"{SCREEN_GENES}:{number}: {gene} has no reason")
         if gene in genes:
             raise ValueError(f"{SCREEN_GENES}:{number}: duplicate gene {gene}")
-        genes[gene] = ScreenGene(gene, inheritance, placement, reason)
+        genes[gene] = ScreenGene(
+            gene, inheritance, placement, reason, two_copies.removeprefix("-")
+        )
     for key in ("source", "version"):
         if key not in meta:
             raise ValueError(f"{SCREEN_GENES}: no '# {key}:' line")

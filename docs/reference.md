@@ -163,7 +163,7 @@ and Truvari only when the screen ran.
 The genes these screens read are ACMG's SF v3.3 and carrier Tier 3 lists and
 `resources/genelists/screen_genes.tsv`, 811 genes with exons to screen in all: DPYD, CHEK2, every gene ClinGen gives
 haploinsufficiency score 3, 25 genes it has no such score for though a lost copy is known to cause a dominant
-disease (PAX6, EHMT1, EPCAM, OPA1, SERPINC1, PROS1 and others; the result says why), and every recessive gene with two or more pathogenic or likely pathogenic single-gene
+disease (PAX6, EHMT1, EPCAM, OPA1, SERPINC1, PROS1 and others; the result says why, and where both copies are called lost it names the disease of two lost copies instead), and every recessive gene with two or more pathogenic or likely pathogenic single-gene
 deletions of 50 bp or more on its exons in ClinVar (a gene's reason is in its row, and its ClinVar records are in
 `screen_genes_evidence.tsv`, with what is known of one lost copy and the genes left out for it; NPHP1, RUNX2 and CCM2 are added by name). STRC, SDHA and SBDS
 are left out because every exon has a near copy, SLC37A4 and SHANK3 because MANE has no exon of theirs on a primary

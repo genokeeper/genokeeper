@@ -43,6 +43,7 @@ from genokeeper.deletions.screen import (
 from genokeeper.evidence.clinvar import X_LINKED_NOTE, placement
 from genokeeper.evidence.predicted import BOTH_COPIES, GENETICIST_NOTE, lof_gene_gate
 from genokeeper.genelists import (
+    ScreenGene,
     carrier_genes,
     gene_mode,
     load_screen_genes,
@@ -73,6 +74,9 @@ CONSEQUENCE_WARNING = (
 # A gene's reason line where the call touches only the margin beside its exons
 # (`Shown.flank`): placed as an exon hit, as the margin holds the splice sites.
 FLANK_ONLY = "touches only the bases beside an exon, not the exon itself"
+
+# Said in a gene where one lost copy is enough for a disease, when the call has both.
+COPIES_NOT_MEASURED = "called on both copies, though the number of copies is not measured well for deletions"
 
 type Rate = tuple[float, float, float]
 # Why a class whose band the table did not measure (`p_wrong` None) is withheld.
@@ -327,9 +331,12 @@ class DeletionSource:
             male=ctx.male,
             haploid=ctx.haploid(d.chrom, d.pos + self.wording.pos_offset),
         )
-        if screened is not None and (
-            counts
-            or (screened.placement == "recessive_only" and topic == Topic.CARRIER)
+        if screened is not None and counts:
+            return kind, topic, _dominant_line(screened, _dosage(d.gt))
+        if (
+            screened is not None
+            and screened.placement == "recessive_only"
+            and topic == Topic.CARRIER
         ):
             return kind, topic, screened.reason
         return kind, topic, X_LINKED_NOTE if X_LINKED_NOTE in reasons else None
@@ -487,6 +494,25 @@ class DeletionSource:
             input_rows=len(rows) + sum(self.dropped.values()),
             dropped=dict(self.dropped),
         )
+
+
+def _dominant_line(gene: ScreenGene, dosage: str) -> str:
+    """What a loss does in a gene where one lost copy is enough for a disease: with both
+    copies called lost never that disease, which is as a rule the milder one, but the one
+    of two lost copies; with one, that a child can get two."""
+    two = gene.two_copies
+    if dosage == "2":
+        said = (
+            f"two lost copies can cause {two}"
+            if two
+            else "the sources read here do not say what losing both does"
+        )
+        return f"{COPIES_NOT_MEASURED}; {said}"
+    if not two:
+        return gene.reason
+    return (
+        f"{gene.reason}; a child who gets a lost copy from both parents can have {two}"
+    )
 
 
 def _recall(recall: Mapping[str, Mapping[str, tuple[int, int]]], nouns: str) -> str:

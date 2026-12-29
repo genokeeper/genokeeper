@@ -184,10 +184,44 @@ def test_a_mans_megabase_beside_the_part_x_shares_with_y(
     fasta.write_text(">chrX\n" + "A" * 400 + "\n")
     d = replace(_counted(pos, end, *counts), chrom="chrX")
     shared = [("chrX", 0, 150)]
-    (fixed,) = over_readable([d], CRAM, fasta, MEGABASE, two_copies=shared)
+    (fixed,) = over_readable([d], CRAM, fasta, MEGABASE, shared=shared, x_copies=(1, 2))
     assert fixed.depth_ratio == pytest.approx(ratio)
-    (woman,) = over_readable([d], CRAM, fasta, MEGABASE)
+    (woman,) = over_readable([d], CRAM, fasta, MEGABASE, shared=shared)
     assert woman.depth_ratio == d.depth_ratio
+
+
+@pytest.mark.parametrize(
+    ("x_copies", "pos", "end", "counts", "lost"),
+    [
+        # Bases 0-150 are shared with chrY. XXY has three copies there and two elsewhere.
+        ((2, 3), 150, 250, (100, 75, 50), False),
+        ((2, 3), 150, 250, (50, 75, 50), True),
+        # XYY: three and one.
+        ((1, 3), 150, 250, (100, 150, 50), False),
+        ((1, 3), 50, 150, (200, 150, 50), True),
+        # One of three lost at the chromosome's end, 30 bases on the left: DELLY's ratio is
+        # 0.83, and the fuller side alone gives two thirds.
+        ((2, 3), 30, 130, (200, 90, 150), True),
+        ((3, 3), 30, 130, (200, 90, 150), True),
+        ((2, 3), 30, 130, (300, 90, 150), False),
+    ],
+)
+def test_three_sex_chromosomes_are_counted_where_x_is_shared_with_y(
+    tmp_path: Path,
+    x_copies: tuple[int, int],
+    pos: int,
+    end: int,
+    counts: tuple[int, int, int],
+    lost: bool,
+) -> None:
+    fasta = tmp_path / "ref.fa"
+    fasta.write_text(">chrX\n" + "A" * 400 + "\n")
+    d = replace(_counted(pos, end, *counts), chrom="chrX")
+    (fixed,) = over_readable(
+        [d], CRAM, fasta, MEGABASE, shared=[("chrX", 0, 150)], x_copies=x_copies
+    )
+    assert fixed.depth_ratio is not None
+    assert (fixed.depth_ratio <= MEGABASE.max_depth_ratio) == lost
 
 
 @pytest.mark.parametrize(
