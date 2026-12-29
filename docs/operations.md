@@ -61,7 +61,7 @@ A restart stops every container, so do it when none is at work.
 Keep:
 - `reports/work/`, above all your alignment. `refresh` and every later `run` reuse it; without
   it a run aligns again (about 5 to 6 hours, a rough estimate, not measured by the code).
-- `reports/genomelab.duckdb`, the store: it holds every run's snapshot that `changes` compares.
+- `reports/genokeeper.duckdb` (`genomelab.duckdb` before 1.0), the store: it holds every run's snapshot that `changes` compares.
 - your FASTQ pair in `data/raw/`: every run checks it.
 - the aligned reference libraries and their `aligned.json` records under the lab's
   `calibration/`: `calibrate` rebuilds a stale table from them.

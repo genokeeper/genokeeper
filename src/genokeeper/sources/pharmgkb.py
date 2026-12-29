@@ -112,7 +112,7 @@ def pharmgkb_claim(
     direction: str | None,
     text: str | None,
 ) -> str:
-    """The claim JSON of an annotation (schema `genomelab.claim/1`, type
+    """The claim JSON of an annotation (schema `CLAIM_SCHEMA`, type
     `pharmgkb_clinical_annotation`) for the person's `genotype` (`genotype_label`: `AG`, or
     a diplotype `*4/*6`), which `share` of people hold, with the source's `direction` and
     `text` for it."""

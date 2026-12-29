@@ -17,7 +17,8 @@ you ask ([Privacy and network](https://github.com/genokeeper/genokeeper#privacy-
 > laboratory.
 
 **Status:** alpha (0.5.x), one maintainer; a whole genome has been run in full only on Apple-silicon
-Macs; until 1.0 a minor version may change commands and outputs. **Use:** the code is AGPL-3.0-or-later, but five
+Macs; until 1.0 a minor version may change commands and outputs, and from 1.0 on
+[these stay](https://github.com/genokeeper/genokeeper/blob/main/docs/stable-interface.md). **Use:** the code is AGPL-3.0-or-later, but five
 components the bootstrap fetches are non-commercial only, so the pipeline as a whole is for
 non-commercial use ([Licence](https://github.com/genokeeper/genokeeper#licence)).
 

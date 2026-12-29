@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Install the tools and databases `genokeeper run` needs under $GENOKEEPER_HOME (else
-# $GENOMELAB_HOME, its name before the rename; default ~/genome-lab).
+# Install the tools and databases `genokeeper run` needs under $GENOKEEPER_HOME
+# (default ~/genome-lab).
 #
 #   scripts/bootstrap.sh                 # install and download whatever is missing
 #   scripts/bootstrap.sh --with-gnomad   # also build the gnomAD FAF table
@@ -204,7 +204,7 @@
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-lab=${GENOKEEPER_HOME:-${GENOMELAB_HOME:-$HOME/genome-lab}}
+lab=${GENOKEEPER_HOME:-$HOME/genome-lab}
 manifest=$lab/bootstrap-manifest.tsv
 host=$(uname -s)-$(uname -m)
 # Linux x86_64's host tools (step_linux_tools): micromamba, the release asset's sha256 as
@@ -2421,6 +2421,10 @@ parse_args() {
 
 main() {
   parse_args "$@"
+  if [ -n "${GENOMELAB_HOME:-}" ] && [ -z "${GENOKEEPER_HOME:-}" ]; then
+    echo "bootstrap: GENOMELAB_HOME is no longer read: set GENOKEEPER_HOME instead" >&2
+    exit 2
+  fi
   [ "$check" = 1 ] || mkdir -p "$lab"
   if [ -n "$refresh" ]; then
     "step_$refresh"

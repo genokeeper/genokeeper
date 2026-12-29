@@ -199,6 +199,24 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   of medicine. It says what was read, never that a disease is ruled out. A run now keeps the names of
   the genes in which it looked for long deletions and insertions. An older run did not, so on it no disease reads
   "checked" but those of a measured repeat: each row says that this is not known, until the next `genokeeper run`.
+- **A page says what stays the same from version 1.0 on**: [docs/stable-interface.md](docs/stable-interface.md) names the
+  commands, options, JSON fields, exit codes and settings that keep their name and meaning until 2.0. Your results are not
+  promised: they change with the sources. What changes now, before that promise:
+  - A new store is `reports/genokeeper.duckdb`. **You need not rename yours:** `reports/genomelab.duckdb` is found and used
+    under its name. With both there, the new name is used and a line says so. When the store is a link whose
+    disk is not connected, `run` and `refresh` refuse at once and say so. In the JSON, a new run's `claim.schema` is
+    `genokeeper.claim/1`; your explanations are found as before, and none is asked for again because of it.
+  - `run --gvcf` is the new name of `run --vcf`, which still works. A run from a gVCF, `explain` with a `gpt-` model and
+    `calibrate --platform illumina` are now called experimental.
+  - **The variables `GENOMELAB_*` are no longer read.** A line names the one to set, for example `GENOKEEPER_LANG`. With only
+    `GENOMELAB_HOME` set, every command that uses the lab stops: set `GENOKEEPER_HOME` to the same folder.
+  - The JSON of `query`, `show`, `genotype` and `changes` begins with `"format": 1`. In `show --json`, `finding` is now
+    `statement`, because it can also hold a result that is not a finding.
+  - Exit codes mean the same everywhere: 0 done, 1 tried and failed, 2 refused, 3 partly done. New: `refresh` while another
+    one runs, and `schedule install` without terminal-notifier, give 2 (1 before); `calibrate` gives 3 when it built some tables
+    and was refused others (2 before); `explain` gives 3 when some explanations were written and others were not
+    (1 before), and 1 when every answer was rejected (0 before); `refresh --explain` counts a rejected answer as a failed
+    one; `check-updates` gives 3 when only its notification failed (1 before) and 1 when no source could be read (0 before).
 - **The dashboard has a Doctor sheet**, a page to print or save as a PDF: the results for a doctor, for whoever
   prescribes and for family planning. A ClinVar result reads as gene, disease, one or two copies and what that usually
   means, in Russian where the program has the disease's Russian name. Each result carries its accuracy, the better test

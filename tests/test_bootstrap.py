@@ -139,12 +139,13 @@ def _run(
     )
 
 
-def test_the_lab_falls_back_to_its_variable_before_the_rename(
+def test_the_lab_is_not_read_from_its_variable_before_the_rename(
     lab: dict[str, str], tmp_path: Path
 ) -> None:
     env = {k: v for k, v in lab.items() if k != "GENOKEEPER_HOME"}
-    done = _run(env | {"GENOMELAB_HOME": str(tmp_path / "old")}, 'echo "$lab"')
-    assert done.stdout == f"{tmp_path / 'old'}\n", done.stderr
+    done = _run(env | {"GENOMELAB_HOME": str(tmp_path / "old")}, "main --check")
+    assert (done.returncode, done.stdout) == (2, "")
+    assert "set GENOKEEPER_HOME instead" in done.stderr
     both = env | {"GENOMELAB_HOME": "/old", "GENOKEEPER_HOME": str(tmp_path / "new")}
     assert _run(both, 'echo "$lab"').stdout == f"{tmp_path / 'new'}\n"
 

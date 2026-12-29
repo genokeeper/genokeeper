@@ -9,14 +9,17 @@ the run repeated; every run's Parquet snapshot keeps the history.
 
 import collections.abc
 import json
+import os
 import re
 import secrets
 import shutil
+import sys
 import weakref
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from enum import StrEnum
+from functools import cache
 from importlib.resources import files
 from pathlib import Path
 
@@ -75,6 +78,50 @@ class Topic(StrEnum):
 
 class AccountingError(ValueError):
     """A tool's row accounting does not add up to its input rows."""
+
+
+STORE_NAME = "genokeeper.duckdb"
+OLD_STORE_NAME = "genomelab.duckdb"  # before the project was renamed
+
+
+def store_path(reports: Path) -> Path:
+    """The findings store of the folder `reports`: `STORE_NAME`, or the file under its old
+    name where only that one is there. Nothing is renamed; with both, the new name is the
+    store and a line names the other. A link counts as there also when its target is not (a
+    disk not mounted), so a run never starts a second store beside it."""
+    old = reports / OLD_STORE_NAME
+    new = reports / STORE_NAME
+    if not os.path.lexists(old):
+        return new
+    if not os.path.lexists(new):
+        return old
+    _say_both(new, old)
+    return new
+
+
+@cache
+def _say_both(new: Path, old: Path) -> None:
+    """Name the store in use on stderr, once per process."""
+    print(
+        f"genokeeper: using {new}, not {old} beside it, a store under its name before 1.0;"
+        " --db, where a command has it, reads that one",
+        file=sys.stderr,
+    )
+
+
+class StoreUnreachable(OSError):
+    """The store is a link whose target is not there; `cli.main` ends with 2 on it."""
+
+
+def check_link(store: Path) -> None:
+    """Refuse (`StoreUnreachable`) a store that is a link to nothing: DuckDB would make a new one
+    at its target, which the real one hides once its disk is back. A command that writes the
+    store calls this before anything else, and `connect` calls it again."""
+    if store.is_symlink() and not store.exists():
+        raise StoreUnreachable(
+            f"the findings store {store} is a link to {store.readlink()}, which is not there:"
+            " the disk that holds it may not be connected; nothing was written to the store"
+        )
 
 
 class StoreTooNew(RuntimeError):
@@ -143,6 +190,7 @@ def connect(path: Path) -> duckdb.DuckDBPyConnection:
     """Open (or create) the store at `path`, create its schema if missing and record
     `SCHEMA_VERSION` in a new one; refuse, untouched, a store another schema version
     wrote (`StoreTooNew`, `StoreTooOld`)."""
+    check_link(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(path))
     try:

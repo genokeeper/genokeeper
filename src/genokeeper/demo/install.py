@@ -42,7 +42,13 @@ from genokeeper.demo.frame import (
     TERMS,
 )
 from genokeeper.query import RunNotFound, open_store
-from genokeeper.store.db import SCHEMA_VERSION, connect, export_snapshots
+from genokeeper.store.db import (
+    OLD_STORE_NAME,
+    SCHEMA_VERSION,
+    connect,
+    export_snapshots,
+    store_path,
+)
 
 if TYPE_CHECKING:
     from genokeeper.cli import Subparsers
@@ -99,7 +105,8 @@ def pinned() -> tuple[str, str]:
 
 
 def _manifest(base: str, sha256: str | None) -> tuple[bytes, dict[str, str]]:
-    """The manifest's bytes and the sha256 it names for the store and the refresh log;
+    """The manifest's bytes and the sha256 it names for the store (under its old name in a
+    demo packaged before 1.0) and the refresh log;
     refuse one whose own sha256 is not `sha256` (None: no pin) or whose schema version is
     not this genokeeper's."""
     url = base + MANIFEST
@@ -116,10 +123,9 @@ def _manifest(base: str, sha256: str | None) -> tuple[bytes, dict[str, str]]:
     try:
         manifest: dict[str, Any] = json.loads(body)
         schema = manifest["schema_version"]
-        sums = {
-            name: str(manifest["files"][name])
-            for name in (STORE_FILE, REFRESH_LOG_FILE)
-        }
+        files = manifest["files"]
+        shipped = OLD_STORE_NAME if OLD_STORE_NAME in files else STORE_FILE
+        sums = {name: str(files[name]) for name in (shipped, REFRESH_LOG_FILE)}
     except (ValueError, KeyError, TypeError) as e:
         raise DemoRefused(f"{url} is not a demo manifest: {e!r}") from e
     if schema != SCHEMA_VERSION:
@@ -237,7 +243,7 @@ In your first answer here, say once: "{FRAME_SUMMARY}"
 
 The genome in this folder is HG002's. Answer questions about it ("HG002", "this genome",
 "my genome") with the genome-ask skill (`.agents/skills/genome-ask/SKILL.md`): its
-`uv run genokeeper …` commands read this folder's store (`reports/genomelab.duckdb`) and its
+`uv run genokeeper …` commands read this folder's store (`reports/{STORE_FILE}`) and its
 own lab (`lab/`), with the genokeeper version `pyproject.toml` pins.
 
 ## What cannot be answered here
@@ -301,8 +307,9 @@ def install(folder: Path, *, base: str, manifest_sha256: str | None = None) -> P
         )
     manifest, sums = _manifest(base, manifest_sha256)
     folder.mkdir(parents=True, exist_ok=True)
-    store = folder / "reports" / STORE_FILE
-    _download(base + STORE_FILE, sums[STORE_FILE], store, size_line=True, check=_inert)
+    store = store_path(folder / "reports")
+    shipped = next(name for name in sums if name != REFRESH_LOG_FILE)
+    _download(base + shipped, sums[shipped], store, size_line=True, check=_inert)
     (folder / DEMO_MARKER).write_bytes(manifest)
     paths = load_paths(folder)  # the marker makes the folder's own `lab/` the lab
     log = paths.lab / "refresh" / refresh_log.LOG

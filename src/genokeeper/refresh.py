@@ -58,6 +58,7 @@ from genokeeper.evidence.publications import (
     cited_pmids,
     litvar_pmids,
 )
+from genokeeper.exits import Exit
 from genokeeper.explain import (
     ExplainError,
     ask_model,
@@ -65,12 +66,12 @@ from genokeeper.explain import (
     newest_medlineplus,
     style,
     to_explain,
+    unanswered,
 )
 from genokeeper.history import Snapshot
 from genokeeper.identity import analyser_identity
 from genokeeper.lang import language
 from genokeeper.pipeline import (
-    STORE_NAME,
     RunRefused,
     _newest_dated,
     default_input,
@@ -82,7 +83,7 @@ from genokeeper.pipeline import (
 )
 from genokeeper.query import Filters, open_store
 from genokeeper.refresh_log import RefreshRecord, SourceOutcome, SourceStatus
-from genokeeper.store.db import Kind
+from genokeeper.store.db import Kind, check_link, store_path
 
 if TYPE_CHECKING:
     from genokeeper.cli import Subparsers
@@ -130,7 +131,11 @@ GRADING_INPUTS: tuple[str, ...] = (
 LAB_TABLES: tuple[str, ...] = ("faf", "tables")
 LOCK_NAME = ".refresh.lock"  # under reports/work, beside the run's own lock
 MANIFEST = "bootstrap-manifest.tsv"  # the bootstrap's step, path and sha256 per file
-EXIT_CODES = {"complete": 0, "partial": 3, "failed": 1}
+EXIT_CODES = {
+    "complete": Exit.DONE,
+    "partial": Exit.PARTLY,
+    "failed": Exit.FAILED,
+}
 # Seconds per source: LitVar is about 2 GB; a stalled fetch is then a failed source.
 FETCH_TIMEOUT = 3 * 3600
 
@@ -622,6 +627,7 @@ def _command(args: argparse.Namespace) -> int:
 
         print("\n".join(plan(paths)))
         return 0
+    check_link(store_path(paths.reports))
     try:
         model, tone = style()  # refused before the run, not at its explain step
     except ValueError as e:
@@ -669,7 +675,7 @@ def _command(args: argparse.Namespace) -> int:
     def explain_run(run_id: str) -> None:
         # As `genokeeper explain` does: only findings and stage-3 watch items without a
         # cached answer are asked, in the language, model and tone the environment chooses.
-        with open_store(paths.reports / STORE_NAME) as con:
+        with open_store(store_path(paths.reports)) as con:
             findings = to_explain(con, run_id)
         medlineplus = newest_medlineplus(paths.lab)
         if medlineplus is None:
@@ -685,9 +691,9 @@ def _command(args: argparse.Namespace) -> int:
             model=model,
             tone=tone,
         )
-        if counts["failed"]:
-            # As `genokeeper explain` exits 1: the step fails and the refresh records it.
-            raise ExplainError(f"{counts['failed']} explain calls failed")
+        if missing := unanswered(counts):
+            # As `genokeeper explain` ends with an error: the step fails and the refresh records it.
+            raise ExplainError(f"{missing} explain calls failed or were rejected")
 
     record = refresh(
         paths,
@@ -708,6 +714,8 @@ def _command(args: argparse.Namespace) -> int:
     errors = error_path(paths.reports, record.started)
     if errors.is_file():
         print(f"genokeeper refresh: what failed is in {errors}", file=sys.stderr)
+    if record.error == RefreshRefused.__name__:
+        return Exit.REFUSED
     return EXIT_CODES[record.outcome]
 
 

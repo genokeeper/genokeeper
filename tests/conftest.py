@@ -16,7 +16,7 @@ from genokeeper import containers, env, explain, tools
 @pytest.fixture(autouse=True)
 def no_old_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     """A shell that still sets a variable under its name before the rename
-    (`GENOMELAB_HOME`, ...) reaches no test: each falls back to it (`genokeeper.env`)."""
+    (`GENOMELAB_HOME`, ...) reaches no test: it would stop every command (`genokeeper.env`)."""
     for name in [n for n in os.environ if n.startswith(env.OLD_PREFIX)]:
         monkeypatch.delenv(name)
 

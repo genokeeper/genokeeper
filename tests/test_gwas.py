@@ -359,7 +359,7 @@ def test_validity_capped_limited(tmp_path: Path) -> None:
     narrowed = Filters(min_validity=Validity.LIMITED, marker="rs102")
     (finding,) = query(con, run_id, narrowed).findings
     assert finding["claim"] == {
-        "schema": "genomelab.claim/1",
+        "schema": "genokeeper.claim/1",
         "type": "gwas_association",
         "condition": "type 2 diabetes mellitus",
         "trait_efo": "MONDO_0005148",

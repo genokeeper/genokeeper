@@ -61,7 +61,7 @@ def test_skill_commands_in_demo_folder(wheel: Path, tmp_path: Path) -> None:
     found = json.loads(run("query", "--json"))
     assert found["run_id"] == RUN2
     first = found["findings"][0]["id"]
-    assert json.loads(run("show", first, "--json"))["finding"]["id"] == first
+    assert json.loads(run("show", first, "--json"))["statement"]["id"] == first
     assert json.loads(run("genotype", "--gene", GENE, "--json"))["sites"]
     changes = json.loads(run("changes", "--json"))
     assert changes["run"] == RUN2 and changes["refresh"] is not None

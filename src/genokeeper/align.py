@@ -119,7 +119,7 @@ def head(path: Path) -> bytes:
 
 # A VCF's first bytes, plain or after gzip, and where a refusal of one sends it.
 VCF_START = b"##fileformat=VCF"
-VCF_FLAG = "pass a GRCh38 gVCF from DeepVariant or DRAGEN to genokeeper run as --vcf"
+VCF_FLAG = "pass a GRCh38 gVCF from DeepVariant or DRAGEN to genokeeper run as --gvcf"
 
 
 def refuse_non_fastq(fastq: Path) -> None:

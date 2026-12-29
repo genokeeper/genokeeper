@@ -80,7 +80,7 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
 - **Privacy.** Answer only through `genokeeper query`, `genokeeper show`,
   `genokeeper genotype` and `genokeeper changes`. Never read,
   print, grep or upload the raw files (`data/raw/`), the `reports/work/` artefacts, the store
-  (`reports/genomelab.duckdb`) or the snapshots (`reports/snapshots/`). Never send a variant,
+  (`reports/genokeeper.duckdb`) or the snapshots (`reports/snapshots/`). Never send a variant,
   a gene list or a genotype from the findings to a web search, a fetch or any other service
   unless the user asks for it, and never write them, unless the user asks for that channel by
   name, into: auto-memory notes; git (files, commit messages, branch names, PR bodies, issues
@@ -97,7 +97,8 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
 
 ## Commands
 
-Run from the repository root. The default store is `reports/genomelab.duckdb`; the default
+Run from the repository root. The default store is `reports/genokeeper.duckdb`
+(`reports/genomelab.duckdb` in a folder from before 1.0, found by itself); the default
 run is the latest one.
 
 ```bash
@@ -144,7 +145,7 @@ Fit the filters to the question:
   findings as lower-confidence.
 - `--list-unassessed` adds `unassessed_sites`: the unassessed claims behind the
   `unassessed` counts, one per site. Use it when the user asks which sites they are.
-- `show <id> --json` prints `run_id` and the one `finding`, in the same shape as an element
+- `show <id> --json` prints `run_id` and the one `statement`, in the same shape as an element
   of `findings`, whatever the filters and whatever its kind (an unassessed claim, a watch
   item, a non-finding such as `show smn:SMN1`); its `kind` says which. Use it for detail on one claim.
 - `genotype --json` needs `--gene`, `--marker` or both. It lists the matching sites over the
@@ -159,18 +160,19 @@ Fit the filters to the question:
   yet. Report what stderr says and stop; do not guess an answer.
 - **In a worktree session the default store is the worktree's own, usually empty,
   `reports/`.** Before reporting "no findings store at …", retry once with `--db <main
-  checkout>/reports/genomelab.duckdb`: the main checkout is the parent directory of
+  checkout>/reports/genokeeper.duckdb` (or `genomelab.duckdb`, its name before 1.0): the main checkout is the parent directory of
   `git rev-parse --path-format=absolute --git-common-dir` (the first entry of `git worktree
   list` is the same). Report that no store has been built only when that fails too; name the
   `--db` you used in the answer.
 
 ## The JSON contract
 
-`query --json` prints `run_id`, `versions`, `findings`, `hidden` and `unassessed`, and
+Each prints `format` first. `query --json` prints `run_id`, `versions`, `findings`, `hidden` and `unassessed`, and
 `unassessed_sites` with `--list-unassessed`; `show <id> --json` prints `run_id` and
-`finding`; `genotype --json` prints `run_id`, `assessed`, `sites` and `gene`; `changes
+`statement`; `genotype --json` prints `run_id`, `assessed`, `sites` and `gene`; `changes
 --json` prints the keys listed after the finding's (see What changed):
 
+- `format` — the number of this JSON's shape, 1. With another number, say that this skill was written for 1.
 - `run_id` — the run the answer comes from; name it in the answer.
 - `versions` — a map of tool or database name to version for that run (`clinvar` is the
   ClinVar GRCh38 release whose claims the run evaluated, in every gene). A variant ClinVar
@@ -187,7 +189,7 @@ Fit the filters to the question:
   `deletions`, `cnv`, `insertions`, `paralogs` and `lpa`, then a predicted finding), and within each: actionable first, then validity, then absolute
   effect, then relative effect, then gene. The list is not ranked by validity across those
   groups: a strong stage-3 finding follows a moderate ClinVar one.
-- `finding` — the one finding or unassessed claim `show` prints.
+- `statement` — the one statement `show` prints, a finding or not: its `kind` says which.
 - `hidden` — a map of reason to count, each hidden finding counted once under the first filter
   it failed, in filter order: `research_association` (a research association, GWAS,
   PharmGKB level 3 or an HLA disease association, when the query has no `--gene`, `--marker` or `--text`), `reliability_below:<threshold>`,
@@ -443,7 +445,7 @@ Each finding has these keys:
   truncating variants never, HFE
   p.C282Y homozygotes only). It is a reason to talk to a doctor, not an instruction.
 - `claim` — the claim itself, as JSON; for ClinVar (`clinvar_germline`):
-  - `schema`: the claim schema id, `genomelab.claim/1`;
+  - `schema`: the claim schema id, `genokeeper.claim/1` (`genomelab.claim/1` in a run from before 1.0);
   - `type`: the kind of claim, e.g. `clinvar_germline`;
   - `classification`: ClinVar's CLNSIG;
   - `review_status`: ClinVar's CLNREVSTAT;

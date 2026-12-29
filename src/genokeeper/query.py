@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING, Any
 import duckdb
 
 from genokeeper.calls import NEEDS_READS, OLDER_SCALE_NOTE, built_from, depth_said
-from genokeeper.config import load_paths
+from genokeeper.config import repo_folder
 from genokeeper.evidence.clinvar import NO_CONCLUSION
 from genokeeper.evidence.pgx import GENE_UNRESOLVED
 from genokeeper.insertions import INSERTIONS_TOOL
@@ -56,6 +56,7 @@ from genokeeper.sources.research import is_research_layer
 from genokeeper.sources.smn import SMN_TOOL
 from genokeeper.sources.yleaf import YLEAF_TOOL
 from genokeeper.store.db import (
+    STORE_NAME,
     Kind,
     Level,
     StoreTooNew,
@@ -63,6 +64,7 @@ from genokeeper.store.db import (
     Topic,
     Validity,
     check_schema_version,
+    store_path,
 )
 
 if TYPE_CHECKING:
@@ -97,6 +99,9 @@ _REASONS = (
     "text",
 )
 RESEARCH_ASSOCIATION = "research_association"
+# The number of the JSON's shape in `query`, `show`, `genotype` and `changes`, their first
+# key: a promised field that goes or changes meaning (docs/stable-interface.md) makes it 2.
+JSON_FORMAT = 1
 UNASSESSED_PREFIX = "unassessed:"
 # Why an unassessed claim's genotype is unknown: its call's first warning that starts with
 # this, else `NO_CALL_REASON` when it has no call row.
@@ -176,7 +181,8 @@ class QueryResult:
     coverage: dict[str, Any] | None = None
 
     def to_json(self) -> dict[str, Any]:
-        document = {
+        document: dict[str, Any] = {
+            "format": JSON_FORMAT,
             "run_id": self.run_id,
             "versions": self.versions,
             "findings": self.findings,
@@ -843,7 +849,7 @@ def _show_command(args: argparse.Namespace) -> int:
         )
         return 1
     if args.json:
-        document = {"run_id": run, "finding": finding}
+        document = {"format": JSON_FORMAT, "run_id": run, "statement": finding}
         print(json.dumps(document, indent=2, ensure_ascii=False))
     else:
         print(f"run {run}")
@@ -851,13 +857,28 @@ def _show_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def _common(parser: argparse.ArgumentParser) -> None:
+_DEFAULT_DB = "\0"  # what no argument can hold
+
+
+def _db(value: str) -> Path:
+    if value == _DEFAULT_DB:
+        return store_path(repo_folder() / "reports")
+    return Path(value)
+
+
+def add_db(parser: argparse.ArgumentParser) -> None:
+    """Add `--db`. argparse converts a text default only for the command that runs without the
+    option, so the default store is looked for, and named beside an old one, only then."""
     parser.add_argument(
         "--db",
-        type=Path,
-        default=load_paths().reports / "genomelab.duckdb",
-        help="the findings store (default: reports/genomelab.duckdb)",
+        type=_db,
+        default=_DEFAULT_DB,
+        help=f"the findings store (default: reports/{STORE_NAME})",
     )
+
+
+def _common(parser: argparse.ArgumentParser) -> None:
+    add_db(parser)
     parser.add_argument(
         "--run", metavar="RUN_ID", help="a run id (default: the latest run)"
     )

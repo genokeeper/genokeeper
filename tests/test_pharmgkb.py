@@ -565,7 +565,7 @@ def test_carried_annotation_is_finding(tmp_path: Path) -> None:
     assert chr15.call is not None and chr15.call["dosage"] == "2"
     claim = json.loads(str(s["claim"]))
     assert claim == {
-        "schema": "genomelab.claim/1",
+        "schema": "genokeeper.claim/1",
         "type": "pharmgkb_clinical_annotation",
         "annotation_id": chrna5.annotation_id,
         "gene": "CHRNA5",

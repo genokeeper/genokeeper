@@ -19,9 +19,10 @@ from pathlib import Path
 from genokeeper import net, pipeline, refresh_log
 from genokeeper.calibrate import hg002
 from genokeeper.calibrate.records import need_space
-from genokeeper.demo import STORE_FILE, demo_paths
+from genokeeper.demo import demo_paths
 from genokeeper.refresh import FOLDERS, REFRESHED, dated_folders
 from genokeeper.refresh_log import RefreshRecord, SourceOutcome, SourceStatus
+from genokeeper.store.db import check_link, store_path
 
 BASE_CLINVAR = "20260503"
 BASE_CLINVAR_BYTES = 191828677  # the server's Content-Range, read 2026-12-23
@@ -105,9 +106,10 @@ def build(lab: Path, *, threads: int | None) -> tuple[str, str]:
     or the lab's newest ClinVar is not newer than `BASE_CLINVAR`."""
     paths = demo_paths(lab)
     root = paths.repo
-    if (paths.reports / STORE_FILE).exists():
+    check_link(store_path(paths.reports))
+    if store_path(paths.reports).exists():
         raise BuildRefused(
-            f"{paths.reports / STORE_FILE} exists: to build again, delete it, its"
+            f"{store_path(paths.reports)} exists: to build again, delete it, its"
             f" snapshots ({paths.reports / 'snapshots'}) and {root / 'lab' / 'refresh'};"
             " the work caches stay and are reused"
         )

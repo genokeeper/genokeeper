@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any
 
 from genokeeper.config import load_paths
 from genokeeper.env import getenv
+from genokeeper.exits import Exit
 from genokeeper.lang import ENV as LANG_ENV
 from genokeeper.lang import Language, language
 
@@ -46,8 +47,7 @@ LABEL = "local.genokeeper.check-updates"
 # check-updates`, which no longer exists, so `install` and `uninstall` remove it too.
 OLD_LABEL = "local.genomelab.check-updates"
 STALE_DAYS = 35  # a check that has not run for longer than this is silenced
-# The absolute path of terminal-notifier, from install (`$GENOMELAB_NOTIFIER` before the
-# rename, which an agent installed before it still sets).
+# The absolute path of terminal-notifier, from install.
 NOTIFIER_ENV = "GENOKEEPER_NOTIFIER"
 TITLE = "Genokeeper"
 TEST_TEXT: dict[Language, str] = {
@@ -376,7 +376,7 @@ def _command(args: argparse.Namespace) -> int:
             " notification can be proven (brew install terminal-notifier)",
             file=sys.stderr,
         )
-        return 1
+        return Exit.REFUSED
     found = Path(tool)
     try:
         path = install(
