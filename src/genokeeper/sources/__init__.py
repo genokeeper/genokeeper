@@ -17,6 +17,7 @@ import duckdb
 
 from genokeeper.config import Grading
 from genokeeper.evidence.clingen import Curation
+from genokeeper.evidence.clinvar import LostCopies
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.genelists import GeneList
 from genokeeper.store.db import Kind, record_accounting
@@ -41,13 +42,17 @@ class Row:
     where it has none: a gene-level statement), and what its tools measured, whatever its
     grade (`present`; None: nothing), which only `sources.withheld` reads: never stored.
     Nor is the `inheritance` a ClinVar statement was graded with, its own disease's or its
-    gene's, which `sources.promote` pairs it by."""
+    gene's, which `sources.promote` pairs it by, nor what its gene's lost `copies` mean,
+    which that step puts into the reason, nor whether what it states `truncates` the gene (a
+    conflicting ClinVar record and a duplication say nothing else of a loss)."""
 
     variant: Fields | None
     call: Fields | None
     statement: Fields
     measured: Fields | None = None
     inheritance: str | None = None
+    copies: LostCopies | None = None
+    truncates: bool = False
 
 
 @dataclass(frozen=True)

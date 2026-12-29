@@ -1453,7 +1453,21 @@ ClinGen's dosage score calls sufficient (3), or where an expert panel classified
 stars or more; in this release 16 variants, all in PIK3R1): laboratories file recessive losses of function
 under a gene's dominant disease too (SCN4A, COL7A1). In a gene ClinGen scores 3 that no ACMG list holds, a truncating
 variant is that risk whatever its record names: the CGD calls DEPDC5 and HNRNPU recessive, and most of DEPDC5's records
-name no disease curated as dominant alone (BR-254). This is the cautious side, and it misses
+name no disease curated as dominant alone (BR-254). The reason names the disease ClinGen gives for the gene, adds what
+its curators say of carriers who stay well (DEPDC5), and on a variant there that ClinVar does not call truncating, which
+stays no finding, says that this does not rule the disease out. One truncating copy of ABCB4 stays carrier
+status, as ACMG's list has it, with a note that it can itself cause gallstones or cholestasis. These
+texts are chosen after the pairing, which knows how many copies of the gene are hit: in trans, or beside a variant at two
+copies, the reason speaks of both copies; with the phase unknown it says so and what one and both would mean (BR-269). One place counts
+the copies hit (`sources.copies`), from the gene's small variants and the deletions, depth losses, tandem duplications and
+insertions the screens call there; any other gain does not count. A truncating variant with conflicting reports, an unknown genotype, a
+call its table withholds, and a loss called on both copies (that is not calibrated) leave the number not known.
+Two small variants of one recessive gene are placed as possibly on different copies, as their reads show. A screen's loss beside a
+small variant moves neither, because it is not confirmed: each row stays what it is alone and says that both copies would be hit
+only if the loss is real and on the other copy. The variant's row gives the measured chance that such a call is false and what confirms
+it (BR-276). A small variant on one copy inside a deletion or a depth loss speaks against it, so nothing is said there; within 50 bases
+of a deletion's edge, or 1,000 of a depth loss's, it may lie outside, and the sentence stays. A loss of a megabase or more names no gene and is not read here.
+The copy counts of SMN1, STRC and GBA1 are not paired so. This is the cautious side, and it misses
 true risks. In ClinVar's release of 2026-12-08, and before the expert panels' exception, 310 records whose every rated disease a source
 calls dominant are not shown as that risk at one copy: 198
 are no finding and 112 carrier status, as before this rule. Many are real risks: PIK3R1's
