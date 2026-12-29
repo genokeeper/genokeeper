@@ -882,21 +882,6 @@ def test_the_table_reads_the_release_it_was_made_from(
     bupropion = by_id["1445421156"]
     assert not star_alleles.unclassified(bupropion, ("*1", "*22"))
     assert read_pair(bupropion, ("*1", "*22")) is not None
-    # a row with a direction shows every sentence that qualifies it ("no recommendation" by
-    # DPWG, "not clinically actionable"), and the medicines that appear beside PharmCAT's
-    # result show the pharmacokinetic caveat too
-    qualifying = re.compile(r"actionable|no recommendation", re.IGNORECASE)
-    for a in annotations:
-        for key, text in a.texts.items():
-            for row in star_alleles._tsv("allele_texts.tsv"):  # pyright: ignore[reportPrivateUsage]
-                if (row["annotation"], row["key"]) != (a.annotation_id, key):
-                    continue
-                shown = {int(i) for i in row["sentences"].split(",") if i}
-                for i, sentence in enumerate(star_alleles.split_sentences(text)):
-                    if row["direction"] != "none" and qualifying.search(sentence):
-                        assert i in shown, (a.annotation_id, key, sentence)
-                    if a.annotation_id == "1183689931" and "only covers" in sentence:
-                        assert i in shown, (a.annotation_id, key)
     # CYP2D6 and oxycodone: *1xN covers *1x2; a normal and a no function allele is no pair
     oxycodone = by_id["1183617979"]
     copies = read_pair(oxycodone, ("*1x2", "*1"))
@@ -911,6 +896,36 @@ def test_the_table_reads_the_release_it_was_made_from(
         for t in by_id[a].texts.values()
         for r in readings()[digest(t)]
     )
+
+
+@pytest.mark.skipif(
+    not LAB.exists(), reason="the ClinPGx download is not on this machine"
+)
+def test_a_row_shows_every_sentence_that_qualifies_its_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A text that says it covers pharmacokinetics only, or that CPIC or DPWG gives no
+    recommendation, says so on every row made from it: a sentence of that kind that no row
+    shows fails, whatever the medicine."""
+    monkeypatch.undo()
+    qualifying = re.compile(
+        r"only covers the pharmacokinetic|no recommendation|not clinically actionable",
+        re.IGNORECASE,
+    )
+    annotations = {
+        a.annotation_id: a for a in read_clinical_annotations(LAB).annotations
+    }
+    rows = star_alleles._tsv("allele_texts.tsv")  # pyright: ignore[reportPrivateUsage]
+    assert rows
+    for row in rows:
+        text = annotations[row["annotation"]].texts[row["key"]]
+        shown = {int(i) for i in row["sentences"].split(",") if i}
+        if not row["about"]:
+            assert not shown  # a row that speaks of no pair shows no text at all
+            continue
+        for i, sentence in enumerate(star_alleles.split_sentences(text)):
+            if qualifying.search(sentence):
+                assert i in shown, (row["annotation"], row["key"], sentence)
 
 
 # --- what "actionable" says -------------------------------------------------------------
@@ -986,3 +1001,60 @@ def test_no_row_with_a_no_recommendation_sentence_is_actionable(
     ctx = replace(_context(tmp_path), cpic_levels=levels)
     (row,) = source.collect(ctx).rows
     assert row.statement["kind"] == "finding" and row.statement["actionable"] is False
+
+
+PK = "This annotation only covers the pharmacokinetic relationship between CYP2D6 and the drug and does not include evidence about clinical outcomes."
+
+
+def test_the_qualifying_sentences_stand_after_both_alleles_sentences_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pair that takes two texts reads: one allele's sentence, the other's, then the
+    source's pharmacokinetics-only sentence, once; not in the middle, as if it limited the
+    first allele alone."""
+    first = f"Patients with the CYP2D6*1 allele may have increased clearance of the drug. {PK}"
+    second = f"Patients with the CYP2D6*2 allele may have increased clearance of the drug. {PK}"
+    found = {
+        digest(first): [parse_row("*1+*", "none", "0,1")],
+        digest(second): [parse_row("*2+*", "none", "0,1")],
+    }
+    monkeypatch.setattr(star_alleles, "readings", lambda: found)
+    ann = Ann(
+        "20", "CYP2D6*1, CYP2D6*2", "CYP2D6", "2A", ("*1", "*2"), texts=(first, second)
+    )
+    monkeypatch.setattr(
+        star_alleles,
+        "members",
+        lambda: {"20": {("*1", digest(first)), ("*2", digest(second))}},
+    )
+    (read,) = read_clinical_annotations(_download(tmp_path, [ann])).annotations
+    reading = read_pair(read, ("*1", "*2"))
+    assert reading is not None
+    one, two = (
+        "Patients with the CYP2D6*1 allele may have increased clearance of the drug.",
+        "Patients with the CYP2D6*2 allele may have increased clearance of the drug.",
+    )
+    assert reading.text == f"{one} {two} {PK}"
+
+
+@pytest.mark.skipif(
+    not LAB.exists(), reason="the ClinPGx download is not on this machine"
+)
+def test_the_tacrolimus_and_acenocoumarol_annotations_that_give_no_verdict(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Three annotations speak of a dose, which is not kept, so they hold no text and are
+    unread; the fourth (CYP3A4 and tacrolimus) says only that metabolism is faster or
+    slower, so none of its rows has a direction."""
+    monkeypatch.undo()
+    by_id = {a.annotation_id: a for a in read_clinical_annotations(LAB).annotations}
+    for dose in ("982033279", "1451251080", "1184661194"):
+        assert not by_id[dose].texts, dose
+    assert star_alleles.unread(by_id["982033279"])
+    assert star_alleles.unread(by_id["1451251080"])
+    rows = [
+        r
+        for r in star_alleles._tsv("allele_texts.tsv")  # pyright: ignore[reportPrivateUsage]
+        if r["annotation"] == "1183689931"
+    ]
+    assert len(rows) == 4 and {r["direction"] for r in rows} == {"none"}

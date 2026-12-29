@@ -532,7 +532,7 @@ def beside(annotation: Annotation, reported: Collection[Reported]) -> str | None
                 notes.append(
                     f"PharmCAT's report for this run also gives {names} under {gene}"
                     f" ({', '.join(sources)}): ClinPGx's {drug} is {phrase} {names},"
-                    " so the two answer one question"
+                    " a related result, not the same one"
                 )
     return "; ".join(notes) or None
 

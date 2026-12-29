@@ -1099,8 +1099,8 @@ The store holds no dosing text, and the answer gives none:
   source's strength, and send the user to a prescriber or pharmacist with it.
 - `actionable` true means CPIC (level A or B) or DPWG has a guideline for one of its drugs:
   a reason to show the result to a prescriber before that drug is chosen, nothing more. A ClinPGx
-  result is `actionable` only when it is a finding: a typical pair, an unassessed one, and a result
-  whose own text says CPIC or DPWG gives no recommendation ("not clinically actionable") are not.
+  or ClinVar drug result is `actionable` only when it is a finding: a typical pair, an unassessed one, and a
+  ClinPGx result whose own text says CPIC or DPWG gives no recommendation ("not clinically actionable") are not.
 - PharmCAT's HTML report, whose path `genokeeper run` prints, is the user's own to read with
   a prescriber; it holds recommendation text. Never open, read or quote it: it lies under
   `reports/work/`.
