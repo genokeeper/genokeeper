@@ -2,6 +2,7 @@
 
 import json
 import re
+from dataclasses import replace
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -396,10 +397,50 @@ def test_records_that_say_the_same_of_one_gene_are_one_line(tmp_path: Path) -> N
         "text"
     ]
     assert text.count("records: ") == 1
-    assert "VKORC1: response to warfarin; no direction · records: 2" in text
+    assert (
+        "VKORC1: response to warfarin; no direction · records: 2, copies in each: 1"
+        in text
+    )
     # Each stands whole under it, with what else it names and where it was read.
     assert "VKORC1: response to warfarin, phenprocoumon; no direction" in text
     assert all(f"GRCh38 chr1:{n}:" in text or f":{n}:" in text for n in range(1, 6))
+
+
+@pytest.mark.parametrize("told", ["dosage", "direction", "category"])
+def test_records_that_differ_in_what_they_say_stay_apart(
+    told: str, tmp_path: Path
+) -> None:
+    """The copies the person has, and ClinPGx's direction and category."""
+    base = {**CLINPGX, "drugs": [{"drug": "warfarin"}], "category": "Dosage", "direction": "less favourable"}  # fmt: skip
+    values = {"dosage": ("0", "1", "1", "2"),
+              "direction": ("less favourable", "more favourable", "more favourable", None),
+              "category": ("Toxicity", "Efficacy", "Efficacy", "Dosage")}[told]  # fmt: skip
+    rows = []
+    for n, value in enumerate(values, 1):
+        row = Row(f"pharmgkb:{n}", gene="VKORC1", topic="drugs", pos=n, claim=base)
+        own = {"claim": {**base, told: value}} if told in base else {told: value}
+        rows.append(replace(row, **own))
+    con = connect(tmp_path / "store.duckdb")
+    seed(con, rows)
+    con.execute("UPDATE statement SET source_level = 'ClinPGx level 2A'")
+    data = payload(con, None, tmp_path)
+    folds = _rendered(data, tmp_path, "#tab=meds&q=warfarin")["meds"]["details"]
+    merged = [fold["text"] for fold in folds if "records: " in fold["text"]]
+    assert len(merged) == 1 and "records: 2" in merged[0]
+
+
+def test_one_line_of_several_records_prints_open(tmp_path: Path) -> None:
+    rows = [Row(f"clinvar:{n}", gene="VKORC1", pos=n, claim=WARFARIN_RECORD) for n in (1, 2)]  # fmt: skip
+    data = _data(tmp_path, *rows)
+
+    def shown(*events: str) -> list[bool]:
+        actions = [("window", "#tab=meds&q=warfarin", event) for event in events]
+        folds = _rendered(data, tmp_path, "#tab=meds&q=warfarin", actions)["meds"]
+        return [x["open"] for x in folds["details"] if "records: " in x["text"]]
+
+    assert shown() == [False]
+    assert shown("beforeprint") == [True]
+    assert shown("beforeprint", "afterprint") == [False]
 
 
 def test_no_change_is_said_only_of_a_gene_pharmcat_read_whole(tmp_path: Path) -> None:
