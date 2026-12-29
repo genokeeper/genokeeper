@@ -19,6 +19,7 @@ from genokeeper.config import Grading
 from genokeeper.evidence.clingen import Curation
 from genokeeper.evidence.clinvar import LostCopies
 from genokeeper.evidence.frequency import FafTable
+from genokeeper.evidence.pharmgkb import Annotation
 from genokeeper.genelists import GeneList
 from genokeeper.store.db import Kind, record_accounting
 from genokeeper.store.writer import StoreWriter
@@ -84,9 +85,9 @@ class RunContext:
     source_version: str  # the ClinVar release date
     # CPIC's level of each (gene, drug) pair (`evidence.pgx.load_cpic_levels`).
     cpic_levels: Mapping[tuple[str, str], str] = field(default_factory=dict)
-    # vid -> the ClinPGx annotations the run states at that allele, in words
-    # (`evidence.pharmgkb.by_vid`), which a ClinVar drug_response claim there points to.
-    clinpgx: Mapping[str, str] = field(default_factory=dict)
+    # vid -> the ClinPGx annotations the run states at that allele (`evidence.pharmgkb.by_vid`);
+    # a ClinVar drug_response claim there points to those on its own medicine and gene.
+    clinpgx: Mapping[str, Sequence[Annotation]] = field(default_factory=dict)
     # The genes this run's PharmCAT report calls, unresolved ones left out
     # (`evidence.pgx.unresolved`): a drug_response claim there is graded on the gene's call.
     gene_calls: frozenset[str] = frozenset()

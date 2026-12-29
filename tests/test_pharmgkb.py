@@ -37,6 +37,7 @@ from genokeeper.evidence.pharmgkb import (
     clinvar_alleles,
     directions,
     genotype_label,
+    in_words,
     left_by_drug,
     left_by_pharmcat,
     locate,
@@ -1155,16 +1156,23 @@ def test_one_row_per_variant_on_clinpgx(tmp_path: Path) -> None:
     record names no genotype, so it draws no conclusion there, at any genotype: ClinPGx's own
     statements do, each for its drugs. A claim at another allele of the rsID is not touched."""
     labels = ("AA", "AG", "GG")
-    mthfr = Ann("1000000002", "rs900002", "MTHFR", "2A", labels, worse=("AA",))
-    weaker = Ann("1000000001", "rs900002", "MTHFR", "2B", labels, worse=("AA",))
+    drugs = "methotrexate"
+    mthfr = Ann(
+        "1000000002", "rs900002", "MTHFR", "2A", labels, drugs=drugs, worse=("AA",)
+    )
+    weaker = Ann(
+        "1000000001", "rs900002", "MTHFR", "2B", labels, drugs=drugs, worse=("AA",)
+    )
     read = read_clinical_annotations(_download(tmp_path, [weaker, mthfr]))
     allele = ("chr1", 11796321, "G", "A")
     ctx = replace(
         _context(tmp_path),
         clinpgx=by_vid((a, allele) for a in read.annotations),
     )
-    named = "1000000002 (level 2A: somedrug), 1000000001 (level 2B: somedrug)"
-    assert ctx.clinpgx == {"GRCh38:chr1:11796321:G:A": named}
+    named = "1000000002 (level 2A: methotrexate), 1000000001 (level 2B: methotrexate)"
+    assert {v: in_words(f) for v, f in ctx.clinpgx.items()} == {
+        "GRCh38:chr1:11796321:G:A": named
+    }
     kept = next(a for a in read.annotations if a.level == "2A")
     rows = (
         PharmGkbSource([(kept, allele, _called("1"), RELIABLE)], 1, {}, read.created)
@@ -1200,9 +1208,9 @@ def test_one_row_per_variant_on_clinpgx(tmp_path: Path) -> None:
     many = [
         (replace(kept, annotation_id=f"30{i}", level="3"), allele) for i in range(5)
     ]
-    text = by_vid([*many, (kept, allele)])[claim.vid]
-    assert text.startswith("1000000002 (level 2A: somedrug), 300 (level 3: ")
-    assert text.endswith("303 (level 3: somedrug) and 1 more")
+    text = in_words(by_vid([*many, (kept, allele)])[claim.vid])
+    assert text.startswith("1000000002 (level 2A: methotrexate), 300 (level 3: ")
+    assert text.endswith("303 (level 3: methotrexate) and 1 more")
 
 
 @pytest.mark.parametrize("dosage", ["0", "1", "2"])
@@ -1224,6 +1232,7 @@ def test_clinvars_record_draws_no_conclusion_where_clinpgx_gives_none(
         "F2",
         "2B",
         ("AA", "AG", "GG"),
+        drugs="contraceptives",
         category="Toxicity",
         texts=(
             text.format("AA", "an increased", "GG"),
@@ -1278,3 +1287,64 @@ def test_clinvars_record_draws_no_conclusion_where_clinpgx_gives_none(
     )
     with pytest.raises(CallMismatch, match="1 unassessed claims on a known call"):
         check_calls(con, run_id)
+
+
+def _carried_record(condition: str, gene: str, vid: str) -> Claim:
+    chrom, pos, ref, alt = vid.split(":")[1:]
+    return Claim(
+        variation_id=16899,
+        gene=gene,
+        clnsig="drug_response",
+        clnrevstat="criteria_provided,_multiple_submitters,_no_conflicts",
+        disease_ids="",
+        condition=condition,
+        chrom=chrom,
+        pos=int(pos),
+        ref=ref,
+        alt=alt,
+        vid=vid,
+        rsid="rs4244285",
+    )
+
+
+@pytest.mark.parametrize(
+    ("annotation_drug", "annotation_gene", "same"),
+    [
+        ("clopidogrel", "CYP2C19", True),
+        ("phenytoin", "CYP2C19", False),  # another medicine: it takes nothing
+        ("clopidogrel", "CYP2C9", False),  # the same medicine in another gene
+        ("HMG-CoA reductase inhibitors", "CYP2C19", False),
+    ],
+)
+def test_only_a_clinpgx_annotation_on_the_same_medicine_and_gene_takes_a_clinvar_record(
+    tmp_path: Path, annotation_drug: str, annotation_gene: str, same: bool
+) -> None:
+    """CYP2C19 rs4244285 and clopidogrel (CPIC level A), carried: a ClinPGx annotation at the
+    allele about phenytoin neither makes the record unassessed nor takes its flag. PR 226's
+    ruling: the same medicine AND the same gene."""
+    ann = Ann("1448615589", "rs4244285", annotation_gene, "3", drugs=annotation_drug)
+    (read,) = read_clinical_annotations(_download(tmp_path, [ann])).research
+    allele = ("chr10", 94781859, "G", "A")
+    vid = "GRCh38:chr10:94781859:G:A"
+    claim = _carried_record(
+        "not_provided|Clopidogrel_response|MEPHENYTOIN", "CYP2C19", vid
+    )
+    ctx = replace(
+        _context(tmp_path),
+        clinpgx=by_vid([(read, allele)]),
+        cpic_levels={("CYP2C19", "clopidogrel"): "A"},
+    )
+    grade = grade_claim(claim, _called("1"), ctx, None)
+    (row,) = (
+        ClaimsSource(ClaimSet([claim], 1, {}), [(claim, _called("1"), RELIABLE)])
+        .collect(ctx)
+        .rows
+    )
+    if same:
+        assert grade.kind == "unassessed"
+        assert row.statement["actionable"] is False
+        assert str(row.statement["reason"]).count("1448615589") == 1
+    else:
+        assert grade.kind == "finding"
+        assert row.statement["actionable"] is True
+        assert "1448615589" not in str(row.statement["reason"])

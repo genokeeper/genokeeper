@@ -728,7 +728,7 @@ the allele to another gene's result (HLA-A and HLA-C with allopurinol, linked to
 the result separate. A ClinPGx row is `actionable` only when it is a finding in a CPIC level A or B pair and none of its annotation's texts says
 CPIC or DPWG gives no recommendation ("not clinically actionable"; `says_no_recommendation`): a typical pair (`*1/*1`) or an unassessed one tells the
 prescriber nothing. A ClinVar drug-response record in such a gene is limited, graded on the gene's call,
-unless a ClinPGx annotation has a row at its allele. There, and in any other gene, ClinPGx's level of the same variant
+unless a ClinPGx annotation on the same medicine and gene has a row at its allele (one about another medicine at the allele takes nothing from it). There, and in any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
 the research layer); the ClinVar record of that variant stays a limited row whose reason names
 the annotations. ClinVar's record does not say which genotype it means or in which direction, so

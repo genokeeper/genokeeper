@@ -431,10 +431,19 @@ def _named_by_gene(reported: Collection[Reported]) -> dict[str, set[str]]:
     named: dict[str, set[str]] = {}
     for gene, drug, _ in reported:
         named.setdefault(gene, set()).add(drug.lower())
-    for drugs in named.values():
-        if drugs & _STATINS:
-            drugs.add(_STATIN_CLASS)
-    return named
+    return {gene: _with_class(drugs) for gene, drugs in named.items()}
+
+
+def _with_class(drugs: set[str]) -> set[str]:
+    """`drugs`, the statin class added where one of them is a statin."""
+    return drugs | {_STATIN_CLASS} if drugs & _STATINS else drugs
+
+
+def _names_one(annotation: Annotation, named: set[str]) -> bool:
+    """Whether one of the annotation's drugs is among `named`: the comparison that makes two
+    results about the same medicine, for PharmCAT's report (`left_by_drug`) and for ClinVar's
+    record (`on_the_medicine`)."""
+    return bool(named.intersection(d.lower() for d in annotation.drugs))
 
 
 def left_by_drug(
@@ -451,10 +460,7 @@ def left_by_drug(
         a
         for a in annotations
         if not a.pharmcat_genes
-        or not all(
-            named.get(gene, set()).intersection(d.lower() for d in a.drugs)
-            for gene in a.pharmcat_genes
-        )
+        or not all(_names_one(a, named.get(gene, set())) for gene in a.pharmcat_genes)
     ]
     return left, len(annotations) - len(left)
 
@@ -563,24 +569,40 @@ def validity(level: str) -> Validity:
     return Validity.LIMITED if level == RESEARCH_LEVEL else LEVELS[level]
 
 
-def by_vid(located: Iterable[tuple[Annotation, Allele]]) -> dict[str, str]:
-    """The `located` annotations at each allele, keyed by its vid, in words for the reason of
-    ClinVar's drug_response record there: the strongest `NAMED` (1B, 2A, 2B, 3), each with its
-    level and drugs, and how many more."""
+def by_vid(located: Iterable[tuple[Annotation, Allele]]) -> dict[str, list[Annotation]]:
+    """The `located` annotations at each allele, keyed by its vid, the strongest level first."""
     at: dict[str, list[Annotation]] = {}
     for a, allele in sorted(located, key=lambda p: (p[0].level, p[0].annotation_id)):
         at.setdefault(make_vid(*allele), []).append(a)
-    named = {
-        vid: ", ".join(
-            f"{a.annotation_id} (level {a.level}: {', '.join(a.drugs)})"
-            for a in found[:NAMED]
-        )
-        for vid, found in at.items()
-    }
-    more = {vid: len(found) - NAMED for vid, found in at.items()}
-    return {
-        v: t + (f" and {more[v]} more" if more[v] > 0 else "") for v, t in named.items()
-    }
+    return at
+
+
+def on_the_medicine(
+    found: Sequence[Annotation], gene: str, condition: str
+) -> list[Annotation]:
+    """Of the annotations `found` at an allele, those about the gene and the medicine that
+    ClinVar's drug_response record there names in its `condition`: PR 226's rule, the same
+    medicine AND the same gene (a statin stands for its class). An annotation about another
+    medicine at the allele neither makes the record unassessed nor takes its flag."""
+    text = condition.lower().replace("_", " ")
+
+    def in_text(drug: str) -> bool:  # a word of it: "phenytoin" is not in "mephenytoin"
+        return re.search(rf"(?<![a-z]){re.escape(drug)}(?![a-z])", text) is not None
+
+    named = {d.lower() for a in found for d in a.drugs if in_text(d.lower())}
+    named |= {s for s in _STATINS if in_text(s)}
+    named = _with_class(named)
+    return [a for a in found if gene in a.gene.split(";") and _names_one(a, named)]
+
+
+def in_words(found: Sequence[Annotation]) -> str:
+    """Annotations in words for the reason of ClinVar's drug_response record: the strongest
+    `NAMED` (1B, 2A, 2B, 3), each with its level and drugs, and how many more."""
+    text = ", ".join(
+        f"{a.annotation_id} (level {a.level}: {', '.join(a.drugs)})"
+        for a in found[:NAMED]
+    )
+    return text + (f" and {len(found) - NAMED} more" if len(found) > NAMED else "")
 
 
 def _rs_numbers(value: object) -> set[str]:
