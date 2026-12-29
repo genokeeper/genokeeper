@@ -108,6 +108,10 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   another: T1K writes the same alleles in a new order each time, and the order no longer counts. Nor does the way a
   machine compresses the allele frequencies behind the runs of homozygosity. A table you have must be built once more
   for this version, as said above for the new versions of the tools (BR-261, BR-263).
+- T1K now always reads its HLA index in the same order. Before, between two alleles that fit the reads equally well, its
+  answer depended on the order in which your index happened to be built. You need not build or download anything: **your
+  next run types HLA with T1K once more**, from the reads it has already picked out, and the drug report after it. The
+  alignment, the calls and OptiType are not repeated (BR-267).
 - Illumina reads are still refused, now by name: the message gives the instrument and the issue to follow
   ([#75](https://github.com/genokeeper/genokeeper/issues/75)). The calibration commands take `--platform illumina`, to
   measure the error rates those reads need. Nothing changes for a DNBSEQ-T7 genome.

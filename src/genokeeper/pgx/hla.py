@@ -27,7 +27,8 @@ from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Literal
 
-from genokeeper.containers import PLATFORM, run_container
+from genokeeper.checksum import write_sorted_fasta
+from genokeeper.containers import PLATFORM, run_container, shared_folder
 from genokeeper.pgx.outside import LABEL, CallerFailed, OutsideCall
 from genokeeper.tools import gated, run_tool
 
@@ -51,7 +52,7 @@ type HlaCall = tuple[str | None, str | None]
 
 
 def t1k_index(lab: Path) -> Path:
-    """Where the bootstrap files T1K's HLA index (`step_t1k`)."""
+    """Where the bootstrap files T1K's HLA index (`step_t1k`), its records in any order."""
     return lab / "t1k" / f"IPD-IMGT-HLA-{IMGT_HLA_VERSION}" / T1K_INDEX
 
 
@@ -172,24 +173,27 @@ def run_optitype(fq1: Path, fq2: Path, out_dir: Path) -> dict[str, HlaCall]:
 
 def run_t1k(fq1: Path, fq2: Path, out_dir: Path, *, index: Path) -> dict[str, HlaCall]:
     """T1K on the paired reads (both in one directory) with the HLA `index`
-    (`t1k_index`), as WGS, offline; its files stay in `out_dir`. Raises `CallerFailed`
-    without a genotype table."""
+    (`t1k_index`), as WGS, offline; its files stay in `out_dir`. T1K reads a sorted copy of
+    the index: between alleles that fit equally well it takes the first, and each build of
+    the index has another order (BR-267). Raises `CallerFailed` without a genotype table."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    run_container(
-        "t1k",
-        [
-            "run-t1k", "-1", f"/hla-in/{fq1.name}", "-2", f"/hla-in/{fq2.name}",
-            "--preset", "hla-wgs", "-f", f"/t1k-index/{index.name}",
-            "-o", T1K_PREFIX, "--od", "/t1k-out",
-        ],
-        mounts=[
-            (fq1.parent, "/hla-in", True),
-            (index.parent, "/t1k-index", True),
-            (out_dir, "/t1k-out", False),
-        ],
-        platform=PLATFORM,
-        label=LABEL,
-    )  # fmt: skip
+    with shared_folder(out_dir, ".index-") as folder:
+        write_sorted_fasta(index, folder / index.name)
+        run_container(
+            "t1k",
+            [
+                "run-t1k", "-1", f"/hla-in/{fq1.name}", "-2", f"/hla-in/{fq2.name}",
+                "--preset", "hla-wgs", "-f", f"/t1k-index/{index.name}",
+                "-o", T1K_PREFIX, "--od", "/t1k-out",
+            ],
+            mounts=[
+                (fq1.parent, "/hla-in", True),
+                (folder, "/t1k-index", True),
+                (out_dir, "/t1k-out", False),
+            ],
+            platform=PLATFORM,
+            label=LABEL,
+        )  # fmt: skip
     result = out_dir / f"{T1K_PREFIX}_genotype.tsv"
     if not result.is_file():
         raise CallerFailed(f"T1K wrote no {result.name} in {out_dir}")
