@@ -350,9 +350,9 @@ min_reciprocal_overlap = 0.5
 # 2020 and without an arm64 build.
 max_depth_ratio = 0.7
 # From this length the depth decides (owner, 2026-11-14): a heterozygous deletion of a megabase
-# or more halves the read depth along it, so a call whose depth ratio does not drop below
-# max_depth_ratio is withheld, its value kept. On HG002's demo run 24 of the 25 shown calls of
-# 1 Mb or more (up to 223 Mb, all DELLY's alone) had ratios of 0.88-8.3.
+# or more, in every cell, halves the read depth along it, so a call whose depth ratio does not
+# drop below max_depth_ratio is withheld, its value kept. The ratio is over the bases a read can cover
+# (`callers.over_readable`): on public HG002 all 25 shown calls of 1 Mb or more have 0.89-8.3.
 depth_decides_from = 1000000
 # A shown deletion is "likely present" when its class's chance of being false is below
 # this, so its chance of being true above 0.9, else "possible" (design decision, 2026-10-27;

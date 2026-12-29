@@ -59,6 +59,7 @@ from fixtures.genome_mini import (
     FakeVerifyBamID,
     FakeWhatsHap,
     GenomeLab,
+    dellys_ratio,
     write_calibration,
     write_cnv,
     write_deletions,
@@ -818,6 +819,7 @@ def genome(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Genome:
     monkeypatch.setattr(smn, "run_container", fake_slice3d.over(fake_stage3))
     monkeypatch.setattr(expansionhunter, "run_tool", fake_stage3.tool)
     fake_deletions = FakeDeletions()
+    monkeypatch.setattr(pipeline, "over_readable", dellys_ratio)
     for module in (deletion_callers, deletion_truvari):
         monkeypatch.setattr(module, "run_container", fake_slice3d.over(fake_deletions))
     for module in (cnv_callers, insertions, paralogs):

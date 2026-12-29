@@ -103,7 +103,7 @@ from genokeeper.config import Grading, Paths, QcThresholds, grch38_fasta, load_g
 from genokeeper.containers import DockerUnavailable
 from genokeeper.deletions.exons import load_spans, locus_span
 from genokeeper.deletions.files import sv_files
-from genokeeper.deletions.screen import CallClass
+from genokeeper.deletions.screen import CallClass, Deletion
 from genokeeper.evidence.clingen import DOSAGE_FILE, RECURRENT_FILE, REGIONS_FILE
 from genokeeper.evidence.frequency import faf_folder
 from genokeeper.evidence.pgx import CPIC_FILES
@@ -834,6 +834,12 @@ class FakeStage3:
                 for row in rows
             )
         return ""
+
+
+def dellys_ratio(calls: list[Deletion], *_: object) -> list[Deletion]:
+    """Stands in for `pipeline.over_readable` where the lab's FASTA lacks chr20's bases,
+    which `FakeDeletions`' megabase calls lie on: the ratios stay DELLY's."""
+    return calls
 
 
 class FakeDeletions:

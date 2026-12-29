@@ -278,6 +278,7 @@ from genokeeper.deletions.callers import (
     caller_min_length,
     deletions_only,
     filter_expression,
+    over_readable,
     run_delly,
     run_dysgu,
 )
@@ -2884,6 +2885,7 @@ def deletion_steps(
     if union is None:
         return DeletionResults(None, failed), steps
     called = read_union(union.path.parent)
+    called = over_readable(called, fasta, t)
     return DeletionResults(called, failed), steps
 
 

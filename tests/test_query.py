@@ -664,6 +664,17 @@ def test_grch38_row_on_a_sex_chromosome_is_noted(
     assert (HAPLOID_DOSAGE_NOTE in capsys.readouterr().out) is noted
 
 
+def test_a_gene_finds_an_event_that_names_it(con: duckdb.DuckDBPyConnection) -> None:
+    """A withheld megabase deletion is one statement without a gene of its own; a question
+    about any gene in its claim's `genes_hit` finds it, one about another does not."""
+    claim = {"schema": "genomelab.claim/1", "genes_hit": {"BRCA2": [2], "GJB2": [1]}}
+    row = Row("deletions:large:chr13:1-2", kind="unassessed", gene=None, level=None)
+    seed(con, [replace(row, claim=claim, reason="not graded")])
+    for gene, total in (("BRCA2", 1), ("gjb2", 1), ("CFTR", 0)):
+        found = query(con, None, Filters(gene=gene), list_unassessed=True)
+        assert found.unassessed["total"] == total, gene
+
+
 @pytest.mark.parametrize("text", ["ovarian", "LIKELY_PATH", "clinvar:41", "brca"])
 def test_text_searches_gene_condition_classification_and_id(
     con: duckdb.DuckDBPyConnection, text: str

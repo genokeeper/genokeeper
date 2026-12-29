@@ -1351,7 +1351,10 @@ sample only). Ask for them with `--gene SMN1`, `--gene <gene>` or `--topic ances
 Deletions of 50 bp or more over an exon (± 20 bp) of an ACMG SF or carrier Tier 3 gene are
 screened from two callers, DELLY and Dysgu, matched by Truvari: each shown deletion is a
 statement `deletions:<gene>:<chrom>:<pos>-<end>` (source `deletions`, `marker.grch38`
-ending in `<DEL>`), one per gene it hits. Deletions under 50 bp are the small-variant
+ending in `<DEL>`), one per gene it hits; one of 1 Mb or more that the read depth contradicts is
+one unassessed statement `deletions:large:<chrom>:<pos>-<end>` without a gene, its genes under
+`claim.genes_hit` (`query --gene` finds it by each): most likely false, or in only some of
+the cells, so say it was not graded and why, never that the genes are deleted. Deletions under 50 bp are the small-variant
 track's; a deletion common in gnomAD-SV is not shown.
 
 - A deletion counts as a loss of function only where 1e's predicted ones do: in a carrier

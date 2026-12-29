@@ -219,7 +219,8 @@ never as a result.
 
 Every class's point estimate stays above `[deletions] likely_below` (0.1), so every event with
 a rate reads "possible", none "likely". No call is weak evidence of no event: the found column is the screen's reach. The
-insertion rates are if anything high (BR-037). Eight classes have an interval wider than 0.5
+insertion rates are if anything high: that table widened each target by the inserted length, which the next
+build does not (BR-037). Eight classes have an interval wider than 0.5
 and are kept as measured: the depth gains of 1-5 kb called by both callers with an end masked,
 and by DELLY alone with a junction, masked or not; the depth gains of 5-500 kb with a
 junction, by both callers with an end masked and by DELLY alone with none; and the deletions of
@@ -229,8 +230,14 @@ or not.
 From `[deletions] depth_decides_from` (1 Mb) the depth decides: a heterozygous deletion that
 long halves the read depth along it, so a call whose DELLY depth ratio does not drop below
 `max_depth_ratio` is withheld (unassessed, its value under `claim.withheld`) whatever its
-class's rate; in a gene the gene gate stops it stays a non-finding. On HG002's demo run it withheld 24 of the 25 shown calls of 1 Mb or more (up to
-223 Mb, DELLY's alone, ratios 0.88 to 8.3), which made about 80 per-gene results.
+class's rate. From that length the ratio is taken over the bases a read can cover: DELLY counts the
+centromere and other gaps too, which can make a false call look like a loss (BR-044). The correction only ever
+raises a ratio, except where the call reaches a chromosome's end or a gap, and even a true loss would not read below
+the bound: there the inside is compared with the better-covered side alone. Such an event is one statement,
+`deletions:large:<chrom>:<pos>-<end>`, which names every gene it hits under `claim.genes_hit`, and `query --gene`
+finds it by any of them. A call the depth supports keeps a statement per gene. On public HG002 (PCR-free) all 25
+shown calls of 1 Mb or more are withheld (up to 223 Mb, ratios 0.89 to 8.3; the lowest was 0.69 before): 25
+statements where there were 97. The deletion table leaves such calls out of its rates.
 
 Slice 3e's repeat loci run from the one `expansionhunter` image, now built from source:
 `uv run python -m genokeeper.containers build expansionhunter` (or the bootstrap), then `uv

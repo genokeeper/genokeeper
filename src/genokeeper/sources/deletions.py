@@ -13,7 +13,9 @@ research; elsewhere a non-finding, its reason saying why. Each is worded by its 
 chance of being false: "likely present" below `likely_below`, else "possible", always "needs confirmation by MLPA, a microarray, qPCR or
 long reads"; a class whose band the table did not measure, and a call of `depth_decides_from`
 or more whose depth ratio does not drop (`DEPTH_DISAGREES`), is withheld (unassessed, no vid,
-`NOT_MEASURED`, its claim's `withheld` keeping the grade it would have). Each deletion's `variant` and `call` rows go on its first statement only.
+`NOT_MEASURED`, its claim's `withheld` keeping the grade it would have). The second is one
+statement per event (`deletions:large:<locus>`, no gene, its claim's `genes_hit` naming them): the
+depth speaks of the event, and one false call of 200 Mb would fill a line per gene. Each deletion's `variant` and `call` rows go on its first statement only.
 
 Slice 3d's copy-number and insertion screens are the same source in their own words
 (`Wording`: the tool every row names, the noun, the claim type, the test that confirms, the
@@ -30,7 +32,13 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from genokeeper.deletions.screen import CallClass, Deletion, Shown, warnings
+from genokeeper.deletions.screen import (
+    CallClass,
+    Deletion,
+    Shown,
+    depth_disagrees,
+    warnings,
+)
 from genokeeper.evidence.clinvar import placement
 from genokeeper.evidence.predicted import BOTH_COPIES, GENETICIST_NOTE, lof_gene_gate
 from genokeeper.genelists import carrier_genes, gene_mode
@@ -65,8 +73,8 @@ type Rate = tuple[float, float, float]
 NOT_MEASURED = "not calibrated: no {} calls measured"
 # Why a call of `depth_decides_from` or more whose depth ratio does not drop is withheld.
 DEPTH_DISAGREES = (
-    "not graded: a deletion this long would halve the read depth along it, and DELLY's"
-    " depth ratio does not drop"
+    "not graded: a deletion this long, in every cell, would halve the read depth along it,"
+    " and DELLY's depth ratio does not drop"
 )
 
 
@@ -305,13 +313,7 @@ class DeletionSource:
         rate = self.p_wrong(c)
         t = ctx.grading.deletions
         likely = rate is not None and rate[0] < t.likely_below
-        ratio = d.depth_ratio
-        if rate is None:
-            why = NOT_MEASURED.format(c.band)
-        elif d.length >= t.depth_decides_from and ratio is not None:
-            why = DEPTH_DISAGREES if ratio >= t.max_depth_ratio else None
-        else:
-            why = None
+        why = NOT_MEASURED.format(c.band) if rate is None else None
         depth = self.depth_support.get((d.chrom, d.pos, d.end))
         place = self.place or self._place
         rows: list[Row] = []
@@ -344,12 +346,7 @@ class DeletionSource:
                 "plus_clinical_exons": list(shown.plus_clinical.get(gene, ())),
                 "callers": dict(d.callers),
                 "depth_ratio": d.depth_ratio,
-                "class": {
-                    "band": c.band,
-                    "evidence": c.evidence,
-                    "repeat": c.repeat,
-                    "masked": c.masked,
-                },
+                "class": _class(c),
                 "gnomad_sv": None if p is None else {"id": p.id, "af": p.af},
                 "false_call_rate": None if rate is None else list(rate),
             }
@@ -391,8 +388,53 @@ class DeletionSource:
             )
         return rows
 
+    def _large_row(self, ctx: RunContext, shown: Shown) -> Row:
+        """The one statement of an event the depth contradicts (`depth_disagrees`)."""
+        d, c, w = shown.deletion, shown.call_class, self.wording
+        place = self.place or self._place
+        placed = [place(ctx, gene, shown)[:2] for gene in shown.exons]
+        topics = [topic for _, topic in placed if topic is not None]
+        topic = Topic.RISKS if Topic.RISKS in topics else [*topics, Topic.RESEARCH][0]
+        finding = any(kind is Kind.FINDING for kind, _ in placed)
+        claim: dict[str, object] = {
+            "schema": CLAIM_SCHEMA,
+            "type": w.claim_type,
+            "genes_hit": {gene: list(exons) for gene, exons in shown.exons.items()},
+            "chrom": d.chrom,
+            "start": d.pos + 1,
+            "end": d.end,
+            "length": d.length,
+            "callers": dict(d.callers),
+            "depth_ratio": d.depth_ratio,
+            "class": _class(c),
+        }
+        claim[WITHHELD] = [
+            withheld_entry(
+                DEPTH_DISAGREES,
+                {key: claim[key] for key in ("genes_hit", *_EVENT) if key in claim},
+                would_be=Kind.FINDING if finding else Kind.NON_FINDING,
+                significance=w.possible_for(d),
+                confirm=w.confirm_by,
+            )
+        ]
+        locus = f"{d.chrom}:{d.pos}-{d.end}"
+        statement = self._statement(
+            ctx,
+            f"{self.tool}:large:{locus}",
+            kind=str(Kind.UNASSESSED),
+            vid=None,
+            gene=None,
+            claim=json.dumps(claim),
+            validity=str(Validity.LIMITED),
+            reason=DEPTH_DISAGREES,
+            topic=str(topic),
+            source_id=locus,
+        )
+        return Row(None, None, statement)
+
     def collect(self, ctx: RunContext) -> Collected:
-        """The screen's statement, then one per shown deletion and gene."""
+        """The screen's statement, then one per shown deletion and gene, or one per event
+        the depth contradicts."""
         rows = (
             [self._screen_row(ctx, extra=self.screen_claim)] if self.screen_row else []
         )
@@ -400,7 +442,10 @@ class DeletionSource:
             return Collected(self.tool, rows, {}, input_rows=len(rows), dropped={})
         seen: set[str] = set()
         for shown in self.shown:
-            rows += self._gene_rows(ctx, shown, seen)
+            if depth_disagrees(shown.deletion, ctx.grading.deletions):
+                rows.append(self._large_row(ctx, shown))
+            else:
+                rows += self._gene_rows(ctx, shown, seen)
         return Collected(
             tool=self.tool,
             rows=rows,
@@ -419,6 +464,15 @@ def _recall(recall: Mapping[str, Mapping[str, tuple[int, int]]], nouns: str) -> 
         for band, per in recall.items()
     )
     return f"on HG002's libraries the screen found {bands} truth {nouns}"
+
+
+def _class(c: CallClass) -> dict[str, object]:
+    return {
+        "band": c.band,
+        "evidence": c.evidence,
+        "repeat": c.repeat,
+        "masked": c.masked,
+    }
 
 
 def _dosage(gt: str) -> str:

@@ -112,6 +112,19 @@ calibration tables first (below).
   same on public HG002 in every step that was compared, those of the alignment among them. An upgrade no longer repeats the alignment, the calls or a calibration
   table. The quality check and a few short steps still run again. On Linux the bootstrap stays with samtools and
   bcftools 1.24, because no mosdepth package is built for 1.25 there yet.
+- **A false deletion of a large piece of a chromosome is no longer shown gene by gene.** A real deletion of a million
+  letters or more halves the number of reads along it. The check for that counted places no read can cover, such
+  as the middle of a chromosome, and so let one false call through on the public genome HG002: a deletion of
+  52.7 million letters that read as a possible loss of DPYD, a drug gene. The check now leaves those places out, and
+  each such call is one "not graded" line that names its genes. On HG002, 97 lines become 25, and the DPYD one is
+  gone (BR-044). A real loss of a chromosome's end, which the check held back, is now shown. The first
+  `genokeeper refresh` after the update lists the old lines as removed; `changes --gene` finds the new one by any of its
+  genes.
+- The calibration of large deletions no longer counts the calls that check withholds, and the calibration of
+  insertions treats an insertion as one point, whatever its length, so its rates of false calls come out slightly
+  lower (BR-037). **Run `uv run genokeeper calibrate` again**: the `deletions`, `insertions` and `cnv` tables have to
+  be built anew, and until then those three screens are not assessed. The alignment and the variant calling
+  are not repeated.
 
 ## [0.5.1] — 2026-12-29
 
