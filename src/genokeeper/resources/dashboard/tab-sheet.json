@@ -51,18 +51,22 @@
     }
   },
   "sheet_caution": {"en": "Note", "ru": "Важно"},
-  "sheet_genes": {
+  "sheet_medicine_lists": {
     "en": {
-      "not_read": "Genes not read",
+      "not_read": "Genes and alleles not read",
       "partly": "Genes read in part, or whose result has an unknown effect",
-      "weaker": "Genes with a result of weak evidence, not printed here",
-      "ordinary": "Ordinary result for the variants the guideline names"
+      "apart": "Medicines with a result that is not printed here",
+      "advice": "Medicines for which the guideline keeps the dose and adds advice",
+      "ordinary": "Ordinary result for the variants the guideline names",
+      "no_guideline": "Medicines that no dosing guideline here covers"
     },
     "ru": {
-      "not_read": "Гены не прочитаны",
+      "not_read": "Гены и аллели не прочитаны",
       "partly": "Гены прочитаны не полностью или влияние результата неизвестно",
-      "weaker": "Гены, где есть результат со слабыми данными, здесь он не напечатан",
-      "ordinary": "Обычный результат по вариантам, названным в руководстве"
+      "apart": "Препараты, для которых есть результат, но здесь он не напечатан",
+      "advice": "Препараты, для которых руководство оставляет дозу прежней, но даёт совет",
+      "ordinary": "Обычный результат по вариантам, названным в руководстве",
+      "no_guideline": "Препараты, для которых здесь нет руководства по дозам"
     }
   },
   "sheet_tests": {

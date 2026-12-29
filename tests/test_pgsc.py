@@ -1084,6 +1084,8 @@ def test_a_score_evaluated_only_in_mixed_samples_says_so() -> None:
             "where it is likely less accurate",
         ),
         ("GWAS SAS 100%", "CSA", "the ancestry it was mostly built on"),
+        ("GWAS EUR 50%, EAS 50%", "EUR", "the ancestry it was mostly built on"),
+        ("GWAS EUR 49.9%, EAS 50.1%", "EUR", "where it is likely less accurate"),
         ("GWAS MAE 100%", "EUR", "where it is likely less accurate"),
     ],
 )
@@ -1237,6 +1239,28 @@ def test_a_score_whose_file_cannot_be_read_is_unassessed_alone(tmp_path: Path) -
     assert _statement(con, "pgsc_calc:PGS000001")["kind"] == "finding"
 
 
+def test_a_weak_or_laboratory_score_with_a_broken_file_still_says_what_is_more_exact(
+    tmp_path: Path,
+) -> None:
+    told = {"exact_test": "the more exact test: a scan"}
+    marked = {"lab_test": True}
+    unread = f"the scoring program cannot read this score's file ({FAULT})"
+    for has, said in ((told, told["exact_test"]), (marked, LAB_MARK)):
+        chosen = PrsSource(
+            [replace(CAD, weak=True, **has)], {}, apoe=(), faults={CAD.pgs_id: FAULT}
+        )
+        score = replace(_ADHD, **has)
+        for source in (
+            chosen,
+            ResearchScoreSource([score], {}, faults={_ADHD.pgs_id: FAULT}),
+            ResearchScoreSource([score], {}, failed="no Docker"),
+        ):
+            row = source.collect(_context(tmp_path, "r1")).rows[0]
+            reason = str(row.statement["reason"])
+            assert said in reason
+            assert reason.startswith((unread, "research run failed: no Docker"))
+
+
 def test_a_broken_files_own_text_stays_one_short_line_of_the_reason() -> None:
     said = _unreadable("unknown column " + "say this\n" * 500)
     assert "\n" not in said and len(said) < 200
@@ -1253,6 +1277,29 @@ def test_a_group_with_only_a_small_evaluation_reads_its_size() -> None:
     assert validity is Validity.LIMITED and (why or "").endswith(small)
     assert small not in (prs_validity(score, _result(0.9, "EAS"))[1] or "")
     assert prs_validity(score, _result(0.9, "EUR")) == (Validity.MODERATE, None)
+
+
+def test_a_score_without_a_counted_evaluation_says_so(tmp_path: Path) -> None:
+    score = replace(
+        CAD,
+        evaluations=(),
+        uncounted_evaluations=(("PPM000002", "EUR", "why"),),
+        development_ancestry="GWAS EUR 100%",
+    )
+    none = "no evaluation listed for it counts for the grade"
+    small = "; the one in EUR does not count for the grade: why"
+    assert prs_validity(score, _result(0.9, "EUR")) == (
+        Validity.LIMITED,
+        f"{none}, and EUR is the ancestry it was mostly built on{small}",
+    )
+    assert prs_validity(score, _result(0.9, "AFR")) == (
+        Validity.LIMITED,
+        f"{none}, and AFR is where it is likely less accurate",
+    )
+    source = PrsSource([score], {CAD.pgs_id: _result(0.9)}, apoe=())
+    con, _ = _store(tmp_path, source)
+    row = _statement(con, f"pgsc_calc:{CAD.pgs_id}")
+    assert row["source_level"] == "no PGS Catalog evaluation that counts"
 
 
 def test_a_weak_scores_row_says_the_more_exact_test(tmp_path: Path) -> None:

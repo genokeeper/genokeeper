@@ -15,6 +15,7 @@ from functools import cache
 from importlib.resources import files
 from typing import Any
 
+from genokeeper import guidelines
 from genokeeper.evidence.clinvar import (
     DOMINANT_NOTE,
     HEMIZYGOUS_REASON,
@@ -48,6 +49,8 @@ _NO_DISEASE = re.compile(
     re.IGNORECASE,
 )
 # The names in DOMINANT_NOTE: the first two, then how many more.
+# What parts the names of a claim or of DOMINANT_NOTE, a reason's parts and sentences.
+_PARTS = re.compile(r"\|| / |;|[.!?]\s|\n")
 _DOMINANT = re.compile(
     re.escape(DOMINANT_NOTE).replace(re.escape("{}"), r"(.*?)( and \d+ more)?")
 )
@@ -75,8 +78,9 @@ def _listed() -> dict[str, frozenset[str]]:
     }
 
 
-def _typical(kind: str, claim: dict[str, Any], call: dict[str, Any]) -> bool:
-    if kind not in (Kind.FINDING, Kind.NON_FINDING):
+def _typical(statement: dict[str, Any], claim: dict[str, Any]) -> bool:
+    call = statement["gene_call"] or {}
+    if statement["kind"] not in (Kind.FINDING, Kind.NON_FINDING):
         return False
     if claim.get("type") == "repeat_expansion":
         return claim.get("class") == RepeatClass.NORMAL
@@ -85,11 +89,16 @@ def _typical(kind: str, claim: dict[str, Any], call: dict[str, Any]) -> bool:
     phenotype = call.get("phenotype")
     if claim.get("type") != "pharmcat_gene" or phenotype is None:
         return False
-    if all(_TYPICAL.fullmatch(part) for part in phenotype.split("; ")):
-        return True
     alleles = (call.get("diplotype") or "").split("/")
     reference = all(_REFERENCE_ALLELE.fullmatch(a) for a in alleles)
-    return reference and _TYPICAL_AT_REFERENCE.fullmatch(phenotype) is not None
+    if reference and _TYPICAL_AT_REFERENCE.fullmatch(phenotype):
+        return True
+    # What a guideline asks for comes before the term: a normal CYP3A5 needs more tacrolimus.
+    asked = guidelines.of_gene(statement["gene"], call)
+    if guidelines.Asks.CHANGE in asked:
+        return False
+    usual = all(_TYPICAL.fullmatch(part) for part in phenotype.split("; "))
+    return usual or asked == {guidelines.Asks.NONE}
 
 
 @cache
@@ -98,8 +107,11 @@ def _diseases() -> re.Pattern[str]:
 
 
 def on_topic(text: str) -> bool:
-    """Whether a text names a disease of the listed topic."""
-    return _diseases().search(text.replace("_", " ").lower()) is not None
+    """Whether a text names a disease of the listed topic. Each name of a list and each
+    sentence is asked alone: a rule that leaves out a childhood form goes by the words of one
+    name, and a neighbour's are not its own."""
+    parts = _PARTS.split(text.replace("_", " ").lower())
+    return any(_diseases().search(part) for part in parts)
 
 
 def diseases(claim: dict[str, Any]) -> list[str]:
@@ -242,7 +254,7 @@ def _audience(
 def labels(statement: dict[str, Any]) -> dict[str, Any]:
     """The labels of a statement in `genokeeper.query`'s shape."""
     claim = statement["claim"] if isinstance(statement["claim"], dict) else {}
-    typical = _typical(statement["kind"], claim, statement["gene_call"] or {})
+    typical = _typical(statement, claim)
     return {
         "audience": _audience(statement, claim, typical),
         "typical": typical,

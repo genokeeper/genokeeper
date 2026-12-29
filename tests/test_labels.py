@@ -187,6 +187,16 @@ LATE = "Parkinson_disease,_late-onset"
         (f"Gaucher_disease|{LATE}|not_provided", "Gaucher_disease|not_provided"),
         (f"{LATE}|Late_onset_dementia|Gaucher_disease", "Gaucher_disease"),
         ("MM / Dementia+diabetes / DEAF", "MM / DEAF"),
+        # ClinVar's own names: a neighbour's "recessive" or "childhood" is not the ataxia's.
+        (
+            "Hydrocephalus,_nonsyndromic,_autosomal_recessive_1|Spinocerebellar_ataxia_type_40",
+            "Hydrocephalus,_nonsyndromic,_autosomal_recessive_1",
+        ),
+        (
+            "Spinocerebellar_ataxia_type_48|Autosomal_recessive_spinocerebellar_ataxia_16",
+            "Autosomal_recessive_spinocerebellar_ataxia_16",
+        ),
+        ("Gaucher_disease|Parkinsonism|Idiopathic_Parkinsonism", "Gaucher_disease"),
         ("Gaucher_disease", "Gaucher_disease"),
         # Wholly on the topic: not shown at all, so nothing is taken out.
         (f"{LATE}|not_provided", f"{LATE}|not_provided"),
@@ -215,6 +225,8 @@ def _noted(names: str) -> str:
         (_noted("deafness / keratoderma"), _noted("deafness / keratoderma")),
         (f"no assertion criteria; {_noted('ALS / Parkinson disease')}; few reads", f"no assertion criteria; {_noted('ALS')}; few reads"),
         ("few reads; read as Alzheimer disease", "few reads"),
+        (_noted("deafness, autosomal recessive / spinocerebellar ataxia type 40"), _noted("deafness, autosomal recessive")),
+        ("a recessive form; read as spinocerebellar ataxia type 40", "a recessive form"),
         ("few reads", "few reads"),
         (None, None),
     ],

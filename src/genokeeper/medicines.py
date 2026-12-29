@@ -1,13 +1,14 @@
 """What a run says about each medicine: the dashboard's Medicines tab.
 
-A medicine is listed when CPIC pairs it with a gene PharmCAT calls (`resources/drugs.tsv`) or
-when a statement of the run names it, and nothing is said of any other. The index is needed
-because PharmCAT names a medicine only where it has something to say: without it a medicine
-whose gene was not read would be missing.
+A medicine is listed when a CPIC or DPWG guideline that PharmCAT carries speaks of it
+(`genokeeper.guidelines`), when CPIC pairs it with a gene PharmCAT calls
+(`resources/drugs.tsv`), or when a statement of the run names it; nothing is said of any other.
 
-A state says what a source found (`medicines`), never that nothing else is in the gene. What
-else the run holds there is counted beside it, by kind and without a judgement (`beside`).
-What is on the closed topic (`labels.sensitive`) is left out, opened or not."""
+A medicine's state starts from its guideline: the genes and alleles that one goes by, whether
+the run read them, and what it asks for by their results. A gene has no state of its own: its
+result can matter for one medicine and change nothing for another. What else the run holds on
+a gene is counted beside it, by kind and without a judgement (`held`). What is on the closed
+topic (`labels.sensitive`) is left out, opened or not."""
 
 import json
 import re
@@ -20,8 +21,10 @@ from typing import Any, NamedTuple
 
 import duckdb
 
+from genokeeper import guidelines
 from genokeeper.evidence.clinvar import parse_clnsig
 from genokeeper.evidence.pgx import MISSING
+from genokeeper.guidelines import Asks
 from genokeeper.labels import Audience, claim_aside, reason_aside, sensitive
 from genokeeper.sources.pharmgkb import HLA_CALLERS_DIFFER, NO_DIPLOTYPE
 from genokeeper.store.db import Kind, Level, Topic, Validity
@@ -57,24 +60,27 @@ _USE = re.compile(r"\buse measurement$", re.IGNORECASE)
 
 
 class State(StrEnum):
-    """What is known, of one gene and of the medicine; the medicine's is the first of these
-    that a gene of its has, except that it is `NOT_READ` only when no gene was read."""
+    """What is known of a medicine: the first of these that fits."""
 
     MATTERS = "matters"
-    NOTE = "note"
+    ADVICE = "advice"  # by the guideline no other dose or medicine, but advice
     PARTLY = "partly"
     NOT_READ = "not_read"
+    NOTE = "note"
     ORDINARY = "ordinary"
+    NO_GUIDELINE = "no_guideline"
 
 
-# A line's state where the source gives no direction: it says nothing of the medicine's.
-UNSETTLED = "unsettled"
+# The states of a line that say nothing of the medicine's: a gene's result as it was read, an
+# annotation whose text gives no direction, and one that speaks of a dose or a clearance.
+READ, UNSETTLED, DOSE = "read", "unsettled", "dose"
 
 
 class Beside(StrEnum):
     """What else a run holds on a drug gene."""
 
     WEAK = "weak"  # a weak or unconfirmed note about a medicine
+    MISREAD = "misread"  # a disease-causing variant, read with low reliability
     UNREAD = "unread"  # a site whose genotype was not read
     UNSETTLED = "unsettled"  # carried, and its effect is not settled
     LONG = "long"  # an unconfirmed long deletion, insertion or copy-number change
@@ -108,24 +114,10 @@ def _claim(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def _gene_state(row: dict[str, Any], gaps: set[str]) -> State:
-    """The state of a PharmCAT gene result: ordinary when it calls for no change and PharmCAT
-    read every position that defines the gene (`gaps`: the genes it cannot call whole)."""
-    call = row["gene_call"] or {}
-    if row["kind"] == Kind.UNASSESSED:
-        return State.NOT_READ
-    unclear = (call.get("phenotype") or "").startswith("Indeterminate")
-    if call.get("level") == Level.LOW or unclear:
-        return State.PARTLY
-    if not row["typical"]:
-        return State.MATTERS
-    missing = MISSING in (row["validity"]["reason"] or "")
-    return State.PARTLY if missing or row["gene"] in gaps else State.ORDINARY
-
-
 def _state(row: dict[str, Any], claim: dict[str, Any]) -> str:
     """The state of an annotation or an HLA allele that names its medicines. An unassessed one
-    was not read where its genotype was not; elsewhere its source gives no direction."""
+    was not read where its genotype was not; elsewhere its source gives no direction, or
+    speaks of a dose or a clearance, which is not graded."""
     if row["reliability"]["level"] == Level.LOW:
         return State.PARTLY
     if row["kind"] == Kind.UNASSESSED:
@@ -133,7 +125,8 @@ def _state(row: dict[str, Any], claim: dict[str, Any]) -> str:
         reason = row["validity"]["reason"] or ""
         unread = dosage == "unknown" or str(claim.get("type")).startswith("hla_")
         unread |= any(why in reason for why in (NO_DIPLOTYPE, HLA_CALLERS_DIFFER))
-        return State.PARTLY if unread else UNSETTLED
+        dose = {"Dosage", "Metabolism/PK"} >= set(str(claim.get("category")).split("; "))  # fmt: skip
+        return State.PARTLY if unread else DOSE if dose else UNSETTLED
     return State.MATTERS if row["audience"] == Audience.PRESCRIBER else State.NOTE
 
 
@@ -163,9 +156,9 @@ def _places(value: Any) -> Iterator[tuple[str, float, float]]:
             yield from _places(inner)
 
 
-def _over(chrom: str, start: float, end: float) -> set[str]:
-    """The drug genes a place lies on, or beside (`_BESIDE`)."""
-    beside = 0 if chrom == "chrM" else _BESIDE
+def _over(chrom: str, start: float, end: float, beside: int = _BESIDE) -> set[str]:
+    """The drug genes a place lies on, or up to `beside` from."""
+    beside = 0 if chrom == "chrM" else beside
     return {
         gene
         for gene, (at, lo, hi) in _spans().items()
@@ -189,27 +182,30 @@ def _about_a_medicine(trait: Any) -> bool:
     return bool(_MEDICINE_WORDS.search(said) or _medicine_names().search(said))
 
 
+def _harmful(claim: dict[str, Any]) -> bool:
+    said = str(claim.get("classification") or "")
+    return claim.get("type") == "mitomap" or parse_clnsig(said).cls == "pathogenic"
+
+
 def _drug_response(claim: dict[str, Any]) -> bool:
     return "drug_response" in str(claim.get("classification")).split("|")
 
 
 def _bears(row: dict[str, Any], claim: dict[str, Any]) -> tuple[State, set[str] | None] | None:  # fmt: skip
     """What a finding of ClinVar or MITOMAP says of the medicines of its gene: one that causes
-    disease changes the gene's work, whatever the medicine; a drug-response record that was
-    reviewed (a star) names its own. None for any other statement."""
-    known = claim.get("type") in ("clinvar_germline", "mitomap")
-    if not known or row["kind"] != Kind.FINDING or row["level"] == Level.LOW:
-        return None
-    if _drug_response(claim):
+    disease changes the gene's work, whatever the medicine, and is a note where it is one copy
+    for a recessive disease; a carried drug-response record names its own. None for any other."""
+    low = row["level"] == Level.LOW
+    if _drug_response(claim) and row["dosage"] in ("1", "2"):
         said = str(claim.get("condition")).replace("_", " ")
         names = {name.lower() for name in _medicine_names().findall(said)}
-        reviewed = "(0★)" not in (row["source_level"] or "")
-        return (State.NOTE, names) if names and reviewed else None
-    said = str(claim.get("classification") or "")
-    if claim["type"] == "clinvar_germline" and parse_clnsig(said).cls != "pathogenic":
+        return (State.PARTLY if low else State.NOTE, names) if names else None
+    known = claim.get("type") in ("clinvar_germline", "mitomap")
+    if not known or row["kind"] != Kind.FINDING or low:
         return None
     firm = row["validity"] in (Validity.STRONG, Validity.MODERATE)
-    return (State.MATTERS if firm else State.NOTE), None
+    matters = firm and row["topic"] != Topic.CARRIER
+    return ((State.MATTERS if matters else State.NOTE), None) if _harmful(claim) else None  # fmt: skip
 
 
 def _beside(row: dict[str, Any], claim: dict[str, Any]) -> Beside | None:
@@ -235,6 +231,8 @@ def _beside(row: dict[str, Any], claim: dict[str, Any]) -> Beside | None:
         return None
     if _drug_response(claim):
         return Beside.WEAK
+    if kind == Kind.FINDING and row["level"] == Level.LOW and _harmful(claim):
+        return Beside.MISREAD
     said = str(claim.get("classification") or "")
     harmless = about == "clinvar_germline" and parse_clnsig(said).cls == "benign"
     return None if harmless else Beside.UNSETTLED
@@ -300,7 +298,9 @@ def held(con: duckdb.DuckDBPyConnection, run_id: str) -> Held:
         if not over or sensitive(row["gene"], row["source"], claim, row["rsid"]):
             continue
         if bears := _bears(row, claim):
-            for gene in over:
+            # A neighbour's disease is not the gene's: its own name, or a place on its body.
+            at = (row["chrom"], row["pos"], row["pos"] + row["n"] - 1, 0) if row["pos"] else None  # fmt: skip
+            for gene in over & ({row["gene"]} | (_over(*at) if at else set())):
                 bearing.setdefault(gene, []).append((row["statement_id"], *bears))
             continue
         kind = _beside(row, claim)
@@ -345,12 +345,60 @@ def _drugs(claim: dict[str, Any]) -> Iterator[str]:
             yield name.lower()
 
 
+# By gene, and by a statement on it where the run holds one: how it was read, or what it says.
+type _Lines = dict[tuple[str, str | None], str]
+
+
+def _reading(row: dict[str, Any] | None, gaps: set[str]) -> tuple[str, set[str]]:
+    """How far PharmCAT read a gene, and the results its call answers to; none where it is not
+    known what the call means. `gaps`: the genes PharmCAT cannot call whole."""
+    if row is None or row["kind"] == Kind.UNASSESSED:
+        return State.NOT_READ, set()
+    call = row["gene_call"] or {}
+    said = guidelines.results(call) if call.get("level") != Level.LOW else set()
+    part = MISSING in (row["validity"]["reason"] or "") or row["gene"] in gaps
+    return (READ if said and not part else State.PARTLY), said
+
+
+def _by_guideline(
+    name: str, called: Mapping[str, dict[str, Any]], gaps: set[str]
+) -> tuple[State, list[str], _Lines, dict[str, str]]:
+    """What the guidelines on a medicine say of the run: the state, the sources it rests on, a
+    line for every gene they go by, and of each HLA gene the results for the alleles they name."""
+    readings = {gene: _reading(row, gaps) for gene, row in called.items()}
+    asked = guidelines.asks(name, {gene: said for gene, (_, said) in readings.items() if said})  # fmt: skip
+    used = guidelines.used(name)
+    genes = set(used or _index().get(name, ("", ()))[1])
+    for what, by in asked.values():
+        genes |= by if what is Asks.CHANGE else set()
+    lines: _Lines = {}
+    shown: dict[str, str] = {}
+    for gene in genes:
+        state, said = readings.get(gene, (State.NOT_READ, set()))
+        lines[gene, called[gene]["id"] if gene in called else None] = state
+        if said and (alleles := used.get(gene)):
+            typed = {result.split()[0]: result for result in said}
+            shown[gene] = "; ".join(typed[a] for a in sorted(alleles & typed.keys()))
+            lines |= {(gene + a, None): State.NOT_READ for a in alleles - typed.keys()}
+    by = {asks: sorted(s for s, (what, _) in asked.items() if what is asks) for asks in Asks}  # fmt: skip
+    states = set(lines.values())
+    if by[Asks.CHANGE]:
+        return State.MATTERS, by[Asks.CHANGE], lines, shown
+    if not used:
+        return State.NO_GUIDELINE, [], lines, shown
+    if states == {READ} and asked:
+        advice = by[Asks.ADVICE]
+        return State.ADVICE if advice else State.ORDINARY, advice or sorted(asked), lines, shown  # fmt: skip
+    return (State.NOT_READ if states == {State.NOT_READ} else State.PARTLY), [], lines, shown  # fmt: skip
+
+
 def medicines(
     statements: Iterable[dict[str, Any]],
     bearing: Mapping[str, list[tuple[str, State, set[str] | None]]],
 ) -> list[dict[str, Any]]:
-    """Each medicine with its Russian name (None: not in the index), its state and, by gene,
-    what each statement says of it (`id`; None: the run holds none), by state then name.
+    """Each medicine with its Russian name (None: not in the index), its state, the guidelines
+    that one rests on, and by gene what each statement says of it (`id`; None: the run holds
+    none; `alleles`: of an HLA result, those the guideline names), by state then name.
     `statements` are the run's findings and unassessed claims in `genokeeper.query`'s shape;
     `bearing` is `held`'s."""
     rows = [
@@ -360,43 +408,48 @@ def medicines(
     ]
     gaps = {row["gene"] for row, claim in rows if claim.get("type") == _GAP}
     called = {r["gene"]: r for r, claim in rows if claim.get("type") == _OWN_RESULT}
-    found: dict[str, dict[tuple[str, str | None], str]] = {n: {} for n in _index()}
+    listed = guidelines.covered() | {n for n, (_, genes) in _index().items() if genes}
+    own: dict[str, _Lines] = {name: {} for name in listed}
     for row, claim in rows:
-        whole_gene = claim.get("type") == _OWN_RESULT
-        state = _gene_state(row, gaps) if whole_gene else _state(row, claim)
         for name in _drugs(claim):
-            found.setdefault(name, {})[row["gene"], row["id"]] = state
-    for name, (_, genes) in _index().items():
-        for gene in genes:
-            row = called.get(gene)
-            state = _gene_state(row, gaps) if row else State.NOT_READ
-            found[name][gene, row["id"] if row else None] = state
-    for name, lines in found.items():
-        for gene in {gene for gene, _ in lines}:
-            for sid, state, named in bearing.get(gene, ()):
-                if named is None or name in named:
-                    lines[gene, sid] = state
+            lines = own.setdefault(name, {})
+            if claim.get("type") != _OWN_RESULT:
+                lines[row["gene"], row["id"]] = _state(row, claim)
+            elif row["gene"] not in guidelines.used(name) and name not in listed:
+                lines[row["gene"], row["id"]] = _reading(row, gaps)[0]
+    for gene, found in bearing.items():
+        for sid, state, names in found:
+            for name in names or ():
+                own.setdefault(name, {})[gene, sid] = state
+    told = []
     order = list(State)
-    listed = []
-    for name, lines in found.items():
-        states = {State(state) for state in lines.values() if state != UNSETTLED}
-        if not lines:
-            continue
-        # An annotation that gives no direction is a note where nothing else is known.
-        first = min(states or {State.NOTE}, key=order.index)
-        if first is State.NOT_READ and len(states) > 1:
-            first = State.PARTLY
-        listed.append(
+    for name, lines in own.items():
+        state, by, genes, alleles = _by_guideline(name, called, gaps)
+        lines |= {
+            (gene, sid): says
+            for gene in {gene for gene, _ in genes | lines}
+            for sid, says, names in bearing.get(gene, ())
+            if names is None
+        }
+        first = min([state, *(State(s) for s in lines.values() if s in order)], key=order.index)  # fmt: skip
+        told.append(
             {
                 "name": name,
                 "name_ru": _index().get(name, (None,))[0],
                 "state": first,
+                "guidelines": by if first is state else [],
                 "genes": [
-                    {"gene": gene, "id": sid, "state": state}
-                    for (gene, sid), state in sorted(
-                        lines.items(), key=lambda kv: (kv[0][0], kv[0][1] or "")
+                    {
+                        "gene": gene,
+                        "id": sid,
+                        "state": says,
+                        "alleles": alleles.get(gene),
+                    }
+                    for (gene, sid), says in sorted(
+                        (genes | lines).items(),
+                        key=lambda kv: (kv[0][0], kv[0][1] or ""),
                     )
                 ],
             }
         )
-    return sorted(listed, key=lambda m: (order.index(m["state"]), m["name"]))
+    return sorted(told, key=lambda m: (order.index(m["state"]), m["name"]))

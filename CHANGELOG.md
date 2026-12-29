@@ -44,7 +44,7 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   refresh has changed, or one of whose annotation's texts is new, missing or speaks of a dose, makes the whole annotation "not read", never "you do not carry" the HLA type. Where the source gives a direction
   for a risk of a harm (isoniazid and liver injury in NAT2; severe skin reactions with HLA-B types, where both HLA callers agree
   on the type), the statement is a finding or not; where ClinPGx speaks of how the drug is handled it shows the sentence for your
-  pair, says "direction unclear" and gives ClinPGx's level of evidence in its own words. An allele of unknown function leaves the pair "not read", never typical. On the public genome HG002 this adds 15 statements: 1 with a direction (isoniazid in NAT2 *4/*6, more favourable),
+  pair, says "direction unclear" and gives ClinPGx's level of evidence in its own words, with the sentence that the result covers pharmacokinetics only and, where there is one, that CPIC or DPWG gives no recommendation. Where a pair takes two texts these sentences stand once, after both alleles' sentences. ClinVar's drug-response rows follow the same rule as ClinPGx's for "actionable": a finding in a CPIC level A or B pair, so a row that is not a finding, or that stands beside a ClinPGx annotation at its allele, no longer says so (on HG002, 2 of 14 rows). An allele of unknown function leaves the pair "not read", never typical. On the public genome HG002 this adds 15 statements: 1 with a direction (isoniazid in NAT2 *4/*6, more favourable),
   3 HLA types not carried, 3 that show ClinPGx's sentence for the pair without a direction (CYP2C19 *1/*1 for rabeprazole and
   clobazam, UGT1A1 *1/*1 for SN-38) and 8 not assessed, 5 of them because CYP2D6 has no call. (BR-231, BR-258, BR-259)
 - A disease that ClinGen rates below Moderate for the gene no longer keeps one copy of a variant at "no finding"
@@ -110,9 +110,14 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **Thirteen polygenic scores say that their heaviest variant is not read, and how much of the score's weight it holds.** It is
   most for SHBG (75%), psoriasis (68%), gallstones (60%), chronic lymphocytic leukaemia and light brown hair (40%). The grade
   does not change (BR-268).
+- **An evaluation of a polygenic score counts only when the people tested took no part in building the score, and each one now has a
+  record of how that is known.** One did not pass and is gone (prostate cancer, the MCCS cohort; another cohort keeps the grade). Two
+  grades fall from "moderate" to "limited", because it is not known whether the people tested took part: hypertension (European) and
+  type 2 diabetes (East Asian). The reason says so, and both scores name the more exact test (BR-290).
+- **A run goes on when no chosen polygenic score's file can be read.** It stopped; now it says so and leaves these scores unassessed.
 - **Every weak polygenic score names the more exact test, or says that there is none**, such as an ultrasound for fibroids or
-  antibodies in blood for coeliac disease. A score for a blood value sends you to the laboratory, as before. The coeliac text says that your HLA-DQ result can say the opposite, and that it is then the one to go
-  by. The texts for fibroids, fatty liver, glioma and five others say more exactly what was measured, and the FEV1/FVC score now
+  antibodies in blood for coeliac disease. A score for a blood value sends you to the laboratory, as before. A score whose file cannot be
+  read names it too. The coeliac text gives your HLA-DQ result first and says that most people with HLA-DQ2 or -DQ8 never get the disease. The texts for fibroids, fatty liver, glioma and five others say more exactly what was measured, and the FEV1/FVC score now
   tells the assistant that its low end is the unfavourable one.
 - **One broken scoring file no longer leaves a whole set of polygenic scores unassessed.** Only its own score is not assessed, with
   what is wrong with the file, and the bootstrap keeps an earlier readable file. The next run reads all scoring files
@@ -151,12 +156,15 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   topic opens with the groups folded to one line. They replace the "What stands out" lines, so a score in the top or
   bottom tenth is no longer named above the list.
 - **The dashboard has a new tab, Medicines.** Type a medicine's name in English or Russian, or a gene, and it says what
-  your run found: a result that matters for it, a research note, read only in part, gene not read, or an ordinary
-  result for the variants the dosing guideline names. A gene that was not read is never called ordinary: for codeine,
+  your run found, starting from the CPIC or DPWG guideline on that medicine: a result that matters for it, advice only,
+  read in part, gene not read, a research note, an ordinary result for the variants the guideline names, or that no
+  guideline here covers it. A gene that was not read is never called ordinary: for codeine,
   no answer on CYP2D6 reads "gene not read". "Also on this gene" counts what else the run holds there, such as a possible
   deletion in DPYD for fluorouracil, and opens it. The tab says in which genes the run searched for long deletions, and
   that a run from a VCF searched none. Of a medicine that is not in the list the tab says nothing. It gives no dose and
   no advice.
+- **A drug gene's result is no longer called ordinary where a guideline asks for a change at it**: a normal CYP3A5
+  (tacrolimus), a normal CYP2C19 (omeprazole and three like it). CYP3A5 \*3/\*3, which asks for none, now is ordinary.
 - On the Russian page, scores, medicines, drug-response phenotypes ("Intermediate Metabolizer") and the names of tests now read
   in Russian, and the search finds them in either language. Genes and alleles stay as the source writes them.
 - **The dashboard has a new tab, What was checked.** Type a disease in English or Russian, or a gene, and it says

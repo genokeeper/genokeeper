@@ -11,6 +11,7 @@ from fixtures.store_mini import RUN, Row, seed
 
 from genokeeper.dashboard import messages, names, payload
 from genokeeper.evidence.pgx import MISSING
+from genokeeper.guidelines import covered
 from genokeeper.insertions import INSERTION_WORDING
 from genokeeper.labels import labels
 from genokeeper.medicines import (
@@ -19,7 +20,6 @@ from genokeeper.medicines import (
     Beside,
     State,
     _about_a_medicine,
-    _bears,
     _index,
     _spans,
     held,
@@ -56,10 +56,18 @@ def _statement(sid: str, gene: str, claim: dict[str, Any], **changed: Any) -> di
     return {**row, **labels(row)}
 
 
-def _gene(gene: str, phenotype: str | None = NORMAL, level: str = "medium", kind: str = "finding", drugs: tuple[str, ...] = ()) -> dict[str, Any]:  # fmt: skip
-    call = {"diplotype": "*1/*2", "phenotype": phenotype, "level": level}
-    claim = {"type": "pharmcat_gene", "drugs": [{"drug": d} for d in drugs]}
-    return _statement(f"pharmcat:{gene}", gene, claim, kind=kind, gene_call=call)
+def _gene(gene: str, phenotype: str | None = NORMAL, level: str = "medium", kind: str = "finding", **call: Any) -> dict[str, Any]:  # fmt: skip
+    called = {"diplotype": "*1/*2", "phenotype": phenotype, "level": level, **call}
+    return _statement(f"pharmcat:{gene}", gene, {"type": "pharmcat_gene", "drugs": []}, kind=kind, gene_call=called)  # fmt: skip
+
+
+def _hla(gene: str, *alleles: str, positive: str = "") -> dict[str, Any]:
+    said = (f"{a} {'positive' if a == positive else 'negative'}" for a in alleles)
+    return _gene(gene, "; ".join(said))
+
+
+HLA_A = _hla("HLA-A", "*31:01")
+VKORC1 = "rs9923231 variant (T)/rs9923231 variant (T)"
 
 
 def _noted(drug: str, grade: str = "2A", **changed: Any) -> dict[str, Any]:
@@ -80,20 +88,40 @@ def _known(drug: str, *rows: dict[str, Any]) -> dict[str, Any] | None:  # fmt: s
     [
         ("codeine", [], "not_read"),
         ("codeine", [_gene("CYP2D6", None, "low", "unassessed")], "not_read"),
-        ("codeine", [_gene("CYP2D6")], "ordinary"),
-        ("codeine", [_gene("CYP2D6", "Poor Metabolizer")], "matters"),
-        ("codeine", [_gene("CYP2D6", "Poor Metabolizer", "low")], "partly"),
-        ("codeine", [_gene("CYP2D6", "Indeterminate")], "partly"),
+        ("codeine", [_gene("CYP2D6", activity_score="2.0")], "ordinary"),
+        ("codeine", [_gene("CYP2D6", "Poor Metabolizer", activity_score="0.0")], "matters"),
+        ("codeine", [_gene("CYP2D6", "Poor Metabolizer", "low", activity_score="0.0")], "partly"),
+        ("codeine", [_gene("CYP2D6", "Indeterminate", activity_score="n/a")], "partly"),
         # One gene of two read is never the whole answer, and a result comes before it.
         ("amitriptyline", [_gene("CYP2C19")], "partly"),
         ("amitriptyline", [_gene("CYP2C19", "Poor Metabolizer")], "matters"),
-        ("amitriptyline", [_gene("CYP2C19"), _gene("CYP2D6")], "ordinary"),
-        # A medicine the index does not pair is listed when a statement names it.
-        ("quetiapine", [_gene("CYP3A4", drugs=("quetiapine",))], "ordinary"),
+        ("amitriptyline", [_gene("CYP2C19"), _gene("CYP2D6", activity_score="2.0")], "ordinary"),
+        # A normal gene can ask for a change, and one that is not can ask for none.
+        ("tacrolimus", [_gene("CYP3A5")], "matters"),
+        ("tacrolimus", [_gene("CYP3A5", "Poor Metabolizer")], "ordinary"),
+        ("phenprocoumon", [], "not_read"),
+        ("phenprocoumon", [_gene("CYP2C9", activity_score="2.0")], "not_read"),
+        ("phenprocoumon", [_gene("VKORC1", None, diplotype=VKORC1)], "matters"),
+        # An allele is about the medicines whose guideline names it.
+        *((drug, [_hla("HLA-B", "*15:02", "*57:01", "*58:01", positive="*57:01")], state) for drug, state in
+          (("abacavir", "matters"), ("oxcarbazepine", "ordinary"), ("lamotrigine", "ordinary"))),
+        # DPWG's flucloxacillin speaks only of those who carry it.
+        ("flucloxacillin", [_hla("HLA-B", "*57:01")], "ordinary"),
+        # DPWG's carbamazepine goes by HLA-B*15:11 too, which PharmCAT does not type.
+        ("carbamazepine", [HLA_A, _hla("HLA-B", "*15:02")], "partly"),
+        ("carbamazepine", [HLA_A, _hla("HLA-B", "*15:02", positive="*15:02")], "matters"),
+        ("gentamicin", [_gene("MT-RNR1", "normal risk of aminoglycoside-induced hearing loss")], "advice"),
+        # Without a guideline nothing is ordinary; an FDA text says the change it asks for.
+        ("brivaracetam", [_gene("CYP2C19")], "no_guideline"),
+        ("brivaracetam", [], "no_guideline"),
+        ("belinostat", [_gene("UGT1A1", "Poor Metabolizer", diplotype="*28/*28")], "matters"),
+        # A gene the guideline goes by and the run did not read comes before a note.
+        ("codeine", [_noted("codeine")], "not_read"),
+        ("codeine", [_noted("codeine"), _gene("CYP2D6", activity_score="2.0")], "note"),
         ("hydrochlorothiazide", [_noted("hydrochlorothiazide")], "note"),
         ("hydrochlorothiazide", [_noted("Hydrochlorothiazide", "1A")], "matters"),
         ("hydrochlorothiazide", [_noted("hydrochlorothiazide", reliability={"level": "low"})], "partly"),
-        ("hydrochlorothiazide", [_noted("hydrochlorothiazide", kind="unassessed")], "note"),
+        ("hydrochlorothiazide", [_noted("hydrochlorothiazide", kind="unassessed")], "no_guideline"),
         ("nevirapine", [HLA], "matters"),
     ],
 )  # fmt: skip
@@ -102,6 +130,15 @@ def test_the_state_of_a_medicine(
 ) -> None:
     found = _known(drug, *rows)
     assert found is not None and found["state"] == state
+
+
+def test_a_line_shows_the_gene_and_the_alleles_the_text_on_the_medicine_goes_by() -> None:  # fmt: skip
+    abacavir = _known("abacavir", _hla("HLA-B", "*15:02", "*57:01", positive="*57:01"))
+    assert abacavir and [g["alleles"] for g in abacavir["genes"]] == ["*57:01 positive"]
+    # The FDA's on a gene that CPIC's guideline (G6PD) does not go by.
+    primaquine = _known("primaquine", _gene("CYP2D6", "Poor Metabolizer", activity_score="0.0"))  # fmt: skip
+    assert primaquine and primaquine["guidelines"] == ["FDA"]
+    assert [g["gene"] for g in primaquine["genes"]] == ["CYP2D6", "G6PD"]
 
 
 DPYD_AT = {"chrom": "chr1", "start": 97_500_000, "end": 97_510_000}
@@ -165,7 +202,7 @@ def _of(data: dict[str, Any], drug: str) -> dict[str, Any]:
         ({"claim": CLINPGX, "topic": "research", "kind": "unassessed", "level": None}, "unsettled"),
         ({"claim": CLINVAR}, "unsettled"),
         ({"claim": CLINVAR, "kind": "watch", "dosage": "2"}, "unsettled"),
-        ({"claim": HARMFUL, "level": "low"}, "unsettled"),
+        ({"claim": HARMFUL, "level": "low"}, "misread"),
         ({"claim": {"type": "predicted_variant"}}, "unsettled"),
         ({"claim": EVENT, "level": None}, "long"),
         ({"claim": {**EVENT, **HELD}, "kind": "unassessed", "level": None}, "long"),
@@ -234,7 +271,14 @@ def test_a_variant_that_reaches_into_a_gene_belongs_to_it(
         ({"claim": HARMFUL}, "matters"),
         ({"claim": HARMFUL, "validity": "limited"}, "note"),
         ({"claim": HARMFUL, "kind": "non_finding"}, "ordinary"),
-        ({"claim": WARFARIN_RECORD, "classification": "x"}, "ordinary"),
+        ({"claim": HARMFUL, "topic": "carrier"}, "note"),
+        # A record of another medicine; the gene's own, before its body; a neighbour's there.
+        ({"claim": WARFARIN_RECORD}, "ordinary"),
+        (
+            {"claim": HARMFUL, "gene": "UGT1A1", "pos": _spans()["UGT1A1"][1] - 9},
+            "matters",
+        ),
+        ({"claim": HARMFUL, "pos": _spans()["UGT1A1"][1] - 9}, "ordinary"),
     ],
 )
 def test_a_finding_that_changes_the_genes_work_bears_on_its_medicines(
@@ -242,29 +286,27 @@ def test_a_finding_that_changes_the_genes_work_bears_on_its_medicines(
 ) -> None:
     """Also under another gene's name over its place: UGT1A for UGT1A1."""
     chrom, start, _ = _spans()["UGT1A1"]
-    data = _data(tmp_path, _called("UGT1A1"), Row("clinvar:1", gene="UGT1A", chrom=chrom, pos=start, **row))  # fmt: skip
-    atazanavir = _of(data, "atazanavir")
-    assert atazanavir["state"] == state
+    at = {"gene": "UGT1A", "chrom": chrom, "pos": start, **row}
+    data = _data(tmp_path, _called("UGT1A1"), Row("clinvar:1", **at))
+    irinotecan = _of(data, "irinotecan")
+    assert irinotecan["state"] == state
     if state in ("matters", "note"):
-        assert ("UGT1A1", "clinvar:1") in [(g["gene"], g["id"]) for g in atazanavir["genes"]]  # fmt: skip
+        assert ("UGT1A1", "clinvar:1") in [(g["gene"], g["id"]) for g in irinotecan["genes"]]  # fmt: skip
         assert "UGT1A1" not in data["beside"]
 
 
-def test_a_reviewed_drug_response_record_bears_on_the_medicine_it_names() -> None:
-    row = {"kind": "finding", "level": "high", "validity": "limited", "source_level": "drug_response (3★)"}  # fmt: skip
-    assert _bears(row, WARFARIN_RECORD) == ("note", {"warfarin"})
-    assert _bears({**row, "source_level": "drug_response (0★)"}, WARFARIN_RECORD) is None  # fmt: skip
-    assert _bears(row, {**WARFARIN_RECORD, "condition": "Unlisted_response"}) is None  # fmt: skip
-
-
-def test_a_record_that_names_one_medicine_moves_no_other() -> None:
-    """Whoever reads warfarin sees it; the state of a matter that is worse stays."""
-    bearing: dict[str, list[tuple[str, State, set[str] | None]]] = {
-        "VKORC1": [("clinvar:1", State.NOTE, {"warfarin"})]
-    }
-    listed = {m["name"]: m for m in medicines([_gene("VKORC1")], bearing)}
-    assert listed["warfarin"]["state"] == "note"
-    assert "clinvar:1" not in [g["id"] for g in listed["phenprocoumon"]["genes"]]
+@pytest.mark.parametrize(
+    ("level", "line"), [("high", "note"), ("medium", "note"), ("low", "partly")]
+)
+def test_a_carried_drug_record_is_shown_at_the_medicine_it_names(
+    level: str, line: str, tmp_path: Path
+) -> None:
+    """Also where no guideline on the medicine goes by the gene, and at no other medicine."""
+    tacrolimus = {**WARFARIN_RECORD, "condition": "Tacrolimus_response"}
+    data = _data(tmp_path, _called("CYP3A4"), Row("clinvar:1", gene="CYP3A4", level=level, claim=tacrolimus))  # fmt: skip
+    shown = {m["name"]: g for m in data["medicines"] for g in m["genes"] if g["id"] == "clinvar:1"}  # fmt: skip
+    assert {name: str(g["state"]) for name, g in shown.items()} == {"tacrolimus": line}
+    assert "CYP3A4" not in data["beside"]
 
 
 def test_ordinary_is_said_only_of_a_gene_pharmcat_read_whole(tmp_path: Path) -> None:
@@ -277,7 +319,8 @@ def test_ordinary_is_said_only_of_a_gene_pharmcat_read_whole(tmp_path: Path) -> 
 @pytest.mark.parametrize(
     ("changed", "line", "state"),
     [
-        ({"validity": {"level": "moderate", "source_level": "x", "reason": DIRECTION_UNREAD}}, "unsettled", "note"),
+        ({"validity": {"level": "moderate", "source_level": "x", "reason": DIRECTION_UNREAD}}, "unsettled", "no_guideline"),
+        ({"claim": {**CLINPGX, "category": "Dosage; Metabolism/PK", "drugs": [{"drug": "rabeprazole"}, {"drug": "codeine"}]}}, "dose", "no_guideline"),
         ({"validity": {"level": "moderate", "source_level": "x", "reason": NO_DIPLOTYPE}}, "partly", "partly"),
         ({"genotype": {"dosage": "unknown"}}, "partly", "partly"),
     ],
@@ -285,14 +328,14 @@ def test_ordinary_is_said_only_of_a_gene_pharmcat_read_whole(tmp_path: Path) -> 
 def test_a_text_without_a_direction_is_not_a_site_that_was_not_read(
     changed: dict[str, Any], line: str, state: str
 ) -> None:
-    """Beside an ordinary gene it moves nothing; alone it is a note."""
+    """It moves nothing, and the medicine it alone names has no guideline."""
     row = {**_noted("rabeprazole", kind="unassessed"), **changed}
     found = _known("rabeprazole", row)
     assert found is not None and (found["state"], found["genes"][0]["state"]) == (state, line)  # fmt: skip
     codeine = {**_noted("codeine", kind="unassessed"), **changed}
-    found = _known("codeine", codeine, _gene("CYP2D6"))
+    found = _known("codeine", codeine, _gene("CYP2D6", activity_score="2.0"))
     assert found is not None
-    assert found["state"] == ("ordinary" if line == "unsettled" else "partly")
+    assert found["state"] == ("partly" if line == "partly" else "ordinary")
 
 
 @pytest.mark.parametrize(
@@ -366,19 +409,14 @@ def test_the_place_of_every_gene_pharmcat_calls_is_known() -> None:
 
 
 def test_what_is_not_checked_is_not_listed() -> None:
-    """A medicine only a research, a ClinVar or a closed statement names has no line, and one
-    that nothing names has none either."""
-    clinvar = {"type": "clinvar_germline", "condition": "Tramadol_response"}
+    """A medicine only a research or a closed statement names has no line."""
     rows = [
-        _noted("quetiapine", topic="research"),
-        _statement("clinvar:1", "ABCB1", clinvar),
+        _noted("aspirin", topic="research"),
         _noted("atazanavir", marker={"rsid": "rs7412", "grch38": None}),
     ]
-    assert _known("quetiapine", *rows) is None
-    for drug, gene in (("tramadol", "CYP2D6"), ("atazanavir", "UGT1A1")):
-        found = _known(drug, *rows)
-        assert found is not None
-        assert [g["gene"] for g in found["genes"]] == [gene]
+    assert _known("aspirin", *rows) is None
+    atazanavir = _known("atazanavir", *rows)
+    assert atazanavir and [g["gene"] for g in atazanavir["genes"]] == ["UGT1A1"]
 
 
 def test_the_index_names_each_medicine_once_and_only_genes_that_are_called() -> None:
@@ -386,8 +424,8 @@ def test_the_index_names_each_medicine_once_and_only_genes_that_are_called() -> 
     assert list(index) == sorted(index) and all(n == n.lower() for n in index)
     for name, (name_ru, genes) in index.items():
         assert re.search("[а-я]", name_ru), name
-        assert set(genes) <= PHARMCAT_GENES, name
-    assert index["codeine"] == ("кодеин", ("CYP2D6",))
+        assert set(genes) <= PHARMCAT_GENES and not (genes and name in covered()), name
+    assert covered() <= index.keys()
 
 
 @pytest.mark.parametrize("tab", ["meds", "checks", "sheet", "guide"])
@@ -401,6 +439,7 @@ def test_the_tab_says_no_word_that_clears_a_reader(tab: str) -> None:
         said += folder.joinpath("checks", "checks.tsv").read_text("utf-8")
     assert said and told.findall(said) == []
     assert messages("en")["beside_kinds"].keys() == set(Beside)
+    assert list(messages("en")["medicine_states"]) == list(State)
 
 
 def test_every_fixed_term_has_its_russian_name() -> None:
