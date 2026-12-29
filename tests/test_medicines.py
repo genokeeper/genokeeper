@@ -27,10 +27,10 @@ from genokeeper.medicines import (
     medicines,
     searched,
 )
-from genokeeper.pgx.pharmcat import PHARMCAT_GENES
+from genokeeper.pgx.pharmcat import PHARMCAT_GENES, GeneResult
 from genokeeper.sources.cnv import LARGE_CONFIRM
 from genokeeper.sources.deletions import CONFIRM_BY
-from genokeeper.sources.pgx import UGT1A1_28_CONFIRM
+from genokeeper.sources.pgx import UGT1A1_28_CONFIRM, _score, pgx_claim
 from genokeeper.sources.pharmgkb import DIRECTION_UNREAD, NO_DIPLOTYPE
 from genokeeper.sources.repeats import CONFIRM_TEST, RFC1_CONFIRM
 from genokeeper.sources.withheld import CONFIRM_TYPE
@@ -89,36 +89,39 @@ def _known(drug: str, *rows: dict[str, Any]) -> dict[str, Any] | None:  # fmt: s
     [
         ("codeine", [], "not_read"),
         ("codeine", [_gene("CYP2D6", None, "low", "unassessed")], "not_read"),
-        ("codeine", [_gene("CYP2D6", activity_score="2.0")], "ordinary"),
-        ("codeine", [_gene("CYP2D6", "Poor Metabolizer", activity_score="0.0")], "matters"),
-        ("codeine", [_gene("CYP2D6", "Poor Metabolizer", "low", activity_score="0.0")], "partly"),
-        ("codeine", [_gene("CYP2D6", "Indeterminate", activity_score="n/a")], "partly"),
+        ("codeine", [_gene("CYP2D6", activity_score=2.0)], "no_change"),
+        ("codeine", [_gene("CYP2D6", "Poor Metabolizer", activity_score=0.0)], "matters"),
+        ("codeine", [_gene("CYP2D6", "Poor Metabolizer", "low", activity_score=0.0)], "partly"),
+        ("codeine", [_gene("CYP2D6", "Indeterminate", activity_score=None)], "partly"),
         # One gene of two read is never the whole answer, and a result comes before it.
         ("amitriptyline", [_gene("CYP2C19")], "partly"),
         ("amitriptyline", [_gene("CYP2C19", "Poor Metabolizer")], "matters"),
-        ("amitriptyline", [_gene("CYP2C19"), _gene("CYP2D6", activity_score="2.0")], "ordinary"),
+        ("amitriptyline", [_gene("CYP2C19"), _gene("CYP2D6", activity_score=2.0)], "no_change"),
         # A normal gene can ask for a change, and one that is not can ask for none.
         ("tacrolimus", [_gene("CYP3A5")], "matters"),
-        ("tacrolimus", [_gene("CYP3A5", "Poor Metabolizer")], "ordinary"),
+        ("tacrolimus", [_gene("CYP3A5", "Poor Metabolizer")], "no_change"),
         ("phenprocoumon", [], "not_read"),
-        ("phenprocoumon", [_gene("CYP2C9", activity_score="2.0")], "not_read"),
+        ("phenprocoumon", [_gene("CYP2C9", activity_score=2.0)], "not_read"),
         ("phenprocoumon", [_gene("VKORC1", None, diplotype=VKORC1)], "matters"),
+        # By hand: advice, not change, for whoever has no variant that it works on.
+        ("ivacaftor", [_gene("CFTR", "ivacaftor non-responsive in CF patients", diplotype="Reference/Reference")], "advice"),
+        ("ivacaftor", [_gene("CFTR", "ivacaftor responsive in CF patients", diplotype="G551D/Reference")], "no_change"),
         # An allele is about the medicines whose guideline names it.
         *((drug, [_hla("HLA-B", "*15:02", "*57:01", "*58:01", positive="*57:01")], state) for drug, state in
-          (("abacavir", "matters"), ("oxcarbazepine", "ordinary"), ("lamotrigine", "ordinary"))),
+          (("abacavir", "matters"), ("oxcarbazepine", "no_change"), ("lamotrigine", "no_recommendation"))),
         # DPWG's flucloxacillin speaks only of those who carry it.
-        ("flucloxacillin", [_hla("HLA-B", "*57:01")], "ordinary"),
+        ("flucloxacillin", [_hla("HLA-B", "*57:01")], "no_recommendation"),
         # DPWG's carbamazepine goes by HLA-B*15:11 too, which PharmCAT does not type.
         ("carbamazepine", [HLA_A, _hla("HLA-B", "*15:02")], "partly"),
         ("carbamazepine", [HLA_A, _hla("HLA-B", "*15:02", positive="*15:02")], "matters"),
         ("gentamicin", [_gene("MT-RNR1", "normal risk of aminoglycoside-induced hearing loss")], "advice"),
-        # Without a guideline nothing is ordinary; an FDA text says the change it asks for.
+        # Without a guideline there is no change to speak of; an FDA text says the change it asks for.
         ("brivaracetam", [_gene("CYP2C19")], "no_guideline"),
         ("brivaracetam", [], "no_guideline"),
         ("belinostat", [_gene("UGT1A1", "Poor Metabolizer", diplotype="*28/*28")], "matters"),
         # A gene the guideline goes by and the run did not read comes before a note.
         ("codeine", [_noted("codeine")], "not_read"),
-        ("codeine", [_noted("codeine"), _gene("CYP2D6", activity_score="2.0")], "note"),
+        ("codeine", [_noted("codeine"), _gene("CYP2D6", activity_score=2.0)], "note"),
         ("hydrochlorothiazide", [_noted("hydrochlorothiazide")], "note"),
         ("hydrochlorothiazide", [_noted("Hydrochlorothiazide", "1A")], "matters"),
         ("hydrochlorothiazide", [_noted("hydrochlorothiazide", reliability={"level": "low"})], "partly"),
@@ -137,7 +140,7 @@ def test_a_line_shows_the_gene_and_the_alleles_the_text_on_the_medicine_goes_by(
     abacavir = _known("abacavir", _hla("HLA-B", "*15:02", "*57:01", positive="*57:01"))
     assert abacavir and [g["alleles"] for g in abacavir["genes"]] == ["*57:01 positive"]
     # The FDA's on a gene that CPIC's guideline (G6PD) does not go by.
-    primaquine = _known("primaquine", _gene("CYP2D6", "Poor Metabolizer", activity_score="0.0"))  # fmt: skip
+    primaquine = _known("primaquine", _gene("CYP2D6", "Poor Metabolizer", activity_score=0.0))  # fmt: skip
     assert primaquine and primaquine["guidelines"] == ["FDA"]
     assert [g["gene"] for g in primaquine["genes"]] == ["CYP2D6", "G6PD"]
 
@@ -157,9 +160,11 @@ UNREAD = {"kind": "unassessed", "dosage": "unknown", "warnings": ["genotype unkn
 ABSENT = {"kind": "non_finding", "dosage": "0"}
 
 
+CALL = {"callers": {}, "agreed": True, "level": "medium", "warnings": []}
+
+
 def _called(gene: str, reason: str | None = None) -> Row:
-    call = {"diplotype": "Reference/Reference", "phenotype": NORMAL, "activity_score": 2.0,
-            "callers": {}, "agreed": True, "level": "medium", "warnings": []}  # fmt: skip
+    call = {**CALL, "diplotype": "Reference/Reference", "phenotype": NORMAL, "activity_score": 2.0}  # fmt: skip
     claim = {"type": "pharmcat_gene", "drugs": []}
     return Row(f"pharmcat:{gene}", gene=gene, level=None, topic="drugs", claim=claim, gene_call=call, reason=reason)  # fmt: skip
 
@@ -169,6 +174,61 @@ def _data(tmp_path: Path, *rows: Row) -> dict[str, Any]:
     con = connect(tmp_path / "store.duckdb")
     seed(con, list(rows))
     return payload(con, None, tmp_path)
+
+
+def _reported(gene: str, diplotype: str, phenotype: str, score: str | None) -> Row:
+    """A gene result as `sources.pgx` stores it from PharmCAT's report."""
+    result = GeneResult(gene, diplotype, phenotype, score, "MATCHER", (), ())
+    call = {**CALL, "diplotype": diplotype, "phenotype": phenotype, "activity_score": _score(score)}  # fmt: skip
+    return Row(f"pharmcat:{gene}", gene=gene, level=None, topic="drugs", claim=json.loads(pgx_claim(result)), gene_call=call)  # fmt: skip
+
+
+POOR, BETWEEN, RAPID = (f"{x} Metabolizer" for x in ("Poor", "Intermediate", "Ultrarapid"))  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("result", "states"),
+    [
+        (("DPYD", "*2A/*2A", POOR, "0.0"), {"fluorouracil": "matters", "capecitabine": "matters"}),
+        (("DPYD", "Reference/*2A", BETWEEN, "1.0"), {"fluorouracil": "matters", "capecitabine": "matters"}),
+        (("CYP2C9", "*3/*3", POOR, "0.0"), {"celecoxib": "matters", "siponimod": "matters"}),
+        # DPWG's word on the pair comes before the one on its score, which asks for a change.
+        (("CYP2C9", "*1/*2", BETWEEN, "1.5"), {"siponimod": "no_change"}),
+        (("CYP2D6", "*4/*4", POOR, "0.0"), {"codeine": "matters", "tramadol": "matters", "tamoxifen": "matters", "ondansetron": "no_recommendation"}),
+        (("CYP2D6", "*4/*41", BETWEEN, "0.5"), {"codeine": "matters", "tropisetron": "no_recommendation", "haloperidol": "no_change"}),
+        (("CYP2D6", "*1/*4", BETWEEN, "1.0"), {"codeine": "matters", "ondansetron": "no_recommendation"}),
+        (("CYP2D6", "*1/*1", NORMAL, "2.0"), {"codeine": "no_change", "ondansetron": "no_change", "flecainide": "no_recommendation"}),
+        # The number is of neither: the claim's text says both, and no change only if both do.
+        (("CYP2D6", "*1/*4 or *1/*1", f"{BETWEEN} or {NORMAL}", "1.0 or 2.0"), {"tamoxifen": "matters", "ondansetron": "no_recommendation"}),
+        (("CYP2D6", "*1/*1x3", RAPID, "≥3.0"), {"codeine": "matters", "tramadol": "matters", "ondansetron": "matters", "hydrocodone": "no_recommendation",
+                                               "fluvoxamine": "no_recommendation"}),
+        (("CYP2C19", "*17/*17", RAPID, None), {"clopidogrel": "no_change", "citalopram": "matters"}),
+    ],
+)  # fmt: skip
+def test_an_activity_score_is_read_as_the_store_returns_it(
+    result: tuple[str, str, str, str | None], states: dict[str, str], tmp_path: Path
+) -> None:
+    """Zero is a score, and a bin or two alternatives are no number."""
+    data = _data(tmp_path, _reported(*result))
+    assert {drug: str(_of(data, drug)["state"]) for drug in states} == states
+
+
+@pytest.mark.parametrize(
+    ("result", "folds"),
+    [
+        (("CYP2B6", "*4/*4", RAPID, None), False),
+        (("CYP3A4", "*1/*22", BETWEEN, None), False),
+        (("CYP3A5", "*3/*3", POOR, None), False),
+        (("CYP3A5", "*1/*1", NORMAL, None), False),
+        (("CYP2B6", "*1/*1", NORMAL, None), True),
+    ],
+)
+def test_the_results_tab_folds_only_a_normal_result(
+    result: tuple[str, str, str, None], folds: bool, tmp_path: Path
+) -> None:
+    """And that only where no guideline asks for a change at it (a normal CYP3A5)."""
+    items = _data(tmp_path, _reported(*result))["items"]
+    assert items[f"pharmcat:{result[0]}"]["typical"] is folds
 
 
 def _of(data: dict[str, Any], drug: str) -> dict[str, Any]:
@@ -219,7 +279,7 @@ def test_what_else_is_on_a_gene_is_counted_and_moves_no_state(
     data = _data(tmp_path, _called("DPYD"), Row("other:1", **{"gene": "DPYD", **row}))
     counted = {k: v["n"] for k, v in data["beside"].get("DPYD", {}).items()}
     assert counted == ({kind: 1} if kind else {})
-    assert _of(data, "fluorouracil")["state"] == "ordinary"
+    assert _of(data, "fluorouracil")["state"] == "no_change"
 
 
 def test_an_event_or_an_unread_site_is_counted_once_however_often_it_is_stored(
@@ -271,15 +331,25 @@ def test_a_variant_that_reaches_into_a_gene_belongs_to_it(
     [
         ({"claim": HARMFUL}, "matters"),
         ({"claim": HARMFUL, "validity": "limited"}, "note"),
-        ({"claim": HARMFUL, "kind": "non_finding"}, "ordinary"),
+        # A record of both kinds: the harm comes first, whichever medicine it names.
+        (
+            {
+                "claim": {
+                    **WARFARIN_RECORD,
+                    "classification": "Pathogenic|drug_response",
+                }
+            },
+            "matters",
+        ),
+        ({"claim": HARMFUL, "kind": "non_finding"}, "no_recommendation"),
         ({"claim": HARMFUL, "topic": "carrier"}, "note"),
         # A record of another medicine; the gene's own, before its body; a neighbour's there.
-        ({"claim": WARFARIN_RECORD}, "ordinary"),
+        ({"claim": WARFARIN_RECORD}, "no_recommendation"),
         (
             {"claim": HARMFUL, "gene": "UGT1A1", "pos": _spans()["UGT1A1"][1] - 9},
             "matters",
         ),
-        ({"claim": HARMFUL, "pos": _spans()["UGT1A1"][1] - 9}, "ordinary"),
+        ({"claim": HARMFUL, "pos": _spans()["UGT1A1"][1] - 9}, "no_recommendation"),
     ],
 )
 def test_a_finding_that_changes_the_genes_work_bears_on_its_medicines(
@@ -310,7 +380,7 @@ def test_a_carried_drug_record_is_shown_at_the_medicine_it_names(
     assert "CYP3A4" not in data["beside"]
 
 
-def test_ordinary_is_said_only_of_a_gene_pharmcat_read_whole(tmp_path: Path) -> None:
+def test_no_change_is_said_only_of_a_gene_pharmcat_read_whole(tmp_path: Path) -> None:
     data = _data(tmp_path, _called("DPYD", f"{MISSING}: chr1:1"), _called("G6PD"),
                  Row("pharmcat:G6PD-gap", gene="G6PD", kind="unassessed", level=None, topic="drugs",
                      claim={"type": "pharmcat_gap"}))  # fmt: skip
@@ -334,9 +404,9 @@ def test_a_text_without_a_direction_is_not_a_site_that_was_not_read(
     found = _known("rabeprazole", row)
     assert found is not None and (found["state"], found["genes"][0]["state"]) == (state, line)  # fmt: skip
     codeine = {**_noted("codeine", kind="unassessed"), **changed}
-    found = _known("codeine", codeine, _gene("CYP2D6", activity_score="2.0"))
+    found = _known("codeine", codeine, _gene("CYP2D6", activity_score=2.0))
     assert found is not None
-    assert found["state"] == ("partly" if line == "partly" else "ordinary")
+    assert found["state"] == ("partly" if line == "partly" else "no_change")
 
 
 @pytest.mark.parametrize(
@@ -440,8 +510,10 @@ def test_the_tab_says_no_word_that_clears_a_reader(tab: str) -> None:
         said += folder.joinpath("checks", "checks.tsv").read_text("utf-8")
     assert said and told.findall(said) == []
     for lang in LANGUAGES:
-        assert messages(lang)["beside_kinds"].keys() == set(Beside)
-        assert list(messages(lang)["medicine_states"]) == list(State)
+        texts = messages(lang)
+        assert texts["beside_kinds"].keys() == set(Beside)
+        assert list(texts["medicine_states"]) == list(State)
+        assert texts["medicine_notes"].keys() == {"ivacaftor"}
 
 
 def test_every_fixed_term_has_its_russian_name() -> None:

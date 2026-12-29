@@ -34,7 +34,7 @@ def test_an_unread_gene_is_no_result_and_a_pair_of_alleles_is_the_closest_word()
     None
 ):
     read = {"CYP2C9": {"2.0", "*1/*1"}, "VKORC1": {"rs9923231 reference (C)/rs9923231 reference (C)"}}  # fmt: skip
-    assert asks("warfarin", read)["DPWG"][0] is Asks.NONE
+    assert asks("warfarin", read)["DPWG"][0] is Asks.SILENT
     assert asks("amitriptyline", {"CYP2C19": {"Poor Metabolizer"}})["CPIC"] == (Asks.CHANGE, {"CYP2C19", "CYP2D6"})  # fmt: skip
     assert "FDA" not in asks("tacrolimus", {"CYP3A5": {"Normal Metabolizer"}})
 
@@ -42,13 +42,13 @@ def test_an_unread_gene_is_no_result_and_a_pair_of_alleles_is_the_closest_word()
 @pytest.mark.parametrize(
     ("gene", "phenotype", "asked"),
     [
-        ("CYP3A5", "Poor Metabolizer", {Asks.NONE}),
+        ("CYP3A5", "Poor Metabolizer", {Asks.NONE, Asks.SILENT}),
         ("CYP3A5", "Normal Metabolizer", {Asks.CHANGE}),
-        ("CYP2C19", "Normal Metabolizer", {Asks.CHANGE, Asks.NONE}),
+        ("CYP2C19", "Normal Metabolizer", {Asks.CHANGE, Asks.NONE, Asks.SILENT}),
         ("CYP2C19", "Indeterminate", set()),
         ("VKORC1", "warfarin response", {Asks.ADVICE}),
         ("TPMT", "Intermediate Metabolizer", {Asks.CHANGE}),
     ],
 )
 def test_what_one_genes_result_asks_for(gene: str, phenotype: str, asked: set[Asks]) -> None:  # fmt: skip
-    assert of_gene(gene, {"phenotype": phenotype, "diplotype": "*1/*3"}) == asked
+    assert of_gene(gene, {"phenotype": phenotype, "diplotype": "*1/*3"}, {}) == asked
