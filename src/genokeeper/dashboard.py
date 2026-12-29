@@ -194,9 +194,10 @@ def _translated(table: str) -> list[list[str]]:
 @cache
 def notes() -> dict[Language, list[list[str]]]:
     """The notes the program writes beside a result, each with its text in each other language
-    (`resources/notes_ru.tsv`), the longest first; the page alone translates them (`said` in
+    (`resources/notes_ru.tsv`), the one with the most fixed text first; the page alone translates them (`said` in
     `common.js`), so the store and the JSON keep the English."""
-    return {"ru": sorted(_translated("notes_ru.tsv"), key=lambda own: -len(own[0]))}
+    rows = _translated("notes_ru.tsv")
+    return {"ru": sorted(rows, key=lambda own: -len(own[0].replace("{}", "")))}
 
 
 @cache

@@ -63,6 +63,20 @@ def test_no_translation_stands_for_a_note_the_program_does_not_write(
         assert any(own.search(text) for text in texts), note
 
 
+def test_each_note_is_told_by_its_own_row_alone_and_behind_a_prefix() -> None:
+    """Whichever other rows fit the text too, and whatever the first value could swallow."""
+    rows = notes()["ru"]
+    heads = [("", ""), *((note, ru) for note, ru in rows if note.endswith(": "))]
+    told = {
+        head + _filled(note): head_ru + _filled(ru)
+        for head, head_ru in heads
+        for note, ru in rows
+        if not note.endswith(": ") and not (head and note.startswith(head))
+    }
+    got = dict(zip(told, _said(list(told)), strict=True))
+    assert {text: ru for text, ru in got.items() if ru != told[text]} == {}
+
+
 def test_a_possible_result_is_not_told_as_likely_nor_a_gain_as_a_loss() -> None:
     for note, ru in notes()["ru"]:
         if "possibl" in note.lower() and "likely" not in note.lower():

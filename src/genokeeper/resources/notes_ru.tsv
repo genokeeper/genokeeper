@@ -571,3 +571,4 @@ no chrM mixture called within its level in calibration	при проверке �
 {} on {} ({}) does not carry HG002's {} {}{} in calibration	при проверке {} на {} ({}) не содержит известного у HG002 {} {}{}
 possible {}, needs confirmation by {}	возможное изменение ({}), его нужно подтвердить: {}
 not stated by the panel	в панели не указано
+possible {} (screening)	возможно: {} (предварительно)

@@ -130,12 +130,17 @@ function percent(share) {
 // a translation stays as the source writes it.
 const term = (text) => data.names[lang]?.[String(text).toLowerCase()] ?? text;
 
-// The program's own notes in the page's language (`genokeeper.dashboard.notes`), the longest
-// first: each `{}` is a value of the note, and one that ends in ": " begins another.
+// The program's own notes in the page's language (`genokeeper.dashboard.notes`), the one with
+// the most fixed text first: each `{}` is a value of the note, and one that ends in ": " begins another,
+// so no note's first value takes it in ("not covered: XG is measurable on no ...").
 const patterns = bare({});
 function notes() {
-  return patterns[lang] ??= (data.notes[lang] ?? []).map(([note, own]) => {
-    const text = note.split("{}").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("((?:(?!; ).)*?)");
+  if (patterns[lang]) return patterns[lang];
+  const plain = (part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rows = data.notes[lang] ?? [];
+  const heads = rows.map(([note]) => note).filter((note) => note.endsWith(": ")).map(plain).join("|");
+  return patterns[lang] = rows.map(([note, own]) => {
+    const text = (heads && note.startsWith("{}") ? `(?!${heads})` : "") + note.split("{}").map(plain).join("((?:(?!; ).)*?)");
     return { own, begins: note.endsWith(": "), is: new RegExp(note.endsWith(": ") ? text : `${text}(?=; |$)`, "iy") };
   });
 }
