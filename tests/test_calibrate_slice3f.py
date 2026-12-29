@@ -12,8 +12,9 @@ from typing import Any
 
 import pysam
 import pytest
+from fixtures.genome_mini import write_placeholder
 
-from genokeeper import cli, masking, pipeline
+from genokeeper import cli, containers, masking, pipeline
 from genokeeper.ancestry.archaic import ArchaicShare
 from genokeeper.bloodgroups import Rbceq2Positions, SystemCall
 from genokeeper.calibrate import (
@@ -79,7 +80,7 @@ from genokeeper.pipeline import RunRefused, TypingResults, _Step
 from genokeeper.roh import Run
 from genokeeper.store.db import Kind, Level, RowType
 from genokeeper.tools import ToolFailed
-from genokeeper.typing_files import typing_files
+from genokeeper.typing_files import typing_files, write_af_file
 
 TRUTH = load_hg002_truth()
 GOOD_TAGS = dict.fromkeys(TAG_RSIDS, True)
@@ -376,8 +377,7 @@ def make_lab(lab: Path) -> Path:
         *hg004_truth(lab),
     ]
     for path in files:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(f"{path.name}\n")
+        write_placeholder(path)
     masked_bed(lab).write_text("")
     for key in LIBRARIES:
         folder = library_dir(lab, key)
@@ -452,6 +452,142 @@ def test_run_reads_no_calibration_file(tmp_path: Path) -> None:
     slice3f.truths(lab)["hg004"][0].unlink()
     assert open_slice3f(lab, grading) == (versions, table, None)
     assert not isinstance(open_table(lab, "slice3f"), Current)
+
+
+_INDEX = {"A*01": "ACGT", "B*07": "GGCA", "C*04": "TTAG"}
+
+
+def _fasta_of(alleles: Mapping[str, str]) -> str:
+    return "".join(f">{name} 1 0 3\n{seq}\n" for name, seq in alleles.items())
+
+
+def test_another_build_of_the_t1k_index_keeps_the_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BR-261: T1K writes the same alleles in another order at every build. A table measured
+    on Linux stays current on a Mac that built its own index, once the Mac may read it."""
+    lab = make_lab(tmp_path / "lab")
+    grading = load_grading()
+    table = Slice3fTable({}, True, True, 0.05, 0.03)
+
+    def machine(amd64: bool) -> None:
+        monkeypatch.setattr(containers, "AMD64", amd64)
+        images, _ = containers.tables(amd64=amd64)
+        for name in slice3f.SLICE3F_IMAGES:
+            monkeypatch.setitem(IMAGES, name, images[name])
+
+    machine(amd64=True)
+    t1k_index(lab).write_text(_fasta_of(_INDEX))
+    versions = slice3f_versions(lab, grading)
+    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), versions)
+    t1k_index(lab).write_text(_fasta_of(dict(reversed(_INDEX.items()))))
+    assert open_slice3f(lab, grading) == (versions, table, None)
+    assert "slice3f" not in stale_tables(lab)
+    machine(amd64=False)
+    assert open_slice3f(lab, grading)[1] is None
+    monkeypatch.setattr(tables, "LINUX_TABLES_ON_A_MAC", frozenset({"slice3f"}))
+    assert open_slice3f(lab, grading)[1:] == (table, None)
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        _fasta_of({**_INDEX, "B*07": "GGCC"}),  # one base
+        _fasta_of({**_INDEX, "B*07": "ACGT", "A*01": "GGCA"}),  # names exchanged
+        _fasta_of(_INDEX).replace("B*07 1 0 3", "B*07 1 0 2"),  # an exon's place
+        _fasta_of({k: v for k, v in _INDEX.items() if k != "C*04"}),  # one allele fewer
+        _fasta_of(_INDEX) + _fasta_of({"A*01": "ACGT"}),  # one twice
+        _fasta_of(_INDEX)[:-2],  # cut short inside the last allele
+        "",
+    ],
+)
+def test_another_or_a_damaged_t1k_index_makes_the_table_stale(
+    tmp_path: Path, other: str
+) -> None:
+    lab = make_lab(tmp_path / "lab")
+    grading = load_grading()
+    table = Slice3fTable({}, True, True, 0.05, 0.03)
+    t1k_index(lab).write_text(_fasta_of(_INDEX))
+    versions = slice3f_versions(lab, grading)
+    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), versions)
+    t1k_index(lab).write_text(other)
+    reason = open_slice3f(lab, grading)[2]
+    assert reason is not None and reason.startswith("stale: t1k_index changed")
+    t1k_index(lab).unlink()
+    reason = open_slice3f(lab, grading)[2]
+    assert reason is not None and reason.startswith("slice 3f not run: ")
+    assert t1k_index(lab).name in reason
+
+
+def _with_an_af_file(tmp_path: Path) -> tuple[Path, Path, bytes]:
+    """A lab with a slice 3f table, its African frequency file real and of several BGZF
+    blocks, that file and its text."""
+    lab = make_lab(tmp_path / "lab")
+    af = typing_files(lab).af_file("AFR")
+    afreq = tmp_path / "in.afreq"
+    afreq.write_text(
+        "#CHROM\tID\tREF\tALT\tALT_FREQS\tPOS\n"
+        + "".join(f"1\t.\tA\tG\t0.{n * 7919 % 10**6:06}\t{n}\n" for n in range(1, 9000))
+    )
+    write_af_file(afreq, af)
+    table = Slice3fTable({}, True, True, 0.05, 0.03)
+    versions = slice3f_versions(lab, load_grading())
+    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), versions)
+    with gzip.open(af) as f:
+        return lab, af, f.read()
+
+
+def test_other_compression_of_the_frequency_files_keeps_the_table(
+    tmp_path: Path,
+) -> None:
+    """BR-263: another zlib writes the same rows as other bytes, and its index then holds
+    other offsets."""
+    lab, af, text = _with_an_af_file(tmp_path)
+    index = af.with_name(f"{af.name}.tbi")
+    before = af.read_bytes(), index.read_bytes()
+    with pysam.BGZFile(str(af), "w1") as out:  # type: ignore[no-untyped-call]
+        out.write(text)
+    pysam.tabix_index(str(af), seq_col=0, start_col=1, end_col=1, force=True)  # type: ignore[no-untyped-call]
+    assert af.read_bytes() != before[0] and index.read_bytes() != before[1]
+    assert open_slice3f(lab, load_grading())[2] is None
+
+
+def test_other_or_damaged_frequency_files_do_not_keep_the_table(tmp_path: Path) -> None:
+    """Another row makes the table stale; a file or index cut anywhere (at a block's end and
+    without the end marker alone too), with a flipped bit, empty or gone is named."""
+    lab, af, text = _with_an_af_file(tmp_path)
+    index = af.with_name(f"{af.name}.tbi")
+    whole = af.read_bytes()
+    with pysam.BGZFile(str(af), "w") as out:  # type: ignore[no-untyped-call]
+        out.write(text.replace(b"0.007919", b"0.007918", 1))
+    reason = open_slice3f(lab, load_grading())[2]
+    assert reason is not None
+    assert reason.startswith("stale: typing:roh/af.AFR.tsv.gz changed")
+    af.write_bytes(whole)
+    assert open_slice3f(lab, load_grading())[2] is None
+    for path in (af, index):
+        good = path.read_bytes()
+        first_block = int.from_bytes(good[16:18], "little") + 1
+        assert first_block <= len(good) - 28
+        flipped = bytearray(good)
+        flipped[40] ^= 1
+        for bad in (
+            good[:first_block],
+            good[:-28],
+            good[: len(good) // 2],
+            bytes(flipped),
+            b"",
+        ):
+            path.write_bytes(bad)
+            reason = open_slice3f(lab, load_grading())[2]
+            assert reason is not None and reason.startswith("slice 3f not run: ")
+            assert path.name in reason
+            assert "slice3f" in stale_tables(lab)
+        path.unlink()
+        reason = open_slice3f(lab, load_grading())[2]
+        assert reason is not None and path.name in reason
+        path.write_bytes(good)
+        assert open_slice3f(lab, load_grading())[2] is None
 
 
 def test_a_change_to_the_traits_makes_the_table_stale(
@@ -985,7 +1121,9 @@ def test_phase_compares_every_snv_of_the_genes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """BR-036: PharmCAT's own positions gave one pair on HG002. Every heterozygous SNV of
-    its genes is compared, but CYP2D6's, which PharmCAT takes from outside alone."""
+    its genes is compared, but CYP2D6's, which PharmCAT takes from outside alone, and with the
+    truth's own phase: here ours alternates, and the truth differs at the last SNV and does
+    not phase the one before it."""
     gvcf = tmp_path / "sample.g.vcf.gz"
     gvcf.write_bytes(b"calls")
     positions = positions_path(tmp_path)
@@ -993,7 +1131,7 @@ def test_phase_compares_every_snv_of_the_genes(
     with gzip.open(positions, "wt") as out:
         for chrom, pos, gene in (("chr1", 5000, "DPYD"), ("chr22", 9000, "CYP2D6")):
             out.write(f"{chrom}\t{pos}\t.\tA\tG\t.\tPASS\tPX={gene}\tGT\t0/0\n")
-    snvs: list[Allele] = [("chr1", 5000 + n, "A", "G") for n in range(21)]
+    snvs: list[Allele] = [("chr1", 5000 + n, "A", "G") for n in range(22)]
 
     def het(_vcf: Path, regions: list[tuple[str, int, int]]) -> set[Allele]:
         assert regions == [("chr1", 4000, 6000)]
@@ -1001,15 +1139,43 @@ def test_phase_compares_every_snv_of_the_genes(
 
     def phase(*args: Any) -> dict[Allele, tuple[int, int]]:
         assert args[3] == snvs
-        return dict.fromkeys(snvs, (1, 0))
+        return {site: (1, n % 2) for n, site in enumerate(snvs)}
 
     monkeypatch.setattr(build, "het_snvs", het)
     monkeypatch.setattr(build, "phase_sites", phase)
-    monkeypatch.setattr(build, "truth_haplotypes", lambda *_: dict.fromkeys(snvs, 1))
+    genotypes = ["0|1" if n % 2 else "1|0" for n in range(22)]
+    genotypes[20], genotypes[21] = "0/1", "1|0"
+    truth = tmp_path / "t.vcf"
+    truth.write_text(
+        "##fileformat=VCFv4.2\n##contig=<ID=chr1>\n"
+        '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tHG002\n"
+        + "".join(
+            f"chr1\t{pos}\t.\tA\tG\t.\tPASS\t.\tGT\t{gt}\n"
+            for (_, pos, _, _), gt in zip(snvs, genotypes, strict=True)
+        )
+    )
+    vcf = Path(pysam.tabix_index(str(truth), preset="vcf", force=True))
+    bench = tmp_path / "t.bed"
+    bench.write_text("chr1\t0\t10000\n")
     found = build._phase(
         tmp_path,
         (tmp_path / "s.cram", "key", {}, gvcf),
-        (tmp_path / "t.vcf.gz", tmp_path / "t.bed"),
+        (vcf, bench),
         fasta_sha="f",
     )
-    assert found == (20, 0)
+    assert found == (19, 1)
+
+
+def test_a_damaged_frequency_file_refuses_the_calibration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In words that name the file, before anything runs (BR-263)."""
+    monkeypatch.setattr(records, "called_here", lambda *_a: True)  # tools faked
+    lab = make_lab(tmp_path / "lab")
+    for vcf, _ in slice3f.truths(lab).values():
+        Path(f"{vcf}.tbi").write_text("index\n")
+    af = typing_files(lab).af_file("EUR")
+    af.write_bytes(af.read_bytes()[:-28])
+    with pytest.raises(RunRefused, match=r"af\.EUR\.tsv\.gz is damaged.*bootstrap\.sh"):
+        build.build_slice3f(lab, grading=load_grading(), threads=2)

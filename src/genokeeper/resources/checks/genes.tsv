@@ -1,6 +1,6 @@
 # What `scripts/conditions.py` adds to the genes its rule finds, each line with its reason.
 # Without a MONDO ID: genes whose conditions ClinGen or GenCC rate well, wanted in the list because the condition is familiar, treatable or completes a group the lists hold in part.
-# With one: a condition named by hand, for a gene the rule finds none for. Sources: GenCC (2026-12-13), STRchive v2.28.0 (config/grading.toml), MONDO IDs as GenCC and ClinVar give them.
+# With one: a condition named by hand, for a gene the rule finds none for. Sources: GenCC (2026-12-13), STRchive v2.31.0 (config/grading.toml), MONDO IDs as GenCC and ClinVar give them.
 genes	mondo	name	reason
 ABCD4 LMBRD1 MCEE MMAA MMAB MMADHC MTHFR			disorders of vitamin B12 and folate handling: a vitamin or a diet treats several, and MMUT and MMACHC are carrier genes already
 ACADS ACAD9 ETFA ETFB ETFDH HADHA HADHB SLC22A5			fatty-acid oxidation disorders newborn screening looks for; ACADM and ACADVL are carrier genes already
