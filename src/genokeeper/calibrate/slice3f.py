@@ -48,7 +48,7 @@ from genokeeper.calibrate import BENCH_BED, TRUTH_VCF, hg004_truth, layout, tabl
 from genokeeper.calibrate.records import caller_mark, hg002_dir, read_record
 from genokeeper.calibrate.stage3 import hg002_truth
 from genokeeper.calibrate.tables import RUN, Current, open_table
-from genokeeper.checksum import sha256_cached, sha256_file
+from genokeeper.checksum import fasta_records_sha256, sha256_cached, sha256_file
 from genokeeper.config import (
     Grading,
     Hhv6Thresholds,
@@ -545,7 +545,8 @@ def slice3f_versions(
     recorded: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
     """The versions the table is measured under: the images, `MEASURE_VERSION`, the
-    FASTA's, T1K's index's and PharmCAT's positions' sha256, every resource file's
+    FASTA's and PharmCAT's positions' sha256, T1K's index's over its sorted records (each
+    build writes them in another order, BR-261), every resource file's
     (`resource_shas`), the typing files' (`TypingFiles.required`), each library's align
     and call step keys from its record (never its CRAM or gVCF: "" without one), each
     truth VCF's and benchmark BED's sha256 (the run takes them from the table's
@@ -562,7 +563,7 @@ def slice3f_versions(
     versions = {name: IMAGES[name] for name in SLICE3F_IMAGES}
     versions["measures"] = MEASURE_VERSION
     versions["fasta"] = sha(grch38_fasta(lab))
-    versions["t1k_index"] = sha(t1k_index(lab))
+    versions["t1k_index"] = fasta_records_sha256(t1k_index(lab))
     versions["pharmcat_positions"] = sha(positions_path(lab))
     versions |= resource_shas()
     versions |= {

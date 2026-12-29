@@ -17,6 +17,13 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def fasta_records_sha256(path: Path) -> str:
+    """The hex sha256 of the FASTA at `path` with its records sorted, read whole: the same
+    for the same records in any order, another for one changed, missing, repeated or cut."""
+    records = (b"\n" + path.read_bytes().removesuffix(b"\n")).split(b"\n>")
+    return hashlib.sha256(b"\n>".join(sorted(records))).hexdigest()
+
+
 def md5_file(path: Path) -> str:
     """The hex md5 of the file at `path`, read in 1 MiB chunks: an identity the calibration
     compares (the checkpoint's and reference's md5, as their publishers list them), not a

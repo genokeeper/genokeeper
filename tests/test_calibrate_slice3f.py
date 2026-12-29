@@ -13,7 +13,7 @@ from typing import Any
 import pysam
 import pytest
 
-from genokeeper import cli, masking, pipeline
+from genokeeper import cli, containers, masking, pipeline
 from genokeeper.ancestry.archaic import ArchaicShare
 from genokeeper.bloodgroups import Rbceq2Positions, SystemCall
 from genokeeper.calibrate import (
@@ -452,6 +452,71 @@ def test_run_reads_no_calibration_file(tmp_path: Path) -> None:
     slice3f.truths(lab)["hg004"][0].unlink()
     assert open_slice3f(lab, grading) == (versions, table, None)
     assert not isinstance(open_table(lab, "slice3f"), Current)
+
+
+_INDEX = {"A*01": "ACGT", "B*07": "GGCA", "C*04": "TTAG"}
+
+
+def _fasta_of(alleles: Mapping[str, str]) -> str:
+    return "".join(f">{name} 1 0 3\n{seq}\n" for name, seq in alleles.items())
+
+
+def test_another_build_of_the_t1k_index_keeps_the_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BR-261: T1K writes the same alleles in another order at every build. A table measured
+    on Linux stays current on a Mac that built its own index, once the Mac may read it."""
+    lab = make_lab(tmp_path / "lab")
+    grading = load_grading()
+    table = Slice3fTable({}, True, True, 0.05, 0.03)
+
+    def machine(amd64: bool) -> None:
+        monkeypatch.setattr(containers, "AMD64", amd64)
+        images, _ = containers.tables(amd64=amd64)
+        for name in slice3f.SLICE3F_IMAGES:
+            monkeypatch.setitem(IMAGES, name, images[name])
+
+    machine(amd64=True)
+    t1k_index(lab).write_text(_fasta_of(_INDEX))
+    versions = slice3f_versions(lab, grading)
+    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), versions)
+    t1k_index(lab).write_text(_fasta_of(dict(reversed(_INDEX.items()))))
+    assert open_slice3f(lab, grading) == (versions, table, None)
+    assert "slice3f" not in stale_tables(lab)
+    machine(amd64=False)
+    assert open_slice3f(lab, grading)[1] is None
+    monkeypatch.setattr(tables, "LINUX_TABLES_ON_A_MAC", frozenset({"slice3f"}))
+    assert open_slice3f(lab, grading)[1:] == (table, None)
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        _fasta_of({**_INDEX, "B*07": "GGCC"}),  # one base
+        _fasta_of({**_INDEX, "B*07": "ACGT", "A*01": "GGCA"}),  # names exchanged
+        _fasta_of(_INDEX).replace("B*07 1 0 3", "B*07 1 0 2"),  # an exon's place
+        _fasta_of({k: v for k, v in _INDEX.items() if k != "C*04"}),  # one allele fewer
+        _fasta_of(_INDEX) + _fasta_of({"A*01": "ACGT"}),  # one twice
+        _fasta_of(_INDEX)[:-2],  # cut short inside the last allele
+        "",
+    ],
+)
+def test_another_or_a_damaged_t1k_index_makes_the_table_stale(
+    tmp_path: Path, other: str
+) -> None:
+    lab = make_lab(tmp_path / "lab")
+    grading = load_grading()
+    table = Slice3fTable({}, True, True, 0.05, 0.03)
+    t1k_index(lab).write_text(_fasta_of(_INDEX))
+    versions = slice3f_versions(lab, grading)
+    write_table(lab, "slice3f", lambda s: write_slice3f(s, table), versions)
+    t1k_index(lab).write_text(other)
+    reason = open_slice3f(lab, grading)[2]
+    assert reason is not None and reason.startswith("stale: t1k_index changed")
+    t1k_index(lab).unlink()
+    reason = open_slice3f(lab, grading)[2]
+    assert reason is not None and reason.startswith("slice 3f not run: ")
+    assert t1k_index(lab).name in reason
 
 
 def test_a_change_to_the_traits_makes_the_table_stale(
