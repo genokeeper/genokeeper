@@ -94,6 +94,11 @@ def test_what_was_not_read_stands_by_its_kind(
     state = data["medicines"][0]["genes"][0]
     state.update(gene="DPYD", state="partly")
     assert "unknown effect: DPYD" in _text(data, tmp_path)
+    # A result below the usual thresholds is not printed, so its gene is named.
+    state.update(gene="HLA-C", state="matters")
+    assert "not printed here: HLA-C" in _text(data, tmp_path)
+    state.update(gene="NAT2")
+    assert "not printed here" not in _text(data, tmp_path)
 
 
 def test_what_is_left_out_is_named_by_kind_and_count(

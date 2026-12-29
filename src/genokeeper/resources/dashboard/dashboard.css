@@ -134,8 +134,8 @@ select { font: inherit; }
   #weak, .tabs, #languages, .filters, #sheet-send, #footer details { display: none; }
   /* The sheet has a title of its own. */
   .frame:has(#sheet-view:not([hidden])) .title { display: none; }
-  body { padding: 0; background: none; font-size: 9.5pt; line-height: 1.35; }
-  .frame { border: 0; padding: 12mm 14mm; max-width: none; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  body { padding: 0; background: none; font-size: 9.5pt; line-height: 1.3; }
+  .frame { border: 0; padding: 10mm 13mm; max-width: none; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 }
 @media (max-width: 600px) {
   .filters, .row > summary { grid-template-columns: 1fr; }
