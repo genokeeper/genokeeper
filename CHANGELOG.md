@@ -224,8 +224,8 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **A FASTQ pair with fewer reads in one file is refused.** Until now the reads without a partner were dropped and nothing said
   so, for example when a lane was left out while joining a delivery's files. The run learns it when the alignment ends, and names
   the shorter file (BR-054). An alignment that an earlier version made and kept is not checked again.
-- On Linux, a run held under a memory limit (by systemd or a container) now plans its variant calling and scores for that limit,
-  not for the whole machine (BR-181).
+- On Linux with rootless Docker, a run held under a memory limit (by systemd or a container) now plans its variant calling and
+  scores for that limit, not for the whole machine, and below 21 GiB says that scores may fail (BR-181). Limits of cgroup v1 are not read.
 - **The dashboard has a Doctor sheet**, a page to print or save as a PDF: the results for a doctor, for whoever
   prescribes and for family planning. A ClinVar result reads as gene, disease, one or two copies and what that usually
   means, in Russian where the program has the disease's Russian name. Each result carries its accuracy, the better test

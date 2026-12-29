@@ -689,18 +689,27 @@ def test_score_batches_fit_dockers_memory_by_their_variants(tmp_path: Path) -> N
     assert pgsc.score_batches(files, 20 * kb) == [files]
 
 
+@pytest.mark.parametrize("limited", [True, False])
 def test_a_scoring_file_too_big_for_docker_runs_alone_and_is_named(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    limited: bool,
 ) -> None:
+    memory = 10 * pgsc.BYTES_PER_VARIANT
+    monkeypatch.setattr(
+        containers, "limited_memory", lambda: memory if limited else None
+    )
     files = [
         _scoring_file(tmp_path / f"{name}.txt.gz", n)
         for name, n in (("small", 2), ("huge", 30), ("last", 2))
     ]
-    batches = pgsc.score_batches(files, 10 * pgsc.BYTES_PER_VARIANT)
+    batches = pgsc.score_batches(files, memory)
     assert batches == [[f] for f in files]
     warned = capsys.readouterr().err
     assert "huge.txt.gz" in warned and "30 variants" in warned
-    assert "Docker Desktop (Settings, Resources)" in warned
+    assert ("Docker Desktop (Settings, Resources)" in warned) is not limited
+    assert ("limit this run is under" in warned) is limited
     assert "small.txt.gz" not in warned and "last.txt.gz" not in warned
 
 
@@ -856,10 +865,11 @@ def test_run_pgsc_calc_offline_on_local_files_inside_its_step(
     gate.touch()
     monkeypatch.setattr(tools, "GATE", gate)
     monkeypatch.setattr(pgsc, "docker_memory", lambda: int(14.9 * 2**30))
+    monkeypatch.setattr(containers, "limited_memory", lambda: None)
     seen["image"] = PINNED["plink2"]
     results = pgsc.run_pgsc_calc(target, scores, pgsc.panel_path(lab), out, lab=lab)
     warned = capsys.readouterr().err
-    assert "14.9 GiB" in warned and containers.more_memory() in warned
+    assert "14.9 GiB" in warned and "Docker Desktop (Settings, Resources)" in warned
     assert set(pgsc.parse_results(results)) == {"PGS000018", "PGS000903"}
     args = seen["args"]
     assert args[args.index("--") + 1 :][:3] == [

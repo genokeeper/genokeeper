@@ -669,9 +669,11 @@ def test_a_failed_depth_count_leaves_the_screen_unassessed(
     regions chrX shares with chrY reach the count."""
     asked: list[object] = []
 
+    raised: Exception = ToolMissing("samtools")
+
     def fail(*_: object, shared: object, x_copies: object) -> list[Deletion]:
         asked.append((shared, x_copies))
-        raise ToolMissing("samtools")
+        raise raised
 
     for male in (True, False):
         with monkeypatch.context() as m:
@@ -682,6 +684,11 @@ def test_a_failed_depth_count_leaves_the_screen_unassessed(
         assert "samtools" not in steps
     shared = [("chrX", 10000, 2781479), ("chrX", 155701382, 156030895)]
     assert asked == [(shared, (1, 2)), (shared, (2, 2))]
+    raised = IndexError("list index out of range")  # it ended with 0 and a short line
+    with monkeypatch.context() as m:
+        m.setitem(globals(), "dellys_ratio", fail)
+        results, _ = _steps(tmp_path, m, FakeDeletions(), male=True)
+    assert results.called is None and "samtools" in results.failed
 
 
 @pytest.mark.parametrize(
