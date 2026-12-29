@@ -2402,6 +2402,8 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
                 gene_call=GENE_CALL)]  # fmt: skip
     vus = {"type": "clinvar_germline", "classification": "Uncertain_significance"}
     rows.append(Row("clinvar:7", gene="CYP2C9", kind="watch", claim=vus))
+    cftr = {"diplotype": "Reference/Reference", "phenotype": "ivacaftor non-responsive in CF patients"}  # fmt: skip
+    rows.append(Row("pharmcat:CFTR", gene="CFTR", level=None, topic="drugs", claim=PGX_CLAIM, gene_call={**GENE_CALL, **cftr}))  # fmt: skip
     con = connect(tmp_path / "meds.duckdb")
     seed(con, rows)
     data = payload(con, None, NO_CACHE)
@@ -2417,6 +2419,9 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
     assert (
         "Also on this gene (CYP2C9): results whose effect is not settled: 1"
         in lines("celecoxib")
+    )
+    assert "certain CFTR variants, and none was found source: CPIC" in lines(
+        "ivacaftor"
     )
     assert "typical" not in lines("celecoxib")
     data["beside"]["CYP2C9"]["unsettled"]["n"] = 3
