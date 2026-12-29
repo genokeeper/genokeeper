@@ -1,0 +1,9 @@
+# The notes of the program that have no Russian on the Russian page (BR-303), as `fixtures/notes.py` reads them.
+# What is said of one score alone is English by a rule of `test_notes_ru.py`, not by a line here.
+ (from another transcript)
+PharmCAT's report for this run also gives {} and {}{}
+PharmCAT's report for this run also gives {} under {} ({}): ClinPGx's {} is {} {}, a related result, not the same one
+PharmCAT's report for this run also gives {}{}{}
+class II typed by T1K alone{}
+{} chrM position{} below {} reads read as rCRS
+{}no recommendation strength reported

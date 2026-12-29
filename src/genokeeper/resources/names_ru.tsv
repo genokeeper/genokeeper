@@ -63,6 +63,9 @@ a chromosomal microarray	хромосомный микроматричный а�
 MLPA, a microarray, qPCR or long reads	MLPA, микроматричный анализ, количественная ПЦР или секвенирование длинными прочтениями
 long reads or PCR across the insertion	секвенирование длинными прочтениями или ПЦР через место вставки
 a targeted copy-number test such as MLPA	прицельное измерение числа копий, например MLPA
+MLPA or long reads	MLPA или длинные прочтения
+long-range PCR and sequencing	ПЦР длинных фрагментов и секвенирование
+CFTR poly-T/TG testing	анализ участка poly-T/TG в CFTR
 MLPA or qPCR	MLPA или количественная ПЦР
 Y-chromosome SNP testing in a laboratory	анализ SNP Y-хромосомы в лаборатории
 a SNP microarray	SNP-микроматричный анализ
@@ -213,6 +216,23 @@ uterine fibroids	миома матки
 Pathogenic	патогенный
 Likely pathogenic	вероятно патогенный
 Pathogenic/Likely pathogenic	патогенный или вероятно патогенный
+Conflicting classifications of pathogenicity	лаборатории расходятся
+Conflicting interpretations of pathogenicity	лаборатории расходятся
+Uncertain significance	значение неизвестно
+Likely benign	вероятно доброкачественный
+Benign	доброкачественный
+Benign/Likely benign	доброкачественный или вероятно доброкачественный
+low penetrance	низкая пенетрантность
+Established risk allele	установленный аллель риска
+Likely risk allele	вероятный аллель риска
+Uncertain risk allele	неясно, аллель ли риска
+drug response	ответ на лекарство
+protective	защитный
+association	связь
+confers sensitivity	повышает чувствительность
+affects	влияет
+other	другое
+not provided	не указано
 risk factor	фактор риска
 Bleeding and platelet disorders	нарушения свёртываемости и болезни тромбоцитов
 Factor XI deficiency	дефицит фактора XI
@@ -236,3 +256,25 @@ in trans (read-backed)	в разных копиях гена (по прочте�
 in cis (read-backed)	в одной копии гена (по прочтениям)
 X-linked: one copy can affect a woman too	сцеплено с X: одна копия может повлиять и на женщину
 how often and how badly depends on the disease	насколько часто и сильно, зависит от болезни
+# ClinGen's and GenCC's ratings of a gene's link to a disease
+Definitive	установлена
+Strong	сильная
+Moderate	умеренная
+Limited	ограниченная
+Supportive	есть подтверждения
+Disputed	оспаривается
+Refuted	опровергнута
+No Known Disease Relationship	неизвестна
+deletions	делеции
+insertions	вставки
+copy-number losses	потери копий
+copy-number gains	лишние копии
+carrier	носительство
+potential carrier	носительство под вопросом
+affected	генотип болезни
+women	женщины
+men	мужчины
+female	женский
+male	мужской
+medium	средняя
+low	низкая

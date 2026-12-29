@@ -69,7 +69,7 @@ const item = (id) => whole(data.items[id]);
 // the line says what was held back: the diseases, else the note that names them.
 function heldBack(f) {
   if (f.opened?.names.length) return [el("div", "note", t("held_back_names", { names: f.opened.names.map(term).join(", ") }))];
-  if (f.opened?.validity) return [el("div", "note", f.validity.reason)];
+  if (f.opened?.validity) return [el("div", "note", said(f.validity.reason))];
   if (!f.behind) return [];
   const line = el("div", "note", `${t("held_back")} `);
   const open = el("button", "link", t("held_back_open"));
@@ -130,6 +130,65 @@ function percent(share) {
 // a translation stays as the source writes it.
 const term = (text) => data.names[lang]?.[String(text).toLowerCase()] ?? text;
 
+// The program's own notes in the page's language (`genokeeper.dashboard.notes`), the one with
+// the most fixed text first: each `{}` is a value of the note, and one that ends in ": " begins another,
+// so no note's first value takes it in ("not covered: XG is measurable on no ...").
+const patterns = bare({});
+function notes() {
+  if (patterns[lang]) return patterns[lang];
+  const plain = (part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rows = data.notes[lang] ?? [];
+  const heads = rows.map(([note]) => note).filter((note) => note.endsWith(": ")).map(plain).join("|");
+  return patterns[lang] = rows.map(([note, own]) => {
+    const text = (heads && note.startsWith("{}") ? `(?!${heads})` : "") + note.split("{}").map(plain).join("((?:(?!; ).)*?)");
+    return { own, begins: note.endsWith(": "), is: new RegExp(note.endsWith(": ") ? text : `${text}(?=; |$)`, "iy") };
+  });
+}
+
+// What the program says beside a result, note by note, in the page's language. A value of a note
+// (a gene, a number) stands as stored, and a note without a translation stays in English.
+function said(text) {
+  if (!text || !data.notes[lang]) return text ?? "";
+  let told = "";
+  let at = 0;
+  while (at < text.length) {
+    let found;
+    const note = notes().find(({ is }) => {
+      is.lastIndex = at;
+      return (found = is.exec(text));
+    });
+    const end = text.indexOf("; ", at);
+    const part = found ? found[0] : text.slice(at, end < 0 ? text.length : end);
+    let value = 0;
+    told += note ? note.own.replace(/\{\}/g, () => said(found[++value])) : listed(part);
+    at += part.length;
+    if (note?.begins) continue;
+    if (at < text.length) told += "; ";
+    at += 2;
+  }
+  return told;
+}
+
+// Names in a note, each by `term`: diseases ("A / B and 2 more"), or ClinPGx's annotations with
+// their level and medicines ("1449 (level 2A: warfarin, phenprocoumon)"), or a rating ("Disputed for A").
+function listed(text) {
+  if (term(text) !== text) return term(text);
+  const [, some, more] = /^(.*?)(?: and (\d+) more)?$/s.exec(text);
+  const [, rating, name] = /^(.+?) for (.+)$/s.exec(some) ?? [];
+  if (rating && term(rating) !== rating) return `${term(name)}: ${term(rating)}`;
+  const named = some.split(" / ").map(term).join(" / ")
+    .replace(/\(level ([^:()]+): ([^()]+)\)/g, (_, level, drugs) => `(${t("note_level", { level, drugs: drugs.split(", ").map(term).join(", ") })})`);
+  return more ? `${named}${t("more", { n: more })}` : named;
+}
+
+// A source's level: ClinVar's class before its stars, another source's level, or a note.
+function graded(text, source = "clinvar") {
+  if (typeof text !== "string") return text;
+  const [, own, stars = ""] = /^(.*?)( \(\d★\))?$/s.exec(readable(text, source));
+  if (term(own) !== own) return term(own) + stars;
+  return (source === "clinvar" ? own.split(", ").map(term).join(", ") : said(own)) + stars;
+}
+
 // A gene result's phenotype: PharmCAT joins several with `; ` and writes a medicine's as
 // `<medicines> response` and an allele's as `*15:02 negative`.
 function phenotypeText(phenotype) {
@@ -178,9 +237,9 @@ function clinvarHeadline(f) {
   const drugs = [...new Set(parts.map((part) => /^(.+?)_response(?:_-_|$)/i.exec(part)?.[1]).filter(Boolean)
     .map((drug) => readable(drug).toLowerCase()))];
   if (classification === "drug_response" && drugs.length) {
-    return [t("drug_response", { drugs: drugs.map(term).join(", ") }), f.validity.reason].filter(Boolean).join("; ");
+    return [t("drug_response", { drugs: drugs.map(term).join(", ") }), said(f.validity.reason)].filter(Boolean).join("; ");
   }
-  return [readable(classification), recordDiseases(f)].filter(Boolean).join(f.diseases.length ? ", " : "; ");
+  return [graded(classification), recordDiseases(f)].filter(Boolean).join(f.diseases.length ? ", " : "; ");
 }
 
 // A slice 3f claim's result (HLA, MITOMAP, HHV-6, ROH, blood groups, ancestry, traits), or
@@ -274,12 +333,12 @@ function markerLine(f) {
     if (contig(f) === "chrM") {
       // mutserve's dosage 1 is presence in the mitochondria, at the level its warning gives.
       parts.push(t(genotype.dosage === "0" ? "chrM_absent" : "chrM_present", genotype));
-      parts.push(...f.reliability.warnings.filter((w) => w.startsWith("heteroplasmy")));
+      parts.push(...f.reliability.warnings.filter((w) => w.startsWith("heteroplasmy")).map(said));
     } else {
       parts.push(t("copies", genotype));
     }
   }
-  parts.push(term(readable(f.validity.source_level, f.sources[0].source) ?? ""));
+  parts.push(graded(f.validity.source_level, f.sources[0].source));
   return parts.filter((part) => part).join(" · ");
 }
 
@@ -298,7 +357,7 @@ function genotypeText(f) {
     return [
       t("reliability_is", { level: M.levels[call.level][0] }),
       t("callers", { callers: callers.join("; ") || t("none") }),
-      ...call.warnings,
+      ...call.warnings.map(said),
     ].join(", ");
   }
   const r = f.reliability;
@@ -315,7 +374,7 @@ function genotypeText(f) {
     r.gq === null ? null : `GQ ${r.gq}`,
     r.row_type,
     t("flags", { flags: r.flags.join(", ") || t("none") }),
-    ...r.warnings,
+    ...r.warnings.map(said),
   ].filter((part) => part !== null).join(", ");
 }
 
@@ -405,10 +464,10 @@ function opened(f) {
   }
   box.append(labelled(t("genotype"), genotypeText(f)));
   const v = f.validity;
-  const own = v.source_level ? ` (${readable(v.source_level, f.sources[0].source)})` : "";
-  box.append(labelled(t("evidence"), `${M.levels[v.level][0]}${own}`, ...(v.reason ? ["; ", v.reason] : [])));
-  const said = clinpgxText(f.claim || {});
-  if (said) box.append(said);
+  const own = v.source_level ? ` (${graded(v.source_level, f.sources[0].source)})` : "";
+  box.append(labelled(t("evidence"), `${M.levels[v.level][0]}${own}`, ...(v.reason ? ["; ", said(v.reason)] : [])));
+  const clinpgx = clinpgxText(f.claim || {});
+  if (clinpgx) box.append(clinpgx);
   if (f.effect) box.append(labelled(t("effect"), effectText(f.effect)));
   const image = imageLink(f.claim || {});
   if (image) box.append(image);

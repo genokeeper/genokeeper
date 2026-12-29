@@ -555,14 +555,16 @@ def _one_copy_known(gene: str, dominance: Dominance) -> str | None:
     """What is known of one copy where the gene's inheritance is not: a disease of the record
     that is curated dominant, else that the variant loses a copy whose loss is enough: by
     ClinGen's dosage score, which names no disease here, for the gene's dominant one may be
-    of an altered protein; or by the screen's own reason (`ScreenGene`)."""
+    of an altered protein; or by the screen's own reason and what makes it `milder`
+    (`ScreenGene`), as of a deletion there."""
     if dominance.names:
         return ONE_COPY_NOTE.format(_first_two(dominance.names))
     if dominance.enough is None or not dominance.loses:
         return None
     if dominance.scored:
         return ENOUGH_NOTE.format("a disease")
-    return load_screen_genes()[gene].reason
+    screened = load_screen_genes()[gene]
+    return "; ".join(filter(None, (screened.reason, screened.milder)))
 
 
 def one_copy_heading(

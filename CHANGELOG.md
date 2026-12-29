@@ -78,10 +78,14 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   tab shows every column without a sideways scroll on a window of 1,200 px or wider. A disease has the same Russian name in the
   Results tab as on the Doctor sheet, so both count "and N more" of one record alike, and the search finds that name. In the
   Medicines tab, ClinVar's or ClinPGx's records that say the same of one gene are one line with their number, which opens to every record.
+- **The Russian page says the program's notes in Russian.** Why a result is held back, what one copy means, what to confirm and by which test, how
+  sure a reading is, ClinVar's classes and what a trait means were English there; genes, numbers and medicines in them stay as they are.
+  What is said of a single polygenic score alone is still in English (BR-303), as are a few rare notes and a note that an earlier version
+  stored. The store and the JSON output are unchanged by this (BR-289).
 - **"Inheritance unknown" now stands only where nothing is known of one copy.** In a gene that causes both dominant and recessive
   disease the reason said so even beside a disease ClinGen calls dominant: *ATM*'s cancer predisposition, *GCK*'s diabetes. The reason
   now names that disease, adding that the record does not say which condition the variant causes, or says that one lost copy of the
-  gene is enough: by ClinGen's dosage list, or in 11 genes by Genokeeper's own reading of other sources, which it says. The Doctor sheet no longer says there that
+  gene is enough: by ClinGen's dosage list, or in 11 genes by Genokeeper's own reading of other sources, which it says, with how mild the disease often is where they tell. The Doctor sheet no longer says there that
   the program does not know. In ClinVar's release of 2026-12-08 this changes the reason of 21,670 records at one copy, and 19,779 still say
   that it is not known; no result's grade changes (BR-300).
 - **One copy in DEPDC5 or HNRNPU now comes with its explanation.** The reason names the disease ClinGen gives for the

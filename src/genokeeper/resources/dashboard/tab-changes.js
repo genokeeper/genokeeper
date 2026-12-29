@@ -60,7 +60,7 @@ function causeText(cause) {
 
 function validityText(side, source) {
   if (side === null) return "—";
-  const own = side.source_level ? ` (${readable(side.source_level, source)})` : "";
+  const own = side.source_level ? ` (${graded(side.source_level, source)})` : "";
   return `${level(side.validity)}${own}`;
 }
 
@@ -112,7 +112,8 @@ function sideValue(side, name, source) {
   if (name === "validity" || name === "level") return level(value);
   if (name === "actionable") return t(value ? "yes" : "no");
   if (name === "kind") return M.statement_kinds[value] || value;
-  if (name === "source_level") return readable(value, source);
+  if (name === "source_level") return graded(value, source);
+  if (name === "reason") return said(value);
   return String(value);
 }
 
