@@ -70,12 +70,14 @@ def test_a_file_the_program_reads_has_no_fault(
             "a second '=' in the header line of trait_reported",
         ),
         ({"pgs_id": "PGS000001"}, "pgs_id 'PGS000001' in the file of PGS999999"),
+        ({"genome_build": None}, "no genome_build in the header"),
     ],
 )
 def test_a_header_the_program_refuses(
-    tmp_path: Path, header: dict[str, str], said: str
+    tmp_path: Path, header: dict[str, str | None], said: str
 ) -> None:
-    found = scorefile.fault(_file(tmp_path, HEADER | header, ROW))
+    kept = {k: v for k, v in (HEADER | header).items() if v is not None}
+    found = scorefile.fault(_file(tmp_path, kept, ROW))
     assert found is not None and found.startswith(said)
 
 
@@ -85,6 +87,9 @@ def test_a_header_the_program_refuses(
         ({"weight_note": "x"}, "row 2: unknown column weight_note"),
         ({"effect_weight": ""}, "row 2: effect_weight ''"),
         ({"effect_weight": "0,5"}, "row 2: effect_weight '0,5'"),
+        # The program reads these two, and the score's sum is then no number.
+        ({"effect_weight": "nan"}, "row 2: effect_weight 'nan'"),
+        ({"effect_weight": "-inf"}, "row 2: effect_weight '-inf'"),
         ({"chr_position": "0"}, "row 2: chr_position '0'"),
         ({"hm_pos": "1e5"}, "row 2: hm_pos '1e5'"),
         ({"OR": "NR"}, "row 2: OR 'NR'"),
@@ -120,6 +125,21 @@ def test_a_short_row_and_an_empty_file(tmp_path: Path) -> None:
     path.write_bytes(b"<html>")
     found = scorefile.fault(path)
     assert found is not None and found.startswith("not read:")
+
+
+def test_a_file_without_weights_is_refused(tmp_path: Path) -> None:
+    row = {k: v for k, v in ROW.items() if k != "effect_weight"}
+    assert scorefile.fault(_file(tmp_path, HEADER, row)) == "no column effect_weight"
+
+
+def test_a_cut_and_a_damaged_file_are_faults_and_no_crash(tmp_path: Path) -> None:
+    """The plainest broken files: a transfer that stopped, and a byte changed on the disk."""
+    path = _file(tmp_path, HEADER, *[ROW | {"rsID": f"rs{n}"} for n in range(999)])
+    whole = path.read_bytes()
+    path.write_bytes(whole[: len(whole) // 2])
+    assert (scorefile.fault(path) or "").startswith("not read: Compressed file ended")
+    path.write_bytes(whole[:200] + b"\xff" * 50 + whole[250:])
+    assert (scorefile.fault(path) or "").startswith("not read: ")
 
 
 def test_the_command_names_each_faulty_file(
