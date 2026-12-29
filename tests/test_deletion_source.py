@@ -18,7 +18,7 @@ from genokeeper.deletions.screen import (
     PopulationSv,
     Shown,
 )
-from genokeeper.evidence.clinvar import X_LINKED_NOTE
+from genokeeper.evidence.clinvar import NONE_FOR_BOTH, X_LINKED_NOTE
 from genokeeper.evidence.predicted import (
     BOTH_COPIES,
     NOT_HAPLOINSUFFICIENT,
@@ -34,7 +34,6 @@ from genokeeper.sources.deletions import (
     DEPTH_UNREAD,
     FLANK_ONLY,
     LIKELY_REASON,
-    NONE_FOR_BOTH,
     POSSIBLE_REASON,
     SOURCE_LEVEL,
     ZYGOSITY_WARNING,

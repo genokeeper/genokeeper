@@ -390,6 +390,8 @@ Each finding has these keys:
     gene's link to A is not established. `ClinGen says that one lost copy of this gene is
     enough to cause …`: name that disease, also where ClinVar's condition is "not provided".
     `not everyone with one lost copy of DEPDC5 falls ill …`: always say so beside the risk.
+    `one lost copy can cause polycystic kidney disease, …` (IFT140): always add that the kidneys
+    usually keep working and that not every carrier falls ill.
     `one lost copy of ABCB4 can itself cause …`: the user is not only a carrier; say what it
     can cause and that most people with one never fall ill, with no number: the sources give
     none. `it is not known whether one or both copies are hit; if one: …; if both: …`: give
@@ -432,7 +434,14 @@ Each finding has these keys:
   - `classification`: ClinVar's CLNSIG;
   - `review_status`: ClinVar's CLNREVSTAT;
   - `condition`: ClinVar's CLNDN; for a PharmGKB annotation, its phenotypes (the
-    conditions it was studied in), or null;
+    conditions it was studied in), or null. On a risk of one copy, without the
+    diseases known to need two; one that stays can still need two where the sources are thin,
+    so check its inheritance before you call it the user's risk. Null where no source names a
+    disease of one copy for this variant: then say so, and name no disease
+    as the user's risk;
+  - `two_copies_condition`: only on such a row, the diseases ClinVar's record names that need
+    two damaged copies. Never tell them as the user's own risk: one copy does not cause them,
+    but a child who gets one from each parent can have them;
   - `variation_id`: the ClinVar variation id;
 
   for a pharmacogenomic gene result (`pharmcat_gene`, id `pharmcat:<gene>`, topic `drugs`):
@@ -834,7 +843,8 @@ Each finding has these keys:
   number, Lp(a)), `information`; none is ever `carrier`. It is about this allele only, never the
   gene.
 - `classification` — in `sites` only: the claim's classification, e.g. ClinVar's CLNSIG.
-- `condition` — in `sites` only: the claim's condition, e.g. ClinVar's CLNDN.
+- `condition` — in `sites` only: the claim's condition, e.g. ClinVar's CLNDN (null on a risk
+  of one copy whose record names only diseases of two: `claim.two_copies_condition`).
 - `not_a_finding_because` — in `sites` only: null for a finding, else why the claim is not
   one (the allele is not carried, a benign or uncertain classification, one copy in a
   recessive gene outside the carrier list, one deletion, copy-number loss or insertion in a

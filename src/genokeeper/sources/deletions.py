@@ -45,6 +45,7 @@ from genokeeper.evidence.clinvar import (
     LostCopies,
     lost_copies,
     placement,
+    screened_loss,
 )
 from genokeeper.evidence.disease import Dominance, dominant_names
 from genokeeper.evidence.predicted import BOTH_COPIES, GENETICIST_NOTE, lof_gene_gate
@@ -81,7 +82,6 @@ CONSEQUENCE_WARNING = (
 FLANK_ONLY = "touches only the bases beside an exon, not the exon itself"
 
 # What both lost copies mean (`_lost_copies`).
-NONE_FOR_BOTH = "no source read here names a disease of its own"
 RECESSIVE_FOR_BOTH = "the gene's recessive disease"
 
 type Rate = tuple[float, float, float]
@@ -315,7 +315,7 @@ class DeletionSource:
                 haploid=ctx.haploid(d.chrom, d.pos + self.wording.pos_offset),
             )
             return kind, topic, note
-        counts = screened is not None and screened.placement == "dominant_loss"
+        counts = screened is not None and screened.one_is_enough
         blocked = lof_gene_gate(
             gene,
             mode=gene_mode(gene, lists, inheritance),
@@ -343,22 +343,16 @@ class DeletionSource:
         self, ctx: RunContext, gene: str, shown: Shown, topic: Topic | None
     ) -> LostCopies | None:
         """What a loss placed under `topic` means by the gene's lost copies: in a gene where
-        one is enough for a disease, that disease, what makes it `milder` where only one is
-        hit, and the disease of two (a gene ClinGen scores so that is listed recessive in its
-        small variants' words); in a recessive gene with a dominant disease, what one lost
-        copy means for that. `sources.promote` says which applies."""
+        one is enough for a disease, `screened_loss` (its small variants' words, where ClinGen
+        scores a gene so that is listed recessive); in a recessive gene with a dominant
+        disease, what one lost copy means for that. `sources.promote` says which applies."""
         screened = load_screen_genes().get(gene)
         if screened is None or shown.kinds.get(gene, "loss") not in ("loss", "tandem"):
             return None
-        reason, two = screened.reason, screened.two_copies
-        if screened.placement == "dominant_loss":
-            child = f"a child who gets a lost copy from both parents can have {two}"
-            single = "; ".join(
-                [reason, *filter(None, [screened.milder, two and child])]
-            )
-            return LostCopies(single, reason, two or NONE_FOR_BOTH)
+        if screened.one_is_enough:
+            return screened_loss(screened)
         if screened.placement == "recessive_only" and topic == Topic.CARRIER:
-            return LostCopies(reason, reason, RECESSIVE_FOR_BOTH)
+            return LostCopies(screened.reason, screened.reason, RECESSIVE_FOR_BOTH)
         mode = gene_mode(gene, ctx.lists, ctx.inheritance.get(gene))
         if gene not in self.haploinsufficient or mode != "AR":
             return None
