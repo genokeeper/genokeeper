@@ -30,12 +30,15 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **ClinPGx's results for named alleles and HLA types now show, matched to the diplotype PharmCAT called.** ClinPGx writes
   some results for alleles, such as `NAT2*5` or `HLA-B*15:02`, and not for a variant; ClinPGx's results for them were dropped without a word.
   For the 15 of 30 such results whose drug PharmCAT does not name, you now see a statement with your diplotype. ClinPGx's
-  texts speak of pairs of alleles, so only the sentence about your pair is shown, with ClinPGx's caveat after it. Where the
-  source gives a direction for a risk of a toxic reaction (isoniazid and liver injury in NAT2; severe skin reactions
-  with HLA-B types, where both HLA callers agree on the type), the statement is a finding or not; for every other result, where ClinPGx speaks of how the drug is handled
-  or of a dose, it says "direction unclear" and gives ClinPGx's level of evidence in its own words. On the public genome HG002 this
-  adds 15 statements: 4 not-a-finding (isoniazid in NAT2 *4/*6, and 3 HLA types not carried) and 11 not assessed, 5 of them
-  because CYP2D6 has no call. (BR-231)
+  texts speak of pairs of alleles, so only the sentence about your pair is shown, with ClinPGx's caveat after it. Which pairs a
+  sentence is about was read by hand, twice, for 58 texts and is kept in a table keyed by the text's hash, not parsed; a text a
+  refresh has changed, or one of whose annotation's texts is new, missing or speaks of a dose, makes the whole annotation "not read", never "you do not carry" the HLA type. Where the source gives a direction
+  for a risk of a harm (isoniazid and liver injury in NAT2; severe skin reactions with HLA-B types, where both HLA callers agree
+  on the type), the statement is a finding or not; where ClinPGx speaks of how the drug is handled it shows the sentence for your
+  pair, says "direction unclear" and gives ClinPGx's level of evidence in its own words. The texts of CYP2D6 and CYP2C9 are not
+  yet read. On the public genome HG002 this adds 15 statements: 1 with a direction (isoniazid in NAT2 *4/*6, more favourable),
+  3 HLA types not carried, 3 that show ClinPGx's sentence for the pair without a direction (CYP2C19 *1/*1 for rabeprazole and
+  clobazam, UGT1A1 *1/*1 for SN-38) and 8 not assessed, 5 of them because CYP2D6 has no call. (BR-231, BR-258, BR-259)
 - A disease that ClinGen rates below Moderate for the gene no longer keeps one copy of a variant at "no finding"
   when every other disease its ClinVar record names is dominant: the copy is now a risk, and the reason names the
   disease left out. The limits on such a risk stay: none for a truncating variant unless ClinGen says that
