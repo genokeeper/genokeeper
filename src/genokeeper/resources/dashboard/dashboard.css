@@ -10,6 +10,9 @@ h1 { font-size: 18px; margin: 0; }
 .frame { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px;
   padding: 16px; display: flex; flex-direction: column; gap: 12px; max-width: 1100px;
   margin: 0 auto; }
+.title { display: flex; justify-content: space-between; align-items: center; }
+#languages { display: flex; gap: 4px; }
+#calls-note:empty { display: none; }
 .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px;
   padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
 #search { grid-column: 1 / -1; font: inherit; padding: 6px 10px; border-radius: 6px;
@@ -17,7 +20,7 @@ h1 { font-size: 18px; margin: 0; }
 .chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 999px;
   border: 1px solid var(--rule); color: var(--muted); cursor: pointer; background: none; }
-.chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.chip.on, #languages [aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 /* The threshold matrix, after the demo landing's: reliability rows, evidence columns. */
 .matrix { grid-column: 1 / -1; display: grid; gap: 4px; font-size: 12.5px; color: var(--muted);
   grid-template-columns: minmax(0, 8em) repeat(4, minmax(0, 1fr)); hyphens: manual; }

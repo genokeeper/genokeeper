@@ -3,7 +3,7 @@
 function reasonText(reason) {
   const unassessed = reason.startsWith("unassessed:");
   const [name, threshold] = reason.replace(/^unassessed:/, "").split(":");
-  const level = LEVELS[threshold] ? LEVELS[threshold][0] : threshold;
+  const level = M.levels[threshold] ? M.levels[threshold][0] : threshold;
   const key = bare({
     reliability_below: "reliability_below",
     validity_below: "validity_below",
@@ -29,7 +29,7 @@ function nearest(topic) {
 
 // `ids` by their topic, in the catalog's order of topics, each topic once.
 function byTopic(ids) {
-  const groups = new Map(Object.keys(TOPICS).map((name) => [name, []]));
+  const groups = new Map(Object.keys(M.topics).map((name) => [name, []]));
   for (const id of ids) {
     const name = data.items[id].topic;
     if (!groups.has(name)) groups.set(name, []);
@@ -40,11 +40,11 @@ function byTopic(ids) {
 
 function chips() {
   const present = new Set(Object.values(data.items).filter((f) => shows(f.id)).map((f) => f.topic));
-  const known = Object.keys(TOPICS).filter((name) => present.has(name));
+  const known = Object.keys(M.topics).filter((name) => present.has(name));
   const box = document.getElementById("chips");
   box.replaceChildren();
-  for (const name of ["", ...known, ...[...present].filter((name) => !(name in TOPICS))]) {
-    const label = name ? TOPICS[name] || name : t("all_topics");
+  for (const name of ["", ...known, ...[...present].filter((name) => !(name in M.topics))]) {
+    const label = name ? M.topics[name] || name : t("all_topics");
     // A topic with no row at this cell says where its nearest rows are, and moves there.
     const near = count(`${state.reliability}|${state.validity}|${name}`) ? null : nearest(name);
     const chip = el("button", name === state.topic ? "chip on" : "chip", near ? t("chip_empty", { topic: label, ...near }) : label);
@@ -58,6 +58,12 @@ function chips() {
   }
 }
 
+function labelledItem(label, ...texts) {
+  const item = el("li");
+  item.append(`${label}: `, ...texts.map((text) => el("span", "", text)));
+  return item;
+}
+
 // The run's flagged non-findings (`genokeeper.dashboard._excluded`): a screening result
 // that rules something out, each with the test that would confirm it.
 function renderExcluded() {
@@ -65,7 +71,7 @@ function renderExcluded() {
   const list = el("ul");
   const excluded = data.excluded.filter((x) => shows(x.id));
   const aside = topicOpen ? "" : t("topic_aside");
-  for (const x of excluded) list.append(el("li", "", t("excluded_item", { ...x, gene: x.gene || t("no_gene") })));
+  for (const x of excluded) list.append(labelledItem(x.gene || t("no_gene"), x.wording, `; ${t("confirm_by")}: `, x.confirm));
   if (!excluded.length) list.append(el("li", "", t("no_exclusions") + aside));
   box.replaceChildren(el("b", "", t("excluded")), list);
 }
@@ -81,9 +87,9 @@ function renderScreened() {
     const list = el("ul");
     const screened = data.screened[kind].filter((x) => shows(x.id));
     for (const x of screened) {
-      const item = el("li", "", x.wording === null ? x.label : t("screened_item", x));
+      const item = x.wording === null ? el("li", "", x.label) : labelledItem(x.label, x.wording);
       // A watch item's explanation, written as one (`genokeeper.explain.WATCH_NOTE`).
-      const e = x.explanation;
+      const e = explained(x);
       if (e) item.append(el("div", "", e.text), el("span", "note", t("written_by", { model: e.model, cites: e.cites.join(", ") })));
       list.append(item);
     }
@@ -138,7 +144,7 @@ function renderFeed() {
   const folds = byTopic(shown.filter((id) => data.items[id].typical && !closed.has(id))).map(([name, ids]) => {
     const fold = el("details", "fold");
     fold.open = Boolean(state.search);
-    fold.append(el("summary", "", t("typical", { n: ids.length, topic: TOPICS[name] || name })), ...ids.map((id) => rows.get(id)));
+    fold.append(el("summary", "", t("typical", { n: ids.length, topic: M.topics[name] || name })), ...ids.map((id) => rows.get(id)));
     return fold;
   });
   document.getElementById("feed").replaceChildren(...standing.filter((id) => !closed.has(id)).map((id) => rows.get(id)), ...folds);
@@ -146,7 +152,7 @@ function renderFeed() {
   const outstanding = standing.filter((id) => standsOut(data.items[id]));
   out.replaceChildren(...(outstanding.length ? [el("b", "", t("stands_out"))] : []));
   for (const [name, ids] of byTopic(outstanding)) {
-    const line = el("div", "", `${TOPICS[name] || name}: `);
+    const line = el("div", "", `${M.topics[name] || name}: `);
     const labels = new Map();
     for (const id of ids) {
       const label = data.items[id].gene || headline(data.items[id]);
@@ -214,9 +220,9 @@ function renderFeed() {
   uncovered.replaceChildren();
   if (state.topic === "carrier") {
     const all = el("ul");
-    for (const text of data.not_covered.all) all.append(el("li", "", text));
+    for (const text of data.not_covered[lang].all) all.append(el("li", "", text));
     const genes = el("ul");
-    for (const [gene, text] of Object.entries(data.not_covered.genes)) genes.append(el("li", "", `${gene}: ${text}`));
+    for (const [gene, text] of Object.entries(data.not_covered[lang].genes)) genes.append(el("li", "", `${gene}: ${text}`));
     uncovered.append(
       el("b", "", t("not_checked")),
       all,

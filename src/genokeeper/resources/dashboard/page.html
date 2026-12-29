@@ -9,8 +9,12 @@
 </head>
 <body>
 <main class="frame">{{banner}}
-  <p class="intended-use">{{intended_use}}</p>{{calls_note}}
-  <h1>{{page_title}}</h1>
+  <p class="intended-use" id="intended-use">{{intended_use}}</p>
+  <p class="frame-note" id="calls-note"></p>
+  <div class="title">
+    <h1 id="page-title">{{page_title}}</h1>
+    <div id="languages" role="group">{{languages}}</div>
+  </div>
   <nav class="tabs">
     {{tabs}}
   </nav>
