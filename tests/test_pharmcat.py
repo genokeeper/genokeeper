@@ -17,6 +17,7 @@ import gzip
 import json
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,7 @@ import pytest
 from fixtures.gvcf_mini import block, other_base, ref, variant, write_fasta, write_gvcf
 
 from genokeeper.containers import IMAGES, run_container
+from genokeeper.evidence.pgx import UNPHASED, grade_gene_result
 from genokeeper.genotype.gvcf import (
     NOCALL_REASON,
     OTHER_ALLELE_WARNING,
@@ -503,9 +505,41 @@ def test_cyp2c19_star2_does_not_need_rs12769205(tmp_path: Path) -> None:
     cyp2c19 = results["CYP2C19"]
     assert (cyp2c19.diplotype, cyp2c19.phenotype) == ("*2/*2", "Poor Metabolizer")
     assert cyp2c19.missing_positions == ()
+    # One copy of each: *1/*2, and PharmCAT cannot rule *2/*35 out (BR-239).
+    calls |= {
+        a: Called("0/1", "1", RowType.PASS, 50, 30, None, None, ())
+        for a in list(copies)[:2]
+    }
+    vcf = _write(calls, alleles, tmp_path / "in2" / "pharmcat.vcf", male=False)
+    one = {r.gene: r for r in parse_report(run_pharmcat(vcf, None, tmp_path / "run2"))}
+    assert one["CYP2C19"].diplotype == "*1/*2"
+    assert one["CYP2C19"].not_excluded == ("*2/*35 (PM)",)
     assert "clopidogrel" in {d.drug for d in cyp2c19.drugs}
     assert results["CYP2C9"].diplotype == "*1/*1"
     assert "APOE" not in results
+
+
+def test_a_diplotype_not_ruled_out_without_phase_is_kept(tmp_path: Path) -> None:
+    """BR-239: PharmCAT's own words of a *1/*2, 3.5.1; its other messages are not read."""
+    said = (
+        "The assigned genotype is *1/*2 (IM); however, *2/*35 (PM) cannot be ruled out"
+        " without phased data. "
+    )
+    report = json.loads(REPORT.read_text())
+    told = [{"message": said}, {"message": "Use 75 mg/day."}, {"message": None}]
+    path = tmp_path / "report.json"
+    for source, kept in (("MATCHER", ("*2/*35 (PM)",)), ("OUTSIDE", ())):
+        report["genes"]["CYP2C19"] |= {"messages": told, "callSource": source}
+        path.write_text(json.dumps(report))
+        [result] = [r for r in parse_report(path) if r.gene == "CYP2C19"]
+        assert result.not_excluded == kept
+        before = replace(result, not_excluded=())
+        got, plain = (
+            grade_gene_result(r, cpic_levels={}, outside=None) for r in (result, before)
+        )
+        assert got[:3] == plain[:3]
+        note = [UNPHASED.format(other) for other in kept]
+        assert [w for w in got[3] if w not in plain[3]] == note
 
 
 def test_haploid_unknown_is_no_call(tmp_path: Path) -> None:

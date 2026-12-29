@@ -290,7 +290,8 @@ class GeneResult:
     """One gene of PharmCAT's report: the diplotype (`or` between alternatives; None when
     PharmCAT has no call), the phenotype (a diplotype's phenotypes joined by `; `), the
     activity score as PharmCAT writes it (`2.0`, `≥3.0`), the call source (`MATCHER`,
-    `OUTSIDE`, `NONE`), the positions PharmCAT found missing (`chr:pos`), and its drugs."""
+    `OUTSIDE`, `NONE`), the positions PharmCAT found missing (`chr:pos`), its drugs, and the
+    other diplotypes PharmCAT cannot rule out for its own unphased call (`_UNPHASED`)."""
 
     gene: str
     diplotype: str | None
@@ -299,6 +300,14 @@ class GeneResult:
     call_source: str
     missing_positions: tuple[str, ...]
     drugs: tuple[DrugRec, ...]
+    not_excluded: tuple[str, ...] = ()
+
+
+# The one message of PharmCAT's that is read, by its fixed wording: the others speak of doses
+# or of how PharmCAT works (all 72 of 3.5.1's read, 2026-12-29).
+_UNPHASED = re.compile(
+    r"The assigned genotype is.*; however, (.+) cannot be ruled out without phased data\.\s*"
+)
 
 
 def _joined(parts: Sequence[str], separator: str) -> str | None:
@@ -378,6 +387,12 @@ def parse_report(report: Path) -> list[GeneResult]:
                     if not v.get("call")
                 ),
                 drugs=tuple(drugs.get(gene, [])),
+                not_excluded=tuple(
+                    found[1]
+                    for m in entry.get("messages") or []
+                    if entry.get("callSource") == "MATCHER"
+                    and (found := _UNPHASED.fullmatch(m.get("message") or ""))
+                ),
             )
         )
     return results

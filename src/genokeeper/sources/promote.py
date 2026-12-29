@@ -34,6 +34,8 @@ from genokeeper.sources.predicted import PREDICTED_TOOL
 from genokeeper.store.db import Kind, Topic
 
 COMPOUND_HET_REASON = "two heterozygous variants; phase unknown"
+# Which variant the other of a pair is: the default view can leave it out (BR-230).
+PARTNER_NOTE = "the other variant is {} (evidence: {})"
 # What a screen's loss and a small variant of one gene say of each other. The loss is not
 # confirmed, so it moves neither row.
 LOSS_BESIDE_NOTE = (
@@ -122,6 +124,16 @@ def _loss_beside(loss: Hit, row: Row, small: Row) -> str:
     return _joined(note, f"a lost copy of DPYD {DPYD_NOTE}" if dpyd else None)
 
 
+def _partner(row: Row) -> str:
+    """The other variant of a pair by its ClinVar number, else its place, with its grade."""
+    s = row.statement
+    clinvar = s.get("source") == "clinvar"
+    name = (
+        str(s["statement_id"]).replace("clinvar:", "ClinVar ") if clinvar else s["vid"]
+    )
+    return PARTNER_NOTE.format(name, s.get("validity"))
+
+
 def _pharmcat_dpyd(collected: Sequence[Collected]) -> object:
     """The activity score of PharmCAT's own DPYD result, where that is a finding."""
     for c in collected:
@@ -196,7 +208,8 @@ def promote_compound_hets(
     risks, "two heterozygous variants; phase unknown". Without `phases` every pair is
     unphased. A promoted ClinVar statement in an ACMG SF gene whose report rule is
     `biallelic` becomes actionable: SF v3.3 reports two P/LP variants "even when phase is
-    undetermined" (Table 1 footnote a); a predicted one never does.
+    undetermined" (Table 1 footnote a); a predicted one never does. Each names the partner it
+    was judged by, with that one's grade (PARTNER_NOTE).
 
     A screen's loss beside such a statement moves neither, as it is not confirmed: each row
     says what the other would mean (LOSS_BESIDE_NOTE), unless the variant is in trans already
@@ -212,15 +225,21 @@ def promote_compound_hets(
         sf = lists["acmg_sf"].report.get(gene) == REPORT_BIALLELIC
         for hit in found:
             i, j = hit.at
-            phased = {phase(hit, p, known) for p in others(hit, found)}
+            beside = [(phase(hit, p, known), p) for p in others(hit, found)]
+            phased = {at for at, _ in beside}
             reported = sf and collected[i].rows[j].statement.get("source") == "clinvar"
+            told, why = Phase.UNPHASED, COMPOUND_HET_REASON
             if Phase.IN_TRANS in phased:
-                outcome[hit.at] = (True, IN_TRANS_REASON, reported)
+                told, why = Phase.IN_TRANS, IN_TRANS_REASON
+            elif phased == {Phase.IN_CIS}:
+                told, why = Phase.IN_CIS, IN_CIS_REASON
+            if phased:
+                named = {p.key: p.at for at, p in beside if at is told}.values()
+                why = _joined(why, *(_partner(collected[s].rows[r]) for s, r in named))
+                hurts = told is not Phase.IN_CIS
+                outcome[hit.at] = (hurts, why, hurts and reported)
+            if told is Phase.IN_TRANS:
                 continue
-            if phased == {Phase.IN_CIS}:
-                outcome[hit.at] = (False, IN_CIS_REASON, False)
-            elif phased:
-                outcome[hit.at] = (True, COMPOUND_HET_REASON, reported)
             for loss in others(hit, hits[gene]):
                 if loss.noun != SMALL:
                     row = collected[loss.at[0]].rows[loss.at[1]]

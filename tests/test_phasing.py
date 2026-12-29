@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pysam
 import pytest
+from fixtures.pairs import unnamed
 
 from genokeeper import phasing
 from genokeeper.annotate.vep import fasta_contigs
@@ -96,7 +97,13 @@ def _promote(rows: list[Row], phases: dict[tuple[Allele, Allele], Phase] | None)
         lambda chrom, pos: chrom == "chrX",
         phases=phases,
     )
-    return {r.statement["statement_id"]: r.statement for r in out.rows}
+    return {
+        r.statement["statement_id"]: {
+            **r.statement,
+            "reason": unnamed(r.statement["reason"]),
+        }
+        for r in out.rows
+    }
 
 
 def test_in_trans_pair_promoted() -> None:
@@ -135,6 +142,24 @@ def test_unphased_keeps_reason() -> None:
     )
     assert found["clinvar:1"]["kind"] == Kind.NON_FINDING
     assert found["clinvar:1"]["reason"] == IN_CIS_REASON
+
+
+def test_a_pair_names_the_variant_it_is_judged_by() -> None:
+    """BR-230: the default view can leave the partner out, so each says which it is and how
+    sure: of three, the one in trans; a predicted one, which has no number, by its place."""
+    rows = [_row(1, A), _row(2, B), _row(3, C, source="vep")]
+    for row, level in zip(rows, ("strong", "conflicting", "limited"), strict=True):
+        row.statement["validity"] = level
+    out = promote_compound_hets(
+        [Collected("clinvar", rows, {}, 3, {})], load_gene_lists(), {AR_GENE: "AR"},
+        lambda _chrom, _pos: False, phases={(A, B): Phase.IN_TRANS, (A, C): Phase.IN_CIS},
+    )  # fmt: skip
+    said = [str(r.statement["reason"]) for r in out[0].rows]
+    assert said[0] == f"{IN_TRANS_REASON}; the other variant is ClinVar 2 (evidence: conflicting)"  # fmt: skip
+    assert said[1] == f"{IN_TRANS_REASON}; the other variant is ClinVar 1 (evidence: strong)"  # fmt: skip
+    assert said[2] == f"{COMPOUND_HET_REASON}; the other variant is ClinVar 2 (evidence: conflicting)"  # fmt: skip
+    cis = _promote([_row(1, A), _row(3, C, source="vep")], {(A, C): Phase.IN_CIS})
+    assert cis["clinvar:1"]["reason"] == IN_CIS_REASON
 
 
 def test_sf_recessive_pair_actionable_unless_in_cis() -> None:
@@ -212,12 +237,12 @@ def test_tier3_and_predicted_pairs_promoted() -> None:
     found = {r.statement["statement_id"]: r.statement for c in out for r in c.rows}
     for n in (1, 2):
         cis = found[f"clinvar:{n}"]
-        assert (cis["kind"], cis["topic"], cis["reason"]) == (
+        assert (cis["kind"], cis["topic"], unnamed(cis["reason"])) == (
             Kind.FINDING,
             Topic.CARRIER,
             IN_CIS_REASON,
         )
-    assert found["clinvar:3"]["reason"] == IN_TRANS_REASON
+    assert unnamed(found["clinvar:3"]["reason"]) == IN_TRANS_REASON
     for n, why in (
         (4, IN_TRANS_REASON),
         (5, COMPOUND_HET_REASON),
@@ -226,7 +251,7 @@ def test_tier3_and_predicted_pairs_promoted() -> None:
         row = found[f"vep:{n}"]
         assert (row["kind"], row["topic"]) == (Kind.FINDING, Topic.RISKS)
         assert str(row["reason"]).startswith(PREDICTED_REASON)
-        assert str(row["reason"]).endswith(f"{GENETICIST_NOTE}; {why}")
+        assert str(unnamed(row["reason"])).endswith(f"{GENETICIST_NOTE}; {why}")
     assert found["vep:7"]["topic"] == Topic.RESEARCH
 
 

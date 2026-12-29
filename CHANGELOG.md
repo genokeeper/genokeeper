@@ -366,8 +366,19 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   shown as findings of *MSH6*, a Lynch syndrome gene that a doctor would act on. Where none of a record's diseases tells its genes apart, the
   gene in the disease's name now does ("FBXO11-related disorders"), or the listed gene's exons: a change in a protein that lies
   outside them is the other gene's. In ClinVar's release of 2026-12-08 this moves 379 records, and with one copy 137 of them become a
-  finding or stop being one, because the right gene has another inheritance (BR-204).
+  finding or stop being one, because the right gene has another inheritance. A further 531 records of uncertain meaning move too;
+  530 of them leave the watch list, because the gene they belong to is not on it (BR-204).
 - **The demo's landing page no longer counts or quotes changes of the topic the dashboard keeps closed** (BR-247).
+- **PharmCAT's own doubt about an unphased result is passed on.** For a CYP2C19 \*1/\*2, for example, PharmCAT says that \*2/\*35, a
+  poor metabolizer, cannot be ruled out without knowing which changes lie on the same chromosome copy. Genokeeper now says so
+  beside the result, in every gene where PharmCAT does (BR-239).
+- **A research association with an odds ratio under 1 counts the other allele.** Having no copy of an allele with lower odds was
+  shown as nothing found; it is now a finding, and two copies of that allele are none. 4,829 of the GWAS Catalog's
+  associations are of this kind. Measurements (a beta) are read as before (BR-189).
+- **A possible pair names the other variant** and how strong its evidence is, because the default view can leave that one out (BR-230).
+- **A carrier result whose ClinVar record also names a dominant disease says more where it can**: that the variant cuts the gene's product
+  short, and that no source used here calls one lost copy of the gene enough for a disease. The commonest deafness variant,
+  *GJB2* 35delG, is one; 2,970 ClinVar records get the sentence, and nothing else about them changes (BR-216).
 
 ## [0.5.1] — 2026-12-29
 

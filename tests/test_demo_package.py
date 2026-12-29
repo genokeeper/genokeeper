@@ -44,6 +44,7 @@ from genokeeper.demo.frame import (
 )
 from genokeeper.demo.install import QUESTIONS
 from genokeeper.demo.package import Leak, package, scan_bytes, scan_paths
+from genokeeper.evidence.clinvar import DOMINANT_NOTE
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE
 from genokeeper.explain import LOOSEST, explain, newest_medlineplus
 from genokeeper.query import Filters, open_store, query
@@ -801,6 +802,34 @@ def test_dashboard_shows_the_demo_roots_explanations(tmp_path: Path) -> None:
                  'class="e0"', 'href="dashboard.html#rel=2&amp;ev=0&amp;q=clinvar%3A2"'):  # fmt: skip
         assert said in card, said
     assert card.index("You G.") < card.index("<p>X.</p>")  # the gist above its text
+
+
+def test_landing_quotes_no_name_of_the_closed_topic(tmp_path: Path) -> None:
+    """A record that names the topic beside another disease is quoted without it, and is
+    never the opened result, though it alone has an explanation."""
+    lab, home = _lab(tmp_path)
+    reports = demo_paths(lab).reports
+    with connect(reports / STORE_FILE) as con:
+        con.execute(
+            "UPDATE statement SET reason = ?, claim = json_merge_patch(claim, ?),"
+            " validity = if(statement_id = 'clinvar:6', 'conflicting', validity)"
+            " WHERE statement_id IN ('clinvar:2', 'clinvar:6')",
+            [
+                f"few reads; {DOMINANT_NOTE.format('Alzheimer disease')}",
+                json.dumps({"condition": "Gaucher_disease|Alzheimer_disease"}),
+            ],
+        )
+    write_medlineplus(lab / "medlineplus" / "20261020" / MEDLINEPLUS_FILE,
+                      gene("GENE2", "The GENE2 gene makes a protein."))  # fmt: skip
+    with open_store(reports / STORE_FILE) as con:
+        found = [f for f in query(con, None, LOOSEST).findings if f["gene"] == "GENE2"]
+    said = {"title": "T.", "gist": "G.", "text": "X.", "cites": ["medlineplus:gene:GENE2"]}  # fmt: skip
+    explain(found, newest_medlineplus(lab), reports / "explanations",
+            lambda _text: json.dumps(said), model="claude-sonnet-5-5", tone="engaging")  # fmt: skip
+    out = package(lab, tmp_path / "out", home=home, private_ids=None, no_private_ids=True)  # fmt: skip
+    index = _read(out, "index.html")
+    assert "GENE6" in index and "few reads" in index
+    assert "Alzheimer" not in index and '<aside class="card"' not in index
 
 
 def test_package_says_what_the_explanations_cover(

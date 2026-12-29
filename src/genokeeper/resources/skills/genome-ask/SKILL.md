@@ -384,7 +384,10 @@ Each finding has these keys:
     `ClinVar's record also names a dominant condition (…)` on a carrier finding, or on one
     copy that is no finding (`non_finding`, among `genotype`'s sites): say that
     one copy may matter for the user, not only for children, that the record does not say
-    which condition the variant causes, and that a geneticist can. `ClinVar's record names a
+    which condition the variant causes, and that a geneticist can. With `this variant cuts the
+    gene's product short, and no source used here says that one lost copy …` beside it, add that
+    this speaks for the recessive condition but does not settle it. `the other variant is …
+    (evidence: …)` on a pair: name that variant, also where a filter left its own result out. `ClinVar's record names a
     dominant condition (…), for which one copy can be enough`, on a risk of one copy: name that
     condition, say that the record does not say whether this variant causes it, and never say that
     nobody knows whether one copy matters; that is only for `inheritance unknown`. `X-linked: one copy can
@@ -526,7 +529,9 @@ Each finding has these keys:
     the catalog has kept as reported since 2021, or a decrease), or null where the catalog
     gives no effect or an odds ratio of exactly 1. Absent in a run before this key: read
     the direction from `effect.relative` then (an odds ratio above or under 1, a beta's
-    increase or decrease). An allele with `lower` is not a risk allele: it goes with lower odds
+    increase or decrease). Where an odds ratio is under 1, the `kind` counts the other allele:
+    a finding with none or one copy of `risk_allele`, a non-finding with two.
+    An allele with `lower` is not a risk allele: it goes with lower odds
     of the condition, or a lower value of the measurement;
   - `p_value`: the association's p-value as the GWAS Catalog writes it, e.g. `2E-12`;
   - `pubmed_id`: the study's PubMed id (`https://pubmed.ncbi.nlm.nih.gov/<id>`);
