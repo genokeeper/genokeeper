@@ -134,13 +134,14 @@ function renderFrame() {
 function switchTo(name) {
   const rows = () => [...document.querySelectorAll("details")];
   const open = rows().map((row) => row.open);
-  const at = window.scrollY ? rows().findIndex((row) => row.getBoundingClientRect().bottom > 0) : -1;
-  const top = at < 0 ? 0 : rows()[at].getBoundingClientRect().top;
+  const places = () => [...document.querySelectorAll("details, tr")].map((row) => row.getBoundingClientRect());
+  const at = window.scrollY ? places().findIndex((place) => place.bottom > 0) : -1;
+  const top = at < 0 ? 0 : places()[at].top;
   speak(name);
   renderFrame();
   render();
   rows().forEach((row, i) => { row.open = open[i]; });
-  if (at >= 0) window.scrollBy(0, rows()[at].getBoundingClientRect().top - top);
+  if (at >= 0) window.scrollBy(0, places()[at].top - top);
   try {
     localStorage.setItem(CHOICE, name);
   } catch {} // as when it was read
