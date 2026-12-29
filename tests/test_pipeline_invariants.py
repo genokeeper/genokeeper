@@ -3508,6 +3508,28 @@ def test_a_broken_scoring_file_leaves_its_own_score_alone_unassessed(
     assert "can take minutes" not in capsys.readouterr().err
 
 
+def test_a_run_goes_on_when_no_chosen_scoring_file_can_be_read(
+    genome: Genome, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """As when the catalog changes its format: pgsc_calc is not started on an empty list."""
+    first = _run_genome(genome)
+    research = _research_rows(genome, first)
+    for score in load_scores():
+        path = pgsc.scoring_file(genome.lab.paths.lab, score.pgs_id)
+        path.write_bytes(path.read_bytes()[:40])
+    started = len(genome.nextflow.scored)
+    capsys.readouterr()
+    run_id = _run_genome(genome)
+    assert "no chosen score's file can be read" in capsys.readouterr().err
+    assert len(genome.nextflow.scored) == started
+    rows = {row[0]: row for row in _chosen_statements(genome, run_id)}
+    for score in load_scores():
+        row = rows[f"pgsc_calc:{score.pgs_id}"]
+        assert row[1] == "unassessed"
+        assert score.sex or "cannot read this score's file" in row[3]
+    assert _research_rows(genome, run_id) == research
+
+
 def test_both_score_runs_write_one_row_per_alt(
     genome: Genome, monkeypatch: pytest.MonkeyPatch
 ) -> None:
