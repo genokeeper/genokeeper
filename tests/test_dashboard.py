@@ -1904,6 +1904,29 @@ def test_a_changed_row_with_an_unchanged_note_holds_nothing_back(tmp_path: Path)
     assert "GBA1" in text and dashboard.messages("en")["held_back"] not in text
 
 
+def test_a_row_about_one_copy_names_apart_what_needs_two(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    claim = {
+        "type": "clinvar_germline",
+        "classification": "Pathogenic",
+        "condition": "autosomal dominant polycystic kidney disease",
+        "two_copies_condition": "Saldino-Mainzer_dysplasia|Retinitis_pigmentosa_80",
+    }
+    one = Row("clinvar:9", gene="IFT140", pos=1009, claim=claim)
+    seed(
+        con,
+        [
+            one,
+            replace(one, id="clinvar:8", pos=1008, claim={**claim, "condition": None}),
+        ],
+    )
+    text = _rendered(payload(con, None, NO_CACHE), tmp_path)["feed"]["text"]
+    two = "only with two damaged copies: Saldino-Mainzer dysplasia, Retinitis pigmentosa 80"
+    assert f"Pathogenic, {claim['condition']}; {two}" in text
+    assert f"Pathogenic; {two}" in text
+
+
 def test_an_older_claim_on_the_topic_closes_nothing(tmp_path: Path) -> None:
     """A finding goes by the run's own claim, so one whose older record named only the topic
     is in the feed; a changed statement the run no longer holds goes by its gene."""
@@ -2571,13 +2594,15 @@ def test_an_empty_group_rules_nothing_out(tmp_path: Path) -> None:
 
 def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
     """The search finds a medicine by its name in either language or by its gene; a chip keeps
-    one state; of one not in the list nothing is claimed; an unread gene is never ordinary."""
+    one state; of one not in the list nothing is claimed, and no change is said of an unread gene."""
     rows = [Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs", claim=PGX_CLAIM,
                 gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer", "activity_score": 2.0}),
             Row("pharmcat:NAT2", gene="NAT2", level=None, topic="drugs", claim=PGX_CLAIM,
                 gene_call=GENE_CALL)]  # fmt: skip
     vus = {"type": "clinvar_germline", "classification": "Uncertain_significance"}
     rows.append(Row("clinvar:7", gene="CYP2C9", kind="watch", claim=vus))
+    cftr = {"diplotype": "Reference/Reference", "phenotype": "ivacaftor non-responsive in CF patients"}  # fmt: skip
+    rows.append(Row("pharmcat:CFTR", gene="CFTR", level=None, topic="drugs", claim=PGX_CLAIM, gene_call={**GENE_CALL, **cftr}))  # fmt: skip
     con = connect(tmp_path / "meds.duckdb")
     seed(con, rows)
     data = payload(con, None, NO_CACHE)
@@ -2588,11 +2613,14 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
 
     codeine = "codeine кодеин gene not read CYP2D6: gene not read"
     assert lines("codeine") == lines("Кодеин") == codeine
-    ordinary = "ordinary result for the variants the guideline names source: CPIC CYP2C9: read, *1/*2"  # fmt: skip
-    assert ordinary in lines("celecoxib") and "Also on this gene" not in codeine
+    no_change = "the guideline asks for no change at this result source: CPIC CYP2C9: read, *1/*2"  # fmt: skip
+    assert no_change in lines("celecoxib") and "Also on this gene" not in codeine
     assert (
         "Also on this gene (CYP2C9): results whose effect is not settled: 1"
         in lines("celecoxib")
+    )
+    assert "certain CFTR variants, and none was found source: CPIC" in lines(
+        "ivacaftor"
     )
     assert "typical" not in lines("celecoxib")
     data["beside"]["CYP2C9"]["unsettled"]["n"] = 3

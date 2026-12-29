@@ -162,7 +162,8 @@ BESIDE: list[tuple[Seen | None, str]] = [
     (Small(consequence=MISSENSE, clnsig=CONFLICTING), "one"),
     (Small(clnsig="Benign"), "one"),
     *[
-        (e._replace(gt=gt, graded=graded), "not known")
+        # A doubtful loss is told in a sentence of its own, and moves nothing else.
+        (e._replace(gt=gt, graded=graded), "one")
         for e in (Event(), LOSS, INSERTION, TANDEM)
         for gt in ("0/1", "1/1")
         for graded in (True, False)
@@ -188,9 +189,8 @@ def test_the_copies_hit_by_each_source(
     [
         (Phase.IN_TRANS, None, "both"),
         (Phase.IN_CIS, None, "one"),
-        # A pair in trans settles it; one in cis leaves the deletion's side open.
         (Phase.IN_TRANS, Event(), "both"),
-        (Phase.IN_CIS, Event(), "not known"),
+        (Phase.IN_CIS, Event(), "one"),
         (Phase.IN_CIS, GAIN, "one"),
     ],
 )
@@ -266,7 +266,10 @@ def test_a_loss_beside_a_small_variant_moves_neither_row(
         noun=noun, chance=chance if loss.graded else CHANCE_UNKNOWN, confirm=confirm
     )
     assert note in small.reason
-    assert (DPYD_NOTE in small.reason) == (gene == "DPYD")
+    assert (f"a lost copy of DPYD {DPYD_NOTE}" in small.reason) == (gene == "DPYD")
+    # Its own words stay, the calming ones too, whatever the loss.
+    alone = _told(tmp_path, gene, Small())[0].reason
+    assert small.reason.startswith("" if alone == "None" else alone)
     assert (SMALL_BESIDE_NOTE.format(noun=noun) in lost.reason) == loss.graded
 
 
@@ -282,6 +285,7 @@ def test_a_loss_beside_a_small_variant_moves_neither_row(
         (LOSS, -2_000, 2_000, False),
         (LOSS, -500, 5_000, True),  # within a depth caller's bins of the edge
         (Event(), 200, 900, True),
+        (Event(), 200, 2_000_000, False),  # a megabase: no gene's own event
         # Neither of these takes the place away.
         (INSERTION, 100, 101, True),
         (TANDEM, -2_000, 2_000, True),
@@ -295,7 +299,7 @@ def test_a_variant_on_one_copy_inside_a_deletion_speaks_against_it(
         small, lost = _told(tmp_path, gene, Small(), placed)
         assert ("was called in this gene as well" in small.reason) == told
         assert ("a small variant was found" in lost.reason) == (told and loss.graded)
-    assert _copies(small.reason) == ("not known" if told else "one")
+    assert _copies(small.reason) == "one"
 
 
 @pytest.mark.parametrize("gt", ["0/1", "1/1"])
@@ -327,6 +331,27 @@ def test_every_row_of_a_gene_counts_a_tandem_duplication_alike(tmp_path: Path) -
 def test_a_deletion_says_what_the_small_variant_does(tmp_path: Path, gene: str) -> None:
     (small,), (lost,) = (_told(tmp_path, gene, s) for s in (Small(), Event()))
     assert small.reason.partition("; ")[2] in lost.reason
+
+
+def test_a_truncating_variant_in_ift140_is_the_risk_its_deletion_is(
+    tmp_path: Path,
+) -> None:
+    """BR-275: ClinGen has one truncating copy as a cause of polycystic kidneys by itself."""
+    (small,) = _told(tmp_path, "IFT140", Small())
+    (lost,) = _told(tmp_path, "IFT140", Event())
+    assert (small.kind, small.topic, small.actionable) == ("finding", "risks", "False")
+    said = "one lost copy can cause polycystic kidney disease"
+    assert small.reason[small.reason.index(said) :] in lost.reason
+    assert "the kidneys usually keep working" in small.reason
+    # A variant that may leave the copy working is no finding, and says what that leaves open.
+    (missense,) = _told(tmp_path, "IFT140", Small(consequence=MISSENSE))
+    assert missense.kind == "non_finding"
+    assert "this result does not rule that disease out" in missense.reason
+    (both,) = _told(tmp_path, "IFT140", Small("2"))
+    assert both.topic == "risks" and "lost copy" not in both.reason
+    for told in _told(tmp_path, "IFT140", Small(), Small(), phase=Phase.IN_TRANS):
+        assert "kidneys usually" not in told.reason
+        assert load_screen_genes()["IFT140"].two_copies in told.reason
 
 
 def test_a_large_small_variant_and_its_deletion_are_one_event(tmp_path: Path) -> None:

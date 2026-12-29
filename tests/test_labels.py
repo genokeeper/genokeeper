@@ -33,6 +33,12 @@ def _statement(
     }
 
 
+def _two_copies(one: str | None) -> dict[str, Any]:
+    two = "Autosomal_recessive_early-onset_Parkinson_disease_6"
+    claim = {"type": "clinvar_germline", "condition": one, "two_copies_condition": two}
+    return _statement("risks", gene="GBA1", claim=claim)
+
+
 CLINPGX = {"type": "pharmgkb_clinical_annotation"}
 NORMAL = {"diplotype": "*1/*1", "phenotype": "Normal Metabolizer"}
 
@@ -110,6 +116,9 @@ def _named(condition: str | None, gene: str = "BRCA1") -> dict[str, Any]:
         (_named("Amyotrophic_lateral_sclerosis_type_4|not_provided|SETX-related_disorder|See_cases", "SETX"), True),
         (_named("Gaucher_disease|Lewy_body_dementia", "GBA1"), False),
         (_named("Parkinson_disease,_late-onset", "GBA1"), True),
+        # A row about one copy keeps the names that need two under a key of its own.
+        (_two_copies(None), True),
+        (_two_copies("Asthma"), False),
         (_named("not_provided"), False),
         (_named("BRCA1-related_disorder"), False),
         (_named(None), False),

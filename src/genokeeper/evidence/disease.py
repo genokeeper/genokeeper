@@ -10,10 +10,16 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from genokeeper.evidence import clingen
-from genokeeper.evidence.clingen import POSITIVE_VALIDITY, Curation
+from genokeeper.evidence.clingen import (
+    NEGATIVE_VALIDITY,
+    POSITIVE_VALIDITY,
+    Curation,
+)
 
 _WORD = re.compile(r"[a-z0-9]+")
 _CLINVAR_MONDO = "MONDO:MONDO:"
+# "Lower extremity-predominant" says nothing of the inheritance.
+_SAYS_DOMINANT = re.compile("(?<!pre)dominant")
 
 
 def parse_clndisdb(value: str) -> list[frozenset[str]]:
@@ -35,6 +41,10 @@ def _positive(curations: Sequence[Curation], diseases: frozenset[str]) -> bool:
         c.mondo in diseases and c.classification.lower() in POSITIVE_VALIDITY
         for c in curations
     )
+
+
+def _undisputed(c: Curation) -> bool:
+    return c.classification.lower() not in NEGATIVE_VALIDITY
 
 
 def dominant_names(curations: Sequence[Curation]) -> tuple[str, ...]:
@@ -148,6 +158,42 @@ def own_gene(
     return genes[0]
 
 
+def two_copy_names(
+    diseases: Sequence[frozenset[str]],
+    names: str,
+    rated: Sequence[Curation],
+    filed: Sequence[Curation],
+    *,
+    filings_count: bool,
+) -> tuple[str, ...]:
+    """A record's names that need two copies in its gene, on positive evidence only: the
+    name says recessive and not dominant, or ClinGen (`rated`) curates its MONDO ID as
+    recessive alone, with no submission to GenCC (`filed`) that calls it dominant and no
+    wider or narrower disease of its name that ClinGen does. Weak statements count, disputed
+    ones do not. Submitters alone, all agreeing, move a name only where `filings_count`:
+    KRT14's epidermolysis bullosa simplex, mostly dominant, has one, who says recessive."""
+
+    def needs_two(ids: frozenset[str], name: str) -> bool:
+        if _SAYS_DOMINANT.search(name.lower()) or "recessive" in name.lower():
+            return not _SAYS_DOMINANT.search(name.lower())
+        by_clingen, by_gencc = (
+            [c for c in given if c.mondo in ids and _undisputed(c)]
+            for given in (rated, filed)
+        )
+        kin = [
+            c
+            for c in filter(_undisputed, rated)
+            for own in by_clingen
+            if _subtype(own.name, c.name) or _subtype(c.name, own.name)
+        ]
+        proof = by_clingen or (by_gencc if filings_count else [])
+        against = any(c.modes & {"AD", "SD"} for c in [*by_gencc, *kin])
+        return bool(proof) and all(c.modes == {"AR"} for c in proof) and not against
+
+    named = zip(diseases, names.split("|"), strict=False)
+    return tuple(name for ids, name in named if needs_two(ids, name))
+
+
 @dataclass(frozen=True)
 class Dominance:
     """What the diseases a record names say of one copy: `only`, whether each of them that
@@ -155,13 +201,15 @@ class Dominance:
     those curated dominant or semidominant at all, and, where `only`, ClinGen's ratings of
     the ones `passed` over. Beside them, what the caller knows of the gene and the variant:
     `enough`, the dominant diseases ClinGen names for a gene whose one lost copy it calls
-    enough (None for any other gene), and `loses`, whether the variant loses the copy."""
+    enough (None for any other gene), `loses`, whether the variant loses the copy, and
+    `recessive`, the record's names that need two (`two_copy_names`)."""
 
     only: bool = False
     names: tuple[str, ...] = ()
     passed: tuple[str, ...] = ()
     enough: tuple[str, ...] | None = None
     loses: bool = False
+    recessive: tuple[str, ...] = ()
 
 
 def dominance(
