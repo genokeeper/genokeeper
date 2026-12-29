@@ -32,6 +32,7 @@ from genokeeper.evidence.pharmgkb import (
     MORE,
     RESEARCH_LEVEL,
     ClinicalAnnotations,
+    beside,
     by_vid,
     clinvar_alleles,
     directions,
@@ -219,47 +220,216 @@ def test_a_zip_mixing_the_layouts_is_refused(tmp_path: Path) -> None:
         read_clinical_annotations(path)
 
 
-# PharmCAT's drugs in one report, under these genes: atorvastatin (SLCO1B1), efavirenz
-# (CYP2B6), quetiapine (CYP3A4), tacrolimus (CYP3A5), warfarin (CYP2C9, CYP4F2, VKORC1).
-NAMED_DRUGS = {"atorvastatin", "efavirenz", "quetiapine", "tacrolimus", "warfarin"}
+# PharmCAT's drugs in one report, each under its gene and from its source: atorvastatin
+# (SLCO1B1), efavirenz (CYP2B6), quetiapine (CYP3A4), tacrolimus (CYP3A5), warfarin (CYP2C9,
+# CYP4F2, VKORC1), acenocoumarol (VKORC1 alone, DPWG's) and peginterferon (IFNL3).
+REPORTED = {
+    ("SLCO1B1", "atorvastatin", "CPIC"),
+    ("CYP2B6", "efavirenz", "CPIC"),
+    ("CYP3A4", "quetiapine", "DPWG"),
+    ("CYP3A5", "tacrolimus", "CPIC"),
+    ("CYP3A5", "tacrolimus", "DPWG"),
+    ("CYP2C9", "warfarin", "CPIC"),
+    ("CYP4F2", "warfarin", "CPIC"),
+    ("VKORC1", "warfarin", "CPIC"),
+    ("VKORC1", "acenocoumarol", "DPWG"),
+    ("IFNL3", "peginterferon alfa-2a", "CPIC"),
+}
 
 
 @pytest.mark.parametrize(
     ("gene", "drugs", "left"),
     [
         ("VKORC1", "warfarin", False),
-        ("CYP3A4", "tacrolimus", False),  # named under CYP3A5: still one verdict
-        ("CYP3A4", "Tacrolimus", False),
-        ("CYP2B6", "nevirapine;efavirenz", False),  # one of its drugs is enough
+        ("CYP4F2", "warfarin", False),
+        (
+            "CYP3A4",
+            "tacrolimus",
+            True,
+        ),  # named under CYP3A5, not CYP3A4: kept beside it
+        ("CYP2C9", "acenocoumarol", True),  # named under VKORC1 only
+        ("VKORC1", "acenocoumarol", False),
+        ("VKORC1", "Acenocoumarol", False),
+        ("CYP2B6", "nevirapine;efavirenz", False),  # one of its drugs, for its gene
+        ("CYP2B6", "efavirenz", False),
+        ("CYP3A4", "efavirenz", True),  # a drug PharmCAT names under another gene
         ("SLCO1B1", "HMG-CoA reductase inhibitors", False),  # the class of atorvastatin
+        ("CYP3A4", "HMG-CoA reductase inhibitors", True),  # not SLCO1B1's statin
         ("CYP3A4", "fentanyl", True),
         ("CYP2B6", "nevirapine", True),
         ("F5", "hormonal contraceptives for systemic use", True),
         ("TNF", "warfarin", True),  # no gene of PharmCAT's
+        ("CYP2C9;VKORC1", "warfarin", False),  # both its genes have it
+        (
+            "CYP2C9;VKORC1",
+            "acenocoumarol",
+            True,
+        ),  # only VKORC1 has it: CYP2C9's part is ClinPGx's
+        (
+            "IFNL3;IFNL4",
+            "peginterferon alfa-2a",
+            False,
+        ),  # IFNL4 is no gene PharmCAT calls
     ],
 )
-def test_pharmcat_answers_the_drugs_it_names(
+def test_pharmcat_answers_a_drug_only_for_the_gene_it_names_it_under(
     tmp_path: Path, gene: str, drugs: str, left: bool
 ) -> None:
-    """BR-232: in a gene PharmCAT calls, a 1B-2B annotation is PharmCAT's to answer when its
-    report names one of the annotation's drugs, under any gene; one on another drug of the
-    gene is kept, where the whole gene was dropped."""
-    assert {"VKORC1", "CYP3A4", "CYP2B6", "SLCO1B1", "F5"} <= PHARMCAT_GENES
+    """A 1B-2B annotation is PharmCAT's to answer only where its report names one of the
+    annotation's drugs under the annotation's own gene, and under each gene of it that
+    PharmCAT calls; a drug it names under another gene leaves the annotation beside that
+    result, which is another gene's."""
+    assert {"VKORC1", "CYP3A4", "CYP2B6", "SLCO1B1", "F5", "IFNL3"} <= PHARMCAT_GENES
     row = Ann("1451985380", "rs2242480", gene, "2A", drugs=drugs)
     read = read_clinical_annotations(_download(tmp_path, [row]))
     assert read.dropped["pharmcat_gene"] == 0
-    kept, answered = left_by_drug(read.annotations, NAMED_DRUGS)
+    kept, answered = left_by_drug(read.annotations, REPORTED)
     assert (len(kept), answered) == ((1, 0) if left else (0, 1))
 
 
 def test_the_statin_class_is_kept_without_a_statin(tmp_path: Path) -> None:
-    """The class is PharmCAT's only through a member the report names."""
+    """The class is PharmCAT's only through a member the report names for the gene."""
     row = Ann(
         "981345382", "rs4149056", "SLCO1B1", "2A", drugs="HMG-CoA reductase inhibitors"
     )
     read = read_clinical_annotations(_download(tmp_path, [row]))
-    kept, answered = left_by_drug(read.annotations, NAMED_DRUGS - {"atorvastatin"})
+    kept, answered = left_by_drug(read.annotations, REPORTED - {REPORTED_STATIN})
     assert (kept, answered) == (read.annotations, 0)
+
+
+REPORTED_STATIN = ("SLCO1B1", "atorvastatin", "CPIC")
+
+
+def test_a_kept_annotation_names_the_result_beside_it(tmp_path: Path) -> None:
+    """No result of ClinPGx's stands beside a PharmCAT result on the same drug without both
+    sources named: the note says which gene, which source and the drug."""
+    rows = [
+        Ann("1", "rs2242480", "CYP3A4", "2A", drugs="tacrolimus"),
+        Ann("2", "rs1", "CYP2C9", "2A", drugs="acenocoumarol"),
+        Ann("3", "rs2", "CYP2B6", "2A", drugs="nevirapine"),
+        Ann("4", "rs3", "CYP3A4", "2A", drugs="tacrolimus;warfarin"),
+        Ann("5", "rs4", "VKORC1", "2A", drugs="warfarin"),
+    ]
+    read = read_clinical_annotations(_download(tmp_path, rows))
+    notes = {a.annotation_id: beside(a, REPORTED) for a in read.annotations}
+    end = ": a separate result, for another gene"
+    assert notes["1"] == (
+        "PharmCAT's report for this run also gives tacrolimus under CYP3A5 (CPIC, DPWG)"
+        + end
+    )
+    assert notes["2"] == (
+        "PharmCAT's report for this run also gives acenocoumarol under VKORC1 (DPWG)"
+        + end
+    )
+    assert notes["3"] is None  # PharmCAT names none of its drugs
+    # two genes with different sources stay apart
+    split = Ann("6", "rs5", "CYP3A4", "2A", drugs="allopurinol")
+    (six,) = read_clinical_annotations(_download(tmp_path, [split])).annotations
+    two = {("ABCG2", "allopurinol", "DPWG"), ("HLA-B", "allopurinol", "CPIC")}
+    assert beside(six, two) == (
+        "PharmCAT's report for this run also gives allopurinol under ABCG2 (DPWG) and"
+        " allopurinol under HLA-B (CPIC)" + end
+    )
+    assert notes["4"] == (
+        "PharmCAT's report for this run also gives tacrolimus under CYP3A5 (CPIC, DPWG)"
+        " and warfarin under CYP2C9, CYP4F2, VKORC1 (CPIC)" + end
+    )
+    # its own gene's result answers the fifth: it is not left, so it has no note to carry
+    left, _ = left_by_drug(read.annotations, REPORTED)
+    assert [a.annotation_id for a in left] == ["1", "2", "3", "4"]
+
+
+LINK = (
+    "This allele has been shown to be in linkage disequilibrium with the HLA-B*58:01 allele"
+    " in some populations, which has a strong association with allopurinol-induced SCARs."
+)
+
+
+def test_a_note_does_not_call_a_linked_result_separate(tmp_path: Path) -> None:
+    """HLA-A and allopurinol: ClinPGx's own text says the allele is linked to HLA-B*58:01,
+    PharmCAT's result, so the note gives that sentence and not "a separate result"."""
+    texts = tuple(
+        f"Patients with the {g} genotype may have an increased risk. {LINK}"
+        for g in ("CC", "CT", "TT")
+    )
+    row = Ann("1", "rs1", "HLA-A", "2A", drugs="allopurinol", texts=texts)
+    (read,) = read_clinical_annotations(_download(tmp_path, [row])).annotations
+    note = beside(read, {("HLA-B", "allopurinol", "CPIC")})
+    assert note is not None
+    assert "also gives allopurinol under HLA-B (CPIC)" in note
+    assert "separate" not in note and LINK in note
+
+
+@pytest.mark.parametrize(
+    ("gene", "drug", "reported", "note"),
+    [
+        (
+            "HLA-B",
+            "antiepileptics",
+            {
+                ("HLA-B", "carbamazepine", "CPIC"),
+                ("HLA-B", "phenytoin", "CPIC"),
+                ("HLA-B", "abacavir", "CPIC"),
+            },
+            (
+                "PharmCAT's report for this run also gives carbamazepine, phenytoin under HLA-B"
+                " (CPIC): ClinPGx's antiepileptics is a class that holds carbamazepine, phenytoin, so"
+                " the two answer one question"
+            ),
+        ),
+        (
+            "UGT1A1",
+            "SN-38",
+            {("UGT1A1", "irinotecan", "CPIC"), ("UGT1A1", "atazanavir", "CPIC")},
+            (
+                "PharmCAT's report for this run also gives irinotecan under UGT1A1 (CPIC):"
+                " ClinPGx's SN-38 is the active form of irinotecan, so the two answer one question"
+            ),
+        ),
+    ],
+)
+def test_a_class_or_a_metabolite_stands_beside_pharmcats_result_for_the_same_gene(
+    tmp_path: Path, gene: str, drug: str, reported: set[tuple[str, str, str]], note: str
+) -> None:
+    row = Ann("1", "rs1", gene, "2A", drugs=drug)
+    (read,) = read_clinical_annotations(_download(tmp_path, [row])).annotations
+    assert beside(read, reported) == note
+    assert (
+        beside(read, {(gene, "somedrug", "CPIC")}) is None
+    )  # another drug of the gene
+
+
+def test_a_gene_pharmcat_does_not_call_gets_the_note_too(tmp_path: Path) -> None:
+    """CES1 and clopidogrel (and APOE, HLA-C, SCN1A): such an annotation is always left, and
+    stands beside PharmCAT's result on the drug under its own gene, so it says so."""
+    row = Ann("1", "rs1", "CES1", "2B", drugs="clopidogrel")
+    (read,) = read_clinical_annotations(_download(tmp_path, [row])).annotations
+    assert "CES1" not in PHARMCAT_GENES
+    note = beside(read, {("CYP2C19", "clopidogrel", "CPIC")})
+    assert note is not None and "clopidogrel under CYP2C19 (CPIC)" in note
+
+
+def test_a_located_statement_beside_pharmcats_names_both_sources(
+    tmp_path: Path,
+) -> None:
+    row = Ann("1", "rs2242480", "CYP3A4", "2A", drugs="tacrolimus", worse=("TT",))
+    read = read_clinical_annotations(_download(tmp_path, [row]))
+    (kept,) = read.annotations
+    note = beside(kept, REPORTED)
+    assert note is not None
+    allele = ("chr7", 99763843, "C", "T")
+    for notes, expected in (({"1": note}, True), ({}, False)):
+        source = PharmGkbSource(
+            [(kept, allele, _called("2"), RELIABLE)],
+            1,
+            {},
+            read.created,
+            beside=notes,
+        )
+        (out,) = source.collect(_context(tmp_path)).rows
+        s = out.statement
+        assert s["source_level"] == "ClinPGx level 2A"
+        assert (note in str(s["reason"])) is expected
 
 
 def test_a_download_without_its_tables_is_refused(tmp_path: Path) -> None:
