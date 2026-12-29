@@ -295,10 +295,7 @@ def test_a_record_of_no_curated_disease_goes_by_its_name_or_its_exon(
     consequence: str, gene: str,
 ) -> None:  # fmt: skip
     """BR-204: 14 records of FBXO11 were shown as actionable MSH6 findings."""
-    known = {
-        g: [Curation("MONDO:0032489", "Definitive")]
-        for g in ("MSH6", "FBXO11")
-    }
+    known = {g: [Curation("MONDO:0032489", "Definitive")] for g in ("MSH6", "FBXO11")}
     found = _claims(tmp_path)
     own = replace(found.claims[0], variation_id=variation_id, pos=pos, genes=genes,
                   gene=genes[0], condition=names, disease_ids=".", consequence=consequence)  # fmt: skip
