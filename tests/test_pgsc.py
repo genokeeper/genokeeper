@@ -32,7 +32,7 @@ from fixtures.pgsc_mini import (
     write_task,
 )
 
-from genokeeper import pipeline, tools
+from genokeeper import containers, pipeline, tools
 from genokeeper.config import load_grading
 from genokeeper.containers import IMAGES, PLATFORMS, DockerUnavailable
 from genokeeper.evidence.frequency import FafTable
@@ -859,7 +859,7 @@ def test_run_pgsc_calc_offline_on_local_files_inside_its_step(
     seen["image"] = PINNED["plink2"]
     results = pgsc.run_pgsc_calc(target, scores, pgsc.panel_path(lab), out, lab=lab)
     warned = capsys.readouterr().err
-    assert "14.9 GiB" in warned and "Docker Desktop (Settings, Resources)" in warned
+    assert "14.9 GiB" in warned and containers.more_memory() in warned
     assert set(pgsc.parse_results(results)) == {"PGS000018", "PGS000903"}
     args = seen["args"]
     assert args[args.index("--") + 1 :][:3] == [

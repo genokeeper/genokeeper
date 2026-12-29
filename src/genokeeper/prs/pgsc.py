@@ -71,6 +71,7 @@ from genokeeper.containers import (
     check_appends,
     container_user,
     docker_memory,
+    more_memory,
     run_container,
     shared_folder,
 )
@@ -441,8 +442,8 @@ def score_batches(scores: Sequence[Path], memory: int) -> list[list[Path]]:
             print(
                 f"genokeeper run: the scoring file {path.name} has {variants} variants, and"
                 f" pgsc_calc needs about {variants * BYTES_PER_VARIANT / 2**30:.1f} GiB of"
-                f" memory for it; Docker gives its containers {memory / 2**30:.1f} GiB:"
-                " raise it in Docker Desktop (Settings, Resources)",
+                f" memory for it; its containers get {memory / 2**30:.1f} GiB:"
+                f" {more_memory()}",
                 file=sys.stderr,
             )
         if not batches or held + variants > limit:
@@ -474,9 +475,8 @@ def run_pgsc_calc(
     memory = docker_memory()
     if memory < MIN_DOCKER_MEMORY:
         print(
-            f"genokeeper run: Docker gives its containers {memory / 2**30:.1f} GiB of"
-            f" memory, below the 16 GB pgsc_calc needs: raise it in Docker Desktop"
-            " (Settings, Resources)",
+            f"genokeeper run: pgsc_calc's containers get {memory / 2**30:.1f} GiB of"
+            f" memory, below the 16 GB it needs: {more_memory()}",
             file=sys.stderr,
         )
     (out_dir / "tmp").mkdir()  # NXF_TEMP: Java's tmpdir, which Nextflow does not create

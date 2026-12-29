@@ -447,6 +447,26 @@ def test_a_thread_count_below_one_is_one(
     )
 
 
+@pytest.mark.tools
+@pytest.mark.parametrize("side", [0, 1])
+@pytest.mark.parametrize("lost", [1, 100])
+def test_a_pair_with_fewer_reads_on_one_side_is_refused(
+    side: int, lost: int, indexed_reference: Path, tmp_path: Path
+) -> None:
+    """bwa drops the longer file's rest and ends with 0; a lane left out of one file."""
+    pair = write_fastq_pair(tmp_path, indexed_reference)
+    with gzip.open(pair[side], "rt") as f:
+        lines = f.readlines()
+    with gzip.open(pair[side], "wt") as f:
+        f.writelines(lines[: -4 * lost])
+    out = tmp_path / "out"
+    out.mkdir()
+    with pytest.raises(AlignmentStopped) as stopped:
+        align(*pair, indexed_reference, out / "x.cram", sample="mini", threads=2)
+    assert f"{pair[side]} holds fewer reads than {pair[1 - side]}" in str(stopped.value)
+    assert list(out.iterdir()) == []
+
+
 def test_an_alignment_that_cannot_fit_is_refused_before_it_starts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
