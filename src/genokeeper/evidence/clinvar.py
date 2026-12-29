@@ -130,14 +130,16 @@ RISK_PART_REASON = "risk_factor has no review status"
 INHERITANCE_REASON = "inheritance unknown"
 MATERNAL_REASON = "maternal inheritance (mitochondrial DNA)"
 X_LINKED_NOTE = "X-linked: one copy can affect a woman too; how often and how badly depends on the disease"
+_WHICH = "; it does not say which condition this variant causes"
 DOMINANT_NOTE = (
-    "ClinVar's record also names a dominant condition ({}), for which one copy is enough; it"
-    " does not say which condition this variant causes"
+    "ClinVar's record also names a dominant condition ({}), for which one copy is enough"
+    f"{_WHICH}"
 )
 # Of one copy in a gene whose own inheritance is not known, where a disease the record names
 # is curated dominant or semidominant (`Dominance.names`).
 ONE_COPY_NOTE = (
     "ClinVar's record names a dominant condition ({}), for which one copy can be enough"
+    f"{_WHICH}"
 )
 PASSED_NOTE = (
     "ClinGen rates the gene {}; one copy is read by the other diseases the record names, all"
@@ -481,7 +483,7 @@ def _claim_placement(
     list holds the gene, whatever the record names (DEPDC5 and IFT140, which the CGD calls
     recessive; BR-254, BR-275). Neither in an ACMG SF gene, whose list reports two variants
     there. In a gene whose inheritance is not known, the reason of one copy is what the record's
-    own diseases, or ClinGen's word on a lost copy, say of it (`_one_copy_known`). A record
+    own diseases, or what is known of a lost copy, say of it (`_one_copy_known`). A record
     that names dominant and recessive diseases stays carrier status, with DOMINANT_NOTE:
     GJB2's 35delG and R75W name both.
     A woman's one X-linked copy is carrier status with X_LINKED_NOTE, but a risk in the genes
@@ -513,7 +515,7 @@ def _claim_placement(
     if mode not in INHERITANCE:
         why = MATERNAL_REASON if gene.startswith("MT-") else INHERITANCE_REASON
         if dosage == "1" and why == INHERITANCE_REASON:
-            why = _one_copy_known(dominance) or why
+            why = _one_copy_known(gene, dominance) or why
         return Kind.FINDING, Topic.RISKS, [why, *unknown]
     unlisted = gene not in carrier_genes(lists)
     one_lost = dominance.enough is not None and dominance.loses and unlisted
@@ -549,16 +551,18 @@ def _first_two(names: Sequence[str]) -> str:
     return " / ".join(sorted(names)[:2]) + more
 
 
-def _one_copy_known(dominance: Dominance) -> str | None:
+def _one_copy_known(gene: str, dominance: Dominance) -> str | None:
     """What is known of one copy where the gene's inheritance is not: a disease of the record
-    that is curated dominant, else that the variant loses a copy whose loss ClinGen calls
-    enough (by name only where it is one disease, as in `one_copy_heading`)."""
+    that is curated dominant, else that the variant loses a copy whose loss is enough: by
+    ClinGen's dosage score, which names no disease here, for the gene's dominant one may be
+    of an altered protein; or by the screen's own reason (`ScreenGene`)."""
     if dominance.names:
         return ONE_COPY_NOTE.format(_first_two(dominance.names))
     if dominance.enough is None or not dominance.loses:
         return None
-    alone = len(dominance.enough) == 1
-    return ENOUGH_NOTE.format(dominance.enough[0] if alone else "a disease")
+    if dominance.scored:
+        return ENOUGH_NOTE.format("a disease")
+    return load_screen_genes()[gene].reason
 
 
 def one_copy_heading(

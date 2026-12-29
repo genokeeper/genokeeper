@@ -131,17 +131,16 @@ def test_a_mixed_record_stays_carrier_and_names_the_dominant_disease() -> None:
     )
 
 
-ENOUGH = Dominance(enough=("cancer",), loses=True)
+ENOUGH = Dominance(enough=("cancer",), scored=True, loses=True)
 
 
 @pytest.mark.parametrize(
     ("dominance", "dosage", "reason"),
     [
         (Dominance(names=("b", "a", "c")), "1", ONE_COPY_NOTE.format("a / b and 1 more")),
-        # The record's own disease comes first; a gene with several is not named.
+        # The record's own disease comes first; ClinGen's score names none.
         (replace(ENOUGH, names=("a",)), "1", ONE_COPY_NOTE.format("a")),
-        (ENOUGH, "1", ENOUGH_NOTE.format("cancer")),
-        (replace(ENOUGH, enough=("a", "b")), "1", ENOUGH_NOTE.format("a disease")),
+        (ENOUGH, "1", ENOUGH_NOTE.format("a disease")),
         (replace(ENOUGH, enough=()), "1", ENOUGH_NOTE.format("a disease")),
         # Nothing is known where the variant may not lose the copy, or no source says enough.
         (replace(ENOUGH, loses=False), "1", INHERITANCE_REASON),

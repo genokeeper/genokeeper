@@ -200,14 +200,16 @@ class Dominance:
     ClinGen does not rate badly is curated dominant and nothing else, the `names` of
     those curated dominant or semidominant at all, and, where `only`, ClinGen's ratings of
     the ones `passed` over. Beside them, what the caller knows of the gene and the variant:
-    `enough`, the dominant diseases ClinGen names for a gene whose one lost copy it calls
-    enough (None for any other gene), `loses`, whether the variant loses the copy, and
+    `enough`, the dominant diseases ClinGen names for a gene whose one lost copy is enough
+    (None for any other gene), `scored`, whether ClinGen's dosage score says that it is, not
+    the screen's list alone (`ScreenGene`), `loses`, whether the variant loses the copy, and
     `recessive`, the record's names that need two (`two_copy_names`)."""
 
     only: bool = False
     names: tuple[str, ...] = ()
     passed: tuple[str, ...] = ()
     enough: tuple[str, ...] | None = None
+    scored: bool = False
     loses: bool = False
     recessive: tuple[str, ...] = ()
 

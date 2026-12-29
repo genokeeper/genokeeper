@@ -1480,8 +1480,9 @@ its curators say of carriers who stay well (DEPDC5), and on a variant there that
 stays no finding, says that this does not rule the disease out. One truncating copy of ABCB4 stays carrier
 status, as ACMG's list has it, with a note that it can itself cause gallstones or cholestasis.
 Where no list and not the CGD state one inheritance for the gene, one copy is a risk, and its reason says what is known: a disease of the
-record that is curated dominant or semidominant, or that ClinGen calls one lost copy enough and the variant loses it; only where neither is known does it read
-"inheritance unknown" (BR-300).
+record that is curated dominant or semidominant, with the words that the record does not say which condition the variant causes; or, on a variant
+that loses the copy, that ClinGen's dosage score (3) calls one lost copy enough, with no disease named, since the gene's dominant one may come from an altered
+protein; or the reason of `screen_genes.tsv` for a gene it places as `dominant_loss` without that score. Where none of these holds it reads "inheritance unknown" (BR-300).
 On a risk of one copy, a name of the record that needs two moves to `two_copies_condition`, and where one lost copy is enough, the variant loses it, the record names no
 dominant disease and the sources name exactly one, that one leads. Otherwise the row is headed with what is left, or with
 the classification alone. A name needs two only on positive evidence: it says "recessive" and not "dominant", or ClinGen curates its MONDO ID in this gene as
