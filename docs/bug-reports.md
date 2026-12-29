@@ -175,7 +175,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (87)
+## Fixed (88)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -266,6 +266,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-258](bugs/BR-258.md) | An HLA type is called "not carried" whenever no sentence of ClinPGx's text is read, so a carrier's unread text says they do not carry it | `fix/star-allele-texts-table` |
 | [BR-259](bugs/BR-259.md) | "None of ClinPGx's sentences is about your pair" is said where the sentence uses a function class, which the grammar does not read | `fix/star-allele-texts-table` |
 | [BR-261](bugs/BR-261.md) | The slice3f table measured on one machine is stale on every other, because T1K's index comes out in another order at each build | `fix/slice3f-key` |
+| [BR-267](bugs/BR-267.md) | T1K's answer can depend on the order of its index, which is another at each build | `fix/t1k-index-order` |
 
 ## Void identifiers (0)
 

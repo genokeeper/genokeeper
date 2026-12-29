@@ -175,10 +175,38 @@ def test_callers_run_offline_in_their_images(
         "run-t1k -1 /hla-in/hla_1.fq -2 /hla-in/hla_2.fq --preset hla-wgs"
         " -f /t1k-index/hla_dna_seq.fa -o t1k --od /t1k-out"
     )
-    assert (index.parent, "/t1k-index", True) in run["mounts"]
     for name in ("optitype", "t1k"):
         assert IMAGES[name].startswith(f"quay.io/biocontainers/{name}@sha256:")
         assert PLATFORMS[name] == PLATFORM
+
+
+def test_t1k_reads_the_index_in_one_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BR-267: between two alleles that explain the reads equally well T1K takes the one its
+    index names first, and each build of the index has its own order. T1K gets the same
+    file from every order; the lab's file stays as it is and the copy goes."""
+    alleles = [f">HLA-A*{n}:01 1 0 3\nACGT\n" for n in ("07", "02", "11")]
+    index = tmp_path / "t1k-index" / "hla_dna_seq.fa"
+    index.parent.mkdir()
+    out = tmp_path / "t1k"
+    given: list[str] = []
+
+    def run(_image: str, args: list[str], *, mounts: Any, **_kwargs: object) -> None:
+        (folder,) = [h for h, at, only in mounts if at == "/t1k-index" and only]
+        given.append((folder / Path(args[args.index("-f") + 1]).name).read_text())
+        (out / "t1k_genotype.tsv").write_text(
+            (FIXTURES / "t1k_genotype.tsv").read_text()
+        )
+
+    monkeypatch.setattr(hla, "run_container", run)
+    fq1, fq2 = _reads(tmp_path)
+    for order in (alleles, alleles[::-1], alleles[1:] + alleles[:1]):
+        index.write_text("".join(order))
+        run_t1k(fq1, fq2, out, index=index)
+        assert index.read_text() == "".join(order)
+        assert [p.name for p in out.iterdir()] == ["t1k_genotype.tsv"]
+    assert given == ["".join(sorted(alleles))] * 3
 
 
 def test_mhc_and_unmapped_reads_extracted(
