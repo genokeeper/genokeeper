@@ -185,6 +185,9 @@ def test_calibrate_skips_what_needs_a_refused_table(
     assert "run make-a" in line and "b" in line.split("run make-a")[1]
     assert "c: current" in captured.out.splitlines()
     assert not folder(fakes.lab, "b").exists()
+    fakes.wanted["c"] = {"v": "3"}
+    assert calibrate(fakes.lab, only=None, report=False, threads=3) == 3
+    assert fakes.built == ["c"]
 
 
 def test_only_refuses_a_stale_need(

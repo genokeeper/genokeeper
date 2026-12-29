@@ -378,15 +378,6 @@ def test_notify_finds_terminal_notifier_in_the_agents_environment() -> None:
     assert run.argv[0] == str(TERMINAL_NOTIFIER)
 
 
-def test_notify_finds_terminal_notifier_under_its_name_before_the_rename() -> None:
-    """An agent installed before the rename sets `GENOMELAB_NOTIFIER`."""
-    run = Run()
-    schedule.notify(
-        "t", environ={"GENOMELAB_NOTIFIER": str(TERMINAL_NOTIFIER)}, run=run
-    )
-    assert run.argv[0] == str(TERMINAL_NOTIFIER)
-
-
 def test_the_commands_are_registered(
     checkouts: tuple[Path, Path],
     tmp_path: Path,
@@ -420,7 +411,7 @@ def test_the_commands_are_registered(
         lambda name: None if "notifier" in name else f"/opt/homebrew/bin/{name}",
     )
     calls = len(launchd.calls)
-    assert cli.main(["schedule", "install"]) == 1
+    assert cli.main(["schedule", "install"]) == 2
     assert "brew install terminal-notifier" in capsys.readouterr().err
     assert len(launchd.calls) == calls
     assert not (

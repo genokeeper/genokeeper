@@ -45,7 +45,7 @@ bash scripts/bootstrap.sh --with-calibration --with-hg002 --with-hg004  # cut to
 uv run python -m genokeeper.calibrate.hg002 align pcrfree  # also pcr, and hg004 (refused unless female)
 uv run python -m genokeeper.calibrate.hg002 accept hg004   # accepted at SNP F1 0.99 or more
 uv run genokeeper calibrate [--only NAME]  # every stale calibration table, in order
-uv run genokeeper run                      # FASTQ -> GRCh38 calls -> reports/genomelab.duckdb
+uv run genokeeper run                      # FASTQ -> GRCh38 calls -> reports/genokeeper.duckdb
 ```
 
 A lab whose libraries were aligned before slice 3c moves them onto the masked reference with
@@ -321,7 +321,7 @@ read (a damaged or missing file, a format this version does not know) is built a
 says why, that it can take hours, and where a copy of the old table is kept
 (`calibration/<name>.unreadable-…`, yours to delete); a disk error stops the command instead. A
 table whose inputs are missing is skipped with one line naming them and the command that
-supplies them (exit 2). `--only NAME` builds that table alone (`small_variants`,
+supplies them (exit 3 when another table was built, else 2). `--only NAME` builds that table alone (`small_variants`,
 `hg002_cells`, `stage3`, `deletions`, `cnv`, `insertions`, `paralogs`, `foundation`,
 `slice3f`, `ancestry_fine`) and refuses while one it needs is stale. `ancestry_fine` is optional:
 a lab without the reference of `genokeeper build-fine-panel` leaves it out of the default
@@ -356,7 +356,7 @@ of 2b's HG003; ENA's trio runs are mislabelled), downsampled to the same 120 bil
 sex is female, and records it not yet accepted; `accept hg004` then scores it against
 HG004's truth and accepts it only when its SNP F1 reaches 0.99.
 
-**Illumina's tables, for the maintainer.** `genokeeper run` refuses Illumina reads until their tables
+**Illumina's tables, for the maintainer (experimental).** `genokeeper run` refuses Illumina reads until their tables
 exist. The calibration can already work on them: `python -m genokeeper.calibrate.hg002 --platform
 illumina fetch pcrfree` (also `pcr`, `hg003`, `hg004`; `align` and `accept` as above) takes Google's
 public NovaSeq 6000 libraries of the trio (353 GB), and `genokeeper calibrate --platform illumina`
@@ -838,7 +838,7 @@ A whole genome has been run and calibrated in full on Macs with Apple silicon on
 | `calibrate --only small_variants` | built its table on HG003 (27x) from the FASTQ: alignment, QC, DeepVariant, grading; SNP F1 0.9956, indel F1 0.9933. The grading was killed for memory until its Java heap was limited by hand; the product now sets a limit itself (BR-121), which has not been run there |
 | Every other table | not built. They need HG002's two libraries, some also HG004 |
 | `genokeeper run` on HG003 | ended with exit code 0, with the alignment and the calls reused from the calibration. No genome has gone from FASTQ to results in one job |
-| `run --vcf` | not run |
+| `run --gvcf` | not run |
 | The daily check's timer | not run |
 
 **What the run's results hold:** genotypes with the error rates of that small-variant table, ClinVar findings,
@@ -916,7 +916,7 @@ run's; a whole genome has not been run from a BAM or CRAM yet.
 
 ### Calls from a gVCF
 
-`genokeeper run --vcf FILE` builds a run from one person's GRCh38 gVCF from DeepVariant or
+`genokeeper run --gvcf FILE` (experimental: it may change in any release) builds a run from one person's GRCh38 gVCF from DeepVariant or
 DRAGEN, for someone who has the calls and not the reads. DRAGEN names its gVCF
 `*.hard-filtered.gvcf.gz` ([below](#a-dragen-gvcf)). With no reads in `data/raw/`, the one `*.vcf.gz`
 or `*.vcf` there is taken without the flag. With the reads of an original DNBSEQ-T7 run (the
@@ -1046,7 +1046,7 @@ Another DeepVariant version, and a file of another person, have not been run to 
 
 #### A DRAGEN gVCF
 
-`genokeeper run --vcf FILE.hard-filtered.gvcf.gz --sex male|female`. Everything above holds,
+`genokeeper run --gvcf FILE.hard-filtered.gvcf.gz --sex male|female`. Everything above holds,
 with these differences:
 
 - **`--sex` is required.** DRAGEN writes a man's chrX with one allele, and the limits that read
@@ -1579,7 +1579,9 @@ Two groups of JSON fields follow what the run's own screens did:
   run. Where it did not (a withheld locus, no call, a failed tool), `owner` is null and the note
   is the gene's own: `not reliably assessed: 93% callable`, or null where coverage is good.
 
-The store is `reports/genomelab.duckdb` by default (`--db` moves it; `--run` picks a run
+What of this keeps its name and meaning in 1.x: [stable-interface.md](stable-interface.md).
+
+The store is `reports/genokeeper.duckdb` by default, or `reports/genomelab.duckdb` where only that older name is there (`--db` moves it; `--run` picks a run
 other than the latest).
 
 ## Dashboard and explanations
@@ -1758,8 +1760,8 @@ one is counted and not kept. It asks four findings at a time (`--jobs` sets how 
 one after another), and each finding asked prints one stderr line, in the order the answers
 arrive and tagged with the finding's id, with its outcome, and a rejected answer's text or a
 failed call's reason (an expired login: run `claude` and log in again; a usage or rate limit
-shows as `API error 429 …`, after Claude Code's own retries). The command exits 1 when a call
-failed; a rerun asks only the findings without an answer.
+shows as `API error 429 …`, after Claude Code's own retries). The command exits 3 when some
+of the findings asked got no explanation and 1 when none got one; a rerun asks only the findings without an answer.
 Accepted answers are cached in `reports/explanations/` (`--cache` moves it) under a sha256 of
 the model, the prompt version and the prompt, so a rerun asks only for findings whose claim,
 sources' text, model or prompt changed (a new release of a source alone does not). The page shows an explanation only while its key
@@ -1834,7 +1836,7 @@ Each refresh appends one line to `~/genome-lab/refresh/log.jsonl`: the start and
 source's release before and after with its status, the runs, and the outcome. The line holds
 an error's class only; its full text, which can name variants, goes to
 `reports/refresh/<started>.error.txt`. The exit code is 0 when complete, 3 when partial (a
-source failed), and 1 when failed (a run refused, or another refresh under way). A failed
+source failed), 1 when failed (a run refused), and 2 when another refresh is under way. A failed
 refresh is never a comparison base: the next refresh compares with the last complete or
 partial one, and runs even when the release it needs is already on disk.
 
@@ -1882,8 +1884,9 @@ distribution is up.
 
 The project was called genomelab before 2026-11. An agent installed then
 (`local.genomelab.check-updates`) runs a command that no longer exists: `genokeeper schedule
-install` removes it and installs the new one, so run it once after updating. Each
-`GENOKEEPER_*` variable is still read under its old name, `GENOMELAB_*`, when it is unset.
+install` removes it and installs the new one, so run it once after updating. A
+`GENOMELAB_*` variable is no longer read: a line names the `GENOKEEPER_*` one to set. With `GENOMELAB_HOME` alone set, the
+bootstrap and every command that uses the lab stop there, as they would otherwise read or fill another one.
 
 A notification names source names, versions and days, never a gene or a variant, and fires
 once per new set of newer versions: when the last refresh is 30 days old or more and a

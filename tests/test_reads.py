@@ -372,7 +372,7 @@ def test_a_vcf_given_as_reads_is_sent_to_its_flag(tmp_path: Path) -> None:
         check_reads(vcf)
     assert str(refused.value) == (
         f"{vcf}: a VCF file, not a BAM or CRAM; pass a GRCh38 gVCF from DeepVariant or DRAGEN to"
-        " genokeeper run as --vcf"
+        " genokeeper run as --gvcf"
     )
 
 
@@ -764,7 +764,7 @@ def test_an_empty_raw_names_every_input(tmp_path: Path) -> None:
     assert str(refused.value) == (
         "missing input: expected two FASTQ files (*.fq.gz, *.fastq.gz), one BAM or"
         f" CRAM, or one gVCF (*.g.vcf.gz) in {tmp_path}, found none; name them with"
-        " --fastq1 and --fastq2, --reads or --vcf"
+        " --fastq1 and --fastq2, --reads or --gvcf"
     )
 
 
@@ -789,7 +789,7 @@ def test_two_vcfs_in_raw_are_refused(tmp_path: Path) -> None:
     with pytest.raises(RunRefused) as refused:
         pipeline.delivered(tmp_path)
     assert str(refused.value) == (
-        f"2 VCF files in {tmp_path}; name the gVCF to read with --vcf"
+        f"2 VCF files in {tmp_path}; name the gVCF to read with --gvcf"
     )
 
 

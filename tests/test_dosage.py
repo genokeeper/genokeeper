@@ -209,7 +209,7 @@ def test_dosage_source_finding_wording(tmp_path: Path) -> None:
     assert (statement["source"], statement["source_version"]) == ("dosage", "20261030")
     assert statement["source_level"] == "mosdepth depth ratios and chrX allele balance"
     assert json.loads(str(statement["claim"])) == {
-        "schema": "genomelab.claim/1",
+        "schema": "genokeeper.claim/1",
         "type": "sex_chromosome_dosage",
         "label": "47,XXY",
         "x_ratio": 1.0,

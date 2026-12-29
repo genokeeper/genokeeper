@@ -184,7 +184,7 @@ def test_haplogroup_stated_under_ancestry(tmp_path: Path) -> None:
     )
     assert finding["gene"] is None and finding["marker"]["grch38"] is None
     assert finding["claim"] == {
-        "schema": "genomelab.claim/1",
+        "schema": "genokeeper.claim/1",
         "type": "mito_haplogroup",
         "haplogroup": "J1c",
         "quality": 0.85,

@@ -11,7 +11,7 @@ from pathlib import Path
 from genokeeper.env import getenv
 
 # The machine's core budget gate: CPU-heavy steps run as `<GATE> dna:annotate -- <command>`
-# when it exists. `$GENOKEEPER_GATE` (`$GENOMELAB_GATE` before the rename) names another
+# when it exists. `$GENOKEEPER_GATE` names another
 # path: tests set it (tests/conftest.py) so that the subprocesses they start never reach the
 # machine's gate.
 GATE = Path(getenv("GATE") or Path.home() / ".local" / "bin" / "coreslot-gate")

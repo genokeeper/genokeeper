@@ -207,7 +207,7 @@ from genokeeper.pgx.hla import t1k_index
 from genokeeper.pgx.hla_typing import CONFIRM_DQ
 from genokeeper.pgx.pharmcat import PHARMCAT_VERSION, GeneResult, positions_path
 from genokeeper.phasing import IN_TRANS_REASON
-from genokeeper.pipeline import STORE_NAME, RunRefused
+from genokeeper.pipeline import RunRefused
 from genokeeper.pipeline import pgx_inputs as read_pgx_inputs
 from genokeeper.prs import pgsc
 from genokeeper.prs.scores import (
@@ -246,7 +246,7 @@ from genokeeper.sources.repeats import (
 )
 from genokeeper.sources.smn import TWO_COPIES_REASON
 from genokeeper.sources.traits import TRAIT_ALLELES
-from genokeeper.store.db import TABLES, Level, RowType, Validity, connect
+from genokeeper.store.db import STORE_NAME, TABLES, Level, RowType, Validity, connect
 from genokeeper.yhaplogroup import YLEAF_VERSION
 
 pytestmark = pytest.mark.tools
@@ -4047,7 +4047,7 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     assert result["unassessed"]["total"] == 39 + 80 + uncovered + len(large)
     # No source gives an absolute effect.
     effect_keys = {p for p in CONTRACT if p.startswith("effect.absolute.")}
-    finding_only = {"finding"}  # `show`'s wrapper key, not part of `query`
+    show_only = {"statement"}  # `show`'s wrapper key, not part of `query`
     # Every source's keys appear: ClinVar's, PharmCAT's gene results and PharmGKB's.
     # SMN1's two copies here are a non-finding, which `query` does not return (`show` does);
     # `test_skill_contract` pins its claim keys.
@@ -4076,7 +4076,7 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     expected -= PANELAPP_CONTRACT
     # No record here names a disease of one copy and one of two.
     expected -= {"claim.two_copies_condition"}
-    expected -= finding_only | (smn_keys - {"claim.callers"})
+    expected -= show_only | (smn_keys - {"claim.callers"})
     assert key_paths(keyed) == expected
     assert PGX_CONTRACT <= key_paths(result)
     assert {f["sources"][0]["version"] for f in keyed["findings"]} == {

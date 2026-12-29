@@ -7,7 +7,8 @@ from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any
 
-from genokeeper.env import getenv
+from genokeeper.env import getenv, only_old
+from genokeeper.exits import Exit
 from genokeeper.repeats.loci import RepeatLocus, Rule
 from genokeeper.store.db import Topic, Validity
 
@@ -47,24 +48,25 @@ def skill_resource() -> Traversable:
     )
 
 
+def repo_folder() -> Path:
+    """This repository when it is a checkout, else the working folder (the installed tool's)."""
+    if (_REPO / "pyproject.toml").is_file() and (_REPO / "src" / "genokeeper").is_dir():
+        return _REPO
+    return Path.cwd()
+
+
 def load_paths(root: Path | None = None) -> Paths:
-    """Paths under `root`; by default this repository when it is a checkout, else the
-    working folder (the installed tool's). `$GENOKEEPER_HOME` (`$GENOMELAB_HOME` before
-    the rename) moves the lab, except in a demo folder (it holds `DEMO_MARKER`), whose
-    lab is its own `lab/`."""
-    if root is not None:
-        repo = root
-    elif (_REPO / "pyproject.toml").is_file() and (
-        _REPO / "src" / "genokeeper"
-    ).is_dir():
-        repo = _REPO
-    else:
-        repo = Path.cwd()
-    home = getenv("HOME")
+    """Paths under `root` (default: `repo_folder`). `$GENOKEEPER_HOME` moves the lab, except in a
+    demo folder (it holds `DEMO_MARKER`), whose lab is its own `lab/`."""
+    repo = root if root is not None else repo_folder()
     if (repo / DEMO_MARKER).is_file():
         lab = repo / "lab"
+    elif home := getenv("HOME"):  # it says so when only the old name is set
+        lab = Path(home)
+    elif only_old("HOME"):
+        raise SystemExit(Exit.REFUSED)
     else:
-        lab = Path(home) if home else Path.home() / "genome-lab"
+        lab = Path.home() / "genome-lab"
     return Paths(
         repo=repo, raw=repo / "data" / "raw", reports=repo / "reports", lab=lab
     )

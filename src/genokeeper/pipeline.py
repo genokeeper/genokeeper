@@ -673,10 +673,12 @@ from genokeeper.store.db import (
     RowType,
     StoreTooNew,
     StoreTooOld,
+    check_link,
     check_schema_version,
     connect,
     export_snapshots,
     start_run,
+    store_path,
     transaction,
 )
 from genokeeper.store.writer import StoreWriter, sweep_rows
@@ -690,8 +692,6 @@ if TYPE_CHECKING:
     from genokeeper.calibrate.slice3f import Slice3fTable
     from genokeeper.cli import Subparsers
 
-# The store keeps its name from before the rename to genokeeper: the user's runs are in it.
-STORE_NAME = "genomelab.duckdb"
 # Under reports/work: held (flock) by the one run that may write the store and the cache.
 LOCK_NAME = ".run.lock"
 _CLINVAR_DATE = re.compile(r"\d{8}")
@@ -938,6 +938,7 @@ def _check_store(store: Path) -> None:
     process holding it read-only (a `genokeeper query`) passes here, as DuckDB lets a second
     reader in, and is refused only when the run opens the store to write. A missing store
     is fine: the run creates it."""
+    check_link(store)
     if not store.is_file():
         return
     try:
@@ -964,7 +965,7 @@ def _check_kind(reports: Path, kind: str) -> None:
     held = {
         s.inputs.get("kind", "reads") for s in history.snapshots(reports / "snapshots")
     }
-    store = reports / STORE_NAME
+    store = store_path(reports)
     if store.is_file():
         try:
             con = duckdb.connect(str(store), read_only=True)
@@ -4565,7 +4566,7 @@ def run_genome(
     delivered: Path | None = None,
     skip_read_names: bool = False,
 ) -> str:
-    """Run stage 2a into `paths.reports/genomelab.duckdb` and return the run id: align the
+    """Run stage 2a into the store in `paths.reports` and return the run id: align the
     paired FASTQ to the lab's GRCh38 FASTA, gate the sample on QC, call it with DeepVariant
     into a gVCF, and grade every claim of the ClinVar GRCh38 release `clinvar38` on our own
     call at its allele: from the gVCF, or on chrM from mutserve's levels (`genokeeper.mito`).
@@ -4669,7 +4670,7 @@ def run_genome(
         # Before any table opens: reads from another platform are refused at once, not
         # after the bootstrap's downloads and hours of alignment.
         platform = _platform(fastq1, fastq2, names=not skip_read_names)
-    store = paths.reports / STORE_NAME
+    store = store_path(paths.reports)
     _check_store(store)
     _check_kind(paths.reports, "reads" if foreign is None else "calls")
     faf = faf if faf is not None else open_faf_table(paths.lab)
@@ -6484,13 +6485,13 @@ def delivered(raw: Path) -> tuple[Path, Path] | Path:
     vcfs = sorted({f for ending in _VCF_NAMES for f in raw.glob(f"*{ending}")})
     if len(vcfs) > 1:
         raise RunRefused(
-            f"{len(vcfs)} VCF files in {raw}; name the gVCF to read with --vcf"
+            f"{len(vcfs)} VCF files in {raw}; name the gVCF to read with --gvcf"
         )
     if not vcfs:
         raise RunRefused(
             "missing input: expected two FASTQ files (*.fq.gz, *.fastq.gz), one BAM or"
             f" CRAM, or one gVCF (*.g.vcf.gz) in {raw}, found none; name them with"
-            " --fastq1 and --fastq2, --reads or --vcf"
+            " --fastq1 and --fastq2, --reads or --gvcf"
         )
     return vcfs[0]
 
@@ -6662,7 +6663,7 @@ def default_input(paths: Paths) -> RunInput:
         sex = None
         if accepted.caller == calls.DRAGEN:
             sha = sha256_cached(found, paths.reports / "work" / IDENTITIES)
-            sex = _sex_given(paths.reports / STORE_NAME, sha)
+            sex = _sex_given(store_path(paths.reports), sha)
         return RunInput(foreign=accepted, sex=sex)
     checked_reads(paths, found, None)
     return RunInput(*reads_step(paths, found, None))
@@ -6679,10 +6680,11 @@ def _genome_command(args: argparse.Namespace) -> int:
 
 def _genome(args: argparse.Namespace) -> int:
     paths = load_paths()
+    check_link(store_path(paths.reports))
     accepted: calls.Accepted | None = None
     found: Path | tuple[Path, Path] | None = None
     try:
-        if args.vcf is not None:
+        if args.gvcf is not None:
             beside = [
                 f"--{name}"
                 for name in ("fastq1", "fastq2", "reads", "reference")
@@ -6690,10 +6692,10 @@ def _genome(args: argparse.Namespace) -> int:
             ]
             if beside:
                 raise RunRefused(
-                    f"--vcf takes the place of {', '.join(beside)}: give one input"
+                    f"--gvcf takes the place of {', '.join(beside)}: give one input"
                 )
             # Before the FAF table and ClinVar are looked for.
-            accepted = checked_calls(paths, args.vcf)
+            accepted = checked_calls(paths, args.gvcf)
         else:
             if (args.fastq1 is None) != (args.fastq2 is None):
                 raise RunRefused(
@@ -6762,7 +6764,7 @@ def _genome(args: argparse.Namespace) -> int:
     except RunRefused as e:
         print(f"genokeeper run: {e}", file=sys.stderr)
         return 2
-    with duckdb.connect(str(paths.reports / STORE_NAME), read_only=True) as con:
+    with duckdb.connect(str(store_path(paths.reports)), read_only=True) as con:
         table = accounting_table(con, run_id)
         row = con.execute(
             "SELECT inputs, tools FROM run WHERE run_id = ?", [run_id]
@@ -6850,14 +6852,17 @@ def register(subparsers: Subparsers) -> None:
         help="the FASTA a --reads CRAM was compressed against (its provider's"
         " reference); the only source of the reference, and not needed for a BAM",
     )
-    g.add_argument(
-        "--vcf",
+    calls_file = g.add_mutually_exclusive_group()
+    calls_file.add_argument(
+        "--gvcf",
         type=Path,
-        help="one person's GRCh38 gVCF from DeepVariant or DRAGEN (which needs --sex),"
+        help="experimental: one person's GRCh38 gVCF from DeepVariant or DRAGEN (which needs --sex),"
         " in place of the reads: its"
         " genotypes carry no measured error rate, and what needs reads is not assessed;"
         " default: the one data/raw/*.vcf.gz or *.vcf when there are no reads",
     )
+    # Its name before 1.0.
+    calls_file.add_argument("--vcf", dest="gvcf", type=Path, help=argparse.SUPPRESS)
     g.add_argument(
         "--clinvar38",
         type=Path,

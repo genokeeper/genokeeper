@@ -641,6 +641,7 @@ def test_marker_without_site_is_not_assessed(
     seed(con, [Row("clinvar:7", rsid="rs7")])
     result = genotype(con, None, marker="rs999")
     assert result.to_json() == {
+        "format": 1,
         "run_id": RUN,
         "assessed": False,
         "sites": [],

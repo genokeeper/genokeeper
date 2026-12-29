@@ -440,7 +440,7 @@ def test_the_run_command_refuses_a_vcf_before_the_bootstrap(
         tmp_path / "old.g.vcf", RECORDS, contigs={"chr1": 249250621, "chrX": 155270560}
     )
 
-    assert _refused_run(capsys, "--vcf", str(old)) == (
+    assert _refused_run(capsys, "--gvcf", str(old)) == (
         f"genokeeper run: {old}: a GRCh37 file (chr1 is 249250621 bases, GRCh38's is"
         f" 248956422); {FROM_READS}"
     )
@@ -452,7 +452,7 @@ def test_the_run_command_needs_the_reference_to_prove_a_build(
     _lab(tmp_path, monkeypatch, reference=False)
     path = _write(tmp_path / "person.g.vcf", RECORDS)
 
-    err = _refused_run(capsys, "--vcf", str(path))
+    err = _refused_run(capsys, "--gvcf", str(path))
 
     assert err.startswith("genokeeper run: missing input: no GRCh38 FASTA")
     assert err.endswith("run scripts/bootstrap.sh")
@@ -472,12 +472,12 @@ def test_the_run_command_judges_a_vcf_before_any_table(
     listed = _write(tmp_path / "person.vcf", [RECORDS[1].replace(",<*>", "")])
     whole = _write(tmp_path / "person.g.vcf", RECORDS)
 
-    assert _refused_run(capsys, "--vcf", str(listed)).startswith(
+    assert _refused_run(capsys, "--gvcf", str(listed)).startswith(
         f"genokeeper run: {listed}: lists only variant sites"
     )
     assert opened == []
     # An accepted file goes on to the run, whose tables are looked for only now.
-    assert _refused_run(capsys, "--vcf", str(whole)) == (
+    assert _refused_run(capsys, "--gvcf", str(whole)) == (
         "genokeeper run: the tables are looked for next"
     )
     assert opened == ["faf"]
@@ -500,8 +500,8 @@ def test_the_run_command_takes_one_input(
 ) -> None:
     _lab(tmp_path, monkeypatch, reference=False)
 
-    assert _refused_run(capsys, "--vcf", "person.g.vcf", *flags) == (
-        f"genokeeper run: --vcf takes the place of {beside}: give one input"
+    assert _refused_run(capsys, "--gvcf", "person.g.vcf", *flags) == (
+        f"genokeeper run: --gvcf takes the place of {beside}: give one input"
     )
 
 
@@ -512,7 +512,7 @@ def test_the_help_says_what_the_vcf_flag_takes(
         main(["run", "--help"])
 
     said = " ".join(capsys.readouterr().out.split())
-    assert "--vcf VCF" in said
+    assert "--gvcf GVCF" in said
     assert (
         "one person's GRCh38 gVCF from DeepVariant or DRAGEN (which needs --sex), in place"
         " of the reads"

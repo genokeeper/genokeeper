@@ -45,13 +45,14 @@ from typing import TYPE_CHECKING, Any, Literal
 import duckdb
 
 from genokeeper.carrier import STAGE3_SOURCES
-from genokeeper.config import load_paths
+from genokeeper.config import load_paths, repo_folder
 from genokeeper.env import getenv
 from genokeeper.evidence.medlineplus import (
     MEDLINEPLUS_FILE,
     MedlinePlus,
     load_medlineplus,
 )
+from genokeeper.exits import Exit
 from genokeeper.labels import named_conditions
 from genokeeper.lang import LANGUAGES, Language, language
 from genokeeper.parallel import map_until_failure
@@ -62,6 +63,7 @@ from genokeeper.query import (
     RunNotFound,
     _finding,
     _select,
+    add_db,
     open_store,
     query,
 )
@@ -243,6 +245,11 @@ class Rejected:
     reason: str
 
 
+# The claim's schema id as every prompt has written it. It stays when `CLAIM_SCHEMA` changes: the
+# prompt is part of `cache_key`, so another id would ask, and pay, for every finding again.
+_PROMPT_SCHEMA = "genomelab.claim/1"
+
+
 def grounding(finding: dict[str, Any], medlineplus: MedlinePlus | None) -> list[Source]:
     """The finding's own source (its claim, without a local file's absolute path such as a
     REViewer image's: it names the user's home, without what a table withheld, which
@@ -252,7 +259,7 @@ def grounding(finding: dict[str, Any], medlineplus: MedlinePlus | None) -> list[
     claim = finding["claim"]
     if isinstance(claim, dict):
         claim = {
-            k: v
+            k: _PROMPT_SCHEMA if k == "schema" else v
             for k, v in claim.items()
             if k != WITHHELD
             and not (isinstance(v, str) and v.startswith("/"))
@@ -662,6 +669,11 @@ def explain(
     return counts
 
 
+def unanswered(counts: dict[str, int]) -> int:
+    """How many of the findings asked have no explanation: the failed and the rejected."""
+    return sum(counts.values()) - counts["cached"] - counts["written"]
+
+
 def cost(
     results: list[dict[str, Any]], counts: dict[str, int], model: str = MODEL
 ) -> list[str]:
@@ -742,7 +754,9 @@ def _explain_command(args: argparse.Namespace) -> int:
                 "the dashboard and refresh --explain use these only with"
                 f" GENOKEEPER_MODEL={model} GENOKEEPER_TONE={tone} set"
             )
-        return 1 if counts["failed"] else 0
+        if unanswered(counts):
+            return Exit.PARTLY if counts["written"] else Exit.FAILED
+        return Exit.DONE
     calls = 0
     for finding in findings:
         _, text, path = _planned(finding, medlineplus, args.cache, lang, model, tone)
@@ -763,17 +777,12 @@ def _positive(value: str) -> int:
 
 def register(subparsers: Subparsers) -> None:
     """Add the `explain` sub-command."""
-    reports = load_paths().reports
+    reports = repo_folder() / "reports"
     e = subparsers.add_parser(
         "explain",
         help="write a short explanation of each finding and stage-3 watch item with Claude or, for a gpt- model, Codex",
     )
-    e.add_argument(
-        "--db",
-        type=Path,
-        default=reports / "genomelab.duckdb",
-        help="the findings store (default: reports/genomelab.duckdb)",
-    )
+    add_db(e)
     e.add_argument("--run", metavar="RUN_ID", help="a run id (default: the latest run)")
     e.add_argument(
         "--cache",
@@ -807,7 +816,7 @@ def register(subparsers: Subparsers) -> None:
     )
     e.add_argument(
         "--model",
-        help="the model, a gpt- one through Codex (default: $GENOKEEPER_MODEL, else"
+        help="the model, a gpt- one through Codex (experimental; default: $GENOKEEPER_MODEL, else"
         f" {MODEL})",
     )
     e.add_argument(

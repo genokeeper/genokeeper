@@ -498,7 +498,7 @@ def test_deletion_wording_unchanged(tmp_path: Path) -> None:
         "statement_id": "deletions:screen",
         "reason": "screened: 3 deletions called, 1 shown; a miss is possible: on HG002's"
         " libraries the screen found 85 of 197 (pcr) rare long truth deletions",
-        "claim": '{"schema": "genomelab.claim/1", "type": "deletion_screen", "called": 3,'
+        "claim": '{"schema": "genokeeper.claim/1", "type": "deletion_screen", "called": 3,'
         ' "shown": 1}',
     }
     assert {
@@ -509,7 +509,7 @@ def test_deletion_wording_unchanged(tmp_path: Path) -> None:
         "statement_id": "deletions:BRCA1:chr17:43044000-43046000",
         "reason": "likely present, needs confirmation by MLPA, a microarray, qPCR or long"
         " reads; predicted, not classified; discuss with a geneticist",
-        "claim": '{"schema": "genomelab.claim/1", "type": "deletion", "gene": "BRCA1",'
+        "claim": '{"schema": "genokeeper.claim/1", "type": "deletion", "gene": "BRCA1",'
         ' "chrom": "chr17", "start": 43044001, "end": 43046000, "length": 2000, "exons":'
         ' [2, 3], "plus_clinical_exons": [], "callers": {"dysgu": "1234 QUAL 45.0",'
         ' "delly": "DEL00012 QUAL 300"},'

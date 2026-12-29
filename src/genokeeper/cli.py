@@ -2,7 +2,7 @@
 
 Each sub-command lives in its own module and joins the parser through a
 `register(subparsers)` function listed in `REGISTRARS`. A registrar adds its sub-parser and
-sets a `handler` default: a function from the parsed arguments to an exit code.
+sets a `handler` default: a function from the parsed arguments to an exit code (`exits.Exit`).
 """
 
 import argparse
@@ -25,6 +25,8 @@ from genokeeper.ancestry import build_fine
 from genokeeper.calibrate import build as calibrate
 from genokeeper.demo import install as demo
 from genokeeper.evidence import frequency
+from genokeeper.exits import Exit
+from genokeeper.store.db import StoreUnreachable
 
 type Subparsers = argparse._SubParsersAction[argparse.ArgumentParser]
 type Registrar = Callable[[Subparsers], None]
@@ -70,5 +72,9 @@ def main(argv: list[str] | None = None) -> int:
     handler: Handler | None = getattr(args, "handler", None)
     if handler is None:
         parser.print_usage(sys.stderr)
-        return 2
-    return handler(args)
+        return Exit.REFUSED
+    try:
+        return Exit(handler(args))
+    except StoreUnreachable as e:
+        print(f"genokeeper: {e}", file=sys.stderr)
+        return Exit.REFUSED

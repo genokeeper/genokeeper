@@ -61,8 +61,8 @@ from genokeeper.calls import NEEDS_READS
 from genokeeper.deletions.exons import Exon
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE
 from genokeeper.genotype.reliability import StrataIndex
-from genokeeper.pipeline import SEX_FROM_CALLS, STORE_NAME, RunRefused
-from genokeeper.store.db import connect
+from genokeeper.pipeline import SEX_FROM_CALLS, RunRefused
+from genokeeper.store.db import OLD_STORE_NAME, STORE_NAME, connect
 
 pytestmark = pytest.mark.tools
 
@@ -598,6 +598,30 @@ def test_a_store_file_without_a_table_is_a_new_store(
         assert con.execute("SELECT run_id FROM run").fetchall() == [(run_id,)]
 
 
+def test_a_run_goes_into_the_store_under_the_old_name(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Never into a second store beside it; with both there, a run says which one it uses."""
+    gvcf = _gvcf(genome, tmp_path / "in")
+    new = genome.lab.paths.reports / STORE_NAME
+    old = new.with_name(OLD_STORE_NAME)
+    first = _run_calls(genome, gvcf)
+    new.rename(old)
+    second = _run_calls(genome, gvcf)
+    assert not new.exists()
+    with connect(old) as con:
+        rows = con.execute("SELECT run_id FROM run").fetchall()
+    assert {r for (r,) in rows} == {first, second}
+
+    old.rename(tmp_path / "aside")
+    old.touch()
+    connect(new).close()
+    _run_calls(genome, gvcf)
+    assert capsys.readouterr().err.count(f"using {new}, not {old}") == 1
+
+
 def test_phase_written_in_the_file_is_not_this_runs(
     genome: Genome,  # noqa: F811
     tmp_path: Path,
@@ -711,9 +735,9 @@ def test_the_run_command_builds_a_run_from_a_gvcf(
     capsys: pytest.CaptureFixture[str],
     named: bool,
 ) -> None:
-    """Named with `--vcf`, or the one VCF in the delivery folder with no reads there."""
+    """Named with `--gvcf`, or the one VCF in the delivery folder with no reads there."""
     if named:
-        flags = ["--vcf", str(_gvcf(genome, tmp_path / "in"))]
+        flags = ["--gvcf", str(_gvcf(genome, tmp_path / "in"))]
     else:
         _only_a_gvcf_in_raw(genome)
         flags = []
@@ -761,8 +785,10 @@ def test_the_run_says_how_many_records_it_read_as_no_calls(
 
     gvcf = _gvcf(genome, tmp_path / "in", under_a_filter)
 
-    assert cli.main([*_cli(genome, monkeypatch), "--vcf", str(gvcf)]) == 0
-    assert cli.main([*_cli(genome, monkeypatch), "--vcf", str(gvcf)]) == 0  # all cached
+    assert cli.main([*_cli(genome, monkeypatch), "--gvcf", str(gvcf)]) == 0
+    assert (
+        cli.main([*_cli(genome, monkeypatch), "--gvcf", str(gvcf)]) == 0
+    )  # all cached
 
     out = capsys.readouterr().out
     line = (
@@ -800,7 +826,7 @@ def test_a_file_called_without_the_mask_states_no_genotype_where_reads_were_shar
     monkeypatch.setattr(pipeline, "load_correct_copies", lambda: shared)
     gvcf = _gvcf(genome, tmp_path / "in")
 
-    assert cli.main([*_cli(genome, monkeypatch), "--vcf", str(gvcf)]) == 0
+    assert cli.main([*_cli(genome, monkeypatch), "--gvcf", str(gvcf)]) == 0
 
     out = capsys.readouterr().out
     with connect(genome.store) as con:
