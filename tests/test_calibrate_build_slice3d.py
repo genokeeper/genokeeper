@@ -285,7 +285,7 @@ def test_step_failure_refuses_that_table_only(
         tables, "TABLES", {name: TABLES[name] for name in SLICE3D_TABLES}
     )
     lab.slice3d.fail.add("gauchian")
-    assert calibrate(lab.lab, only=None, report=False, threads=2) == 2
+    assert calibrate(lab.lab, only=None, report=False, threads=2) == 3
     assert _built(lab.lab) == {"cnv", "insertions"}
     err = capsys.readouterr().err
     assert "genokeeper calibrate: paralogs: HG002 pcrfree: gauchian failed" in err
