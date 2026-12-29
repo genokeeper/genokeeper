@@ -266,7 +266,8 @@ def test_a_loss_beside_a_small_variant_moves_neither_row(
         noun=noun, chance=chance if loss.graded else CHANCE_UNKNOWN, confirm=confirm
     )
     assert note in small.reason
-    assert (f"a lost copy of DPYD {DPYD_NOTE}" in small.reason) == (gene == "DPYD")
+    # A DPYD variant that truncates the gene has its own advice on the drugs (`evidence.dpyd`).
+    assert DPYD_NOTE not in small.reason
     # Its own words stay, the calming ones too, whatever the loss.
     alone = _told(tmp_path, gene, Small())[0].reason
     assert small.reason.startswith("" if alone == "None" else alone)

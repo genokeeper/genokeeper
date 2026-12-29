@@ -257,7 +257,8 @@ class ValidityGrade:
     """A ClinVar claim's kind, mapped level, the source's own level, reason, topic and alert,
     and the `inheritance` it was given, its gene's or its own disease's, which the gene
     lists win over (`gene_mode`). `copies` is not yet in the reason (`LostCopies`).
-    `heading` replaces the record's own names on a risk of one copy (`one_copy_heading`)."""
+    `drugs` are those the claim is about (`evidence.dpyd`); `heading` replaces the record's
+    own names on a risk of one copy (`one_copy_heading`)."""
 
     kind: Kind
     level: Validity | None
@@ -267,6 +268,7 @@ class ValidityGrade:
     alert: str | None
     inheritance: str | None = None
     copies: LostCopies | None = None
+    drugs: tuple[str, ...] = ()
     heading: Heading | None = None
 
 
