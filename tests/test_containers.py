@@ -305,6 +305,24 @@ def test_docker_memory_is_the_vms_memtotal(
         docker_memory()
 
 
+@pytest.mark.parametrize(
+    ("limit", "given"),
+    [(64, None), (16, 11), (6, 3)],  # GiB: no limit (the machine's), and two lower ones
+)
+def test_on_linux_docker_memory_stays_under_the_runs_own_limit(
+    docker: Path, monkeypatch: pytest.MonkeyPatch, limit: int, given: int | None
+) -> None:
+    """BR-181: one limit holds the run and, under rootless Docker, its containers."""
+    monkeypatch.setattr(containers, "machine_memory", lambda: 64 * 2**30)
+    monkeypatch.setattr(containers, "memory_limit", lambda: limit * 2**30)
+    monkeypatch.setattr(containers, "LINUX", True)
+    whole = 18833149952
+    assert docker_memory() == (whole if given is None else given * 2**30)
+    assert "Docker Desktop" not in containers.more_memory()
+    monkeypatch.setattr(containers, "LINUX", False)
+    assert docker_memory() == whole
+
+
 def test_failed_container_raises_with_its_stderr(
     docker: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

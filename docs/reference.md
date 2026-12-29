@@ -830,7 +830,8 @@ not given. The 7 annotations of genes PharmCAT does not call (HLA-C, HLA-DRB1, H
 
 As of 2026-12-25, on one PC: WSL2, Ubuntu 24.04, rootless Docker, public GIAB data only. One 16 GiB memory
 limit held `genokeeper` and its containers together, and a test wrapper told `genokeeper` that Docker had 16 GiB:
-without it the score steps would have planned for the whole machine's memory, about 62 GiB (BR-181).
+without it the score steps would have planned for the whole machine's memory, about 62 GiB (BR-181; they now read the
+run's own limit, which has not been run there).
 A whole genome has been run and calibrated in full on Macs with Apple silicon only.
 
 | What | How far |

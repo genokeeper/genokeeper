@@ -39,6 +39,7 @@ import tempfile
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
+from genokeeper.align import machine_memory, memory_limit
 from genokeeper.tools import ToolFailed, gated, run_tool
 
 # The images published for linux/amd64 only; on Apple silicon each runs under Rosetta.
@@ -445,10 +446,30 @@ def image_missing(name: str) -> bool:
     return subprocess.run(inspect, check=False, capture_output=True).returncode != 0
 
 
+# What this run holds beside its containers while the scores are computed: its Python process
+# 4.0 GB and Nextflow's Java 0.6 GB, measured on HG003 on Linux (BR-181), and a little over.
+OWN_MEMORY = 5 * 2**30
+
+
 def docker_memory() -> int:
-    """The bytes of memory Docker's VM gives its containers (`docker info` MemTotal); on
-    Linux without Docker Desktop, the host's."""
-    return int(_docker_info("--format", "{{.MemTotal}}"))
+    """The bytes of memory the containers may use: what Docker's VM has (`docker info` MemTotal);
+    on Linux without Docker Desktop the host's, or, where the run is under a lower limit
+    (`align.memory_limit`), that limit less `OWN_MEMORY`, at least half of it: the limit of a
+    systemd unit holds the run and, under rootless Docker, its containers together."""
+    total = int(_docker_info("--format", "{{.MemTotal}}"))
+    if LINUX and (limit := memory_limit()) < machine_memory():
+        return min(total, max(limit - OWN_MEMORY, limit // 2))
+    return total
+
+
+def more_memory() -> str:
+    """What gives containers more memory on this system, as a message ends."""
+    if LINUX:
+        return (
+            "raise the limit this run is under (systemd, a container), or use a machine with"
+            " more memory"
+        )
+    return "raise it in Docker Desktop (Settings, Resources)"
 
 
 def container_user() -> str | None:
