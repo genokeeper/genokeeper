@@ -9,8 +9,8 @@ Factor V Leiden and 15 more variants that ClinVar's file lists only under a drug
 names for them, and a few ClinVar records that name a disease ClinGen rates badly are now read by their other
 diseases. Three ClinPGx drug results that were lost are back. **Run `genokeeper run` or `genokeeper refresh` again**
 to see all three changes: ClinVar's claims are built and looked up in your stored calls again; the alignment and the
-variant calling are not repeated. PharmCAT is updated too, and its new version needs the bootstrap and one
-calibration table first (below).
+variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, and the new versions need the bootstrap and four
+calibration tables first (below).
 
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
@@ -96,6 +96,22 @@ calibration table first (below).
 - Illumina reads are still refused, now by name: the message gives the instrument and the issue to follow
   ([#75](https://github.com/genokeeper/genokeeper/issues/75)). The calibration commands take `--platform illumina`, to
   measure the error rates those reads need. Nothing changes for a DNBSEQ-T7 genome.
+- **Dysgu is now 1.10.0 (was 1.9.0) and RBCeq2 2.4.5 (was 2.4.4).** Run `bash scripts/bootstrap.sh` first: it builds the
+  two images (about 0.3 GB). Then run `uv run genokeeper calibrate` (without `--only`; it
+  builds every table this version needs anew): the tables `deletions`, `cnv`, `insertions` and
+  `slice3f` were measured with the old versions, and until they are rebuilt their results are not assessed. The
+  alignment and the variant calling are not repeated.
+  - Dysgu, on chromosomes 16 to 22 of public HG002, against GIAB's v5.0q truth. Deletions: 804 calls, 823 before; 158
+    false, 166 before; 565 of 2,185 true ones found, 567 before; the genotype is right in 463 of 565, before in 430
+    of 567. Insertions: 445 of 3,323 true ones found, 458 before; 367 false, 383 before; the genotype is right in 330
+    of 445, before in 282 of 458. It takes 2.7 times as long, about 50 minutes for a genome instead of 18.
+  - RBCeq2: no allele position Genokeeper reads changed, and all 51 blood group systems of HG002 read as before.
+    2.4.5 corrects the positions of the platelet antigens. Genokeeper has not checked those yet and still reports them as
+    not covered, now with that reason.
+- samtools 1.25 and mosdepth 0.3.15, which Homebrew installs now, count as 1.24 and 0.3.14: their output was the
+  same on public HG002 in every step that was compared, those of the alignment among them. An upgrade no longer repeats the alignment, the calls or a calibration
+  table. The quality check and a few short steps still run again. On Linux the bootstrap stays with samtools and
+  bcftools 1.24, because no mosdepth package is built for 1.25 there yet.
 
 ## [0.5.1] — 2026-12-29
 

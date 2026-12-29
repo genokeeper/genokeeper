@@ -97,5 +97,5 @@ here endorses its output. What Genokeeper measured itself, and on which samples,
 - [OptiType](https://doi.org/10.1093/bioinformatics/btu548): Szolek et al., Bioinformatics 2014.
 - [T1K](https://doi.org/10.1101/gr.277585.122): Song et al., Genome Res 2023.
 - [IPD-IMGT/HLA](https://doi.org/10.1093/nar/gkac1011): Barker et al., Nucleic Acids Res 2023.
-- [RBCeq2](https://github.com/limcintyre/RBCeq2): McIntyre et al., RBCeq2 v2.4.4 (software) 2026.
+- [RBCeq2](https://github.com/limcintyre/RBCeq2): McIntyre et al., RBCeq2 v2.4.5 (software) 2026.
 - [BCFtools/RoH](https://doi.org/10.1093/bioinformatics/btw044): Narasimhan et al., Bioinformatics 2016.

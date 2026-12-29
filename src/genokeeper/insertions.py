@@ -1,4 +1,4 @@
-"""Insertions of 50 bp or more in the listed genes' exons (slice 3d): Dysgu 1.9.0 and
+"""Insertions of 50 bp or more in the listed genes' exons (slice 3d): Dysgu 1.10.0 and
 INSurVeyor 1.1.3, matched by Truvari, with Scramble 1.0.2's mobile elements.
 
 INSurVeyor and Scramble run offline in their images (`containers.IMAGES`) behind the core

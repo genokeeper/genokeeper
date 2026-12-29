@@ -207,11 +207,7 @@ def open_cells(
             regions = StrataIndex.from_beds({part: folder / part / REGIONS})
         except (OSError, ValueError, KeyError) as e:
             return (), f"HG002 cells unreadable ({' '.join(str(e).split())})"
-        differ |= {
-            key
-            for key in {*table.versions, *versions}
-            if table.versions.get(key) != versions.get(key)
-        }
+        differ.update(registry.differing(table.versions, versions))
         extra.append(ExtraCells(table=table, regions=regions, haploid=haploid))
     differ |= _regions_changed(lab)
     if differ:

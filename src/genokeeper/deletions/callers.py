@@ -1,4 +1,4 @@
-"""DELLY 2.7.0 and Dysgu 1.9.0 on the CRAM, and their deletions read as `Deletion`s (slice 3b).
+"""DELLY 2.7.0 and Dysgu 1.10.0 on the CRAM, and their deletions read as `Deletion`s (slice 3b).
 
 Both run offline in their images (`containers.IMAGES`, built from docker/) behind the core
 gate, on the CRAM, its index and the FASTA (with its `.fai`) mounted read-only and one output
@@ -12,7 +12,7 @@ runs natively (`run_tool`), as 3a's wrappers run samtools.
 
 Coordinates are `Deletion`'s: `pos` is the base before the deletion, `end` its last deleted
 base. A sequence-resolved record's end comes from its REF (`POS + len(REF) - 1`), whatever its
-`INFO/END` says: Dysgu 1.9.0 sets `END` (and `SVLEN`) one base past its own REF, on 355 of 355
+`INFO/END` says: Dysgu (1.9.0 and 1.10.0) sets `END` (and `SVLEN`) one base past its own REF, on 355 of 355
 of HG002's chr20 deletions (plan Task 9, measured 2026-10-28); a symbolic record's is its
 `INFO/END`.
 

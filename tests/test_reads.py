@@ -23,6 +23,7 @@ from fixtures.grch38_mini import (
 
 from genokeeper import pipeline, reads
 from genokeeper.align import align
+from genokeeper.calibrate.tables import SAME_MEASURE
 from genokeeper.cli import main
 from genokeeper.config import Paths
 from genokeeper.pipeline import RunRefused
@@ -617,6 +618,11 @@ def test_the_step_writes_the_pair_once(
 
     monkeypatch.setattr(reads, "to_fastq", never)
     monkeypatch.setattr(reads, "counts", never)
+    assert pipeline.reads_step(paths, source, None, threads=2) == pair
+    # Neither does an upgrade to a samtools that writes the same.
+    installed = pipeline._tool_version("samtools")
+    monkeypatch.setitem(SAME_MEASURE, "samtools", {"9.9": installed})
+    monkeypatch.setattr(pipeline, "_tool_version", lambda _tool: "9.9")
     assert pipeline.reads_step(paths, source, None, threads=2) == pair
 
 

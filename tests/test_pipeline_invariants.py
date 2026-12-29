@@ -2153,7 +2153,7 @@ def test_calibrated_deletions_statements(
     ]
     assert len(listed) == 2
     tools_json = _tools(genome, run_id)
-    assert {tools_json[name] for name in DELETION_TOOLS} == {"2.7.0", "1.9.0", "5.5.0"}
+    assert {tools_json[name] for name in DELETION_TOOLS} == {"2.7.0", "1.10.0", "5.5.0"}
     assert inputs["deletions"] == {
         "table": genome.deletion_table.versions,
         "reason": None,
@@ -4126,6 +4126,13 @@ def test_open_cells_stale_is_not_a_refusal(genome: Genome) -> None:
     write_cells(cells_dir(lab), dict.fromkeys(regions, genome.table), regions)
     extra, reason = open_cells(lab, versions)
     assert reason is None and [part.haploid for part in extra] == [True, False]
+    # samtools 1.25 writes what 1.24 does (`SAME_MEASURE`).
+    older = CalibrationTable(
+        cells=genome.table.cells, versions={**versions, "samtools": "1.24"}
+    )
+    write_cells(cells_dir(lab), dict.fromkeys(regions, older), regions)
+    assert open_cells(lab, {**versions, "samtools": "1.25"})[1] is None
+    write_cells(cells_dir(lab), dict.fromkeys(regions, genome.table), regions)
     assert extra[0].regions.flags_at("chrX", 500) and not extra[1].regions.flags_at(
         "chrX", 500
     )

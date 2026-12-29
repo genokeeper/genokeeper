@@ -221,6 +221,7 @@ from genokeeper.calibrate.stage3 import (
 from genokeeper.calibrate.table import MANIFEST, PLATFORM_KEY, CalibrationTable
 from genokeeper.calibrate.tables import (
     NOT_CALIBRATED,
+    SAME_MEASURE,
     Current,
     Stale,
     library_bases,
@@ -775,6 +776,7 @@ def _cached(
     name: str,
     build: Callable[[Path], None],
     check: Callable[[Path], object] | None = None,
+    same: Sequence[str] | None = None,
 ) -> _Step:
     """`<work>/<step>/<key>/<name>`, where `build(directory)` writes `name` and anything
     beside it; built in a fresh directory renamed into place, so a directory that exists
@@ -786,9 +788,13 @@ def _cached(
 
     The key hashes the step's `version` (its `*_STEP_VERSION`) and the step's inputs, not
     the code nor the genokeeper version: after changing how a step builds its artifact, bump
-    its step version.
+    its step version. `same` are parts that give the same result: a result kept under them
+    alone is used, with its key.
     """
     key = _key(step, version, *parts)
+    if same is not None and not (work / step / key).is_dir():
+        other = _key(step, version, *same)
+        key = other if (work / step / other).is_dir() else key
     final = work / step / key
     refused = False
     if (final / name).exists():
@@ -1106,6 +1112,11 @@ def clinvar_release(clinvar: Path) -> str:
     return date
 
 
+def _same_samtools(version: str) -> str:
+    """The samtools version that writes what `version` does (`SAME_MEASURE`), or itself."""
+    return SAME_MEASURE["samtools"].get(version, version)
+
+
 def _file(path: Path, sha: str) -> dict[str, str]:
     return {"path": str(path), "sha256": sha}
 
@@ -1305,7 +1316,8 @@ def align_step(
     """The run's alignment (`align`) of the pair, cached under `<work>/align/<key>/`, the
     key holding the sha256 of both FASTQ and the FASTA (`shas` "fastq1", "fastq2",
     "fasta"), bwa's and samtools' `versions`, the read group's sample name and another
-    `platform` than DNBSEQ. `first` runs before an alignment that is not cached. The run
+    `platform` than DNBSEQ; one a samtools with the same output wrote is reused. `first` runs
+    before an alignment that is not cached. The run
     and the calibration sample (`genokeeper.calibrate.sample`) both align through here."""
 
     def build(out: Path) -> None:
@@ -1323,15 +1335,21 @@ def align_step(
         except AlignmentStopped as e:
             raise RunRefused(str(e)) from e
 
+    def parts(samtools: str) -> list[str]:
+        return (
+            [shas["fastq1"], shas["fastq2"], shas["fasta"], versions["bwa"]]
+            + [samtools, GENOME_SAMPLE]
+            + ([] if platform == DNBSEQ else [platform])
+        )
+
     return _cached(
         work,
         "align",
         ALIGN_STEP_VERSION,
-        [shas["fastq1"], shas["fastq2"], shas["fasta"], versions["bwa"]]
-        + [versions["samtools"], GENOME_SAMPLE]
-        + ([] if platform == DNBSEQ else [platform]),
+        parts(versions["samtools"]),
         f"{GENOME_SAMPLE}.cram",
         build,
+        same=parts(_same_samtools(versions["samtools"])),
     )
 
 
@@ -6453,7 +6471,13 @@ def reads_step(
         except ToolMissing as e:
             raise RunRefused(str(e)) from e
         step = _cached(
-            work, "reads", READS_STEP_VERSION, [sha, samtools], names[0], build
+            work,
+            "reads",
+            READS_STEP_VERSION,
+            [sha, samtools],
+            names[0],
+            build,
+            same=[sha, _same_samtools(samtools)],
         )
     return step.path, step.path.with_name(names[1])
 

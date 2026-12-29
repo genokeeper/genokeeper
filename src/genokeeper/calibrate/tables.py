@@ -233,12 +233,39 @@ def _linux_build(name: str, recorded: str, ours: str) -> bool:
     )
 
 
+# A recorded version that measures what today's does: key -> today's -> the recorded one, for
+# the run, `calibrate` and the refresh plan alike (`open_table`).
+SAME_MEASURE = {
+    # Two versions with the same output on public HG002 (2026-12-27): samtools' fixmate, sort
+    # and markdup on 7,123,543 reads, stats, collate with fastq, bedcov, coverage, `view -L`
+    # and faidx; mosdepth on chr20. Not compared: samtools' merge, `view -N`, `view -c`,
+    # index, head, dict and quickcheck. Either version may have been installed first.
+    "samtools": {"1.25": "1.24", "1.24": "1.25"},
+    "mosdepth": {"0.3.15": "0.3.14", "0.3.14": "0.3.15"},
+}
+
+
+def differing(recorded: Mapping[str, str], versions: Mapping[str, str]) -> list[str]:
+    """The keys whose `recorded` version is not today's of `versions`, sorted; one
+    `SAME_MEASURE` pairs with today's counts as today's."""
+    return sorted(
+        key
+        for key in {*recorded, *versions}
+        if recorded.get(key) != versions.get(key)
+        and (
+            key not in recorded
+            or recorded[key] != SAME_MEASURE.get(key, {}).get(versions.get(key, ""))
+        )
+    )
+
+
 def open_table(
     lab: Path, name: str, *, versions: Mapping[str, str] | None = None
 ) -> Current | Stale:
     """The table `name` when it was measured under `versions` (default: its row's,
     `TABLES[name].versions(lab)`; a run passes the ones it computed itself); otherwise why
-    not. Versions that cannot be computed (an input missing) make it stale with the cause."""
+    not. Versions that cannot be computed (an input missing) make it stale with the cause;
+    what `SAME_MEASURE` pairs with today's counts as today's (`differing`)."""
     target = folder(lab, name)
     try:
         recorded = json.loads((target / VERSIONS).read_text())
@@ -252,12 +279,12 @@ def open_table(
         except (RuntimeError, OSError, ValueError) as e:  # RuntimeError: RunRefused
             return Stale(f"versions not computed ({_one_line(e)}); {RUN}")
     versions = {**versions, **_platform_mark()}
-    differ = sorted(
+    differ = [
         key
-        for key in {*recorded, *versions} - {MACHINE}
-        if recorded.get(key) != versions.get(key)
+        for key in differing(recorded, versions)
+        if key != MACHINE
         and not _linux_build(name, recorded.get(key, ""), versions.get(key, ""))
-    )
+    ]
     if made_elsewhere(recorded) and name not in LINUX_TABLES_ON_A_MAC:
         differ.append(MACHINE)
     if differ:

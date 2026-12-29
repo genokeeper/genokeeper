@@ -1,18 +1,20 @@
-"""Blood groups by RBCeq2 2.4.4 on our own calls (slice 3f, "Blood groups").
+"""Blood groups by RBCeq2 2.4.5 on our own calls (slice 3f, "Blood groups").
 
 RBCeq2's input is a VCF of our calls at the positions of its ISBT allele table (`db.tsv`,
-inside the pinned wheel; DB 2.5.1), written by PharmCAT's writer
+inside the pinned wheel; DB 2.5.2), written by PharmCAT's writer
 (`pharmcat.write_pharmcat_vcf`, no second writer): one row per position, reference and
 no-call rows explicit, a male's chrX outside the PARs one allele. The positions come from a
 packaged cut of `db.tsv`'s `GRCh38` column (`POSITIONS_FILE`, its header naming db.tsv's
-sha256; cut once, by hand, for RBCeq2 2.4.4, ruling R23): each `pos_REF_ALT` item an allele,
+sha256; cut once, by hand, for RBCeq2 2.4.4, ruling R23; 2.4.5's
+rows kept here are the same): each `pos_REF_ALT` item an allele,
 each `pos_ref` item a reference-only position whose REF is the FASTA's base and ALT `.`
 (dropped where a variant item shares the position, whose row says the same). Structural
 items (`…_del_53kb`, `…_INS_6431`), `unknown…`, `na` and empty items are skipped; an odd item
 is read by its prefix (`44254581_ref_`, `25284544_G_C_no_phenotype`).
 
 The cut leaves out three groups, never reported: the platelet antigens (R8: RBCeq2 2.4.4's
-HPA rows hold GRCh37 positions in its GRCh38 column), RH (`RHD`, `RHCE`: copy number short
+HPA rows held GRCh37 positions in its GRCh38 column; 2.4.5's are corrected and not checked
+here), RH (`RHD`, `RHCE`: copy number short
 reads do not give) and MNS (`GYPA`, `GYPB` and their hybrids `GYP`: hybrid genes the truth
 genomes do not carry). RBCeq2 runs without `--HPAs`, `--RH` or `--phased`.
 
@@ -44,8 +46,8 @@ import pysam
 from genokeeper.containers import PLATFORMS, run_container
 from genokeeper.genotype.gvcf import Allele
 
-RBCEQ2_VERSION = "2.4.4"
-DB_VERSION = "2.5.1"
+RBCEQ2_VERSION = "2.4.5"
+DB_VERSION = "2.5.2"
 SOURCE_VERSION = f"{RBCEQ2_VERSION} (DB {DB_VERSION})"
 POSITIONS_FILE = (
     Path(__file__).resolve().parent
@@ -61,7 +63,7 @@ PHENO_SUFFIX = "_pheno_alphanumeric.tsv"
 UNDETERMINED = "Undetermined/Undetermined"
 # MNS's genes, never reported (see the module docstring).
 MNS_GENES = frozenset({"GYPA", "GYPB", "GYP"})
-# The systems RBCeq2 2.4.4 builds from another system's alleles too: its `main` writes
+# The systems RBCeq2 2.4.5 builds from another system's alleles too: its `main` writes
 # FUT1's and FUT2's genotype pairs into each other's genotype, `choose_pheno.FUT1` joins
 # FUT2's phenotype (Se) to FUT1's, and `choose_pheno.FUT3` takes an active FUT3's Lewis
 # type from FUT2's secretor status (BR-029).
