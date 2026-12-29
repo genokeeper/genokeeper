@@ -111,6 +111,10 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   of medicine. It says what was read, never that a disease is ruled out. On the public genome HG002, 90 of the 489 lines
   read "checked", 390 "in part" and 9 "not checked" with the closed topic closed. The older run behind the demo measured
   how well a gene was read for 214 genes only, which is the commonest reason for "in part".
+- **The dashboard has a Doctor sheet**, a page to print or save as a PDF: the results for a doctor, for whoever prescribes and for
+  family planning, each with how accurate it is and the better test, then what was not read. It is the same whatever you
+  chose or opened, and holds no score, no research result, no unchecked value and nothing of the closed topic; it says that
+  it leaves them out. Send the print, not `dashboard.html`, which holds every result.
 - **The dashboard has a closed section, "Weak or unchecked", under the list.** It holds the research scores, the scores
   read only in part, and values that no test sample could confirm: some repeat sizes, some blood groups, AMY1 copies,
   a mobile element seen by one tool, and a mitochondrial variant in 60% or more of the DNA. They stand under the

@@ -1,0 +1,32 @@
+{
+  "sheet_send": {
+    "en": "Print this page or save it as a PDF, and send that. Do not send the file of this dashboard: it holds every result, the hidden ones too.",
+    "ru": "Распечатайте эту страницу или сохраните её в PDF и отправьте. Файл самой панели не отправляйте: в нём все результаты, и скрытые тоже."
+  },
+  "sheet_print": {"en": "Print or save as PDF", "ru": "Напечатать или сохранить в PDF"},
+  "sheet_title": {"en": "Genome reading: a summary for a doctor", "ru": "Чтение генома: сводка для врача"},
+  "sheet_about": {
+    "en": "An open-source program made this page from whole-genome sequencing data (short reads), not a clinical laboratory. Any result here has to be confirmed in a laboratory before a decision rests on it.",
+    "ru": "Эту страницу составила программа с открытым кодом по данным полногеномного секвенирования (короткие прочтения), а не клиническая лаборатория. Прежде чем опираться на любой результат отсюда, его нужно подтвердить в лаборатории."
+  },
+  "sheet_groups": {
+    "en": {"doctor": "Results that bear on a disease", "prescriber": "Results that bear on medicines", "family": "Results that bear on family planning"},
+    "ru": {"doctor": "Результаты о болезнях", "prescriber": "Результаты о лекарствах", "family": "Результаты для планирования семьи"}
+  },
+  "sheet_medicines": {"en": "Medicines", "ru": "Лекарства"},
+  "sheet_empty": {
+    "en": "There is no such result on this page. That rules nothing out: not every cause was checked.",
+    "ru": "Таких результатов на этой странице нет. Это ничего не исключает: проверены не все причины."
+  },
+  "sheet_unread": {"en": "Not read, or read in part, of the tests people ask about", "ru": "Не прочитано или прочитано частично из того, о чём спрашивают чаще всего"},
+  "sheet_all_read": {"en": "Every gene of these tests was read.", "ru": "Все гены этих проверок прочитаны."},
+  "sheet_genes": {
+    "en": "Genes that bear on medicines and were not read: {genes}.",
+    "ru": "Не прочитаны гены, от которых зависит действие лекарств: {genes}."
+  },
+  "sheet_left_out": {"en": "Left out of this page", "ru": "Чего на этой странице нет"},
+  "sheet_left_out_text": {
+    "en": "Whatever was found, this page holds no polygenic score, no research result, no value that nobody could check, and nothing on dementia and brain disease that starts late in life.",
+    "ru": "Что бы ни было найдено, здесь нет полигенных оценок, результатов исследований, значений, которые никто не смог проверить, и ничего о деменции и болезнях мозга с поздним началом."
+  }
+}

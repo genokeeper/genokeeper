@@ -116,7 +116,18 @@ table.meds td:nth-child(2) { width: 24%; }
 #checks-view h2:empty { display: none; }
 select { font: inherit; }
 #weak > b { display: block; margin-top: 12px; }
-@media print { #weak { display: none; } }
+#sheet-view h2 { font-size: 17px; margin: 0; }
+#sheet-view h3 { font-size: 14px; margin: 12px 0 4px; }
+#sheet-view p, #sheet-view ul { margin: 0; }
+#sheet-view li { margin: 4px 0; break-inside: avoid; }
+#sheet-view li > span { display: block; }
+@media print {
+  #weak, .tabs, #languages, .filters, #sheet-send, #footer details { display: none; }
+  /* The sheet has a title of its own. */
+  .frame:has(#sheet-view:not([hidden])) .title { display: none; }
+  body { padding: 0; background: none; font-size: 9.5pt; line-height: 1.35; }
+  .frame { border: 0; padding: 0; max-width: none; }
+}
 @media (max-width: 600px) {
   .filters, .row > summary { grid-template-columns: 1fr; }
   table.meds tr { display: block; border-top: 1px solid var(--rule); padding: 8px 0; }

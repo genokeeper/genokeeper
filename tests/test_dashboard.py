@@ -1164,7 +1164,8 @@ document.getElementById("data").textContent = fs.readFileSync(process.argv[3], "
 const urls = [];
 const location = { hash: process.argv[4] };
 const history = { replaceState: (state, title, url) => urls.push(url) };
-const window = Object.assign(new Node("window"), { scrollY: 0, scrollBy: (x, y) => { window.scrollY += y; } });
+let prints = 0;
+const window = Object.assign(new Node("window"), { scrollY: 0, print: () => { prints += 1; }, scrollBy: (x, y) => { window.scrollY += y; } });
 const kept = process.argv[7] ? { "genokeeper-lang": process.argv[7] } : {};
 // "refused": a browser that keeps nothing for a page and throws when asked.
 const allowed = () => { if (process.argv[7] === "refused") throw new Error("SecurityError"); };
@@ -1199,7 +1200,7 @@ for (const [spec, value, type] of JSON.parse(process.argv[5])) {
   else node.value = value;
   for (const listener of node.listeners[type] ?? []) listener();
 }
-const out = { "#scroll": { y: window.scrollY }, "#history": { urls }, "#reads": { count: reads }, "#storage": kept, "#lang": document.documentElement.attrs };
+const out = { "#scroll": { y: window.scrollY }, "#history": { urls }, "#reads": { count: reads }, "#prints": { count: prints }, "#storage": kept, "#lang": document.documentElement.attrs };
 for (const [id, node] of Object.entries(byId)) {
   const { className, hidden, value, attrs } = node;
   const picked = [(n) => n.tag === "button", (n) => n.attrs.title, (n) => n.tag === "details", (n) => n.attrs.lang];
@@ -1689,7 +1690,7 @@ def test_a_closed_topic_shows_no_sign_of_what_it_holds(tmp_path: Path) -> None:
         ["apoe:APOE", "clinvar:50"],
     )
     hashes = ("", "#rel=0&ev=0", "#rel=2&ev=3", "#q=huntington", "#topic=risks")
-    for url_hash in (*hashes, "#tab=checks", "#tab=checks&q=huntington"):
+    for url_hash in (*hashes, "#tab=checks", "#tab=checks&q=huntington", "#tab=sheet"):
         assert _rendered(held, tmp_path, url_hash) == {
             **_rendered(without, tmp_path, url_hash),
             "data": ANY,
@@ -2466,7 +2467,7 @@ def test_the_weak_section_is_no_finding(tmp_path: Path) -> None:
     for name in ("подагра", "gout"):  # a name is found in either language
         switched = _rendered(data, tmp_path, f"#q={name}", [("lang-ru", "", "click")])
         assert "меньше чем на 75%: 1\nподагра (PGS7)" in switched["weak"]["text"]
-    assert "@media print { #weak { display: none; } }" in _resource("dashboard.css")
+    assert "#weak," in _resource("dashboard.css").partition("@media print {")[2]
 
 
 def test_the_russian_page_names_a_sources_terms_in_russian(tmp_path: Path) -> None:

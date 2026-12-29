@@ -35,9 +35,13 @@
     "en": "This tab says what was read, not what was found. “Checked” means that the known variants of every gene of the line, and long deletions and insertions in it, were looked for; for a disease of a repeated stretch of DNA, that the stretch was measured. No line rules a disease out. What was found is in the tab “{tab}”.",
     "ru": "Здесь сказано, что прочитано, а не что найдено. «Проверено» значит, что во всех генах строки искали известные варианты, а также длинные делеции и вставки; для болезни повторов ДНК — что длину повтора измерили. Ни одна строка не исключает болезнь. Что найдено, смотрите во вкладке «{tab}»."
   },
+  "checks_unseen_always": {
+    "en": "Never seen: inversions and translocations. The search for long deletions and insertions misses many of them. A variant that ClinVar does not list as disease-causing can appear only as a computer’s prediction.",
+    "ru": "Никогда не видны инверсии и транслокации. Поиск длинных делеций и вставок многие из них пропускает. Вариант, который ClinVar не считает причиной болезни, может появиться только как предсказание программы."
+  },
   "checks_unseen": {
-    "en": "True of every line: inversions and translocations are not seen. The search for long deletions and insertions misses many of them. A variant that ClinVar does not list as disease-causing can appear only as a computer’s prediction. Conditions of the closed topic are listed only after you open it in the tab “{tab}”.",
-    "ru": "Для каждой строки верно: инверсии и транслокации не видны; поиск длинных делеций и вставок многие из них пропускает; вариант, который ClinVar не считает причиной болезни, может появиться только как предсказание программы. Болезни закрытой темы появятся здесь, когда вы откроете её во вкладке «{tab}»."
+    "en": "Conditions of the closed topic are listed only after you open it in the tab “{tab}”.",
+    "ru": "Болезни закрытой темы появятся здесь, когда вы откроете её во вкладке «{tab}»."
   },
   "checks_none": {
     "en": "“{q}” is not in the list, so it was not checked.",

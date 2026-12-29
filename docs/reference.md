@@ -1542,6 +1542,14 @@ checked. The familiar tests name what the program cannot see and the test that a
 closed topic's diseases are absent, whatever was read, until it is opened. A gene's button opens its
 results in the Results tab.
 
+The Doctor sheet is one page to print or save as a PDF, about two sheets of paper for the public HG002. It
+holds every result of the groups for a doctor, a prescriber and family planning at the default thresholds,
+the familiar tests of "What was checked" that were not read or read in part, the medicine genes that were
+not read, and what is left out. It is the same whatever the reader chose, searched or opened: it never holds
+a score, a research result, a value of "Weak or unchecked" or anything of the closed topic, and says so. It
+names the run, ClinVar's release and genokeeper's version, and no person. Send the print and not
+`dashboard.html`, which holds every result.
+
 Under the list, the section "Weak or unchecked" is closed until it is opened. It holds the research
 scores, the scores read below the overlap, and the withheld values that `genokeeper.weak` names: the
 repeat sizes of ZFHX3, THAP11, PPP2R2B, NOP56, TBP, CACNA1A and ATXN2, AMY1's copies, a mobile element

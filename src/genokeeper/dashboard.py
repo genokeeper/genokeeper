@@ -113,7 +113,7 @@ _DEFAULT = Filters()
 BASES = 12
 # The page's tabs, in order. Each has three files of its own, `tab-<name>.js`,
 # `tab-<name>.html` (its view) and `tab-<name>.json` (its messages), and a `tab_<name>` message.
-TABS = ("feed", "meds", "checks", "changes")
+TABS = ("feed", "meds", "checks", "changes", "sheet")
 _PAIRS = [Filters(min_reliability=r, min_validity=v) for r in Level for v in Validity]
 # The claim's and gene call's result fields a row shows, which its search string holds too.
 _RESULTS = ("haplogroup", "class", "consequence", "hgvsc", "hgvsp")

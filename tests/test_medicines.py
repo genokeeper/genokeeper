@@ -120,7 +120,7 @@ def test_the_index_names_each_medicine_once_and_only_genes_that_are_called() -> 
     assert index["codeine"] == ("кодеин", ("CYP2D6",))
 
 
-@pytest.mark.parametrize("tab", ["meds", "checks"])
+@pytest.mark.parametrize("tab", ["meds", "checks", "sheet"])
 def test_the_tab_says_no_word_that_clears_a_reader(tab: str) -> None:
     """Of a person it says neither "normal" nor "negative", names no dose and gives no
     instruction."""
