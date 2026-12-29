@@ -67,3 +67,145 @@ MLPA or qPCR	MLPA или количественная ПЦР
 Y-chromosome SNP testing in a laboratory	анализ SNP Y-хромосомы в лаборатории
 a SNP microarray	SNP-микроматричный анализ
 mtDNA testing in a clinical laboratory	анализ митохондриальной ДНК в клинической лаборатории
+# The conditions and traits of the scores in resources/pgs/scores.toml; the last two, as older runs name them
+coronary artery disease	ишемическая болезнь сердца
+atrial fibrillation	фибрилляция предсердий
+hypertension	артериальная гипертензия
+type 2 diabetes	сахарный диабет 2 типа
+LDL cholesterol	холестерин ЛПНП
+body mass index	индекс массы тела
+prostate cancer	рак предстательной железы
+colorectal cancer	колоректальный рак
+melanoma	меланома
+Alzheimer's disease	болезнь Альцгеймера
+Parkinson's disease	болезнь Паркинсона
+ischaemic stroke	ишемический инсульт
+heart failure	сердечная недостаточность
+abdominal aortic aneurysm	аневризма брюшной аорты
+peripheral artery disease	заболевание периферических артерий
+venous thromboembolism	венозная тромбоэмболия
+primary open-angle glaucoma	первичная открытоугольная глаукома
+chronic kidney disease	хроническая болезнь почек
+gout	подагра
+osteoporosis (a bone-density score built so that a high percentile means lower bone mineral density, a higher osteoporosis risk)	остеопороз (оценка плотности костей построена так, что высокий процентиль значит более низкую плотность и более высокий риск остеопороза)
+triglycerides	триглицериды
+HDL cholesterol	холестерин ЛПВП
+age-related macular degeneration	возрастная макулярная дегенерация
+lung cancer	рак лёгкого
+pancreatic cancer	рак поджелудочной железы
+thyroid cancer	рак щитовидной железы
+type 1 diabetes	сахарный диабет 1 типа
+rheumatoid arthritis	ревматоидный артрит
+systemic lupus erythematosus	системная красная волчанка
+multiple sclerosis	рассеянный склероз
+Crohn's disease	болезнь Крона
+ulcerative colitis	язвенный колит
+hypothyroidism	гипотиреоз
+asthma	бронхиальная астма
+atopic dermatitis	атопический дерматит
+COPD	хроническая обструктивная болезнь лёгких (ХОБЛ)
+gallstones	желчнокаменная болезнь
+diverticular disease	дивертикулярная болезнь
+chronic lymphocytic leukaemia	хронический лимфолейкоз
+multiple myeloma	множественная миелома
+testicular cancer	рак яичка
+depression	депрессия
+schizophrenia	шизофрения
+height	рост
+vitamin D	витамин D
+hip osteoarthritis	остеоартрит тазобедренного сустава
+knee osteoarthritis	остеоартрит коленного сустава
+idiopathic pulmonary fibrosis	идиопатический лёгочный фиброз
+actinic keratosis	актинический кератоз
+pelvic organ prolapse	пролапс тазовых органов
+ADHD	синдром дефицита внимания и гиперактивности (СДВГ)
+autism spectrum disorder	расстройство аутистического спектра
+intelligence quotient	коэффициент интеллекта
+fluid intelligence	подвижный интеллект
+years of education	число лет обучения
+bipolar disorder	биполярное расстройство
+neuroticism	нейротизм
+other anxiety disorders	другие тревожные расстройства
+chronotype (a high percentile means more of an evening person)	хронотип (высокий процентиль значит, что человек скорее «сова»)
+risk tolerance	склонность к риску
+insomnia	бессонница
+urate	мочевая кислота
+apolipoprotein B	аполипопротеин B
+migraine	мигрень
+hand grip strength	сила сжатия кисти
+physical activity (self-reported)	физическая активность (со слов человека)
+physical activity (measured)	физическая активность (измеренная прибором)
+whole body fat-free mass	безжировая масса тела
+pulse rate	частота пульса
+body fat percentage	доля жира в теле
+BMI-adjusted waist-hip ratio	отношение талии к бёдрам с поправкой на индекс массы тела
+waist circumference	окружность талии
+visceral adipose tissue volume	объём висцеральной жировой ткани
+overweight and obesity	избыточная масса тела и ожирение
+Graves' disease	болезнь Грейвса (диффузный токсический зоб)
+benign nodular goitre	доброкачественный узловой зоб
+nasal polyps	полипы носа
+varicose veins	варикозное расширение вен
+inguinal hernia	паховая грыжа
+diaphragmatic (hiatus) hernia	грыжа пищеводного отверстия диафрагмы
+umbilical hernia	пупочная грыжа
+gastro-oesophageal reflux disease	гастроэзофагеальная рефлюксная болезнь
+haemorrhoids	геморрой
+Dupuytren's contracture	контрактура Дюпюитрена
+hallux valgus (bunion)	вальгусная деформация большого пальца стопы (косточка)
+snoring	храп
+male-pattern baldness	облысение по мужскому типу
+allergic rhinitis (hay fever)	аллергический ринит (сенная лихорадка)
+mouth ulcers	язвочки во рту
+keratoconus	кератоконус
+vitiligo	витилиго
+squamous cell skin cancer	плоскоклеточный рак кожи
+endometriosis	эндометриоз
+endometrial cancer	рак эндометрия
+bone mineral density (a low percentile means a higher osteoporosis risk)	минеральная плотность костей (низкий процентиль значит более высокий риск остеопороза)
+chronotype	хронотип
+alanine aminotransferase (ALT)	аланинаминотрансфераза (ALT)
+aspartate aminotransferase (AST)	аспартатаминотрансфераза (AST)
+alkaline phosphatase (ALP)	щелочная фосфатаза (ALP)
+gamma-glutamyl transferase (GGT)	гамма-глутамилтрансфераза (GGT)
+total bilirubin	общий билирубин
+albumin	альбумин
+total protein	общий белок
+C-reactive protein (CRP)	С-реактивный белок (CRP)
+creatinine	креатинин
+glucose	глюкоза
+glycated haemoglobin (HbA1c)	гликированный гемоглобин (HbA1c)
+apolipoprotein A1	аполипопротеин A1
+calcium	кальций
+phosphate	фосфат
+sex hormone-binding globulin (SHBG)	глобулин, связывающий половые гормоны (SHBG)
+thyroid-stimulating hormone (TSH)	тиреотропный гормон (TSH)
+prostate-specific antigen (PSA)	простатический специфический антиген (PSA)
+red blood cell count	количество эритроцитов
+white blood cell count	количество лейкоцитов
+lymphocyte count	количество лимфоцитов
+monocyte count	количество моноцитов
+neutrophil count	количество нейтрофилов
+eosinophil count	количество эозинофилов
+omega-3 fatty acids	омега-3 жирные кислоты
+resistin	резистин
+cathepsin D	катепсин D
+galectin-3	галектин-3
+coeliac disease	целиакия
+basal cell carcinoma	базальноклеточный рак кожи
+FEV1/FVC ratio (lung function)	отношение ОФВ1/ФЖЕЛ (функция лёгких)
+hair colour, brown	цвет волос: каштановый
+hair colour, dark brown	цвет волос: тёмно-каштановый
+hair colour, light brown	цвет волос: светло-каштановый
+hair colour, red	цвет волос: рыжий
+lipoprotein(a)	липопротеин(а)
+intraocular pressure	внутриглазное давление
+MASLD (fatty liver disease)	метаболически ассоциированная стеатозная болезнь печени (жировая болезнь печени)
+glioma	глиома
+benign prostatic hyperplasia	доброкачественная гиперплазия предстательной железы
+kidney stones	камни в почках
+sleep duration	продолжительность сна
+hearing loss	тугоухость
+cataract	катаракта
+intracranial aneurysm	аневризма сосудов головного мозга
+uterine fibroids	миома матки

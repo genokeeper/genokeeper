@@ -1356,7 +1356,7 @@ def test_rows_show_each_claim_types_result(
     for shown in (
         "Y-гаплогруппа R1b-M269",
         "митохондриальная гаплогруппа H1a",
-        "Coronary artery disease: 91.5-й перцентиль",
+        "ишемическая болезнь сердца: 91.5-й перцентиль",
         "z 1.37 (популяция EUR",
         "stop_gained, ENSP1:p.Arg41Ter",
         "HTT: CAG 17/20, норма",
@@ -1385,7 +1385,7 @@ def test_pgs_headline_names_weak_power(
     seed(con, [weak])
     data = {**payload(con, None, NO_CACHE, lang="ru"), "default": "low|conflicting|"}
     lines = _rendered(data, tmp_path)["feed"]["text"].split("\n")
-    assert f"depression: 91.5-й перцентиль, {WEAK}" in lines
+    assert f"депрессия: 91.5-й перцентиль, {WEAK}" in lines
 
 
 def test_pgs_headline_says_which_end_is_unfavourable_only_where_it_is_the_low_one(
@@ -1424,7 +1424,7 @@ def test_pgs_headline_says_which_end_is_unfavourable_only_where_it_is_the_low_on
         ),
         (
             "ru",
-            "Генетическая оценка, HDL cholesterol: 10-й дециль. "
+            "Генетическая оценка, холестерин ЛПВП: 10-й дециль. "
             + "Это не анализ крови: ваше значение покажет только лаборатория",
         ),
     ],
@@ -1448,6 +1448,30 @@ def test_a_laboratory_score_reads_as_a_genetic_score(
     assert expected in _rendered(data, tmp_path)["feed"]["text"].split("\n")
 
 
+def test_a_score_for_a_blood_test_says_so_in_an_older_run(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    """The mark goes by the packaged list, and the closed section names the test."""
+    (pgs,) = (r for r in RESULT_ROWS if r.id == "pgsc_calc:PGS000018")
+    ldl = {"type": "pgs", "pgs_id": "PGS003978", "condition": "LDL cholesterol"}
+    urate = {"type": "pgs_research", "pgs_id": "PGS004161", "condition": "urate",
+             "trait_efo": "EFO_0004531", "why": "one cohort"}  # fmt: skip
+    seed(con, [replace(pgs, id="pgsc_calc:PGS003978", claim=ldl),
+               replace(pgs, id="pgsc_calc:research:PGS004161", claim=urate, topic="research")])  # fmt: skip
+    con.execute(
+        "UPDATE statement SET source = 'pgsc_calc_research' WHERE statement_id LIKE '%research%'"
+    )
+    data = {**payload(con, None, NO_CACHE), "default": "low|conflicting|"}
+    page = _rendered(data, tmp_path)
+    assert "Genetic score for LDL cholesterol" in page["feed"]["text"]
+    said = page["weak"]["text"].replace("\n", " ")
+    assert "more exact:  a blood test for urate" in said
+    page = _rendered({**data, "lang": "ru"}, tmp_path)
+    assert "точнее:  анализ крови на показатель «мочевая кислота»" in page["weak"][
+        "text"
+    ].replace("\n", " ")
+
+
 def test_pgs_headline_without_weak_is_unchanged(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:
@@ -1455,7 +1479,7 @@ def test_pgs_headline_without_weak_is_unchanged(
     seed(con, [r for r in RESULT_ROWS if r.id == "pgsc_calc:PGS000018"])
     data = {**payload(con, None, NO_CACHE, lang="ru"), "default": "low|conflicting|"}
     text = _rendered(data, tmp_path)["feed"]["text"]
-    assert "Coronary artery disease: 91.5-й перцентиль" in text.split("\n")
+    assert "ишемическая болезнь сердца: 91.5-й перцентиль" in text.split("\n")
     assert WEAK not in text
 
 
@@ -1499,7 +1523,7 @@ def test_pgs_line_shows_decile(con: duckdb.DuckDBPyConnection, tmp_path: Path) -
     seed(con, [row])
     data = {**payload(con, None, NO_CACHE, lang="ru"), "default": "low|conflicting|"}
     text = _rendered(data, tmp_path)["feed"]["text"]
-    assert "Coronary artery disease: 10-й дециль" in text
+    assert "ишемическая болезнь сердца: 10-й дециль" in text
     assert "перцентиль" not in text
     assert "z 1.37, Z_norm2 1.2 (популяция EUR" in text
 
@@ -2460,6 +2484,62 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
     assert counts[0] == sum(counts[1:])
     one = _rendered(data, tmp_path, "#tab=meds", [("meds-chips/1", "", "click")])
     assert "NAT2" in one["meds"]["text"] and "CYP2D6" not in one["meds"]["text"]
+
+
+def test_the_weak_section_is_no_finding(tmp_path: Path) -> None:
+    """Closed, below the list, in both languages: a withheld value shows there with its mark and
+    test, one of the closed topic only once it is opened, and no count or group moves."""
+
+    def held(system: str, value: dict[str, Any], **claim: Any) -> dict[str, Any]:
+        entry = {"reliability": "low", "reason": "not covered: unmeasured", "value": value,
+                 "would_be": "finding", "significance": "normal", "confirm": "serology"}  # fmt: skip
+        return {**claim, "system": system, "withheld": [entry]}
+
+    ab = {"genotype": "ABO*A.01/ABO*B.01", "phenotype": "AB"}
+    sizes = [{"repeats": 11, "ci": [11, 11]}, {"repeats": 12, "ci": [11, 19]}]
+    rows = [Row("clinvar:1", gene="LDLR", pos=1001),
+            Row("bloodgroup:ABO", kind="unassessed", level=None, topic="traits",
+                claim=held("ABO", ab, type="blood_group")),
+            Row("expansionhunter:CACNA1A", kind="unassessed", gene="CACNA1A", level=None,
+                claim=held("", {"alleles": sizes}, type="repeat_expansion",
+                           condition="spinocerebellar ataxia type 6"))]  # fmt: skip
+    con = connect(tmp_path / "weak.duckdb")
+    seed(con, rows)
+    data = payload(con, None, NO_CACHE)
+    score = {"decile": 8, "percentile": 74.0, "match_rate": 0.71}
+    data["weak"].append({"id": "pgsc_calc:PGS7", "group": "score_part", "name": "gout",
+                         "trait_efo": "EFO_0004340", "score": score, "part": 0.71, "why": "in 916 twins"})  # fmt: skip
+    assert "expansionhunter:CACNA1A" in data["closed"]
+    page = _rendered(data, tmp_path)
+    without = _rendered({**data, "weak": []}, tmp_path)
+    for part in ("count", "groups", "matrix", "chips", "feed", "hidden", "unassessed"):
+        assert page[part] == without[part]
+    text = page["weak"]["text"].replace("\n", " ")
+    assert "Weak or unchecked: 2. None of it is a finding; the closed topic" in text
+    assert "Blood groups read from DNA, never checked against a known answer;" in text
+    assert "ABO :  AB, ABO*A.01/ABO*B.01  ·  more exact:  serology" in text
+    assert (
+        "under 75% could be read: 1 gout (PGS7) :  8th decile, 71% of the score read"
+        in text
+    )
+    assert "more exact:  height, weight and waist measurement" in text
+    assert "How it was checked in 916 twins" in text and "CACNA1A" not in text
+    assert not page["weak"].get("open")
+    assert not any(d["open"] for d in page["weak"]["details"])
+    assert '<details class="note" id="weak"></details>' in render(data)
+    opened = _rendered(data, tmp_path, actions=OPEN_TOPIC)["weak"]["text"]
+    assert "unchecked: 3. None of it is a finding\n" in opened
+    assert "repeats in each copy: 11, 12 (11–19)" in opened
+    assert "up to 3 repeats off" in opened
+    assert ": 0." in _rendered(data, tmp_path, "#q=LDLR")["weak"]["text"]
+    russian = _rendered(data, tmp_path, "#q=abo", [("lang-ru", "", "click")])["weak"]
+    assert "Слабое или непроверенное: 1." in russian["text"]
+    assert "не для переливания" in russian["text"]
+    assert "серологическое исследование" in russian["text"]
+    for name in ("подагра", "gout"):  # a name is found in either language
+        switched = _rendered(data, tmp_path, f"#q={name}", [("lang-ru", "", "click")])
+        assert "меньше чем на 75%: 1\nподагра (PGS7)" in switched["weak"]["text"]
+    assert "@media print { #weak { display: none; } }" in _resource("dashboard.css")
 
 
 def test_the_russian_page_names_a_sources_terms_in_russian(tmp_path: Path) -> None:

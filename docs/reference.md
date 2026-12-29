@@ -1659,10 +1659,21 @@ measurement" does not count: who takes a medicine is who has the disease.
 
 The tab follows no threshold. Results of the closed topic are never in this tab.
 
+Under the list, the section "Weak or unchecked" is closed until it is opened. It holds the research
+scores, the scores read below the overlap, and the withheld values that `genokeeper.weak` names: the
+repeat sizes of ZFHX3, THAP11, PPP2R2B, NOP56, TBP, CACNA1A and ATXN2, AMY1's copies, a mobile element
+only Scramble called, the eight unmeasured blood groups, and a MITOMAP variant at a level of 60% or more.
+The lines stand under the one reason they are weak: for a research score the one that
+`resources/pgs/weak_reasons.tsv` names, read by hand from its `why`, which is folded under the line; a score for what a blood test measures stands
+under a heading that says it is no blood test. Each has the
+more exact test where there is one, and never a verdict. The search box and the closed topic narrow it; no threshold, count or
+group holds it, and it does not print. Anything the module does not name stays hidden, such as FMR1, AFF2,
+RFC1, a long deletion the read depth contradicts, or a score for the other sex.
+
 The page holds English and Russian. The EN / RU switch at its top changes the language in place: the
 tab, the filters, the open rows and the scroll position stay, and the browser remembers the choice
 where it allows a page to store one. `--lang` and `GENOKEEPER_LANG` set only the language of the
-first opening. A source's fixed terms (a CPIC phenotype, a medicine, an HLA allele's condition, the
+first opening. A source's fixed terms (a CPIC phenotype, a medicine, a score's condition, an HLA allele's condition, the
 name of a test) read in Russian on the Russian page, by `src/genokeeper/resources/names_ru.tsv` and
 `drugs.tsv`, and the search finds them in either language. Genes, alleles, diplotypes and identifiers
 are never translated. Any other text that exists in one language (a source's own words, an
