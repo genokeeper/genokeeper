@@ -7,6 +7,7 @@ import pytest
 
 from genokeeper.genelists import (
     DPYD_NOTE,
+    SCREEN_COLUMNS,
     carrier_genes,
     load_gene_lists,
     load_screen_genes,
@@ -118,13 +119,13 @@ def test_each_counted_screen_gene_names_its_clinvar_records() -> None:
 
 
 def test_screen_genes_refuse_an_unknown_placement() -> None:
-    head = "# source: x\n# version: 1\ngene\tinheritance\tplacement\treason\n"
-    with pytest.raises(ValueError, match="placement"):
-        parse_screen_genes(head + "DPYD\tAR\tdrugs\twhy\t-\n")
-    with pytest.raises(ValueError, match="inheritance"):
-        parse_screen_genes(head + "DPYD\tAD/AR\tlof\twhy\t-\n")
-    with pytest.raises(ValueError, match="reason"):
-        parse_screen_genes(head + "DPYD\tAR\tlof\t\t-\n")
+    head = "# source: x\n# version: 1\n" + "\t".join(SCREEN_COLUMNS) + "\n"
+    with pytest.raises(ValueError, match="unknown placement"):
+        parse_screen_genes(head + "DPYD\tAR\tdrugs\twhy\t-\t-\n")
+    with pytest.raises(ValueError, match="unknown inheritance"):
+        parse_screen_genes(head + "DPYD\tAD/AR\tlof\twhy\t-\t-\n")
+    with pytest.raises(ValueError, match="has no reason"):
+        parse_screen_genes(head + "DPYD\tAR\tlof\t\t-\t-\n")
 
 
 def test_tier4_list_loaded() -> None:

@@ -36,7 +36,7 @@ _FILES = {
     "carrier_tier4": "acmg_carrier_tier4.tsv",
 }
 SCREEN_GENES = "screen_genes.tsv"
-SCREEN_COLUMNS = ("gene", "inheritance", "placement", "reason", "two_copies")
+SCREEN_COLUMNS = tuple("gene inheritance placement reason two_copies milder".split())
 # How a loss in a screen gene is placed: through the gene gate, as any listed gene's
 # (`lof`), the same with the row's reason beside one lost copy, on the gene's dominant
 # disease (`recessive_only`), as a loss that counts whatever ClinGen's score
@@ -142,13 +142,15 @@ def gene_mode(
 class ScreenGene:
     """A gene the structural screens read beyond the ACMG lists: its inheritance, how a
     loss there is placed (`PLACEMENTS`), why the screen reads it, and for a
-    `dominant_loss` gene the disease of two lost copies ("": the sources name none)."""
+    `dominant_loss` gene the disease of two lost copies ("": the sources name none) and what
+    makes one lost copy `milder` than its reason sounds ("": nothing)."""
 
     gene: str
     inheritance: str
     placement: str
     reason: str
     two_copies: str
+    milder: str
 
 
 def parse_screen_genes(text: str) -> dict[str, ScreenGene]:
@@ -169,7 +171,7 @@ def parse_screen_genes(text: str) -> dict[str, ScreenGene]:
             continue
         if len(fields) != len(SCREEN_COLUMNS):
             raise ValueError(f"{SCREEN_GENES}:{number}: expected {SCREEN_COLUMNS}")
-        gene, inheritance, placement, reason, two_copies = fields
+        gene, inheritance, placement, reason, *more = fields
         if inheritance not in INHERITANCE:
             raise ValueError(
                 f"{SCREEN_GENES}:{number}: unknown inheritance {inheritance!r}"
@@ -183,7 +185,7 @@ def parse_screen_genes(text: str) -> dict[str, ScreenGene]:
         if gene in genes:
             raise ValueError(f"{SCREEN_GENES}:{number}: duplicate gene {gene}")
         genes[gene] = ScreenGene(
-            gene, inheritance, placement, reason, two_copies.removeprefix("-")
+            gene, inheritance, placement, reason, *(m.removeprefix("-") for m in more)
         )
     for key in ("source", "version"):
         if key not in meta:

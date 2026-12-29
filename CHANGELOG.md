@@ -184,7 +184,7 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   MECP2 among them), 25 more where a lost copy is a known cause of disease though ClinGen's list has no such rating
   (PAX6, EHMT1, EPCAM, OPA1, and SERPINC1 and PROS1, which raise the risk of blood clots, among them), and the recessive genes for which ClinVar has at least two disease-causing deletions; one lost
   copy of the latter reads as possible carrier status, and 21 of them also have a dominant disease, on which the line says
-  what a lost copy means. Where both copies are called lost, the line names the disease of two lost copies, not the milder one of one (BR-272). Expect a few more "possible, needs confirmation" lines, most
+  what a lost copy means. Where both copies are called lost, the line names the disease of one lost copy and that of two, as the number of copies is not measured well, and says nothing that would play it down (BR-272). Expect a few more "possible, needs confirmation" lines, most
   of them false: the public genome HG002 gets five more, two deletions and three copy-number changes. Each line gives its
   chance of being false and the test that would confirm it. STRC, SDHA, SBDS and SHANK3 cannot be checked
   this way, and where much of a gene has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and others) the result says so.

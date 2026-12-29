@@ -78,13 +78,16 @@ FLANK_ONLY = "touches only the bases beside an exon, not the exon itself"
 # Said in a gene where one lost copy is enough for a disease, when the call has both.
 COPIES_NOT_MEASURED = "called on both copies, though the number of copies is not measured well for deletions"
 
+NONE_FOR_BOTH = "for both lost, the sources read here establish no disease of its own"
+
 type Rate = tuple[float, float, float]
 # Why a class whose band the table did not measure (`p_wrong` None) is withheld.
 NOT_MEASURED = "not calibrated: no {} calls measured"
 # Why a call of `depth_decides_from` or more whose depth ratio does not drop is withheld.
 DEPTH_DISAGREES = (
-    "not graded: a deletion this long, in every cell, would halve the read depth along it,"
-    " and the depth ratio does not drop"
+    "not graded: the read depth along it is {ratio:.2f} of that beside it; with this person's"
+    " copies here, one lost in every cell would leave {left}, and a deletion this long is"
+    " shown only below {bound}"
 )
 # Said of a call that long whose depth nothing can be compared with.
 DEPTH_UNREAD = (
@@ -449,9 +452,14 @@ class DeletionSource:
             "depth_ratio": d.depth_ratio,
             "class": _class(c),
         }
+        why = DEPTH_DISAGREES.format(
+            ratio=d.depth_ratio,
+            left=f"about {d.one_lost:.2f}" if d.one_lost else "none",
+            bound=ctx.grading.deletions.max_depth_ratio,
+        )
         claim[WITHHELD] = [
             withheld_entry(
-                DEPTH_DISAGREES,
+                why,
                 {key: claim[key] for key in ("genes_hit", *_EVENT) if key in claim},
                 would_be=Kind.FINDING if finding else Kind.NON_FINDING,
                 significance=w.possible_for(d),
@@ -467,7 +475,7 @@ class DeletionSource:
             gene=None,
             claim=json.dumps(claim),
             validity=str(Validity.LIMITED),
-            reason=DEPTH_DISAGREES,
+            reason=why,
             topic=str(topic),
             source_id=locus,
         )
@@ -498,21 +506,14 @@ class DeletionSource:
 
 def _dominant_line(gene: ScreenGene, dosage: str) -> str:
     """What a loss does in a gene where one lost copy is enough for a disease: with both
-    copies called lost never that disease, which is as a rule the milder one, but the one
-    of two lost copies; with one, that a child can get two."""
+    copies called lost, the diseases of one and of two, as the count may be wrong, and never
+    what makes one `milder`; with one, that too, and that a child can get two."""
     two = gene.two_copies
     if dosage == "2":
-        said = (
-            f"two lost copies can cause {two}"
-            if two
-            else "the sources read here do not say what losing both does"
-        )
-        return f"{COPIES_NOT_MEASURED}; {said}"
-    if not two:
-        return gene.reason
-    return (
-        f"{gene.reason}; a child who gets a lost copy from both parents can have {two}"
-    )
+        both = f"both lost can cause {two}" if two else NONE_FOR_BOTH
+        return f"{COPIES_NOT_MEASURED}: {gene.reason}; {both}"
+    child = f"a child who gets a lost copy from both parents can have {two}"
+    return "; ".join([gene.reason, *filter(None, [gene.milder, two and child])])
 
 
 def _recall(recall: Mapping[str, Mapping[str, tuple[int, int]]], nouns: str) -> str:

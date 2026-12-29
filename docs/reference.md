@@ -163,7 +163,7 @@ and Truvari only when the screen ran.
 The genes these screens read are ACMG's SF v3.3 and carrier Tier 3 lists and
 `resources/genelists/screen_genes.tsv`, 811 genes with exons to screen in all: DPYD, CHEK2, every gene ClinGen gives
 haploinsufficiency score 3, 25 genes it has no such score for though a lost copy is known to cause a dominant
-disease (PAX6, EHMT1, EPCAM, OPA1, SERPINC1, PROS1 and others; the result says why, and where both copies are called lost it names the disease of two lost copies instead), and every recessive gene with two or more pathogenic or likely pathogenic single-gene
+disease (PAX6, EHMT1, EPCAM, OPA1, SERPINC1, PROS1 and others; the result says why, and where both copies are called lost it names the diseases of one and of two), and every recessive gene with two or more pathogenic or likely pathogenic single-gene
 deletions of 50 bp or more on its exons in ClinVar (a gene's reason is in its row, and its ClinVar records are in
 `screen_genes_evidence.tsv`, with what is known of one lost copy and the genes left out for it; NPHP1, RUNX2 and CCM2 are added by name). STRC, SDHA and SBDS
 are left out because every exon has a near copy, SLC37A4 and SHANK3 because MANE has no exon of theirs on a primary
@@ -252,7 +252,8 @@ the bound: there the inside is compared with the better-covered side alone. The 
 made, the same reads are counted from the alignment with samtools (BR-253). A call with no readable sequence
 beside it to compare is shown, and its reason says that the depth neither supports nor contradicts it. Such an event is one statement,
 `deletions:large:<chrom>:<pos>-<end>`, which names every gene it hits under `claim.genes_hit`, and `query --gene`
-finds it by any of them. A call the depth supports keeps a statement per gene. On public HG002 (PCR-free) all 25
+finds it by any of them. Its reason gives the ratio, what one lost copy would leave with the person's own copies there
+(half of two, two thirds of three) and the bound. A call the depth supports keeps a statement per gene. On public HG002 (PCR-free) all 25
 shown calls of 1 Mb or more are withheld (up to 223 Mb, ratios 0.89 to 8.3; the lowest was 0.69 before): 25
 statements where there were 97. The deletion table leaves such calls out of its rates.
 

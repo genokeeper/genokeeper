@@ -97,7 +97,8 @@ class Deletion:
     """One deletion either caller made; `callers` maps `"dysgu"` and/or `"delly"` to that
     caller's id and QUAL, `depth_ratio` is DELLY's inside read count over its two flanks'
     together (None without a DELLY record, but for a long call: `callers.over_readable`),
-    `depth_counts` those three read counts (inside, left, right). Of another `svtype`
+    `depth_counts` those three read counts (inside, left, right). `one_lost` is the ratio a
+    loss of one of the person's copies there would give (half of two). Of another `svtype`
     (`"DUP"`, `"INS"`), the same shape: an insertion's `end` is `pos + 1` and `svlen` its inserted length, which
     `lower_bound` marks as only a minimum."""
 
@@ -112,6 +113,7 @@ class Deletion:
     svlen: int | None = None
     lower_bound: bool = False
     depth_counts: tuple[int, int, int] | None = None
+    one_lost: float = 0.5
 
     @property
     def length(self) -> int:

@@ -383,11 +383,13 @@ def over_readable(
             return bases(chrom, max(start, 0), end) + (both / rest - 1) * sum(again)
 
         def left_of_one_lost(d: Deletion, inside: float) -> float:
-            """The share of a call's reads one lost copy leaves; half at two copies or one."""
+            """The share of a call's reads one lost copy leaves: none where there is one."""
             copies = 2.0
             if d.chrom == "chrX":
                 copies = x_copies[0] * inside / bases(d.chrom, d.pos, d.end)
-            return max(0.5, 1 - 1 / copies)
+            elif d.chrom == "chrY":
+                copies = x_copies[1] - x_copies[0]
+            return 1 - 1 / max(copies, 1)
 
         def corrected(d: Deletion) -> Deletion:
             if d.length < t.depth_decides_from:
@@ -404,9 +406,10 @@ def over_readable(
             )
             if not inside or not any(flanks):
                 return d
+            d = replace(d, one_lost=left_of_one_lost(d, inside))
             assert d.depth_counts is not None
             reads, *beside = d.depth_counts
-            if sum(flanks) * t.max_depth_ratio <= inside * left_of_one_lost(d, inside):
+            if sum(flanks) * t.max_depth_ratio <= inside * max(0.5, d.one_lost):
                 most, count = max(zip(flanks, beside, strict=True))
                 if not count:
                     return d
