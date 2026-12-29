@@ -1508,6 +1508,12 @@ style. Its search box narrows the current view to findings whose gene, condition
 classification, id or drug names (what `genokeeper query --text` searches), or whose cached
 explanation, contain the typed text, ignoring case and reading `_` as a space.
 
+The page holds English and Russian. The EN / RU switch at its top changes the language in place: the
+tab, the filters, the open rows and the scroll position stay, and the browser remembers the choice
+where it allows a page to store one. `--lang` and `GENOKEEPER_LANG` set only the language of the
+first opening. A text that exists in one language (a source's own words, an explanation written in
+one) is shown in it on both pages and marked with its `lang`; nothing is translated on the page.
+
 The page opens with the `sensitive` results closed: they are in no row, count, search or change,
 and one card, the same whatever was found, opens them until the page is loaded again. This is a
 convenience and no protection: the file holds them, and `query`, `show`, `genotype` and `changes`

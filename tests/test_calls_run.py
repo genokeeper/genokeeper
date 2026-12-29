@@ -345,13 +345,16 @@ def _said(g: Genome, run_id: str, capsys: pytest.CaptureFixture[str]) -> list[st
             )
     with connect(g.store) as con:
         for lang in ("en", "ru"):
-            page = dashboard.payload(con, run_id, g.store.parent / "none", lang=lang)
+            page = dashboard.payload(con, run_id, g.store.parent / "none")
             said += _claims([page[k] for k in ("not_covered", "excluded", "screened")])
-            lines = page["not_covered"]["all"]
+            lines = page["not_covered"][lang]["all"]
             russian = [bool(re.search("[а-я]{3}", line)) for line in lines]
             assert russian == [lang == "ru"] * len(lines)
             for key in ("none_in_run", "no_exclusions"):
-                assert re.search("assessed|оцен", page["messages"][key]), (key, lang)
+                assert re.search("assessed|оцен", page["messages"][lang][key]), (
+                    key,
+                    lang,
+                )
     return said
 
 
