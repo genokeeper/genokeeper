@@ -226,6 +226,7 @@ def test_a_phase_bound_says_how_little_a_few_pairs_show() -> None:
     assert phase_bound(74) == pytest.approx(0.0397, abs=0.0001)
     assert phase_bound(351, 1) == pytest.approx(0.0134, abs=0.0001)
     assert phase_bound(0) == 1.0
+    assert 0.29 < phase_bound(1200, 500) < 0.32  # too many pairs for a float's range
 
 
 # --- chrM ---------------------------------------------------------------------------------
@@ -1315,12 +1316,20 @@ def test_a_drug_gene_says_what_its_phase_was_measured_on() -> None:
     het: list[Allele] = [
         (chrom, pos, "A", "G") for _, chrom, _, _ in genes for pos in (10, 20)
     ]
-    phases = {a: (10, 0) for a in het if a[0] in ("chr10", "chr13")}
+    het.append(("chr10", 30, "A", "G"))  # a third variant of CYP2C9, not placed
+    phases = {a: (10, 0) for a in het[:-1] if a[0] in ("chr10", "chr13")}
     phases |= {a: (a[1], 0) for a in het if a[0] == "chr6"}
     notes = phase_notes(table, genes, het, phases)
     assert set(notes) == {"CYP2C9", "DPYD", "NUDT15"}
     assert "74 pairs of sites in this gene, none wrong" in notes["CYP2C9"]
     assert "up to 4.0%" in notes["CYP2C9"]
+    assert "for 2 of the gene's 3 heterozygous" in notes["CYP2C9"]
+    assert "for 2 of the gene's 2 heterozygous" in notes["NUDT15"]
+    assert "not joined" not in notes["CYP2C9"]
+    four: list[Allele] = [("chr10", pos, "A", "G") for pos in (10, 20, 30, 40)]
+    apart = phase_notes(table, genes, four, {a: (a[1] // 30, 0) for a in four})
+    assert "for 4 of the gene's 4 heterozygous" in apart["CYP2C9"]
+    assert "in 2 groups not joined to each other" in apart["CYP2C9"]
     assert "no pair of sites in this gene" in notes["NUDT15"]
     assert "83 pairs in other genes, 1 wrong" in notes["NUDT15"]
     assert "1 of 9 pairs" in notes["DPYD"]

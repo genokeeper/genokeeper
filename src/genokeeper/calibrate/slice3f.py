@@ -40,6 +40,7 @@ anchor is that computation, which a table measured under others cannot move.
 
 import json
 import math
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -222,8 +223,16 @@ def phase_bound(agree: int, disagree: int = 0) -> float:
     low, high = disagree / n if n else 1.0, 1.0
     while high - low > 1e-9:
         p = (low + high) / 2
-        chance = sum(
-            math.comb(n, k) * p**k * (1 - p) ** (n - k) for k in range(disagree + 1)
+        # By logarithms: a binomial coefficient of many pairs is too large for a float.
+        chance = math.fsum(
+            math.exp(
+                math.lgamma(n + 1)
+                - math.lgamma(k + 1)
+                - math.lgamma(n - k + 1)
+                + k * math.log(p)
+                + (n - k) * math.log1p(-p)
+            )
+            for k in range(disagree + 1)
         )
         low, high = (p, high) if chance > 0.05 else (low, p)
     return high
@@ -309,7 +318,8 @@ def phase_notes(
                 )
             continue
         sets = [phases[a][0] for a in mine if a in phases]
-        if len(sets) == len(set(sets)):
+        groups = [n for n in Counter(sets).values() if n > 1]
+        if not groups:
             continue
         found = measured.get("genes", {}).get(gene)
         if found is None:
@@ -325,8 +335,13 @@ def phase_notes(
                 f" {found['error_at_most']:.1%} is not excluded)"
             )
         notes[gene] = (
-            "the reads show which copy of the gene its variants are on; this was checked on"
-            f" {on}"
+            f"the reads show, for {sum(groups)} of the gene's {len(mine)} heterozygous"
+            " single-letter variants, which of them share a copy"
+            + (
+                f", in {len(groups)} groups not joined to each other"
+                * (len(groups) > 1)
+            )
+            + f"; this was checked on {on}"
         )
     return notes
 

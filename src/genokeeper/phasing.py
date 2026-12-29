@@ -6,8 +6,8 @@ sites and the run's heterozygous PASS SNVs between each pair's two sites: a VCF 
 `0/1`, and the CRAM's reads, in its pinned container (`containers.IMAGES["whatshap"]`,
 offline, behind the core gate as `dna:phase`). A read pair spans a few hundred bases, so two
 sites farther apart are joined only through a chain of heterozygous sites between them that
-overlapping fragments link; a call the caller itself doubts is not in it (`het_snvs`). Two sites WhatsHap puts in one phase set (PS) are in cis
-when their ALTs sit on the same haplotype (`0|1` and `0|1`) and in trans otherwise (`0|1` and
+overlapping fragments link. A call the caller itself doubts is neither in the chain nor
+phased (`het_snvs`, `_sure_sites`). Two sites WhatsHap puts in one phase set (PS) are in cis when their ALTs sit on the same haplotype (`0|1` and `0|1`) and in trans otherwise (`0|1` and
 `1|0`); a site it leaves unphased, or two sites in different phase sets (no chain of reads
 joins them), leave the pair unphased. Only the pair's own two sites are read for its phase.
 Two candidate alleles at one position are not handed to it and stay unphased.
@@ -99,19 +99,36 @@ def _doubted(rec: pysam.VariantRecord, p_low: float) -> bool:
     return gq is None or 10 ** (-float(str(gq)) / 10) > p_low
 
 
-def _doubted_sites(calls: Path, sites: Iterable[Allele], p_low: float) -> set[Allele]:
-    """Those of `sites` that `calls` hold as a doubted call."""
+def _trimmed(pos: int, ref: str, alt: str) -> tuple[int, str, str]:
+    """The allele without the bases its REF and ALT share, one base kept: a record of two
+    ALTs writes each on a REF that fits both."""
+    ref, alt = ref.upper(), alt.upper()
+    while min(len(ref), len(alt)) > 1 and ref[-1] == alt[-1]:
+        ref, alt = ref[:-1], alt[:-1]
+    while min(len(ref), len(alt)) > 1 and ref[0] == alt[0]:
+        pos, ref, alt = pos + 1, ref[1:], alt[1:]
+    return pos, ref, alt
+
+
+def _sure_sites(calls: Path, sites: Iterable[Allele], p_low: float) -> set[Allele]:
+    """Those of `sites` that `calls` hold as a call the caller does not doubt. An allele
+    found in no record's genotype has no GQ to go by and is not among them."""
     found: set[Allele] = set()
     with pysam.VariantFile(str(calls)) as vcf:
         for site in sites:
             chrom, pos, ref, alt = site
             if chrom not in vcf.header.contigs:
                 continue
-            for rec in vcf.fetch(chrom, pos - 1, pos):
-                alts = [a.upper() for a in rec.alts or ()]
-                same = rec.pos == pos and (rec.ref or "").upper() == ref and alt in alts
-                if same and _doubted(rec, p_low):
-                    found.add(site)
+            wanted = _trimmed(pos, ref, alt)
+            doubts = [
+                _doubted(rec, p_low)
+                for rec in vcf.fetch(chrom, wanted[0] - 1, wanted[0])
+                for i, other in enumerate(rec.alts or (), start=1)
+                if i in (rec.samples[0].get("GT") or ())
+                and _trimmed(rec.pos, rec.ref or "", other) == wanted
+            ]
+            if doubts and not any(doubts):
+                found.add(site)
     return found
 
 
@@ -153,7 +170,7 @@ def phase_sites(
     haplotype its ALT is on. The chain that links them is every heterozygous PASS
     biallelic SNV of the run's `calls` inside `regions` (chrom, start, end; 1-based,
     inclusive) that the caller does not doubt (`het_snvs`, `p_low`). One of `sites` whose
-    own call is doubted, two of `sites` at one position, and a chain SNV at a site's
+    own call is doubted or not found (`_sure_sites`), two of `sites` at one position, and a chain SNV at a site's
     position are not handed to WhatsHap."""
     contigs = fasta_contigs(fasta)
     order = {name: i for i, name in enumerate(contigs)}
@@ -168,7 +185,7 @@ def phase_sites(
     phasing = sorted(
         (
             a
-            for a in (set(sites) - _doubted_sites(calls, set(sites), p_low)) | chain
+            for a in _sure_sites(calls, set(sites), p_low) | chain
             if positions.get((a[0], a[1]), 1) == 1 and a[0] in order
         ),
         key=lambda a: (order[a[0]], a[1], a[2], a[3]),

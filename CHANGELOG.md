@@ -215,8 +215,9 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   disagree once stays as it is now: on HG002's father that is DPYD, 1 of 160 pairs. Where a result rests on this, its reason
   says on how many pairs of variants it was checked in that gene, or on none (BR-265). A variant whose own call is
   doubtful (a chance of more than 1% of being wrong) is no longer placed on a copy, nor used to join two others, here
-  and for two disease-causing variants of one gene. On public genomes this cut the wrong answers by more than a third; about 2 in 100
-  pairs that had a right answer now read "phase unknown" (BR-274). The table `slice3f` has to be built anew. The alignment and the variant
+  and for two disease-causing variants of one gene. Measured on neighbouring single-letter variants only: on
+  HG002 wrong answers fell from 154 to 73 of about 135,000 pairs, on HG002's father from 62 to 59 of about 51,000, which
+  is no clear gain. About 2 in 100 pairs that had a right answer now read "phase unknown" (BR-274). The table `slice3f` has to be built anew. The alignment and the variant
   calling are not repeated.
 
 ## [0.5.1] — 2026-12-29
