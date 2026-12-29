@@ -1574,32 +1574,44 @@ a prescriber's show their first five rows, family planning and interest a count 
 result is in none, nor is a closed one. Each group's button narrows the list to it (`for=<group>` in
 the link), and a link that carries a filter opens with the groups folded to one line.
 
-The Medicines tab lists every medicine that CPIC pairs, at level A, A/B or B, with a gene PharmCAT
-calls (`src/genokeeper/resources/drugs.tsv`), and any other that a PharmCAT, ClinPGx (level 1A to 2B)
-or HLA result of the run names. A state says what a source found, never that nothing else is in the gene. The
-medicine's is the first that fits:
+The Medicines tab lists every medicine that a CPIC or DPWG guideline in PharmCAT speaks of, those without one that
+CPIC pairs, at level A, A/B or B, with a gene PharmCAT calls (`src/genokeeper/resources/drugs.tsv`), and any other that a
+PharmCAT, ClinPGx (level 1A to 2B) or HLA result of the run, or a carried ClinVar record, names.
 
-- `matters`: a result for whoever prescribes (`audience`), or a pathogenic variant (ClinVar, MITOMAP) in one of its
-  genes at strong or moderate evidence;
-- `note`: a ClinPGx annotation below level 1, a pathogenic variant at weaker evidence, or a carried ClinVar
-  drug-response record with at least one review star that names the medicine;
-- `partly`: a gene not read beside one that was, a call of low reliability, a result whose effect PharmCAT does not
-  know, or a position that defines the gene and was not read (G6PD always, which PharmCAT cannot call whole);
+A medicine's state starts from its guideline. `src/genokeeper/resources/clinpgx/guidelines.tsv` holds, for each guideline in the
+pinned PharmCAT, the genes and alleles it goes by and what it asks for at each result: another dose or medicine, advice
+only, or nothing. `scripts/drug_guidelines.py` writes it from the image, by PharmCAT's own flags. The store cannot
+answer this: it keeps the strength of a recommendation, which is as strong where it is to change nothing, and no medicine
+of a gene that was not read. An FDA text counts where it asks for a change and no guideline on the medicine goes by its
+gene. The first that fits:
+
+- `matters`: the guideline asks for another dose or medicine at this result, a ClinPGx annotation or HLA allele is for
+  whoever prescribes (`audience`), or one of its genes holds a pathogenic variant (ClinVar, MITOMAP) at strong or moderate evidence;
+- `advice`: every gene was read whole, and the guideline keeps the dose and the medicine but adds advice;
+- `partly`: a gene or an HLA allele that the guideline goes by was not read, a call is of low reliability, PharmCAT does not know
+  its effect, or a position that defines the gene was not read (G6PD always, which PharmCAT cannot call whole). The line names it;
 - `not_read`: none of its genes was read;
-- `ordinary`: PharmCAT read each of its genes whole, and the result calls for no change. The page says "ordinary
-  result for the variants the guideline names", because it is about nothing else in the gene.
+- `note`: a ClinPGx annotation below level 1, a carried ClinVar drug-response record that names the medicine, a pathogenic
+  variant at weaker evidence, or one copy of a variant for a recessive disease;
+- `ordinary`: PharmCAT read each of the guideline's genes whole, and the guideline asks for no change. The page says
+  "ordinary result for the variants the guideline names", because it is about nothing else in the gene;
+- `no_guideline`: no CPIC or DPWG guideline covers it; the lines say what was read.
 
-An annotation whose text gives no direction for the genotype says so in its line and changes no state.
+So one gene can matter for one medicine and change nothing for another: a normal CYP3A5 asks for more tacrolimus, and
+HLA-B\*57:01 is about abacavir, not allopurinol. A drug gene's result is `ordinary` in the Results tab only when no guideline asks
+for a change at it, except a CFTR gene with no variant, since ivacaftor is for people with cystic fibrosis. An annotation whose text gives no direction for the genotype, or speaks only of a dose or of
+clearance, says so in its line and changes no state.
 
 Under the genes, "Also on this gene" counts what else the run holds there (`genokeeper.medicines.held`), and each
 count opens its rows: weak or unconfirmed notes about medicines, sites whose genotype was not read, results whose
-effect is not settled, unconfirmed long changes, and other results, a kind added later included. The counts
+effect is not settled, damaging variants read with low reliability, unconfirmed long changes, and other results, a kind added later included. The counts
 change no state. Left out are a variant that is not carried, one that ClinVar calls benign, a run of homozygosity,
 and a GWAS association whose trait is not about a medicine. A result belongs to a gene by its place, the variant's or
 any span its claim names, over the gene's body and 3,000 bases on either side (none in mitochondrial DNA, whose
 genes stand side by side), and by the gene it names: ClinVar files variants of UGT1A1 under UGT1A, and of G6PD
 under IKBKG. That margin takes in the promoter and every position PharmCAT reads outside a gene's body, the
-farthest being IFNL3's at 2.9 kb.
+farthest being IFNL3's at 2.9 kb. A pathogenic variant in the margin under another gene's name is
+that gene's and moves no medicine.
 
 One sentence at the top of the tab names the genes that the run searched for long deletions, by the run's own record;
 a run from a VCF searched none.
@@ -1616,8 +1628,7 @@ one, a medicine's level or its dose. The catalog's mapped trait decides, by thes
 exercise and of a diet too, and those count with the rest; so does an association that names no trait. "Use
 measurement" does not count: who takes a medicine is who has the disease.
 
-The tab follows no threshold. ClinVar's drug records stay in the Results list, and there is no line for a medicine that only they
-name: they are graded on the same sources or have no review. Results of the closed topic are never in this tab.
+The tab follows no threshold. Results of the closed topic are never in this tab.
 
 The page holds English and Russian. The EN / RU switch at its top changes the language in place: the
 tab, the filters, the open rows and the scroll position stay, and the browser remembers the choice

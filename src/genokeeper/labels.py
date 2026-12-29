@@ -14,6 +14,7 @@ from functools import cache
 from importlib.resources import files
 from typing import Any
 
+from genokeeper import guidelines
 from genokeeper.repeats.loci import RepeatClass
 from genokeeper.sources.repeats import REPEATS_TOOL, SECOND_UNSETTLED
 from genokeeper.store.db import Kind, Topic
@@ -63,8 +64,9 @@ def _listed() -> dict[str, frozenset[str]]:
     }
 
 
-def _typical(kind: str, claim: dict[str, Any], call: dict[str, Any]) -> bool:
-    if kind not in (Kind.FINDING, Kind.NON_FINDING):
+def _typical(statement: dict[str, Any], claim: dict[str, Any]) -> bool:
+    call = statement["gene_call"] or {}
+    if statement["kind"] not in (Kind.FINDING, Kind.NON_FINDING):
         return False
     if claim.get("type") == "repeat_expansion":
         return claim.get("class") == RepeatClass.NORMAL
@@ -73,11 +75,16 @@ def _typical(kind: str, claim: dict[str, Any], call: dict[str, Any]) -> bool:
     phenotype = call.get("phenotype")
     if claim.get("type") != "pharmcat_gene" or phenotype is None:
         return False
-    if all(_TYPICAL.fullmatch(part) for part in phenotype.split("; ")):
-        return True
     alleles = (call.get("diplotype") or "").split("/")
     reference = all(_REFERENCE_ALLELE.fullmatch(a) for a in alleles)
-    return reference and _TYPICAL_AT_REFERENCE.fullmatch(phenotype) is not None
+    if reference and _TYPICAL_AT_REFERENCE.fullmatch(phenotype):
+        return True
+    # What a guideline asks for comes before the term: a normal CYP3A5 needs more tacrolimus.
+    asked = guidelines.of_gene(statement["gene"], call)
+    if guidelines.Asks.CHANGE in asked:
+        return False
+    usual = all(_TYPICAL.fullmatch(part) for part in phenotype.split("; "))
+    return usual or asked == {guidelines.Asks.NONE}
 
 
 @cache
@@ -139,7 +146,7 @@ def _audience(
 def labels(statement: dict[str, Any]) -> dict[str, Any]:
     """The labels of a statement in `genokeeper.query`'s shape."""
     claim = statement["claim"] if isinstance(statement["claim"], dict) else {}
-    typical = _typical(statement["kind"], claim, statement["gene_call"] or {})
+    typical = _typical(statement, claim)
     return {
         "audience": _audience(statement, claim, typical),
         "typical": typical,
