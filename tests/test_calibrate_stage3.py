@@ -118,17 +118,19 @@ def test_measure_keeps_an_exact_call_of_a_size_that_is_no_normal() -> None:
     assert measure({"pcr": wrong}, truth, LOCI)[0]["ATXN2"] == FALSE_CALL
 
 
-@pytest.mark.parametrize("cut", ["interval", "allele"])
-def test_measure_withholds_a_right_size_the_reads_do_not_settle(cut: str) -> None:
+@pytest.mark.parametrize("ci", [(26, 30), (30, 40), None])
+def test_measure_withholds_a_right_size_the_reads_do_not_settle(
+    ci: tuple[int, int] | None,
+) -> None:
     """ATXN2 sized 22/30 as the truth has it, the 30 with an interval from the normal range
-    up, or not called at all."""
+    up, or up into the sizes that cause disease, or not called at all."""
     hg002 = _hg002()
     found = _sized(hg002, "ATXN2", 22, 30)
     assert found.repeats is not None
     variant = LOCI["ATXN2"].variant_id
     call = found.repeats[variant]
     low, high = call.alleles
-    alleles = (low, replace(high, ci=(26, 30))) if cut == "interval" else (low,)
+    alleles = (low, replace(high, ci=ci)) if ci else (low,)
     calls = dict(found.repeats) | {variant: replace(call, alleles=alleles)}
     truth = _truth(hg002) | {"ATXN2": (22, 30)}
     withheld, _, _ = measure({"pcr": replace(found, repeats=calls)}, truth, LOCI)
