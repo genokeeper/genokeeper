@@ -934,7 +934,7 @@ def package(
         )
         # The site's header in the dashboard's banner slot, which escapes what it is given.
         page = (work / "dashboard.html").read_text(encoding="utf-8")
-        slot = '<main class="frame"><details class="frame-note">'
+        slot = '<main class="frame"><details class="frame-note" lang="en">'
         assert page.count(slot) == 1, "the dashboard's banner slot moved"
         page = page.replace(slot, slot.replace("<details", f"{header()}<details"))
         page, titles = re.subn(r"<title>[^<]*</title>", _dashboard_head(), page)

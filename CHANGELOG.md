@@ -73,6 +73,10 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   closed, no list, count, search or change includes it. One card, the same on every page whatever was found, opens it
   until the page is loaded again. It is no protection: the page's file still holds these results, and so do
   `genokeeper query` and the other commands.
+- **The dashboard now holds English and Russian, with an EN / RU switch at the top.** It works offline, keeps the
+  tab, the filters, the open rows and your place, and the browser remembers the choice where it allows that.
+  `--lang` and `GENOKEEPER_LANG` now set only the language the page first opens in. Explanations written in one
+  language are shown in it on both.
 - **Each row on the dashboard says how accurate it is and which ordinary test answers better**: the measured chance
   that the reading is wrong, or that nobody measured it, and, for example, a cholesterol blood test beside the
   cholesterol score or MLPA beside a deletion.
