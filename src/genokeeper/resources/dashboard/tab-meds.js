@@ -7,13 +7,13 @@ let medState = "";
 // line; any other as its row in the Results tab does, with how accurate it is and the ordinary
 // test that answers better. Of an HLA result, only the alleles this medicine's guideline names.
 function medicineGene({ gene, id, state: known, alleles }, asks) {
-  const f = data.items[id];
+  const f = data.items[id] && item(id);
   const said = M.medicine_lines[known === "not_read" && gene.includes("*") ? "allele" : known] ?? M.medicine_states[known];
   const typed = alleles && phenotypeText(alleles);
   if (!f) return el("div", "", `${gene}: ${said}`);
   if (known === "read" && !asks) return el("div", "", `${gene}: ${said}, ${typed || f.gene_call.diplotype}`);
   const line = el("div", "", `${gene}: ${typed || headline(f)}${known === "partly" ? `; ${said}` : ""}`);
-  line.append(el("div", "note", markerLine(f)), accuracy(f));
+  line.append(el("div", "note", markerLine(f)), accuracy(f), ...heldBack(f));
   return line;
 }
 

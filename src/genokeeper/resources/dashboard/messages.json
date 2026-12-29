@@ -21,6 +21,7 @@
   "tab_meds": {"en": "Medicines", "ru": "Лекарства"},
   "tab_checks": {"en": "What was checked", "ru": "Что проверено"},
   "tab_changes": {"en": "Changes", "ru": "Изменения"},
+  "tab_sheet": {"en": "Doctor sheet", "ru": "Для врача"},
   "search_label": {"en": "Search", "ru": "Поиск"},
   "search_placeholder": {
     "en": "Search: a drug, a disease, a gene…",
@@ -152,6 +153,9 @@
   "accuracy_over": {"en": "Chance that this reading is wrong: over {p}", "ru": "Вероятность ошибки чтения: больше {p}"},
   "accuracy_score": {"en": "A tendency, not a diagnosis; for one person the score is approximate", "ru": "Склонность, а не диагноз; для одного человека оценка приблизительна"},
   "accuracy_unmeasured": {"en": "Chance of error not measured", "ru": "Вероятность ошибки не измерена"},
+  "held_back": {"en": "This record says more, which not everyone wants to read.", "ru": "В записи есть ещё сведения, которые не все хотят читать."},
+  "held_back_open": {"en": "Show it", "ru": "Показать"},
+  "held_back_names": {"en": "The record also names: {names}", "ru": "В записи названы ещё: {names}"},
   "better_test": {"en": "more exact", "ru": "точнее"},
   "better_tests": {
     "en": {
@@ -242,7 +246,8 @@
   "drug_response": {"en": "response to {drugs}", "ru": "ответ на лечение: {drugs}"},
   "drug_response_clinpgx": {"en": "response to {drugs}, ClinPGx level {level}", "ru": "ответ на лечение: {drugs}; уровень ClinPGx {level}"},
   "more": {"en": " +{n} more", "ru": " и ещё {n}"},
-  "two_copies": {"en": "; only with two damaged copies: {names}", "ru": "; только при двух повреждённых копиях: {names}"},
+  "two_copies": {"en": "only with two damaged copies: {names}", "ru": "только при двух повреждённых копиях: {names}"},
+  "two_copies_only": {"en": "ClinVar's record names only diseases that need two damaged copies: {names}", "ru": "в записи ClinVar названы только болезни, для которых нужны две повреждённые копии: {names}"},
   "excluded": {"en": "Excluded by screening", "ru": "Исключено скринингом"},
   "count": {
     "en": {"one": "Showing {shown} of {total} result · actionable first", "other": "Showing {shown} of {total} results · actionable first"},

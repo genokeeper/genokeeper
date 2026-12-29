@@ -3,7 +3,8 @@
 # site: any statement at the rsID, as APOE's epsilon genotype itself tells the risk of Alzheimer's.
 # gene: a statement on the gene that names one of the diseases below, or names no disease at all; one that names only another disease (APOE's high cholesterol, LRRK2's lung disease) is not marked.
 # repeat: only the gene's repeat, its other variants cause other diseases.
-# condition: a regular expression looked for in each disease the claim names, in lower case; in any other gene it counts only when every named disease matches, so that a result a doctor can act on stays in view.
+# condition: a regular expression for words that mean one of the diseases, looked for in any text in lower case (a name, a note, a sentence, in English or Russian). In a gene that is not listed a result is marked only when every disease it names matches, so that a result a doctor can act on stays in view.
+# other: a regular expression for another disease whose name holds such words. It is taken out of the text before `condition` is looked for, so it says only the words of that one name: never `^`, `$` or `.*`, which would answer by what stands around the name.
 # Left out on purpose: what a treatment changes or childhood brings (Wolff-Parkinson-White, dystonia-parkinsonism, recessive and childhood ataxias), and the small-vessel diseases, whose strokes are preventable in part.
 kind	value	disease
 site	rs429358	Alzheimer's disease
@@ -58,15 +59,17 @@ repeat	NOTCH2NLC	neuronal intranuclear inclusion disease
 condition	alzheimer	Alzheimer's disease
 condition	dementia	dementia
 condition	frontotemporal	frontotemporal dementia
-condition	(?<![\w-])pick disease	frontotemporal dementia
+condition	pick('s)? disease	frontotemporal dementia
 condition	primary progressive (non fluent )?aphasia	frontotemporal dementia
 condition	supranuclear (palsy|ophthalmoplegia)	progressive supranuclear palsy
 condition	corticobasal	corticobasal degeneration
 condition	neuronal ceroid lipofuscinosis type 11	GRN: one copy of the same variants causes frontotemporal dementia
 condition	amyotrophic lateral sclerosis	ALS
-condition	^(?!.*(childhood|spinal)).*(?<!lower )motor neuron disease	ALS
-condition	parkinson('s)? disease	Parkinson's disease
+condition	motor neuron disease	ALS
+condition	parkinson	Parkinson's disease
+condition	multiple system atrophy	multiple system atrophy
 condition	huntington	Huntington's disease
+condition	prion disease	prion disease
 condition	creutzfeldt	prion disease
 condition	gerstmann	prion disease
 condition	fatal familial insomnia	prion disease
@@ -77,4 +80,69 @@ condition	neuronal intranuclear inclusion	neuronal intranuclear inclusion diseas
 condition	machado-joseph	spinocerebellar ataxia 3
 condition	dentatorubral	dentatorubral-pallidoluysian atrophy
 condition	vestibular areflexia	CANVAS
-condition	^(?!.*(recessive|childhood|infantile|early-onset|x-linked|deafness|sideroblastic|type 29|27a)).*spinocerebellar ataxia	a late dominant ataxia
+condition	spinocerebellar ataxia	a late dominant ataxia
+condition	\bals\b	ALS
+condition	lewy bod(y|ies)	dementia
+condition	альцгеймер	Alzheimer's disease
+condition	деменци	dementia
+condition	тел\w+ леви\b	dementia
+condition	лобно-височн|фронтотемпоральн	frontotemporal dementia
+condition	болезн\w+ пика\b	frontotemporal dementia
+condition	первичн\w+ прогрессирующ\w+ (\w+ )?афази	frontotemporal dementia
+condition	(надъядерн|супрануклеарн)\w+ (паралич|офтальмоплеги)	progressive supranuclear palsy
+condition	кортико-?базальн	corticobasal degeneration
+condition	цероидн\w+ липофусциноз\w* (тип\w* )?11\b	GRN: one copy of the same variants causes frontotemporal dementia
+condition	амиотрофическ\w+ (боков|латеральн)\w+ склероз|боков\w+ амиотрофическ\w+ склероз	ALS
+condition	\bбас\b	ALS
+condition	болезн\w+ (двигательного нейрона|мотонейрона)	ALS
+condition	паркинсон	Parkinson's disease
+condition	(мультисистемн|множественн\w+ системн)\w+ атрофи	multiple system atrophy
+condition	(ген|хен|хан)тингтон	Huntington's disease
+condition	прионн\w+ (болезн|заболевани)	prion disease
+condition	кре[йи]т?цфельдт	prion disease
+condition	герстман	prion disease
+condition	(фатальн|смертельн)\w+ семейн\w+ бессонниц|семейн\w+ (фатальн|смертельн)\w+ бессонниц	prion disease
+condition	(губчат|губкообразн|спонгиоформн)\w+ энцефалопати	prion disease
+condition	\bкуру\b	prion disease
+condition	амилоидн\w+ ангиопати	cerebral amyloid angiopathy
+condition	нейрональн\w+ внутриядерн\w+ включени|болезн\w+ внутриядерн\w+ (нейрональн\w+ )?включени	neuronal intranuclear inclusion disease
+condition	мачадо	spinocerebellar ataxia 3
+condition	дентато-?рубр	dentatorubral-pallidoluysian atrophy
+condition	вестибулярн\w+ арефлекси	CANVAS
+condition	(спиноцеребеллярн|спиномозжечков)\w+ атакси	a late dominant ataxia
+other	niemann-pick( disease)?	Niemann-Pick disease
+other	wolff-parkinson-white	a heart rhythm disease
+other	lower motor neuron disease	a childhood muscle weakness
+other	dystonia[- ]parkinsonism	dystonia-parkinsonism
+other	parkinsonism-dystonia	dystonia-parkinsonism
+other	(early[- ]onset|juvenile|x-linked) parkinsonism	a parkinsonism that starts early
+other	young adult-onset parkinsonism	a parkinsonism that starts early
+other	hemiparkinsonism	a parkinsonism that starts early
+other	parkinsonism with (polyneuropathy|spasticity)	a parkinsonism that starts early
+other	parkinsonism due to atp13a2 deficiency	a parkinsonism that starts early
+other	parkinsonism/melas	a mitochondrial disease of childhood
+other	with parkinsonism (or other movement abnormalities|and cognitive impairment)	a childhood disorder with parkinsonism
+other	parkinsonian[- ]pyramidal syndrome	a parkinsonism that starts early
+other	vascular parkinsonism	a small-vessel disease
+other	autosomal recessive (slowly progressive )?spinocerebellar ataxia	a recessive ataxia
+other	spinocerebellar ataxia, autosomal recessive(?=,? (\d|with))	a recessive ataxia
+other	spinocerebellar ataxia with axonal neuropathy	a recessive ataxia
+other	infantile[- ]onset spinocerebellar ataxia	a childhood ataxia
+other	spinocerebellar ataxia 42, early-onset	a childhood ataxia
+other	spinocerebellar ataxia (type )?(27a|29)\b	a childhood ataxia
+other	spinocerebellar ataxia, x-linked	an X-linked ataxia
+other	sideroblastic anemia (with|and) spinocerebellar ataxia	an X-linked anemia
+other	[a-z]+-induced parkinsonism	a medicine's side effect
+other	tardive dyskinesia(,| or) parkinsonism	a medicine's side effect
+other	motor neuron disease (of|in) (childhood|children|infancy|infants)	spinal muscular atrophy
+other	spinal muscular atrophy( \(sma\))?(,| is) an? (\w+ ){0,2}motor neuron disease	spinal muscular atrophy
+other	спинальн\w+ мышечн\w+ атрофи\w+( \(сма\))?(,| -)( это)? (\w+ ){0,2}болезн\w+ (двигательного нейрона|мотонейрона)	spinal muscular atrophy
+other	вольфа ?- ?паркинсона ?- ?уайта	a heart rhythm disease
+other	дистони\w+[- ]паркинсонизм\w*|паркинсонизм\w*-дистони\w+	dystonia-parkinsonism
+other	(ранн|ювенильн|x-сцепленн)\w+ паркинсонизм\w*	a parkinsonism that starts early
+other	сосудист\w+ паркинсонизм\w*	a small-vessel disease
+other	(лекарственн|нейролептическ)\w+ паркинсонизм\w*	a medicine's side effect
+other	(рецессивн|x-сцепленн|младенческ|инфантильн|детск)\w+ (спиноцеребеллярн|спиномозжечков)\w+ атакси\w*	a recessive, X-linked or childhood ataxia
+other	(спиноцеребеллярн|спиномозжечков)\w+ атакси\w* с (младенческим началом|аксональной нейропатией)	a recessive or childhood ataxia
+other	(спиноцеребеллярн|спиномозжечков)\w+ атакси\w* (типа? )?(27[aа]|29)\b	a childhood ataxia
+other	may als influence	a misprint of "may also" in ClinPGx's texts

@@ -1,0 +1,105 @@
+{
+  "sheet_send": {
+    "en": "Print this page or save it as a PDF, and send that. Do not send the file of this dashboard: it holds every result, the hidden ones too.",
+    "ru": "Распечатайте эту страницу или сохраните её в PDF и отправьте. Файл самой панели не отправляйте: в нём все результаты, и скрытые тоже."
+  },
+  "sheet_print": {"en": "Print or save as PDF", "ru": "Напечатать или сохранить в PDF"},
+  "sheet_title": {"en": "Genome reading: a summary for a doctor", "ru": "Чтение генома: сводка для врача"},
+  "sheet_about": {
+    "en": "An open-source program made this page from whole-genome sequencing data (short reads), not a clinical laboratory. Any result here has to be confirmed in a laboratory before a decision rests on it.",
+    "ru": "Эту страницу составила программа с открытым кодом по данным полногеномного секвенирования (короткие прочтения), а не клиническая лаборатория. Прежде чем опираться на любой результат отсюда, его нужно подтвердить в лаборатории."
+  },
+  "sheet_groups": {
+    "en": {"doctor": "Results that bear on a disease", "prescriber": "Results that bear on medicines", "family": "Results that bear on family planning"},
+    "ru": {"doctor": "Результаты о болезнях", "prescriber": "Результаты о лекарствах", "family": "Результаты для планирования семьи"}
+  },
+  "sheet_medicines": {"en": "Medicines", "ru": "Лекарства"},
+  "sheet_empty": {
+    "en": "There is no such result on this page. That rules nothing out: not every cause was checked.",
+    "ru": "Таких результатов на этой странице нет. Это ничего не исключает: проверены не все причины."
+  },
+  "sheet_headers": {
+    "en": "This page tells the browser to print no address. If the preview still shows a line with a file's path at the edge of the sheet, switch off “Headers and footers” in the print window.",
+    "ru": "Страница просит браузер не печатать адрес. Если в предпросмотре у края листа всё же видна строка с путём к файлу, выключите в окне печати «Колонтитулы»."
+  },
+  "sheet_no_disease": {"en": "ClinVar names no disease", "ru": "болезнь в ClinVar не названа"},
+  "sheet_copies": {"en": {"1": "One copy", "2": "Two copies"}, "ru": {"1": "Одна копия", "2": "Две копии"}},
+  "sheet_means": {
+    "en": {
+      "carrier": "For the recessive disease of this gene, a carrier, usually without signs of it. It matters when planning children: a child can be ill if the other parent also carries a change in this gene.",
+      "carrier_or_ill": "For the recessive disease of this gene, a carrier, usually without signs of it. The record also names a dominant disease, for which one copy is enough.",
+      "x_linked": "The gene is on the X chromosome: a woman with one copy can have ill sons, and can fall ill herself.",
+      "one_enough": "One changed copy of this gene can be enough for a disease. Not everybody who has it falls ill.",
+      "raises_risk": "It raises the risk. Many people who have it never fall ill.",
+      "unknown": "This program does not know whether one changed copy of this gene is enough for a disease or both are needed.",
+      "both": "Both copies of the gene carry the change, so the disease can develop.",
+      "only_copy": "It is the only copy: a man has one X and one Y chromosome. The disease can develop.",
+      "pair": "The other copy of the gene carries another change, so the disease can develop.",
+      "pair_unknown": "The same gene holds another change. If the two are on different copies of the gene, the disease can develop; on which copies they are is not known."
+    },
+    "ru": {
+      "carrier": "Для рецессивной болезни этого гена это носительство, обычно без её признаков. Оно важно при планировании детей: ребёнок может заболеть, если у второго родителя тоже есть изменение в этом гене.",
+      "carrier_or_ill": "Для рецессивной болезни этого гена это носительство, обычно без её признаков. Но в записи названа и доминантная болезнь, для которой хватает одной копии.",
+      "x_linked": "Ген лежит на X-хромосоме: у женщины с одной копией могут болеть сыновья, и она может заболеть сама.",
+      "one_enough": "Одной изменённой копии этого гена может хватить для болезни. Заболевают не все, у кого она есть.",
+      "raises_risk": "Риск повышен. Многие, у кого это есть, никогда не заболевают.",
+      "unknown": "Программа не знает, хватает ли для болезни одной изменённой копии этого гена или нужны обе.",
+      "both": "Изменение есть в обеих копиях гена, поэтому болезнь может развиться.",
+      "only_copy": "Это единственная копия: у мужчины одна X- и одна Y-хромосома. Болезнь может развиться.",
+      "pair": "Во второй копии гена есть другое изменение, поэтому болезнь может развиться.",
+      "pair_unknown": "В том же гене есть ещё одно изменение. Если они в разных копиях гена, болезнь может развиться; в каких они копиях, неизвестно."
+    }
+  },
+  "sheet_caution": {"en": "Note", "ru": "Важно"},
+  "sheet_medicine_lists": {
+    "en": {
+      "not_read": "Genes and alleles not read",
+      "partly": "Genes read in part, or whose result has an unknown effect",
+      "apart": "Medicines with a result that is not printed here",
+      "advice": "Medicines for which the guideline keeps the dose and adds advice",
+      "no_guideline": "Medicines that no dosing guideline here covers"
+    },
+    "ru": {
+      "not_read": "Гены и аллели не прочитаны",
+      "partly": "Гены прочитаны не полностью или влияние результата неизвестно",
+      "apart": "Препараты, для которых есть результат, но здесь он не напечатан",
+      "advice": "Препараты, для которых руководство оставляет дозу прежней, но даёт совет",
+      "no_guideline": "Препараты, для которых здесь нет руководства по дозам"
+    }
+  },
+  "sheet_tests": {
+    "en": {"not_checked": "Tests people ask about: not checked at all", "partly": "Tests people ask about: checked in part", "checked": "Tests people ask about: checked"},
+    "ru": {"not_checked": "О чём часто спрашивают: совсем не проверено", "partly": "О чём часто спрашивают: проверено частично", "checked": "О чём часто спрашивают: проверено"}
+  },
+  "sheet_shared": {"en": "For every line here: {reasons}.", "ru": "Для каждой строки здесь: {reasons}."},
+  "sheet_left_out": {"en": "Left out of this page", "ru": "Чего на этой странице нет"},
+  "sheet_kinds": {
+    "en": {
+      "misread": "results on diseases, medicines or family planning that were read unreliably",
+      "doubtful": "such results with weak or conflicting evidence",
+      "unread": "places and checks without an answer",
+      "unchecked": "weak scores and values that nobody could check",
+      "watched": "values that are only watched, such as a repeat of borderline length",
+      "folded": "results folded in the list, and those named there as excluded or without a finding",
+      "scores": "polygenic scores",
+      "interest": "results of interest only (traits, ancestry, blood groups, research notes)",
+      "research": "research associations"
+    },
+    "ru": {
+      "misread": "результаты о болезнях, лекарствах и планировании семьи, прочитанные ненадёжно",
+      "doubtful": "такие же результаты со слабыми или противоречивыми данными",
+      "unread": "места и проверки без ответа",
+      "unchecked": "слабые оценки и значения, которые никто не смог проверить",
+      "watched": "значения, за которыми только наблюдают, например повтор пограничной длины",
+      "folded": "результаты, которые в списке свёрнуты, и те, что названы там исключёнными или без находки",
+      "scores": "полигенные оценки",
+      "interest": "результаты просто для интереса (признаки, происхождение, группы крови, исследовательские записи)",
+      "research": "исследовательские ассоциации"
+    }
+  },
+  "sheet_left_out_kinds": {"en": "By kind and number: {kinds}. They are in the dashboard itself.", "ru": "По видам и числу: {kinds}. Они есть в самой панели."},
+  "sheet_closed": {
+    "en": "Nothing on dementia and brain disease that starts late in life is ever printed here, whether or not anything was found.",
+    "ru": "О деменции и болезнях мозга с поздним началом здесь никогда ничего не печатается, нашлось что-нибудь или нет."
+  }
+}

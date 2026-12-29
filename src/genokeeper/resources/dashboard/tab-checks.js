@@ -8,6 +8,9 @@ const geneList = (genes) => (genes.length > GENES_SHOWN
   ? t("check_genes_more", { genes: genes.slice(0, GENES_SHOWN).join(", "), n: genes.length - GENES_SHOWN })
   : genes.join(", "));
 
+// What was not read, with its genes where it is not every gene of the line.
+const unreadText = (check, reason, genes) => (genes.length < check.genes.length ? `${geneList(genes)}: ` : "") + M.check_reasons[reason];
+
 // The results on `gene`, of the topics that speak of a disease: those the Results tab shows at
 // its default thresholds, then those only its lowest thresholds show. A button opens them there.
 function checkResults(gene) {
@@ -31,11 +34,7 @@ function checkLine(check) {
   const line = el("tr");
   const [name, known, read] = [el("td"), el("td", "", M.check_states[check.state]), el("td")];
   name.append(...check.names[lang].map((text) => el("div", "", text)), el("div", "note", geneList(check.genes)));
-  // The genes are named where the reason is not every gene's.
-  for (const [reason, genes] of Object.entries(check.reasons)) {
-    const text = M.check_reasons[reason];
-    read.append(el("div", "", genes.length < check.genes.length ? `${geneList(genes)}: ${text}` : text));
-  }
+  for (const [reason, genes] of Object.entries(check.reasons)) read.append(el("div", "", unreadText(check, reason, genes)));
   if (check.blind) read.append(labelled(t("check_blind"), check.blind[lang]), el("br"), labelled(t("check_better"), check.better[lang]));
   for (const open of check.genes.flatMap(checkResults)) read.append(el("div"), open);
   line.append(name, known, read);
@@ -44,7 +43,7 @@ function checkLine(check) {
 
 function renderChecks() {
   document.getElementById("checks-about").textContent = t("checks_about", { tab: t("tab_feed") });
-  document.getElementById("checks-unseen").textContent = t("checks_unseen", { tab: t("tab_feed") });
+  document.getElementById("checks-unseen").textContent = `${t("checks_unseen_always")} ${t("checks_unseen", { tab: t("tab_feed") })}`;
   const q = state.search.trim().toLowerCase();
   const matches = (check) => shows(check.id) && [...check.genes, ...Object.values(check.names).flat()].some((text) => text.toLowerCase().includes(q));
   const familiar = data.checks.familiar.filter(matches);

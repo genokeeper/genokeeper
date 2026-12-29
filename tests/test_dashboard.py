@@ -15,6 +15,7 @@ from itertools import product
 from pathlib import Path
 from typing import Any
 from unittest.mock import ANY
+from urllib.parse import quote
 
 import duckdb
 import pytest
@@ -35,8 +36,9 @@ from genokeeper.changes import NO_BASE, report
 from genokeeper.cli import main
 from genokeeper.config import DEMO_MARKER, Paths
 from genokeeper.dashboard import payload, render
+from genokeeper.evidence.clinvar import DOMINANT_NOTE
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE, load_medlineplus
-from genokeeper.explain import MODEL, explain, lookup, watch_items
+from genokeeper.explain import MODEL, Explanation, explain, lookup, watch_items
 from genokeeper.history import Change, diff, kind_of, states, trusted_ids
 from genokeeper.insertions import INSERTION_WORDING
 from genokeeper.lang import LANGUAGES, Language
@@ -149,7 +151,15 @@ def test_items_hold_every_finding_once(con: duckdb.DuckDBPyConnection) -> None:
         {
             k: v
             for k, v in item.items()
-            if k not in ("explanations", "better_test", "search")
+            if k
+            not in (
+                "explanations",
+                "better_test",
+                "diseases",
+                "copies_mean",
+                "search",
+                "behind",
+            )
         }
         for item in data["items"].values()
     ] == loosest.findings
@@ -1164,7 +1174,8 @@ document.getElementById("data").textContent = fs.readFileSync(process.argv[3], "
 const urls = [];
 const location = { hash: process.argv[4] };
 const history = { replaceState: (state, title, url) => urls.push(url) };
-const window = Object.assign(new Node("window"), { scrollY: 0, scrollBy: (x, y) => { window.scrollY += y; } });
+let prints = 0;
+const window = Object.assign(new Node("window"), { scrollY: 0, print: () => { prints += 1; }, scrollBy: (x, y) => { window.scrollY += y; } });
 const kept = process.argv[7] ? { "genokeeper-lang": process.argv[7] } : {};
 // "refused": a browser that keeps nothing for a page and throws when asked.
 const allowed = () => { if (process.argv[7] === "refused") throw new Error("SecurityError"); };
@@ -1194,12 +1205,16 @@ for (const [spec, value, type] of JSON.parse(process.argv[5])) {
     continue;
   }
   const found = id === "window" ? window : document.getElementById(id);
+  if (at === "line") { // the first line of a table
+    for (const listener of found.nodes().find((n) => n.className === "line").listeners[type]) listener();
+    continue;
+  }
   const node = at ? found.nodes().filter((n) => n.tag === "button")[at] : found;
   if (node === window) location.hash = value;
   else node.value = value;
   for (const listener of node.listeners[type] ?? []) listener();
 }
-const out = { "#scroll": { y: window.scrollY }, "#history": { urls }, "#reads": { count: reads }, "#storage": kept, "#lang": document.documentElement.attrs };
+const out = { "#scroll": { y: window.scrollY }, "#history": { urls }, "#reads": { count: reads }, "#prints": { count: prints }, "#storage": kept, "#lang": document.documentElement.attrs };
 for (const [id, node] of Object.entries(byId)) {
   const { className, hidden, value, attrs } = node;
   const picked = [(n) => n.tag === "button", (n) => n.attrs.title, (n) => n.tag === "details", (n) => n.attrs.lang];
@@ -1713,7 +1728,7 @@ def test_a_closed_topic_shows_no_sign_of_what_it_holds(tmp_path: Path) -> None:
         ["apoe:APOE", "clinvar:50"],
     )
     hashes = ("", "#rel=0&ev=0", "#rel=2&ev=3", "#q=huntington", "#topic=risks")
-    for url_hash in (*hashes, "#tab=checks", "#tab=checks&q=huntington"):
+    for url_hash in (*hashes, "#tab=checks", "#tab=checks&q=huntington", "#tab=sheet"):
         assert _rendered(held, tmp_path, url_hash) == {
             **_rendered(without, tmp_path, url_hash),
             "data": ANY,
@@ -1735,6 +1750,160 @@ def test_a_closed_topic_shows_no_sign_of_what_it_holds(tmp_path: Path) -> None:
         assert all(again[k]["text"] == first[k]["text"] for k in first if k[0] != "#")
 
 
+OPEN_NAMES = ["Gaucher_disease", "Gaucher_disease_type_II", "Gaucher_disease_type_III"]
+TOPIC_NAMES = ["Parkinson_disease,_late-onset", "Late_onset_dementia_due_to_Lewy_body_disease"]  # fmt: skip
+TOPIC_WORDS = re.compile(
+    r"parkinson|dementia|lewy|паркинсон|деменц|леви|dominant|доминант", re.IGNORECASE
+)
+MIXED = {
+    "last": [*OPEN_NAMES, *TOPIC_NAMES],
+    "first": [*TOPIC_NAMES, *OPEN_NAMES],
+    "between": [TOPIC_NAMES[0], OPEN_NAMES[0], TOPIC_NAMES[1], *OPEN_NAMES[1:]],
+    "the note alone": OPEN_NAMES,
+}
+
+
+def _mixed(names: list[str], tmp_path: Path, **row: Any) -> dict[str, Any]:
+    """The page of one record, and the note its grading stores with it."""
+    note = DOMINANT_NOTE.format("Parkinson disease, late-onset")
+    tmp_path.mkdir(exist_ok=True)
+    con = connect(tmp_path / "mixed.duckdb")
+    own = {
+        "gene": "GBA1",
+        "topic": "carrier",
+        "condition": "|".join(names),
+        "reason": note,
+    }
+    seed(con, [Row("clinvar:4290", **{**own, **row})])
+    return payload(con, None, NO_CACHE)
+
+
+@pytest.mark.parametrize("names", MIXED.values(), ids=MIXED)
+@pytest.mark.parametrize("lang", ["en", "ru"])
+def test_a_disease_of_the_topic_beside_another_waits_for_the_click(
+    names: list[str], lang: str, tmp_path: Path
+) -> None:
+    """The row stays, with its other diseases and one line that names nothing; the click, or
+    the topic opened, shows the rest, and the sheet, where a disease is left, never says a word of it."""
+    data = {**_mixed(names, tmp_path), "lang": lang}
+    own = dashboard.messages("ru" if lang == "ru" else "en")
+    closed = _rendered(data, tmp_path)
+    row = closed["feed"]["text"]
+    assert ", ".join(OPEN_NAMES).replace("_", " ") in row
+    assert not re.search(r"\+\d", row)
+    assert not TOPIC_WORDS.search(row) and own["held_back"] in row
+    reveal = ("feed/0", "", "click")
+    for click in (reveal, OPEN_TOPIC[0]):
+        shown = _rendered(data, tmp_path, actions=[click])["feed"]["text"]
+        assert "Parkinson disease, late-onset" in shown, click
+        assert own["held_back"] not in shown and "dominant condition" in shown
+        if names != OPEN_NAMES:
+            assert "Lewy" in shown
+    sheet = [("tab-sheet", "", "click")]
+    paper = _rendered(data, tmp_path, actions=[reveal, *OPEN_TOPIC, *sheet])["sheet"]
+    said = paper["text"].replace(own["sheet_closed"], "")
+    assert "GBA1: " in said and own["sheet_copies"]["1"] in said
+    assert own["sheet_means"]["carrier"] in said
+    assert not TOPIC_WORDS.search(said) and own["held_back"] not in said
+    assert paper["text"] == _rendered(data, tmp_path, "#tab=sheet")["sheet"]["text"]
+    # Printing closes what one row's line opened, as it closes the topic.
+    printed = _rendered(data, tmp_path, actions=[reveal, ("window", "", "beforeprint")])
+    assert printed["feed"]["text"] == row
+
+
+@pytest.mark.parametrize("word", ["parkinson", "Lewy", "паркинсон", "dominant"])
+def test_a_search_for_the_topic_finds_no_record_while_it_is_closed(
+    word: str, tmp_path: Path
+) -> None:
+    """Neither typed nor in the address, whatever language; opened, it finds the record."""
+    data = _mixed(MIXED["last"], tmp_path)
+    found = _rendered(data, tmp_path, f"#q={quote(word)}")
+    typed = _rendered(data, tmp_path, actions=[("search", word, "input")])
+    for page in (found, typed):
+        assert page["feed"]["text"] == "" and "Showing 0 of 1" in page["count"]["text"]
+    if word in ("parkinson", "Lewy"):
+        opened = _rendered(data, tmp_path, f"#q={word}", OPEN_TOPIC)
+        assert "GBA1" in opened["feed"]["text"]
+    assert "GBA1" in _rendered(data, tmp_path, "#q=gaucher")["feed"]["text"]
+
+
+def test_a_record_of_the_topics_diseases_only_is_closed_whole(tmp_path: Path) -> None:
+    data = _mixed(TOPIC_NAMES, tmp_path)
+    assert data["items"]["clinvar:4290"]["behind"] is None
+    page = _rendered(data, tmp_path)
+    assert page["feed"]["text"] == "" and "of 0" in page["count"]["text"]
+    assert "Parkinson" in _rendered(data, tmp_path, "", OPEN_TOPIC)["topic"]["text"]
+
+
+def test_an_explanation_of_the_whole_record_waits_with_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A model wrote it from every name; one that names the topic on its own waits too."""
+    told = Explanation("One copy of a GBA1 change", "It also bears on Parkinson disease.", [], "claude-x")  # fmt: skip
+    monkeypatch.setattr(dashboard, "lookup", lambda *_args, **_kwargs: told)
+    for name, note in (
+        ("last", {}),
+        ("the note alone", {}),
+        ("the note alone", {"reason": None}),
+    ):
+        data = _mixed(MIXED[name], tmp_path / f"{name}{len(note)}", **note)
+        assert not TOPIC_WORDS.search(_rendered(data, tmp_path)["feed"]["text"])
+        shown = _rendered(data, tmp_path, actions=[("feed/0", "", "click")])
+        assert "bears on Parkinson" in shown["feed"]["text"]
+
+
+def test_the_medicines_tab_holds_the_same_names_back(tmp_path: Path) -> None:
+    """On the line of a finding that bears on a medicine; among the counted ones, for good."""
+    own, tab = dashboard.messages("en"), "#tab=meds&q=fluorouracil"
+    data = _mixed(MIXED["first"], tmp_path, gene="DPYD")
+    text = _rendered(data, tmp_path, tab)["meds"]["text"]
+    assert not TOPIC_WORDS.search(text) and own["held_back"] in text
+    assert "Lewy" in _rendered(data, tmp_path, tab, OPEN_TOPIC)["meds"]["text"]
+    data = _mixed(MIXED["first"], tmp_path / "counted", gene="DPYD", kind="watch", classification="Uncertain_significance")  # fmt: skip
+    text = _rendered(data, tmp_path, tab)["meds"]["text"]
+    assert "Gaucher" in text and not TOPIC_WORDS.search(text)
+
+
+def test_a_changed_note_on_the_topic_waits_for_the_click(tmp_path: Path) -> None:
+    """The Changes tab prints a reason that changed, so it asks the same question."""
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    con = sm.store(reports / "genomelab.duckdb")
+    claim = {"type": "clinvar_germline", "condition": "Gaucher_disease"}
+    note = DOMINANT_NOTE.format("Parkinson disease, late-onset")
+    for rid, reason in ((D1, "few reads"), (D3, f"few reads; {note}")):
+        rows = [_at("clinvar:2", 1002, gene="GBA1", claim=claim, reason=reason)]
+        calls = [sm.call(_vid(1002))]
+        _snapshot(con, reports / "snapshots", rid, rid[:8], rows, calls, [])
+    data = payload(con, None, NO_CACHE, reports=reports)
+    # The row is opened by a click on its line, then the note by its own.
+    row = ("changes/line", "", "click")
+    everything = "#tab=changes&rel=0&ev=0&tier=all"
+    closed = _rendered(data, tmp_path, everything, [row])["changes"]["text"]
+    assert "GBA1" in closed and "wants to read" in closed
+    assert not TOPIC_WORDS.search(closed) and "basis" not in closed
+    for click in (("changes/0", "", "click"), OPEN_TOPIC[0]):
+        shown = _rendered(data, tmp_path, everything, [row, click])["changes"]["text"]
+        assert "basis: few reads → few reads; ClinVar's record" in shown, click
+        assert "Parkinson" in shown and "wants to read" not in shown
+
+
+def test_a_changed_row_with_an_unchanged_note_holds_nothing_back(tmp_path: Path) -> None:  # fmt: skip
+    """The note is not printed there, so the row does not say that something waits."""
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    con = sm.store(reports / "genomelab.duckdb")
+    note = DOMINANT_NOTE.format("Parkinson disease, late-onset")
+    for rid, validity in ((D1, "limited"), (D3, "strong")):
+        rows = [_at("clinvar:2", 1002, gene="GBA1", validity=validity, reason=note)]
+        _snapshot(con, reports / "snapshots", rid, rid[:8], rows, [sm.call(_vid(1002))], [])  # fmt: skip
+    data = payload(con, None, NO_CACHE, reports=reports)
+    row = ("changes/line", "", "click")
+    shown = _rendered(data, tmp_path, "#tab=changes&rel=0&ev=0&tier=all", [row])
+    text = shown["changes"]["text"]
+    assert "GBA1" in text and dashboard.messages("en")["held_back"] not in text
+
+
 def test_a_row_about_one_copy_names_apart_what_needs_two(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:
@@ -1753,9 +1922,9 @@ def test_a_row_about_one_copy_names_apart_what_needs_two(
         ],
     )
     text = _rendered(payload(con, None, NO_CACHE), tmp_path)["feed"]["text"]
-    two = "only with two damaged copies: Saldino-Mainzer dysplasia, Retinitis pigmentosa 80"
-    assert f"Pathogenic, {claim['condition']}; {two}" in text
-    assert f"Pathogenic; {two}" in text
+    two = "two damaged copies: Saldino-Mainzer dysplasia, Retinitis pigmentosa 80"
+    assert f"Pathogenic, {claim['condition']}; only with {two}" in text
+    assert f"Pathogenic; ClinVar's record names only diseases that need {two}" in text
 
 
 def test_an_older_claim_on_the_topic_closes_nothing(tmp_path: Path) -> None:
@@ -2545,7 +2714,7 @@ def test_the_weak_section_is_no_finding(tmp_path: Path) -> None:
     for name in ("подагра", "gout"):  # a name is found in either language
         switched = _rendered(data, tmp_path, f"#q={name}", [("lang-ru", "", "click")])
         assert "меньше чем на 75%: 1\nподагра (PGS7)" in switched["weak"]["text"]
-    assert "@media print { #weak { display: none; } }" in _resource("dashboard.css")
+    assert "#weak," in _resource("dashboard.css").partition("@media print {")[2]
 
 
 def test_the_russian_page_names_a_sources_terms_in_russian(tmp_path: Path) -> None:

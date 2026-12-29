@@ -59,6 +59,29 @@ const TABS = bare({});
 const closed = new Set(data.closed);
 let topicOpen = false;
 const shows = (id) => topicOpen || !closed.has(id);
+// What a record says of the closed topic beside something else is in its `behind`
+// (`genokeeper.labels.aside`): every tab but the sheet asks for a record here, and has it
+// whole once the topic, or that record alone (`revealed`), is opened.
+const revealed = new Set();
+const whole = (f) => (f.behind && (topicOpen || revealed.has(f.id)) ? { ...f, ...f.behind, behind: null, opened: f.behind } : f);
+const item = (id) => whole(data.items[id]);
+// The one line of a record with something held back: it names nothing, and opens the rest. Then
+// the line says what was held back: the diseases, else the note that names them.
+function heldBack(f) {
+  if (f.opened?.names.length) return [el("div", "note", t("held_back_names", { names: f.opened.names.map(term).join(", ") }))];
+  if (f.opened?.validity) return [el("div", "note", f.validity.reason)];
+  if (!f.behind) return [];
+  const line = el("div", "note", `${t("held_back")} `);
+  const open = el("button", "link", t("held_back_open"));
+  open.type = "button";
+  open.addEventListener("click", () => {
+    revealed.add(f.id);
+    matched.search = null;
+    redraw(render);
+  });
+  line.append(open);
+  return [line];
+}
 // `counts` less the closed topic's `share` of them, a count that falls to 0 left out.
 function less(counts, share) {
   if (topicOpen) return counts;
@@ -129,11 +152,24 @@ function joined(...parts) {
   return parts.filter((part) => part !== null && part !== undefined && part !== "").join(", ");
 }
 
-// ClinVar's condition names that name no condition (`genokeeper.labels.PLACEHOLDERS`).
-const PLACEHOLDERS = new Set(data.placeholders);
+const firstThree = (names) => names.slice(0, 3).join(", ") + (names.length > 3 ? t("more", { n: names.length - 3 }) : "");
+
+// Whether the closed topic took a name away and left the record none that one copy can cause:
+// then nothing is said of what the record does not name.
+const namesHeld = (f) => !f.diseases.length && Boolean((f.behind ?? f.opened)?.names.length || f.behind?.claim);
+
+// What a ClinVar record names, for the feed and the Doctor sheet both: what one copy can cause, and
+// apart what needs two (`evidence.clinvar.Heading`); empty where it names nothing. It speaks of the
+// record alone, never of what the sources know. `name` gives a disease in the page's language.
+function recordDiseases(f, name = readable) {
+  const own = [...new Set(f.diseases.map(name))];
+  const names = (f.claim.two_copies_condition ?? "").split("|").filter(Boolean).map((one) => name(readable(one))).join(", ");
+  if (own.length) return [firstThree(own), names && t("two_copies", { names })].filter(Boolean).join("; ");
+  return names && t(namesHeld(f) ? "two_copies" : "two_copies_only", { names });
+}
 
 // A ClinVar claim's subtitle: a drug-response row's drugs (its conditions `<drug>_response…`)
-// and what grades it (A3s: never its stars); else its classification and first three named conditions.
+// and what grades it (A3s: never its stars); else its classification and the first three of its `diseases` (`genokeeper.labels`).
 function clinvarHeadline(f) {
   const { classification, condition } = f.claim;
   const parts = String(condition || "").split("|");
@@ -142,12 +178,7 @@ function clinvarHeadline(f) {
   if (classification === "drug_response" && drugs.length) {
     return [t("drug_response", { drugs: drugs.map(term).join(", ") }), f.validity.reason].filter(Boolean).join("; ");
   }
-  const named = parts.map((part) => readable(part)).filter((part) => part && !PLACEHOLDERS.has(part.toLowerCase()));
-  const more = named.length > 3 ? t("more", { n: named.length - 3 }) : "";
-  // On a row about one copy, what the record names that needs two (`evidence.clinvar.Heading`).
-  const two = f.claim.two_copies_condition;
-  return joined(readable(classification), named.slice(0, 3).join(", ")) + more
-    + (two ? t("two_copies", { names: readable(two) }) : "");
+  return [readable(classification), recordDiseases(f)].filter(Boolean).join(f.diseases.length ? ", " : "; ");
 }
 
 // A slice 3f claim's result (HLA, MITOMAP, HHV-6, ROH, blood groups, ancestry, traits), or
@@ -400,7 +431,7 @@ function row(f) {
   if (e) main.append(el("b", "", named ? e.title : `${f.gene}: ${e.title}`), el("div", "note", raw));
   else main.append(el("b", "", raw));
   main.append(el("div", "sub", markerLine(f)));
-  main.append(accuracy(f));
+  main.append(accuracy(f), ...heldBack(f));
   if (["chrX", "chrY"].includes(contig(f))) main.append(el("div", "warn", t("haploid_note")));
   const pair = el("div", "pair");
   const level = f.reliability.level || (f.gene_call && f.gene_call.level);
@@ -420,7 +451,7 @@ function searched(view) {
   if (stale()) {
     const { search, group } = state;
     const q = search.toLowerCase().replaceAll("_", " ").replaceAll("|", ", ");
-    const ids = new Set(Object.keys(data.items).filter((id) => (!group || data.items[id].audience === group) && data.items[id].search.includes(q)));
+    const ids = new Set(Object.keys(data.items).filter((id) => (!group || data.items[id].audience === group) && item(id).search.includes(q)));
     matched = { search, group, ids, counts: new Map() };
   }
   return view.findings.filter((id) => shows(id) && matched.ids.has(id));

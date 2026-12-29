@@ -83,7 +83,13 @@ from genokeeper.explain import (
 )
 from genokeeper.explain import style as explain_style
 from genokeeper.history import Change, ChangeKind, Dates, Snapshot
-from genokeeper.labels import PLACEHOLDERS, sensitive
+from genokeeper.labels import (
+    aside,
+    copies_mean,
+    diseases,
+    sensitive,
+    value_aside,
+)
 from genokeeper.lang import LANGUAGES, Language, language
 from genokeeper.medicines import held, medicines, russian_names, searched
 from genokeeper.query import (
@@ -113,10 +119,14 @@ _DEFAULT = Filters()
 BASES = 12
 # The page's tabs, in order. Each has three files of its own, `tab-<name>.js`,
 # `tab-<name>.html` (its view) and `tab-<name>.json` (its messages), and a `tab_<name>` message.
-TABS = ("feed", "meds", "checks", "changes")
+TABS = ("feed", "meds", "checks", "changes", "sheet")
 _PAIRS = [Filters(min_reliability=r, min_validity=v) for r in Level for v in Validity]
 # The claim's and gene call's result fields a row shows, which its search string holds too.
 _RESULTS = ("haplogroup", "class", "consequence", "hgvsc", "hgvsp")
+# What a record holds back while the closed topic is closed, beside the names themselves.
+_BEHIND = ("claim", "reliability", "gene_call", "validity", "explanations", "search")
+# The fields of a ClinPGx claim that draw its text for the person's genotype.
+_CLINPGX_SAYS = ("genotype_label", "text")
 # The test a finding's reason asks for ("needs confirmation by <test>: ..."); the claim types
 # whose reason names none and whose ordinary test (`CONFIRM_TYPE`) still says more.
 _NEEDS = re.compile(r"needs (?:confirmation by |(?=a |repeat-))([^:;]+)")
@@ -351,6 +361,15 @@ def _changes(
             for key, kind in kinds.items():
                 views[key][sid] = str(kind)
             listed = changes.row(sid, change, default, dates, publications)
+            before, after = value_aside(listed["before"]), value_aside(listed["after"])
+            sides: dict[str, Any] = {"before": before, "after": after}
+            held = {k: listed[k] for k in sides if listed[k] != sides[k]}
+            # A reason is printed only where it changed.
+            if held and "reason" in listed["fields"] and sid not in own:
+                if before and after and before["reason"] == after["reason"]:
+                    sides["fields"] = [k for k in listed["fields"] if k != "reason"]
+                    held["fields"] = listed["fields"]
+                listed = {**listed, **sides, "behind": {"names": [], **held}}
             rows.append({**listed, "source": state.source})
             names = {sid} | ({change.before.statement_id} if change.before else set())
             ids.setdefault(sid, set()).update(names)
@@ -495,7 +514,28 @@ def payload(
         }
 
     def _item(finding: dict[str, Any]) -> dict[str, Any]:
-        found = explained(finding)
+        """The finding as the page shows it while the topic is closed (`labels.aside`), and
+        `behind`: what the reader gets of it once it is opened, the topic's diseases it
+        `names` and the fields that then read otherwise (None: nothing is held back). An
+        explanation was written from the whole record, so it waits with the rest."""
+        found, shown = explained(finding), aside(finding)
+        told = value_aside(found) != found
+        if finding["sensitive"] or (shown == finding and not told):
+            return {**_shown(finding, found), "behind": None}
+        full, item = _shown(finding, found), _shown(shown, {})
+        names = [name for name in full["diseases"] if name not in item["diseases"]]
+        own, cut = full["claim"] or {}, item["claim"] or {}
+        if own.get("text") != cut.get("text"):
+            # What is left of ClinPGx's words could mislead, so they wait whole.
+            item["claim"] = {k: v for k, v in cut.items() if k not in _CLINPGX_SAYS}
+        # The names have a line of their own (`held_back_names`).
+        full["claim"] = own | {k: cut[k] for k in ("condition",) if k in cut} or None
+        later = {k: full[k] for k in _BEHIND if full[k] != item[k]}
+        return {**item, "behind": {"names": names, **later}}
+
+    def _shown(
+        finding: dict[str, Any], found: dict[str, dict[str, Any]]
+    ) -> dict[str, Any]:
         claim, call = finding["claim"] or {}, finding["gene_call"] or {}
         results = [claim.get(k) for k in _RESULTS] + [
             call.get("diplotype"),
@@ -516,6 +556,8 @@ def payload(
             "claim": claim or finding["claim"],
             "explanations": found,
             "better_test": _better_test(finding),
+            "diseases": diseases(claim),
+            "copies_mean": copies_mean(finding),
             "search": search,
         }
 
@@ -559,6 +601,15 @@ def payload(
     closed |= _closed(
         con, loosest.run_id, dict.fromkeys(listed_ids, (None, None, None))
     )
+    for item in [*excluded, *screened["watch"], *screened["normal"]]:
+        shown = value_aside(item)
+        if item["id"] in closed or shown == item:
+            continue
+        # As in `_item`: an explanation waits whole.
+        if shown.get("explanations") != item.get("explanations"):
+            shown["explanations"] = {}
+        behind = {k: held for k, held in item.items() if held != shown[k]}
+        item |= {**shown, "behind": {"names": [], **behind}}
     statements = [row for rows in loaded.rows.values() for row in rows]
     unchecked = weak(statements)
     closed |= {x["id"] for x in statements if x["sensitive"]} & {
@@ -588,7 +639,6 @@ def payload(
         "excluded": excluded,
         # The ids no tab shows or counts until the topic is opened (`shows` in `common.js`).
         "closed": sorted(closed),
-        "placeholders": sorted(PLACEHOLDERS),
         "screened": screened,
     }
 

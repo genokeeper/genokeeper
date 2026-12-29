@@ -5,7 +5,15 @@ from typing import Any
 
 import pytest
 
-from genokeeper.labels import labels
+from genokeeper.evidence.clinvar import (
+    DOMINANT_NOTE,
+    HEMIZYGOUS_REASON,
+    INHERITANCE_REASON,
+    X_LINKED_NOTE,
+)
+from genokeeper.labels import aside, copies_mean, diseases, labels
+from genokeeper.phasing import IN_CIS_REASON, IN_TRANS_REASON
+from genokeeper.sources.promote import COMPOUND_HET_REASON
 
 
 def _statement(
@@ -129,3 +137,117 @@ def _named(condition: str | None, gene: str = "BRCA1") -> dict[str, Any]:
 )  # fmt: skip
 def test_sensitive(statement: dict[str, Any], sensitive: bool) -> None:
     assert labels(statement)["sensitive"] is sensitive
+
+
+NOTE = f"no ClinGen gene validity; {DOMINANT_NOTE.format('deafness')}"
+
+
+@pytest.mark.parametrize(
+    ("topic", "dosage", "reason", "changed", "means"),
+    [
+        ("carrier", "1", None, {}, "carrier"),
+        ("carrier", "1", NOTE, {}, "carrier_or_ill"),
+        ("carrier", "1", X_LINKED_NOTE, {}, "x_linked"),
+        ("carrier", "1", IN_CIS_REASON, {}, "carrier"),
+        ("risks", "1", None, {}, "one_enough"),
+        ("risks", "1", X_LINKED_NOTE, {}, "x_linked"),
+        ("risks", "1", f"no assertion criteria; {INHERITANCE_REASON}", {}, "unknown"),
+        ("risks", "1", HEMIZYGOUS_REASON, {}, "only_copy"),
+        ("risks", "1", IN_TRANS_REASON, {}, "pair"),
+        ("risks", "1", f"{INHERITANCE_REASON}; {COMPOUND_HET_REASON}", {}, "pair_unknown"),
+        ("risks", "2", INHERITANCE_REASON, {}, "both"),
+        ("risks", "1", None, {"classification": "Established_risk_allele"}, "raises_risk"),
+        # Nothing is said where the copies say nothing.
+        ("risks", "1", None, {"classification": "Conflicting_classifications_of_pathogenicity"}, None),
+        ("risks", "1", None, {"classification": "a new term"}, None),
+        ("risks", "1", None, {"type": "deletion"}, None),
+        ("risks", "unknown", None, {}, None),
+        ("drugs", "1", None, {}, None),
+    ],
+)  # fmt: skip
+def test_what_the_copies_of_a_clinvar_finding_usually_mean(
+    topic: str,
+    dosage: str,
+    reason: str | None,
+    changed: dict[str, str],
+    means: str | None,
+) -> None:
+    claim = {"type": "clinvar_germline", "classification": "Pathogenic", **changed}
+    validity = {"level": "strong", "source_level": None, "reason": reason}
+    finding = _statement(
+        topic, claim=claim, genotype={"dosage": dosage}, validity=validity
+    )
+    assert copies_mean(finding) == means
+    assert copies_mean({**finding, "gene": "MT-TL1"}) is None
+
+
+def test_the_diseases_a_claim_names() -> None:
+    said = "F11-related_disorder|not_provided|Factor_XI_deficiency|Inborn_genetic_diseases|Not_Specified"
+    assert diseases({"condition": said}) == ["Factor XI deficiency"]
+    assert diseases({"condition": None}) == diseases({}) == []
+
+
+LATE = "Parkinson_disease,_late-onset"
+
+
+@pytest.mark.parametrize(
+    ("condition", "shown"),
+    [
+        (f"Gaucher_disease|{LATE}|not_provided", "Gaucher_disease|not_provided"),
+        (f"{LATE}|Late_onset_dementia|Gaucher_disease", "Gaucher_disease"),
+        ("MM / Dementia+diabetes / DEAF", "MM / DEAF"),
+        # ClinVar's own names: a neighbour's "recessive" or "childhood" is not the ataxia's.
+        (
+            "Hydrocephalus,_nonsyndromic,_autosomal_recessive_1|Spinocerebellar_ataxia_type_40",
+            "Hydrocephalus,_nonsyndromic,_autosomal_recessive_1",
+        ),
+        (
+            "Spinocerebellar_ataxia_type_48|Autosomal_recessive_spinocerebellar_ataxia_16",
+            "Autosomal_recessive_spinocerebellar_ataxia_16",
+        ),
+        ("Gaucher_disease|Parkinsonism|Idiopathic_Parkinsonism", "Gaucher_disease"),
+        ("Gaucher_disease", "Gaucher_disease"),
+        # Wholly on the topic: not shown at all, so nothing is taken out.
+        (f"{LATE}|not_provided", f"{LATE}|not_provided"),
+        (None, None),
+    ],
+)
+def test_a_record_leaves_out_the_topics_names_while_it_is_closed(
+    condition: str | None, shown: str | None
+) -> None:
+    finding = _statement("risks", claim={"condition": condition})
+    finding |= labels(finding)
+    assert aside(finding)["claim"]["condition"] == shown
+    assert finding["claim"]["condition"] == condition
+
+
+def _noted(names: str) -> str:
+    return DOMINANT_NOTE.format(names)
+
+
+@pytest.mark.parametrize(
+    ("reason", "shown"),
+    [
+        (_noted("Parkinson disease, late-onset"), None),
+        (_noted("Lewy body dementia / Parkinson disease, late-onset and 2 more"), None),
+        (_noted("deafness / Parkinson disease and 1 more"), _noted("deafness and 1 more")),
+        (_noted("deafness / keratoderma"), _noted("deafness / keratoderma")),
+        (f"no assertion criteria; {_noted('ataxia / Parkinson disease')}; few reads", f"no assertion criteria; {_noted('ataxia')}; few reads"),
+        ("few reads; read as Alzheimer disease", "few reads"),
+        (_noted("deafness, autosomal recessive / spinocerebellar ataxia type 40"), _noted("deafness, autosomal recessive")),
+        ("a recessive form; read as spinocerebellar ataxia type 40", "a recessive form"),
+        ("few reads", "few reads"),
+        (None, None),
+    ],
+)  # fmt: skip
+def test_a_stored_note_leaves_out_the_topics_names_while_it_is_closed(
+    reason: str | None, shown: str | None
+) -> None:
+    """The note says that one copy is enough, so what the copies mean follows it."""
+    validity = {"level": "strong", "source_level": None, "reason": reason}
+    claim = {"type": "clinvar_germline", "classification": "Pathogenic", "condition": "Gaucher_disease"}  # fmt: skip
+    finding = _statement("carrier", claim=claim, validity=validity, genotype={"dosage": "1"})  # fmt: skip
+    finding |= labels(finding)
+    assert aside(finding)["validity"]["reason"] == shown
+    noted = shown is not None and "dominant condition" in shown
+    assert copies_mean(aside(finding)) == ("carrier_or_ill" if noted else "carrier")

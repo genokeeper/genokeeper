@@ -69,8 +69,8 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   finding now says that this does not rule the kidney disease out (BR-275).
 - **A risk of one copy is headed with what one copy can cause, where the sources tell the two apart.** Many ClinVar records name both, or only the
   second: one copy of a pathogenic *ATM* variant read "Ataxia-telangiectasia". Such a row is now headed with what one copy can cause, and the
-  other names follow after "only with two damaged copies". Where no source names a disease of one copy for the variant, the
-  heading is ClinVar's class alone. A name moves only where it says "recessive" itself or ClinGen calls the disease recessive
+  other names follow after "only with two damaged copies". Where the record names
+  only such diseases, the heading says that of the record. A name moves only where it says "recessive" itself or ClinGen calls the disease recessive
   alone and nothing speaks against it; in *IFT140* agreeing submissions to GenCC are enough. In that release this changes the
   heading of 24,552 records in 255 genes, and no result's grade. Where the evidence is thinner the name stays at the head: 13,352
   records still name there a disease that the sources call only recessive (BR-282, BR-291).
@@ -185,6 +185,20 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   of medicine. It says what was read, never that a disease is ruled out. A run now keeps the names of
   the genes in which it looked for long deletions and insertions. An older run did not, so on it no disease reads
   "checked" but those of a measured repeat: each row says that this is not known, until the next `genokeeper run`.
+- **The dashboard has a Doctor sheet**, a page to print or save as a PDF: the results for a doctor, for whoever
+  prescribes and for family planning. A ClinVar result reads as gene, disease, one or two copies and what that usually
+  means, in Russian where the program has the disease's Russian name. Each result carries its accuracy, the better test
+  and every caution stored with it. Then come the medicine genes and the familiar tests that were not read, and what the
+  page leaves out, by kind and number; of the closed topic it says only that it is never printed. The page is the same
+  whatever you chose or opened. Chrome prints no address on it, and the address of this tab holds no search. Send the
+  print, not `dashboard.html`, which holds every result.
+- **A ClinVar record that names dementia or another disease of the closed topic beside a different disease no longer
+  shows that name until you open it.** The row stays, with its other diseases, and one line opens the rest. The search
+  does not find the row by that disease before then, and the Doctor sheet never prints it. The same holds for every
+  text of the row: the stored note, a warning, an explanation, ClinPGx's words. Inherited prion disease, PINK1-related
+  parkinsonism and parkinsonism-plus now belong to the topic by name; two ataxias of childhood no longer do.
+- A ClinVar row no longer lists "Inborn genetic diseases" and names such as "F11-related disorder", which name no
+  disease.
 - **The dashboard has a closed section, "Weak or unchecked", under the list.** It holds the research scores, the scores
   read only in part, and values that no test sample could confirm: some repeat sizes, some blood groups, AMY1 copies,
   a mobile element seen by one tool, and a mitochondrial variant in 60% or more of the DNA. They stand under the
