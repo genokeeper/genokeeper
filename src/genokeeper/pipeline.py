@@ -4740,6 +4740,7 @@ def run_genome(
         ROH_KEY,
         open_slice3f,
         phase_key,
+        phase_notes,
     )
 
     slice3f_calibrated, slice3f_table, slice3f_reason = open_slice3f(lab, grading)
@@ -5328,6 +5329,7 @@ def run_genome(
         for a in UGT1A1_28
     )
     pgx_phases: dict[Allele, tuple[int, int]] | None = None
+    pgx_phase_notes: dict[str, str] = {}
     phase_withheld: dict[str, str] = {}  # drug gene -> why its sites stay unphased
     phase_reason = slice3f_reason
     if cram is None:
@@ -5340,11 +5342,12 @@ def run_genome(
             g: withheld3f[phase_key(g)] for g, *_ in genes if phase_key(g) in withheld3f
         }
         regions = [(c, s, e) for g, c, s, e in genes if g not in phase_withheld]
+        candidates = phase_candidates(
+            {a: pgx_graded[a][0] for a in pgx.alleles}, haploid
+        )
         het = [
             a
-            for a in phase_candidates(
-                {a: pgx_graded[a][0] for a in pgx.alleles}, haploid
-            )
+            for a in candidates
             if any(c == a[0] and s <= a[1] <= e for c, s, e in regions)
         ]
 
@@ -5374,6 +5377,7 @@ def run_genome(
                 _as_allele(a): (ps, haplotype)
                 for a, ps, haplotype in json.loads(steps["pgx_phases"].path.read_text())
             }
+            pgx_phase_notes = phase_notes(slice3f_table, genes, candidates, pgx_phases)
     steps["pharmcat"] = pharmcat_step(
         work,
         calls={a: pgx_graded[a][0] for a in pgx.alleles},
@@ -5403,6 +5407,7 @@ def run_genome(
         version=PHARMCAT_VERSION,
         ugt1a1_unread=ugt1a1_unread,
         ugt1a1_calls=ugt1a1_read(pgx_graded),
+        phase_notes=pgx_phase_notes,
     )
     pharmgkb_source = PharmGkbSource(
         located=[(a, allele, *pgx_graded[allele]) for a, allele in located],

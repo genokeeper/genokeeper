@@ -51,6 +51,7 @@ from genokeeper.calibrate.slice3f import (
     mixture_level,
     open_slice3f,
     phase_bound,
+    phase_notes,
     phase_report,
     slice3f_versions,
     write_slice3f,
@@ -1278,6 +1279,44 @@ def test_the_trio_phases_a_parent(tmp_path: Path) -> None:
         for pos, case in cases.items()
         if case[3] is not None
     }
+
+
+def test_a_drug_gene_says_what_its_phase_was_measured_on() -> None:
+    """Where the reads put two or more of a person's variants of a gene on its copies, the
+    result says on how many pairs that was checked in this gene, or that none was; a withheld
+    gene says why. One variant, or two in different phase sets, rests on no phase."""
+    table = Slice3fTable(
+        withheld={"phase:DPYD": "1 of 9 pairs of sites phased against the truth"},
+        ugt1a1_trusted=True,
+        phase_trusted=True,
+        chrm_floor=None,
+        hhv6_background=None,
+        report={
+            "phase": phase_report(
+                {
+                    "pcrfree": {"DPYD": (8, 1), "CYP2C9": (0, 0), "NUDT15": (0, 0)},
+                    "hg003": {"DPYD": (0, 0), "CYP2C9": (11, 0), "NUDT15": (0, 0)},
+                    "hg004": {"DPYD": (0, 0), "CYP2C9": (63, 0), "NUDT15": (0, 0)},
+                }
+            )
+        },
+    )
+    genes = [
+        ("CYP2C9", "chr10", 1, 99), ("DPYD", "chr1", 1, 99), ("NUDT15", "chr13", 1, 99),
+        ("TPMT", "chr6", 1, 99), ("CFTR", "chr7", 1, 99),
+    ]  # fmt: skip
+    het: list[Allele] = [
+        (chrom, pos, "A", "G") for _, chrom, _, _ in genes for pos in (10, 20)
+    ]
+    phases = {a: (10, 0) for a in het if a[0] in ("chr10", "chr13")}
+    phases |= {a: (a[1], 0) for a in het if a[0] == "chr6"}
+    notes = phase_notes(table, genes, het, phases)
+    assert set(notes) == {"CYP2C9", "DPYD", "NUDT15"}
+    assert "74 pairs of sites in this gene, none wrong" in notes["CYP2C9"]
+    assert "up to 4.0%" in notes["CYP2C9"]
+    assert "no pair of sites in this gene" in notes["NUDT15"]
+    assert "83 pairs in other genes, 1 wrong" in notes["NUDT15"]
+    assert "1 of 9 pairs" in notes["DPYD"]
 
 
 def test_the_phase_report_keeps_hg002_alone_beside_the_trio() -> None:

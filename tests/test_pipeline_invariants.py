@@ -18,6 +18,7 @@ from collections.abc import Callable, Mapping
 from compression import zstd
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Literal, NoReturn
@@ -5727,15 +5728,26 @@ def test_rule_out_stored_flagged(
     )
 
 
-def test_a_gene_whose_phase_is_withheld_stays_unphased(genome: Genome) -> None:
+def test_a_gene_whose_phase_is_withheld_stays_unphased(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """BR-265: the slice 3f table withholds phase in one drug gene: PharmCAT's heterozygous
     positions there get no phase set, those of another gene do, and the run says which gene
-    and why."""
-    chrom, pos = "chr1", BRCA1_HET[1]
-    ref = genome_bases(genome.lab.fasta, chrom, pos)
+    and why; the gene's own result says what its phase was measured on."""
     path = positions_path(genome.lab.paths.lab)
-    row = f"{chrom}\t{pos}\t.\t{ref}\t{_alt(ref)}\t.\tPASS\tPX=TPMT\tGT\t0/0\n"
-    path.write_bytes(gzip.compress(gzip.decompress(path.read_bytes()) + row.encode()))
+    pos, rows = BRCA1_HET[1], ""
+    for at, gene in (
+        (pos, "TPMT"),
+        (CGD_RECESSIVE[1], "CYP2C19"),
+        (SECOND_RECESSIVE[1], "CYP2C19"),
+    ):
+        ref = genome_bases(genome.lab.fasta, "chr1", at)
+        rows += f"chr1\t{at}\t.\t{ref}\t{_alt(ref)}\t.\tPASS\tPX={gene}\tGT\t0/0\n"
+    path.write_bytes(gzip.compress(gzip.decompress(path.read_bytes()) + rows.encode()))
+    # The mini genome's genes lie closer than the margin round a real one.
+    spans = partial(pharmcat.gene_regions, margin=10)
+    monkeypatch.setattr(pipeline, "gene_regions", spans)
+    said: dict[str, str] = {}
     seen: dict[str, tuple[str, dict[str, str]]] = {}
     for gene in ("CYP2C19", "TPMT"):
         write_slice3f(
@@ -5747,6 +5759,9 @@ def test_a_gene_whose_phase_is_withheld_stays_unphased(genome: Genome) -> None:
         assert told["phase"] is None
         fields = next(f for f in map(_fields, genome.pgx.vcf) if f[1] == str(pos))
         seen[gene] = fields[9], told["phase_withheld"]
+        said[gene] = str(_statements(genome, run_id)["pharmcat:CYP2C19"]["reason"])
+    assert "the reads were wrong there (1 of 9 pairs)" in said["CYP2C19"]
+    assert "checked on no pair of sites in this gene" in said["TPMT"]
     assert seen["CYP2C19"] == ("0|1:1", {"CYP2C19": "1 of 9 pairs"})
     assert seen["TPMT"][0].startswith("0/1")
     assert seen["TPMT"][1] == {"TPMT": "1 of 9 pairs"}

@@ -285,6 +285,52 @@ def phase_report(
     }
 
 
+def phase_notes(
+    table: Slice3fTable,
+    genes: Sequence[tuple[str, str, int, int]],
+    het: Sequence[tuple[str, int, str, str]],
+    phases: Mapping[tuple[str, int, str, str], tuple[int, int]],
+) -> dict[str, str]:
+    """What a drug gene's result says of its phase (gene -> line), from the person's
+    heterozygous sites `het` and those the reads phased (`phases`): where two or more of a
+    gene (its span in `genes`) are in one phase set, the pairs that was measured on there, or
+    that there were none; where the gene is withheld, why."""
+    measured = table.report.get("phase", {})
+    overall = measured.get("all", {"agree": 0, "disagree": 0})
+    notes: dict[str, str] = {}
+    for gene, chrom, start, end in genes:
+        mine = [a for a in het if a[0] == chrom and start <= a[1] <= end]
+        why = table.withheld.get(phase_key(gene))
+        if why is not None:
+            if len(mine) > 1:
+                notes[gene] = (
+                    "which copy of the gene each variant is on is not used: in the"
+                    f" calibration the reads were wrong there ({why})"
+                )
+            continue
+        sets = [phases[a][0] for a in mine if a in phases]
+        if len(sets) == len(set(sets)):
+            continue
+        found = measured.get("genes", {}).get(gene)
+        if found is None:
+            n = overall["agree"] + overall["disagree"]
+            on = (
+                "no pair of sites in this gene, only on"
+                f" {n} pairs in other genes, {overall['disagree']} wrong"
+            )
+        else:
+            pairs = sum(found[lib][0] for lib in LIBRARIES)
+            on = (
+                f"{pairs} pairs of sites in this gene, none wrong (an error of up to"
+                f" {found['error_at_most']:.1%} is not excluded)"
+            )
+        notes[gene] = (
+            "the reads show which copy of the gene its variants are on; this was checked on"
+            f" {on}"
+        )
+    return notes
+
+
 # --- chrM ---------------------------------------------------------------------------------
 
 
