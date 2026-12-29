@@ -25,7 +25,7 @@ never called in cis.
 """
 
 import tempfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from enum import StrEnum
 from pathlib import Path
 
@@ -92,13 +92,35 @@ def phase_candidates(
     )
 
 
+def _doubted(rec: pysam.VariantRecord, p_low: float) -> bool:
+    """Whether the caller's own chance that this call is wrong, 10^(-GQ/10), is over
+    `p_low` ([reliability]: such a call reads low), or it gives none."""
+    gq = rec.samples[0].get("GQ")
+    return gq is None or 10 ** (-float(str(gq)) / 10) > p_low
+
+
+def _doubted_sites(calls: Path, sites: Iterable[Allele], p_low: float) -> set[Allele]:
+    """Those of `sites` that `calls` hold as a doubted call."""
+    found: set[Allele] = set()
+    with pysam.VariantFile(str(calls)) as vcf:
+        for site in sites:
+            chrom, pos, ref, alt = site
+            if chrom not in vcf.header.contigs:
+                continue
+            for rec in vcf.fetch(chrom, pos - 1, pos):
+                alts = [a.upper() for a in rec.alts or ()]
+                same = rec.pos == pos and (rec.ref or "").upper() == ref and alt in alts
+                if same and _doubted(rec, p_low):
+                    found.add(site)
+    return found
+
+
 def het_snvs(
     calls: Path, regions: Sequence[tuple[str, int, int]], *, p_low: float
 ) -> set[Allele]:
     """The heterozygous PASS biallelic SNVs in `calls` (bgzipped, indexed) inside each
-    region (chrom, start, end; 1-based, inclusive) that may link two sites: those whose
-    chance of being wrong, 10^(-GQ/10), is at most `p_low` ([reliability]: above it a call
-    reads low). A false one can join reads of both copies (BR-274)."""
+    region (chrom, start, end; 1-based, inclusive) that the caller does not doubt
+    (`_doubted`): a false one can join reads of both copies (BR-274)."""
     found: set[Allele] = set()
     with pysam.VariantFile(str(calls)) as vcf:
         for chrom, start, end in regions:
@@ -106,15 +128,13 @@ def het_snvs(
                 continue
             for rec in vcf.fetch(chrom, start - 1, end):
                 ref, alts = (rec.ref or "").upper(), rec.alts or ()
-                sample = rec.samples[0]
-                gt, gq = tuple(sample.get("GT") or ()), sample.get("GQ")
+                gt = tuple(rec.samples[0].get("GT") or ())
                 if (
                     list(rec.filter.keys()) == ["PASS"]
                     and len(alts) == 1
                     and len(ref) == len(alts[0]) == 1
                     and gt in ((0, 1), (1, 0))
-                    and gq is not None
-                    and 10 ** (-gq / 10) <= p_low
+                    and not _doubted(rec, p_low)
                 ):
                     found.add((rec.chrom, rec.pos, ref, alts[0].upper()))
     return found
@@ -132,8 +152,9 @@ def phase_sites(
     """Each of `sites` WhatsHap phases on `cram` (indexed, on `fasta`): its phase set and the
     haplotype its ALT is on. The chain that links them is every heterozygous PASS
     biallelic SNV of the run's `calls` inside `regions` (chrom, start, end; 1-based,
-    inclusive) that may link (`het_snvs`, `p_low`); `sites` are phased whatever their GQ. Two of `sites` at one position, and a chain SNV at a site's position, are
-    not handed to WhatsHap."""
+    inclusive) that the caller does not doubt (`het_snvs`, `p_low`). One of `sites` whose
+    own call is doubted, two of `sites` at one position, and a chain SNV at a site's
+    position are not handed to WhatsHap."""
     contigs = fasta_contigs(fasta)
     order = {name: i for i, name in enumerate(contigs)}
     positions: dict[tuple[str, int], int] = {}
@@ -147,7 +168,7 @@ def phase_sites(
     phasing = sorted(
         (
             a
-            for a in set(sites) | chain
+            for a in (set(sites) - _doubted_sites(calls, set(sites), p_low)) | chain
             if positions.get((a[0], a[1]), 1) == 1 and a[0] in order
         ),
         key=lambda a: (order[a[0]], a[1], a[2], a[3]),

@@ -241,6 +241,11 @@ WHATSHAP_OUT = {
     ("chr1", 1100, "G", "T"): "1|0:1000",
     ("chr1", 2500, "G", "T"): "0/1",
     ("chr1", 4000, "G", "T"): "0/1",
+    # The sites of `test_a_doubted_site_stays_unphased`.
+    ("chr1", 1100, "A", "C"): "0|1:1000",
+    ("chr1", 1200, "AA", "A"): "0|1:1000",
+    ("chr1", 1300, "AA", "A"): "0|1:1000",
+    ("chr1", 1400, "A", "C"): "0|1:1000",
 }
 
 
@@ -570,6 +575,41 @@ def test_phase_sites_reads_hg002_fixture(
     assert set(sites) <= set(fake.sites)
     # The work directory is removed.
     assert sorted(p.name for p in cram.parent.iterdir()) == ["sample.cram"]
+
+
+def test_a_doubted_site_stays_unphased(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BR-274: a site asked about whose own call the caller doubts (GQ under 20) is not
+    handed to WhatsHap: such a pair is wrong more often than others. An indel counts by its
+    GQ too, and a site the calls do not hold is phased."""
+    fake = FakeWhatsHap()
+    monkeypatch.setattr(phasing, "run_container", fake)
+    fasta = tmp_path / "ref" / "ref.fa"
+    fasta.parent.mkdir()
+    fasta.write_text(">chr1\n" + "A" * 6000 + "\n")
+    pysam.faidx(str(fasta))
+    cram = tmp_path / "reads" / "sample.cram"
+    cram.parent.mkdir()
+    cram.write_text("placeholder\n")
+    sure, doubted = ("chr1", 1000, "A", "C"), ("chr1", 1100, "A", "C")
+    indel, doubted_indel = ("chr1", 1200, "AA", "A"), ("chr1", 1300, "AA", "A")
+    absent = ("chr1", 1400, "A", "C")
+    calls = _calls(
+        tmp_path / "sample.vcf",
+        fasta,
+        [
+            (sure, "PASS", "0/1:20"),
+            (doubted, "PASS", "0/1:19"),
+            (indel, "PASS", "0/1:35"),
+            (doubted_indel, "PASS", "0/1:12"),
+        ],
+    )
+    pairs = [(sure, s) for s in (doubted, indel, doubted_indel, absent)]
+    phases = phase_pairs(cram, fasta, calls, pairs, p_low=0.01)
+    assert fake.sites == [sure, indel, absent]
+    unphased = {pair[1] for pair, phase in phases.items() if phase is Phase.UNPHASED}
+    assert unphased == {doubted, doubted_indel}
 
 
 def test_phase_candidates_are_het_snvs() -> None:
