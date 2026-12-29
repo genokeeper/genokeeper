@@ -8,6 +8,8 @@ match (track design, A3: 0.3% of the disease entries on P/LP records carry only 
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import cache
+from importlib.resources import files
 
 from genokeeper.evidence import clingen
 from genokeeper.evidence.clingen import (
@@ -16,6 +18,11 @@ from genokeeper.evidence.clingen import (
     Curation,
 )
 
+GENERAL_NOTE = (
+    "ClinGen rates the gene {} for {}; beside it the laboratories wrote only a general name,"
+    " {}; the gene is well supported for {}, which that name covers, and not for the disease"
+    " ClinGen rates so: weaker evidence than a record that names the supported one"
+)
 _WORD = re.compile(r"[a-z0-9]+")
 _CLINVAR_MONDO = "MONDO:MONDO:"
 # "Lower extremity-predominant" says nothing of the inheritance.
@@ -93,12 +100,24 @@ class CurationMatch:
     diseases gave it (else it is the gene-level value, or None for an uncurated gene).
     Where that disease outweighs a bad rating of another: the `note` that names both, and
     whether it is `recessive`, and so every disease ClinGen supports for the gene, so that
-    one copy is not placed by the badly rated one's inheritance."""
+    one copy is not placed by the badly rated one's inheritance. `general`: the better
+    disease is only covered by a general name of the record's (`general_names`), so the grade
+    is one step lower (BR-215)."""
 
     classification: str | None
     matched: bool
     note: str | None = None
     recessive: bool = False
+    general: bool = False
+
+
+@cache
+def general_names() -> dict[tuple[str, str], frozenset[str]]:
+    """The packaged list of general names, by gene and CLNDN name: the MONDO IDs each covers."""
+    path = files("genokeeper").joinpath("resources", "clinvar_general_names.tsv")
+    lines = path.read_text("utf-8").splitlines()
+    rows = [line.split("\t") for line in lines if not line.startswith("#")][1:]
+    return {(gene, name): frozenset(ids.split(",")) for gene, name, ids, _ in rows}
 
 
 def match_curation(
@@ -107,6 +126,7 @@ def match_curation(
     curations: Mapping[str, list[Curation]],
     gene_level: str | None,
     known: Sequence[Curation] = (),
+    names: str = "",
 ) -> CurationMatch:
     """The curation of `gene` that grades a claim about `diseases` (`parse_clndisdb`): the
     best supported disease the claim names itself.
@@ -116,7 +136,8 @@ def match_curation(
     `gene_level` applies, unmatched. A match that is not positive decides only when the
     claim names no other disease that is well supported (`_supported`) among `known`, the
     gene's diseases by every source (`gencc.gene_diseases`). So GenCC lifts a claim and never
-    hides one: its bad ratings, read here too, would hide 1,224 of BRCA2's.
+    hides one: its bad ratings, read here too, would hide 1,224 of BRCA2's. With none, a
+    general name among the claim's `names` (CLNDN) lifts it by the diseases it covers.
     """
     wanted = frozenset().union(*diseases)
     rated = curations.get(gene, [])
@@ -124,7 +145,12 @@ def match_curation(
     if not matched:
         return CurationMatch(gene_level, matched=False)
     found = clingen.gene_level(matched)
-    lifting = [c for c in _supported(rated, known) if c.mondo in wanted]
+    supported = _supported(rated, known)
+    lifting = [c for c in supported if c.mondo in wanted]
+    listed = general_names()
+    general = [n for n in names.split("|") if not lifting and (gene, n) in listed]
+    covered = frozenset[str]().union(*(listed[gene, n] for n in general))
+    lifting = lifting or [c for c in supported if c.mondo in covered]
     if found.lower() in POSITIVE_VALIDITY or not lifting:
         return CurationMatch(found, matched=True)
     # Between equals the MONDO ID decides, never a file's order.
@@ -136,10 +162,14 @@ def match_curation(
         f"ClinGen rates the gene {found} for {bad.name}; graded by another disease the"
         f" record names, {best.name} ({best.classification}, GenCC)"
     )
+    if general:
+        words = " / ".join(n.replace("_", " ") for n in general)
+        better = " / ".join(sorted(c.name for c in lifting))
+        note = GENERAL_NOTE.format(found, bad.name, words, better)
     # COL6A3's records also name dominant Bethlem myopathy, by an ID nobody rates.
-    supported = [c for c in rated if _positive([c], frozenset({c.mondo}))]
-    recessive = all(c.modes == {"AR"} for c in [*lifting, *supported])
-    return CurationMatch(best.classification, True, note, recessive)
+    own = [c for c in rated if _positive([c], frozenset({c.mondo}))]
+    recessive = all(c.modes == {"AR"} for c in [*lifting, *own])
+    return CurationMatch(best.classification, True, note, recessive, bool(general))
 
 
 def own_gene(

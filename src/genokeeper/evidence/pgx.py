@@ -55,6 +55,7 @@ GENE_UNRESOLVED = "gene call unresolved"
 PHARMCAT_NO_CALL = "PharmCAT made no call"
 NOT_TAKEN = "PharmCAT did not take the outside call"
 MISSING = "defining positions missing"
+UNPHASED = "the two changes were not phased, so {} cannot be ruled out"
 # CPIC's data a run reads, as the bootstrap files it in `<lab>/cpic/<YYYYMMDD>/` (step_cpic):
 # the gene-drug pairs and MT-RNR1's alleles.
 CPIC_FILES = {"pairs": "cpic_pairs.json", "MT-RNR1": "MT-RNR1_alleles.json"}
@@ -193,6 +194,7 @@ def grade_gene_result(
         warnings.append(outside.note)
     if result.missing_positions and result.call_source == "MATCHER":
         warnings.append(f"{MISSING}: {', '.join(result.missing_positions)}")
+    warnings += [UNPHASED.format(other) for other in result.not_excluded]
     if why is not None:
         warnings.append(why)
     if (

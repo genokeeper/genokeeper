@@ -323,7 +323,7 @@ from genokeeper.evidence.clingen import (
     regions_date,
 )
 from genokeeper.evidence.clingen import FILE_NAME as GENE_VALIDITY_FILE
-from genokeeper.evidence.clinvar import NO_CONCLUSION, clnsig_class
+from genokeeper.evidence.clinvar import NO_VERDICT, clnsig_class
 from genokeeper.evidence.frequency import (
     FafMissing,
     FafTable,
@@ -632,7 +632,7 @@ from genokeeper.sources.deletions import (
     Rate,
 )
 from genokeeper.sources.dosage import DosageSource
-from genokeeper.sources.gwas import GWAS_TOOL, GwasSource
+from genokeeper.sources.gwas import GWAS_TOOL, GwasSource, lower_odds
 from genokeeper.sources.gwas import graded as graded_gwas
 from genokeeper.sources.hhv6 import Hhv6Source
 from genokeeper.sources.hla import HlaSource
@@ -1021,7 +1021,7 @@ def check_calls(con: duckdb.DuckDBPyConnection, run_id: str) -> None:
     less favourable, a reference one too: its claim's `genotype_label` must be the one the call
     stored at its vid gives (`genotype_label`), and its kind the one its `direction` gives.
     A ClinVar drug_response record beside such an annotation is unassessed on a known call
-    too (`clinvar.NO_CONCLUSION`).
+    too (`clinvar.NO_VERDICT`).
 
     Every statement is graded on the call stored beside it, so this never fires on a
     correct run."""
@@ -1041,20 +1041,22 @@ def check_calls(con: duckdb.DuckDBPyConnection, run_id: str) -> None:
             GWAS_TOOL,
             PHARMGKB_TOOL,
             PHARMGKB_RESEARCH_TOOL,
-            NO_CONCLUSION,
+            NO_VERDICT,
         ],
     ).fetchone()
     findings, unassessed = row if row is not None else (0, 0)
     associations = con.execute(
         "SELECT s.vid, s.claim->>'risk_allele',"
-        " CAST(s.claim->>'risk_allele_copies' AS INTEGER), s.kind, c.gt, c.dosage"
+        " CAST(s.claim->>'risk_allele_copies' AS INTEGER), s.kind, c.gt, c.dosage,"
+        " s.effect->'relative'->>'measure', s.claim->>'effect_direction'"
         " FROM statement s LEFT JOIN call c ON c.run_id = s.run_id AND c.vid = s.vid"
         " WHERE s.run_id = ? AND s.source = ?",
         [run_id, GWAS_TOOL],
     ).fetchall()
     gwas = sum(
-        graded_gwas(vid, risk, gt, dosage) != (claimed, kind)
-        for vid, risk, claimed, kind, gt, dosage in associations
+        graded_gwas(vid, risk, gt, dosage, lower=lower_odds(measure, way))
+        != (claimed, kind)
+        for vid, risk, claimed, kind, gt, dosage, measure, way in associations
     )
     annotated = con.execute(
         "SELECT s.vid, s.claim->>'genotype_label', s.claim->>'direction', s.kind, c.gt, c.dosage"

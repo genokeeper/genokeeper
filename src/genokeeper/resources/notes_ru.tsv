@@ -572,3 +572,9 @@ no chrM mixture called within its level in calibration	при проверке �
 possible {}, needs confirmation by {}	возможное изменение ({}), его нужно подтвердить: {}
 not stated by the panel	в панели не указано
 possible {} (screening)	возможно: {} (предварительно)
+the two changes were not phased, so {} cannot be ruled out	на каких копиях лежат изменения, не определено, поэтому нельзя исключить {}
+the other variant is {} (evidence: {})	другое изменение: {} (сила данных: {})
+this variant cuts the gene's product short, and no source used here says that one lost copy of this gene is enough to cause a disease	это изменение обрывает продукт гена, и ни один из использованных источников не говорит, что для болезни достаточно потери одной копии этого гена
+ClinGen rates the gene {} for {}; beside it the laboratories wrote only a general name, {}; the gene is well supported for {}, which that name covers, and not for the disease ClinGen rates so: weaker evidence than a record that names the supported one	ClinGen оценивает связь этого гена с болезнью так: {} ({}); кроме неё лаборатории написали только общее название: {}; связь гена хорошо подтверждена для болезни, которую это название охватывает ({}), но не для той, которую так оценивает ClinGen: доказательство слабее, чем запись, где подтверждённая болезнь названа
+no conclusion: ClinVar's record does not say which genotype it means or in which direction, no reviewer gave the record a star, and no ClinPGx annotation at levels 1B–3 is shown at this variant	без вывода: в записи ClinVar не сказано, о каком генотипе речь и в какую сторону он влияет, у записи нет ни одной звезды проверки, и аннотации ClinPGx уровней 1B–3 для этого варианта нет
+no conclusion: ClinVar's class for this disease has one review star or none	без вывода: у оценки ClinVar для этой болезни одна звезда проверки или ни одной

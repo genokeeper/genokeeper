@@ -454,7 +454,9 @@ when it is the reference, is a finding, at validity limited, with the study's od
 or beta and never an absolute risk. The catalog calls that allele the "risk allele", but
 since 2021 it keeps an odds ratio under 1 as reported, so the allele can be the one with
 lower odds; the claim says which way (`effect_direction`: `higher`, `lower`, or none where
-no effect is given or the odds ratio is exactly 1), and a tie at the smallest p-value goes to the study accession that
+no effect is given or the odds ratio is exactly 1). Under 1, a copy of the other allele is the finding, and two
+copies of the reported one are not; a beta is graded by the reported allele, for the store does not hold which
+way is unfavourable. A tie at the smallest p-value goes to the study accession that
 sorts first. Then the variants ClinVar has not classified: VEP 116
 (offline, in Ensembl's image) on every PASS allele of ours that no ClinVar record
 classifies germline, whatever its shape, SpliceAI on those in the listed genes; a predicted
@@ -739,7 +741,8 @@ the annotations. ClinVar's record does not say which genotype it means or in whi
 beside ClinPGx annotations it draws no conclusion, whether you carry the variant or not: it is
 unassessed and names them with their drugs, and the verdicts are theirs alone. A ClinVar
 drug-response record that no annotation takes over is a limited finding when carried, and its reason
-says the same of its direction (BR-217). In a gene PharmCAT calls it says it is graded on the gene's
+says the same of its direction. One with no star, no annotation at the variant and no gene call is unassessed when
+carried, and stands in the closed section "Weak or unchecked" (BR-217). In a gene PharmCAT calls it says it is graded on the gene's
 call. In any other it says which of two holds: annotations are shown at the variant, none naming both
 the record's gene and a medicine the record names, and it names them with their genes and drugs
 (`clinvar:828226`, tramadol in UGT2B7, beside results on codeine, morphine and others); or no ClinPGx
@@ -751,7 +754,9 @@ Leiden, five in CFTR, six in DPYD, two each in RYR1 and CACNA1S) a list in the p
 (`clinvar_disease_classes.tsv`) holds ClinVar's own class for the disease, pathogenic or likely
 pathogenic at two stars or more, with no conflicting class for another named disease. Each gives a second row,
 `clinvar:<variation_id>:<RCV accession>`, graded like any pathogenic record; the drug row stays
-(BR-202). The list is as old as the version of genokeeper, and a row on it counts only while the VCF
+(BR-202). Nine more variants (in ALDH2, DPYD, EGFR, KCNJ11, MT-RNR1, SLC19A1 and SLCO1B1) have only such
+classes of one star or none, and the list holds each of them: carried, it is unassessed and stands in "Weak or unchecked" under its disease,
+and it is no half of a pair. A class of changes found in tumours alone is left out. The list is as old as the version of genokeeper, and a row on it counts only while the VCF
 still says `drug_response` alone. A refresh grades the same
 calls by this rule, so a drug result can change grade at it.
 
@@ -1537,6 +1542,9 @@ leaves it out, and the other too when that one is itself graded below Moderate (
 ClinGen rates below Moderate (No Known Disease Relationship too) says nothing of one copy: a record
 whose other diseases are all dominant is a risk (ATP6V1A 2627987, PIK3R1 60763), unless it is
 truncating and held back by the rule above. The reason names the disease passed over.
+Where the record names, beside the badly rated disease, only a general name that nobody rates ("Hereditary cancer-predisposing
+syndrome"), a list in the package (`clinvar_general_names.tsv`: 22 names in 12 genes, each with its source) says which diseases of
+the gene that name covers. If one is well supported, it grades the record one step lower than a record that names it, and the reason says so (BR-215).
 ClinGen's word outranks GenCC's on the same disease, a subtype of the badly rated disease (by
 its name) is no other disease, and GenCC's bad ratings hide nothing. Two such genes, PIK3CA and
 AKT1, cause overgrowth conditions that are usually mosaic, arising after conception, so an
@@ -1707,7 +1715,8 @@ purpose, each with its reason. It is static text in `tab-guide.json`.
 Under the list, the section "Weak or unchecked" is closed until it is opened. It holds the research
 scores, the scores read below the overlap, and the withheld values that `genokeeper.weak` names: the
 repeat sizes of ZFHX3, THAP11, PPP2R2B, NOP56, TBP, CACNA1A and ATXN2, AMY1's copies, a mobile element
-only Scramble called, the eight unmeasured blood groups, and a MITOMAP variant at a level of 60% or more.
+only Scramble called, the eight unmeasured blood groups, a MITOMAP variant at a level of 60% or more, and ClinVar's
+drug-response records and disease classes that too little review stands behind (BR-217).
 The lines stand under the one reason they are weak: for a research score the one that
 `resources/pgs/weak_reasons.tsv` names, read by hand from its `why`, which is folded under the line; a score for what a blood test measures stands
 under a heading that says it is no blood test. Each has the

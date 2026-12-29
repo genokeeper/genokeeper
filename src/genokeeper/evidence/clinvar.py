@@ -141,6 +141,13 @@ ONE_COPY_NOTE = (
     "ClinVar's record names a dominant condition ({}), for which one copy can be enough"
     f"{_WHICH}"
 )
+# Beside DOMINANT_NOTE, of a variant that truncates in a gene whose one lost copy no source
+# calls enough (GJB2 35delG): such a dominant disease mostly comes of an altered protein. A
+# bound, not a ruling: a shortened protein that is still made can act too (HBB's last exon).
+NOT_BY_LOSS_NOTE = (
+    "this variant cuts the gene's product short, and no source used here says that one lost"
+    " copy of this gene is enough to cause a disease"
+)
 PASSED_NOTE = (
     "ClinGen rates the gene {}; one copy is read by the other diseases the record names, all"
     " dominant"
@@ -240,8 +247,19 @@ APART_CLINPGX_REASON = (
     f"{_STARS_ONLY}; no ClinPGx annotation at levels 1B–3 shown at this variant names both"
     " this record's gene and a medicine the record names. Those shown there: "
 )
+# Begins every reason of a ClinVar row that is unassessed though its genotype is known.
+NO_VERDICT = "no conclusion: "
 # Begins the reason of one beside ClinPGx's annotations, which it then names (`by_vid`).
-NO_CONCLUSION = f"no conclusion: {NO_DIRECTION}; ClinPGx says it for each drug apart: "
+NO_CONCLUSION = f"{NO_VERDICT}{NO_DIRECTION}; ClinPGx says it for each drug apart: "
+# Of a carried one with no star that nothing else states either (BR-217).
+UNREVIEWED_DRUG = (
+    f"{NO_VERDICT}{NO_DIRECTION}, no reviewer gave the record a star, and no ClinPGx"
+    " annotation at levels 1B–3 is shown at this variant"
+)
+# Of ClinVar's class for a disease that a drug-response record also names.
+UNREVIEWED_DISEASE = (
+    f"{NO_VERDICT}ClinVar's class for this disease has one review star or none"
+)
 
 
 @dataclass(frozen=True)
@@ -538,6 +556,8 @@ def _claim_placement(
     if mode == "AR":
         names = _first_two(dominance.names)
         named = [DOMINANT_NOTE.format(names)] if names else []
+        if named and dominance.loses and dominance.enough is None:
+            named.append(NOT_BY_LOSS_NOTE)
         # Outside the carrier lists a single het in a recessive gene is no finding.
         if carrier:
             return Kind.FINDING, Topic.CARRIER, named
@@ -731,7 +751,8 @@ def grade_clinvar(
     `condition` their names.
     A drug_response claim's reason is `drug_response_reason` of its `vid`, `clinpgx` and
     `gene_calls`; where `clinpgx` names annotations it is unassessed at every genotype, carried
-    or not: the verdicts are those annotations' own statements.
+    or not: the verdicts are those annotations' own statements. So is a carried one with no
+    star that neither an annotation nor a gene call states (UNREVIEWED_DRUG).
     """
     if dosage not in _DOSAGES:
         raise ValueError(f"dosage {dosage!r}: expected one of {sorted(_DOSAGES)}")
@@ -792,6 +813,9 @@ def grade_clinvar(
     )
     if cls == "drug_response" and vid in (clinpgx or {}) and dosage != "unknown":
         kind, topic, kind_reasons = Kind.UNASSESSED, Topic.DRUGS, []
+    alone = level_reasons == [NO_CLINPGX_REASON] and not stars(clnrevstat)
+    if cls == "drug_response" and alone and dosage in ("1", "2"):
+        kind, level_reasons = Kind.UNASSESSED, [UNREVIEWED_DRUG]
     reasons = level_reasons + kind_reasons
     single = dosage == "1" and not haploid and cls in ("pathogenic", "conflicting")
     recessive = gene_mode(gene, lists, inheritance) == "AR"

@@ -46,23 +46,42 @@ def candidates(vcf: str) -> dict[str, dict[str, tuple[str, str]]]:
     return found
 
 
-def row(record: ET.Element, diseases: dict[str, tuple[str, str]]) -> str | None:
-    """The record's line: of its classes for one named disease at two stars or more the
-    most stars, then the most submissions; None with none, or with a conflicting one."""
-    best: tuple[int, int, str] | None = None
+def tumour_only(record: ET.Element, medgen: str) -> bool:
+    """Whether every submission on the disease is of a change found in a tumour: such a class
+    says nothing of a person born with the variant."""
+    said = {
+        m.get("ClinicalAssertionID")
+        for m in record.iter("TraitMapping")
+        if any(g.get("CUI") == medgen for g in m.iter("MedGen"))
+    }
+    origins = {
+        o.text
+        for a in record.iter("ClinicalAssertion")
+        if a.get("ID") in said
+        for o in a.iter("Origin")
+    }
+    return origins == {"somatic"}
+
+
+def rows(record: ET.Element, diseases: dict[str, tuple[str, str]]) -> list[str]:
+    """The record's lines: of its pathogenic classes for one named disease at two stars or
+    more the most stars, then the most submissions; without any, each class of fewer stars;
+    none with a conflicting one. A class of tumours alone is left out (`tumour_only`)."""
+    found: list[tuple[int, int, str]] = []
     for rcv in record.iter("RCVAccession"):
         said = rcv.find(".//GermlineClassification/Description")
-        named = [diseases.get(c.get("ID", "")) for c in rcv.iter("ClassifiedCondition")]
+        ids = [c.get("ID", "") for c in rcv.iter("ClassifiedCondition")]
+        named = [diseases.get(medgen) for medgen in ids]
         if said is None or not any(named):
             continue
         clnsig = (said.text or "").replace("; ", "|").replace(" ", "_")
         status = rcv.findtext(".//GermlineClassification/ReviewStatus", "")
         status = status.replace(" ", "_")
         if clnsig_class(clnsig) == "conflicting":
-            return None
-        if clnsig_class(clnsig) != "pathogenic" or stars(status) < 2:
+            return []
+        if clnsig_class(clnsig) != "pathogenic":
             continue
-        if len(named) == 1 and named[0]:
+        if len(named) == 1 and named[0] and not tumour_only(record, ids[0]):
             gene = record.find(".//Gene")
             fields = [
                 record.get("VariationID"),
@@ -72,8 +91,10 @@ def row(record: ET.Element, diseases: dict[str, tuple[str, str]]) -> str | None:
             fields += [f"{record.get('Accession')}.{record.get('Version')}"]
             line = "\t".join(str(f) for f in fields)
             key = (stars(status), int(said.get("SubmissionCount", "0")), line)
-            best = max(best or key, key)
-    return best and best[2]
+            found.append(key)
+    if found and max(found)[0] > 1:
+        found = [max(found)]
+    return [line for *_, line in found]
 
 
 def main() -> None:
@@ -85,9 +106,7 @@ def main() -> None:
         with net.urlopen(URL + ",".join(ids[start : start + 10]), timeout=60) as reply:
             for record in ET.fromstring(reply.read()).iter("VariationArchive"):
                 read += 1
-                lines += filter(
-                    None, [row(record, wanted[record.get("VariationID", "")])]
-                )
+                lines += rows(record, wanted[record.get("VariationID", "")])
         time.sleep(1)
     if read != len(ids):
         sys.exit(f"ClinVar gave {read} of {len(ids)} records")
