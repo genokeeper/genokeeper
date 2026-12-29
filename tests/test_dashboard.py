@@ -2371,6 +2371,53 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
     assert "NAT2" in one["meds"]["text"] and "CYP2D6" not in one["meds"]["text"]
 
 
+def test_the_weak_section_is_no_finding(tmp_path: Path) -> None:
+    """Closed, below the list, in both languages: a withheld value shows there with its mark and
+    test, one of the closed topic only once it is opened, and no count or group moves."""
+
+    def held(system: str, value: dict[str, Any], **claim: Any) -> dict[str, Any]:
+        entry = {"reliability": "low", "reason": "not covered: unmeasured", "value": value,
+                 "would_be": "finding", "significance": "normal", "confirm": "serology"}  # fmt: skip
+        return {**claim, "system": system, "withheld": [entry]}
+
+    ab = {"genotype": "ABO*A.01/ABO*B.01", "phenotype": "AB"}
+    sizes = [{"repeats": 11, "ci": [11, 11]}, {"repeats": 12, "ci": [11, 19]}]
+    rows = [Row("clinvar:1", gene="LDLR", pos=1001),
+            Row("bloodgroup:ABO", kind="unassessed", level=None, topic="traits",
+                claim=held("ABO", ab, type="blood_group")),
+            Row("expansionhunter:CACNA1A", kind="unassessed", gene="CACNA1A", level=None,
+                claim=held("", {"alleles": sizes}, type="repeat_expansion",
+                           condition="spinocerebellar ataxia type 6"))]  # fmt: skip
+    con = connect(tmp_path / "weak.duckdb")
+    seed(con, rows)
+    data = payload(con, None, NO_CACHE)
+    score = {"decile": 8, "percentile": 74.0, "match_rate": 0.71}
+    data["weak"].append({"id": "pgsc_calc:PGS7", "group": "scores", "name": "BMI", "marks": [],
+                         "trait_efo": "EFO_0004340", "score": score, "part": 0.71, "why": None})  # fmt: skip
+    assert "expansionhunter:CACNA1A" in data["closed"]
+    page = _rendered(data, tmp_path)
+    without = _rendered({**data, "weak": []}, tmp_path)
+    for part in ("count", "groups", "matrix", "chips", "feed", "hidden", "unassessed"):
+        assert page[part] == without[part]
+    text = page["weak"]["text"].replace("\n", " ")
+    assert "Weak or unchecked: 2. None of it is a finding; the closed topic" in text
+    assert "ABO :  AB, ABO*A.01/ABO*B.01 read from DNA, never checked" in text
+    assert "BMI (PGS7) :  8th decile only 71% of the score could be read" in text
+    assert "more exact:  height, weight and waist measurement" in text
+    assert "more exact:  serology" in text and "CACNA1A" not in text
+    assert not page["weak"].get("open")
+    assert '<details class="note" id="weak"></details>' in render(data)
+    opened = _rendered(data, tmp_path, actions=OPEN_TOPIC)["weak"]["text"]
+    assert "unchecked: 3. None of it is a finding\n" in opened
+    assert "repeats in each copy: 11, 12 (11–19)" in opened
+    assert "up to 3 repeats off" in opened
+    assert ": 0." in _rendered(data, tmp_path, "#q=LDLR")["weak"]["text"]
+    russian = _rendered(data, tmp_path, "#q=abo", [("lang-ru", "", "click")])["weak"]
+    assert "Слабое или непроверенное: 1." in russian["text"]
+    assert "не для переливания" in russian["text"]
+    assert "@media print { #weak { display: none; } }" in _resource("dashboard.css")
+
+
 def test_the_hidden_line_names_each_reason_once(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:

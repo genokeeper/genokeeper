@@ -141,6 +141,41 @@ function renderScreened() {
   }
 }
 
+// The section "Weak or unchecked" (`genokeeper.weak`), closed until the reader opens it: each
+// line's value, how accurate it is or why nobody checked it, and the test that answers better.
+// Its lines are not findings, so only the search and the closed topic narrow them.
+function weakLine(x) {
+  const line = el("li");
+  const id = x.group === "scores" ? ` (${x.id.split(":").pop()})` : "";
+  const value = x.score ? percentile(x)
+    : x.sizes ? t("weak_repeats", { sizes: x.sizes.map(({ repeats, ci: [low, high] }) => (low === high ? repeats : `${repeats} (${low}–${high})`)).join(", ") })
+    : x.copies ? t("weak_copies", { n: x.copies.join(", ") })
+    : x.family ? t("weak_insertion", x)
+    : x.blood ? joined(x.blood.phenotype, x.blood.genotype)
+    : t("mitomap_level", { level: percent(x.level) });
+  line.append(el("b", "", `${x.name}${id}`), ": ", el("span", "", value));
+  const said = [x.part && t("weak_part", { share: percent(x.part) }), ...x.marks.map((mark) => M.weak_marks[mark]), x.why];
+  const test = M.better_tests[x.trait_efo] ?? x.test;
+  for (const text of said) if (text) line.append(el("div", "", text));
+  if (test) line.append(labelled(t("better_test"), test));
+  return line;
+}
+
+function renderWeak() {
+  const q = state.search.trim().toLowerCase();
+  const lines = data.weak.filter((x) => shows(x.id)).map((x) => [x.group, weakLine(x)]).filter(([, line]) => line.textContent.toLowerCase().includes(q));
+  const parts = Object.entries(M.weak_groups).map(([name, heading]) => [heading, lines.filter(([group]) => group === name).map(([, line]) => line)]);
+  document.getElementById("weak").replaceChildren(
+    el("summary", "", t("weak", { n: number(lines.length), aside: topicOpen ? "" : t("topic_aside") })),
+    el("p", "", t("weak_about")),
+    ...parts.filter(([, list]) => list.length).flatMap(([heading, list]) => {
+      const box = el("ul");
+      box.append(...list);
+      return [el("b", "", heading), box];
+    }),
+  );
+}
+
 // The closed topic's card, the same on every page: while closed it says nothing of what was
 // found; opened, it holds the topic's rows.
 const toggle = document.getElementById("topic-toggle");
@@ -181,6 +216,7 @@ function renderFeed() {
   document.getElementById("feed").replaceChildren(...standing.filter((id) => !closed.has(id)).map((id) => rows.get(id)), ...folds);
   renderExcluded();
   renderScreened();
+  renderWeak();
 
   // One clause per reason, the research layer's with or without a genotype as one.
   const hidden = new Map();

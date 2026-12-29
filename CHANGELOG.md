@@ -85,6 +85,11 @@ calibration tables first (below).
   your run knows: a result that matters for it, a research note, read only in part, gene not read, or a typical result.
   A gene that was not read is never called typical: for codeine, no answer on CYP2D6 reads "gene not read". A medicine
   that is not in the list was not checked, and the page says so. It gives no dose and no advice.
+- **The dashboard has a closed section, "Weak or unchecked", under the list.** It holds the research scores, the scores
+  read only in part, and values that no test sample could confirm: some repeat sizes, some blood groups, AMY1 copies,
+  a mobile element seen by one tool, and a mitochondrial variant in 60% or more of the DNA. Each line says how accurate
+  it is or why nobody could check it, and the more exact test where there is one. None of it is a finding: it is in no
+  group and no count, and it does not print. Values known to mislead, such as the FMR1 and RFC1 repeats, stay hidden.
 - **Each row on the dashboard says how accurate it is and which ordinary test answers better**: the measured chance
   that the reading is wrong, or that nobody measured it, and, for example, a cholesterol blood test beside the
   cholesterol score or MLPA beside a deletion.

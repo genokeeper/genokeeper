@@ -113,6 +113,7 @@ table.meds td { border-top: 1px solid var(--rule); padding: 8px 12px 8px 0; vert
 table.meds td:first-child { width: 22%; }
 table.meds td:nth-child(2) { width: 24%; }
 select { font: inherit; }
+@media print { #weak { display: none; } }
 @media (max-width: 600px) {
   .filters, .row > summary { grid-template-columns: 1fr; }
   table.meds tr { display: block; border-top: 1px solid var(--rule); padding: 8px 0; }

@@ -52,6 +52,43 @@
   },
   "screened_normal": {"en": "Screened, not a finding", "ru": "Скрининг: не находка"},
   "none_in_run": {"en": "none among what this run assessed", "ru": "нет среди того, что этот запуск оценил"},
+  "weak": {"en": "Weak or unchecked: {n}. None of it is a finding{aside}", "ru": "Слабое или непроверенное: {n}. Это не находки{aside}"},
+  "weak_about": {
+    "en": "Values this run has but does not vouch for, each with how accurate it is or why nobody could check it. Decide nothing by them: they are in no group and no count above, and they do not print.",
+    "ru": "Значения, которые запуск получил, но за которые не ручается: у каждого написано, насколько оно точно или почему его не смогли проверить. Ничего по ним не решайте: их нет ни в группах, ни в числах выше, и они не печатаются."
+  },
+  "weak_groups": {
+    "en": {"scores": "Polygenic scores", "repeats": "Repeat sizes", "blood": "Blood groups: not for transfusion", "other": "Other values"},
+    "ru": {"scores": "Полигенные оценки", "repeats": "Длины повторов", "blood": "Группы крови: не для переливания", "other": "Другие значения"}
+  },
+  "weak_part": {"en": "only {share} of the score could be read", "ru": "удалось прочитать только {share} оценки"},
+  "weak_repeats": {"en": "repeats in each copy: {sizes}", "ru": "повторов в каждой копии: {sizes}"},
+  "weak_copies": {"en": "copies: {n}", "ru": "копий: {n}"},
+  "weak_insertion": {"en": "a possible {family} insertion", "ru": "возможная вставка {family}"},
+  "weak_marks": {
+    "en": {
+      "repeat_same_length": "both copies look equally long, so a long second copy cannot be excluded",
+      "repeat_unproven": "never checked: on the test samples this method gave no clear answer",
+      "repeat_few_reads": "one of two test libraries had too few reads",
+      "repeat_off_by_3": "in a test it was up to 3 repeats off, enough to cross the limit of normal",
+      "amy1": "right on both libraries of one person, no answer on another",
+      "insertion": "never measured; other insertions here are false more than 99 times in 100",
+      "blood": "read from DNA, never checked against a known answer; not for transfusion, a blood bank decides",
+      "blood_partly": "part of it was not read in this run, so the type may be wrong",
+      "mito": "unconfirmed: a variant in only part of the mitochondrial DNA"
+    },
+    "ru": {
+      "repeat_same_length": "обе копии выглядят одинаковыми, поэтому длинную вторую копию исключить нельзя",
+      "repeat_unproven": "не проверено: на тестовых образцах метод не дал ясного ответа",
+      "repeat_few_reads": "в одной из двух тестовых библиотек не хватило прочтений",
+      "repeat_off_by_3": "в проверке ошибка доходила до 3 повторов, этого хватает, чтобы перейти границу нормы",
+      "amy1": "верно в обеих библиотеках одного человека, у другого ответа не было",
+      "insertion": "точность не измерена; другие вставки здесь ложны чаще чем в 99 случаях из 100",
+      "blood": "прочитано по ДНК и ни разу не сверено с известным ответом; не для переливания, решает станция переливания крови",
+      "blood_partly": "часть участка в этом запуске не прочитана, поэтому группа может быть неверной",
+      "mito": "не подтверждено: вариант есть только в части митохондриальной ДНК"
+    }
+  },
   "unmatched": {"en": "are outside the search or the chosen group", "ru": "вне поиска или выбранной группы"},
   "pick_cell_or_search": {
     "en": "Pick a cell lower or further left, or change the search or the group",

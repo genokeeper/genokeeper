@@ -100,6 +100,7 @@ from genokeeper.schedule import STALE_DAYS
 from genokeeper.sources.research import is_research_layer
 from genokeeper.sources.withheld import CONFIRM_TYPE
 from genokeeper.store.db import Kind, Level, Topic, Validity
+from genokeeper.weak import weak
 
 if TYPE_CHECKING:
     from genokeeper.cli import Subparsers
@@ -461,7 +462,7 @@ def payload(
     and `changes`, the Changes tab's, from `reports/snapshots` and the refresh log in
     `lab` (without `reports`, no comparison); `excluded`, the run's exclusions; `screened`,
     its other stage-3 watch items, each with its explanations, and non-findings; `medicines`,
-    the Medicines tab's lines."""
+    the Medicines tab's lines; `weak`, those of the section "Weak or unchecked"."""
     dates = history.dates(reports / "snapshots", run_id) if reports is not None else {}
     # The run read once; every view filters it.
     loaded = load(con, run_id, dates if reports is not None else None)
@@ -539,6 +540,11 @@ def payload(
     closed |= _closed(
         con, loosest.run_id, dict.fromkeys(listed_ids, (None, None, None))
     )
+    statements = [row for rows in loaded.rows.values() for row in rows]
+    unchecked = weak(statements)
+    closed |= {x["id"] for x in statements if x["sensitive"]} & {
+        x["id"] for x in unchecked
+    }
     changed = _changes(con, closed, reports, lab, loosest.run_id, dates)
     return {
         "lang": lang,
@@ -547,7 +553,8 @@ def payload(
         "versions": loosest.versions,
         "items": {finding["id"]: _item(finding) for finding in loosest.findings},
         "views": views,
-        "medicines": medicines(row for rows in loaded.rows.values() for row in rows),
+        "medicines": medicines(statements),
+        "weak": unchecked,
         "default": _key(_DEFAULT),
         "changes": changed,
         "demo": demo_lab(lab),
