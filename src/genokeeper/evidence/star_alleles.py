@@ -7,9 +7,12 @@ a text says about which pairs is not parsed: the texts are a closed set, each re
 twice, the second time from the text alone, into `resources/clinpgx/allele_texts.tsv` (the
 format: docs/reference.md#clinpgx-alleles). A text is found by `digest`, the first 16 hex
 digits of its SHA-256, and its sentences are shown by number, so none of ClinPGx's text is
-stored here. A text not in the table (a refresh changed one) is `unread`: it gives no verdict,
-and never "you do not carry the HLA type". The texts of the release of 2026-12-05 without a row
-are CYP2D6's and CYP2C9's, whose function classes follow activity values.
+stored here. An annotation is read whole or not at all: it is `unread` unless its keys and
+texts, counted as the file holds them, are exactly the table's for that annotation and the
+table has a row for every type its variant names. An unread annotation gives no verdict, and
+never "you do not carry the HLA type". Where a text speaks of function classes ("another
+normal function allele"), the classes are CPIC's (`allele_function.tsv`); an allele with no
+class there (unknown or uncertain function) leaves the pair undecided, never typical.
 """
 
 import csv
@@ -23,6 +26,8 @@ from genokeeper.evidence.pharmgkb import LESS, MORE, Annotation
 
 RESOURCES = Path(__file__).resolve().parents[1] / "resources" / "clinpgx"
 _DIRECTIONS = {"less": LESS, "more": MORE, "none": None}
+CLASSES = ("normal", "decreased", "no", "increased")
+_COPIES = re.compile(r"x(\d+|≥\d+)$")
 _SENTENCES = re.compile(r"(?<=\.)\s+(?=[A-Z])")
 
 
@@ -78,11 +83,11 @@ def readings() -> dict[str, list[Row]]:
 
 
 @cache
-def members() -> dict[str, frozenset[str]]:
-    """Each annotation's id, the digests of the texts the table holds for it."""
-    found: dict[str, set[str]] = {}
+def members() -> dict[str, frozenset[tuple[str, str]]]:
+    """Each annotation's id, the keys and digests of the texts the table holds for it."""
+    found: dict[str, set[tuple[str, str]]] = {}
     for r in _tsv("allele_texts.tsv"):
-        found.setdefault(r["annotation"], set()).add(r["text"])
+        found.setdefault(r["annotation"], set()).add((r["key"], r["text"]))
     return {k: frozenset(v) for k, v in found.items()}
 
 
@@ -104,14 +109,38 @@ def is_star(annotation: Annotation) -> bool:
     )
 
 
+def _named(annotation: Annotation) -> set[str]:
+    """The alleles the annotation's variant names (`CYP2D6*1, CYP2D6*4`: `*1`, `*4`); a
+    name that is not an allele stays whole, so no row can match it."""
+    return {
+        name[name.index("*") :] if "*" in name else name
+        for name in (n.strip() for n in annotation.variant.split(","))
+    }
+
+
 def unread(annotation: Annotation) -> bool:
-    """Whether the annotation's texts, as the file holds them, are not exactly those the
-    table holds for it: one text unknown, dropped for a dose, doubled or missing, and the
-    annotation is not read, whatever the callers saw."""
-    held = {digest(text) for text in annotation.texts.values()}
-    return len(annotation.genotypes) != len(annotation.texts) or held != members().get(
-        annotation.annotation_id, frozenset()
+    """Whether the annotation, as the file holds it, is not exactly what the table holds
+    for it: one text unknown, dropped for a dose, doubled, missing, added or under another
+    key, or one type its variant names with no row, and the annotation is not read, whatever
+    the callers saw."""
+    held = {(key, digest(text)) for key, text in annotation.texts.items()}
+    return (
+        len(annotation.genotypes) != len(annotation.texts)
+        or held != members().get(annotation.annotation_id, frozenset())
+        or not _named(annotation) <= {key for key, _ in held}
     )
+
+
+def unclassified(annotation: Annotation, names: tuple[str, str]) -> bool:
+    """Whether a text of the annotation speaks of function classes and one of the two
+    alleles has none (unknown or uncertain function): the pair is then undecided."""
+    speaks = any(
+        partner in CLASSES
+        for text in annotation.texts.values()
+        for row in readings().get(digest(text), ())
+        for _, partner in row.about
+    )
+    return speaks and any((annotation.gene, name) not in functions() for name in names)
 
 
 def alleles(annotation: Annotation) -> list[str]:
@@ -124,7 +153,13 @@ def _about(gene: str, names: tuple[str, str], key: str, partner: str) -> bool:
     def fits(name: str) -> bool:
         return partner in ("*", name) or functions().get((gene, name)) == partner
 
-    return (names[0] == key and fits(names[1])) or (names[1] == key and fits(names[0]))
+    def is_key(name: str) -> bool:
+        # a text for `*1xN` is about every copy number from two up
+        return name == key or (key.endswith("xN") and _COPIES.sub("xN", name) == key)
+
+    return (is_key(names[0]) and fits(names[1])) or (
+        is_key(names[1]) and fits(names[0])
+    )
 
 
 def read_pair(annotation: Annotation, names: tuple[str, str]) -> PairReading | None:
