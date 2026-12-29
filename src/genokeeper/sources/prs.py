@@ -36,6 +36,7 @@ drug-response claims only, drops it, counted as `apoe_no_clinvar_claim`.
 import json
 import math
 import re
+import textwrap
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -117,6 +118,7 @@ def _wrong_sex(score: Score, sex: Sex | None) -> str | None:
 
 
 def _unreadable(fault: str) -> str:
+    fault = textwrap.shorten(fault, 120, placeholder="...")  # it can quote the file
     return f"the scoring program cannot read this score's file ({fault})"
 
 

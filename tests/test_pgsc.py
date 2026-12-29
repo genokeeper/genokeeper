@@ -60,6 +60,7 @@ from genokeeper.sources.prs import (
     RESEARCH_SOURCE_LEVEL,
     SEX_UNDETERMINED,
     WEAK_REASON,
+    _unreadable,  # pyright: ignore[reportPrivateUsage]
     WITHHELD_SIGNIFICANCE,
     PrsSource,
     ResearchScoreSource,
@@ -1234,6 +1235,11 @@ def test_a_score_whose_file_cannot_be_read_is_unassessed_alone(tmp_path: Path) -
         f"the scoring program cannot read this score's file ({FAULT})",
     )
     assert _statement(con, "pgsc_calc:PGS000001")["kind"] == "finding"
+
+
+def test_a_broken_files_own_text_stays_one_short_line_of_the_reason() -> None:
+    said = _unreadable("unknown column " + "say this\n" * 500)
+    assert "\n" not in said and len(said) < 200
 
 
 def test_a_group_with_only_a_small_evaluation_reads_its_size() -> None:
