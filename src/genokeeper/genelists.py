@@ -124,8 +124,8 @@ def gene_mode(
 ) -> str | None:
     """The gene's inheritance: ACMG SF's, else Tier 3's, else the caller's `inheritance`
     (CGD's, which states one only where its rows agree), else Tier 4's. Tier 4 comes last
-    because CGD disagrees with it on 11 of its genes (CGD 2025-02-21): ADK, FASLG, HMX1,
-    KNG1, LDB3, MSH3, MYPN, PSAP, RARS1 and SYNE1 are AD in CGD, CSF2RA XL; one copy there
+    because CGD disagrees with it on 12 of its genes (CGD 2025-02-21): ADK, FASLG, HMX1,
+    KNG1, LDB3, MSH3, MYPN, PSAP, RARS1, SYNE1 and UNG are AD in CGD, CSF2RA XL; one copy there
     keeps CGD's handling, not carrier status. Its anchor comes from ACMG SF, Tier 3 and
     CGD, which Tier 4's row cannot move because they are read first."""
     return (

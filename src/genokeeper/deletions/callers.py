@@ -25,6 +25,7 @@ an INSurVeyor record carries no `SVLEN`, and its assembled part (`INFO/SVINSSEQ`
 bound.
 """
 
+import tempfile
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -42,6 +43,10 @@ DELLY_LABEL = "dna:delly"
 DYSGU_LABEL = "dna:dysgu"
 # The GRCh38 exclude list inside DELLY's image (docker/delly.Dockerfile, pinned by sha256).
 DELLY_TEMPLATE = "/opt/delly/human.hg38.excl.tsv"
+# DELLY counts no read under this mapping quality (its `--geno-qual`, default 5). On five of
+# public HG002's calls of 1 Mb or more, `samtools bedcov -Q 5` gives DELLY's ratio within
+# 0.01; with every read counted, two beside a centromere had 1.9 in place of 0.5.
+DELLY_MIN_MAPQ = 5
 # Per type, a record's length as `read_deletions` reads it. A deletion: `INFO/END - POS` for
 # a symbolic record, `len(REF) - 1` for a sequence-resolved one (not Dysgu's `SVLEN`, one
 # more). An insertion: `|INFO/SVLEN|` symbolic, `len(ALT) - len(REF)` sequence-resolved. A
@@ -312,8 +317,31 @@ def depth_ratio(counts: tuple[int, int, int] | None) -> float | None:
     return counts[0] / (counts[1] + counts[2])
 
 
+def _read_depth(
+    d: Deletion, cram: Path, fasta: Path, length: int
+) -> tuple[int, int, int]:
+    """What `depth_counts` holds, read from `cram` for a call without a DELLY record: the
+    bases reads cover inside it, and over half its length on its left and on its right,
+    within its chromosome (`length` long). No read under `DELLY_MIN_MAPQ`."""
+    half = d.length // 2
+    spans = (
+        (d.pos, d.end),
+        (max(d.pos - half, 0), d.pos),
+        (d.end, min(d.end + half, length)),
+    )
+    with tempfile.TemporaryDirectory(prefix=".bedcov-") as folder:
+        bed = Path(folder) / "call.bed"
+        bed.write_text("".join(f"{d.chrom}\t{s}\t{e}\n" for s, e in spans))
+        out = run_tool(
+            ["samtools", "bedcov", "-Q", str(DELLY_MIN_MAPQ)]
+            + ["--reference", str(fasta), str(bed), str(cram)]
+        )
+    inside, left, right = (int(line.split("\t")[3]) for line in out.splitlines())
+    return inside, left, right
+
+
 def over_readable(
-    calls: Sequence[Deletion], fasta: Path, t: DeletionThresholds
+    calls: Sequence[Deletion], cram: Path, fasta: Path, t: DeletionThresholds
 ) -> list[Deletion]:
     """`calls`, the `depth_ratio` of those of `depth_decides_from` or more taken over the
     bases a read can cover (BR-044). DELLY counts reads over the whole call and over half its
@@ -324,7 +352,9 @@ def over_readable(
 
     Where the flanks have so few readable bases that one lost copy would not bring DELLY's
     ratio below `max_depth_ratio` (a call that reaches a chromosome's end), the flank with
-    more of them is compared alone. A call with nothing readable to compare stays DELLY's."""
+    more of them is compared alone. A call with nothing readable to compare stays DELLY's.
+
+    A call only Dysgu made has no DELLY counts: they are read from `cram` (`_read_depth`)."""
     with pysam.FastaFile(str(fasta)) as reference:
 
         def readable(chrom: str, start: int, end: int) -> int:
@@ -332,8 +362,12 @@ def over_readable(
             return len(bases) - bases.count("N") - bases.count("n")
 
         def corrected(d: Deletion) -> Deletion:
-            if d.depth_counts is None or d.length < t.depth_decides_from:
+            if d.length < t.depth_decides_from:
                 return d
+            if d.depth_counts is None:
+                length = reference.get_reference_length(d.chrom)
+                counts = _read_depth(d, cram, fasta, length)
+                d = replace(d, depth_counts=counts, depth_ratio=depth_ratio(counts))
             half = d.length // 2
             inside = readable(d.chrom, d.pos, d.end)
             flanks = (
@@ -342,6 +376,7 @@ def over_readable(
             )
             if not inside or not any(flanks):
                 return d
+            assert d.depth_counts is not None
             reads, *beside = d.depth_counts
             if sum(flanks) * t.max_depth_ratio <= inside / 2:
                 bases, count = max(zip(flanks, beside, strict=True))

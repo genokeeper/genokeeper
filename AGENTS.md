@@ -28,7 +28,7 @@ documents it links to.
   thresholds, REViewer images) and the Y haplogroup (Yleaf), each gated by a stage-3 table
   measured on HG002's two libraries (`genokeeper calibrate --only stage3`).
 - Stage 3, slice 3b delivered (2026-10-29): deletions of 50 bp or more in the exons of
-  774 screen genes (`genelists/screen_genes.tsv` beside ACMG's lists) from DELLY and Dysgu
+  805 genes (`genelists/screen_genes.tsv` beside ACMG's lists) from DELLY and Dysgu
   (each run one chromosome at a time), matched by Truvari, each class's chance of being false measured on HG002's two libraries
   (`genokeeper calibrate --only deletions`); every shown deletion needs confirmation by MLPA, a
   microarray, qPCR or long reads.

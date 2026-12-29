@@ -161,10 +161,11 @@ deletion screen unassessed with the reason and goes on; the run's tools name DEL
 and Truvari only when the screen ran.
 
 The genes these screens read are ACMG's SF v3.3 and carrier Tier 3 lists and
-`resources/genelists/screen_genes.tsv`, 774 with exons to screen: DPYD, CHEK2, every gene ClinGen gives
+`resources/genelists/screen_genes.tsv`, 805 genes with exons to screen in all: DPYD, CHEK2, every gene ClinGen gives
 haploinsufficiency score 3, 14 dominant genes it has no such score for though a lost copy is known to cause their
 disease (PAX6, EHMT1, EPCAM, SERPING1 and others; the result says why), and every recessive gene with two or more pathogenic or likely pathogenic single-gene
-deletions of 50 bp or more in ClinVar (a gene's reason is in its row; NPHP1, RUNX2 and CCM2 are added by name). STRC, SDHA and SBDS
+deletions of 50 bp or more in ClinVar (a gene's reason is in its row, and its ClinVar records are in
+`screen_genes_evidence.tsv`; NPHP1, RUNX2 and CCM2 are added by name). STRC, SDHA and SBDS
 are left out because every exon has a near copy, SLC37A4 and SHANK3 because MANE has no exon of theirs on a primary
 chromosome. Where 20% or more of a gene's exon sequence has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and some 50
 others), its results and `genotype --gene` say so. One lost
@@ -190,7 +191,7 @@ refresh` does not. The GJB6-D13S1830 deletion is a named DFNB1 carrier locus. ST
 blood type. GBA1 comes from Gauchian 1.0.2 (`gauchian`), its copies compared with Parascopy's
 over GBA1's GBAP1-homologous exons 9-11. Lp(a)'s KIV-2 count comes from KILDA 1.2.3 (`kilda`),
 as information beside the blood test. ClinGen's recessive genes at Definitive or Strong with
-no dominant curation (Tier 4, 1,309 genes) join Tier 3 in the carrier gate. `uv run genokeeper
+no dominant curation (Tier 4, 1,332 genes) join Tier 3 in the carrier gate. `uv run genokeeper
 calibrate` builds the `cnv`, `insertions` and `paralogs` tables on HG002's two libraries
 and the HG002/HG003/HG004 trio, and measures the `deletions` table again, because its exon set
 and class features change. Each depth or insertion class's chance of being false is measured
@@ -241,12 +242,14 @@ junction, by both callers with an end masked and by DELLY alone with none; and t
 or not.
 
 From `[deletions] depth_decides_from` (1 Mb) the depth decides: a heterozygous deletion that
-long halves the read depth along it, so a call whose DELLY depth ratio does not drop below
+long halves the read depth along it, so a call whose depth ratio does not drop below
 `max_depth_ratio` is withheld (unassessed, its value under `claim.withheld`) whatever its
 class's rate. From that length the ratio is taken over the bases a read can cover: DELLY counts the
 centromere and other gaps too, which can make a false call look like a loss (BR-044). The correction only ever
 raises a ratio, except where the call reaches a chromosome's end or a gap, and even a true loss would not read below
-the bound: there the inside is compared with the better-covered side alone. Such an event is one statement,
+the bound: there the inside is compared with the better-covered side alone. The ratio is DELLY's; for a call only Dysgu
+made, the same reads are counted from the alignment with samtools (BR-253). A call with no readable sequence
+beside it to compare is shown, and its reason says that the depth neither supports nor contradicts it. Such an event is one statement,
 `deletions:large:<chrom>:<pos>-<end>`, which names every gene it hits under `claim.genes_hit`, and `query --gene`
 finds it by any of them. A call the depth supports keeps a statement per gene. On public HG002 (PCR-free) all 25
 shown calls of 1 Mb or more are withheld (up to 223 Mb, ratios 0.89 to 8.3; the lowest was 0.69 before): 25
@@ -663,7 +666,7 @@ callers run on), and the screen can miss a deletion.
 1.0.2 GPLv3 at its tag (only its `master` moved to PolyForm in 2024). KILDA 1.2.3 is
 AGPL-3.0, and Scramble 1.0.2 CC BY-NC-SA 4.0: personal non-commercial use, as here, is within
 it. Each is run here for you, never redistributed, and KILDA is never served. ClinGen's
-gene-disease validity export (the Tier 4 list, dated 2026-10-30) and its region curations and
+gene-disease validity export (the Tier 4 list, dated 2026-12-29) and its region curations and
 recurrent CNV regions are CC0. Every non-normal 3d result is a screening result that needs
 confirmation, never a diagnosis. Not covered: depth events under about 1 kb (most single-exon events), target
 exons in segmental duplications without a Parascopy model, GSTT1, UGT2B17 (Parascopy's
