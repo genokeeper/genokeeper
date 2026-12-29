@@ -22,6 +22,7 @@ from fixtures.pharmgkb_mini import Ann, Layout, write_annotations
 
 from genokeeper.config import load_grading
 from genokeeper.evidence.clinvar import (
+    APART_CLINPGX_REASON,
     NO_CLINPGX_REASON,
     NO_CONCLUSION,
 )
@@ -37,6 +38,7 @@ from genokeeper.evidence.pharmgkb import (
     clinvar_alleles,
     directions,
     genotype_label,
+    in_words,
     left_by_drug,
     left_by_pharmcat,
     locate,
@@ -1155,16 +1157,23 @@ def test_one_row_per_variant_on_clinpgx(tmp_path: Path) -> None:
     record names no genotype, so it draws no conclusion there, at any genotype: ClinPGx's own
     statements do, each for its drugs. A claim at another allele of the rsID is not touched."""
     labels = ("AA", "AG", "GG")
-    mthfr = Ann("1000000002", "rs900002", "MTHFR", "2A", labels, worse=("AA",))
-    weaker = Ann("1000000001", "rs900002", "MTHFR", "2B", labels, worse=("AA",))
+    drugs = "methotrexate"
+    mthfr = Ann(
+        "1000000002", "rs900002", "MTHFR", "2A", labels, drugs=drugs, worse=("AA",)
+    )
+    weaker = Ann(
+        "1000000001", "rs900002", "MTHFR", "2B", labels, drugs=drugs, worse=("AA",)
+    )
     read = read_clinical_annotations(_download(tmp_path, [weaker, mthfr]))
     allele = ("chr1", 11796321, "G", "A")
     ctx = replace(
         _context(tmp_path),
         clinpgx=by_vid((a, allele) for a in read.annotations),
     )
-    named = "1000000002 (level 2A: somedrug), 1000000001 (level 2B: somedrug)"
-    assert ctx.clinpgx == {"GRCh38:chr1:11796321:G:A": named}
+    named = "1000000002 (level 2A: methotrexate), 1000000001 (level 2B: methotrexate)"
+    assert {v: in_words(f) for v, f in ctx.clinpgx.items()} == {
+        "GRCh38:chr1:11796321:G:A": named
+    }
     kept = next(a for a in read.annotations if a.level == "2A")
     rows = (
         PharmGkbSource([(kept, allele, _called("1"), RELIABLE)], 1, {}, read.created)
@@ -1200,9 +1209,9 @@ def test_one_row_per_variant_on_clinpgx(tmp_path: Path) -> None:
     many = [
         (replace(kept, annotation_id=f"30{i}", level="3"), allele) for i in range(5)
     ]
-    text = by_vid([*many, (kept, allele)])[claim.vid]
-    assert text.startswith("1000000002 (level 2A: somedrug), 300 (level 3: ")
-    assert text.endswith("303 (level 3: somedrug) and 1 more")
+    text = in_words(by_vid([*many, (kept, allele)])[claim.vid])
+    assert text.startswith("1000000002 (level 2A: methotrexate), 300 (level 3: ")
+    assert text.endswith("303 (level 3: methotrexate) and 1 more")
 
 
 @pytest.mark.parametrize("dosage", ["0", "1", "2"])
@@ -1224,6 +1233,7 @@ def test_clinvars_record_draws_no_conclusion_where_clinpgx_gives_none(
         "F2",
         "2B",
         ("AA", "AG", "GG"),
+        drugs="contraceptives",
         category="Toxicity",
         texts=(
             text.format("AA", "an increased", "GG"),
@@ -1278,3 +1288,148 @@ def test_clinvars_record_draws_no_conclusion_where_clinpgx_gives_none(
     )
     with pytest.raises(CallMismatch, match="1 unassessed claims on a known call"):
         check_calls(con, run_id)
+
+
+def _carried_record(condition: str, gene: str, vid: str) -> Claim:
+    chrom, pos, ref, alt = vid.split(":")[1:]
+    return Claim(
+        variation_id=16899,
+        gene=gene,
+        clnsig="drug_response",
+        clnrevstat="criteria_provided,_multiple_submitters,_no_conflicts",
+        disease_ids="",
+        condition=condition,
+        chrom=chrom,
+        pos=int(pos),
+        ref=ref,
+        alt=alt,
+        vid=vid,
+        rsid="rs4244285",
+    )
+
+
+@pytest.mark.parametrize(
+    ("annotation_drug", "annotation_gene", "same"),
+    [
+        ("clopidogrel", "CYP2C19", True),
+        ("phenytoin", "CYP2C19", False),  # another medicine: it takes nothing
+        ("clopidogrel", "CYP2C9", False),  # the same medicine in another gene
+        ("HMG-CoA reductase inhibitors", "CYP2C19", False),
+    ],
+)
+def test_only_a_clinpgx_annotation_on_the_same_medicine_and_gene_takes_a_clinvar_record(
+    tmp_path: Path, annotation_drug: str, annotation_gene: str, same: bool
+) -> None:
+    """CYP2C19 rs4244285 and clopidogrel (CPIC level A), carried: a ClinPGx annotation at the
+    allele about phenytoin neither makes the record unassessed nor takes its flag. PR 226's
+    ruling: the same medicine AND the same gene."""
+    ann = Ann("1448615589", "rs4244285", annotation_gene, "3", drugs=annotation_drug)
+    (read,) = read_clinical_annotations(_download(tmp_path, [ann])).research
+    allele = ("chr10", 94781859, "G", "A")
+    vid = "GRCh38:chr10:94781859:G:A"
+    claim = _carried_record(
+        "not_provided|Clopidogrel_response|MEPHENYTOIN", "CYP2C19", vid
+    )
+    ctx = replace(
+        _context(tmp_path),
+        clinpgx=by_vid([(read, allele)]),
+        cpic_levels={("CYP2C19", "clopidogrel"): "A"},
+    )
+    grade = grade_claim(claim, _called("1"), ctx, None)
+    (row,) = (
+        ClaimsSource(ClaimSet([claim], 1, {}), [(claim, _called("1"), RELIABLE)])
+        .collect(ctx)
+        .rows
+    )
+    if same:
+        assert grade.kind == "unassessed"
+        assert row.statement["actionable"] is False
+        assert str(row.statement["reason"]).count("1448615589") == 1
+    else:
+        assert grade.kind == "finding"
+        assert row.statement["actionable"] is True
+        assert row.statement["reason"] == (
+            f"{APART_CLINPGX_REASON}1448615589 (level 3, {annotation_gene}:"
+            f" {annotation_drug})"
+        )
+
+
+# Real records of ClinVar 2026-12-08 beside real annotations of ClinPGx 2026-12-05 (id, level,
+# gene, drug): none at the allele, ones about other medicines, one under another gene's name,
+# and one that takes the record over.
+REAL_RECORDS = [
+    (
+        635267,
+        "DPYD",
+        "Dihydropyrimidine_dehydrogenase_deficiency|fluorouracil_response_-_Other",
+        "GRCh38:chr1:97079071:C:A",
+        [],
+        ("finding", NO_CLINPGX_REASON),
+    ),
+    (
+        828226,
+        "UGT2B7",
+        "Tramadol_response",
+        "GRCh38:chr4:69098620:T:C",
+        [
+            ("1446903007", "3", "UGT2B7", "codeine"),
+            ("1451124486", "3", "UGT2B7", "morphine"),
+        ],
+        (
+            "finding",
+            f"{APART_CLINPGX_REASON}1446903007 (level 3, UGT2B7: codeine)"
+            + ", 1451124486 (level 3, UGT2B7: morphine)",
+        ),
+    ),
+    (
+        810732,
+        "UGT1A",
+        "irinotecan_response_-_Toxicity|Gilbert_syndrome",
+        "GRCh38:chr2:233757136:G:A",
+        [("982030836", "2A", "UGT1A1", "irinotecan")],
+        (
+            "finding",
+            f"{APART_CLINPGX_REASON}982030836 (level 2A, UGT1A1: irinotecan)",
+        ),
+    ),
+    (
+        29671,
+        "CYP2B6",
+        "efavirenz_response_-_Toxicity|nevirapine_response_-_Metabolism/PK",
+        "GRCh38:chr19:41006936:G:T",
+        [
+            ("981202294", "2A", "CYP2B6", "nevirapine"),
+            ("1183491044", "3", "CYP2B6", "mitotane"),
+        ],
+        ("unassessed", f"{NO_CONCLUSION}981202294 (level 2A: nevirapine)"),
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("variation_id", "gene", "condition", "vid", "annotations", "expected"),
+    REAL_RECORDS,
+)
+def test_a_drug_response_record_says_what_clinpgx_holds_at_its_variant(
+    tmp_path: Path,
+    variation_id: int,
+    gene: str,
+    condition: str,
+    vid: str,
+    annotations: list[tuple[str, str, str, str]],
+    expected: tuple[str, str],
+) -> None:
+    chrom, pos, ref, alt = vid.split(":")[1:]
+    allele = (chrom, int(pos), ref, alt)
+    made = [
+        Ann(ann_id, "rs900001", of_gene, level, drugs=drug)
+        for ann_id, level, of_gene, drug in annotations
+    ]
+    located = []
+    if made:
+        read = read_clinical_annotations(_download(tmp_path, made))
+        located = [(a, allele) for a in (*read.annotations, *read.research)]
+    claim = replace(_carried_record(condition, gene, vid), variation_id=variation_id)
+    ctx = replace(_context(tmp_path), clinpgx=by_vid(located))
+    grade = grade_claim(claim, _called("1"), ctx, None)
+    assert (grade.kind, grade.reason) == expected
