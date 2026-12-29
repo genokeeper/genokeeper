@@ -91,7 +91,7 @@ def test_the_state_of_a_medicine(
 
 DPYD_AT = {"chrom": "chr1", "start": 97_500_000, "end": 97_510_000}
 EVENT = {"type": "deletion", **DPYD_AT}
-HELD = {"withheld": [{"value": DPYD_AT}]}
+HELD = {"withheld": [{"value": DPYD_AT, "reason": "not calibrated", "confirm": "MLPA"}]}
 GRADED = "graded on the DPYD gene call; no direction"
 
 
