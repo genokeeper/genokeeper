@@ -1418,7 +1418,9 @@ recessive; carrier status, with a note naming the dominant disease, when it name
 (nonsense, frameshift, splice site) is such a risk only in a gene whose loss of one copy
 ClinGen's dosage score calls sufficient (3), or where an expert panel classified it (three
 stars or more; in this release 16 variants, all in PIK3R1): laboratories file recessive losses of function
-under a gene's dominant disease too (SCN4A, COL7A1). This is the cautious side, and it misses
+under a gene's dominant disease too (SCN4A, COL7A1). In a gene ClinGen scores 3 that no ACMG list holds, a truncating
+variant is that risk whatever its record names: the CGD calls DEPDC5 and HNRNPU recessive, and most of DEPDC5's records
+name no disease curated as dominant alone (BR-254). This is the cautious side, and it misses
 true risks. In ClinVar's release of 2026-12-08, and before the expert panels' exception, 310 records whose every rated disease a source
 calls dominant are not shown as that risk at one copy: 198
 are no finding and 112 carrier status, as before this rule. Many are real risks: PIK3R1's

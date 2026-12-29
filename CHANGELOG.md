@@ -45,6 +45,11 @@ calibration tables first (below).
   disease its record names is dominant. In that release this changes 16 variants, all in PIK3R1 (immunodeficiency 36
   and SHORT syndrome). The gene's 47 other truncating pathogenic variants stay no finding at one copy, which does
   not rule those diseases out (BR-216).
+- **One copy of a truncating variant in DEPDC5 or HNRNPU is now a risk of epilepsy, no longer "no finding".** ClinGen
+  says that one lost copy of either gene is enough, but the table Genokeeper takes the inheritance from calls both
+  recessive. In ClinVar's release of 2026-12-08 this changes 449 records: 397 pathogenic ones in DEPDC5 and 46 in HNRNPU, and 6 with
+  conflicting classifications, which stay graded as conflicting. Another 14 pathogenic records there, mostly changes of
+  one amino acid, stay no finding at one copy, which does not rule the epilepsy out (BR-254).
 - Two different pathogenic ClinVar variants in one gene are now read as a possible pair, "two heterozygous
   variants; phase unknown", when one of them was graded on a recessive disease its record names, also in a gene
   no list calls recessive. Before, that one stayed "no finding". In that release this concerns RAD50, ROBO1,

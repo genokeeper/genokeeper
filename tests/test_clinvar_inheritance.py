@@ -222,6 +222,26 @@ def test_a_lost_copy_is_a_dominant_risk_only_where_clingen_says_so(
     assert ("also names a dominant" in str(grade.reason)) == (topic == "carrier")
 
 
+@pytest.mark.parametrize(
+    ("gene", "consequence", "kind", "topic"),
+    [
+        # {CLINVAR}/50819/ and 405 more: CGD calls DEPDC5 recessive, ClinGen scores it 3.
+        ("DEPDC5", "SO:0001587|nonsense", "finding", "risks"),
+        # A missense need not be a lost copy.
+        ("DEPDC5", "SO:0001583|missense_variant", "non_finding", "None"),
+        # No score 3; and a gene on ACMG's carrier list keeps the list's word.
+        ("ALG9", "SO:0001587|nonsense", "non_finding", "None"),
+        ("ABCB4", "SO:0001587|nonsense", "finding", "carrier"),
+    ],
+)
+def test_a_lost_copy_clingen_calls_enough_is_a_risk_whatever_the_record_names(
+    tmp_path: Path, gene: str, consequence: str, kind: str, topic: str
+) -> None:
+    """BR-254: the record names no disease anybody rates."""
+    grade = _one_copy(tmp_path, gene, consequence, [], [])
+    assert (str(grade.kind), str(grade.topic)) == (kind, topic)
+
+
 def test_clingens_bad_rating_reaches_the_claims_dominance(tmp_path: Path) -> None:
     """HBA2's familial erythrocytosis 7: Limited by ClinGen, Strong and dominant by GenCC.
     One copy stays carrier status, and no text calls the disease dominant."""
@@ -399,7 +419,7 @@ def _one_copy(
         source_version="20261208",
         diseases={gene: known},
         validity_source=validity_source or {},
-        haploinsufficient=frozenset({"HNRNPU"}),
+        haploinsufficient=frozenset({"HNRNPU", "DEPDC5", "ABCB4"}),
     )
     het = Called("0/1", "1", RowType.PASS, 50, 30, (15, 15, 0), 0.5, ())
     return grade_claim(claim, het, ctx, None)
