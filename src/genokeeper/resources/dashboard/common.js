@@ -65,7 +65,7 @@ function less(counts, share) {
   return bare(Object.fromEntries(left.filter(([, n]) => n !== 0)));
 }
 // `chosen`: a hash or a tier chip set the Changes tab's thresholds or tier.
-const state = { reliability, validity, topic, search: "", tab: "feed", chosen: false };
+const state = { reliability, validity, topic, search: "", group: "", tab: "feed", chosen: false };
 
 // A text stored in one language only is shown in it and marked with it (`lang`); the page's
 // two languages are told apart by their letters.
@@ -388,20 +388,22 @@ function row(f) {
 
 // A view's findings that hold the typed text. Each item's `search` is
 // `genokeeper.query.searchable`'s, and so is the typed text. The rows are searched once per
-// typed text, and each view's count kept until the text changes.
-let matched = { search: null, ids: null, counts: new Map() };
+// typed text, and each view's count kept until the text or the chosen group changes.
+let matched = { search: null, group: "", ids: null, counts: new Map() };
+const stale = () => matched.search !== state.search || matched.group !== state.group;
 function searched(view) {
-  if (matched.search !== state.search) {
-    const q = state.search.toLowerCase().replaceAll("_", " ").replaceAll("|", ", ");
-    const ids = new Set(Object.keys(data.items).filter((id) => data.items[id].search.includes(q)));
-    matched = { search: state.search, ids, counts: new Map() };
+  if (stale()) {
+    const { search, group } = state;
+    const q = search.toLowerCase().replaceAll("_", " ").replaceAll("|", ", ");
+    const ids = new Set(Object.keys(data.items).filter((id) => (!group || data.items[id].audience === group) && data.items[id].search.includes(q)));
+    matched = { search, group, ids, counts: new Map() };
   }
   return view.findings.filter((id) => shows(id) && matched.ids.has(id));
 }
 
 // The number of findings the view `key` (`<reliability>|<validity>|<topic>`) shows.
 function count(key) {
-  if (matched.search !== state.search || !matched.counts.has(key)) {
+  if (stale() || !matched.counts.has(key)) {
     const n = searched(data.views[key]).length;
     matched.counts.set(key, n);
   }

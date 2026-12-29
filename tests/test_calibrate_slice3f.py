@@ -50,6 +50,9 @@ from genokeeper.calibrate.slice3f import (
     measure_ugt1a1,
     mixture_level,
     open_slice3f,
+    phase_bound,
+    phase_notes,
+    phase_report,
     slice3f_versions,
     write_slice3f,
 )
@@ -197,9 +200,33 @@ def test_ugt1a1_reference_only_truth_not_trusted() -> None:
 
 
 def test_phase_needs_twenty_pairs() -> None:
-    assert measure_phase(20, 0) is True
-    assert measure_phase(19, 0) is False
-    assert measure_phase(50, 1) is False
+    assert measure_phase({"DPYD": (15, 0), "CYP2C9": (5, 0)}) == (True, {})
+    assert measure_phase({"DPYD": (19, 0)}) == (False, {})
+    assert measure_phase({}) == (False, {})
+
+
+def test_a_phase_disagreement_withholds_its_gene_and_many_withhold_all() -> None:
+    """BR-265: a wrong pair has its cause at its place, so its gene is withheld and the
+    others stand on their own pairs; the whole goes when the rate may be higher than twenty
+    pairs with none wrong leave possible."""
+    trusted, withheld = measure_phase({"DPYD": (20, 0), "CYP2C9": (50, 1)})
+    assert trusted and set(withheld) == {"phase:CYP2C9"}
+    assert "1 of 51" in withheld["phase:CYP2C9"]
+    trusted, withheld = measure_phase(
+        {"DPYD": (351, 1), "CYP2C9": (71, 1), "RYR1": (90, 0)}
+    )
+    assert trusted and set(withheld) == {"phase:CYP2C9", "phase:DPYD"}
+    assert measure_phase({"DPYD": (20, 0), "CYP2C9": (5, 1)}) == (False, {})
+    assert measure_phase({"DPYD": (90, 0), "CYP2C9": (30, 30)}) == (False, {})
+
+
+def test_a_phase_bound_says_how_little_a_few_pairs_show() -> None:
+    """The highest error rate that gives no more wrong pairs than seen one time in 20."""
+    assert phase_bound(2) == pytest.approx(0.776, abs=0.001)
+    assert phase_bound(74) == pytest.approx(0.0397, abs=0.0001)
+    assert phase_bound(351, 1) == pytest.approx(0.0134, abs=0.0001)
+    assert phase_bound(0) == 1.0
+    assert 0.29 < phase_bound(1200, 500) < 0.32  # too many pairs for a float's range
 
 
 # --- chrM ---------------------------------------------------------------------------------
@@ -983,10 +1010,11 @@ def _fake_build(
             "mix" in str(vcf), None, "H1", None
         ),
         "run_tool": samtools,
-        "het_snvs": lambda _vcf, _regions: set(),
+        "het_snvs": lambda _vcf, _regions, **_kw: set(),
         "gene_regions": lambda _path: [],
-        "phase_sites": lambda *_args: {},
+        "phase_sites": lambda *_args, **_kw: {},
         "truth_haplotypes": lambda _v, _b, _sites: {},
+        "trio_haplotypes": lambda _sites, **_kw: {},
     }
     for name, fake in fakes.items():
         monkeypatch.setattr(build, name, fake)
@@ -1178,11 +1206,14 @@ def test_phase_compares_every_snv_of_the_genes(
             out.write(f"{chrom}\t{pos}\t.\tA\tG\t.\tPASS\tPX={gene}\tGT\t0/0\n")
     snvs: list[Allele] = [("chr1", 5000 + n, "A", "G") for n in range(23)]
 
-    def het(_vcf: Path, regions: list[tuple[str, int, int]]) -> set[Allele]:
+    def het(
+        _vcf: Path, regions: list[tuple[str, int, int]], *, p_low: float
+    ) -> set[Allele]:
+        assert p_low == 0.01
         assert regions == [("chr1", 4000, 6000)]
         return set(snvs)
 
-    def phase(*args: Any) -> dict[Allele, tuple[int, int]]:
+    def phase(*args: Any, p_low: float) -> dict[Allele, tuple[int, int]]:
         assert args[3] == snvs
         return {site: (1, n % 2) for n, site in enumerate(snvs)}
 
@@ -1203,13 +1234,124 @@ def test_phase_compares_every_snv_of_the_genes(
     vcf = Path(pysam.tabix_index(str(truth), preset="vcf", force=True))
     bench = tmp_path / "t.bed"
     bench.write_text("chr1\t0\t5021\n")
-    found = build._phase(
+    phased = build._phased_genes(
         tmp_path,
+        "pcrfree",
         (tmp_path / "s.cram", "key", {}, gvcf),
-        (vcf, bench),
         fasta_sha="f",
+        p_low=0.01,
     )
-    assert found == (19, 1)
+    assert set(phased) == {"DPYD"}
+    truth_of = build.truth_haplotypes(vcf, bench, list(phased["DPYD"]))
+    assert build.compare_phase(phased["DPYD"], truth_of) == (19, 1)
+
+
+def test_the_trio_phases_a_parent(tmp_path: Path) -> None:
+    """BR-265: HG003's and HG004's truth holds no phase. Where a parent is heterozygous,
+    the child's copies less what the other parent can have given leave the allele passed on;
+    those of two sites came on one copy. Unknown where all three are heterozygous, where a
+    genotype is outside a benchmark, and where the three cannot be a family's."""
+    cases = {  # parent, other parent, child, the haplotype ALT is on (0: the one passed on)
+        100: ("0/1", "0/0", "0/1", 0),
+        110: ("0/1", "0/0", "0/0", 1),
+        120: ("0/1", "1/1", "1/1", 0),
+        130: ("0/1", "1/1", "0/1", 1),
+        140: ("0/1", "0/1", "1/1", 0),
+        150: ("0/1", "0/1", "0/0", 1),
+        160: ("0/1", "0/1", "0/1", None),
+        170: ("0/1", "0/0", "1/1", None),
+        180: ("1/1", "0/0", "0/1", None),
+        300: ("0/1", "0/0", "0/1", None),  # past the benchmark's end
+    }
+    bench = tmp_path / "b.bed"
+    bench.write_text("chr1\t0\t200\n")
+    truths = []
+    for n in range(3):
+        rows = [
+            f"chr1\t{pos}\t.\tA\tG\t.\tPASS\t.\tGT\t{case[n]}\n"
+            for pos, case in cases.items()
+            if case[n] != "0/0"
+        ]
+        plain = tmp_path / f"{n}.vcf"
+        plain.write_text(
+            "##fileformat=VCFv4.2\n##contig=<ID=chr1>\n"
+            '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+            "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\ts\n" + "".join(rows)
+        )
+        truths.append((Path(pysam.tabix_index(str(plain), preset="vcf")), bench))
+    parent, other, child = truths
+    sites: list[Allele] = [("chr1", pos, "A", "G") for pos in cases]
+    found = build.trio_haplotypes(sites, parent=parent, other=other, child=child)
+    assert found == {
+        ("chr1", pos, "A", "G"): case[3]
+        for pos, case in cases.items()
+        if case[3] is not None
+    }
+
+
+def test_a_drug_gene_says_what_its_phase_was_measured_on() -> None:
+    """Where the reads put two or more of a person's variants of a gene on its copies, the
+    result says on how many pairs that was checked in this gene, or that none was; a withheld
+    gene says why. One variant, or two in different phase sets, rests on no phase."""
+    table = Slice3fTable(
+        withheld={"phase:DPYD": "1 of 9 pairs of sites phased against the truth"},
+        ugt1a1_trusted=True,
+        phase_trusted=True,
+        chrm_floor=None,
+        hhv6_background=None,
+        report={
+            "phase": phase_report(
+                {
+                    "pcrfree": {"DPYD": (8, 1), "CYP2C9": (0, 0), "NUDT15": (0, 0)},
+                    "hg003": {"DPYD": (0, 0), "CYP2C9": (11, 0), "NUDT15": (0, 0)},
+                    "hg004": {"DPYD": (0, 0), "CYP2C9": (63, 0), "NUDT15": (0, 0)},
+                }
+            )
+        },
+    )
+    genes = [
+        ("CYP2C9", "chr10", 1, 99), ("DPYD", "chr1", 1, 99), ("NUDT15", "chr13", 1, 99),
+        ("TPMT", "chr6", 1, 99), ("CFTR", "chr7", 1, 99),
+    ]  # fmt: skip
+    het: list[Allele] = [
+        (chrom, pos, "A", "G") for _, chrom, _, _ in genes for pos in (10, 20)
+    ]
+    het.append(("chr10", 30, "A", "G"))  # a third variant of CYP2C9, not placed
+    phases = {a: (10, 0) for a in het[:-1] if a[0] in ("chr10", "chr13")}
+    phases |= {a: (a[1], 0) for a in het if a[0] == "chr6"}
+    notes = phase_notes(table, genes, het, phases)
+    assert set(notes) == {"CYP2C9", "DPYD", "NUDT15"}
+    assert "74 pairs of sites in this gene, none wrong" in notes["CYP2C9"]
+    assert "up to 4.0%" in notes["CYP2C9"]
+    assert "for 2 of the gene's 3 heterozygous" in notes["CYP2C9"]
+    assert "for 2 of the gene's 2 heterozygous" in notes["NUDT15"]
+    assert "not joined" not in notes["CYP2C9"]
+    four: list[Allele] = [("chr10", pos, "A", "G") for pos in (10, 20, 30, 40)]
+    apart = phase_notes(table, genes, four, {a: (a[1] // 30, 0) for a in four})
+    assert "for 4 of the gene's 4 heterozygous" in apart["CYP2C9"]
+    assert "in 2 groups not joined to each other" in apart["CYP2C9"]
+    assert "no pair of sites in this gene" in notes["NUDT15"]
+    assert "83 pairs in other genes, 1 wrong" in notes["NUDT15"]
+    assert "1 of 9 pairs" in notes["DPYD"]
+
+
+def test_the_phase_report_keeps_hg002_alone_beside_the_trio() -> None:
+    """The old rule's counts (HG002's pairs, no gene told apart) stay in the report, each
+    gene's pairs by library, and the genes without one."""
+    counts = {
+        "pcrfree": {"DPYD": (190, 0), "CYP2C9": (0, 0), "F2": (0, 0)},
+        "hg003": {"DPYD": (100, 0), "CYP2C9": (11, 0), "F2": (0, 0)},
+        "hg004": {"DPYD": (99, 0), "CYP2C9": (62, 1), "F2": (0, 0)},
+    }
+    report = phase_report(counts)
+    assert report["hg002_alone"] == {"agree": 190, "disagree": 0, "trusted": True}
+    assert report["genes"]["CYP2C9"] == {
+        "pcrfree": [0, 0], "hg003": [11, 0], "hg004": [62, 1], "error_at_most": 0.0625,
+    }  # fmt: skip
+    assert report["genes"]["DPYD"]["error_at_most"] == pytest.approx(
+        phase_bound(389), abs=1e-4
+    )
+    assert report["no_pair"] == ["F2"]
 
 
 def test_a_damaged_frequency_file_refuses_the_calibration(

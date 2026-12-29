@@ -536,7 +536,7 @@ def cnv_versions(lab: Path, fasta_sha: str, grading: Grading) -> dict[str, str]:
             [spikein.SEED, spikein.N_PER, spikein.EXON_COUNTS, spikein.FLANK_CAP]
             + [spikein.MIN_SPIKE, spikein.SPACING]
         ),
-        "pairing": "most overlap first",  # `cnv.screen.merge_depth` (BR-211)
+        "pairing": "most overlap first, then genotype",  # `cnv.screen.merge_depth` (BR-211, BR-212)
         "cnv_step": CNV_STEP_VERSION,
         "cnvpytor_step": CNVPYTOR_STEP_VERSION,
         "dysgu_step": DYSGU_STEP_VERSION,

@@ -19,7 +19,7 @@ naming the G6PD haplotypes PharmCAT does not call (`G6PD_GAP`).
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from genokeeper.evidence.pgx import grade_gene_result, source_level, unresolved
 from genokeeper.genotype.gvcf import Called
@@ -102,7 +102,8 @@ class PgxSource:
     (gene -> call), CPIC's levels (`evidence.pgx.load_cpic_levels`) and PharmCAT's version,
     the statements' source version. `ugt1a1_unread`: UGT1A1*28 was written as a no-call
     because the calibration does not trust it; `ugt1a1_calls` (`ugt1a1_read`): those calls,
-    kept under the gene result's claim's `withheld`."""
+    kept under the gene result's claim's `withheld`; `phase_notes`: what a gene's result says
+    of the phase it rests on (`calibrate.slice3f.phase_notes`)."""
 
     results: Sequence[GeneResult]
     outside: Mapping[str, OutsideCall]
@@ -111,6 +112,7 @@ class PgxSource:
     tool: str = PGX_TOOL
     ugt1a1_unread: bool = False
     ugt1a1_calls: Sequence[Mapping[str, object]] = ()
+    phase_notes: Mapping[str, str] = field(default_factory=dict[str, str])
 
     def _g6pd_gap(self, ctx: RunContext) -> Row:
         claim = {"schema": CLAIM_SCHEMA, "type": "pharmcat_gap", "gene": "G6PD"}
@@ -161,6 +163,8 @@ class PgxSource:
                     )
                     held = {**json.loads(claim), WITHHELD: [entry]}
                     claim = json.dumps(held, ensure_ascii=False)
+            if result.gene in self.phase_notes and outside is None:
+                warnings = (*warnings, self.phase_notes[result.gene])
             reason = "; ".join(warnings) or None
             if result.gene == "IFNL3":
                 kind, actionable, reason = Kind.NON_FINDING, False, IFNL3_RETIRED

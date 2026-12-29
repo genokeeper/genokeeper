@@ -161,15 +161,16 @@ deletion screen unassessed with the reason and goes on; the run's tools name DEL
 and Truvari only when the screen ran.
 
 The genes these screens read are ACMG's SF v3.3 and carrier Tier 3 lists and
-`resources/genelists/screen_genes.tsv`, 805 genes with exons to screen in all: DPYD, CHEK2, every gene ClinGen gives
-haploinsufficiency score 3, 14 dominant genes it has no such score for though a lost copy is known to cause their
-disease (PAX6, EHMT1, EPCAM, SERPING1 and others; the result says why), and every recessive gene with two or more pathogenic or likely pathogenic single-gene
-deletions of 50 bp or more in ClinVar (a gene's reason is in its row, and its ClinVar records are in
-`screen_genes_evidence.tsv`; NPHP1, RUNX2 and CCM2 are added by name). STRC, SDHA and SBDS
+`resources/genelists/screen_genes.tsv`, 811 genes with exons to screen in all: DPYD, CHEK2, every gene ClinGen gives
+haploinsufficiency score 3, 25 genes it has no such score for though a lost copy is known to cause a dominant
+disease (PAX6, EHMT1, EPCAM, OPA1, SERPINC1, PROS1 and others; the result says why, and where both copies are called lost it names the diseases of one and of two), and every recessive gene with two or more pathogenic or likely pathogenic single-gene
+deletions of 50 bp or more on its exons in ClinVar (a gene's reason is in its row, and its ClinVar records are in
+`screen_genes_evidence.tsv`, with what is known of one lost copy and the genes left out for it; NPHP1, RUNX2 and CCM2 are added by name). STRC, SDHA and SBDS
 are left out because every exon has a near copy, SLC37A4 and SHANK3 because MANE has no exon of theirs on a primary
 chromosome. Where 20% or more of a gene's exon sequence has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and some 50
 others), its results and `genotype --gene` say so. One lost
-copy of a recessive gene of that file is carrier status; one lost X-linked copy in a woman is placed as a small variant of
+copy of a recessive gene of that file is carrier status, and for the 21 that also have a dominant disease the result
+says what a lost copy means for it; one lost X-linked copy in a woman is placed as a small variant of
 that gene is, and says that it can affect her too. On public HG002 (PCR-free) the 568 genes added on 2026-12-27
 bring 2 deletion findings (both false: GIAB's benchmark covers them and has no such deletion), 3 depth findings,
 no insertion finding, and 25 more statements on withheld events of 1 Mb or more.
@@ -251,7 +252,8 @@ the bound: there the inside is compared with the better-covered side alone. The 
 made, the same reads are counted from the alignment with samtools (BR-253). A call with no readable sequence
 beside it to compare is shown, and its reason says that the depth neither supports nor contradicts it. Such an event is one statement,
 `deletions:large:<chrom>:<pos>-<end>`, which names every gene it hits under `claim.genes_hit`, and `query --gene`
-finds it by any of them. A call the depth supports keeps a statement per gene. On public HG002 (PCR-free) all 25
+finds it by any of them. Its reason gives the ratio, what one lost copy would leave with the person's own copies there
+(half of two, two thirds of three) and the bound. A call the depth supports keeps a statement per gene. On public HG002 (PCR-free) all 25
 shown calls of 1 Mb or more are withheld (up to 223 Mb, ratios 0.89 to 8.3; the lowest was 0.69 before): 25
 statements where there were 97. The deletion table leaves such calls out of its rates.
 
@@ -569,9 +571,12 @@ withheld:
 
 PharmCAT's read-backed phase sets are not trusted: one pair of sites was compared with HG002's
 phased truth and agreed, and the table needs 20 (BR-036). The next calibration compares every heterozygous SNV
-of the drug genes but CYP2D6's, which PharmCAT takes from other callers: on HG002 that is 415 pairs, none in disagreement. Until
-then PharmCAT runs without them,
-as before 3f; the phasing of compound-heterozygote candidates and of APOE is not gated by this
+of the drug genes but CYP2D6's, which PharmCAT takes from other callers, on HG002 and on both parents, whose phase follows from
+what each passed on to HG002. A gene with a pair in disagreement is withheld, and PharmCAT gets it without phase; all are
+withheld only when the pairs leave an error rate above 14% possible (BR-265). Only calls whose own
+chance of being wrong is at most `[reliability] p_low` (1%, GQ 20) are phased or join others (BR-274). The report gives each gene's pairs and the
+highest error rate they leave possible: three pairs without an error still allow 63%. Until then PharmCAT runs without phase
+sets, as before 3f; the phasing of compound-heterozygote candidates and of APOE is not gated by this
 table. The other measures:
 
 - UGT1A1\*28 is trusted: its TA repeat matched the truth on all three libraries, each inside
@@ -1526,6 +1531,11 @@ nothing from the network: its Content-Security-Policy allows only its own inline
 style. Its search box narrows the current view to findings whose gene, condition,
 classification, id or drug names (what `genokeeper query --text` searches), or whose cached
 explanation, contain the typed text, ignoring case and reading `_` as a space.
+
+Above the matrix, four groups sort the results of the chosen thresholds by `audience`: a doctor's and
+a prescriber's show their first five rows, family planning and interest a count by topic. A typical
+result is in none, nor is a closed one. Each group's button narrows the list to it (`for=<group>` in
+the link), and a link that carries a filter opens with the groups folded to one line.
 
 The page holds English and Russian. The EN / RU switch at its top changes the language in place: the
 tab, the filters, the open rows and the scroll position stay, and the browser remembers the choice
