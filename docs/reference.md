@@ -726,7 +726,7 @@ carbamazepine in SCN1A, atorvastatin in APOE: `test_a_gene_pharmcat_does_not_cal
 of a drug PharmCAT names under the same gene (antiepileptics under HLA-B, SN-38 under UGT1A1: a hand-made list). Where ClinPGx's own text links
 the allele to another gene's result (HLA-A and HLA-C with allopurinol, linked to HLA-B\*58:01) the note gives that sentence and does not call
 the result separate. A ClinPGx row is `actionable` only when it is a finding in a CPIC level A or B pair and none of its annotation's texts says
-CPIC or DPWG gives no recommendation ("not clinically actionable"; `says_no_recommendation`): a typical pair (`*1/*1`) or an unassessed one tells the
+CPIC or DPWG gives no recommendation ("not clinically actionable"; `says_no_recommendation`): an ordinary pair (`*1/*1`) or an unassessed one tells the
 prescriber nothing. A ClinVar drug-response record in such a gene is limited, graded on the gene's call,
 unless a ClinPGx annotation has a row at its allele. There, and in any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
@@ -799,7 +799,7 @@ allele both name it equals the one bundled in PharmCAT 3.5.1 (data of 2026-12-16
 `test_the_function_table_is_what_the_pinned_pharmcat_says` checks against the pinned image where Docker has it, and
 `allele_function_sources.tsv` records each gene's source, version and date. An allele of unknown or uncertain function (and CYP2D6's
 `*68x2`, which PharmCAT names and CPIC's table does not) has no class: where the sentences speak of classes, a pair with such an
-allele is unassessed ("CPIC gives none ... for one of your two alleles"), not read as typical, unless a text names the allele itself
+allele is unassessed ("CPIC gives none ... for one of your two alleles"), not read as ordinary, unless a text names the allele itself
 (CYP2B6 `*22` and bupropion), whose sentence asks a class only of its partner. A row with a direction shows every sentence that
 qualifies it, such as DPWG's "no recommendation" for acenocoumarol, "not clinically actionable"; the same holds for the CYP3A4
 tacrolimus rows, which stand beside PharmCAT's result and say the annotation covers pharmacokinetics only. CYP2D6's and CYP2C9's texts (oxycodone,
@@ -1527,8 +1527,8 @@ uv run genokeeper genotype --marker rs80357906 --json
 
 Every statement in `query`, `show` and `genotype` carries three labels, computed when it is
 printed and stored nowhere, so an older run has them too: `audience` (`doctor`, `prescriber`,
-`family`, `interest` or `typical`; null for what is not a finding), `typical` (the result most
-people have, worked out only for a drug gene, a repeat and APOE: false elsewhere says nothing) and
+`family`, `interest` or `typical`; null for what is not a finding), `typical` (an ordinary
+result, worked out only for a drug gene, a repeat and APOE: false elsewhere says nothing) and
 `sensitive` (dementia and late-onset brain disease). `sensitive` is a hint: it goes by the gene and
 the disease the claim names, from a list that may change
 (`src/genokeeper/resources/sensitive.tsv`), and where a record names such a disease beside another
@@ -1569,44 +1569,49 @@ classification, id or drug names (what `genokeeper query --text` searches), or w
 explanation, contain the typed text, ignoring case and reading `_` as a space.
 
 Above the matrix, four groups sort the results of the chosen thresholds by `audience`: a doctor's and
-a prescriber's show their first five rows, family planning and interest a count by topic. A typical
+a prescriber's show their first five rows, family planning and interest a count by topic. An ordinary
 result is in none, nor is a closed one. Each group's button narrows the list to it (`for=<group>` in
 the link), and a link that carries a filter opens with the groups folded to one line.
 
 The Medicines tab lists every medicine that CPIC pairs, at level A, A/B or B, with a gene PharmCAT
 calls (`src/genokeeper/resources/drugs.tsv`), and any other that a PharmCAT, ClinPGx (level 1A to 2B)
-or HLA result of the run names. Its state is the first that fits: `matters` (a result for whoever
-prescribes, `audience`), `note` (a ClinPGx annotation below level 1), `partly` (a gene not read beside
-one that was, a call of low reliability, an effect not known, or a doubt), `not_read` (no gene of its was
-read) and `typical`. A medicine is typical only if PharmCAT's result for each of its genes is an ordinary
-one, called whole, and every other statement that belongs to the gene is on a short closed list
-(`genokeeper.medicines._doubt`):
+or HLA result of the run names. A state says what a source found, never that nothing else is in the gene. The
+medicine's is the first that fits:
 
-- a ClinVar, MITOMAP or ClinPGx variant that was read and is not carried;
-- a carried variant that ClinVar calls benign or likely benign;
-- a GWAS association whose trait is not about a medicine, carried or not, read or not;
-- the gene's own statement (an HLA allele, a repeat) that found nothing.
+- `matters`: a result for whoever prescribes (`audience`), or a pathogenic variant (ClinVar, MITOMAP) in one of its
+  genes at strong or moderate evidence;
+- `note`: a ClinPGx annotation below level 1, a pathogenic variant at weaker evidence, or a carried ClinVar
+  drug-response record with at least one review star that names the medicine;
+- `partly`: a gene not read beside one that was, a call of low reliability, a result whose effect PharmCAT does not
+  know, or a position that defines the gene and was not read (G6PD always, which PharmCAT cannot call whole);
+- `not_read`: none of its genes was read;
+- `ordinary`: PharmCAT read each of its genes whole, and the result calls for no change. The page says "ordinary
+  result for the variants the guideline names", because it is about nothing else in the gene.
 
-Anything else is a doubt, a kind of result added later included. A statement belongs to a gene by its place
-first: the variant's position, or any span its claim names, over the gene's body and 3,000 bases on either
-side (none in mitochondrial DNA, whose genes stand side by side). That margin takes in the promoter and every
-position PharmCAT reads outside a gene's body, the farthest being IFNL3's at 2.9 kb. The gene's name comes
-second, and never alone: ClinVar files variants of UGT1A1 under UGT1A, and of G6PD under IKBKG. The line says
-which of three doubts it is: something else in the gene was not read (a withheld HLA type, a coding sequence
-read poorly, a screen that failed), something is unconfirmed or of unknown effect, or long changes were not
-looked for at all. The last is so of every run from a VCF, which therefore never says "typical", and still
-shows the result that was read.
+An annotation whose text gives no direction for the genotype says so in its line and changes no state.
+
+Under the genes, "Also on this gene" counts what else the run holds there (`genokeeper.medicines.held`), and each
+count opens its rows: weak or unconfirmed notes about medicines, sites whose genotype was not read, results whose
+effect is not settled, unconfirmed long changes, and other results, a kind added later included. The counts
+change no state. Left out are a variant that is not carried, one that ClinVar calls benign, a run of homozygosity,
+and a GWAS association whose trait is not about a medicine. A result belongs to a gene by its place, the variant's or
+any span its claim names, over the gene's body and 3,000 bases on either side (none in mitochondrial DNA, whose
+genes stand side by side), and by the gene it names: ClinVar files variants of UGT1A1 under UGT1A, and of G6PD
+under IKBKG. That margin takes in the promoter and every position PharmCAT reads outside a gene's body, the
+farthest being IFNL3's at 2.9 kb.
+
+One sentence at the top of the tab names the genes that the run searched for long deletions, by the run's own record;
+a run from a VCF searched none.
 
 A common variant tied to height or cholesterol says nothing about a medicine: its association is a small
-average difference between groups of people in that trait, not in how a medicine works, and nearly everyone
-carries such a variant in or beside almost every gene. If it counted, hardly any medicine could be typical,
-for a reason that has nothing to do with the medicine. An association does count where its trait is a response to a medicine, a reaction to
+average difference between groups of people in that trait, and nearly everyone carries such a variant in or beside
+almost every gene. An association does count where its trait is a response to a medicine, a reaction to
 one, a medicine's level or its dose. The catalog's mapped trait decides, by these words: "response to",
 "responsiveness to", "adverse", "side effect", "hypersensitivity", "toxicity", "toxic epidermal",
 "Stevens-Johnson", "anti-drug", "pharmaco…", "dose", "dosage", "dosing", "treatment", "therapy"; "drug",
 "medicine", "medication", "antibiotic", "chemotherapy", "asparaginase", "heparin" or "statin" before
 "induced", "related", "allergy", "reaction", "resistance", "tolerance", "metabolite", "measurement", "level" or
-"concentration"; and the name of a medicine in `drugs.tsv`, or "thiopurine". The catalog writes "response to" of
+"concentration"; and the name of a medicine in `drugs.tsv`, "acetaminophen", "clozapine", "warfarin" (inside a longer name too) or "thiopurine". The catalog writes "response to" of
 exercise and of a diet too, and those count with the rest; so does an association that names no trait. "Use
 measurement" does not count: who takes a medicine is who has the disease.
 

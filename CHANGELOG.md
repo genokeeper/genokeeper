@@ -151,13 +151,12 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   topic opens with the groups folded to one line. They replace the "What stands out" lines, so a score in the top or
   bottom tenth is no longer named above the list.
 - **The dashboard has a new tab, Medicines.** Type a medicine's name in English or Russian, or a gene, and it says what
-  your run knows: a result that matters for it, a research note, read only in part, gene not read, or a typical result.
-  A gene that was not read is never called typical: for codeine, no answer on CYP2D6 reads "gene not read". Nor is a
-  gene in which the run holds anything unconfirmed or unread, such as a possible deletion in DPYD for fluorouracil, a
-  large copy-number change over the gene, or a carried ClinVar record on a drug response: it reads "read in part" and
-  says whether something was not read or its effect is not known. A run from a VCF, which has no reads to search for long
-  changes, never says "typical": it shows what was read and says that long changes were not looked for. Of a medicine
-  that is not in the list the tab says nothing. It gives no dose and no advice.
+  your run found: a result that matters for it, a research note, read only in part, gene not read, or an ordinary
+  result for the variants the dosing guideline names. A gene that was not read is never called ordinary: for codeine,
+  no answer on CYP2D6 reads "gene not read". "Also on this gene" counts what else the run holds there, such as a possible
+  deletion in DPYD for fluorouracil, and opens it. The tab says in which genes the run searched for long deletions, and
+  that a run from a VCF searched none. Of a medicine that is not in the list the tab says nothing. It gives no dose and
+  no advice.
 - On the Russian page, medicines, drug-response phenotypes ("Intermediate Metabolizer") and the names of tests now read
   in Russian, and the search finds them in either language. Genes and alleles stay as the source writes them.
 - **Each row on the dashboard says how accurate it is and which ordinary test answers better**: the measured chance

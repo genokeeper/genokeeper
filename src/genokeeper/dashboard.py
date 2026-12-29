@@ -84,7 +84,7 @@ from genokeeper.explain import style as explain_style
 from genokeeper.history import Change, ChangeKind, Dates, Snapshot
 from genokeeper.labels import PLACEHOLDERS, sensitive
 from genokeeper.lang import LANGUAGES, Language, language
-from genokeeper.medicines import doubted, medicines, russian_names
+from genokeeper.medicines import held, medicines, russian_names, searched
 from genokeeper.query import (
     HAPLOID_DOSAGE_NOTE,
     OWNS_GENE_CALL,
@@ -554,6 +554,7 @@ def payload(
         con, loosest.run_id, dict.fromkeys(listed_ids, (None, None, None))
     )
     changed = _changes(con, closed, reports, lab, loosest.run_id, dates)
+    beside = held(con, loosest.run_id)
     return {
         "lang": lang,
         "messages": texts,
@@ -564,8 +565,10 @@ def payload(
         "views": views,
         "medicines": medicines(
             (row for rows in loaded.rows.values() for row in rows),
-            doubted(con, loosest.run_id),
+            beside.bearing,
         ),
+        "beside": beside.others,
+        "searched": searched(con, loosest.run_id),
         "default": _key(_DEFAULT),
         "changes": changed,
         "demo": demo_lab(lab),
