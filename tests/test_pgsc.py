@@ -46,14 +46,12 @@ from genokeeper.prs import pgsc
 from genokeeper.prs.pgsc import APOE_E2, APOE_E4, ScoreResult
 from genokeeper.prs.scores import (
     ResearchScore,
-    load_not_covered,
     load_research_scores,
     load_scores,
 )
 from genokeeper.query import Filters, query
 from genokeeper.sex import Sex
 from genokeeper.sources import RunContext, Source, write_collected
-from genokeeper.sources.panel import CLAIM_SCHEMA
 from genokeeper.sources.prs import (
     DECILE_REASON,
     LAB_MARK,
@@ -65,6 +63,7 @@ from genokeeper.sources.prs import (
     WITHHELD_SIGNIFICANCE,
     PrsSource,
     ResearchScoreSource,
+    _unreadable,  # pyright: ignore[reportPrivateUsage]
     decile,
     prs_validity,
 )
@@ -1071,6 +1070,35 @@ def test_a_score_evaluated_only_in_mixed_samples_says_so() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("built_on", "population", "end"),
+    [
+        (
+            "GWAS EUR 96.2%, EAS 3.5%, NR 0.3%",
+            "EUR",
+            "the ancestry it was mostly built on",
+        ),
+        (
+            "GWAS EUR 96.2%, EAS 3.5%, NR 0.3%",
+            "EAS",
+            "where it is likely less accurate",
+        ),
+        ("GWAS SAS 100%", "CSA", "the ancestry it was mostly built on"),
+        ("GWAS MAE 100%", "EUR", "where it is likely less accurate"),
+    ],
+)
+def test_a_score_is_not_called_less_accurate_in_the_ancestry_it_was_built_on(
+    built_on: str, population: str, end: str
+) -> None:
+    score = replace(
+        CAD, evaluations=(("PPM000001", "AMR"),), development_ancestry=built_on
+    )
+    assert prs_validity(score, _result(0.9, population)) == (
+        Validity.LIMITED,
+        f"the evaluations listed for it are in AMR, none in {population}, {end}",
+    )
+
+
 @pytest.mark.parametrize("rate", [0.9, 0.6])
 def test_a_score_for_a_laboratory_test_says_first_that_it_is_none(
     rate: float, tmp_path: Path
@@ -1190,72 +1218,76 @@ def test_a_score_for_ones_own_sex_or_for_anyone_is_scored(
     assert ("sex" in json.loads(row["claim"])) == (sex is not None)
 
 
-MIGRAINE = next(n for n in load_not_covered() if n.condition == "migraine")
+FAULT = "row 3: effect_weight 'NA'"
 
 
-def test_not_covered_statement(tmp_path: Path) -> None:
-    """A condition no score qualifies for is one unassessed statement saying so and why,
-    with neither vid, gene, percentile nor effect; the accounting counts it."""
-    source = PrsSource(scores=[], results={}, apoe=(), not_covered=[MIGRAINE])
-    con, _ = _store(tmp_path, source)
-    row = _statement(con, "pgsc_calc:not-covered:migraine")
-    assert {k: row[k] for k in ("kind", "vid", "gene", "validity", "topic")} == {
-        "kind": "unassessed",
-        "vid": None,
-        "gene": None,
-        "validity": "limited",
-        "topic": "risks",
-    }
-    assert row["reason"] == (
-        "not covered: no score meets the criteria (evaluated only in its own cohort)"
-    )
-    assert (row["source_level"], row["effect"], row["actionable"]) == (
-        "no qualifying PGS Catalog score",
-        None,
-        False,
-    )
-    assert (row["source"], row["source_id"], row["source_version"]) == (
-        "pgsc_calc",
-        "migraine",
-        pgsc.PGSC_CALC_VERSION,
-    )
-    assert json.loads(row["claim"]) == {
-        "schema": CLAIM_SCHEMA,
-        "type": "pgs_not_covered",
-        "condition": "migraine",
-    }
-    (accounting,) = con.execute(
-        "SELECT input_rows, findings, unassessed FROM accounting"
-        " WHERE tool = 'pgsc_calc'"
-    ).fetchall()
-    assert accounting == (2, 0, 1)  # the condition and APOE, which is dropped
-
-
-def test_not_covered_found_by_condition(tmp_path: Path) -> None:
+def test_a_score_whose_file_cannot_be_read_is_unassessed_alone(tmp_path: Path) -> None:
+    other = replace(CAD, pgs_id="PGS000001", condition="gout")
     source = PrsSource(
-        scores=[CAD],
-        results={CAD.pgs_id: _result(0.9)},
-        apoe=(),
-        not_covered=load_not_covered(),
+        [CAD, other], {"PGS000001": _result(0.9)}, apoe=(), faults={CAD.pgs_id: FAULT}
     )
-    con, run_id = _store(tmp_path, source)
-    result = query(
-        con,
-        run_id,
-        Filters(min_validity=Validity.LIMITED, text="migraine"),
-        list_unassessed=True,
+    con, _ = _store(tmp_path, source)
+    row = _statement(con, f"pgsc_calc:{CAD.pgs_id}")
+    assert (row["kind"], row["validity"], row["effect"], row["reason"]) == (
+        "unassessed",
+        "limited",
+        None,
+        f"the scoring program cannot read this score's file ({FAULT})",
     )
-    assert result.findings == []
-    assert result.unassessed_sites is not None
-    assert [(s["id"], s["validity"]["reason"]) for s in result.unassessed_sites] == [
-        (
-            "pgsc_calc:not-covered:migraine",
-            "not covered: no score meets the criteria (evaluated only in its own cohort)",
-        )
-    ]
-    assert result.unassessed["by_gene"][""]["reasons"] == {
-        "not covered: no score meets the criteria (evaluated only in its own cohort)": 1
-    }
+    assert _statement(con, "pgsc_calc:PGS000001")["kind"] == "finding"
+
+
+def test_a_broken_files_own_text_stays_one_short_line_of_the_reason() -> None:
+    said = _unreadable("unknown column " + "say this\n" * 500)
+    assert "\n" not in said and len(said) < 200
+
+
+def test_a_group_with_only_a_small_evaluation_reads_its_size() -> None:
+    score = replace(
+        CAD,
+        evaluations=(("PPM000001", "EUR"),),
+        uncounted_evaluations=(("PPM000002", "CSA", "only 30 cases"),),
+    )
+    small = "; the one in CSA does not count for the grade: only 30 cases"
+    validity, why = prs_validity(score, _result(0.9, "CSA"))
+    assert validity is Validity.LIMITED and (why or "").endswith(small)
+    assert small not in (prs_validity(score, _result(0.9, "EAS"))[1] or "")
+    assert prs_validity(score, _result(0.9, "EUR")) == (Validity.MODERATE, None)
+
+
+def test_a_weak_scores_row_says_the_more_exact_test(tmp_path: Path) -> None:
+    said = "the more exact test: a scan"
+    weak = replace(CAD, weak=True, exact_test=said)
+    source = PrsSource([weak], {CAD.pgs_id: _result(0.9)}, apoe=())
+    con, _ = _store(tmp_path, source)
+    assert said in _statement(con, f"pgsc_calc:{CAD.pgs_id}")["reason"].split("; ")
+    research = replace(_ADHD, exact_test=said)
+    result = ScoreResult(_ADHD.pgs_id, 90.0, 1.28, "EUR", False, 0.9, 0.4)
+    for found in (
+        ResearchScoreSource([research], {_ADHD.pgs_id: result}),
+        ResearchScoreSource([research], {}, failed="no Docker"),
+        ResearchScoreSource([research], {}, faults={_ADHD.pgs_id: FAULT}),
+    ):
+        (row,) = found.collect(_context(tmp_path, "r1")).rows
+        assert said in str(row.statement["reason"]).split("; ")
+
+
+def test_a_score_without_its_heaviest_variant_says_so_and_keeps_its_grade(
+    tmp_path: Path,
+) -> None:
+    score = replace(CAD, heaviest_unread=60)
+    source = PrsSource([score], {CAD.pgs_id: _result(0.9)}, apoe=())
+    con, _ = _store(tmp_path, source)
+    row = _statement(con, f"pgsc_calc:{CAD.pgs_id}")
+    assert (row["kind"], row["validity"]) == ("finding", "moderate")
+    said = "its heaviest variant was not read, 60% of the score's weight"
+    assert row["reason"].startswith(said)
+    research = replace(_ADHD, heaviest_unread=17, low_unfavourable=True)
+    result = ScoreResult(_ADHD.pgs_id, 90.0, 1.28, "EUR", False, 0.9, 0.4)
+    source = ResearchScoreSource([research], {_ADHD.pgs_id: result})
+    (found,) = source.collect(_context(tmp_path, "r1")).rows
+    assert "was not read, 17% of" in str(found.statement["reason"])
+    assert json.loads(str(found.statement["claim"]))["unfavourable"] == "low"
 
 
 def _apoe_claim(
@@ -1598,6 +1630,19 @@ def test_a_research_score_for_the_other_sex_is_not_applicable(tmp_path: Path) ->
         None,
         "not applicable: this score is for women, and the run's sex is male",
     )
+
+
+def test_a_research_score_whose_file_cannot_be_read_is_unassessed(
+    tmp_path: Path,
+) -> None:
+    source = ResearchScoreSource([_ADHD], {}, faults={_ADHD.pgs_id: FAULT})
+    (row,) = source.collect(_context(tmp_path, "r1")).rows
+    assert row.statement["kind"] == "unassessed"
+    assert str(row.statement["reason"]).split("; ") == [
+        f"the scoring program cannot read this score's file ({FAULT})",
+        _ADHD.why,
+        RESEARCH_REASON,
+    ]
 
 
 def test_a_research_score_that_could_not_run_is_unassessed_with_what_failed(

@@ -100,14 +100,33 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **A polygenic score no longer says that the PGS Catalog has no evaluation in your ancestry group.** For some scores it
   has one that our list left out. The reason now says where the listed evaluations were made and that the score is likely
   less accurate elsewhere. Sixteen more research scores now list those evaluations or give the accuracy measured in
-  other groups (BR-264 for the chosen ones).
+  other groups. No score is called less accurate in the ancestry it was mostly built on.
+- **A polygenic score is "moderate" in your ancestry group only where at least 100 cases (1,000 people for a measured trait)
+  were tested and the result excludes chance.** The bound is our choice. Four chosen scores rise from "limited" to "moderate": diverticular disease (South Asian,
+  African), stroke and lupus (East Asian) and height (South and East Asian). Six fall to "limited", because the only test there
+  was smaller or showed no clear effect: atrial fibrillation and Parkinson's disease (South Asian), peripheral artery disease (South Asian, Middle
+  Eastern, East Asian), gout (African), triglycerides (East Asian) and stroke (Latin American). The reason names that test and its
+  numbers (BR-264, BR-278).
+- **Thirteen polygenic scores say that their heaviest variant is not read, and how much of the score's weight it holds.** It is
+  most for SHBG (75%), psoriasis (68%), gallstones (60%), chronic lymphocytic leukaemia and light brown hair (40%). The grade
+  does not change (BR-268).
+- **Every weak polygenic score names the more exact test, or says that there is none**, such as an ultrasound for fibroids or
+  antibodies in blood for coeliac disease. A score for a blood value sends you to the laboratory, as before. The coeliac text says that your HLA-DQ result can say the opposite, and that it is then the one to go
+  by. The texts for fibroids, fatty liver, glioma and five others say more exactly what was measured, and the FEV1/FVC score now
+  tells the assistant that its low end is the unfavourable one.
+- **One broken scoring file no longer leaves a whole set of polygenic scores unassessed.** Only its own score is not assessed, with
+  what is wrong with the file, and the bootstrap keeps an earlier readable file. The next run reads all scoring files
+  once, which can take minutes, and says so first.
+- **Ten conditions are no longer listed as "not covered", because each has a research score**: urate, apolipoprotein B, migraine, anxiety, insomnia,
+  bipolar disorder, chronotype, neuroticism, risk tolerance and educational attainment.
+  A run already in the store changes after the next run.
 - **Sixteen conditions that had no score now have a research score, each with how weak it is.** They are coeliac disease,
   basal cell carcinoma, psoriasis, the FEV1/FVC ratio, hair colour (four scores), lipoprotein(a), intraocular pressure,
   fatty liver disease, glioma, enlarged prostate (for men), kidney stones, sleep duration, hearing loss, cataract,
   intracranial aneurysm and uterine fibroids (for women). They were "not covered" before. The strong ones are few: coeliac
   disease, red hair and, in Europeans, lipoprotein(a). The fibroid score reads only about three quarters of its variants. The
   aneurysm score hardly tells who has one, and its authors advise against using it in care. The psoriasis, light brown hair
-  and fatty liver scores lose their most telling variant, and say so (BR-268).
+  and fatty liver scores lose their most telling variant, and say so.
 - **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
   now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
   `--sex`, or could not be measured, both are not assessed and the reason says so (BR-238, BR-251). A man with an
