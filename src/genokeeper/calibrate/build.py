@@ -2078,9 +2078,9 @@ def _mixtures(
 
 
 def _phased_genes(
-    lab: Path, key: str, record: _Record, *, fasta_sha: str
+    lab: Path, key: str, record: _Record, *, fasta_sha: str, p_low: float
 ) -> dict[str, dict[Allele, tuple[int, int]]]:
-    """WhatsHap on one library at every heterozygous SNV of the PharmCAT genes' spans, the
+    """WhatsHap on one library at the heterozygous SNVs of the PharmCAT genes' spans, the
     chain the run links PharmCAT's own positions by (`phasing.phase_sites`), by gene. Those
     positions alone gave one pair (BR-036). Not CYP2D6's: PharmCAT takes that gene from
     outside calls only (`pharmcat_args` asks for no more), and reads of its near copy CYP2D7
@@ -2093,8 +2093,8 @@ def _phased_genes(
 
     def build(out: Path) -> None:
         regions = [(c, s, e) for _, c, s, e in genes]
-        sites = sorted(het_snvs(vcf, regions))
-        phased = phase_sites(cram, fasta, vcf, sites, regions)
+        sites = sorted(het_snvs(vcf, regions, p_low=p_low))
+        phased = phase_sites(cram, fasta, vcf, sites, regions, p_low=p_low)
         rows = [[list(site), ps, hap] for site, (ps, hap) in phased.items()]
         (out / "phased.json").write_text(json.dumps(rows))
 
@@ -2106,7 +2106,7 @@ def _phased_genes(
                 "slice3f_phase",
                 SLICE3F_STEP_VERSION,
                 [cram_key, calls_key(gvcf), sha256_file(positions)]
-                + [IMAGES["whatshap"], fasta_sha, "every SNV of the genes"],
+                + [IMAGES["whatshap"], fasta_sha, f"SNVs of the genes, p_low {p_low}"],
                 "phased.json",
                 build,
             )
@@ -2130,6 +2130,7 @@ def _phase(
     truth: Mapping[str, tuple[Path, Path]],
     *,
     fasta_sha: str,
+    p_low: float,
 ) -> dict[str, dict[str, tuple[int, int]]]:
     """Each library's agreeing and disagreeing pairs by drug gene (`compare_phase`): HG002
     PCR-free against its phased truth, HG003 and HG004, whose truth holds no phase there,
@@ -2137,7 +2138,7 @@ def _phase(
     parents = {"hg003": "hg004", "hg004": "hg003"}
     counts: dict[str, dict[str, tuple[int, int]]] = {}
     for key in SLICE3F_LIBRARIES:
-        genes = _phased_genes(lab, key, records[key], fasta_sha=fasta_sha)
+        genes = _phased_genes(lab, key, records[key], fasta_sha=fasta_sha, p_low=p_low)
         sites = [site for phased in genes.values() for site in phased]
         known = (
             trio_haplotypes(
@@ -2366,7 +2367,9 @@ def build_slice3f(
     mixtures = _mixtures(
         lab, records, fasta_sha=versions["fasta"], tools=tools, threads=threads
     )
-    phase = _phase(lab, records, truth, fasta_sha=versions["fasta"])
+    phase = _phase(
+        lab, records, truth, fasta_sha=versions["fasta"], p_low=grading.p_low
+    )
     table = slice3f_table(measured, mixtures, phase, grading)
     return write_table(
         lab, "slice3f", lambda staging: write_slice3f(staging, table), versions

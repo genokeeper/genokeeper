@@ -6,7 +6,7 @@ sites and the run's heterozygous PASS SNVs between each pair's two sites: a VCF 
 `0/1`, and the CRAM's reads, in its pinned container (`containers.IMAGES["whatshap"]`,
 offline, behind the core gate as `dna:phase`). A read pair spans a few hundred bases, so two
 sites farther apart are joined only through a chain of heterozygous sites between them that
-overlapping fragments link. Two sites WhatsHap puts in one phase set (PS) are in cis
+overlapping fragments link; a call the caller itself doubts is not in it (`het_snvs`). Two sites WhatsHap puts in one phase set (PS) are in cis
 when their ALTs sit on the same haplotype (`0|1` and `0|1`) and in trans otherwise (`0|1` and
 `1|0`); a site it leaves unphased, or two sites in different phase sets (no chain of reads
 joins them), leave the pair unphased. Only the pair's own two sites are read for its phase.
@@ -92,9 +92,13 @@ def phase_candidates(
     )
 
 
-def het_snvs(calls: Path, regions: Sequence[tuple[str, int, int]]) -> set[Allele]:
+def het_snvs(
+    calls: Path, regions: Sequence[tuple[str, int, int]], *, p_low: float
+) -> set[Allele]:
     """The heterozygous PASS biallelic SNVs in `calls` (bgzipped, indexed) inside each
-    region (chrom, start, end; 1-based, inclusive)."""
+    region (chrom, start, end; 1-based, inclusive) that may link two sites: those whose
+    chance of being wrong, 10^(-GQ/10), is at most `p_low` ([reliability]: above it a call
+    reads low). A false one can join reads of both copies (BR-274)."""
     found: set[Allele] = set()
     with pysam.VariantFile(str(calls)) as vcf:
         for chrom, start, end in regions:
@@ -102,12 +106,15 @@ def het_snvs(calls: Path, regions: Sequence[tuple[str, int, int]]) -> set[Allele
                 continue
             for rec in vcf.fetch(chrom, start - 1, end):
                 ref, alts = (rec.ref or "").upper(), rec.alts or ()
-                gt = tuple(rec.samples[0].get("GT") or ())
+                sample = rec.samples[0]
+                gt, gq = tuple(sample.get("GT") or ()), sample.get("GQ")
                 if (
                     list(rec.filter.keys()) == ["PASS"]
                     and len(alts) == 1
                     and len(ref) == len(alts[0]) == 1
                     and gt in ((0, 1), (1, 0))
+                    and gq is not None
+                    and 10 ** (-gq / 10) <= p_low
                 ):
                     found.add((rec.chrom, rec.pos, ref, alts[0].upper()))
     return found
@@ -119,18 +126,24 @@ def phase_sites(
     calls: Path,
     sites: Sequence[Allele],
     regions: Sequence[tuple[str, int, int]],
+    *,
+    p_low: float,
 ) -> dict[Allele, tuple[int, int]]:
     """Each of `sites` WhatsHap phases on `cram` (indexed, on `fasta`): its phase set and the
     haplotype its ALT is on. The chain that links them is every heterozygous PASS
     biallelic SNV of the run's `calls` inside `regions` (chrom, start, end; 1-based,
-    inclusive). Two of `sites` at one position, and a chain SNV at a site's position, are
+    inclusive) that may link (`het_snvs`, `p_low`); `sites` are phased whatever their GQ. Two of `sites` at one position, and a chain SNV at a site's position, are
     not handed to WhatsHap."""
     contigs = fasta_contigs(fasta)
     order = {name: i for i, name in enumerate(contigs)}
     positions: dict[tuple[str, int], int] = {}
     for chrom, pos, _, _ in set(sites):
         positions[(chrom, pos)] = positions.get((chrom, pos), 0) + 1
-    chain = {s for s in het_snvs(calls, regions) if (s[0], s[1]) not in positions}
+    chain = {
+        s
+        for s in het_snvs(calls, regions, p_low=p_low)
+        if (s[0], s[1]) not in positions
+    }
     phasing = sorted(
         (
             a
@@ -173,7 +186,7 @@ def phase_sites(
 
 
 def phase_pairs(
-    cram: Path, fasta: Path, calls: Path, pairs: Sequence[Pair]
+    cram: Path, fasta: Path, calls: Path, pairs: Sequence[Pair], *, p_low: float
 ) -> dict[Pair, Phase]:
     """Each pair's phase from WhatsHap on `cram` (indexed, on `fasta`) at the pairs' sites
     and the heterozygous PASS SNVs of the run's `calls` between them (`phase_sites`, each
@@ -184,7 +197,7 @@ def phase_pairs(
         for (chrom, x, _, _), (other, y, _, _) in pairs
         if chrom == other
     ]
-    phased = phase_sites(cram, fasta, calls, alleles, regions)
+    phased = phase_sites(cram, fasta, calls, alleles, regions, p_low=p_low)
     out: dict[Pair, Phase] = {}
     for a, b in pairs:
         pa, pb = phased.get(a), phased.get(b)

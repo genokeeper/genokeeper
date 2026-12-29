@@ -349,15 +349,17 @@ def test_candidate_sites_and_their_chain_phased(
             (("chr1", 2200, "GA", "G"), "PASS", "0/1"),  # an indel
             (("chr1", 2300, "G", "T,C"), "PASS", "1/2"),
             (chain[1], "PASS", "0|1"),
+            (("chr1", 3500, "G", "T"), "PASS", "0/1:19"),  # doubtful: no link
+            (("chr1", 3600, "G", "T"), "PASS", "0/1:."),
             (chain[2], "PASS", "0/1"),
             (("chr1", 5800, "G", "T"), "PASS", "0/1"),  # past every pair
         ],
     )
 
-    phases = phase_pairs(cram, fasta, calls, asked)
+    phases = phase_pairs(cram, fasta, calls, asked, p_low=0.01)
 
     # The candidate sites and the heterozygous PASS SNVs between a pair's sites, each
-    # once, in order.
+    # once, in order; none the caller itself puts above `p_low` to be wrong (BR-274).
     assert fake.sites == [
         A,
         chain[0],
@@ -436,7 +438,8 @@ def _synthetic(tmp_path: Path) -> tuple[Path, Path, list[Allele]]:
 
 
 def _calls(path: Path, fasta: Path, rows: Sequence[tuple[Allele, str, str]]) -> Path:
-    """`rows` (allele, FILTER, GT) as the run's bgzipped, indexed calls."""
+    """`rows` (allele, FILTER, GT) as the run's bgzipped, indexed calls: at GQ 20, or the
+    GQ after a colon in GT."""
     contigs = "".join(
         f"##contig=<ID={c},length={n}>\n" for c, n in fasta_contigs(fasta).items()
     )
@@ -444,9 +447,11 @@ def _calls(path: Path, fasta: Path, rows: Sequence[tuple[Allele, str, str]]) -> 
         '##fileformat=VCFv4.2\n##FILTER=<ID=RefCall,Description="x">\n'
         + contigs
         + '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+        + '##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Quality">\n'
         + "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tsample\n"
         + "".join(
-            f"{c}\t{p}\t.\t{r}\t{a}\t.\t{f}\t.\tGT\t{gt}\n"
+            f"{c}\t{p}\t.\t{r}\t{a}\t.\t{f}\t.\tGT:GQ\t"
+            f"{gt if ':' in gt else gt + ':20'}\n"
             for (c, p, r, a), f, gt in rows
         )
     )
@@ -460,7 +465,9 @@ def test_whatshap_phases_pairs_farther_apart_than_a_fragment(tmp_path: Path) -> 
     far_cis, far_trans = (site[2], site[30]), (site[2], site[29])
     near, gap = (site[4], site[5]), (site[30], site[31])
 
-    phases = phase_pairs(cram, fasta, calls, [far_cis, far_trans, near, gap])
+    phases = phase_pairs(
+        cram, fasta, calls, [far_cis, far_trans, near, gap], p_low=0.01
+    )
 
     assert phases == {
         far_cis: Phase.IN_CIS,  # 8.4 kb apart, one haplotype
@@ -547,7 +554,7 @@ def test_phase_sites_reads_hg002_fixture(
     )
     regions = [("chr1", 97077000, 97922000), ("chr2", 233759000, 233773000)]
 
-    phased = phasing.phase_sites(cram, fasta, calls, sites, regions)
+    phased = phasing.phase_sites(cram, fasta, calls, sites, regions, p_low=0.01)
 
     assert set(phased) <= set(sites)
     assert len(phased) == 624

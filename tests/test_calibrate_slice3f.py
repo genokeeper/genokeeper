@@ -1009,9 +1009,9 @@ def _fake_build(
             "mix" in str(vcf), None, "H1", None
         ),
         "run_tool": samtools,
-        "het_snvs": lambda _vcf, _regions: set(),
+        "het_snvs": lambda _vcf, _regions, **_kw: set(),
         "gene_regions": lambda _path: [],
-        "phase_sites": lambda *_args: {},
+        "phase_sites": lambda *_args, **_kw: {},
         "truth_haplotypes": lambda _v, _b, _sites: {},
         "trio_haplotypes": lambda _sites, **_kw: {},
     }
@@ -1205,11 +1205,14 @@ def test_phase_compares_every_snv_of_the_genes(
             out.write(f"{chrom}\t{pos}\t.\tA\tG\t.\tPASS\tPX={gene}\tGT\t0/0\n")
     snvs: list[Allele] = [("chr1", 5000 + n, "A", "G") for n in range(23)]
 
-    def het(_vcf: Path, regions: list[tuple[str, int, int]]) -> set[Allele]:
+    def het(
+        _vcf: Path, regions: list[tuple[str, int, int]], *, p_low: float
+    ) -> set[Allele]:
+        assert p_low == 0.01
         assert regions == [("chr1", 4000, 6000)]
         return set(snvs)
 
-    def phase(*args: Any) -> dict[Allele, tuple[int, int]]:
+    def phase(*args: Any, p_low: float) -> dict[Allele, tuple[int, int]]:
         assert args[3] == snvs
         return {site: (1, n % 2) for n, site in enumerate(snvs)}
 
@@ -1231,7 +1234,11 @@ def test_phase_compares_every_snv_of_the_genes(
     bench = tmp_path / "t.bed"
     bench.write_text("chr1\t0\t5021\n")
     phased = build._phased_genes(
-        tmp_path, "pcrfree", (tmp_path / "s.cram", "key", {}, gvcf), fasta_sha="f"
+        tmp_path,
+        "pcrfree",
+        (tmp_path / "s.cram", "key", {}, gvcf),
+        fasta_sha="f",
+        p_low=0.01,
     )
     assert set(phased) == {"DPYD"}
     truth_of = build.truth_haplotypes(vcf, bench, list(phased["DPYD"]))

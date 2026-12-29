@@ -712,11 +712,11 @@ GENOTYPES_STEP_VERSION = "2"  # 2: an uncalled base under an allele (BR-226)
 MITO_STEP_VERSION = "2"  # 2: mutserve's VCF too, for haplocheck (slice 3f)
 HAPLOCHECK_STEP_VERSION = "1"
 HAPLOGROUP_STEP_VERSION = "1"
-PHASES_STEP_VERSION = "2"  # 2: the run's het SNVs between a pair's sites
+PHASES_STEP_VERSION = "3"  # 3: no doubtful SNV in the chain (BR-274)
 PGX_ALLELES_STEP_VERSION = "2"  # 2: the level-3 annotations' rsIDs (slice 3f)
 PGX_FREQUENCIES_STEP_VERSION = "1"
 PGX_GENOTYPES_STEP_VERSION = "3"  # 2: level 3 alleles (slice 3f); 3: BR-226
-PGX_PHASES_STEP_VERSION = "1"
+PGX_PHASES_STEP_VERSION = "2"  # 2: no doubtful SNV in the chain (BR-274)
 BCYRIUS_STEP_VERSION = "1"
 STELLARPGX_STEP_VERSION = "1"
 ALDY_STEP_VERSION = "1"
@@ -5391,7 +5391,7 @@ def run_genome(
         ]
 
         def build_pgx_phases(out: Path) -> None:
-            found = phase_sites(cram, fasta, vcf, het, regions)
+            found = phase_sites(cram, fasta, vcf, het, regions, p_low=grading.p_low)
             (out / "phases.json").write_text(
                 json.dumps([[list(a), *found[a]] for a in het if a in found])
             )
@@ -5402,7 +5402,8 @@ def run_genome(
                 "pgx_phases",
                 PGX_PHASES_STEP_VERSION,
                 [steps["align"].key, steps["call"].key, IMAGES["whatshap"]]
-                + [shas["fasta"], json.dumps(het), json.dumps(regions)],
+                + [shas["fasta"], json.dumps(het), json.dumps(regions)]
+                + [str(grading.p_low)],
                 "phases.json",
                 build_pgx_phases,
             )
@@ -5986,7 +5987,7 @@ def run_genome(
     elif pairs:
 
         def build_phases(out: Path) -> None:
-            found = phase_pairs(cram, fasta, vcf, pairs)
+            found = phase_pairs(cram, fasta, vcf, pairs, p_low=grading.p_low)
             (out / "phases.json").write_text(
                 json.dumps([[list(a), list(b), str(found[(a, b)])] for a, b in pairs])
             )
@@ -6002,7 +6003,7 @@ def run_genome(
                     IMAGES["whatshap"],
                     shas["fasta"],
                 ]
-                + [json.dumps(pairs)],
+                + [json.dumps(pairs), str(grading.p_low)],
                 "phases.json",
                 build_phases,
             )
