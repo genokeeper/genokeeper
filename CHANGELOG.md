@@ -115,6 +115,8 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   family planning, each with how accurate it is and the better test, then what was not read. It is the same whatever you
   chose or opened, and holds no score, no research result, no unchecked value and nothing of the closed topic; it says that
   it leaves them out. Send the print, not `dashboard.html`, which holds every result.
+- **The dashboard has a Guide**: 26 words of the page in plain language, and seven things it leaves out on purpose, each with
+  the reason, such as doses, your own chance of a disease in per cent, diet and sport by genes, and biological age.
 - **The dashboard has a closed section, "Weak or unchecked", under the list.** It holds the research scores, the scores
   read only in part, and values that no test sample could confirm: some repeat sizes, some blood groups, AMY1 copies,
   a mobile element seen by one tool, and a mitochondrial variant in 60% or more of the DNA. They stand under the

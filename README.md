@@ -161,7 +161,8 @@ findings it keeps and choosing them on a click; topic chips; and a search box.
 Below the list, the page counts what the chosen cell hides and why. A second tab, Medicines, answers
 by a medicine's name, in English or Russian, and says plainly when its gene was not read.
 A third, What was checked, answers "did you look for this disease, and how well?" for some 500 conditions.
-The Doctor sheet is a page to print for a doctor.
+The Doctor sheet is a page to print for a doctor, and the Guide explains
+the words of the page and what it leaves out on purpose.
 
 A whole genome yields thousands of candidate findings, and most rest on an uncertain genotype or
 weak evidence. Each finding carries two measures:

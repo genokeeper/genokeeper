@@ -2414,6 +2414,19 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
     assert "NAT2" in one["meds"]["text"] and "CYP2D6" not in one["meds"]["text"]
 
 
+def test_the_guide_names_each_word_and_each_thing_left_out(tmp_path: Path) -> None:
+    con = connect(tmp_path / "guide.duckdb")
+    seed(con, [])
+    data = payload(con, None, NO_CACHE)
+    held = {lang: dashboard.messages(lang) for lang in LANGUAGES}
+    for part in ("guide_terms", "guide_reasons"):
+        assert list(held["en"][part]) == list(held["ru"][part])
+    for lang, texts in held.items():
+        shown = _rendered({**data, "lang": lang}, tmp_path, "#tab=guide")["guide"]
+        entries = [*texts["guide_terms"].values(), *texts["guide_reasons"].values()]
+        assert all(x in shown["text"].split("\n") for entry in entries for x in entry)
+
+
 def test_the_weak_section_is_no_finding(tmp_path: Path) -> None:
     """Closed, below the list, in both languages: a withheld value shows there with its mark and
     test, one of the closed topic only once it is opened, and no count or group moves."""

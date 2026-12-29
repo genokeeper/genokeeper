@@ -1,0 +1,86 @@
+{
+  "guide_about": {
+    "en": "What the words on this page mean, and what it leaves out on purpose.",
+    "ru": "Что значат слова на этой странице и чего на ней нет намеренно."
+  },
+  "guide_words": {"en": "Words", "ru": "Слова"},
+  "guide_left_out": {"en": "Left out on purpose", "ru": "Чего здесь нет намеренно"},
+  "guide_terms": {
+    "en": {
+      "gene": ["Gene", "A stretch of DNA with the instructions for one part of the body’s work, usually for one protein. Genes are named by short codes such as BRCA1."],
+      "variant": ["Variant", "A place where the DNA that was read differs from the reference human genome. Everybody has millions of them, and most change nothing that we know of."],
+      "genotype": ["Genotype", "What was read in both copies at one place, for example C/T: C in one copy and T in the other. One copy comes from each parent."],
+      "carrier": ["Carrier", "A person with one copy of a variant that causes its disease only in two copies. A carrier is usually not ill, but a child can be, if both parents pass such a variant on."],
+      "finding": ["Result", "A statement that this run stands behind at the thresholds you chose. It is not a diagnosis."],
+      "typical": ["Typical result", "The result that most people have in this gene. It says nothing about the rest of the genes."],
+      "reliability": ["Genotype reliability", "How sure the program is that it read the DNA letters right. It is not the chance of falling ill."],
+      "evidence": ["Strength of evidence", "How well studies prove that a variant is linked to the disease. It is not the chance of falling ill either."],
+      "clinvar": ["ClinVar", "A public database in which laboratories and researchers publish how they class genetic variants. More stars mean that more of them, or an expert panel, have checked the class."],
+      "pathogenic": ["Pathogenic, likely pathogenic", "ClinVar’s classes for a variant that causes a disease, and for one that very probably does. Whether a person with it falls ill depends on the disease and on the number of copies."],
+      "conflicting": ["Conflicting classifications", "Laboratories class the same variant differently, so nobody can yet say what it means."],
+      "known_site": ["Known variant", "A variant that ClinVar already lists as causing a disease. A rare variant that nobody has described yet is not among them."],
+      "depth": ["Read depth, 30x", "How many times each place of the DNA was read, on average. At 30x some places were read more often, and some hardly at all."],
+      "coverage": ["Coverage of a gene", "The share of a gene that was read well enough to say what is there."],
+      "deletion": ["Deletion and insertion", "A deletion is a missing piece of DNA, an insertion is an extra one. Long ones are harder to see than a changed letter."],
+      "copies": ["Copy number", "How many copies of a gene there are. For most genes it is two; an extra or a missing one can matter."],
+      "repeat": ["Repeat expansion", "A short piece of DNA that is repeated many times in a row and has grown longer than usual. In some genes a long repeat causes a disease."],
+      "near_copy": ["Near copy of a gene", "Another piece of the genome that is almost the same as the gene (a pseudogene or a paralog). Short reads cannot always tell which of the two they came from."],
+      "score": ["Polygenic score", "A sum of many small effects across the genome. It shows a tendency compared with other people and is no diagnosis."],
+      "decile": ["Decile", "A tenth of the people a score is compared with. The 1st decile holds the lowest scores, the 10th the highest."],
+      "star": ["Star allele, metabolizer", "A name such as *4 stands for a known set of variants in a gene that handles medicines. A metabolizer type says how fast such a gene’s protein works."],
+      "haplogroup": ["Haplogroup", "A branch of the family tree of mankind, read from the DNA passed down by mothers alone or by fathers alone. It tells of one line of ancestors out of very many."],
+      "calibration": ["Calibration", "The program was run on public genomes whose right answers are known (Genome in a Bottle: HG002, HG003, HG004), and its mistakes were counted. That is where the chances of error come from."],
+      "better": ["More exact", "An ordinary test that answers the same question better than the genome does, such as cholesterol in blood or MLPA for a deletion."],
+      "unchecked": ["Weak or unchecked", "The closed section under the list. It holds values that few studies support or that nobody could check here, each under the reason why."],
+      "closed_topic": ["Closed topic", "Dementia and brain disease that starts late in life. The page leaves these results out until you open the topic, and says so to everybody in the same words, whatever was found."]
+    },
+    "ru": {
+      "gene": ["Ген", "Участок ДНК с инструкцией для одной части работы организма, обычно для одного белка. Гены обозначают короткими кодами, например BRCA1."],
+      "variant": ["Вариант", "Место, где прочитанная ДНК отличается от эталонного генома человека. Таких мест у каждого миллионы, и большинство ни на что известное не влияет."],
+      "genotype": ["Генотип", "Что прочитано в одном месте в обеих копиях, например C/T: в одной копии C, в другой T. По одной копии достаётся от каждого из родителей."],
+      "carrier": ["Носитель", "Человек с одной копией варианта, который вызывает болезнь только в двух копиях. Сам носитель обычно не болеет, но ребёнок может заболеть, если такой вариант передадут оба родителя."],
+      "finding": ["Результат", "Утверждение, за которое этот запуск ручается при выбранных порогах. Это не диагноз."],
+      "typical": ["Типичный результат", "Результат, который в этом гене есть у большинства людей. О других генах он ничего не говорит."],
+      "reliability": ["Надёжность генотипа", "Насколько программа уверена, что прочитала буквы ДНК верно. Это не вероятность заболеть."],
+      "evidence": ["Сила доказательств", "Насколько хорошо исследования доказали связь варианта с болезнью. Это тоже не вероятность заболеть."],
+      "clinvar": ["ClinVar", "Открытая база, где лаборатории и исследователи публикуют свои оценки генетических вариантов. Чем больше звёзд, тем лучше оценка проверена: несколькими лабораториями или группой экспертов."],
+      "pathogenic": ["Патогенный, вероятно патогенный", "Классы ClinVar для варианта, который вызывает болезнь, и для варианта, который вызывает её с большой вероятностью. Заболеет ли человек с ним, зависит от болезни и от числа копий."],
+      "conflicting": ["Противоречивые оценки", "Лаборатории оценивают один и тот же вариант по-разному, поэтому сказать, что он значит, пока нельзя."],
+      "known_site": ["Известный вариант", "Вариант, который ClinVar уже называет причиной болезни. Редкого варианта, который ещё никто не описал, среди них нет."],
+      "depth": ["Глубина чтения, 30x", "Сколько раз в среднем прочитано каждое место ДНК. При 30x одни места прочитаны чаще, а другие почти не прочитаны."],
+      "coverage": ["Покрытие гена", "Доля гена, прочитанная достаточно хорошо, чтобы сказать, что в ней."],
+      "deletion": ["Делеция и вставка", "Делеция — выпавший кусок ДНК, вставка — лишний. Длинные увидеть труднее, чем одну изменённую букву."],
+      "copies": ["Число копий", "Сколько в геноме копий гена. Для большинства генов — две; лишняя или недостающая копия может быть важна."],
+      "repeat": ["Удлинение повтора", "Короткий кусок ДНК, который повторяется много раз подряд и стал длиннее обычного. В некоторых генах длинный повтор вызывает болезнь."],
+      "near_copy": ["Почти точная копия гена", "Другой участок генома, почти такой же, как ген (псевдоген или паралог). По короткому прочтению не всегда понятно, из какого из двух оно взято."],
+      "score": ["Полигенная оценка", "Сумма множества слабых влияний по всему геному. Она показывает склонность по сравнению с другими людьми и диагнозом не является."],
+      "decile": ["Дециль", "Десятая часть людей, с которыми сравнивают оценку. В 1-м дециле самые низкие оценки, в 10-м самые высокие."],
+      "star": ["Звёздный аллель, метаболизатор", "Имя вида *4 обозначает известный набор вариантов в гене, который участвует в переработке лекарств. Тип метаболизатора говорит, как быстро работает белок этого гена."],
+      "haplogroup": ["Гаплогруппа", "Ветвь общего родословного дерева людей. Её читают по ДНК, которая передаётся только от матери или только от отца, поэтому она говорит об одной линии предков из очень многих."],
+      "calibration": ["Калибровка", "Программу запустили на открытых геномах, для которых известны верные ответы (Genome in a Bottle: HG002, HG003, HG004), и посчитали её ошибки. Отсюда и берутся вероятности ошибки."],
+      "better": ["Точнее", "Обычный анализ, который отвечает на тот же вопрос лучше, чем геном: например, холестерин в крови или MLPA для делеции."],
+      "unchecked": ["Слабое или непроверенное", "Закрытый раздел под списком. В нём значения, которые мало подтверждены или которые здесь никто не смог проверить, и у каждого названа причина."],
+      "closed_topic": ["Закрытая тема", "Деменция и болезни мозга с поздним началом. Страница не показывает эти результаты, пока вы не откроете тему, и пишет об этом всем одними словами, что бы ни было найдено."]
+    }
+  },
+  "guide_reasons": {
+    "en": {
+      "doses": ["Doses and the choice of a medicine", "They also depend on other medicines, the kidneys, the liver and weight. The page names the gene and the medicine; the rest is for whoever prescribes it."],
+      "risk": ["Your own chance of a disease, in per cent", "It also depends on age, family, tests and the way you live, which the genome does not hold."],
+      "diet": ["Diet and sport by genes", "The effects of single variants are tiny, and new studies often fail to find them again."],
+      "mthfr": ["Advice on MTHFR", "Its two common variants are found in a large part of all people, and medical geneticists’ guidelines advise against testing them because of blood clots or pregnancy loss."],
+      "telomeres": ["Telomere length and biological age", "Short reads give only a rough average length, and there is no accepted scale that turns it into an age or a result."],
+      "abo": ["The ABO blood group as a result", "There was no public genome with a known answer to measure the program’s mistakes on, so it stands only among the unchecked values. An ordinary blood test tells it exactly."],
+      "relatives": ["Finding relatives", "It needs a database of other people’s genomes, and yours would have to be sent there."]
+    },
+    "ru": {
+      "doses": ["Дозы и выбор лекарства", "Они зависят ещё и от других лекарств, почек, печени и веса. Страница называет ген и лекарство, остальное решает тот, кто его назначает."],
+      "risk": ["Ваша личная вероятность болезни в процентах", "Она зависит ещё и от возраста, семьи, анализов и образа жизни, а в геноме этого нет."],
+      "diet": ["Питание и спорт по генам", "Влияние отдельных вариантов очень мало, и новые исследования часто его не подтверждают."],
+      "mthfr": ["Советы по MTHFR", "Два частых варианта этого гена есть у очень многих людей, и руководства медицинских генетиков советуют не проверять их из-за тромбозов или потери беременности."],
+      "telomeres": ["Длина теломер и биологический возраст", "Короткие прочтения дают лишь грубую среднюю длину, а принятой шкалы, которая переводит её в возраст или результат, нет."],
+      "abo": ["Группа крови ABO как результат", "Не нашлось открытого генома с известным ответом, чтобы измерить на нём ошибки программы, поэтому она есть только среди непроверенных значений. Точно её определяет обычный анализ крови."],
+      "relatives": ["Поиск родственников", "Для него нужна база чужих геномов, и туда пришлось бы отправить ваш."]
+    }
+  }
+}
