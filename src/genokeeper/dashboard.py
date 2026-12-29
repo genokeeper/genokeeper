@@ -601,10 +601,15 @@ def payload(
     closed |= _closed(
         con, loosest.run_id, dict.fromkeys(listed_ids, (None, None, None))
     )
-    # A line of these blocks has nothing to open, so it leaves the topic out for good.
     for item in [*excluded, *screened["watch"], *screened["normal"]]:
-        if item["id"] not in closed:
-            item |= value_aside(item)
+        shown = value_aside(item)
+        if item["id"] in closed or shown == item:
+            continue
+        # As in `_item`: an explanation waits whole.
+        if shown.get("explanations") != item.get("explanations"):
+            shown["explanations"] = {}
+        behind = {k: held for k, held in item.items() if held != shown[k]}
+        item |= {**shown, "behind": {"names": [], **behind}}
     statements = [row for rows in loaded.rows.values() for row in rows]
     unchecked = weak(statements)
     closed |= {x["id"] for x in statements if x["sensitive"]} & {

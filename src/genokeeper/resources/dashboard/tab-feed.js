@@ -112,9 +112,13 @@ function labelledItem(label, ...texts) {
 function renderExcluded() {
   const box = document.getElementById("excluded");
   const list = el("ul");
-  const excluded = data.excluded.filter((x) => shows(x.id));
+  const excluded = data.excluded.filter((x) => shows(x.id)).map(whole);
   const aside = topicOpen ? "" : t("topic_aside");
-  for (const x of excluded) list.append(labelledItem(x.gene || t("no_gene"), x.wording, `; ${t("confirm_by")}: `, term(x.confirm)));
+  for (const x of excluded) {
+    const item = labelledItem(x.gene || t("no_gene"), x.wording ?? "", `; ${t("confirm_by")}: `, term(x.confirm));
+    item.append(...heldBack(x));
+    list.append(item);
+  }
   if (!excluded.length) list.append(el("li", "", t("no_exclusions") + aside));
   box.replaceChildren(el("b", "", t("excluded")), list);
 }
@@ -128,12 +132,13 @@ function renderScreened() {
   const aside = topicOpen ? "" : t("topic_aside");
   for (const [kind, heading] of [["watch", "screened_watch"], ["normal", "screened_normal"]]) {
     const list = el("ul");
-    const screened = data.screened[kind].filter((x) => shows(x.id));
+    const screened = data.screened[kind].filter((x) => shows(x.id)).map(whole);
     for (const x of screened) {
       const item = x.wording === null ? el("li", "", x.label) : labelledItem(x.label, x.wording);
       // A watch item's explanation, written as one (`genokeeper.explain.WATCH_NOTE`).
       const e = explained(x);
       if (e) item.append(el("div", "", e.text), el("span", "note", t("written_by", { model: e.model, cites: e.cites.join(", ") })));
+      item.append(...heldBack(x));
       list.append(item);
     }
     if (!screened.length) list.append(el("li", "", t("none_in_run") + aside));
