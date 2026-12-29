@@ -1535,9 +1535,13 @@ the link), and a link that carries a filter opens with the groups folded to one 
 The Medicines tab lists every medicine that CPIC pairs, at level A, A/B or B, with a gene PharmCAT
 calls (`src/genokeeper/resources/drugs.tsv`), and any other that a PharmCAT, ClinPGx (level 1A to 2B)
 or HLA result of the run names. Its state is the first that fits: `matters` (a result for whoever
-prescribes, `audience`), `note` (a ClinPGx annotation below level 1), `partly` (a gene not read beside one
-that was, a call of low reliability, an effect not known, G6PD's known gap, a possible deletion),
-`not_read` (no gene of its was read) and `typical` (every gene read and typical). It follows no
+prescribes, `audience`), `note` (a ClinPGx annotation below level 1), `partly` (a gene not read beside
+one that was, a call of low reliability, an effect not known, or a doubt), `not_read` (no gene of its was
+read) and `typical` (every gene read and typical, and no doubt). A doubt is anything the run holds on the
+gene, or over the place where it lies, that `genokeeper.medicines.ordinary` does not name as saying
+nothing against a typical result: an event of any likelihood, withheld or not, a carried or unread ClinVar
+variant, a prediction, G6PD's known gap, a poorly read coding sequence, and any kind of result added
+later. It follows no
 threshold. ClinVar's drug records stay in the Results list: they are graded on the same sources or have no
 review. Results of the closed topic are never in this tab.
 

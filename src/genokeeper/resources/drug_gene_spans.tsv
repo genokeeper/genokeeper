@@ -1,0 +1,29 @@
+# The genes PharmCAT calls (`genokeeper.pgx.pharmcat.PHARMCAT_GENES`), each with its whole gene body, for `genokeeper.medicines`: an event that names no gene, or another one, may still cover one of them.
+# source: NCBI Gene, E-utilities esummary (https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=gene), accessed 2026-12-29
+# assembly: GRCh38.p14 (GCF_000001405.40); coordinates: 1-based and inclusive (NCBI's 0-based chrstart and chrstop, ordered, plus 1)
+gene	chrom	start	end
+ABCG2	chr4	88090264	88231626
+CACNA1S	chr1	201039512	201112426
+CFTR	chr7	117480025	117668665
+CYP2B6	chr19	40991282	41018398
+CYP2C19	chr10	94762681	94855547
+CYP2C9	chr10	94938658	94990091
+CYP2D6	chr22	42126499	42130810
+CYP3A4	chr7	99756967	99784184
+CYP3A5	chr7	99648194	99679996
+CYP4F2	chr19	15878023	15898074
+DPYD	chr1	97077743	97921059
+F2	chr11	46719213	46739506
+F5	chr1	169511951	169586481
+G6PD	chrX	154531390	154547569
+HLA-A	chr6	29942532	29945870
+HLA-B	chr6	31353875	31357179
+IFNL3	chr19	39243455	39245250
+MT-RNR1	chrM	648	1601
+NAT2	chr8	18386301	18401218
+NUDT15	chr13	48037726	48052755
+RYR1	chr19	38433691	38587564
+SLCO1B1	chr12	21131194	21239796
+TPMT	chr6	18128311	18155169
+UGT1A1	chr2	233760270	233773300
+VKORC1	chr16	31090854	31094797

@@ -846,7 +846,8 @@ Each finding has these keys:
   - `id`: the source's own id, e.g. the variation id, the gene, the annotation id;
   - `version`: the source release, e.g. `20261011`.
 - `audience` — whom a finding is for: `doctor` (a disease risk that is no polygenic score,
-  or a recessive repeat whose second allele is not settled: its topic stays carrier status, but it may be
+  or a recessive repeat, or AR's in a woman with two X copies, whose second allele is not settled: its topic stays
+  carrier status, but it may be
   the user's own disease, so never call the user only a carrier), `prescriber` (a drug result),
   `family` (any other carrier status), `interest` (scores, traits, ancestry
   and ClinPGx's annotations below level 1), or `typical` (`typical` is true); null for a

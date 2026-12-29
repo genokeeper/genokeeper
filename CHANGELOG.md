@@ -71,7 +71,7 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   and blood groups, is not assessed.
 - **A genetic score for a blood test now says that it is not one.** The scores for LDL and HDL cholesterol,
   triglycerides, vitamin D, urate and apolipoprotein B read "Genetic score for ...", say first that nobody has measured
-  this in your blood, are never among what stands out, and call no end of the value good or bad. 27 more are added as
+  this in your blood, and call no end of the value good or bad. 27 more are added as
   research scores: liver enzymes, blood counts, bilirubin, creatinine, glucose, HbA1c, CRP, TSH, PSA (for men) and others,
   each with how much of the differences between people it explains, in Europeans from 1.4% (glucose) to 31% (bilirubin),
   and for people of other ancestry where that was published. An explanation asked of a model calls such a score no blood
@@ -112,8 +112,10 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   bottom tenth is no longer named above the list.
 - **The dashboard has a new tab, Medicines.** Type a medicine's name in English or Russian, or a gene, and it says what
   your run knows: a result that matters for it, a research note, read only in part, gene not read, or a typical result.
-  A gene that was not read is never called typical: for codeine, no answer on CYP2D6 reads "gene not read". A medicine
-  that is not in the list was not checked, and the page says so. It gives no dose and no advice.
+  A gene that was not read is never called typical: for codeine, no answer on CYP2D6 reads "gene not read". Nor is a
+  gene in which the run holds anything unconfirmed or unread, such as a possible deletion in DPYD for fluorouracil, a
+  large copy-number change over the gene, or a ClinVar variant of unknown effect: it reads "read in part". Of a medicine
+  that is not in the list the tab says nothing. It gives no dose and no advice.
 - On the Russian page, medicines, drug-response phenotypes ("Intermediate Metabolizer") and the names of tests now read
   in Russian, and the search finds them in either language. Genes and alleles stay as the source writes them.
 - **Each row on the dashboard says how accurate it is and which ordinary test answers better**: the measured chance

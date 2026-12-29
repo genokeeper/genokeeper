@@ -2372,7 +2372,7 @@ def test_an_empty_group_rules_nothing_out(tmp_path: Path) -> None:
 
 def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
     """The search finds a medicine by its name in either language or by its gene; a chip keeps
-    one state; one not in the list "was not checked"; an unread gene is never typical."""
+    one state; of one not in the list nothing is claimed; an unread gene is never typical."""
     rows = [Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs", claim=PGX_CLAIM,
                 gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer"}),
             Row("pharmcat:NAT2", gene="NAT2", level=None, topic="drugs", claim=PGX_CLAIM,
@@ -2395,7 +2395,14 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
     assert lines("codeine", to_ru).startswith("кодеин codeine ген не прочитан")
 
     page = _rendered(data, tmp_path, "#tab=meds&q=aspirin")
-    assert page["meds"]["text"] == "" and "was not checked" in page["meds-none"]["text"]
+    assert (
+        page["meds"]["text"] == "" and "not in this list" in page["meds-none"]["text"]
+    )
+    assert not any(
+        "not checked" in str(v)
+        for k, v in dashboard.messages("en").items()
+        if k.startswith("meds_")
+    )
     assert not page["search"]["hidden"]
     assert page["matrix"]["hidden"] and page["groups"]["hidden"]
     page = _rendered(data, tmp_path, "#tab=meds")
