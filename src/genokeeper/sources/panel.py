@@ -241,7 +241,9 @@ def grade_claim(
         ctx.submissions.get(claim.gene, []),
         filings_count=listed_here,
     )
-    dominant = replace(dominant, enough=enough, loses=loses, recessive=two)
+    dominant = replace(
+        dominant, enough=enough, scored=scored, loses=loses, recessive=two
+    )
     if claim.variation_id == FACTOR_V_LEIDEN:
         inheritance = "AD"  # its thrombophilia's; F5 is in no list and not in CGD
     curation = match_curation(

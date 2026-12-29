@@ -104,6 +104,9 @@ def contradictions(
     # One line on the copies, and it speaks of the gene, not of the disease in the title.
     expected = ("carrier", "carrier_or_ill") if record["topic"] == "carrier" else ("one_enough", "unknown")  # fmt: skip
     rule(f"sheet: means {told}", len(told) == 1 and told[0] in expected)
+    # What the sources say of one copy is said; the name of a closed disease alone is not.
+    known = [n for n in record["dominant"].split("|") if n and not on_topic(n)]
+    rule("sheet: one copy is known", not known or "unknown" not in told)
     return wrong
 
 
@@ -130,7 +133,7 @@ def test_the_lines_on_the_copies_speak_of_the_gene() -> None:
     for lang, gene, this in (("en", "this gene", "this disease"), ("ru", "этого гена", "этой болезни")):  # fmt: skip
         means = messages("ru" if lang == "ru" else "en")["sheet_means"]
         assert not [k for k, line in means.items() if this in line]
-        for key in ("one_enough", "unknown", "carrier", "carrier_or_ill"):
+        for key in ("one_enough", "carrier", "carrier_or_ill"):
             assert gene in means[key], key
 
 

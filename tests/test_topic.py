@@ -21,6 +21,7 @@ from genokeeper.evidence.clinvar import (
     ENOUGH_NOTE,
     MAY_NOT_LOSE_NOTE,
     NOT_RULED_OUT_NOTE,
+    ONE_COPY_NOTE,
     PASSED_NOTE,
 )
 from genokeeper.explain import Explanation
@@ -64,6 +65,7 @@ LISTS: dict[str, Form] = {
     "note, first": lambda n, o: DOMINANT_NOTE.format(f"{_plain(n)} / {_plain(o)}"),
     "note, last": lambda n, o: DOMINANT_NOTE.format(f"{_plain(o)} / {_plain(n)} and 3 more"),
     "note among reasons": lambda n, o: f"few reads; {DOMINANT_NOTE.format(f'{_plain(n)} / {_plain(o)}')}; one caller only",
+    "one copy": lambda n, o: ONE_COPY_NOTE.format(f"{_plain(o)} / {_plain(n)} and 3 more"),
     "one lost copy": lambda n, o: ENOUGH_NOTE.format(f"{_plain(n)} / {_plain(o)}"),
     "not ruled out": lambda n, o: NOT_RULED_OUT_NOTE.format(f"{_plain(n)} / {_plain(o)}"),
     "both copies": lambda n, o: BOTH_COPIES_NOTE.format(f"{_plain(o)} / {_plain(n)}"),
@@ -75,6 +77,7 @@ ALONE: dict[str, Form] = {
     "with a long hyphen": lambda n, _: _plain(n).replace("-", "‑"),
     "in brackets": lambda n, _: f"({_plain(n)})",
     "note": lambda n, _: DOMINANT_NOTE.format(_plain(n)),
+    "one copy": lambda n, _: ONE_COPY_NOTE.format(_plain(n)),
     "one lost copy": lambda n, _: ENOUGH_NOTE.format(_plain(n)),
     "may not lose": lambda n, _: MAY_NOT_LOSE_NOTE.format(_plain(n)),
     "passed": lambda n, _: PASSED_NOTE.format(f"Limited for {_plain(n)}"),
@@ -103,7 +106,7 @@ def test_no_text_of_any_form_shows_a_closed_name(form: Form) -> None:
 
 def test_a_reason_keeps_its_words_without_the_name() -> None:
     late, other = "Idiopathic Parkinsonism", "deafness"
-    for template in (DOMINANT_NOTE, NOT_RULED_OUT_NOTE, MAY_NOT_LOSE_NOTE, ENOUGH_NOTE, BOTH_COPIES_NOTE):  # fmt: skip
+    for template in (DOMINANT_NOTE, NOT_RULED_OUT_NOTE, MAY_NOT_LOSE_NOTE, ENOUGH_NOTE, ONE_COPY_NOTE, BOTH_COPIES_NOTE):  # fmt: skip
         assert text_aside(template.format(f"{late} / {other}")) == template.format(
             other
         )

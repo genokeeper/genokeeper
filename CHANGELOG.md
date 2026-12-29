@@ -74,6 +74,12 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   alone and nothing speaks against it; in *IFT140* agreeing submissions to GenCC are enough. In that release this changes the
   heading of 24,552 records in 255 genes, and no result's grade. Where the evidence is thinner the name stays at the head: 13,352
   records still name there a disease that the sources call only recessive (BR-282, BR-291).
+- **"Inheritance unknown" now stands only where nothing is known of one copy.** In a gene that causes both dominant and recessive
+  disease the reason said so even beside a disease ClinGen calls dominant: *ATM*'s cancer predisposition, *GCK*'s diabetes. The reason
+  now names that disease, adding that the record does not say which condition the variant causes, or says that one lost copy of the
+  gene is enough: by ClinGen's dosage list, or in 11 genes by Genokeeper's own reading of other sources, which it says. The Doctor sheet no longer says there that
+  the program does not know. In ClinVar's release of 2026-12-08 this changes the reason of 21,670 records at one copy, and 19,779 still say
+  that it is not known; no result's grade changes (BR-300).
 - **One copy in DEPDC5 or HNRNPU now comes with its explanation.** The reason names the disease ClinGen gives for the
   gene (focal epilepsy; complex neurodevelopmental disorder), also where ClinVar's own record names none. For DEPDC5
   it adds that not everyone with such a copy falls ill. A variant there that stays no finding says that this does not

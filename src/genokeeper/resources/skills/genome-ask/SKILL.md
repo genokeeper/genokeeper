@@ -382,13 +382,17 @@ Each finding has these keys:
     `ClinVar's record also names a dominant condition (…)` on a carrier finding, or on one
     copy that is no finding (`non_finding`, among `genotype`'s sites): say that
     one copy may matter for the user, not only for children, that the record does not say
-    which condition the variant causes, and that a geneticist can. `X-linked: one copy can
+    which condition the variant causes, and that a geneticist can. `ClinVar's record names a
+    dominant condition (…), for which one copy can be enough`, on a risk of one copy: name that
+    condition, say that the record does not say whether this variant causes it, and never say that
+    nobody knows whether one copy matters; that is only for `inheritance unknown`. `X-linked: one copy can
     affect a woman too …`: never tell a woman that she is only a carrier. `maternal
     inheritance (mitochondrial DNA)` marks a chrM claim. `ClinGen rates the gene … for A;
     one copy is read by the other diseases …`: speak of those, not of A. `ClinGen rates
     the gene … for A; graded by another disease the record names, B (…)`: speak of B, and say that the
     gene's link to A is not established. `ClinGen says that one lost copy of this gene is
-    enough to cause …`: name that disease, also where ClinVar's condition is "not provided".
+    enough to cause …`: name that disease (`a disease`: ClinGen's list does not say here which, so name none), also where ClinVar's condition is "not provided".
+    `one lost copy can cause …, though ClinGen's dosage list does not say so`: name the disease and say both halves.
     `not everyone with one lost copy of DEPDC5 falls ill …`: always say so beside the risk.
     `one lost copy can cause polycystic kidney disease, …` (IFT140): always add that the kidneys
     usually keep working and that not every carrier falls ill.
@@ -886,8 +890,9 @@ Each finding has these keys:
 - `typical` — whether a drug-gene, repeat or APOE result is an ordinary one by its source's words, not always the
   commonest; the dashboard folds it; false for any other result says nothing. Of a drug gene say only what
   its guidelines say at this result, in these words and by its gene:
-  - "the guideline asks for no change at this result": ABCG2, CYP2B6, CYP2C9, DPYD, G6PD, HLA-A, HLA-B, NUDT15,
-    SLCO1B1, TPMT;
+  - "the guideline asks for no change at this result": ABCG2, CYP2B6, CYP2C9 (not of
+    warfarin, whose guideline goes by the genotype whatever it is, nor of siponimod, for which it gives no
+    recommendation), DPYD, G6PD, HLA-A, HLA-B, NUDT15, SLCO1B1, TPMT;
   - "the guideline asks for no other dose or medicine, but adds advice for whoever prescribes it": CACNA1S, CFTR,
     MT-RNR1, RYR1, UGT1A1 (atazanavir alone; for its other medicines, no recommendation);
   - "the guideline gives no recommendation for this result": CYP3A4;
