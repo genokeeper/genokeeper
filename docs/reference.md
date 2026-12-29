@@ -270,7 +270,7 @@ the store. PCR-free and PCR are HG002's two libraries.
 
 | Withheld | The table's reason | What was measured |
 |---|---|---|
-| ATXN2 | false call in calibration | Truth 22/30. PCR sized it exactly; PCR-free called 22/27 (interval 26–64), 3 off and not Mendelian. HG002's 30 is above the normal maximum of 28, so even an exact call is not a normal. |
+| ATXN2 | false call in calibration | Truth 22/30. PCR sized it exactly; PCR-free called 22/27 (interval 26–64), 3 off and not Mendelian. HG002's 30 is above the normal maximum of 28; an exact call of it was withheld too, and is not from the next table on. |
 | CACNA1A | false call in calibration | Truth 11/11. PCR-free's interval reached 19, past the normal maximum of 18; PCR called 10/11. |
 | FMR1 | false call in calibration | Truth 31. PCR-free was exact; PCR called 24 with interval 19–60 and no spanning read. |
 | AFF2 | false call in calibration | Truth 19. PCR-free was exact, but no allele of HG004's is within 2 repeats of it; PCR called 16 with interval 16–79 and no spanning read. |
@@ -281,7 +281,7 @@ the store. PCR-free and PCR are HG002's two libraries.
 | PPP2R2B | the rule never gave a normal on a healthy calibration sample | All four samples read 10/10. Two alleles of one length are unassessed under the exclusion rule. |
 | ZFHX3 | the rule never gave a normal on a healthy calibration sample | All four samples read 20/20, unassessed the same way. |
 | THAP11 | the rule never gave a normal on a healthy calibration sample | All four samples read 29/29, unassessed the same way. |
-| RFC1 | calibration missed the harmless expanded RFC1 allele HG002 carries | All four samples read normal, "no expanded allele", but HG002 carries a benign expanded AAAAG allele (GIAB's v5.0q truth) that both libraries had to see. They missed it, so a normal here has not been shown to see an expanded allele (BR-038). |
+| RFC1 | calibration did not see the harmless expanded RFC1 allele HG002 carries | All four samples read normal, "no expanded allele", but HG002 carries a benign expanded AAAAG allele (GIAB's v5.0q truth) that both libraries had to see. They missed it, so a normal here has not been shown to see an expanded allele (BR-038). |
 
 While FMR1 and AFF2 are withheld as genes, a two-X sample's statement carries the gene's reason
 rather than its branch's.
@@ -410,11 +410,13 @@ goes at the next run that reuses its results. One that cannot be deleted is name
 next run. On a Mac Docker's virtual machine keeps deleted files open, so the run empties them first, and
 their space comes back without a restart of Docker Desktop (measured on DeepVariant's step, not on this one). What
 still needs a restart: [Freeing disk](operations.md#freeing-disk).
-47 more scores outside the chosen set (`[[research_score]]`
+74 more scores outside the chosen set (`[[research_score]]`
 in `src/genokeeper/resources/pgs/scores.toml`, each with `why`) run apart, in pgsc_calc runs of
 their own, so the chosen scores' cache stays as it was, and are stored as research: validity
 limited, topic research, never actionable, returned only to `--gene`, `--marker` or `--text`
-and never on the dashboard's feed. A research score says little about one person, and one
+and never on the dashboard's feed. A score for what a laboratory measures in blood (`lab_test`: 4 chosen,
+29 research) opens its reason with "not a blood test", the dashboard names it "Genetic score for" the test and
+never puts it among what stands out, and nothing says that the blood value is high or low. A research score says little about one person, and one
 below the 0.75 overlap is still shown with its overlap: nothing is hidden, its reliability is
 stated. The target of both runs, the chosen scores' and the research scores', writes each allele on a row of
 its own: a person who carries another ALT of a position has a no-call for this one. A no-call
@@ -1418,7 +1420,9 @@ recessive; carrier status, with a note naming the dominant disease, when it name
 (nonsense, frameshift, splice site) is such a risk only in a gene whose loss of one copy
 ClinGen's dosage score calls sufficient (3), or where an expert panel classified it (three
 stars or more; in this release 16 variants, all in PIK3R1): laboratories file recessive losses of function
-under a gene's dominant disease too (SCN4A, COL7A1). This is the cautious side, and it misses
+under a gene's dominant disease too (SCN4A, COL7A1). In a gene ClinGen scores 3 that no ACMG list holds, a truncating
+variant is that risk whatever its record names: the CGD calls DEPDC5 and HNRNPU recessive, and most of DEPDC5's records
+name no disease curated as dominant alone (BR-254). This is the cautious side, and it misses
 true risks. In ClinVar's release of 2026-12-08, and before the expert panels' exception, 310 records whose every rated disease a source
 calls dominant are not shown as that risk at one copy: 198
 are no finding and 112 carrier status, as before this rule. Many are real risks: PIK3R1's
@@ -1543,7 +1547,8 @@ scores, the scores read below the overlap, and the withheld values that `genokee
 repeat sizes of ZFHX3, THAP11, PPP2R2B, NOP56, TBP, CACNA1A and ATXN2, AMY1's copies, a mobile element
 only Scramble called, the eight unmeasured blood groups, and a MITOMAP variant at a level of 60% or more.
 The lines stand under the one reason they are weak: for a research score the one that
-`resources/pgs/weak_reasons.tsv` names, read by hand from its `why`, which is folded under the line. Each has the
+`resources/pgs/weak_reasons.tsv` names, read by hand from its `why`, which is folded under the line; a score for what a blood test measures stands
+under a heading that says it is no blood test. Each has the
 more exact test where there is one, and never a verdict. The search box and the closed topic narrow it; no threshold, count or
 group holds it, and it does not print. Anything the module does not name stays hidden, such as FMR1, AFF2,
 RFC1, a long deletion the read depth contradicts, or a score for the other sex.

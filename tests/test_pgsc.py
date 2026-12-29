@@ -5,6 +5,7 @@ import gzip
 import io
 import json
 import os
+import re
 import shutil
 import tarfile
 from collections.abc import Iterable, Sequence
@@ -43,13 +44,19 @@ from genokeeper.panel.build import Claim
 from genokeeper.phasing import Phase
 from genokeeper.prs import pgsc
 from genokeeper.prs.pgsc import APOE_E2, APOE_E4, ScoreResult
-from genokeeper.prs.scores import ResearchScore, load_not_covered, load_scores
+from genokeeper.prs.scores import (
+    ResearchScore,
+    load_not_covered,
+    load_research_scores,
+    load_scores,
+)
 from genokeeper.query import Filters, query
 from genokeeper.sex import Sex
 from genokeeper.sources import RunContext, Source, write_collected
 from genokeeper.sources.panel import CLAIM_SCHEMA
 from genokeeper.sources.prs import (
     DECILE_REASON,
+    LAB_MARK,
     PRS_RESEARCH_TOOL,
     RESEARCH_REASON,
     RESEARCH_SOURCE_LEVEL,
@@ -59,6 +66,7 @@ from genokeeper.sources.prs import (
     PrsSource,
     ResearchScoreSource,
     decile,
+    prs_validity,
 )
 from genokeeper.store.db import (
     Level,
@@ -976,7 +984,15 @@ def test_no_percentile_at_a_passing_rate_says_so(tmp_path: Path) -> None:
     [
         ("EUR", False, "moderate", None),
         ("MID", False, "moderate", None),
-        ("EAS", False, "limited", "no PGS Catalog evaluation in EAS"),
+        (
+            "EAS",
+            False,
+            "limited",
+            (
+                "the evaluations listed for it are in AFR, AMR, EUR, MID, none in EAS, where"
+                " it is likely less accurate"
+            ),
+        ),
         ("EUR", True, "limited", "closest population EUR assigned with low confidence"),
     ],
 )
@@ -1046,6 +1062,78 @@ def test_a_caution_ends_the_reason_of_a_scored_row(tmp_path: Path) -> None:
     con, _ = _store(tmp_path, source)
     row = _statement(con, f"pgsc_calc:{CAD.pgs_id}")
     assert row["reason"] == f"{DECILE_REASON}; a rare disease"
+
+
+def test_a_score_evaluated_only_in_mixed_samples_says_so() -> None:
+    score = replace(CAD, evaluations=(("PPM000001", "mixed"),))
+    assert prs_validity(score, _result(0.9, "EUR"))[1] == (
+        "the evaluations listed for it are in samples of mixed ancestry, none in EUR alone"
+    )
+
+
+@pytest.mark.parametrize("rate", [0.9, 0.6])
+def test_a_score_for_a_laboratory_test_says_first_that_it_is_none(
+    rate: float, tmp_path: Path
+) -> None:
+    """The mark comes before the overlap and everything else, scored or not, and the claim
+    carries `lab_test`."""
+    score = replace(CAD, lab_test=True)
+    source = PrsSource(scores=[score], results={CAD.pgs_id: _result(rate)}, apoe=())
+    con, _ = _store(tmp_path, source)
+    row = _statement(con, f"pgsc_calc:{CAD.pgs_id}")
+    assert row["reason"].startswith(f"{LAB_MARK}; ")
+    assert json.loads(row["claim"])["lab_test"] is True
+
+
+@pytest.mark.parametrize("rate", [0.9, 0.6])
+def test_a_research_score_for_a_laboratory_test_says_so_first_too(
+    rate: float, tmp_path: Path
+) -> None:
+    """The skill knows these rows by the claim's `lab_test`; the mark comes before an overlap
+    under the limit."""
+    score = next(s for s in load_research_scores() if s.condition == "total bilirubin")
+    result = ScoreResult(score.pgs_id, 50.0, 0.0, "AFR", False, rate, 0.0)
+    source = ResearchScoreSource(scores=[score], results={score.pgs_id: result})
+    (row,) = source.collect(_context(tmp_path, "r1")).rows
+    reason = str(row.statement["reason"])
+    assert reason.startswith(f"{LAB_MARK}; ")
+    assert ("score overlap 0.60, below 0.75" in reason) == (rate < 0.75)
+    assert "22% of African" in reason and "none in AFR" not in reason
+    assert json.loads(str(row.statement["claim"]))["lab_test"] is True
+
+
+# Words that would read as a verdict on a blood value, and the units of one.
+_VERDICT = re.compile(
+    r"\b(high|low|higher|lower|raised|reduced|elevated|normal|abnormal|deficien\w+)\b"
+    r"|\b[mµun]?(mol|g|IU|U)/(L|l|dL|mol)\b",
+    re.IGNORECASE,
+)
+
+
+def test_no_laboratory_row_gives_a_verdict_on_the_blood_value(tmp_path: Path) -> None:
+    """Every packaged one, at the top decile: its reason opens with the mark, and nothing
+    in it says that the blood value is high or low, or gives a value or a unit."""
+    chosen = [s for s in load_scores() if s.lab_test]
+    research = [s for s in load_research_scores() if s.lab_test]
+    results = {
+        s.pgs_id: ScoreResult(s.pgs_id, 99.0, 2.3, "EUR", False, 0.9, 2.3)
+        for s in (*chosen, *research)
+    }
+    sources = (
+        PrsSource(scores=chosen, results=results, apoe=()),
+        ResearchScoreSource(scores=research, results=results, sex="male"),
+    )
+    ctx = _context(tmp_path, "r1")
+    rows = {
+        str(row.statement["statement_id"]): str(row.statement["reason"])
+        for source in sources
+        for row in source.collect(ctx).rows
+    }
+    rows.pop("apoe:APOE", None)
+    assert len(rows) == len(results) > 0
+    for statement_id, reason in rows.items():
+        assert reason.startswith(f"{LAB_MARK}; "), statement_id
+        assert _VERDICT.search(reason) is None, reason
 
 
 def test_weak_score_below_overlap_keeps_both_reasons(tmp_path: Path) -> None:

@@ -106,14 +106,24 @@ def test_anything_not_listed_stays_hidden(row: dict[str, Any]) -> None:
 def test_every_research_score_says_why_it_is_weak() -> None:
     """Each has its one reason, and every reason a line can carry is a heading in each
     language; a score this version no longer lists reads as not chosen."""
-    listed = {s.pgs_id for s in load_research_scores()}
+    listed = {s.pgs_id for s in load_research_scores() if not s.lab_test}
     assert set(_reasons()) == listed
-    reasons = {*_reasons().values(), "not_chosen", "score_part", "repeat_same_length"}
-    reasons |= {*REPEATS.values(), "blood", "amy1", "insertion", "mito"}
+    reasons = {*_reasons().values(), "not_chosen", "score_part", "lab_test"}
+    reasons |= {
+        *REPEATS.values(),
+        "blood",
+        "amy1",
+        "insertion",
+        "mito",
+        "repeat_same_length",
+    }
     for lang in LANGUAGES:
         assert set(messages(lang)["weak_groups"]) == reasons
     gone = {**_research(), "id": "pgsc_calc:research:PGS9"}
     assert [x["group"] for x in weak([gone])] == ["not_chosen"]
+    lab = _research()
+    lab["claim"] = lab["claim"] | {"lab_test": True}
+    assert [x["group"] for x in weak([lab])] == ["lab_test"]
 
 
 def test_every_score_has_its_russian_name() -> None:

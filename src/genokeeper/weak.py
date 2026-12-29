@@ -33,7 +33,7 @@ BLOOD = {"ABO", "FUT3", "C4A", "C4B", "CTL2", "MAM", "PIGG", "XG"}
 
 @cache
 def _reasons() -> dict[str, str]:
-    """Why each research score is weak, by its PGS Catalog id."""
+    """Why each research score is weak, by its PGS Catalog id; none for a blood test's."""
     path = files("genokeeper").joinpath("resources", "pgs", "weak_reasons.tsv")
     lines = path.read_text("utf-8").splitlines()
     rows = [line.split("\t") for line in lines if not line.startswith("#")][1:]
@@ -47,7 +47,8 @@ def _score(
         return None
     rate = score["match_rate"]
     return {
-        "group": group,
+        # Not a blood test: said first, whatever else makes the score weak.
+        "group": "lab_test" if claim.get("lab_test") else group,
         "name": claim["condition"],
         "trait_efo": claim.get("trait_efo"),
         "score": score,

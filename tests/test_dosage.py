@@ -156,7 +156,7 @@ def test_karyotype_table(
         ("female", 1.0, 0.0, "female"),
         ("female", 1.0, 0.49, None),  # 47,XXY: called with two X, and has a Y
         ("male", 0.5, 0.0, None),  # 45,X: called with one X, and has no Y
-        ("female", 1.5, 0.0, None),
+        ("female", 1.5, 0.0, "female"),  # 47,XXX: three X and no Y
         ("female", 0.75, 0.0, None),
         ("female", 0.5, 0.5, None),  # `--sex` says one, the reads the other
     ],
