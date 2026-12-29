@@ -60,6 +60,7 @@ PRS_CONTRACT = {
     "claim.weak",  # slice 3g
     "claim.sex",
     "claim.unfavourable",
+    "claim.lab_test",  # true, only for what a laboratory measures in blood
     *("effect.score", "effect.score.percentile", "effect.score.z"),
     *("effect.score.population", "effect.score.match_rate"),
     # Slice 3f: pgsc_calc's Z_norm2 and the decile shown.

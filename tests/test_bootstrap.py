@@ -1892,6 +1892,29 @@ def test_research_scoring_files_are_fetched_without_touching_the_chosen(
     assert (again.returncode, again.stdout) == (0, "")
 
 
+def test_a_scoring_file_pgsc_calc_would_stop_at_is_named(
+    lab: dict[str, str], tmp_path: Path
+) -> None:
+    """A file with its published md5 that the program cannot read is kept and named: the
+    md5 says that it is whole, not that it can be read."""
+    env, serve = _serving(lab, tmp_path)
+    good = (
+        "#pgs_id={}\n#trait_reported=t\n#genome_build=NR\n#HmPOS_build=GRCh38\n"
+        "#HmPOS_date=2022-07-29\nrsID\teffect_allele\teffect_weight\nrs1\tA\t{}\n"
+    )
+    for i, weight in (("PGS000001", "0.1"), ("PGS000002", "NA")):
+        name = f"{i}_hmPOS_GRCh38.txt.gz"
+        (serve / name).write_bytes(gzip.compress(good.format(i, weight).encode()))
+        md5 = hashlib.md5((serve / name).read_bytes()).hexdigest()
+        (serve / f"{name}.md5").write_text(f"{md5}  {name}\n")
+    done = _run(env, 'pgs_fetch_scores s "files" "PGS000001 PGS000002"')
+    assert done.returncode == 0, done.stderr
+    assert "PGS000002_hmPOS_GRCh38.txt.gz: row 1: effect_weight 'NA'" in done.stderr
+    assert "PGS000001_hmPOS_GRCh38.txt.gz:" not in done.stderr
+    assert "pgsc_calc cannot read the files above" in done.stderr
+    assert scoring_file(Path(lab["GENOKEEPER_HOME"]), "PGS000002").is_file()
+
+
 def test_pgs_panel_moved_from_prefetch_when_its_md5_matches(
     lab: dict[str, str], tmp_path: Path
 ) -> None:

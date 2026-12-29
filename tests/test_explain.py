@@ -1161,6 +1161,23 @@ def test_explain_asks_for_a_stage3_watch_item_as_a_watch_item(
             assert "kind" not in _document(text)["finding"]
 
 
+def test_a_score_for_a_blood_test_is_explained_as_none(tmp_path: Path) -> None:
+    """Its prompt forbids a verdict on the blood value and does not hold which end is
+    unfavourable, which would invite one ("you tend to run low")."""
+    claim = {"type": "pgs", "condition": "vitamin D", "unfavourable": "low"}
+    prompts = {}
+    for marked in (False, True):
+        with connect(tmp_path / f"{marked}.duckdb") as con:
+            lab = {"lab_test": True} if marked else {}
+            seed(con, [Row("pgsc_calc:PGS000882", claim=claim | lab)])
+            (finding,) = explainer.to_explain(con, RUN)
+        prompts[marked] = prompt(finding, grounding(finding, None))
+    assert explainer.LAB_NOTE in prompts[True]
+    assert "unfavourable" not in prompts[True]
+    assert explainer.LAB_NOTE not in prompts[False]
+    assert "unfavourable" in prompts[False]
+
+
 @pytest.mark.parametrize(
     ("gene", "count", "ci", "reads", "says"),
     [

@@ -397,7 +397,8 @@ def _claim_placement(
 
     A claim whose every disease is dominant is placed as a dominant gene's, though its gene
     is listed recessive: HBB's erythrocytosis, HNRNPU's epilepsy (a truncating variant only
-    where ClinGen or an expert panel says that one lost copy is enough: `sources.panel.grade_claim`). Not in an ACMG SF gene,
+    where ClinGen or an expert panel says that one lost copy is enough, and there, off the
+    ACMG lists, by ClinGen's word alone: `sources.panel.grade_claim`). Not in an ACMG SF gene,
     whose list reports two variants there. A record that names dominant and recessive
     diseases stays carrier status, with DOMINANT_NOTE: GJB2's 35delG and R75W name both.
     A woman's one X-linked copy is carrier status with X_LINKED_NOTE, but a risk in the genes
