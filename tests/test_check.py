@@ -1,5 +1,6 @@
 """`genokeeper check-updates`: every probe against the response recorded from its live
-endpoint (`fixtures/check_responses/`, recorded with curl on 2026-10-27), the strict version
+endpoint (`fixtures/check_responses/`, recorded with curl on 2026-10-27;
+GN010's version is that of 2026-12-29), the strict version
 shapes, and the notification's once-per-set rule."""
 
 import hashlib
