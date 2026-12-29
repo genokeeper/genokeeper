@@ -1480,11 +1480,11 @@ any other. In ClinVar's release of 2026-12-08, 163 DPYD records are pathogenic o
 stay its result alone), 153 truncate the gene (nonsense, frameshift, splice donor or acceptor; by review, 26 at two stars, 96 at one and 31 at
 none) and 6 are missense or lose the start codon. The 153, at one copy, are a finding under drugs, at most moderate and never actionable: CPIC's
 2017 guideline (PMID 29152729, online 2017-11-20) says "Patients who are heterozygous for DPYD decreased/no function variants demonstrate partial DPD
-deficiency", and its allele table gives no function to five truncating alleles (read 2026-12-29), but no source names a truncating variant
+deficiency and should receive reduced starting doses" (the row gives no dose), and its allele table gives no function to five truncating alleles (read 2026-12-29), but no source names a truncating variant
 outside it: DPWG (PMID 31745289) gives "no recommendations ... for other variants in DPYD", and the capecitabine label (DailyMed, 2026-12-04) calls its list "not a
 complete listing of all DPYD variants that may result in DPD deficiency". The row says that one copy is damaged, that before fluorouracil, capecitabine or tegafur a DPD test
 (uracil in blood) or a specialist can settle it, and that a normal PharmCAT result did not look at the variant; beside a possible deletion it says that it is not known whether one or both
-copies are hit. The 6 missense records say in one sentence that no source settles it. Two copies, and the pairs of the paragraph above, are as they were.
+copies are hit; where PharmCAT's own DPYD result is below normal (an allele it reads, which ClinVar files as a drug response and `sources.copies` therefore does not count), it adds that the other copy may be hit too. Two copies of the variant keep their grade and place and say what both copies would mean, naming the three drugs and the DPD test; an unknown genotype says the same as "if the variant is there". When a pair's partner is a variant no source settles, the text says that both copies carry a pathogenic variant, not that both are damaged. The 6 missense records say in one sentence that no source settles it. The pairs of the paragraph above are placed as they were.
 Two small variants of one recessive gene are placed as possibly on different copies, as their reads show. A screen's loss beside a
 small variant moves neither, because it is not confirmed: each row stays what it is alone and says that both copies would be hit
 only if the loss is real and on the other copy. The variant's row gives the measured chance that such a call is false and what confirms

@@ -9,6 +9,7 @@ from dataclasses import replace
 from itertools import combinations
 
 from genokeeper.evidence.clinvar import LostCopies
+from genokeeper.evidence.dpyd import ADVICE, pharmcat_reduced
 from genokeeper.genelists import (
     DPYD_NOTE,
     REPORT_BIALLELIC,
@@ -28,6 +29,7 @@ from genokeeper.sources.copies import (
     phase,
 )
 from genokeeper.sources.panel import WITHHELD
+from genokeeper.sources.pgx import PGX_TOOL
 from genokeeper.sources.predicted import PREDICTED_TOOL
 from genokeeper.store.db import Kind, Topic
 
@@ -115,8 +117,26 @@ def _loss_beside(loss: Hit, row: Row, small: Row) -> str:
     )
     # The visible row of a DPYD pair is not the loss's, whose advice is on the drugs, unless
     # the `small` variant's row has its own (`evidence.dpyd`).
-    dpyd = row.statement["gene"] == "DPYD" and small.copies is None
+    own = small.copies is not None or ADVICE in str(small.statement.get("reason"))
+    dpyd = row.statement["gene"] == "DPYD" and not own
     return _joined(note, DPYD_NOTE if dpyd else None)
+
+
+def _pharmcat_dpyd(collected: Sequence[Collected]) -> str | None:
+    """What PharmCAT's own DPYD result says of the other copy, where its activity score is
+    below normal (`evidence.dpyd.pharmcat_reduced`)."""
+    for c in collected:
+        for row in c.rows:
+            s = row.statement
+            if (
+                s.get("source") == PGX_TOOL
+                and s.get("gene") == "DPYD"
+                and s.get("kind") == Kind.FINDING
+            ):
+                return pharmcat_reduced(
+                    json.loads(str(s["claim"])).get("activity_score")
+                )
+    return None
 
 
 def _joined(*reasons: object) -> str:
@@ -179,6 +199,7 @@ def promote_compound_hets(
     """
     known = phases or {}
     hits = gene_hits(collected, haploid)
+    pharmcat = _pharmcat_dpyd(collected)
     outcome: dict[tuple[int, int], tuple[bool, str, bool]] = {}
     notes: dict[tuple[int, int], dict[str, None]] = {}
     for gene, found in _paired(collected, hits, lists, inheritance).items():
@@ -211,6 +232,8 @@ def promote_compound_hets(
             own = next((h for h in mine if h.at == at), None)
             number = 1 if own is None else copies_hit(own, mine, known)
             why.insert(0, _means(row.copies, number))
+            if pharmcat and number != 2 and row.statement.get("gene") == "DPYD":
+                why.append(pharmcat)
         return _noted(row, *why) if why else row
 
     return [

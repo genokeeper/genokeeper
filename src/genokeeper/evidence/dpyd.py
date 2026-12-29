@@ -1,4 +1,5 @@
-"""One copy of a truncating DPYD variant that PharmCAT does not read, as a result about drugs.
+"""A truncating DPYD variant that PharmCAT does not read, as a result about drugs: at one copy
+a finding, at two and at an unknown genotype what each would mean.
 
 DPYD makes DPD, the enzyme that breaks down fluorouracil, capecitabine and tegafur. PharmCAT
 reads the 83 variants of CPIC's allele table (`resources/pgx/dpyd_alleles.tsv`) and calls the
@@ -6,7 +7,8 @@ gene normal beside any other; the capecitabine label says of its own list that i
 complete listing of all DPYD variants that may result in DPD deficiency".
 
 What the sources say (read 2026-12-29). CPIC's 2017 guideline (PMID 29152729): "Patients who
-are heterozygous for DPYD decreased/no function variants demonstrate partial DPD deficiency".
+are heterozygous for DPYD decreased/no function variants demonstrate partial DPD deficiency
+and should receive reduced starting doses" (the row gives no dose).
 Its allele table names five truncating alleles (c.1905+1G>A, c.1898del, c.295_298del, c.61C>T,
 c.1156G>T) and gives each no function; it gives no function to missense alleles as well as
 normal function, by lab evidence, so a missense variant's effect cannot be read from its
@@ -19,6 +21,7 @@ actionable, and says CPIC does not name the variant. Any other pathogenic varian
 its row and gets one sentence.
 """
 
+import re
 from dataclasses import replace
 from functools import cache
 from importlib.resources import files
@@ -42,9 +45,21 @@ ONE_COPY = (
     " that breaks down fluorouracil, capecitabine and tegafur, and a standard dose can be"
     f" dangerous; CPIC's guideline does not name it; {ADVICE}"
 )
+# A partner on the other copy may be a variant no source settles, so this says only that both
+# copies carry a pathogenic variant, and that this one truncates.
 BOTH_COPIES = (
-    "both copies are damaged, so the DPD enzyme can be missing and fluorouracil, capecitabine"
-    f" and tegafur can be life-threatening; {ADVICE}"
+    "both copies carry a pathogenic variant, and this one truncates DPYD, so the DPD enzyme"
+    " can be missing and fluorouracil, capecitabine and tegafur can be life-threatening;"
+    f" CPIC's guideline does not name it; {ADVICE}"
+)
+IF_THERE = (
+    "if the variant is there: it truncates DPYD, so one copy would be damaged, which can lower"
+    " the DPD enzyme that breaks down fluorouracil, capecitabine and tegafur, and two copies"
+    f" can leave it missing; CPIC's guideline does not name it; {ADVICE}"
+)
+PHARMCAT_REDUCED = (
+    "PharmCAT's DPYD result here is below normal (activity score {score}), from an allele it"
+    " reads; if that allele is on the other copy, both copies are hit"
 )
 NOT_SETTLED = (
     "no source used here says whether one copy of this variant lowers the DPD enzyme that"
@@ -63,19 +78,36 @@ def pharmcat_reads() -> frozenset[str]:
     )
 
 
+def pharmcat_reduced(activity_score: object) -> str | None:
+    """PharmCAT's DPYD activity score as the text of `PHARMCAT_REDUCED` when it is below
+    normal (2), else None; "1.0 or 2.0" is below, as one of its alternatives is."""
+    scores = re.findall(r"\d+(?:\.\d+)?", str(activity_score or ""))
+    if not scores or min(map(float, scores)) >= 2:
+        return None
+    return PHARMCAT_REDUCED.format(score=activity_score)
+
+
 def dpyd_grade(
     grade: ValidityGrade, *, clnsig: str, consequence: str, vid: str, dosage: str
 ) -> ValidityGrade:
-    """The `grade` of a DPYD record where one copy is carried and no more is known: a
-    pathogenic one that truncates the gene is a finding under drugs (`COPIES` say what one
-    or both copies mean, once `sources.promote` knows how many are hit), any other says
-    that no source settles it. Unchanged for a variant PharmCAT reads, whose result says
-    it, and for any other genotype or class."""
-    if dosage != "1" or clnsig_class(clnsig) != "pathogenic" or vid in pharmcat_reads():
+    """The `grade` of a pathogenic DPYD record that PharmCAT does not read. One copy of a
+    variant that truncates the gene is a finding under drugs (`COPIES` say what one or both
+    copies mean, once `sources.promote` knows how many are hit); two copies keep their grade
+    and say what both mean; an unknown genotype keeps its grade and says what the variant
+    would mean if it is there. Any other variant says at one copy that no source settles it.
+    Unchanged for a variant PharmCAT reads, whose result says it, and for no copy or another
+    class."""
+    if dosage == "0" or clnsig_class(clnsig) != "pathogenic" or vid in pharmcat_reads():
         return grade
     if not truncates(consequence):
+        if dosage != "1":
+            return grade
         reason = "; ".join(filter(None, (grade.reason, NOT_SETTLED)))
         return replace(grade, reason=reason)
+    if dosage == "2":
+        return replace(grade, copies=COPIES)
+    if dosage == "unknown":
+        return replace(grade, reason="; ".join(filter(None, (grade.reason, IF_THERE))))
     level = Validity.MODERATE if grade.level is Validity.STRONG else grade.level
     return replace(
         grade,

@@ -13,8 +13,10 @@ from genokeeper.deletions.screen import CallClass, Deletion, Shown
 from genokeeper.evidence.dpyd import (
     BOTH_COPIES,
     FLUOROPYRIMIDINES,
+    IF_THERE,
     NOT_SETTLED,
     ONE_COPY,
+    PHARMCAT_REDUCED,
     pharmcat_reads,
 )
 from genokeeper.genelists import DPYD_NOTE, screen_overrides
@@ -23,10 +25,12 @@ from genokeeper.genotype.reliability import Reliability
 from genokeeper.labels import Audience, labels
 from genokeeper.panel.build import Claim, ClaimSet
 from genokeeper.pgx.pharmcat import PHARMCAT_VERSION
-from genokeeper.sources import Fields
+from genokeeper.phasing import IN_TRANS_REASON, Phase
+from genokeeper.sources import Collected, Fields, Row, RunContext
 from genokeeper.sources.deletions import DeletionSource
 from genokeeper.sources.panel import ClaimsSource
-from genokeeper.sources.promote import promote_compound_hets
+from genokeeper.sources.pgx import PGX_TOOL
+from genokeeper.sources.promote import candidate_pairs, promote_compound_hets
 from genokeeper.store.db import Level, RowType
 
 TWO = "criteria_provided,_multiple_submitters,_no_conflicts"
@@ -136,10 +140,31 @@ def _claim(record: tuple[int, str, str, str, str] = NONSENSE, **other: object) -
     return replace(claim, **other)  # pyright: ignore[reportArgumentType]
 
 
+def _pharmcat(score: str, ctx: RunContext) -> Collected:
+    """PharmCAT's resolved DPYD result at this activity score, as its source writes it."""
+    claim = {"type": "pharmcat_gene", "gene": "DPYD", "activity_score": score}
+    statement: Fields = {
+        "run_id": ctx.run_id,
+        "statement_id": "pharmcat:DPYD",
+        "kind": "finding",
+        "vid": None,
+        "gene": "DPYD",
+        "claim": json.dumps(claim),
+        "source": PGX_TOOL,
+        "topic": "drugs",
+    }
+    return Collected(PGX_TOOL, [Row(None, None, statement)], {}, 1, {})
+
+
 def _rows(
-    tmp_path: Path, *seen: tuple[Claim, str], deletion: bool = False
+    tmp_path: Path,
+    *seen: tuple[Claim, str],
+    deletion: bool = False,
+    phase: Phase | None = None,
+    activity: str | None = None,
 ) -> list[Fields]:
-    """The DPYD statements of a run that `seen` these claims at these dosages."""
+    """The DPYD statements of a run that `seen` these claims at these dosages, the pairs
+    in `phase`, with PharmCAT's DPYD result at `activity`."""
     ctx = replace(
         run_context(tmp_path, male=False),
         inheritance={"DPYD": "AR"},
@@ -166,9 +191,17 @@ def _rows(
             placement_overrides=screen_overrides(),
         )
         collected.append(source.collect(ctx))
+    if activity:
+        collected.append(_pharmcat(activity, ctx))
     given = (ctx.lists, ctx.inheritance, ctx.haploid)
-    out = promote_compound_hets(collected, *given)
-    return [r.statement for c in out for r in c.rows if r.statement["gene"] == "DPYD"]
+    phases = dict.fromkeys(candidate_pairs(collected, *given), phase) if phase else {}
+    out = promote_compound_hets(collected, *given, phases)
+    return [
+        r.statement
+        for c in out
+        for r in c.rows
+        if r.statement["gene"] == "DPYD" and r.statement["source"] != PGX_TOOL
+    ]
 
 
 def _placed(row: Fields) -> tuple[object, ...]:
@@ -236,8 +269,6 @@ def test_a_variant_that_may_spare_the_enzyme_only_says_so(
     ("dosage", "clnsig", "placed"),
     [
         ("0", "Pathogenic", ("non_finding", None, "strong", False)),
-        ("2", "Pathogenic", ("finding", "risks", "strong", False)),
-        ("unknown", "Pathogenic", ("unassessed", "risks", "strong", False)),
         ("1", "Benign", ("non_finding", None, None, False)),
         ("1", "Uncertain_significance", ("non_finding", None, None, False)),
         (
@@ -254,6 +285,55 @@ def test_any_other_genotype_or_class_is_as_before(
     assert _placed(row) == placed
     assert ONE_COPY not in str(row["reason"]) and NOT_SETTLED not in str(row["reason"])
     assert BOTH_COPIES not in str(row["reason"]) and not _drugs(row)
+    assert IF_THERE not in str(row["reason"])
+
+
+@pytest.mark.parametrize("record", TRUNCATING)
+def test_two_copies_and_an_unknown_genotype_say_what_they_would_mean(
+    tmp_path: Path, record: tuple[int, str, str, str, str]
+) -> None:
+    """Grade and topic stay as they were (`finding` under risks; `unassessed` where the
+    genotype is not known); only the text is added, and the claim names no drug."""
+    (two,) = _rows(tmp_path, (_claim(record), "2"))
+    assert _placed(two) == ("finding", "risks", "strong", False)
+    (unknown,) = _rows(tmp_path, (_claim(record), "unknown"))
+    assert _placed(unknown) == ("unassessed", "risks", "strong", False)
+    assert str(two["reason"]).endswith(BOTH_COPIES)
+    assert str(unknown["reason"]).endswith(IF_THERE)
+    for row in (two, unknown):
+        said = str(row["reason"])
+        for drug in FLUOROPYRIMIDINES:
+            assert drug in said
+        assert "DPD test (uracil in blood)" in said and "specialist" in said
+        assert "CPIC's guideline does not name it" in said
+        assert "PharmCAT result for DPYD did not look at this variant" in said
+        assert not _drugs(row)
+
+
+@pytest.mark.parametrize("record", [STAR_7, MISSENSE])
+@pytest.mark.parametrize("dosage", ["2", "unknown"])
+def test_two_copies_of_another_variant_are_as_before(
+    tmp_path: Path, record: tuple[int, str, str, str, str], dosage: str
+) -> None:
+    (row,) = _rows(tmp_path, (_claim(record), dosage))
+    for said in (ONE_COPY, BOTH_COPIES, IF_THERE, NOT_SETTLED):
+        assert said not in str(row["reason"])
+
+
+def test_a_partner_whose_effect_no_source_settles_is_not_called_damaged(
+    tmp_path: Path,
+) -> None:
+    """The row of the truncating variant says both copies carry a pathogenic variant, not
+    that both are damaged, whether the pair is in trans or its phase is unknown."""
+    for phase in (None, Phase.IN_TRANS):
+        small, partner = _rows(
+            tmp_path, (_claim(), "1"), (_claim(MISSENSE), "1"), phase=phase
+        )
+        said = str(small["reason"])
+        assert BOTH_COPIES in said and "both copies are damaged" not in said
+        assert "CPIC's guideline does not name it" in said
+        assert NOT_SETTLED in str(partner["reason"])
+        assert (IN_TRANS_REASON in said) is (phase is Phase.IN_TRANS)
 
 
 @pytest.mark.parametrize("other", [DONOR, STAR_7])
@@ -278,6 +358,27 @@ def test_a_deletion_beside_it_moves_nothing_and_says_not_known(tmp_path: Path) -
     # The row of a variant PharmCAT reads has no advice of its own.
     small, _ = _rows(tmp_path, (_claim(STAR_7), "1"), deletion=True)
     assert DPYD_NOTE in str(small["reason"])
+    # Nor has two copies' or an unknown genotype's of one that does not.
+    for dosage in ("2", "unknown"):
+        small, _ = _rows(tmp_path, (_claim(), dosage), deletion=True)
+        assert DPYD_NOTE not in str(small["reason"])
+
+
+def test_a_result_of_pharmcat_below_normal_says_the_other_copy_may_be_hit(
+    tmp_path: Path,
+) -> None:
+    """A carried allele that ClinVar files as a drug response is no hit of `sources.copies`;
+    PharmCAT's own DPYD result, where it is below normal, is what says it."""
+    reduced = PHARMCAT_REDUCED.format(score="1.0")
+    (row,) = _rows(tmp_path, (_claim(), "1"), activity="1.0")
+    assert _placed(row)[:2] == ("finding", "drugs")
+    assert str(row["reason"]).endswith(reduced)
+    for activity in ("2.0", None):
+        (row,) = _rows(tmp_path, (_claim(), "1"), activity=activity)
+        assert "PharmCAT's DPYD result here" not in str(row["reason"])
+    # Two copies already say both are hit.
+    (row,) = _rows(tmp_path, (_claim(), "2"), activity="1.0")
+    assert "PharmCAT's DPYD result here" not in str(row["reason"])
 
 
 def test_it_is_for_whoever_prescribes(tmp_path: Path) -> None:

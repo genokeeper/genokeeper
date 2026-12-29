@@ -404,6 +404,10 @@ Each finding has these keys:
     `this variant truncates DPYD, so one copy is damaged, …` (a finding under drugs): give the advice in the row, a DPD test (uracil in
     blood) or a specialist before fluorouracil, capecitabine or tegafur; say that CPIC's guideline does not name the variant and that a normal PharmCAT
     result for DPYD did not look at it; never call it a guideline's dose advice, and never tell the user to change a dose.
+    `both copies carry a pathogenic variant, and this one truncates DPYD, …`: the same advice, for two copies; do not say
+    the other copy is damaged where its variant is a missense one. `if the variant is there: …` (genotype unknown): say that
+    the genotype is not known, then the same advice. `PharmCAT's DPYD result here is below normal …`: PharmCAT already sees a
+    reduced enzyme, and that allele may be on the other copy.
 - `effect` — null when the source gives none (ClinVar findings); any part may
   be null. Never derive an absolute risk from a relative one, or from a score:
   - `relative`: the effect as the source gives it:

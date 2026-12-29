@@ -263,6 +263,18 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   HG002 wrong answers fell from 154 to 73 of about 135,000 pairs, on HG002's father from 62 to 59 of about 51,000, which
   is no clear gain. About 2 in 100 pairs that had a right answer now read "phase unknown" (BR-274). The table `slice3f` has to be built anew. The alignment and the variant
   calling are not repeated.
+- **One damaged copy of DPYD that PharmCAT does not read is now a finding under drugs.** PharmCAT reads the 83 DPYD variants of CPIC's
+  allele table and calls the gene normal beside any other, so a person with one copy of another variant that ClinVar calls
+  pathogenic or likely pathogenic read "no finding", though one damaged copy can lower the enzyme that breaks down fluorouracil,
+  capecitabine and tegafur. In ClinVar's release of 2026-12-08, 153 such records truncate the gene (nonsense, frameshift, splice
+  donor or acceptor); each is now a finding under drugs at one copy, at most moderate and never marked actionable. It says that one
+  copy is damaged, that before these drugs a DPD test (uracil in blood) or a specialist can settle it, that CPIC's guideline does
+  not name the variant, and that a normal PharmCAT result did not look at it. No source names these variants, so this is read from
+  the kind of variant, and no dose is given. The same text now stands on two copies of such a variant and, as "if the variant is
+  there", on an unknown genotype; their grade and place are as they were. Beside a possible deletion, or with the phase of two
+  variants unknown, it says what one and what both copies would mean. Six missense or start-codon records stay no finding
+  and say that no source settles their effect. **Run `genokeeper run` or `genokeeper refresh` again** to see it: a stored run keeps
+  the old rows.
 
 ## [0.5.1] — 2026-12-29
 
