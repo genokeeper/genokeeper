@@ -730,14 +730,20 @@ the allele to another gene's result (HLA-A and HLA-C with allopurinol, linked to
 the result separate. A ClinPGx row is `actionable` only when it is a finding in a CPIC level A or B pair and none of its annotation's texts says
 CPIC or DPWG gives no recommendation ("not clinically actionable"; `says_no_recommendation`): a typical pair (`*1/*1`) or an unassessed one tells the
 prescriber nothing. A ClinVar drug-response record in such a gene is limited, graded on the gene's call,
-unless a ClinPGx annotation has a row at its allele. There, and in any other gene, ClinPGx's level of the same variant
+unless a ClinPGx annotation on the same medicine and gene has a row at its allele (one about another medicine at the allele takes nothing from it). There, and in any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
 the research layer); the ClinVar record of that variant stays a limited row whose reason names
 the annotations. ClinVar's record does not say which genotype it means or in which direction, so
 beside ClinPGx annotations it draws no conclusion, whether you carry the variant or not: it is
 unassessed and names them with their drugs, and the verdicts are theirs alone. A ClinVar
-drug-response record with no ClinPGx annotation is a limited finding when carried, and its reason
-says the same of its direction (BR-217). ClinVar's VCF holds one class per variant, and an expert
+drug-response record that no annotation takes over is a limited finding when carried, and its reason
+says the same of its direction (BR-217). In a gene PharmCAT calls it says it is graded on the gene's
+call. In any other it says which of two holds: annotations are shown at the variant, none naming both
+the record's gene and a medicine the record names, and it names them with their genes and drugs
+(`clinvar:828226`, tramadol in UGT2B7, beside results on codeine, morphine and others); or no ClinPGx
+annotation is shown at the variant. Names are compared as written (a statin also by its class), so a
+gene or a class written otherwise (UGT1A for UGT1A1, "opioids" for tramadol) does not take a record
+over (BR-293). ClinVar's VCF holds one class per variant, and an expert
 panel's drug class outranks the laboratories' class for a disease. For 16 such variants (Factor V
 Leiden, five in CFTR, six in DPYD, two each in RYR1 and CACNA1S) a list in the package
 (`clinvar_disease_classes.tsv`) holds ClinVar's own class for the disease, pathogenic or likely
