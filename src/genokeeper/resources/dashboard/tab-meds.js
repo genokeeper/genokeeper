@@ -10,7 +10,7 @@ function medicineGene({ gene, id, state: known }) {
   const said = M.medicine_states[known];
   if (known === "typical") return el("div", "", `${gene}: ${said} (${f.gene_call.diplotype})`);
   if (!f) return el("div", "", `${gene}: ${said}`);
-  const line = el("div", "", `${gene}: ${headline(f)}${known === "partly" ? `; ${said}` : ""}`);
+  const line = el("div", "", `${gene}: ${headline(f)}${known !== "partly" ? "" : `; ${f.typical ? t("meds_beside") : said}`}`);
   line.append(el("div", "note", markerLine(f)), accuracy(f));
   return line;
 }
@@ -19,7 +19,7 @@ function renderMeds() {
   document.getElementById("meds-about").textContent = t("meds_about", { n: data.medicines.length, tab: t("tab_feed") });
   const q = state.search.trim().toLowerCase();
   const found = data.medicines.filter((m) => [m.name, m.name_ru || "", ...m.genes.map((g) => g.gene)].some((name) => name.toLowerCase().includes(q)));
-  document.getElementById("meds-none").textContent = found.length ? "" : t("meds_none", { q: state.search.trim() });
+  document.getElementById("meds-none").textContent = found.length ? "" : t("meds_none", { q: state.search.trim(), tab: t("tab_feed") });
   document.getElementById("meds-chips").replaceChildren(...["", ...Object.keys(M.medicine_states)].map((name) => {
     const n = found.filter((m) => !name || m.state === name).length;
     const chip = el("button", name === medState ? "chip on" : "chip", `${name ? M.medicine_states[name] : t("chip_all")}: ${number(n)}`);

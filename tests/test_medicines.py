@@ -2,21 +2,24 @@
 
 import re
 from importlib.resources import files
+from pathlib import Path
 from typing import Any
 
 import pytest
+from fixtures.store_mini import RUN, Row, seed
 
-from genokeeper.dashboard import messages, names
+from genokeeper.dashboard import messages, names, payload
 from genokeeper.insertions import INSERTION_WORDING
 from genokeeper.labels import labels
 from genokeeper.lang import LANGUAGES
-from genokeeper.medicines import _index, medicines
+from genokeeper.medicines import _index, _spans, doubted, medicines
 from genokeeper.pgx.pharmcat import PHARMCAT_GENES
 from genokeeper.sources.cnv import LARGE_CONFIRM
 from genokeeper.sources.deletions import CONFIRM_BY
 from genokeeper.sources.pgx import UGT1A1_28_CONFIRM
 from genokeeper.sources.repeats import CONFIRM_TEST, RFC1_CONFIRM
 from genokeeper.sources.withheld import CONFIRM_TYPE
+from genokeeper.store.db import connect
 
 NORMAL = "Normal Metabolizer"
 
@@ -50,17 +53,11 @@ def _noted(drug: str, grade: str = "2A", **changed: Any) -> dict[str, Any]:
     return _statement("pharmgkb:1", "ADD1", claim, validity=validity, **changed)
 
 
-GAP = _statement(
-    "pharmcat:G6PD-gap", "G6PD", {"type": "pharmcat_gap"}, kind="unassessed"
-)
-DELETION = _statement("deletions:DPYD:1", "DPYD", {"type": "deletion"},
-                      validity={"level": "limited", "source_level": None,
-                                "reason": "possible deletion, needs confirmation by MLPA"})  # fmt: skip
 HLA = _statement("hla:HLA-C*04:01", "HLA-C", {"type": "hla_allele", "drugs": ["nevirapine"]})  # fmt: skip
 
 
-def _known(drug: str, *rows: dict[str, Any]) -> dict[str, Any] | None:
-    return next((m for m in medicines(rows) if m["name"] == drug), None)
+def _known(drug: str, *rows: dict[str, Any], doubts: tuple[str, ...] = ()) -> dict[str, Any] | None:  # fmt: skip
+    return next((m for m in medicines(rows, doubts) if m["name"] == drug), None)
 
 
 @pytest.mark.parametrize(
@@ -76,10 +73,6 @@ def _known(drug: str, *rows: dict[str, Any]) -> dict[str, Any] | None:
         ("amitriptyline", [_gene("CYP2C19")], "partly"),
         ("amitriptyline", [_gene("CYP2C19", "Poor Metabolizer")], "matters"),
         ("amitriptyline", [_gene("CYP2C19"), _gene("CYP2D6")], "typical"),
-        # A known gap and a possible deletion keep a typical gene from reading as typical.
-        ("rasburicase", [_gene("G6PD", "Normal"), GAP], "partly"),
-        ("rasburicase", [_gene("G6PD", "Deficient"), GAP], "matters"),
-        ("fluorouracil", [_gene("DPYD"), DELETION], "partly"),
         # A medicine the index does not pair is listed when a statement names it.
         ("quetiapine", [_gene("CYP3A4", drugs=("quetiapine",))], "typical"),
         ("hydrochlorothiazide", [_noted("hydrochlorothiazide")], "note"),
@@ -94,6 +87,83 @@ def test_the_state_of_a_medicine(
 ) -> None:
     found = _known(drug, *rows)
     assert found is not None and found["state"] == state
+
+
+DPYD_AT = {"chrom": "chr1", "start": 97_500_000, "end": 97_510_000}
+EVENT = {"type": "deletion", **DPYD_AT}
+HELD = {"withheld": [{"value": DPYD_AT}]}
+GRADED = "graded on the DPYD gene call; no direction"
+
+
+@pytest.mark.parametrize(
+    ("beside", "typical"),
+    [
+        # Nothing else, or what is known to say nothing against a typical gene.
+        ({}, True),
+        ({"claim": {"type": "gwas_association"}}, True),
+        ({"claim": {"type": "clinvar_germline"}, "kind": "non_finding", "dosage": "0"}, True),
+        ({"claim": {"type": "clinvar_germline"}, "reason": GRADED, "topic": "drugs"}, True),
+        ({"claim": {"type": "repeat_expansion"}, "kind": "non_finding", "level": None}, True),
+        ({"claim": {"type": "deletion", **DPYD_AT, "chrom": "chr2"}, "gene": "MSH2"}, True),
+        ({"claim": {"type": "deletion", **DPYD_AT, "start": 1, "end": 97_000_000}, "gene": "AGL"}, True),
+        # An event in it, however likely, withheld or without effect on a disease.
+        ({"claim": EVENT, "reason": "possible deletion, needs MLPA"}, False),
+        ({"claim": EVENT, "reason": "likely present, needs confirmation by MLPA"}, False),
+        ({"claim": EVENT, "kind": "non_finding", "reason": "possible deletion"}, False),
+        ({"claim": {**EVENT, **HELD}, "kind": "unassessed", "level": None}, False),
+        ({"claim": {"type": "insertion"}, "kind": "unassessed", "level": None}, False),
+        ({"claim": {"type": "copy_number_gain"}, "reason": "possible extra copy"}, False),
+        # One that names no gene, another gene, or is kept in a screen's own statement.
+        ({"claim": {**DPYD_AT, "type": "large_copy_number"}, "gene": None}, False),
+        ({"claim": EVENT, "gene": "AGL"}, False),
+        ({"claim": {"type": "copy_number_screen", **HELD}, "kind": "non_finding", "gene": None}, False),
+        ({"claim": {**DPYD_AT, "type": "deletion", "start": 1, "end": 97_077_000}, "gene": "AGL"}, False),
+        ({"claim": {**DPYD_AT, "type": "deletion", "start": 97_922_000, "end": 99_000_000}, "gene": "AGL"}, False),
+        # A variant carried or not read, a known gap, a prediction.
+        ({"claim": {"type": "clinvar_germline"}, "reason": "classified"}, False),
+        ({"claim": {"type": "clinvar_germline"}, "kind": "non_finding"}, False),
+        ({"claim": {"type": "clinvar_germline"}, "kind": "watch"}, False),
+        ({"claim": {"type": "clinvar_germline"}, "kind": "unassessed", "dosage": "unknown", "warnings": ["genotype unknown: nocall"]}, False),
+        ({"claim": {"type": "predicted_variant"}}, False),
+        ({"claim": {"type": "pharmcat_gap"}, "kind": "unassessed", "level": None}, False),
+        # A kind of result that this version does not know.
+        ({"claim": {"type": "added_later"}, "kind": "non_finding", "dosage": "0"}, False),
+        ({"claim": {"schema": "x"}, "kind": "non_finding", "dosage": "0"}, False),
+    ],
+)  # fmt: skip
+def test_typical_is_said_only_when_all_the_run_holds_is_ordinary(
+    beside: dict[str, Any], typical: bool, tmp_path: Path
+) -> None:
+    """Through the store, as the page reads it: any doubt of any kind wins."""
+    claim = {"type": "pharmcat_gene", "drugs": []}
+    call = {"diplotype": "Reference/Reference", "phenotype": NORMAL, "activity_score": 2.0,
+            "callers": {}, "agreed": True, "level": "medium", "warnings": []}  # fmt: skip
+    rows = [Row("pharmcat:DPYD", gene="DPYD", level=None, topic="drugs", claim=claim, gene_call=call)]  # fmt: skip
+    if beside:
+        rows.append(Row("other:1", **{"gene": "DPYD", "topic": "risks", **beside}))
+    con = connect(tmp_path / "store.duckdb")
+    seed(con, rows)
+    listed = {m["name"]: m["state"] for m in payload(con, None, tmp_path)["medicines"]}
+    assert listed["fluorouracil"] == ("typical" if typical else "partly")
+
+
+def test_a_poorly_read_gene_is_doubted(tmp_path: Path) -> None:
+    con = connect(tmp_path / "store.duckdb")
+    seed(con, [Row("clinvar:1", gene="BRCA2", kind="non_finding", dosage="0")])
+    for gene, reliable in (("RYR1", False), ("CFTR", True), ("BRCA1", False)):
+        con.execute("INSERT INTO coverage (run_id, gene, reliable) VALUES (?, ?, ?)", [RUN, gene, reliable])  # fmt: skip
+    assert doubted(con, RUN) == {"RYR1"}
+
+
+def test_a_doubt_never_hides_a_result_that_matters() -> None:
+    for phenotype, state in ((NORMAL, "partly"), ("Poor Metabolizer", "matters")):
+        found = _known("fluorouracil", _gene("DPYD", phenotype), doubts=("DPYD",))
+        assert found is not None and found["state"] == state
+
+
+def test_the_place_of_every_gene_pharmcat_calls_is_known() -> None:
+    assert _spans().keys() == PHARMCAT_GENES
+    assert all(0 < lo < hi for _, lo, hi in _spans().values())
 
 
 def test_what_is_not_checked_is_not_listed() -> None:
@@ -127,7 +197,7 @@ def test_the_tab_says_no_word_that_clears_a_reader() -> None:
     told = re.compile(r"\bnormal|negative|healthy|you do not have|\btake\b|avoid|норм|отрицат|здоров|принимайте|избегайте", re.IGNORECASE)  # fmt: skip
     for lang in LANGUAGES:
         texts = messages(lang)
-        said = [*texts["medicine_states"].values(), texts["meds_about"], texts["meds_none"]]  # fmt: skip
+        said = [*texts["medicine_states"].values(), texts["meds_about"], texts["meds_none"], texts["meds_beside"]]  # fmt: skip
         assert not [text for text in said if told.search(text)]
 
 

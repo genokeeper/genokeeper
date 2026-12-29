@@ -100,6 +100,10 @@
     }
   },
   "weak_part": {"en": "{share} of the score read", "ru": "прочитано {share} оценки"},
+  "weak_lab_test": {
+    "en": "a blood test for {name}",
+    "ru": "анализ крови: {name}"
+  },
   "weak_why": {"en": "How it was checked", "ru": "Как её проверяли (по-английски)"},
   "weak_blood_partly": {"en": "part of it was not read in this run, so the type may be wrong", "ru": "часть участка в этом запуске не прочитана, поэтому группа может быть неверной"},
   "weak_repeats": {"en": "repeats in each copy: {sizes}", "ru": "повторов в каждой копии: {sizes}"},

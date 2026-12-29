@@ -1448,6 +1448,30 @@ def test_a_laboratory_score_reads_as_a_genetic_score(
     assert expected in _rendered(data, tmp_path)["feed"]["text"].split("\n")
 
 
+def test_a_score_for_a_blood_test_says_so_in_an_older_run(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    """The mark goes by the packaged list, and the closed section names the test."""
+    (pgs,) = (r for r in RESULT_ROWS if r.id == "pgsc_calc:PGS000018")
+    ldl = {"type": "pgs", "pgs_id": "PGS003978", "condition": "LDL cholesterol"}
+    urate = {"type": "pgs_research", "pgs_id": "PGS004161", "condition": "urate",
+             "trait_efo": "EFO_0004531", "why": "one cohort"}  # fmt: skip
+    seed(con, [replace(pgs, id="pgsc_calc:PGS003978", claim=ldl),
+               replace(pgs, id="pgsc_calc:research:PGS004161", claim=urate, topic="research")])  # fmt: skip
+    con.execute(
+        "UPDATE statement SET source = 'pgsc_calc_research' WHERE statement_id LIKE '%research%'"
+    )
+    data = {**payload(con, None, NO_CACHE), "default": "low|conflicting|"}
+    page = _rendered(data, tmp_path)
+    assert "Genetic score for LDL cholesterol" in page["feed"]["text"]
+    said = page["weak"]["text"].replace("\n", " ")
+    assert "more exact:  a blood test for urate" in said
+    page = _rendered({**data, "lang": "ru"}, tmp_path)
+    assert "точнее:  анализ крови: мочевая кислота" in page["weak"]["text"].replace(
+        "\n", " "
+    )
+
+
 def test_pgs_headline_without_weak_is_unchanged(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:
@@ -2372,7 +2396,7 @@ def test_an_empty_group_rules_nothing_out(tmp_path: Path) -> None:
 
 def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
     """The search finds a medicine by its name in either language or by its gene; a chip keeps
-    one state; one not in the list "was not checked"; an unread gene is never typical."""
+    one state; of one not in the list nothing is claimed; an unread gene is never typical."""
     rows = [Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs", claim=PGX_CLAIM,
                 gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer"}),
             Row("pharmcat:NAT2", gene="NAT2", level=None, topic="drugs", claim=PGX_CLAIM,
@@ -2395,7 +2419,14 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
     assert lines("codeine", to_ru).startswith("кодеин codeine ген не прочитан")
 
     page = _rendered(data, tmp_path, "#tab=meds&q=aspirin")
-    assert page["meds"]["text"] == "" and "was not checked" in page["meds-none"]["text"]
+    assert (
+        page["meds"]["text"] == "" and "not in this list" in page["meds-none"]["text"]
+    )
+    assert not any(
+        "not checked" in str(v)
+        for k, v in dashboard.messages("en").items()
+        if k.startswith("meds_")
+    )
     assert not page["search"]["hidden"]
     assert page["matrix"]["hidden"] and page["groups"]["hidden"]
     page = _rendered(data, tmp_path, "#tab=meds")
