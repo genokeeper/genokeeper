@@ -33,6 +33,7 @@ drug-response claims only, drops it, counted as `apoe_no_clinvar_claim`.
 
 import json
 import math
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
@@ -118,15 +119,28 @@ def decile(percentile: float) -> int:
     return min(10, math.floor(percentile / 10) + 1)
 
 
+def _mostly_built_on(score: Score, population: str) -> bool:
+    """Whether half or more of the GWAS or development sample is of `population`, by the
+    catalog's codes (`development_ancestry`)."""
+    code = {"CSA": "SAS", "MID": "GME"}.get(population, population)
+    shares = re.findall(rf"\b{code} ([\d.]+)%", score.development_ancestry)
+    return any(float(share) >= 50 for share in shares)
+
+
 def prs_validity(score: Score, result: ScoreResult) -> tuple[Validity, str | None]:
     """Moderate when the score has a PGS Catalog evaluation in the population pgsc_calc
     finds the user closest to, assigned with confidence; limited, with why, otherwise."""
     if result.population not in score.evaluation_ancestry:
         # Of the evaluations listed, not of the catalog: it may hold one this list leaves out.
         known = sorted(score.evaluation_ancestry - {MIXED})
+        there = (
+            "the ancestry it was mostly built on"
+            if _mostly_built_on(score, result.population)
+            else "where it is likely less accurate"
+        )
         return Validity.LIMITED, (
             f"the evaluations listed for it are in {', '.join(known)}, none in"
-            f" {result.population}, where it is likely less accurate"
+            f" {result.population}, {there}"
             if known
             else "the evaluations listed for it are in samples of mixed ancestry, none in"
             f" {result.population} alone"

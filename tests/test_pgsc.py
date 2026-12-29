@@ -1071,6 +1071,35 @@ def test_a_score_evaluated_only_in_mixed_samples_says_so() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("built_on", "population", "end"),
+    [
+        (
+            "GWAS EUR 96.2%, EAS 3.5%, NR 0.3%",
+            "EUR",
+            "the ancestry it was mostly built on",
+        ),
+        (
+            "GWAS EUR 96.2%, EAS 3.5%, NR 0.3%",
+            "EAS",
+            "where it is likely less accurate",
+        ),
+        ("GWAS SAS 100%", "CSA", "the ancestry it was mostly built on"),
+        ("GWAS MAE 100%", "EUR", "where it is likely less accurate"),
+    ],
+)
+def test_a_score_is_not_called_less_accurate_in_the_ancestry_it_was_built_on(
+    built_on: str, population: str, end: str
+) -> None:
+    score = replace(
+        CAD, evaluations=(("PPM000001", "AMR"),), development_ancestry=built_on
+    )
+    assert prs_validity(score, _result(0.9, population)) == (
+        Validity.LIMITED,
+        f"the evaluations listed for it are in AMR, none in {population}, {end}",
+    )
+
+
 @pytest.mark.parametrize("rate", [0.9, 0.6])
 def test_a_score_for_a_laboratory_test_says_first_that_it_is_none(
     rate: float, tmp_path: Path

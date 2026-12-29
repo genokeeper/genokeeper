@@ -79,7 +79,10 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **A polygenic score no longer says that the PGS Catalog has no evaluation in your ancestry group.** For some scores it
   has one that our list left out. The reason now says where the listed evaluations were made and that the score is likely
   less accurate elsewhere. Sixteen more research scores now list those evaluations or give the accuracy measured in
-  other groups (BR-264 for the chosen ones).
+  other groups. Seven chosen scores list more too, so their validity in these groups is now "moderate", not "limited": prostate
+  cancer, type 1 diabetes and diverticular disease (South Asian; diverticular disease African too), stroke and lupus (East
+  Asian), height (South and East Asian). No score is called less accurate in the ancestry it was mostly built on (BR-264).
+  A run already in the store changes after the next run.
 - **Sixteen conditions that had no score now have a research score, each with how weak it is.** They are coeliac disease,
   basal cell carcinoma, psoriasis, the FEV1/FVC ratio, hair colour (four scores), lipoprotein(a), intraocular pressure,
   fatty liver disease, glioma, enlarged prostate (for men), kidney stones, sleep duration, hearing loss, cataract,

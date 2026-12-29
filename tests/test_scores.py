@@ -144,6 +144,30 @@ def test_evaluation_ids_recorded() -> None:
         parse_scores(text)
 
 
+def test_chosen_scores_list_their_independent_evaluations_in_other_ancestries() -> None:
+    """BR-264: listed where the people tested took no part in building the score and the
+    result is clear of chance; the two that fail it stay out, and with them "moderate"."""
+    listed = {
+        (s.condition, *evaluation)
+        for s in load_scores()
+        for evaluation in s.evaluations
+    }
+    assert listed >= {
+        ("prostate cancer", "PPM022683", "CSA"),
+        ("ischaemic stroke", "PPM014745", "EAS"),
+        ("type 1 diabetes", "PPM030677", "CSA"),
+        ("systemic lupus erythematosus", "PPM001919", "EAS"),
+        ("diverticular disease", "PPM020790", "CSA"),
+        ("diverticular disease", "PPM020791", "AFR"),
+        ("height", "PPM015527", "CSA"),
+        ("height", "PPM015529", "EAS"),
+    }
+    ancestries = {s.condition: s.evaluation_ancestry for s in load_scores()}
+    # AUROC 0.55 (0.495 to 0.61); 194 people, on 4% of the score's variants.
+    assert "AFR" not in ancestries["prostate cancer"]
+    assert "MID" not in ancestries["vitamin D"]
+
+
 def test_licence_recorded() -> None:
     for score in load_scores():
         assert score.licence.strip(), score.pgs_id
