@@ -2275,7 +2275,7 @@ def build_slice3f(
         )
     try:
         versions = slice3f_versions(lab, grading)
-    except FileNotFoundError as e:
+    except (FileNotFoundError, ValueError) as e:
         raise RunRefused(
             f"missing input: {' '.join(str(e).split())}; run scripts/bootstrap.sh"
         ) from e
