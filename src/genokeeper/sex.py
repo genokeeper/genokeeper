@@ -292,6 +292,7 @@ _SHOWS: dict[str, Sex] = {
     "possible mosaic loss of Y": "male",
     "47,XYY": "male",
     "46,XX": "female",
+    "47,XXX": "female",
 }
 
 
