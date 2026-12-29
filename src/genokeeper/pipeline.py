@@ -352,6 +352,7 @@ from genokeeper.evidence.pharmgkb import DOWNLOADS as PHARMGKB_DOWNLOADS
 from genokeeper.evidence.pharmgkb import (
     PHARMGKB_DROP_REASONS,
     ClinicalAnnotations,
+    beside,
     by_vid,
     clinvar_alleles,
     genotype_label,
@@ -5430,9 +5431,8 @@ def run_genome(
         trusted=trusted,
     )
     results = parse_report(steps["pharmcat"].path)
-    left, answered = left_by_drug(
-        pgx.annotations.annotations, {d.drug for r in results for d in r.drugs}
-    )
+    reported = {(r.gene, d.drug, d.source) for r in results for d in r.drugs}
+    left, answered = left_by_drug(pgx.annotations.annotations, reported)
     by_outside = {call.gene: call for call in outside}
     by_gene = {r.gene: r for r in results}
     keyed, rest = [], []  # annotations keyed by alleles (BR-231), and the others
@@ -5459,6 +5459,7 @@ def run_genome(
         version=pgx.annotations.created,
         frequencies=frequencies,
         star=[(a, by_gene[a.gene], by_outside.get(a.gene)) for a in keyed],
+        beside={a.annotation_id: n for a in left if (n := beside(a, reported))},
     )
     # The level-3 annotations as research (slice 3f), left by gene, located as the first.
     research_left, research_answered = left_by_pharmcat(

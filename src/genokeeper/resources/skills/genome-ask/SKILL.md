@@ -1057,7 +1057,10 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   its antiepileptics) is a gene-level statement with no marker: its `genotype_label` is
   PharmCAT's diplotype (`*4/*6`), never a genotype of two bases. Its text speaks of pairs, so
   `text` is only the sentence that is about this pair, with ClinPGx's caveat after it
-  ("However, conflicting evidence has been reported."); say the caveat. Which sentence is about
+  ("However, conflicting evidence has been reported."); say the caveat, and where the text says DPWG or CPIC gave the
+  pair "no recommendation" because it is not clinically actionable, say that beside any "increased risk". Where the reason says
+  CPIC gives no function for one of the two alleles, the pair is not read (never typical), and where it says PharmCAT also
+  gives the drug under another gene, name both results and do not merge them. Which sentence is about
   the pair was read by hand into a table keyed by the text's hash; an annotation any of whose texts is not in it is
   unassessed ("genokeeper has not read this ClinPGx annotation's texts"), never "you do not carry the HLA type". The direction is the sentence's
   own, for a risk of a harm: "less favourable" (a finding) or "more favourable"; an HLA type the
@@ -1089,7 +1092,9 @@ The store holds no dosing text, and the answer gives none:
   Name the gene result or the variant, the drugs it concerns (`claim.drugs`) and the
   source's strength, and send the user to a prescriber or pharmacist with it.
 - `actionable` true means CPIC (level A or B) or DPWG has a guideline for one of its drugs:
-  a reason to show the result to a prescriber before that drug is chosen, nothing more.
+  a reason to show the result to a prescriber before that drug is chosen, nothing more. A ClinPGx
+  result is `actionable` only when it is a finding: a typical pair, an unassessed one, and a result
+  whose own text says CPIC or DPWG gives no recommendation ("not clinically actionable") are not.
 - PharmCAT's HTML report, whose path `genokeeper run` prints, is the user's own to read with
   a prescriber; it holds recommendation text. Never open, read or quote it: it lies under
   `reports/work/`.

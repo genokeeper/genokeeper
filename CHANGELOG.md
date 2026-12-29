@@ -27,6 +27,15 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   Which results come back for you can differ, because PharmCAT names drugs by genotype. If you carry one of these
   three variants, ClinVar's own record of it moves from "limited" to "not assessed" and points to the ClinPGx
   result (BR-232).
+- **ClinPGx's results on a drug PharmCAT names for another gene now show beside PharmCAT's.** PharmCAT's report replaces a
+  ClinPGx result only for the same drug and the same gene. Tacrolimus in CYP3A4 (PharmCAT names it under CYP3A5), acenocoumarol
+  in CYP2C9 and CYP4F2 (under VKORC1), allopurinol in HLA-A, dapsone in HLA-B (and sulfamethoxazole with trimethoprim in HLA-B, where PharmCAT reports it) now show, and each says which
+  PharmCAT result stands beside it, with its gene and source. On the public genome HG002 this adds 10 statements; none contradicts
+  PharmCAT's. A ClinPGx result is now marked actionable only when it is a finding in a CPIC level A or B pair and its own text does not say
+  that CPIC or DPWG gives no recommendation: acenocoumarol and CYP2C9, which DPWG calls "not clinically actionable", is no longer marked so, and
+  neither is a typical pair or an unassessed one. The note also names PharmCAT's result for the same gene where ClinPGx's drug is a class or an active form of it
+  (antiepileptics, SN-38), and quotes ClinPGx's own sentence where it links an allele to another gene's result (HLA-A and HLA-C with allopurinol).
+  **Run `genokeeper run` or `genokeeper refresh` again** to see them.
 - **ClinPGx's results for named alleles and HLA types now show, matched to the diplotype PharmCAT called.** ClinPGx writes
   some results for alleles, such as `NAT2*5` or `HLA-B*15:02`, and not for a variant; ClinPGx's results for them were dropped without a word.
   For the 15 of 30 such results whose drug PharmCAT does not name, you now see a statement with your diplotype. ClinPGx's
