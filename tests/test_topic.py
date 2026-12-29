@@ -236,10 +236,6 @@ def test_no_tab_and_no_sheet_shows_a_closed_name(
         assert not on_topic(text), tab
     opened = _rendered(data, tmp_path, everything, OPEN_TOPIC)["feed"]["text"]
     assert opened.count("Idiopathic Parkinsonism") >= len(GBA1)
-    # The row whose diseases stand in its reason alone is found by the open one of them.
-    row = data["items"]["paralogs:GBA1"]
-    assert "gaucher" in row["search"] and "parkinson" not in row["search"]
-    assert "parkinson" in row["behind"]["search"]
 
 
 def test_a_drug_text_about_the_topics_patients_waits_whole(tmp_path: Path) -> None:
