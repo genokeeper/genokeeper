@@ -17,6 +17,7 @@ benchmark into a `genokeeper.calibrate.table.CalibrationTable`. `genokeeper cali
 import argparse
 from pathlib import Path
 
+from genokeeper.align import DNBSEQ
 from genokeeper.config import grch38_fasta, load_paths
 
 # GIAB's HG003 v4.2.1 GRCh38 benchmark (chr1-22), as the bootstrap pins and names them.
@@ -31,11 +32,16 @@ RTG_VERSION = "3.13"
 # each pinned library exceeds. An error rate fits reads of a similar depth, so a run far from
 # its table's says so (`pipeline.depth_note`).
 TARGET_BASES = 120_000_000_000
+# Whose libraries and tables this process works on: the calibration commands' `--platform`
+# sets it, and nothing in a run does.
+platform = DNBSEQ
 
 
 def calibration_dir(lab: Path) -> Path:
-    """The lab's calibration samples, their runs and the tables (deny-ruled for reads)."""
-    return lab / "calibration"
+    """The lab's calibration samples, their runs and the tables (deny-ruled for reads);
+    another platform's in a folder of its own there."""
+    root = lab / "calibration"
+    return root if platform == DNBSEQ else root / platform
 
 
 def table_dir(lab: Path) -> Path:

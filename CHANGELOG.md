@@ -93,6 +93,9 @@ calibration table first (below).
   a sample's first million read pairs before the whole of it, and refuses one whose fragments are too short or
   whose duplicates are too many.
 - A calibration table made on Linux says so, and a Mac does not use one. Tables you have stay valid.
+- Illumina reads are still refused, now by name: the message gives the instrument and the issue to follow
+  ([#75](https://github.com/genokeeper/genokeeper/issues/75)). The calibration commands take `--platform illumina`, to
+  measure the error rates those reads need. Nothing changes for a DNBSEQ-T7 genome.
 
 ## [0.5.1] — 2026-12-29
 

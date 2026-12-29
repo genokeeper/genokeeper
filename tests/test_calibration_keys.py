@@ -260,7 +260,7 @@ def test_first_reads_of_another_platform_stop_the_download(
 
     monkeypatch.setattr(hg002, "fetch", refuse)
     assert hg002.main(["fetch", "pcr"]) == 2
-    assert "Illumina read names" in capsys.readouterr().err
+    assert "Illumina reads" in capsys.readouterr().err
 
 
 def test_a_sampler_that_keeps_other_reads_is_refused(

@@ -31,8 +31,11 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from genokeeper import calibrate as calibrate_package
 from genokeeper import containers
+from genokeeper.align import DNBSEQ
 from genokeeper.calibrate import calibration_dir
+from genokeeper.calibrate.table import PLATFORM_KEY
 
 VERSIONS = "versions.json"
 REPORT = "report.txt"
@@ -97,7 +100,8 @@ def _row(
 def _has_fine_reference(lab: Path) -> bool:
     from genokeeper.ancestry.build_fine import has_reference
 
-    return has_reference(lab)
+    # It uses no reads: the table beside DNBSEQ's is every platform's.
+    return calibrate_package.platform == DNBSEQ and has_reference(lab)
 
 
 _HG002 = ("pcrfree", "pcr")
@@ -160,9 +164,17 @@ def _recorded_bases(lab: Path, name: str) -> dict[str, int]:
     }
 
 
+def _platform_mark() -> dict[str, str]:
+    """The sequencer in the versions of every table of another platform than DNBSEQ."""
+    platform = calibrate_package.platform
+    return {} if platform == DNBSEQ else {PLATFORM_KEY: platform}
+
+
 def _marks() -> dict[str, str]:
     """What `write_table` adds to the versions of every table made here."""
-    return {MACHINE: containers.PLATFORM} if containers.AMD64 else {}
+    return _platform_mark() | (
+        {MACHINE: containers.PLATFORM} if containers.AMD64 else {}
+    )
 
 
 def made_elsewhere(recorded: Mapping[str, str]) -> bool:
@@ -239,6 +251,7 @@ def open_table(
             versions = TABLES[name].versions(lab)
         except (RuntimeError, OSError, ValueError) as e:  # RuntimeError: RunRefused
             return Stale(f"versions not computed ({_one_line(e)}); {RUN}")
+    versions = {**versions, **_platform_mark()}
     differ = sorted(
         key
         for key in {*recorded, *versions} - {MACHINE}

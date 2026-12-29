@@ -483,7 +483,7 @@ def test_another_platform_is_refused_by_its_first_reads(
     for i in range(8):
         made.pair(i, name=ILLUMINA.format(i=i))
     source = made.write(tmp_path / f"reads.{suffix}", fasta)
-    with pytest.raises(ReadsRefused, match="Illumina read names"):
+    with pytest.raises(ReadsRefused, match="Illumina reads"):
         check_reads(source, _reference(suffix, fasta))
 
 
@@ -821,7 +821,7 @@ def test_the_run_command_refuses_another_platforms_bam_on_an_empty_lab(
     monkeypatch.setattr(reads, "to_fastq", lambda *_a, **_k: pytest.fail("converted"))
     assert main(["run", "--reads", str(bam)]) == 2
     err = capsys.readouterr().err
-    assert "Illumina read names" in err
+    assert "Illumina reads" in err
     assert len(err.strip().splitlines()) == 1
 
 
@@ -846,7 +846,7 @@ def test_the_run_command_judges_a_cram_before_the_bootstrap(
     assert len(err.strip().splitlines()) == 1
     assert main(["run", "--reads", str(cram), "--reference", str(fasta)]) == 2
     err = capsys.readouterr().err
-    assert "Illumina read names" in err
+    assert "Illumina reads" in err
     assert len(err.strip().splitlines()) == 1
 
 

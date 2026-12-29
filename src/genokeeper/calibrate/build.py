@@ -61,7 +61,8 @@ from typing import TYPE_CHECKING, Any
 
 import pysam
 
-from genokeeper.align import PlatformRefused, check_platform
+from genokeeper import calibrate as calibrate_package
+from genokeeper.align import DNBSEQ, ILLUMINA, PlatformRefused, check_platform
 from genokeeper.ancestry.build_fine import FOLDER as FINE_FOLDER
 from genokeeper.ancestry.build_fine import has_reference as has_fine_reference
 from genokeeper.bloodgroups import DEPENDS as BLOODGROUP_DEPENDS
@@ -139,6 +140,7 @@ from genokeeper.calibrate.measure import Cells, count_cells
 from genokeeper.calibrate.records import (
     RECORDED,
     called_here,
+    cli,
     label,
     on_this_reference,
     reference_sha256,
@@ -496,15 +498,13 @@ def build_table(
     pair: tuple[Path, Path] | None
     if record is not None and not on_this_reference(lab, record):
         raise RunRefused(
-            "HG003 is aligned on another reference; run"
-            " `python -m genokeeper.calibrate.hg002 realign hg003`"
+            f"HG003 is aligned on another reference; run `{cli()} realign hg003`"
         )
     if record is not None and record.gvcf is not None:
         if not called_here(lab, "hg003", record):
             raise RunRefused(
                 "HG003 was called by another caller or with other settings than this"
-                " pipeline's (BR-043); run `python -m genokeeper.calibrate.hg002 recall"
-                " hg003`"
+                f" pipeline's (BR-043); run `{cli()} recall hg003`"
             )
         pair = None  # scored from its record
     elif any(where["downsampled"].glob("*q.gz")):
@@ -512,7 +512,7 @@ def build_table(
     else:
         full = fastq_pair(where["fastq"])
         try:
-            check_platform(full[0])
+            check_platform(full[0], wanted=calibrate_package.platform)
             pair = downsample(*full, where["downsampled"], target_bases=TARGET_BASES)
         except (PlatformRefused, ValueError) as e:
             raise RunRefused(" ".join(str(e).split())) from e
@@ -549,7 +549,10 @@ def build_table(
             ),
         )
     versions = calibration_versions(
-        lab, tools=genome_tool_versions(), identities=hg003_dir(lab) / IDENTITIES
+        lab,
+        tools=genome_tool_versions(),
+        identities=hg003_dir(lab) / IDENTITIES,
+        platform=calibrate_package.platform,
     )
     # HG003 is scored on the masked reference: its benchmark loses the masked blocks and
     # their correct copies, where the truth, made on the unmasked reference, can lack real
@@ -2294,7 +2297,10 @@ def build_slice3f(
 def small_variants_versions(lab: Path) -> dict[str, str]:
     """The small-variant table's versions: this machine's pipeline's seven."""
     return calibration_versions(
-        lab, tools=genome_tool_versions(), identities=hg003_dir(lab) / IDENTITIES
+        lab,
+        tools=genome_tool_versions(),
+        identities=hg003_dir(lab) / IDENTITIES,
+        platform=calibrate_package.platform,
     )
 
 
@@ -2307,7 +2313,10 @@ def hg002_cells_versions(lab: Path) -> dict[str, str]:
     truth, v5 = hg002_truth(lab)
     return {
         **calibration_versions(
-            lab, tools=genome_tool_versions(), identities=identities
+            lab,
+            tools=genome_tool_versions(),
+            identities=identities,
+            platform=calibrate_package.platform,
         ),
         "pcrfree": "" if record is None else record.key,
         "par": json.dumps(load_grading().par, sort_keys=True),
@@ -2423,6 +2432,7 @@ READERS: dict[str, Callable[[Path], object]] = {
 
 def _calibrate_command(args: argparse.Namespace) -> int:
     threads = args.threads if args.threads is not None else (os.cpu_count() or 4)
+    calibrate_package.platform = args.platform
     return calibrate(
         load_paths().lab, only=args.only, report=args.report, threads=threads
     )
@@ -2441,6 +2451,12 @@ def register(subparsers: Subparsers) -> None:
         help=f"that table alone, refused while one it needs is stale ({', '.join(TABLES)})",
     )
     g.add_argument("--threads", type=int, help="default: this machine's CPUs")
+    g.add_argument(
+        "--platform",
+        choices=(DNBSEQ, ILLUMINA),
+        default=DNBSEQ,
+        help="whose reads the tables are for; no run reads Illumina's yet (default: %(default)s)",
+    )
     g.add_argument(
         "--report",
         action="store_true",

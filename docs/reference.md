@@ -71,7 +71,7 @@ stale without them:
 | `foundation` | `hg002/pcrfree/aligned.json`, `hg002/pcr/aligned.json`, `hg003/aligned.json`, `hg004/pcrfree/aligned.json` |
 | `slice3f` | the same but `hg002/pcr/aligned.json` |
 
-No CRAM or gVCF has to come along. A record names its CRAM by the path on the machine that wrote it:
+Illumina's records lie under `calibration/illumina/` in the same folders. No CRAM or gVCF has to come along. A record names its CRAM by the path on the machine that wrote it:
 on a machine with alignments of its own, keep a copy of its four records first, because `calibrate`
 needs them back before it can measure from those alignments. A run needs no record for the other
 tables; `hg002_cells` is refused only where the machine's own record of `pcrfree` is of another
@@ -329,6 +329,15 @@ HG004's v4.2.1 truth and downloads its PCR-free library (CNGB `CNR1441269`, from
 of 2b's HG003; ENA's trio runs are mislabelled), downsampled to the same 120 billion bases; `align hg004` aligns and calls it, refused unless its
 sex is female, and records it not yet accepted; `accept hg004` then scores it against
 HG004's truth and accepts it only when its SNP F1 reaches 0.99.
+
+**Illumina's tables, for the maintainer.** `genokeeper run` refuses Illumina reads until their tables
+exist. The calibration can already work on them: `python -m genokeeper.calibrate.hg002 --platform
+illumina fetch pcrfree` (also `pcr`, `hg003`, `hg004`; `align` and `accept` as above) takes Google's
+public NovaSeq 6000 libraries of the trio (353 GB), and `genokeeper calibrate --platform illumina`
+builds the tables, `small_variants` aligning HG003 itself. Reads are aligned under `PL:ILLUMINA` and
+called with the WGS model in DeepVariant's own image. Everything lies under `calibration/illumina/`,
+and every table there records its platform, so none is taken for a DNBSEQ-T7's, wherever it is copied.
+`ancestry_fine` uses no reads and is not measured again.
 The `foundation` table then measures, on HG002's two libraries, HG003 and HG004, the X and
 Y depth ratios and the chrX allele balance a normal karyotype gives, and HG002's true
 heterozygotes' allele fractions; `--report` proposes the `[dosage]` and `[af_guard]`

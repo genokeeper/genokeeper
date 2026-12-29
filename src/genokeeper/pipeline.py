@@ -128,6 +128,8 @@ import pysam
 from genokeeper import __version__, calls, history, reads, timings
 from genokeeper import coverage as gene_coverage
 from genokeeper.align import (
+    DNBSEQ,
+    ILLUMINA,
     AlignmentStopped,
     Platform,
     PlatformRefused,
@@ -216,7 +218,7 @@ from genokeeper.calibrate.stage3 import (
     stage3_versions,
     two_x_key,
 )
-from genokeeper.calibrate.table import MANIFEST, CalibrationTable
+from genokeeper.calibrate.table import MANIFEST, PLATFORM_KEY, CalibrationTable
 from genokeeper.calibrate.tables import (
     NOT_CALIBRATED,
     Current,
@@ -1150,9 +1152,13 @@ def genome_tool_versions() -> dict[str, str]:
     return versions
 
 
-def calling_inputs(lab: Path) -> tuple[Path, Path]:
+# Illumina's model in the versions and keys: the pinned image's digest beside it fixes it.
+IMAGE_MODEL = "the DeepVariant image's WGS model"
+
+
+def calling_inputs(lab: Path, platform: str = DNBSEQ) -> tuple[Path, Path | None]:
     """The lab's GRCh38 FASTA, its .fai and bwa index beside it, and the T7 checkpoint
-    prefix; refuses (`RunRefused`) what is missing, naming the bootstrap."""
+    prefix (None for Illumina's reads: the DeepVariant image holds their model); refuses (`RunRefused`) what is missing, naming the bootstrap."""
     fasta = grch38_fasta(lab)
     for what, path in (
         ("the GRCh38 FASTA", fasta),
@@ -1161,6 +1167,8 @@ def calling_inputs(lab: Path) -> tuple[Path, Path]:
     ):
         if not path.is_file():
             raise _bootstrap_missing(f"no {what} at {path}")
+    if platform == ILLUMINA:
+        return fasta, None
     checkpoint = checkpoint_path(lab)
     absent = [n for n in CHECKPOINT_FILES if not (checkpoint.parent / n).is_file()]
     if absent:
@@ -1171,7 +1179,7 @@ def calling_inputs(lab: Path) -> tuple[Path, Path]:
 
 
 def calibration_versions(
-    lab: Path, *, tools: Mapping[str, str], identities: Path
+    lab: Path, *, tools: Mapping[str, str], identities: Path, platform: str = DNBSEQ
 ) -> dict[str, str]:
     """The seven versions a calibration table is measured under (`VERSION_KEYS`), as this
     machine's pipeline has them: bwa's and samtools' from `tools` (`genome_tool_versions`),
@@ -1179,9 +1187,10 @@ def calibration_versions(
     DeepVariant arguments that decide the calls (`CALLING_FLAGS`; the shard count follows
     the machine and is not one), the GRCh38 FASTA's md5, and the sha256 of the correct
     copies its benchmark leaves out. The digests are cached in `identities` (`md5_cached`).
+    Another platform than DNBSEQ is named beside them (`PLATFORM_KEY`).
     `genokeeper calibrate` writes these into the table it measures; `genokeeper run` computes
     its own and compares them (`open_calibration`)."""
-    fasta, checkpoint = calling_inputs(lab)
+    fasta, checkpoint = calling_inputs(lab, platform)
     return {
         "bwa": tools["bwa"],
         "samtools": tools["samtools"],
@@ -1189,10 +1198,13 @@ def calibration_versions(
         "checkpoint_md5": ",".join(
             f"{name}:{md5_cached(checkpoint.parent / name, identities)}"
             for name in CHECKPOINT_FILES
-        ),
+        )
+        if checkpoint
+        else IMAGE_MODEL,
         "make_examples_flags": " ".join(CALLING_FLAGS),
         "reference_md5": md5_cached(fasta, identities),
         "correct_copies": correct_copies_sha256(),
+        **({} if platform == DNBSEQ else {PLATFORM_KEY: platform}),
     }
 
 
@@ -1287,12 +1299,13 @@ def align_step(
     shas: Mapping[str, str],
     versions: Mapping[str, str],
     threads: int,
+    platform: str = DNBSEQ,
     first: Callable[[], None] = lambda: None,
 ) -> _Step:
     """The run's alignment (`align`) of the pair, cached under `<work>/align/<key>/`, the
     key holding the sha256 of both FASTQ and the FASTA (`shas` "fastq1", "fastq2",
-    "fasta"), bwa's and samtools' `versions` and the read group's sample name. `first`
-    runs before an alignment that is not cached. The run
+    "fasta"), bwa's and samtools' `versions`, the read group's sample name and another
+    `platform` than DNBSEQ. `first` runs before an alignment that is not cached. The run
     and the calibration sample (`genokeeper.calibrate.sample`) both align through here."""
 
     def build(out: Path) -> None:
@@ -1305,6 +1318,7 @@ def align_step(
                 out / f"{GENOME_SAMPLE}.cram",
                 sample=GENOME_SAMPLE,
                 threads=threads,
+                platform=platform,
             )
         except AlignmentStopped as e:
             raise RunRefused(str(e)) from e
@@ -1314,7 +1328,8 @@ def align_step(
         "align",
         ALIGN_STEP_VERSION,
         [shas["fastq1"], shas["fastq2"], shas["fasta"], versions["bwa"]]
-        + [versions["samtools"], GENOME_SAMPLE],
+        + [versions["samtools"], GENOME_SAMPLE]
+        + ([] if platform == DNBSEQ else [platform]),
         f"{GENOME_SAMPLE}.cram",
         build,
     )
@@ -1326,7 +1341,7 @@ def call_step(
     aligned: _Step,
     fasta: Path,
     fasta_sha: str,
-    checkpoint: Path,
+    checkpoint: Path | None,
     identities: Path,
     sex: Sex,
     grading: Grading,
@@ -1364,7 +1379,7 @@ def call_step(
 def _call_parts(
     aligned_key: str,
     fasta_sha: str,
-    checkpoint: Path,
+    checkpoint: Path | None,
     identities: Path,
     sex: Sex,
     grading: Grading,
@@ -1380,7 +1395,7 @@ def _call_parts(
 def call_key(
     aligned_key: str,
     fasta_sha: str,
-    checkpoint: Path,
+    checkpoint: Path | None,
     identities: Path,
     sex: Sex,
     grading: Grading,
@@ -1652,7 +1667,9 @@ def genome_calls(
     ]
 
 
-def _checkpoint_id(checkpoint: Path, identities: Path) -> str:
+def _checkpoint_id(checkpoint: Path | None, identities: Path) -> str:
+    if checkpoint is None:
+        return IMAGE_MODEL
     return _key(
         *(
             f"{name}:{sha256_cached(checkpoint.parent / name, identities)}"
@@ -4579,7 +4596,8 @@ def run_genome(
         clonal = ClonalIndex.load(grading.af_guard.clonal_genes)
     except ValueError as e:
         raise RunRefused(_one_line(e)) from e
-    fasta, checkpoint = calling_inputs(lab)
+    kind = DNBSEQ if platform is None else platform.kind
+    fasta, checkpoint = calling_inputs(lab, kind)
     giab = giab38_dir(lab)
     beds = {flag: giab / name for flag, name in grading.strata.items()}
     regions = [giab / QC_AUTOSOMES] + ([giab / SEX_REGIONS] if sex is None else [])
@@ -4659,7 +4677,9 @@ def run_genome(
         None, None, None, dict.fromkeys(SLICE3D_PARTS, calls.NEEDS_READS), {}
     )
     if foreign is None:
-        calibrated = calibration_versions(lab, tools=versions, identities=identities)
+        calibrated = calibration_versions(
+            lab, tools=versions, identities=identities, platform=kind
+        )
         calibration = open_calibration(lab, calibrated)
         # Without the Parascopy data stage 3 is unassessed, naming the bootstrap; the run
         # goes on.
@@ -4704,6 +4724,7 @@ def run_genome(
             shas=shas,
             versions=versions,
             threads=threads,
+            platform=kind,
         )
         cram: Path | None = steps["align"].path
         steps["qc"] = qc_step(
