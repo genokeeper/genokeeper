@@ -57,7 +57,7 @@ function sheetPart(title, lines, empty) {
 // The drug genes by what the Medicines tab says of them, under the medicines' results; one whose
 // result is not among those `found` for a prescriber is named too, so that they know to ask.
 function drugGenes(found) {
-  const printed = (g) => found.some((f) => f.id === g.id || (f.audience === "prescriber" && f.gene === g.gene));
+  const printed = (g) => found.some((f) => (f.audience === "prescriber" && f.gene === g.gene) || (f.id === g.id && SHEET_GROUPS.includes(f.audience)));
   const known = data.medicines.flatMap((m) => m.genes).filter((g) => !closed.has(g.id) && !printed(g));
   const states = { not_read: ["not_read"], partly: ["partly"], weaker: ["matters", "note"], ordinary: ["ordinary"] };
   return Object.entries(states).flatMap(([name, own]) => {
