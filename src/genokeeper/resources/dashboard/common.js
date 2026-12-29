@@ -160,10 +160,12 @@ const namesHeld = (f) => !f.diseases.length && Boolean((f.behind ?? f.opened)?.n
 
 // What a ClinVar record names, for the feed and the Doctor sheet both: what one copy can cause, and
 // apart what needs two (`evidence.clinvar.Heading`); empty where it names nothing. It speaks of the
-// record alone, never of what the sources know. `name` gives a disease in the page's language.
-function recordDiseases(f, name = readable) {
+// record alone, never of what the sources know. Names with one translation are one name, so a
+// record's count of the rest is the same wherever it stands.
+function recordDiseases(f) {
+  const name = (one) => term(readable(one));
   const own = [...new Set(f.diseases.map(name))];
-  const names = (f.claim.two_copies_condition ?? "").split("|").filter(Boolean).map((one) => name(readable(one))).join(", ");
+  const names = (f.claim.two_copies_condition ?? "").split("|").filter(Boolean).map(name).join(", ");
   if (own.length) return [firstThree(own), names && t("two_copies", { names })].filter(Boolean).join("; ");
   return names && t(namesHeld(f) ? "two_copies" : "two_copies_only", { names });
 }
@@ -327,10 +329,10 @@ function accuracyText(f) {
 }
 
 // How accurate the result is and the ordinary test that answers better: by a score's trait,
-// else the one its source names.
-function accuracy(f) {
+// else the one its source names. On the Doctor sheet they end the grey line, `after` its words.
+function accuracy(f, after) {
   const test = M.better_tests[f.claim?.trait_efo] ?? term(f.better_test);
-  const line = el("div", "note", accuracyText(f));
+  const line = el("div", "note", [after, accuracyText(f)].filter(Boolean).join(" · "));
   if (test) line.append(` · ${t("better_test")}: `, el("span", "", test));
   return line;
 }

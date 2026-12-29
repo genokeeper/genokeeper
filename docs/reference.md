@@ -1605,6 +1605,7 @@ the link), and a link that carries a filter opens with the groups folded to one 
 The Medicines tab lists every medicine that a CPIC or DPWG guideline in PharmCAT speaks of, those without one that
 CPIC pairs, at level A, A/B or B, with a gene PharmCAT calls (`src/genokeeper/resources/drugs.tsv`), and any other that a
 PharmCAT, ClinPGx (level 1A to 2B) or HLA result of the run, or a carried ClinVar record, names.
+ClinVar's or ClinPGx's records that say the same of one gene, at one evidence level and for one reason, are one line with their number; it opens to each of them.
 
 A medicine's state starts from its guideline. `src/genokeeper/resources/clinpgx/guidelines.tsv` holds, for each guideline in the
 pinned PharmCAT, the genes and alleles it goes by and what it asks for at each result: another dose or medicine, advice
@@ -1680,7 +1681,7 @@ closed topic's diseases are absent, whatever was read, until it is opened. A gen
 results in the Results tab, another its weaker ones. A run made before `screened_genes` was kept has no
 line "checked": in which genes it looked for long deletions is not known, and each row says so.
 
-The Doctor sheet is one page to print or save as a PDF, two sheets of paper for the public HG002. It holds
+The Doctor sheet is one page to print or save as a PDF, two sheets of A4 for the public HG002 in either language. It holds
 every result of the groups for a doctor, a prescriber and family planning at the default thresholds, each with
 its accuracy and the cautions stored with it: the reason, the call's warnings, the note on a man's one X. A
 ClinVar result says what its copies usually mean, by the placement it was graded with (`labels.copies_mean`):
@@ -1711,8 +1712,8 @@ The page holds English and Russian. The EN / RU switch at its top changes the la
 tab, the filters, the open rows and the scroll position stay, and the browser remembers the choice
 where it allows a page to store one. `--lang` and `GENOKEEPER_LANG` set only the language of the
 first opening. A source's fixed terms (a CPIC phenotype, a medicine, a score's condition, an HLA allele's condition, the
-name of a test) read in Russian on the Russian page, by `src/genokeeper/resources/names_ru.tsv` and
-`drugs.tsv`, and the search finds them in either language. Genes, alleles, diplotypes and identifiers
+name of a test) read in Russian on the Russian page, by `src/genokeeper/resources/names_ru.tsv`,
+`drugs.tsv` and the names of "What was checked", and the search finds them in either language. Genes, alleles, diplotypes and identifiers
 are never translated. Any other text that exists in one language (a source's own words, an
 explanation written in one) is shown in it on both pages and marked with its `lang`.
 

@@ -891,8 +891,12 @@ def test_the_changes_head_names_the_source_versions_that_differ(tmp_path: Path) 
     gwas = {"name": "gwas", "before": "gw20261001", "after": "gw20261101"}
     for base in (D1, D2):
         assert data["changes"]["bases"][base]["sources"] == [clinvar, gwas]
-    head = _rendered(data, tmp_path, "#tab=changes")["changes-head"]
+    page = _rendered(data, tmp_path, "#tab=changes")
+    head = page["changes-head"]
     assert head["text"].startswith("Changed: ClinVar 2026-10-01 → 2026-11-01")
+    # A row's cause reads its release as the head does.
+    assert "ClinVar 2026-11-01" in page["changes"]["text"]
+    assert "20261101" not in page["changes"]["text"]
     assert D2 not in head["text"] and D3 not in head["text"]
     assert {D2, D3} <= {node["attrs"]["title"] for node in head["titled"]}
 
@@ -1789,7 +1793,9 @@ def test_a_disease_of_the_topic_beside_another_waits_for_the_click(
     own = dashboard.messages("ru" if lang == "ru" else "en")
     closed = _rendered(data, tmp_path)
     row = closed["feed"]["text"]
-    assert ", ".join(OPEN_NAMES).replace("_", " ") in row
+    shown = [name.replace("_", " ") for name in OPEN_NAMES]
+    own_names = data["names"].get(lang, {})
+    assert ", ".join(own_names.get(name.lower(), name) for name in shown) in row
     assert not re.search(r"\+\d", row)
     assert not TOPIC_WORDS.search(row) and own["held_back"] in row
     reveal = ("feed/0", "", "click")

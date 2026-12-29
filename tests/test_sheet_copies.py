@@ -55,15 +55,6 @@ def _parts(text: str) -> dict[str, str]:
     return dict(zip(found[1::2], found[2::2], strict=True))
 
 
-def sheet_names(data: dict[str, Any]) -> dict[str, str]:
-    """A disease's name on the sheet by its name in lower case, where the page has its own."""
-    lang = data["lang"]
-    lists = [*data["checks"]["conditions"], *data["checks"]["familiar"]]
-    pairs = [zip(x["names"]["en"], x["names"][lang], strict=True) for x in lists]
-    own = {en.lower(): name for pair in pairs for en, name in pair}
-    return data["names"].get(lang, {}) | own
-
-
 def contradictions(
     record: dict[str, str],
     feed: str,
@@ -87,14 +78,13 @@ def contradictions(
             wrong.append(f"{record['variation_id']}: {name}")
 
     for where, text in (("feed", feed), ("sheet", sheet)):
-        at = names if where == "sheet" else {}
         rule(f"{where}: all names need two", (only in text) == bool(apart and not one and not held))  # fmt: skip
         rule(f"{where}: names apart", bool(apart) == (only in text or said in text))
         rule(
             f"{where}: every name that needs two",
-            all(at.get(name.lower(), name) in text for name in apart),
+            all(names.get(name.lower(), name) in text for name in apart),
         )
-        rule(f"{where}: what one copy can cause", all(at.get(name.lower(), name) in text for name in shown[:3]))  # fmt: skip
+        rule(f"{where}: what one copy can cause", all(names.get(name.lower(), name) in text for name in shown[:3]))  # fmt: skip
         rule(f"{where}: a closed name", not on_topic(text))
     rule("feed: more is held back", (own["held_back"] in feed) == (len(shown) + len(apart) != len(one) + len(two)))  # fmt: skip
     rule("sheet: more is held back", (own["held_back"] in sheet) == held)
@@ -122,7 +112,7 @@ def test_the_title_and_the_lines_under_it_agree_with_the_record(
     opened = _rendered(data, tmp_path, "", [*OPEN_TOPIC, ("tab-sheet", "", "click")])
     paper = opened["sheet"]["text"].replace(own["sheet_closed"], "")
     feed, sheet = _parts(page), _parts(paper)
-    assert [w for r in records for w in contradictions(r, feed[r["variation_id"]], sheet[r["variation_id"]], own, sheet_names(data))] == []  # fmt: skip
+    assert [w for r in records for w in contradictions(r, feed[r["variation_id"]], sheet[r["variation_id"]], own, data["names"].get(lang, {}))] == []  # fmt: skip
     only = own["two_copies_only"].split("{")[0]
     printed = {r["variation_id"]: only in sheet[r["variation_id"]] for r in records}
     assert printed == {r["variation_id"]: r["kind"] == "two_only" for r in records}

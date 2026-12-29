@@ -74,6 +74,10 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   alone and nothing speaks against it; in *IFT140* agreeing submissions to GenCC are enough. In that release this changes the
   heading of 24,552 records in 255 genes, and no result's grade. Where the evidence is thinner the name stays at the head: 13,352
   records still name there a disease that the sources call only recessive (BR-282, BR-291).
+- **The dashboard reads more easily.** The Russian Doctor sheet of the public HG002 is two sheets of A4 again, with nothing left out. The Changes
+  tab shows every column without a sideways scroll on a window of 1,200 px or wider. A disease has the same Russian name in the
+  Results tab as on the Doctor sheet, so both count "and N more" of one record alike, and the search finds that name. In the
+  Medicines tab, ClinVar's or ClinPGx's records that say the same of one gene are one line with their number, which opens to every record.
 - **"Inheritance unknown" now stands only where nothing is known of one copy.** In a gene that causes both dominant and recessive
   disease the reason said so even beside a disease ClinGen calls dominant: *ATM*'s cancer predisposition, *GCK*'s diabetes. The reason
   now names that disease, adding that the record does not say which condition the variant causes, or says that one lost copy of the

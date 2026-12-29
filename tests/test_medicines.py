@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from fixtures.store_mini import RUN, Row, seed
+from test_dashboard import _rendered
 
 from genokeeper.dashboard import messages, names, payload
 from genokeeper.evidence.pgx import MISSING
@@ -378,6 +379,27 @@ def test_a_carried_drug_record_is_shown_at_the_medicine_it_names(
     shown = {m["name"]: g for m in data["medicines"] for g in m["genes"] if g["id"] == "clinvar:1"}  # fmt: skip
     assert {name: str(g["state"]) for name, g in shown.items()} == {"tacrolimus": line}
     assert "CYP3A4" not in data["beside"]
+
+
+def test_records_that_say_the_same_of_one_gene_are_one_line(tmp_path: Path) -> None:
+    """It gives their number and opens each whole; a record at another level, of another gene or
+    read less surely keeps its own line."""
+    both = {**WARFARIN_RECORD, "condition": "warfarin_response|phenprocoumon_response"}
+    rows = [
+        Row("clinvar:1", gene="VKORC1", pos=1, claim=both, reason="no direction"),
+        Row("clinvar:2", gene="VKORC1", pos=2, claim=WARFARIN_RECORD, reason="no direction"),
+        Row("clinvar:3", gene="VKORC1", pos=3, claim=WARFARIN_RECORD, reason="another"),
+        Row("clinvar:4", gene="CYP4F2", pos=4, claim=WARFARIN_RECORD, reason="no direction"),
+        Row("clinvar:5", gene="VKORC1", pos=5, level="low", claim=WARFARIN_RECORD, reason="no direction"),
+    ]  # fmt: skip
+    text = _rendered(_data(tmp_path, *rows), tmp_path, "#tab=meds&q=warfarin")["meds"][
+        "text"
+    ]
+    assert text.count("records: ") == 1
+    assert "VKORC1: response to warfarin; no direction · records: 2" in text
+    # Each stands whole under it, with what else it names and where it was read.
+    assert "VKORC1: response to warfarin, phenprocoumon; no direction" in text
+    assert all(f"GRCh38 chr1:{n}:" in text or f":{n}:" in text for n in range(1, 6))
 
 
 def test_no_change_is_said_only_of_a_gene_pharmcat_read_whole(tmp_path: Path) -> None:

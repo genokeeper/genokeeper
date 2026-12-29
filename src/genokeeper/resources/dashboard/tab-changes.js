@@ -55,7 +55,7 @@ function causeGroup(cause) {
 function causeText(cause) {
   const release = cause.startsWith("source:") ? cause.split("@").slice(1).join("@") : "";
   const name = sourceName(causeGroup(cause));
-  return release ? `${name} ${release}` : name;
+  return release ? `${name} ${iso(release)}` : name;
 }
 
 function validityText(side, source) {

@@ -70,7 +70,7 @@ from genokeeper.carrier import (
     load_mechanisms,
     not_covered,
 )
-from genokeeper.checks import checks
+from genokeeper.checks import checks, disease_names
 from genokeeper.config import Paths, demo_lab, load_paths
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE, MedlinePlus
 from genokeeper.explain import (
@@ -186,11 +186,15 @@ def messages(lang: Language) -> dict[str, Any]:
 @cache
 def names() -> dict[Language, dict[str, str]]:
     """The sources' English terms, in lower case, in each other language: the lines of
-    `resources/names_ru.tsv` and the medicines' names."""
+    `resources/names_ru.tsv`, the medicines' names and the diseases of "What was checked"."""
     text = files("genokeeper").joinpath("resources", "names_ru.tsv").read_text("utf-8")
     lines = [line for line in text.splitlines() if not line.startswith("#")][1:]
     terms = [line.split("\t") for line in lines]
-    return {"ru": {name.lower(): ru for name, ru in terms} | russian_names()}
+    return {
+        "ru": {name.lower(): ru for name, ru in terms}
+        | russian_names()
+        | disease_names()
+    }
 
 
 def _key(f: Filters) -> str:
@@ -543,7 +547,8 @@ def payload(
         ]
         fields = text_fields(finding) + [str(r) for r in results if r is not None]
         known = names().values()
-        fields += [n[f.lower()] for n in known for f in fields if f.lower() in n]
+        terms = [f.lower() for f in (*fields, *diseases(claim))]
+        fields += [n[f] for n in known for f in terms if f in n]
         fields += [e[k] for e in found.values() for k in ("title", "text")]
         # One field per line, so that a search never matches across two of them; the
         # page reads the typed text as `searchable` does.
