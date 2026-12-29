@@ -1,7 +1,7 @@
-# source: https://search.clinicalgenome.org/kb/gene-validity/download (Clingen-Gene-Disease-Summary-2026-10-30.csv, sha256 90779297ae3558234bd8f053cfc0da5f84277ed761a1897447c07ee3257d05c5, CC0)
-# version: 2026-10-30
+# source: https://search.clinicalgenome.org/kb/gene-validity/download (Clingen-Gene-Disease-Summary-2026-12-29.csv, sha256 86d27ca0484f8cc51f4a5a20872bf2e78e84b581e56f2a032cb827bae32800d4, CC0)
+# version: 2026-12-29
 # title: ACMG carrier Tier 4 (Gregg AR et al., Genet Med 2021, PMC8488021: recessive and X-linked genes beyond Tier 3, chosen by the laboratory), taken here as the recessive-only genes of ClinGen's gene-disease validity curations
-# cut: from the export's column row (GENE SYMBOL, ..., MOI, SOP, CLASSIFICATION, ...), the genes with a curation of MOI AR or XL at CLASSIFICATION Definitive or Strong (1,421) and no curation of MOI AD or SD at Definitive, Strong or Moderate (112 such dual-mode genes left out, ATM, PKD1, RYR1 and F5 among them: a gene with a dominant curation keeps its dominant handling); one row per gene, inheritance AR where any qualifying curation is AR, else XL; 1,309 genes (1,160 AR, 149 XL), sorted
+# cut: from the export's column row (GENE SYMBOL, ..., MOI, SOP, CLASSIFICATION, ...), the genes with a curation of MOI AR or XL at CLASSIFICATION Definitive or Strong (1,447) and no curation of MOI AD or SD at Definitive, Strong or Moderate (115 such dual-mode genes left out, ATM, PKD1, RYR1 and F5 among them: a gene with a dominant curation keeps its dominant handling); one row per gene, inheritance AR where any qualifying curation is AR, else XL; 1,332 genes (1,182 AR, 150 XL), sorted
 # scope: the carrier gate only (genelists.carrier_genes: Tier 3 and Tier 4 together, Tier 3's inheritance winning); not the VUS watch rule, the panel's claims or the structural exon screen
 gene	inheritance
 A4GALT	AR
@@ -27,6 +27,7 @@ ACE	AR
 ACOX2	AR
 ACSF3	AR
 ACSL4	XL
+ACTL7A	AR
 ACY1	AR
 ADA	AR
 ADA2	AR
@@ -37,6 +38,7 @@ ADAMTS13	AR
 ADAMTS18	AR
 ADAMTS9	AR
 ADGRG1	AR
+ADGRG2	XL
 ADGRV1	AR
 ADK	AR
 ADSL	AR
@@ -59,6 +61,7 @@ AIMP2	AR
 AIPL1	AR
 AIRE	AR
 AK2	AR
+AK8	AR
 AKR1D1	AR
 ALAS2	XL
 ALDH4A1	AR
@@ -172,9 +175,12 @@ BTD	AR
 BTK	XL
 BUB1B	AR
 BVES	AR
+C14orf39	AR
 C1QA	AR
 C1QB	AR
 C1QBP	AR
+C1QC	AR
+C1S	AR
 C2CD3	AR
 CA2	AR
 CA5A	AR
@@ -229,6 +235,7 @@ CEP78	AR
 CEP83	AR
 CERKL	AR
 CFAP221	AR
+CFAP298	AR
 CFAP300	AR
 CFAP410	AR
 CFAP418	AR
@@ -252,6 +259,7 @@ CLCN4	XL
 CLCN5	XL
 CLDN14	AR
 CLDN16	AR
+CLDN19	AR
 CLN3	AR
 CLN5	AR
 CLN6	AR
@@ -322,6 +330,7 @@ CYB5A	AR
 CYB5R3	AR
 CYP11B2	AR
 CYP1B1	AR
+CYP24A1	AR
 CYP27A1	AR
 CYP27B1	AR
 CYP2U1	AR
@@ -329,6 +338,7 @@ CYP4V2	AR
 CYP7B1	AR
 D2HGDH	AR
 DAG1	AR
+DARS1	AR
 DARS2	AR
 DBT	AR
 DCAF17	AR
@@ -428,6 +438,7 @@ ENTPD1	AR
 EOGT	AR
 EPG5	AR
 EPM2A	AR
+EPRS1	AR
 ERCC2	AR
 ERCC3	AR
 ERCC4	AR
@@ -616,6 +627,7 @@ IBA57	AR
 ICOS	AR
 IDS	XL
 IDUA	AR
+IER3IP1	AR
 IFNAR1	AR
 IFNAR2	AR
 IFT122	AR
@@ -707,6 +719,7 @@ LTBP2	AR
 LYRM7	AR
 LYST	AR
 LZTFL1	AR
+M1AP	AR
 MAB21L1	AR
 MAG	AR
 MAGED2	XL
@@ -739,6 +752,7 @@ MECP2	XL
 MED12	XL
 MED27	AR
 MEGF10	AR
+MEGF8	AR
 MERTK	AR
 METTL23	AR
 MFSD8	AR
@@ -917,6 +931,7 @@ PEX3	AR
 PEX5	AR
 PEX6	AR
 PEX7	AR
+PGAP1	AR
 PGAP3	AR
 PGM1	AR
 PGM3	AR
@@ -930,6 +945,7 @@ PHKG2	AR
 PHYH	AR
 PIDD1	AR
 PIGA	XL
+PIGK	AR
 PIGL	AR
 PIGN	AR
 PIGO	AR
@@ -943,6 +959,7 @@ PKLR	AR
 PLA2G6	AR
 PLCB1	AR
 PLCE1	AR
+PLCZ1	AR
 PLD1	AR
 PLEC	AR
 PLEKHG5	AR
@@ -1119,6 +1136,7 @@ SLC29A3	AR
 SLC2A10	AR
 SLC30A9	AR
 SLC34A1	AR
+SLC34A3	AR
 SLC35A2	XL
 SLC35C1	AR
 SLC35D1	AR
@@ -1161,6 +1179,7 @@ SPINK5	AR
 SPR	AR
 SPTBN4	AR
 SRD5A3	AR
+ST3GAL3	AR
 ST3GAL5	AR
 STAC3	AR
 STIL	AR
@@ -1198,6 +1217,7 @@ TCTN3	AR
 TDP2	AR
 TECRL	AR
 TELO2	AR
+TEX15	AR
 TFE3	XL
 TFR2	AR
 TFRC	AR
@@ -1270,6 +1290,7 @@ UBR1	AR
 UFM1	AR
 UNC13D	AR
 UNC80	AR
+UNG	AR
 UPF3B	XL
 UROS	AR
 USH1C	AR
@@ -1280,6 +1301,7 @@ VARS2	AR
 VIPAS39	AR
 VLDLR	AR
 VPS11	AR
+VPS13A	AR
 VPS13B	AR
 VPS33A	AR
 VPS33B	AR
@@ -1293,13 +1315,13 @@ WDR62	AR
 WDR72	AR
 WHRN	AR
 WIPF1	AR
-WNK1	AR
 WRN	AR
 WWOX	AR
 XIAP	XL
 XPA	AR
 XPC	AR
 XPNPEP3	AR
+XYLT2	AR
 YARS2	AR
 YIF1B	AR
 ZAP70	AR
@@ -1311,5 +1333,6 @@ ZFX	XL
 ZIC3	XL
 ZMPSTE24	AR
 ZMYND10	AR
+ZMYND15	AR
 ZNF341	AR
 ZNF711	XL

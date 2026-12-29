@@ -160,7 +160,7 @@
    ],
    "status": "Released",
    "url": "https://cspec.genome.network/cspec/ui/svi/doc/GN010",
-   "version": "2.0"
+   "version": "2.1"
   },
   {
    "@id": "https://cspec.genome.network/cspec/api/SequenceVariantInterpretation/id/GN012",
