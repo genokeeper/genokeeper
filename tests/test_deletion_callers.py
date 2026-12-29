@@ -114,6 +114,7 @@ def test_delly_depth_ratio(tmp_path: Path) -> None:
 
 
 MEGABASE = replace(load_grading().deletions, depth_decides_from=60)
+CRAM = Path("sample.cram")
 
 
 def _counted(pos: int, end: int, *counts: int) -> Deletion:
@@ -132,11 +133,10 @@ def test_megabase_ratio_leaves_out_bases_no_read_covers(tmp_path: Path) -> None:
     fasta.write_text(">chr1\n" + "A" * 100 + "N" * 60 + "a" * 240 + "\n")
     d = _counted(100, 200, 40, 50, 50)  # one read a base everywhere: nothing is lost
     all_n = _counted(100, 160, 4, 5, 5)
-    dysgu = replace(d, depth_ratio=None, depth_counts=None)
-    fixed = over_readable([d, all_n, dysgu], fasta, MEGABASE)
-    assert [f.depth_ratio for f in fixed] == [pytest.approx(1.0), 0.4, None]
+    fixed = over_readable([d, all_n], CRAM, fasta, MEGABASE)
+    assert [f.depth_ratio for f in fixed] == [pytest.approx(1.0), 0.4]
     longer = replace(MEGABASE, depth_decides_from=101)
-    assert over_readable([d], fasta, longer) == [d]
+    assert over_readable([d], CRAM, fasta, longer) == [d]
 
 
 @pytest.mark.parametrize(
@@ -161,8 +161,68 @@ def test_a_megabase_beside_a_chromosomes_end_is_read_from_its_other_side(
 ) -> None:
     fasta = tmp_path / "ref.fa"
     fasta.write_text(">chr1\n" + "A" * 310 + "N" * 10 + "\n")
-    (fixed,) = over_readable([_counted(pos, end, *counts)], fasta, MEGABASE)
+    (fixed,) = over_readable([_counted(pos, end, *counts)], CRAM, fasta, MEGABASE)
     assert fixed.depth_ratio == pytest.approx(ratio)
+
+
+@pytest.mark.parametrize(
+    ("bases", "ratio"),
+    [
+        ((50, 50, 50), 0.5),  # one copy lost
+        ((100, 50, 50), 1.0),  # nothing lost
+        ((0, 0, 0), None),  # no read beside it: nothing to compare with
+    ],
+)
+def test_a_megabase_only_dysgu_called_is_read_from_the_alignment(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    bases: tuple[int, int, int],
+    ratio: float | None,
+) -> None:
+    """BR-253: no DELLY record, no read counts. From a megabase on (60 bases here) they are
+    read as DELLY does, over the call and half its length on each side, no read under
+    mapping quality 5; a shorter call stays without a ratio."""
+    seen: list[tuple[list[str], str]] = []
+
+    def bedcov(args: list[str], **_: object) -> str:
+        spans = Path(args[-2]).read_text()
+        seen.append((list(args), spans))
+        rows = zip(spans.splitlines(), bases, strict=True)
+        return "".join(f"{span}\t{n}\n" for span, n in rows)
+
+    monkeypatch.setattr(callers, "run_tool", bedcov)
+    fasta = tmp_path / "ref.fa"
+    fasta.write_text(">chr1\n" + "A" * 320 + "\n")
+    d = Deletion("chr1", 100, 200, "A", "0/1", {"dysgu": "1 QUAL 9"}, None)
+    (fixed,) = over_readable([d], CRAM, fasta, MEGABASE)
+    assert fixed.depth_ratio == (None if ratio is None else pytest.approx(ratio))
+    ((args, spans),) = seen
+    assert args[:4] == ["samtools", "bedcov", "-Q", "5"]
+    assert args[-1] == str(CRAM)
+    assert spans == "chr1\t100\t200\nchr1\t50\t100\nchr1\t200\t250\n"
+    longer = replace(MEGABASE, depth_decides_from=101)
+    assert over_readable([d], CRAM, fasta, longer) == [d]
+    assert len(seen) == 1
+
+
+def test_a_megabase_at_a_chromosomes_start_is_read_within_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The flank before a call that begins at the chromosome's start holds no base: the
+    other side alone is compared, and samtools is asked for no place outside it."""
+    spans: list[str] = []
+
+    def bedcov(args: list[str], **_: object) -> str:
+        spans.extend(Path(args[-2]).read_text().splitlines())
+        return "".join(f"{s}\t{n}\n" for s, n in zip(spans, (50, 0, 50), strict=True))
+
+    monkeypatch.setattr(callers, "run_tool", bedcov)
+    fasta = tmp_path / "ref.fa"
+    fasta.write_text(">chr1\n" + "A" * 320 + "\n")
+    d = Deletion("chr1", 0, 100, "A", "0/1", {"dysgu": "1 QUAL 9"}, None)
+    (fixed,) = over_readable([d], CRAM, fasta, MEGABASE)
+    assert spans == ["chr1\t0\t100", "chr1\t0\t0", "chr1\t100\t150"]
+    assert fixed.depth_ratio == pytest.approx(0.5)
 
 
 def test_deletions_only_measures_from_ref(tmp_path: Path) -> None:
