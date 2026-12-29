@@ -59,8 +59,8 @@
   },
   "weak_groups": {
     "en": {
+      "lab_test": "Scores for what a blood test measures. Not a blood test: only a laboratory can tell your own value",
       "same_study": "Scores checked on their trait only in the study they were made from",
-      "other_ancestry": "Scores checked outside their own study only in people of another ancestry",
       "mixed_ancestry": "Scores checked only in a group of mixed ancestry",
       "runner_up": "Second scores: the condition has another one, better checked",
       "few_variants": "Scores made of few variants, so they see only a part of the inherited tendency",
@@ -79,8 +79,8 @@
       "mito": "Unconfirmed variants in only a part of the mitochondrial DNA"
     },
     "ru": {
+      "lab_test": "Оценки того, что измеряет анализ крови. Это не анализ крови: ваше значение покажет только лаборатория",
       "same_study": "Оценки, которые на своём признаке проверены только в том же исследовании, где созданы",
-      "other_ancestry": "Оценки, которые вне своего исследования проверены только на людях другого происхождения",
       "mixed_ancestry": "Оценки, которые проверены только на людях разного происхождения вместе",
       "runner_up": "Вторые оценки: для этой болезни есть другая, проверенная лучше",
       "few_variants": "Оценки из малого числа вариантов: они видят лишь часть наследственной склонности",

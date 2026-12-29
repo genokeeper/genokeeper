@@ -9,8 +9,9 @@ Factor V Leiden and 15 more variants that ClinVar's file lists only under a drug
 names for them, and a few ClinVar records that name a disease ClinGen rates badly are now read by their other
 diseases. Three ClinPGx drug results that were lost are back, and ClinPGx's results for named alleles show. **Run `genokeeper run` or `genokeeper refresh` again**
 to see these changes: ClinVar's claims are built and looked up in your stored calls again; the alignment and the
-variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, and the new versions need the bootstrap and four
-calibration tables first (below).
+variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so run `bash scripts/bootstrap.sh` first.
+**Then run `uv run genokeeper calibrate`, without `--only`: five calibration tables have to be built again**, `deletions`,
+`cnv`, `insertions`, `stage3` and `slice3f`. Until then what rests on them is not assessed. The other tables stay valid.
 
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
@@ -45,6 +46,11 @@ calibration tables first (below).
   disease its record names is dominant. In that release this changes 16 variants, all in PIK3R1 (immunodeficiency 36
   and SHORT syndrome). The gene's 47 other truncating pathogenic variants stay no finding at one copy, which does
   not rule those diseases out (BR-216).
+- **One copy of a truncating variant in DEPDC5 or HNRNPU is now a risk of epilepsy, no longer "no finding".** ClinGen
+  says that one lost copy of either gene is enough, but the table Genokeeper takes the inheritance from calls both
+  recessive. In ClinVar's release of 2026-12-08 this changes 449 records: 397 pathogenic ones in DEPDC5 and 46 in HNRNPU, and 6 with
+  conflicting classifications, which stay graded as conflicting. Another 14 pathogenic records there, half of them changes of
+  one amino acid, stay no finding at one copy, which does not rule the epilepsy out (BR-254).
 - Two different pathogenic ClinVar variants in one gene are now read as a possible pair, "two heterozygous
   variants; phase unknown", when one of them was graded on a recessive disease its record names, also in a gene
   no list calls recessive. Before, that one stayed "no finding". In that release this concerns RAD50, ROBO1,
@@ -56,13 +62,25 @@ calibration tables first (below).
   `trait:Gilbert` reads the genotype behind Gilbert syndrome from PharmCAT's UGT1A1 result; it is neither a diagnosis
   nor a bilirubin level. The research scores, such as Graves' disease, varicose veins and endometriosis, come back only
   when you ask for one. Intracranial aneurysm and uterine fibroids are named as not covered, with the reason. **Run `scripts/bootstrap.sh`
-  first**: it downloads all 97 scoring files again, about 2.1 GB, of which 25 (608 MB) are new. The score steps run again and take longer, and the slice 3f
+  first**: it downloads all 124 scoring files again, about 2.2 GB, of which 52 (658 MB) are new. The score steps run again and take longer, and the slice 3f
   calibration table must be built again (`genokeeper calibrate --only slice3f`): until then what it gates, such as HLA
   and blood groups, is not assessed.
+- **A genetic score for a blood test now says that it is not one.** The scores for LDL and HDL cholesterol,
+  triglycerides, vitamin D, urate and apolipoprotein B read "Genetic score for ...", say first that nobody has measured
+  this in your blood, are never among what stands out, and call no end of the value good or bad. 27 more are added as
+  research scores: liver enzymes, blood counts, bilirubin, creatinine, glucose, HbA1c, CRP, TSH, PSA (for men) and others,
+  each with how much of the differences between people it explains, in Europeans from 1.4% (glucose) to 31% (bilirubin),
+  and for people of other ancestry where that was published. An explanation asked of a model calls such a score no blood
+  value either. A run already in the store has the new wording after the next run.
+- **A polygenic score no longer says that the PGS Catalog has no evaluation in your ancestry group.** For some scores it
+  has one that our list left out. The reason now says where the listed evaluations were made and that the score is likely
+  less accurate elsewhere. Sixteen more research scores now list those evaluations or give the accuracy measured in
+  other groups (BR-264 for the chosen ones).
 - **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
   now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
   `--sex`, or could not be measured, both are not assessed and the reason says so (BR-238, BR-251). A man with an
-  extra Y (47,XYY) gets both. A run already in the store keeps what it says until you run genokeeper again.
+  extra Y (47,XYY) gets both, and a woman with an extra X (47,XXX) gets the scores for women (BR-266). A run already
+  in the store keeps what it says until you run genokeeper again.
 - `genokeeper query`, `show` and `genotype` with `--json` say three more things about each result: whom it is for
   (`audience`), whether it is the one most people have (`typical`), and whether it is about dementia or another
   late-onset brain disease (`sensitive`). Stored runs have them at once. `typical` is worked out only for drug genes, repeats and
@@ -123,6 +141,14 @@ calibration tables first (below).
   a sample's first million read pairs before the whole of it, and refuses one whose fragments are too short or
   whose duplicates are too many.
 - A calibration table made on Linux says so, and a Mac does not use one. Tables you have stay valid.
+- The slice 3f calibration table no longer goes stale when T1K's HLA index is built again, on the same machine or
+  another: T1K writes the same alleles in a new order each time, and the order no longer counts. Nor does the way a
+  machine compresses the allele frequencies behind the runs of homozygosity. A table you have must be built once more
+  for this version, as said above for the new versions of the tools (BR-261, BR-263).
+- T1K now always reads its HLA index in the same order. Before, between two alleles that fit the reads equally well, its
+  answer depended on the order in which your index happened to be built. You need not build or download anything: **your
+  next run types HLA with T1K once more**, from the reads it has already picked out, and the drug report after it. The
+  alignment, the calls and OptiType are not repeated (BR-267).
 - Illumina reads are still refused, now by name: the message gives the instrument and the issue to follow
   ([#75](https://github.com/genokeeper/genokeeper/issues/75)). The calibration commands take `--platform illumina`, to
   measure the error rates those reads need. Nothing changes for a DNBSEQ-T7 genome.

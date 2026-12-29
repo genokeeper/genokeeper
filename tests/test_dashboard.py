@@ -1414,6 +1414,40 @@ def test_pgs_headline_says_which_end_is_unfavourable_only_where_it_is_the_low_on
     assert "depression: 91.5th percentile" in lines
 
 
+@pytest.mark.parametrize(
+    ("lang", "expected"),
+    [
+        (
+            "en",
+            "Genetic score for HDL cholesterol: 10th decile. "
+            + "Not a blood test: only a laboratory can tell your own value",
+        ),
+        (
+            "ru",
+            "Генетическая оценка, холестерин ЛПВП: 10-й дециль. "
+            + "Это не анализ крови: ваше значение покажет только лаборатория",
+        ),
+    ],
+)
+def test_a_laboratory_score_reads_as_a_genetic_score(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path, lang: Language, expected: str
+) -> None:
+    """Its line names the score and not the test alone, and calls neither end of the blood
+    value good or bad."""
+    (pgs,) = (r for r in RESULT_ROWS if r.id == "pgsc_calc:PGS000018")
+    claim = {"type": "pgs", "condition": "HDL cholesterol", "unfavourable": "low"}
+    score = {"percentile": 95.0, "z": 1.7, "population": "EUR", "match_rate": 0.9}
+    row = replace(
+        pgs,
+        id="pgsc_calc:PGS004156",
+        claim=claim | {"lab_test": True},
+        effect={"relative": None, "absolute": None, "score": score | {"decile": 10}},
+    )
+    seed(con, [row])
+    data = {**payload(con, None, NO_CACHE, lang=lang), "default": "low|conflicting|"}
+    assert expected in _rendered(data, tmp_path)["feed"]["text"].split("\n")
+
+
 def test_pgs_headline_without_weak_is_unchanged(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:

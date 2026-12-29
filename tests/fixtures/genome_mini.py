@@ -1655,6 +1655,16 @@ class FakeTyping:
             monkeypatch.setattr(pipeline, name, fake)
 
 
+def write_placeholder(path: Path) -> None:
+    """`path` holding its own name, as BGZF where the slice 3f versions read it so."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.parent.name == "roh":
+        with pysam.BGZFile(str(path), "w") as out:  # type: ignore[no-untyped-call]
+            out.write(f"{path.name}\n".encode())
+    else:
+        path.write_text(f"{path.name}\n")
+
+
 def write_slice3f(
     lab: GenomeLab,
     *,
@@ -1676,8 +1686,7 @@ def write_slice3f(
         *hg004_truth(home),
     ]:
         if not path.is_file():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(f"{path.name}\n")
+            write_placeholder(path)
     for key in SLICE3F_LIBRARIES:
         folder = library_dir(home, key)
         cram, gvcf = folder / "lib.cram", folder / "call" / f"c-{key}" / "s.g.vcf.gz"
