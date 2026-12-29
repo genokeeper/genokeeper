@@ -1084,6 +1084,8 @@ def test_a_score_evaluated_only_in_mixed_samples_says_so() -> None:
             "where it is likely less accurate",
         ),
         ("GWAS SAS 100%", "CSA", "the ancestry it was mostly built on"),
+        ("GWAS EUR 50%, EAS 50%", "EUR", "the ancestry it was mostly built on"),
+        ("GWAS EUR 49.9%, EAS 50.1%", "EUR", "where it is likely less accurate"),
         ("GWAS MAE 100%", "EUR", "where it is likely less accurate"),
     ],
 )
@@ -1235,6 +1237,28 @@ def test_a_score_whose_file_cannot_be_read_is_unassessed_alone(tmp_path: Path) -
         f"the scoring program cannot read this score's file ({FAULT})",
     )
     assert _statement(con, "pgsc_calc:PGS000001")["kind"] == "finding"
+
+
+def test_a_weak_or_laboratory_score_with_a_broken_file_still_says_what_is_more_exact(
+    tmp_path: Path,
+) -> None:
+    told = {"exact_test": "the more exact test: a scan"}
+    marked = {"lab_test": True}
+    unread = f"the scoring program cannot read this score's file ({FAULT})"
+    for has, said in ((told, told["exact_test"]), (marked, LAB_MARK)):
+        chosen = PrsSource(
+            [replace(CAD, weak=True, **has)], {}, apoe=(), faults={CAD.pgs_id: FAULT}
+        )
+        score = replace(_ADHD, **has)
+        for source in (
+            chosen,
+            ResearchScoreSource([score], {}, faults={_ADHD.pgs_id: FAULT}),
+            ResearchScoreSource([score], {}, failed="no Docker"),
+        ):
+            row = source.collect(_context(tmp_path, "r1")).rows[0]
+            reason = str(row.statement["reason"])
+            assert said in reason
+            assert reason.startswith((unread, "research run failed: no Docker"))
 
 
 def test_a_broken_files_own_text_stays_one_short_line_of_the_reason() -> None:

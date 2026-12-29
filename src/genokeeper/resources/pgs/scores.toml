@@ -14,9 +14,10 @@
 # A chosen score's evaluation is listed, and so makes the score "moderate" for that group, from
 # 100 cases on (1,000 people for a measured trait). The bound is a choice (2026-12-29), not a
 # published threshold: below it an accuracy is too uncertain to grade by. And its 95% interval must
-# exclude no effect. tests/fixtures/pgs_evaluations.tsv holds each one's sample and interval, and
-# a test holds both rules.
-# uncounted_evaluations: one that fails either rule, in a group with none listed, and why; the row's
+# exclude no effect, and its people must have taken no part in building the score.
+# tests/fixtures/pgs_evaluations.tsv holds each one's sample, interval and how its independence is
+# known, and tests hold the three rules. Where it is not known, see BR-290.
+# uncounted_evaluations: one that fails either of the first two rules, in a group with none listed, and why; the row's
 # reason says it and the grade ignores it. Only published numbers stand in it.
 # A research score is limited anyway, so its list keeps all.
 # exact_test: for a weak score that is not for a laboratory test, the test that is more exact, or that there is
@@ -112,7 +113,8 @@ development_ancestry = "GWAS EUR 66.9%, EAS 22.5%, AFR 2.9%, MAE 2.8%, MAO 2.6%,
 evaluations = [["PPM023108", "EUR"], ["PPM023114", "EUR"], ["PPM023106", "AMR"], ["PPM023112", "AMR"], ["PPM023116", "MID"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 
-# Multi-ancestry GWAS, evaluated in the Australian QSKIN and MCCS cohorts; the SBayesRC
+# Multi-ancestry GWAS, evaluated in the Australian QSKIN cohort (its evaluation in MCCS, PPM022693, is
+# left out: the paper says that these men are in the GWAS); the SBayesRC
 # sibling (PGS005241) has the same evaluations with four times the variants. UK Biobank took no
 # part in the 2021 GWAS it is built on (its paper), but its South Asian and African men are few:
 # 30 cases (AUROC 0.70, 0.62 to 0.78) and 82 (0.55, 0.495 to 0.61).
@@ -122,7 +124,7 @@ condition = "prostate cancer"
 trait_efo = "MONDO_0005159"  # prostate carcinoma
 publication = "Tanha HM et al., HGG Adv 2025, doi:10.1016/j.xhgg.2025.100477"
 development_ancestry = "GWAS EUR 75.8%, EAS 11.7%, AFR 9.1%, AMR 3.4%"
-evaluations = [["PPM022688", "EUR"], ["PPM022693", "EUR"]]
+evaluations = [["PPM022688", "EUR"]]
 uncounted_evaluations = [["PPM022683", "CSA", "only 30 cases"], ["PPM022678", "AFR", "only 82 cases, and its AUROC of 0.55 (0.495 to 0.61) shows no clear effect"]]
 sex = "male"
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
@@ -1509,7 +1511,7 @@ development_ancestry = "development EUR 100%"
 evaluations = [["PPM000093", "EUR"], ["PPM000094", "EUR"], ["PPM000098", "EUR"]]
 exact_test = "the more exact test: antibodies in blood, taken while still eating gluten"
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "in people of European ancestry it tells people with coeliac disease from others well (AUROC 0.83 to 0.90 in several other groups; Abraham 2014 and 2015), but less well among people who all carry the HLA type DQ2.5 (0.67): most of what it reads is HLA. Genokeeper's own HLA-DQ result can say the opposite, and then it is the one to go by: without HLA-DQ2 and -DQ8 the disease is very unlikely at any decile; only 228 variants, below the rule's 100,000"
+why = "Genokeeper's HLA-DQ result goes first: without HLA-DQ2 and -DQ8 the disease is very unlikely, whatever this score says. To have one of them is common (about 30 to 40% of Europeans), and most of these people never get the disease. In people of European ancestry the score tells people with coeliac disease from others well (AUROC 0.83 to 0.90 in several other groups; Abraham 2014 and 2015), but less well among people who all carry the HLA type DQ2.5 (0.67): most of what it reads is HLA; only 228 variants, below the rule's 100,000"
 
 [[research_score]]
 pgs_id = "PGS003416"  # MTAGPRS, 462 variants, Genome-wide significant SNPs
@@ -1620,7 +1622,7 @@ trait_efo = "MONDO_0013209"  # metabolic dysfunction-associated steatotic liver 
 publication = "Namjou B et al., BMC Med 2019, doi:10.1186/s12916-019-1364-z"
 development_ancestry = "GWAS EUR 100%"
 evaluations = [["PPM001340", "EUR"]]
-exact_test = "the more exact test: an ultrasound of the liver, or MRI, which measures the fat"
+exact_test = "the more exact test: an MRI of the liver, which measures the fat, or an ultrasound, which can miss a small amount"
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 heaviest_unread = 28
 why = "AUROC 0.60 with age, sex and body mass index, so less by itself, in the very people it was built from (1,106 of 9,677 with fatty liver disease, European ancestry, eMERGE; Namjou 2019), so it is likely lower in others; the variant not read is the one best known for this disease (PNPLA3 rs738409): its alleles C and G do not say which strand they are on, and two neighbours of it are read; only 10 variants, below the rule's 100,000"

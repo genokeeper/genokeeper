@@ -1188,8 +1188,9 @@ can have several (ADHD has two; `claim.why` tells them apart).
   A research score says little about one person: say so, in those words, before anything
   else, and quote `claim.why`: why it is outside the chosen set. `validity.reason`
   also names "the more exact test", or says that there is none ("there is no ..."): always give it, for a weak chosen score too.
-  A score is no reason to have a scan, an endoscopy or a biopsy without symptoms. The coeliac score never outweighs the HLA-DQ result
-  (`hla_coeliac`): where the two disagree, go by HLA-DQ.
+  A score is no reason to have a scan, an endoscopy or a biopsy without symptoms. For coeliac disease give the HLA-DQ result
+  (`hla_coeliac`) first, then the score. Without HLA-DQ2 and -DQ8 the disease is very unlikely at any decile. With one of
+  them say calmly that this is common and that most of these people never get the disease.
 - `validity.reason` holds `claim.why`, the deciles wording and that sentence; it starts with
   the overlap when the score's overlap is below 0.75 (after the mark of a laboratory score). A low-overlap research score is still
   shown, with that overlap: give it, and say the number is less reliable for it.

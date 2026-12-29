@@ -6,131 +6,138 @@
 # "paper": PPM020789's AUROC in the catalog counts age, sex and family history in; this one is the score's alone, from its paper
 # (doi:10.1016/j.xgen.2023.100326). PPM012831's was measured with sex and age beside it; its paper gives the score itself p < 1e-5.
 # No effect is a ratio of 1, an AUROC of 0.5, a beta or z of 0.
-pgs_id	ppm	ancestry	people	cases	measure	estimate	low	high	source
-PGS000018	PPM000034	EUR	1964	974	ratio	1.74	1.57	1.93	catalog
-PGS000018	PPM000036	EUR	5762	173	ratio	1.75	1.49	2.05	catalog
-PGS000018	PPM017205	AFR	76709	17202	ratio	1.12	1.1	1.14	catalog
-PGS000018	PPM017204	AMR	30648	6378	ratio	1.39	1.34	1.43	catalog
-PGS000018	PPM015571	MID	7023	1014	ratio	1.54	1.43	1.66	catalog
-PGS005168	PPM030616	EUR	124367	11087	ratio	1.59	1.559	1.621	ours
-PGS005168	PPM030634	EUR	15191	341	ratio	1.81	1.626	2.015	ours
-PGS005168	PPM030638	EUR	5656	969	ratio	1.43	1.334	1.532	ours
-PGS005168	PPM030622	AFR	44692	2112	ratio	1.21	1.158	1.264	ours
-PGS005168	PPM030619	AMR	40219	1449	ratio	1.34	1.272	1.412	ours
-PGS005168	PPM030628	EAS	6832	198	ratio	1.64	1.424	1.889	ours
-PGS005168	PPM030625	CSA	3806	90	ratio	1.28	1.038	1.578	ours
-PGS002765	PPM014965	EUR	39444		ratio	1.57	1.51	1.62	catalog
-PGS003867	PPM021415	EUR	109021	10069	ratio	1.84	1.8	1.88	catalog
-PGS003867	PPM021443	EUR	38941	726	ratio	1.95	1.81	2.1	catalog
-PGS003867	PPM021466	AFR	44346	5663	ratio	1.37	1.33	1.41	catalog
-PGS003867	PPM021492	AMR	33652	4033	ratio	1.72	1.65	1.78	catalog
-PGS003867	PPM021535	CSA	852	194	ratio	1.52	1.29	1.81	catalog
-PGS003867	PPM021513	EAS	1149	205	ratio	1.42	1.22	1.66	catalog
-PGS003867	PPM022895	MID	2143	199	ratio	1.576	1.353	1.837	catalog
-PGS003978	PPM019139	EUR	423596		z	210.9	208.9	212.9	ours
-PGS003978	PPM019141	EAS	1480		z	10.74	8.784	12.7	ours
-PGS003978	PPM019144	EAS	68978		z	67.98	66.02	69.94	ours
-PGS005331	PPM023108	EUR	133581		z	151.2	149.3	153.2	ours
-PGS005331	PPM023114	EUR	44892		z	94.92	92.96	96.88	ours
-PGS005331	PPM023106	AMR	45035		z	77.91	75.95	79.87	ours
-PGS005331	PPM023112	AMR	3851		z	30.27	28.31	32.23	ours
-PGS005331	PPM023116	MID	6416		z	28.38	26.42	30.34	ours
-PGS005240	PPM022688	EUR	6791	269	AUROC	0.699	0.668	0.73	catalog
-PGS005240	PPM022693	EUR	1809	327	AUROC	0.702	0.672	0.732	catalog
-PGS005240	PPM022683	CSA	5097	30	AUROC	0.699	0.615	0.784	catalog
-PGS005240	PPM022678	AFR	3193	82	AUROC	0.553	0.495	0.61	catalog
-PGS003852	PPM018676	EUR	118756	3651	ratio	1.67	1.6	1.75	catalog
-PGS003852	PPM018674	AFR	13823	1954	ratio	1.39	1.31	1.47	catalog
-PGS003852	PPM018675	AMR	10377	1681	ratio	1.62	1.51	1.73	catalog
-PGS004886	PPM021259	EUR	38448	5768	ratio	1.18	1.15	1.21	catalog
-PGS004886	PPM021260	EUR	69715	929	ratio	1.32	1.23	1.4	catalog
-PGS004886	PPM021261	EUR	29427	400	ratio	1.35	1.23	1.49	catalog
-PGS012590	PPM030765	mixed	26874	10610	ratio	1.39	1.34	1.44	catalog
-PGS000903	PPM012831	EUR	6378	1914	AUROC	0.645	0.63	0.66	catalog
-PGS000903	PPM014928	CSA	90		?				none
-PGS002724	PPM014736	EUR	403489	8392	ratio	1.19	1.16	1.21	catalog
-PGS002724	PPM020275	EUR	53861		ratio	1.15	1.08	1.21	catalog
-PGS002724	PPM014738	EUR	51288	960	ratio	1.19	1.11	1.27	catalog
-PGS002724	PPM014740	AFR	107343	2227	ratio	1.11	1.06	1.17	catalog
-PGS002724	PPM014745	EAS	41929	1470	ratio	1.18	1.12	1.25	catalog
-PGS002724	PPM020274	AMR	6785		ratio	1.08	0.85	1.36	catalog
-PGS001790	PPM009294	EUR	358905	6285	z	20.13	18.17	22.09	ours
-PGS003972	PPM019135	EUR	7324	1887	AUROC	0.66	0.6451	0.6749	ours
-PGS003972	PPM019136	EUR	3768	663	AUROC	0.64	0.6156	0.6644	ours
-PGS005217	PPM022605	EUR	119167	7572	ratio	1.25	1.22	1.27	catalog
-PGS005217	PPM022603	AFR	51691	3043	ratio	1.11	1.06	1.16	catalog
-PGS005217	PPM022606	AMR	39576	1652	ratio	1.19	1.13	1.25	catalog
-PGS005217	PPM022608	CSA	2289	66	ratio	1.34	1.02	1.74	catalog
-PGS005217	PPM022607	MID	509	20	ratio	1.04	0.62	1.75	catalog
-PGS005217	PPM022604	EAS	5268	114	ratio	0.98	0.78	1.22	catalog
-PGS001796	PPM009300	EUR	356269	6549	z	36.44	34.48	38.4	ours
-PGS001796	PPM009310	AFR	6137	120	z	2.291	0.3315	4.251	ours
-PGS001792	PPM009296	EUR	347396	1266	z	22.91	20.95	24.87	ours
-PGS005113	PPM022315	EUR	45356		ratio	1.35	1.29	1.42	catalog
-PGS001789	PPM009293	EUR	359345	3783	z	35.19	33.23	37.15	ours
-PGS001789	PPM009309	AFR	6206	54	z	2.517	0.5571	4.477	ours
-PGS002768	PPM014968	EUR	39444		ratio	1.31	1.25	1.38	catalog
-PGS002378	PPM013336	EUR	40890		z	19.18	17.22	21.14	ours
-PGS002378	PPM013290	AFR	6066		z	4.738	2.778	6.698	ours
-PGS002378	PPM013359	CSA	7553		z	12.65	10.69	14.61	ours
-PGS002378	PPM013313	EAS	868		z	6.731	4.771	8.691	ours
-PGS004156	PPM019601	EUR	10642		beta	0.2841	0.2659	0.3023	catalog
-PGS004156	PPM019603	EUR	49824		beta	0.3543	0.3461	0.3625	catalog
-PGS004156	PPM019602	CSA	29628		beta	0.3472	0.3366	0.3579	catalog
-PGS004606	PPM020767	EUR	163011	32567	ratio	1.76	1.73	1.78	catalog
-PGS004884	PPM021246	EUR	69715	962	ratio	1.32	1.24	1.4	catalog
-PGS004884	PPM021247	EUR	29427	1388	ratio	1.26	1.2	1.33	catalog
-PGS004884	PPM021245	EUR	38448	1375	ratio	1.13	1.07	1.19	catalog
-PGS019980	PPM038186	EUR	353550	2081	ratio	1.09	1.05	1.14	catalog
-PGS001794	PPM009298	EUR	358476	365	z	8.834	6.874	10.79	ours
-PGS012555	PPM030680	EUR	52283	584	AUROC	0.821	0.8	0.821	catalog
-PGS012555	PPM030682	AFR	14974	201	AUROC	0.652	0.61	0.652	catalog
-PGS012555	PPM030681	AMR	18753	261	AUROC	0.688	0.654	0.688	catalog
-PGS012555	PPM030679	EAS	596	293	AUROC	0.81	0.775	0.844	catalog
-PGS012555	PPM030677	CSA	315	30	AUROC	0.736	0.644	0.829	catalog
-PGS004873	PPM021167	EUR	69715	1072	ratio	1.59	1.49	1.68	catalog
-PGS004873	PPM021171	EUR	412090	9610	ratio	1.65	1.62	1.69	catalog
-PGS004873	PPM021172	EUR	199868	2348	ratio	1.43	1.38	1.49	catalog
-PGS000754	PPM001921	EUR	7733	2354	AUROC	0.65	0.6363	0.6637	ours
-PGS000754	PPM001920	EUR	1340	910	AUROC	0.65	0.6199	0.6801	ours
-PGS000754	PPM001922	EUR	1112	406	AUROC	0.62	0.5853	0.6547	ours
-PGS000754	PPM001919	EAS	2589	1604	AUROC	0.76	0.74	0.78	catalog
-PGS002726	PPM014749	EUR	253419	1354	ratio	5.3	4.7	6	catalog
-PGS002726	PPM014750	EUR	938	433	ratio	15	10.4	24	catalog
-PGS004254	PPM020322	EUR	22296	1420	ratio	2.18	2.05	2.32	catalog
-PGS004253	PPM020320	EUR	21335	459	ratio	1.75	1.59	1.92	catalog
-PGS000820	PPM002193	EUR	51070		ratio	1.33	1.29	1.37	catalog
-PGS001787	PPM009291	EUR	351578	26473	z	71.8	69.84	73.76	ours
-PGS001787	PPM009308	AFR	6152	539	z	4.739	2.779	6.699	ours
-PGS001787	PPM009307	EAS	2633	142	z	2.477	0.5171	4.437	ours
-PGS001787	PPM009302	MID	1529	134	z	5.098	3.138	7.058	ours
-PGS002755	PPM020709	EUR	337910		ratio	1.249	1.123	1.391	catalog
-PGS001788	PPM009292	EUR	337168	12063	z	38.24	36.28	40.2	ours
-PGS000705	PPM001613	EUR	135300	11629	ratio	1.34	1.32	1.37	catalog
-PGS004614	PPM020789	EUR	7696	146	AUROC	0.688	0.645	0.732	paper
-PGS004614	PPM020790	CSA	11896	760	AUROC	0.638	0.612	0.658	catalog
-PGS004614	PPM020791	AFR	9175	596	AUROC	0.587	0.563	0.611	catalog
-PGS019967	PPM038173	EUR	352728	1259	ratio	1.74	1.65	1.83	catalog
-PGS019973	PPM038179	EUR	352951	1482	ratio	1.15	1.09	1.22	catalog
-PGS019983	PPM038189	EUR	160567	916	ratio	1.53	1.43	1.64	catalog
-PGS004885	PPM021257	EUR	412090	46909	ratio	1.24	1.23	1.25	catalog
-PGS004885	PPM021258	EUR	199868	51443	ratio	1.15	1.14	1.16	catalog
-PGS004885	PPM021253	EUR	69715	4671	ratio	1.27	1.23	1.31	catalog
-PGS000134	PPM000414	EUR	44436	211	ratio	1.483	1.295	1.698	ours
-PGS002802	PPM015525	EUR	14058		z	74.89	72.93	76.85	ours
-PGS002802	PPM015531	AMR	5798		z	34.14	32.18	36.1	ours
-PGS002802	PPM015533	AFR	6911		z	29.16	27.2	31.12	ours
-PGS002802	PPM015527	CSA	9257		z	44.51	42.55	46.47	ours
-PGS002802	PPM015529	EAS	2246		z	21.3	19.34	23.26	ours
-PGS000882	PPM021729	EUR	8417		ratio	0.82	0.78	0.86	catalog
-PGS000882	PPM002526	EUR	1632		z	12.52	10.56	14.48	ours
-PGS000882	PPM020900	MID	194		ratio	1.6	1.3	13.7	catalog
-PGS004882	PPM021232	EUR	69715	4219	ratio	1.33	1.29	1.37	catalog
-PGS004882	PPM021235	EUR	7018	516	ratio	1.35	1.24	1.48	catalog
-PGS004882	PPM021236	EUR	412090	22634	ratio	1.4	1.38	1.42	catalog
-PGS004883	PPM021239	EUR	69715	5041	ratio	1.32	1.28	1.35	catalog
-PGS004883	PPM021242	EUR	7018	538	ratio	1.28	1.17	1.39	catalog
-PGS004883	PPM021243	EUR	412090	46914	ratio	1.32	1.31	1.34	catalog
-PGS001791	PPM009295	EUR	347350	1052	z	9.115	7.155	11.08	ours
-PGS020001	PPM038281	EUR	12843	8739	ratio	2.38	2.27	2.5	catalog
-PGS002288	PPM012986	EUR	98656	2517	ratio	1.31	1.25	1.37	catalog
+# independent: how it is known that the people tested took no part in building the score. cohorts: the catalog names the cohorts
+# on both sides and none is on both. paper: the paper of the evaluation, the score or its GWAS says so, or names all its samples
+# without this one. reasoned: neither, but `because` says why it may count. not known: neither. shared: they did take part.
+# Read 2026-12-29.
+# independent: how it is known that the people tested took no part in building the score. cohorts: the catalog names the cohorts
+# on both sides and none is on both. paper: the paper of the evaluation, the score or its GWAS says so, or names all its samples
+# without this one. reasoned: neither, but `because` says why it may count. not known: neither. shared: they did take part.
+# Read 2026-12-29.
+pgs_id	ppm	ancestry	people	cases	measure	estimate	low	high	source	independent	because
+PGS000018	PPM000034	EUR	1964	974	ratio	1.74	1.57	1.93	catalog	cohorts	tested in MHI, built on 58 other cohorts
+PGS000018	PPM000036	EUR	5762	173	ratio	1.75	1.49	2.05	catalog	cohorts	tested in CARTaGENE, built on 58 other cohorts
+PGS000018	PPM017205	AFR	76709	17202	ratio	1.12	1.1	1.14	catalog	cohorts	tested in MVP, built on 58 other cohorts
+PGS000018	PPM017204	AMR	30648	6378	ratio	1.39	1.34	1.43	catalog	cohorts	tested in MVP, built on 58 other cohorts
+PGS000018	PPM015571	MID	7023	1014	ratio	1.54	1.43	1.66	catalog	cohorts	tested in QBB, built on 58 other cohorts
+PGS005168	PPM030616	EUR	124367	11087	ratio	1.59	1.559	1.621	ours	paper	the GWAS's paper does not name this cohort
+PGS005168	PPM030634	EUR	15191	341	ratio	1.81	1.626	2.015	ours	paper	the GWAS's paper leaves HUNT out of the GWAS for the score
+PGS005168	PPM030638	EUR	5656	969	ratio	1.43	1.334	1.532	ours	paper	the GWAS's paper does not name this cohort
+PGS005168	PPM030622	AFR	44692	2112	ratio	1.21	1.158	1.264	ours	paper	the GWAS's paper does not name this cohort
+PGS005168	PPM030619	AMR	40219	1449	ratio	1.34	1.272	1.412	ours	paper	the GWAS's paper does not name this cohort
+PGS005168	PPM030628	EAS	6832	198	ratio	1.64	1.424	1.889	ours	paper	the GWAS's paper does not name this cohort
+PGS005168	PPM030625	CSA	3806	90	ratio	1.28	1.038	1.578	ours	paper	the GWAS's paper does not name this cohort
+PGS002765	PPM014965	EUR	39444		ratio	1.57	1.51	1.62	catalog	not known	the GWAS includes FINRISK; whether these people are in FinnGen is not said
+PGS003867	PPM021415	EUR	109021	10069	ratio	1.84	1.8	1.88	catalog	reasoned	the GWAS was published in May 2022, the first All of Us genomes were released in March 2022
+PGS003867	PPM021443	EUR	38941	726	ratio	1.95	1.81	2.1	catalog	not known	the GWAS's cohorts are not named; it has British samples
+PGS003867	PPM021466	AFR	44346	5663	ratio	1.37	1.33	1.41	catalog	reasoned	the GWAS was published in May 2022, the first All of Us genomes were released in March 2022
+PGS003867	PPM021492	AMR	33652	4033	ratio	1.72	1.65	1.78	catalog	reasoned	the GWAS was published in May 2022, the first All of Us genomes were released in March 2022
+PGS003867	PPM021535	CSA	852	194	ratio	1.52	1.29	1.81	catalog	not known	the GWAS's cohorts are not named; it has samples from Singapore
+PGS003867	PPM021513	EAS	1149	205	ratio	1.42	1.22	1.66	catalog	not known	the GWAS's cohorts are not named; it has samples from Singapore
+PGS003867	PPM022895	MID	2143	199	ratio	1.576	1.353	1.837	catalog	reasoned	the GWAS has no sample from Qatar or the Middle East
+PGS003978	PPM019139	EUR	423596		z	210.9	208.9	212.9	ours	reasoned	the GWAS is the version without UK Biobank
+PGS003978	PPM019141	EAS	1480		z	10.74	8.784	12.7	ours	reasoned	the GWAS is the version without UK Biobank
+PGS003978	PPM019144	EAS	68978		z	67.98	66.02	69.94	ours	not known	the GWAS's cohorts are not named; it has samples from Taiwan
+PGS005331	PPM023108	EUR	133581		z	151.2	149.3	153.2	ours	paper	the paper validates it in external cohorts and leaves out other scores that used the test cohort
+PGS005331	PPM023114	EUR	44892		z	94.92	92.96	96.88	ours	paper	the paper validates it in external cohorts and leaves out other scores that used the test cohort
+PGS005331	PPM023106	AMR	45035		z	77.91	75.95	79.87	ours	paper	the paper validates it in external cohorts and leaves out other scores that used the test cohort
+PGS005331	PPM023112	AMR	3851		z	30.27	28.31	32.23	ours	paper	the paper validates it in external cohorts and leaves out other scores that used the test cohort
+PGS005331	PPM023116	MID	6416		z	28.38	26.42	30.34	ours	paper	the paper validates it in external cohorts and leaves out other scores that used the test cohort
+PGS005240	PPM022688	EUR	6791	269	AUROC	0.699	0.668	0.73	catalog	paper	the paper: QSkin gave nothing to the GWAS or the tuning
+PGS005240	PPM022683	CSA	5097	30	AUROC	0.699	0.615	0.784	catalog	paper	the paper: the GWAS has no UK Biobank data, and the tuning people are left out
+PGS005240	PPM022678	AFR	3193	82	AUROC	0.553	0.495	0.61	catalog	paper	the paper: the GWAS has no UK Biobank data, and the tuning people are left out
+PGS003852	PPM018676	EUR	118756	3651	ratio	1.67	1.6	1.75	catalog	paper	the paper: evaluation data that were not part of the training data nor the GWAS
+PGS003852	PPM018674	AFR	13823	1954	ratio	1.39	1.31	1.47	catalog	paper	the paper: evaluation data that were not part of the training data nor the GWAS
+PGS003852	PPM018675	AMR	10377	1681	ratio	1.62	1.51	1.73	catalog	paper	the paper: evaluation data that were not part of the training data nor the GWAS
+PGS004886	PPM021259	EUR	38448	5768	ratio	1.18	1.15	1.21	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS004886	PPM021260	EUR	69715	929	ratio	1.32	1.23	1.4	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS004886	PPM021261	EUR	29427	400	ratio	1.35	1.23	1.49	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS012590	PPM030765	mixed	26874	10610	ratio	1.39	1.34	1.44	catalog	paper	the paper: the GWASs do not overlap with the testing dataset
+PGS000903	PPM012831	EUR	6378	1914	AUROC	0.645	0.63	0.66	catalog	paper	the paper calls its German samples an independent data set
+PGS000903	PPM014928	CSA	90		?				none	not known	the cohort is not named
+PGS002724	PPM014736	EUR	403489	8392	ratio	1.19	1.16	1.21	catalog	paper	the paper: evaluated in external cohorts, not in the GWAS
+PGS002724	PPM020275	EUR	53861		ratio	1.15	1.08	1.21	catalog	paper	the paper: evaluated in external cohorts, not in the GWAS
+PGS002724	PPM014738	EUR	51288	960	ratio	1.19	1.11	1.27	catalog	paper	the paper: evaluated in external cohorts, not in the GWAS
+PGS002724	PPM014740	AFR	107343	2227	ratio	1.11	1.06	1.17	catalog	paper	the paper: evaluated in external cohorts, not in the GWAS
+PGS002724	PPM014745	EAS	41929	1470	ratio	1.18	1.12	1.25	catalog	paper	the paper: evaluated in external cohorts, not in the GWAS
+PGS002724	PPM020274	AMR	6785		ratio	1.08	0.85	1.36	catalog	paper	the paper: evaluated in external cohorts, not in the GWAS
+PGS001790	PPM009294	EUR	358905	6285	z	20.13	18.17	22.09	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
+PGS003972	PPM019135	EUR	7324	1887	AUROC	0.66	0.6451	0.6749	ours	paper	the paper: validation cohorts that were not in the meta-analysis
+PGS003972	PPM019136	EUR	3768	663	AUROC	0.64	0.6156	0.6644	ours	paper	the paper: validation cohorts that were not in the meta-analysis
+PGS005217	PPM022605	EUR	119167	7572	ratio	1.25	1.22	1.27	catalog	reasoned	the catalog names All of Us for none of its GWASs, and most are older than its genomes
+PGS005217	PPM022603	AFR	51691	3043	ratio	1.11	1.06	1.16	catalog	reasoned	the catalog names All of Us for none of its GWASs, and most are older than its genomes
+PGS005217	PPM022606	AMR	39576	1652	ratio	1.19	1.13	1.25	catalog	reasoned	the catalog names All of Us for none of its GWASs, and most are older than its genomes
+PGS005217	PPM022608	CSA	2289	66	ratio	1.34	1.02	1.74	catalog	reasoned	the catalog names All of Us for none of its GWASs, and most are older than its genomes
+PGS005217	PPM022607	MID	509	20	ratio	1.04	0.62	1.75	catalog	reasoned	the catalog names All of Us for none of its GWASs, and most are older than its genomes
+PGS005217	PPM022604	EAS	5268	114	ratio	0.98	0.78	1.22	catalog	reasoned	the catalog names All of Us for none of its GWASs, and most are older than its genomes
+PGS001796	PPM009300	EUR	356269	6549	z	36.44	34.48	38.4	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
+PGS001796	PPM009310	AFR	6137	120	z	2.291	0.3315	4.251	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
+PGS001792	PPM009296	EUR	347396	1266	z	22.91	20.95	24.87	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
+PGS005113	PPM022315	EUR	45356		ratio	1.35	1.29	1.42	catalog	paper	the paper: GWASs that did not contain UK Biobank participants
+PGS001789	PPM009293	EUR	359345	3783	z	35.19	33.23	37.15	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
+PGS001789	PPM009309	AFR	6206	54	z	2.517	0.5571	4.477	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
+PGS002768	PPM014968	EUR	39444		ratio	1.31	1.25	1.38	catalog	paper	the GWAS's paper: UK Biobank only
+PGS002378	PPM013336	EUR	40890		z	19.18	17.22	21.14	ours	cohorts	tested in UKB, built on BBJ
+PGS002378	PPM013290	AFR	6066		z	4.738	2.778	6.698	ours	cohorts	tested in UKB, built on BBJ
+PGS002378	PPM013359	CSA	7553		z	12.65	10.69	14.61	ours	cohorts	tested in UKB, built on BBJ
+PGS002378	PPM013313	EAS	868		z	6.731	4.771	8.691	ours	cohorts	tested in UKB, built on BBJ
+PGS004156	PPM019601	EUR	10642		beta	0.2841	0.2659	0.3023	catalog	paper	the GWAS's paper: Kaiser Permanente members (GERA) only; tuned in UK Biobank
+PGS004156	PPM019603	EUR	49824		beta	0.3543	0.3461	0.3625	catalog	paper	the GWAS's paper: Kaiser Permanente members (GERA) only; tuned in UK Biobank
+PGS004156	PPM019602	CSA	29628		beta	0.3472	0.3366	0.3579	catalog	paper	the GWAS's paper: Kaiser Permanente members (GERA) only; tuned in UK Biobank
+PGS004606	PPM020767	EUR	163011	32567	ratio	1.76	1.73	1.78	catalog	paper	the paper adds this cohort to the GWAS as a separate one
+PGS004884	PPM021246	EUR	69715	962	ratio	1.32	1.24	1.4	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS004884	PPM021247	EUR	29427	1388	ratio	1.26	1.2	1.33	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS004884	PPM021245	EUR	38448	1375	ratio	1.13	1.07	1.19	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS019980	PPM038186	EUR	353550	2081	ratio	1.09	1.05	1.14	catalog	cohorts	tested in UKB, built on FinnGen
+PGS001794	PPM009298	EUR	358476	365	z	8.834	6.874	10.79	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
+PGS012555	PPM030680	EUR	52283	584	AUROC	0.821	0.8	0.821	catalog	paper	the paper: tested in independent cohorts
+PGS012555	PPM030682	AFR	14974	201	AUROC	0.652	0.61	0.652	catalog	paper	the paper: tested in independent cohorts
+PGS012555	PPM030681	AMR	18753	261	AUROC	0.688	0.654	0.688	catalog	paper	the paper: tested in independent cohorts
+PGS012555	PPM030679	EAS	596	293	AUROC	0.81	0.775	0.844	catalog	paper	the paper: tested in independent cohorts
+PGS012555	PPM030677	CSA	315	30	AUROC	0.736	0.644	0.829	catalog	paper	the paper: tested in independent cohorts
+PGS004873	PPM021167	EUR	69715	1072	ratio	1.59	1.49	1.68	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS004873	PPM021171	EUR	412090	9610	ratio	1.65	1.62	1.69	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS004873	PPM021172	EUR	199868	2348	ratio	1.43	1.38	1.49	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS000754	PPM001921	EUR	7733	2354	AUROC	0.65	0.6363	0.6637	ours	paper	the paper: built on Hong Kong and Central China samples only
+PGS000754	PPM001920	EUR	1340	910	AUROC	0.65	0.6199	0.6801	ours	paper	the paper: built on Hong Kong and Central China samples only
+PGS000754	PPM001922	EUR	1112	406	AUROC	0.62	0.5853	0.6547	ours	paper	the paper: built on Hong Kong and Central China samples only
+PGS000754	PPM001919	EAS	2589	1604	AUROC	0.76	0.74	0.78	catalog	paper	the paper: built on Hong Kong and Central China samples only
+PGS002726	PPM014749	EUR	253419	1354	ratio	5.3	4.7	6	catalog	paper	the paper: tested in two independent datasets
+PGS002726	PPM014750	EUR	938	433	ratio	15	10.4	24	catalog	paper	the paper: tested in two independent datasets
+PGS004254	PPM020322	EUR	22296	1420	ratio	2.18	2.05	2.32	catalog	paper	the paper: validated in an independent dataset
+PGS004253	PPM020320	EUR	21335	459	ratio	1.75	1.59	1.92	catalog	paper	the paper: validated in an independent dataset
+PGS000820	PPM002193	EUR	51070		ratio	1.33	1.29	1.37	catalog	cohorts	tested in BioVU, built on UKB
+PGS001787	PPM009291	EUR	351578	26473	z	71.8	69.84	73.76	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
+PGS001787	PPM009308	AFR	6152	539	z	4.739	2.779	6.699	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
+PGS001787	PPM009307	EAS	2633	142	z	2.477	0.5171	4.437	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
+PGS001787	PPM009302	MID	1529	134	z	5.098	3.138	7.058	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
+PGS002755	PPM020709	EUR	337910		ratio	1.249	1.123	1.391	catalog	paper	the GWAS's paper names no UK Biobank sample
+PGS001788	PPM009292	EUR	337168	12063	z	38.24	36.28	40.2	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
+PGS000705	PPM001613	EUR	135300	11629	ratio	1.34	1.32	1.37	catalog	cohorts	tested in FinnGen, built on UKB
+PGS004614	PPM020789	EUR	7696	146	AUROC	0.688	0.645	0.732	paper	paper	the paper: independent of the cohorts of the GWAS
+PGS004614	PPM020790	CSA	11896	760	AUROC	0.638	0.612	0.658	catalog	paper	the paper: independent of the cohorts of the GWAS
+PGS004614	PPM020791	AFR	9175	596	AUROC	0.587	0.563	0.611	catalog	paper	the paper: independent of the cohorts of the GWAS
+PGS019967	PPM038173	EUR	352728	1259	ratio	1.74	1.65	1.83	catalog	cohorts	tested in UKB, built on FinnGen
+PGS019973	PPM038179	EUR	352951	1482	ratio	1.15	1.09	1.22	catalog	cohorts	tested in UKB, built on FinnGen
+PGS019983	PPM038189	EUR	160567	916	ratio	1.53	1.43	1.64	catalog	cohorts	tested in UKB, built on FinnGen
+PGS004885	PPM021257	EUR	412090	46909	ratio	1.24	1.23	1.25	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS004885	PPM021258	EUR	199868	51443	ratio	1.15	1.14	1.16	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS004885	PPM021253	EUR	69715	4671	ratio	1.27	1.23	1.31	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS000134	PPM000414	EUR	44436	211	ratio	1.483	1.295	1.698	ours	paper	the GWAS's paper names no Geisinger sample
+PGS002802	PPM015525	EUR	14058		z	74.89	72.93	76.85	ours	paper	the paper: datasets independent of the GWAS
+PGS002802	PPM015531	AMR	5798		z	34.14	32.18	36.1	ours	paper	the paper: datasets independent of the GWAS
+PGS002802	PPM015533	AFR	6911		z	29.16	27.2	31.12	ours	paper	the paper: datasets independent of the GWAS
+PGS002802	PPM015527	CSA	9257		z	44.51	42.55	46.47	ours	paper	the paper: datasets independent of the GWAS
+PGS002802	PPM015529	EAS	2246		z	21.3	19.34	23.26	ours	paper	the paper: datasets independent of the GWAS
+PGS000882	PPM021729	EUR	8417		ratio	0.82	0.78	0.86	catalog	cohorts	tested in BBofA, built on UKB
+PGS000882	PPM002526	EUR	1632		z	12.52	10.56	14.48	ours	cohorts	tested in QIMR, built on UKB
+PGS000882	PPM020900	MID	194		ratio	1.6	1.3	13.7	catalog	not known	the cohort is not named
+PGS004882	PPM021232	EUR	69715	4219	ratio	1.33	1.29	1.37	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS004882	PPM021235	EUR	7018	516	ratio	1.35	1.24	1.48	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS004882	PPM021236	EUR	412090	22634	ratio	1.4	1.38	1.42	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS004883	PPM021239	EUR	69715	5041	ratio	1.32	1.28	1.35	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS004883	PPM021242	EUR	7018	538	ratio	1.28	1.17	1.39	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS004883	PPM021243	EUR	412090	46914	ratio	1.32	1.31	1.34	catalog	paper	the paper: a cohort of the GWAS is not tested, or is taken out of the GWAS first
+PGS001791	PPM009295	EUR	347350	1052	z	9.115	7.155	11.08	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
+PGS020001	PPM038281	EUR	12843	8739	ratio	2.38	2.27	2.5	catalog	cohorts	tested in QSKIN, built on AllofUs/FinnGen/MVP/UKB
+PGS002288	PPM012986	EUR	98656	2517	ratio	1.31	1.25	1.37	catalog	paper	the paper leaves this biobank out of the GWAS as the target

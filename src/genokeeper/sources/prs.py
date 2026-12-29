@@ -122,6 +122,11 @@ def _unreadable(fault: str) -> str:
     return f"the scoring program cannot read this score's file ({fault})"
 
 
+def _measured(score: Score) -> list[str]:
+    """What tells more than the score, for a row without a result."""
+    return [r for r in (LAB_MARK if score.lab_test else None, score.exact_test) if r]
+
+
 def _heaviest(score: Score) -> str | None:
     if score.heaviest_unread is None:
         return None
@@ -248,7 +253,7 @@ def _score_row(
     """The statement of `score`: `result` is pgsc_calc's, or its scoring file's fault."""
     wrong_sex = _wrong_sex(score, sex)
     if isinstance(result, str):
-        reasons = [wrong_sex or _unreadable(result)]
+        reasons = [wrong_sex] if wrong_sex else [_unreadable(result), *_measured(score)]
         return _statement(ctx, score, _claim(score), Validity.LIMITED, reasons, None)
     validity, why = prs_validity(score, result)
     unscored = wrong_sex or (
@@ -296,8 +301,8 @@ def _score_row(
     return _statement(ctx, score, claim, validity, reasons, effect, kind)
 
 
-def _why(score: ResearchScore) -> list[str]:
-    return [score.why, *([score.exact_test] if score.exact_test else [])]
+def _uncomputed(score: ResearchScore, what: str) -> list[str]:
+    return [what, *_measured(score), score.why, RESEARCH_REASON]
 
 
 def _research_row(ctx: RunContext, score: ResearchScore, result: ScoreResult) -> Row:
@@ -315,7 +320,8 @@ def _research_row(ctx: RunContext, score: ResearchScore, result: ScoreResult) ->
             None if scored else "pgsc_calc gave no percentile",
             prs_validity(score, result)[1],
             _heaviest(score),
-            *_why(score),
+            score.why,
+            score.exact_test,
             DECILE_REASON if scored else None,
             RESEARCH_REASON,
         )
@@ -388,11 +394,11 @@ class ResearchScoreSource:
 
     def _row(self, ctx: RunContext, score: ResearchScore) -> Row:
         if self.failed is not None:
-            why = [f"research run failed: {self.failed}", *_why(score), RESEARCH_REASON]
+            why = _uncomputed(score, f"research run failed: {self.failed}")
         elif wrong_sex := _wrong_sex(score, self.sex):
             why = [wrong_sex]
         elif fault := self.faults.get(score.pgs_id):
-            why = [_unreadable(fault), *_why(score), RESEARCH_REASON]
+            why = _uncomputed(score, _unreadable(fault))
         else:
             return _research_row(ctx, score, self.results[score.pgs_id])
         return _research_statement(ctx, score, Kind.UNASSESSED, why, None)

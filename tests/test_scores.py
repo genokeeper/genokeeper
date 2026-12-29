@@ -173,6 +173,27 @@ def test_an_evaluation_that_is_small_or_shows_no_effect_cannot_lift_a_grade() ->
                 assert unclear == _shows_no_effect(row), row
 
 
+def test_an_evaluation_on_people_the_score_was_built_on_cannot_lift_a_grade() -> None:
+    """BR-264's first rule: each evaluation says how it is known that its people took no part in
+    building the score, or that it is not known (BR-290)."""
+    rows = _rows("pgs_evaluations.tsv")
+    counted = {(s.pgs_id, *e) for s in load_scores() for e in s.evaluations}
+    known = {"cohorts", "paper", "reasoned"}
+    assert {r["independent"] for r in rows} <= {*known, "not known", "shared"}
+    assert all(r["because"] for r in rows)
+    lifted: dict[tuple[str, str], set[str]] = {}
+    for r in rows:
+        if (r["pgs_id"], r["ppm"], r["ancestry"]) in counted:
+            assert r["independent"] != "shared", r
+            lifted.setdefault((r["pgs_id"], r["ancestry"]), set()).add(r["independent"])
+    # The grades that rest on such an evaluation alone. Nothing may join them.
+    assert {k for k, how in lifted.items() if not how & known} == {
+        ("PGS002765", "EUR"),  # hypertension
+        ("PGS003867", "CSA"),  # type 2 diabetes
+        ("PGS003867", "EAS"),
+    }
+
+
 def test_only_an_evaluation_with_enough_people_raises_the_grade() -> None:
     """BR-264: listed from 100 cases (1,000 people for a measured trait) on; another one leaves
     the group without a listed one."""
@@ -260,6 +281,7 @@ def test_a_weak_score_names_the_more_exact_test_or_says_there_is_none() -> None:
     tests = {s.condition: s.exact_test or "" for s in research}
     for condition, test in {
         "coeliac disease": "while still eating gluten",
+        "MASLD (fatty liver disease)": "can miss a small amount",
         "intracranial aneurysm": "MR or CT angiography",
         "uterine fibroids": "ultrasound",
         "hearing loss": "hearing test",
@@ -270,6 +292,9 @@ def test_a_weak_score_names_the_more_exact_test_or_says_there_is_none() -> None:
     for condition in ("glioma", "intracranial aneurysm", "endometrial cancer"):
         assert "not for a score" in tests[condition], condition
     assert not [s.pgs_id for s in research if "exact test" in s.why]
+    (coeliac,) = (s.why for s in research if s.condition == "coeliac disease")
+    assert coeliac.startswith("Genokeeper's HLA-DQ result goes first")
+    assert "most of these people never get the disease" in coeliac
     with pytest.raises(ValueError, match="PGS000001: exact_test"):
         parse_scores(_SCORE + 'exact_test = " "\n')
 
