@@ -155,6 +155,11 @@ def test_grounding_gene_and_condition(
         # `not_provided` names no MedlinePlus condition and adds nothing.
         Source("medlineplus:condition:hereditary-hemochromatosis", HH_TEXT),
     ]
+    # A row about one copy names the diseases that need two under a key of their own.
+    claim = {**finding["claim"], "condition": None}
+    claim["two_copies_condition"] = finding["claim"]["condition"]
+    moved = grounding({**finding, "claim": claim}, medlineplus)
+    assert moved[1:] == grounding(finding, medlineplus)[1:]
     # A gene without a summary and a claim without a condition: the finding's own source.
     assert [s.id for s in grounding(findings["pharmcat:CYP2D6"], medlineplus)] == [
         "pharmcat:CYP2D6"
