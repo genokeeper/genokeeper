@@ -99,7 +99,7 @@ StellarPGx at commit `1952a4494f` (GitHub's archive of SBIMB/StellarPGx, sha256-
 `twesigomwedavid/stellarpgx-dev`, pinned by digest), the
 chosen scores' harmonised GRCh38 scoring files and the research scores' (a separate step,
 so that fetching one never re-fetches a chosen file; all md5-checked against the PGS
-Catalog's; slice 3g's 34 new files are 677,577,718 bytes, fetched once they were approved), the
+Catalog's, and read for what would stop pgsc_calc, which one bad file does for a whole run: `genokeeper.prs.scorefile` warns, naming the file; slice 3g's 34 new files are 677,577,718 bytes, fetched once they were approved), the
 HGDP+1kGP reference panel (16 GB, md5-checked, moved from `prefetch/1d/pgsc_calc/` when a
 copy with that md5 is there) and the panel's ancestry positions, filtered from it by plink2
 in pgsc_calc's own image. The
@@ -161,10 +161,11 @@ deletion screen unassessed with the reason and goes on; the run's tools name DEL
 and Truvari only when the screen ran.
 
 The genes these screens read are ACMG's SF v3.3 and carrier Tier 3 lists and
-`resources/genelists/screen_genes.tsv`, 774 with exons to screen: DPYD, CHEK2, every gene ClinGen gives
+`resources/genelists/screen_genes.tsv`, 805 genes with exons to screen in all: DPYD, CHEK2, every gene ClinGen gives
 haploinsufficiency score 3, 14 dominant genes it has no such score for though a lost copy is known to cause their
 disease (PAX6, EHMT1, EPCAM, SERPING1 and others; the result says why), and every recessive gene with two or more pathogenic or likely pathogenic single-gene
-deletions of 50 bp or more in ClinVar (a gene's reason is in its row; NPHP1, RUNX2 and CCM2 are added by name). STRC, SDHA and SBDS
+deletions of 50 bp or more in ClinVar (a gene's reason is in its row, and its ClinVar records are in
+`screen_genes_evidence.tsv`; NPHP1, RUNX2 and CCM2 are added by name). STRC, SDHA and SBDS
 are left out because every exon has a near copy, SLC37A4 and SHANK3 because MANE has no exon of theirs on a primary
 chromosome. Where 20% or more of a gene's exon sequence has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and some 50
 others), its results and `genotype --gene` say so. One lost
@@ -190,7 +191,7 @@ refresh` does not. The GJB6-D13S1830 deletion is a named DFNB1 carrier locus. ST
 blood type. GBA1 comes from Gauchian 1.0.2 (`gauchian`), its copies compared with Parascopy's
 over GBA1's GBAP1-homologous exons 9-11. Lp(a)'s KIV-2 count comes from KILDA 1.2.3 (`kilda`),
 as information beside the blood test. ClinGen's recessive genes at Definitive or Strong with
-no dominant curation (Tier 4, 1,309 genes) join Tier 3 in the carrier gate. `uv run genokeeper
+no dominant curation (Tier 4, 1,332 genes) join Tier 3 in the carrier gate. `uv run genokeeper
 calibrate` builds the `cnv`, `insertions` and `paralogs` tables on HG002's two libraries
 and the HG002/HG003/HG004 trio, and measures the `deletions` table again, because its exon set
 and class features change. Each depth or insertion class's chance of being false is measured
@@ -241,12 +242,14 @@ junction, by both callers with an end masked and by DELLY alone with none; and t
 or not.
 
 From `[deletions] depth_decides_from` (1 Mb) the depth decides: a heterozygous deletion that
-long halves the read depth along it, so a call whose DELLY depth ratio does not drop below
+long halves the read depth along it, so a call whose depth ratio does not drop below
 `max_depth_ratio` is withheld (unassessed, its value under `claim.withheld`) whatever its
 class's rate. From that length the ratio is taken over the bases a read can cover: DELLY counts the
 centromere and other gaps too, which can make a false call look like a loss (BR-044). The correction only ever
 raises a ratio, except where the call reaches a chromosome's end or a gap, and even a true loss would not read below
-the bound: there the inside is compared with the better-covered side alone. Such an event is one statement,
+the bound: there the inside is compared with the better-covered side alone. The ratio is DELLY's; for a call only Dysgu
+made, the same reads are counted from the alignment with samtools (BR-253). A call with no readable sequence
+beside it to compare is shown, and its reason says that the depth neither supports nor contradicts it. Such an event is one statement,
 `deletions:large:<chrom>:<pos>-<end>`, which names every gene it hits under `claim.genes_hit`, and `query --gene`
 finds it by any of them. A call the depth supports keeps a statement per gene. On public HG002 (PCR-free) all 25
 shown calls of 1 Mb or more are withheld (up to 223 Mb, ratios 0.89 to 8.3; the lowest was 0.69 before): 25
@@ -385,7 +388,7 @@ calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where Stell
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
 stored as a gene call under drugs; and PharmGKB's level 1B, 2A and 2B clinical annotations
 on drugs PharmCAT's report does not name (outside PharmCAT's genes, whatever the drug), located at their rsID's ClinVar allele and graded on our call
-there ([how](#clinpgx-direction)). Then the polygenic scores, 50 scores (11 from slice 1d, 34 from slice 3g, 5 added since) beside 26
+there ([how](#clinpgx-direction)). Then the polygenic scores, 50 scores (11 from slice 1d, 34 from slice 3g, 5 added since) beside 10
 further conditions named not covered with the reason: pgsc_calc v2.3.0 (Nextflow, offline;
 every process in its pinned image with `--network none`, checked task by task after the run,
 which refuses results it cannot verify) on a VCF of our calls at every chosen score's and the
@@ -399,23 +402,23 @@ unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, phys
 its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
 percentile. pgsc_calc runs once per batch of scoring files, each batch as many
 variants as Docker's memory holds (1 kB for each), up to 16 GB: from there on four batches for these scores and
-three for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
+four for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
 results are refused. Which scores share a batch moves Z in the fourth decimal and can move a
 percentile by a fraction of a point (pgsc_calc adds rounded sums), so a score that moved by no more
 than 0.001 in Z and one percentile point is not listed as changed, even when its decile did.
 Once a score step's results are in place and have been read, the run deletes Nextflow's work folder beside them
 (`reports/work/pgsc/<key>/work`, and `pgsc_research` for the research scores): about 23.5 and 24.7 GB on public
-HG002, of 24.5 and 27.0 that the steps held, with 45 and 27 scores; not measured with today's 50 and 48. While a step runs it needs that room. A folder an earlier version left
+HG002, of 24.5 and 27.0 that the steps held, with 45 and 27 scores; not measured with today's 50 and 93. While a step runs it needs that room. A folder an earlier version left
 goes at the next run that reuses its results. One that cannot be deleted is named in one line and tried again at the
 next run. On a Mac Docker's virtual machine keeps deleted files open, so the run empties them first, and
 their space comes back without a restart of Docker Desktop (measured on DeepVariant's step, not on this one). What
 still needs a restart: [Freeing disk](operations.md#freeing-disk).
-74 more scores outside the chosen set (`[[research_score]]`
+93 more scores outside the chosen set (`[[research_score]]`
 in `src/genokeeper/resources/pgs/scores.toml`, each with `why`) run apart, in pgsc_calc runs of
 their own, so the chosen scores' cache stays as it was, and are stored as research: validity
 limited, topic research, never actionable, returned only to `--gene`, `--marker` or `--text`
 and never on the dashboard's feed. A score for what a laboratory measures in blood (`lab_test`: 4 chosen,
-29 research) opens its reason with "not a blood test", the dashboard names it "Genetic score for" the test and
+30 research) opens its reason with "not a blood test", the dashboard names it "Genetic score for" the test and
 never puts it among what stands out, and nothing says that the blood value is high or low. A research score says little about one person, and one
 below the 0.75 overlap is still shown with its overlap: nothing is hidden, its reliability is
 stated. The target of both runs, the chosen scores' and the research scores', writes each allele on a row of
@@ -663,7 +666,7 @@ callers run on), and the screen can miss a deletion.
 1.0.2 GPLv3 at its tag (only its `master` moved to PolyForm in 2024). KILDA 1.2.3 is
 AGPL-3.0, and Scramble 1.0.2 CC BY-NC-SA 4.0: personal non-commercial use, as here, is within
 it. Each is run here for you, never redistributed, and KILDA is never served. ClinGen's
-gene-disease validity export (the Tier 4 list, dated 2026-10-30) and its region curations and
+gene-disease validity export (the Tier 4 list, dated 2026-12-29) and its region curations and
 recurrent CNV regions are CC0. Every non-normal 3d result is a screening result that needs
 confirmation, never a diagnosis. Not covered: depth events under about 1 kb (most single-exon events), target
 exons in segmental duplications without a Parascopy model, GSTT1, UGT2B17 (Parascopy's
@@ -755,23 +758,30 @@ person's diplotype is PharmCAT's own (BR-231). Of the 60 annotations at levels 1
 30 are of this kind; PharmCAT names the drug in 15 and keeps them (BR-232). The other 15 each get a gene-level
 statement, with no marker, whose genotype is PharmCAT's diplotype (`*4/*6`). ClinPGx's texts speak of pairs ("one
 copy of the \*5 allele in combination with any of the \*5, \*6, \*7, \*14, or \*16 allele"), so a text is never looked up
-by one allele: a sentence is kept only when its subject, read by a closed grammar (an allele name, "two copies of",
-"one copy of ... in combination with" other allele names), is the person's pair. A function class ("a normal function
-allele") is not read, so a sentence that names one is not matched. All 113 texts of these 15 annotations were read by eye
-against the grammar. A direction is read only where the annotation is about a toxic reaction and the sentence has one
-outcome, a risk: isoniazid and the HLA types (methazolamide, "antiepileptics", sulfamethoxazole/trimethoprim). An increased
-risk is "less favourable", a decreased one "more favourable"; an HLA type the person does not carry is a non-finding. An HLA type is read
-only where OptiType and T1K agree on it, positive or negative (PharmCAT's diplotype is OptiType's alone, and the callers must
-agree only at `HLA-B*15:02`, `*57:01` and `*58:01`); where they differ, or one made no call, it is unassessed and says so
-(the store's `hla:` rows ask the same of the types they hold). For the other
-10 (how the drug is handled: oxycodone, bupropion, rabeprazole, clobazam and others) and for tramadol, whose texts all speak of
-a dose, the statement is unassessed, the reason says "direction unclear", and ClinPGx's level is
-given in its own words ("a moderate level of evidence"). It is also unassessed where PharmCAT gives no single
-diplotype with a phenotype (CYP2D6 on HG002), where no sentence is about the pair, or where the sentences
-give no single direction. The sentence shown carries ClinPGx's caveat after it. The names are
-compared as written: where the sources spell an allele differently (NAT2 `*6J`, CYP2D6 `*1x2` against
-ClinPGx's `*1xN`) no sentence is found and the statement says so. How common the diplotype is is not given. The 7 annotations
-of genes PharmCAT does not call (HLA-C, HLA-DRB1, HLA-DPB1, CYP2A6) and the 280 of level 3 are not matched.
+by one allele, and what a text says about which pairs is not parsed. The texts are a closed set, so 58 of the 129
+texts of these annotations (those of 22 of the 24 that have a text) were read by hand into `resources/clinpgx/allele_texts.tsv`,
+twice, the second time by a reader who saw the source text only (60 rows, 58 texts; the two readings differed on two rows,
+both omissions of "two copies of", and were reconciled). A row is `text` (the first 16 hex digits of the text's SHA-256), `annotation` (the annotation's id), `gene`, `key`,
+`about` (the pairs the sentence is about, `;`-joined, each `KEY+PARTNER`: an allele name, `*` for any partner, or a function class
+`normal`, `decreased`, `no`, `increased` from `allele_function.tsv`, PharmCAT 3.5.1's own function of the allele; empty where the
+sentence is about someone else, such as a donor), `direction` (`less` or `more` favourable where the sentence says the group has an
+increased or a decreased risk of a harm than its comparison group, `none` where it is about how a drug is handled, gives two
+outcomes in opposite directions or compares no harm) and `sentences` (the numbers of the sentences shown: the statement and the
+caveat after it). No ClinPGx text is stored: the sentences are cut from the person's own download, which the hash pins.
+An annotation is read only where the table holds every one of its texts, counted as the file holds them (a column `annotation` names whose
+text a row is): one text unknown, changed, missing, doubled or dropped for a dose makes the whole annotation unassessed (a reason saying genokeeper
+has not read it), and for an HLA type never "not carried", whatever the callers saw. The `note` column says where a row follows the source's own
+slip (NAT2 `*39`). The texts without a row are those of CYP2D6 (oxycodone, mirtazapine, debrisoquine, dextromethorphan) and CYP2C9
+(acenocoumarol), whose function classes follow activity values in 3.5.1; tramadol's texts all speak of a dose and are not kept
+(`tests/test_star_alleles.py` lists them and checks the release against the table). An increased risk is "less favourable" and
+a decreased one "more favourable"; an HLA type the person does not carry is a non-finding, read only where OptiType and T1K agree on it,
+positive or negative (PharmCAT's diplotype is OptiType's alone, and the callers must agree only at `HLA-B*15:02`, `*57:01` and
+`*58:01`); where they differ, or one made no call, it is unassessed and says so (the store's `hla:` rows ask the same of the types they
+hold). A sentence about how a drug is handled is shown with the reason "direction unclear" and ClinPGx's level in its own words ("a
+moderate level of evidence"), with no more said of it. A statement is also unassessed where PharmCAT gives no single diplotype with a
+phenotype (CYP2D6 on HG002) or where no sentence read is about the pair. The names are compared as written: where the sources spell an
+allele differently (CYP2D6 `*1x2` against ClinPGx's `*1xN`) no sentence is found and the statement says so. How common the diplotype is is
+not given. The 7 annotations of genes PharmCAT does not call (HLA-C, HLA-DRB1, HLA-DPB1, CYP2A6) and the 280 of level 3 are not matched.
 
 ### What has been run on Linux x86_64
 

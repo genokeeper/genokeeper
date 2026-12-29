@@ -1,6 +1,7 @@
 import subprocess
 import sys
 from collections import Counter
+from importlib.resources import files
 
 import pytest
 
@@ -68,6 +69,32 @@ def test_screen_genes_loaded() -> None:
     assert out.stdout.strip() == "[]"
 
 
+def test_each_recessive_screen_gene_names_its_clinvar_records() -> None:
+    """BR-256: a recessive gene is screened for two or more deletions, each a ClinVar record
+    that `screen_genes_evidence.tsv` names with the count it rests on: the VCF, else the web
+    search, else one of each. A gene there with fewer is not screened."""
+    folder = files("genokeeper").joinpath("resources", "genelists")
+    lines = folder.joinpath("screen_genes_evidence.tsv").read_text().splitlines()
+    head, *rows = [line.split("\t") for line in lines if not line.startswith("#")]
+    assert head == ["gene", "rests_on", "vcf", "web"]
+    counts: dict[str, int] = {}
+    for gene, rests_on, vcf, web in rows:
+        in_vcf, in_web = set(vcf.split()), set(web.split())
+        counts[gene] = len(in_vcf | in_web)
+        assert rests_on == (
+            "vcf" if len(in_vcf) > 1
+            else "web" if len(in_web) > 1
+            else "both" if counts[gene] > 1
+            else "too few"
+        ), gene  # fmt: skip
+    screened = {
+        g.gene: int(g.reason.split()[1])
+        for g in load_screen_genes().values()
+        if g.reason.startswith("recessive; ") and g.gene != "NPHP1"
+    }
+    assert screened == {g: n for g, n in counts.items() if n > 1}
+
+
 def test_screen_genes_refuse_an_unknown_placement() -> None:
     head = "# source: x\n# version: 1\ngene\tinheritance\tplacement\treason\n"
     with pytest.raises(ValueError, match="placement"):
@@ -80,14 +107,14 @@ def test_screen_genes_refuse_an_unknown_placement() -> None:
 
 def test_tier4_list_loaded() -> None:
     """ClinGen's AR and XL curations at Definitive or Strong with no AD or SD curation at
-    Moderate or above (2026-10-30 export): 1,309 genes; `carrier_genes` is Tier 3 and
+    Moderate or above (2026-12-29 export): 1,332 genes; `carrier_genes` is Tier 3 and
     Tier 4 together, Tier 3's inheritance winning."""
     lists = load_gene_lists()
     tier4 = lists["carrier_tier4"]
-    assert len(tier4.genes) == 1309
-    assert Counter(tier4.genes.values()) == {"AR": 1160, "XL": 149}
-    assert not {"ATM", "PKD1", "RYR1", "F5"} & set(tier4.genes)
-    assert tier4.version == "2026-10-30"
+    assert len(tier4.genes) == 1332
+    assert Counter(tier4.genes.values()) == {"AR": 1182, "XL": 150}
+    assert not {"ATM", "PKD1", "RYR1", "F5", "WNK1"} & set(tier4.genes)
+    assert tier4.version == "2026-12-29"
     assert tier4.source.startswith("https://search.clinicalgenome.org/")
     carrier = carrier_genes(lists)
     tier3 = lists["carrier_tier3"].genes

@@ -1,58 +1,39 @@
 """ClinPGx's annotations of star alleles and HLA types, matched to the diplotype PharmCAT
-reported (BR-231).
+reported (BR-231, BR-258).
 
-ClinPGx keys such an annotation's texts by one allele (`*5`), but a text speaks of a pair
-("one copy of the *5 allele in combination with any of the *5, *6, *7, *14, or *16
-allele"), so a text is never looked up by one allele. `read_pair` keeps the sentences
-("Patients ... may ...") whose subject, by a closed grammar, is the person's pair, the
-alleles being the two halves of PharmCAT's diplotype label:
-
-    [carrying | with] [two copies of | one copy of | at least one copy of | one or two copies of]
-    [the] ALLELE [allele] [in combination with | in addition to PARTNER], joined by `or`
-
-PARTNER is allele names and filler words ending in `allele`; anything else (a function
-class such as "a normal function allele", a donor, an age) makes the sentence apply to
-nobody: the grammar would rather not read. A direction is the sentence's own: one outcome,
-a `risk`, increased (`LESS` favourable) or decreased (`MORE`); two sentences that disagree
-give none. What is shown is the applicable sentences and the caveats ("However, conflicting
-evidence has been reported.") of their texts. All 113 texts of the 15 annotations of the
-2026-12-05 release were read by eye (BR-231).
+A text keyed by one allele (`*5`) speaks of pairs ("one copy of the *5 allele in combination
+with any of the *5, *6, *7, *14, or *16 allele"), so it is never looked up by one allele. What
+a text says about which pairs is not parsed: the texts are a closed set, each read by hand,
+twice, the second time from the text alone, into `resources/clinpgx/allele_texts.tsv` (the
+format: docs/reference.md#clinpgx-alleles). A text is found by `digest`, the first 16 hex
+digits of its SHA-256, and its sentences are shown by number, so none of ClinPGx's text is
+stored here. A text not in the table (a refresh changed one) is `unread`: it gives no verdict,
+and never "you do not carry the HLA type". The texts of the release of 2026-12-05 without a row
+are CYP2D6's and CYP2C9's, whose function classes follow activity values.
 """
 
+import csv
+import hashlib
 import re
-from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
 
 from genokeeper.evidence.pharmgkb import LESS, MORE, Annotation
 
-_NAME = r"(?:[A-Za-z][A-Za-z0-9-]*)?(?P<n>\*[0-9][0-9A-Za-z:]*)"
-_SUBJECT = re.compile(
-    rf"(?:(?:carrying|with|carry|that carry)\s+)?(?:tuberculosis and (?:with )?)?"
-    r"(?:(?P<c>two copies of|one copy of|at least one copy of|one or two copies of)\s+)?"
-    rf"(?:the\s+)?{_NAME}(?:\s+allele)?"
-    r"(?:\s+in\s+(?:combination|addition)\s+(?:with|to)\s+(?P<p>.+))?"
-)
-_ALTERNATIVES = re.compile(
-    r"(?<!\bone)\s+or\s+(?=(?:one copy of|two copies of|at least one copy of))"
-)
-_TREATED = re.compile(r"\s+who are treated with [\w/ ]+$")
-_PATIENTS = re.compile(
-    r"(?:However, )?[Pp]atients (?P<s>.+?) may (?:have|be at|experience) "
-)
-_FILLER = {"another", "a", "an", "the", "any", "of", "one", "copy", "allele", "alleles"}
-_FILLER |= {"or", "and", "with"}
-_RISK = re.compile(
-    r"\bmay (?:have|be at|experience) (?:an? )?(?P<change>increased|decreased|higher|lower"
-    r"|reduced|greater) risk\b"
-)
-_CHANGE = re.compile(
-    r"\b(?:increased|decreased|higher|lower|reduced|greater)\b(?!\s+function)"
-)
-_UP = frozenset({"increased", "higher", "greater"})
+RESOURCES = Path(__file__).resolve().parents[1] / "resources" / "clinpgx"
+_DIRECTIONS = {"less": LESS, "more": MORE, "none": None}
 _SENTENCES = re.compile(r"(?<=\.)\s+(?=[A-Z])")
-_BRACKETS = re.compile(r"\([^)]*\)")
-# The sentence that follows a statement and doubts it.
-_CAVEAT = re.compile(r"However, (?:conflicting|contradictory|a number of)\b")
+
+
+@dataclass(frozen=True)
+class Row:
+    """A group of pairs one sentence is about (`about`: key allele, partner), the direction
+    it gives (`LESS`, `MORE`, None) and the numbers of the sentences to show."""
+
+    about: tuple[tuple[str, str], ...]
+    direction: str | None
+    sentences: tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -62,6 +43,55 @@ class PairReading:
 
     text: str
     direction: str | None
+
+
+def digest(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def split_sentences(text: str) -> list[str]:
+    return _SENTENCES.split(text)
+
+
+def parse_row(about: str, direction: str, sentences: str) -> Row:
+    pairs = [pair.split("+") for pair in about.split(";") if pair]
+    return Row(
+        tuple((key, partner) for key, partner in pairs),
+        _DIRECTIONS[direction],
+        tuple(int(i) for i in sentences.split(",") if i),
+    )
+
+
+def _tsv(name: str) -> list[dict[str, str]]:
+    with (RESOURCES / name).open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle, delimiter="\t"))
+
+
+@cache
+def readings() -> dict[str, list[Row]]:
+    """The table: each text's digest, its rows."""
+    found: dict[str, list[Row]] = {}
+    for r in _tsv("allele_texts.tsv"):
+        row = parse_row(r["about"], r["direction"], r["sentences"])
+        found.setdefault(r["text"], []).append(row)
+    return found
+
+
+@cache
+def members() -> dict[str, frozenset[str]]:
+    """Each annotation's id, the digests of the texts the table holds for it."""
+    found: dict[str, set[str]] = {}
+    for r in _tsv("allele_texts.tsv"):
+        found.setdefault(r["annotation"], set()).add(r["text"])
+    return {k: frozenset(v) for k, v in found.items()}
+
+
+@cache
+def functions() -> dict[tuple[str, str], str]:
+    """PharmCAT 3.5.1's function class of an allele, by gene and name."""
+    return {
+        (r["gene"], r["allele"]): r["function"] for r in _tsv("allele_function.tsv")
+    }
 
 
 def is_star(annotation: Annotation) -> bool:
@@ -74,65 +104,43 @@ def is_star(annotation: Annotation) -> bool:
     )
 
 
-def _partner(text: str) -> set[str] | None:
-    """The allele names of a partner phrase, None where it holds anything else."""
-    if not re.search(r"\balleles?$", text.strip()):
-        return None
-    words = re.findall(r"\*[0-9][0-9A-Za-z:]*|[A-Za-z]+", text.replace(",", " "))
-    names = {w for w in words if w[0] == "*"}
-    other = {w.lower() for w in words if w[0] != "*"}
-    return names if names and other <= _FILLER else None
+def unread(annotation: Annotation) -> bool:
+    """Whether the annotation's texts, as the file holds them, are not exactly those the
+    table holds for it: one text unknown, dropped for a dose, doubled or missing, and the
+    annotation is not read, whatever the callers saw."""
+    held = {digest(text) for text in annotation.texts.values()}
+    return len(annotation.genotypes) != len(annotation.texts) or held != members().get(
+        annotation.annotation_id, frozenset()
+    )
 
 
-def _applies(subject: str, names: Sequence[str]) -> bool:
-    """Whether a subject (one or more clauses) is the pair `names`."""
-    for clause in _ALTERNATIVES.split(_TREATED.sub("", subject)):
-        found = _SUBJECT.fullmatch(clause.strip())
-        if found is None or found["n"] not in names:
-            continue
-        if found["c"] == "two copies of":
-            if names[0] == names[1]:
-                return True
-        elif found["p"] is None:
-            return True
-        else:
-            other = list(names)
-            other.remove(found["n"])
-            partner = _partner(found["p"])
-            if partner is not None and other[0] in partner:
-                return True
-    return False
+def alleles(annotation: Annotation) -> list[str]:
+    """The key alleles of the rows of the annotation's texts."""
+    rows = (r for text in annotation.texts.values() for r in readings()[digest(text)])
+    return sorted({key for r in rows for key, _ in r.about})
 
 
-def _direction(sentence: str) -> str | None:
-    """`LESS` or `MORE` where the sentence has one outcome and it is a risk."""
-    plain = sentence.replace(", but not absent,", "")
-    if len(_CHANGE.findall(plain)) != 1:
-        return None
-    risk = _RISK.search(plain)
-    return None if risk is None else LESS if risk["change"] in _UP else MORE
+def _about(gene: str, names: tuple[str, str], key: str, partner: str) -> bool:
+    def fits(name: str) -> bool:
+        return partner in ("*", name) or functions().get((gene, name)) == partner
+
+    return (names[0] == key and fits(names[1])) or (names[1] == key and fits(names[0]))
 
 
-def read_pair(annotation: Annotation, names: Sequence[str]) -> PairReading | None:
-    """The reading of `annotation` for the pair `names` (the two halves of PharmCAT's
-    diplotype label); None where no sentence is about the pair."""
-    if len(names) != 2:
-        return None
+def read_pair(annotation: Annotation, names: tuple[str, str]) -> PairReading | None:
+    """The sentences of the annotation's texts that the table says are about the pair
+    `names` (the two halves of PharmCAT's diplotype label), None where none is; the
+    annotation's texts must not be `unread`."""
     shown: list[str] = []
     directions: list[str | None] = []
     for text in annotation.texts.values():
-        sentences = _SENTENCES.split(text)
-        about = [
-            s
-            for s in sentences
-            if (m := _PATIENTS.match(_BRACKETS.sub("", s))) and _applies(m["s"], names)
-        ]
-        if not about:
-            continue
-        caveats = [s for s in sentences if s not in about and _CAVEAT.match(s)]
-        shown += [s for s in [*about, *caveats] if s not in shown]
-        directions += [_direction(_BRACKETS.sub("", s)) for s in about]
-    if not shown:
+        sentences = split_sentences(text)
+        for row in readings().get(digest(text), ()):
+            if any(_about(annotation.gene, names, *pair) for pair in row.about):
+                shown += [s for i in row.sentences if (s := sentences[i]) not in shown]
+                directions.append(row.direction)
+    if not directions:
         return None
-    unique = set(directions)
-    return PairReading(" ".join(shown), unique.pop() if len(unique) == 1 else None)
+    return PairReading(
+        " ".join(shown), directions[0] if len(set(directions)) == 1 else None
+    )

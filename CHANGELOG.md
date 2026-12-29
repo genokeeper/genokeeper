@@ -30,12 +30,15 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **ClinPGx's results for named alleles and HLA types now show, matched to the diplotype PharmCAT called.** ClinPGx writes
   some results for alleles, such as `NAT2*5` or `HLA-B*15:02`, and not for a variant; ClinPGx's results for them were dropped without a word.
   For the 15 of 30 such results whose drug PharmCAT does not name, you now see a statement with your diplotype. ClinPGx's
-  texts speak of pairs of alleles, so only the sentence about your pair is shown, with ClinPGx's caveat after it. Where the
-  source gives a direction for a risk of a toxic reaction (isoniazid and liver injury in NAT2; severe skin reactions
-  with HLA-B types, where both HLA callers agree on the type), the statement is a finding or not; for every other result, where ClinPGx speaks of how the drug is handled
-  or of a dose, it says "direction unclear" and gives ClinPGx's level of evidence in its own words. On the public genome HG002 this
-  adds 15 statements: 4 not-a-finding (isoniazid in NAT2 *4/*6, and 3 HLA types not carried) and 11 not assessed, 5 of them
-  because CYP2D6 has no call. (BR-231)
+  texts speak of pairs of alleles, so only the sentence about your pair is shown, with ClinPGx's caveat after it. Which pairs a
+  sentence is about was read by hand, twice, for 58 texts and is kept in a table keyed by the text's hash, not parsed; a text a
+  refresh has changed, or one of whose annotation's texts is new, missing or speaks of a dose, makes the whole annotation "not read", never "you do not carry" the HLA type. Where the source gives a direction
+  for a risk of a harm (isoniazid and liver injury in NAT2; severe skin reactions with HLA-B types, where both HLA callers agree
+  on the type), the statement is a finding or not; where ClinPGx speaks of how the drug is handled it shows the sentence for your
+  pair, says "direction unclear" and gives ClinPGx's level of evidence in its own words. The texts of CYP2D6 and CYP2C9 are not
+  yet read. On the public genome HG002 this adds 15 statements: 1 with a direction (isoniazid in NAT2 *4/*6, more favourable),
+  3 HLA types not carried, 3 that show ClinPGx's sentence for the pair without a direction (CYP2C19 *1/*1 for rabeprazole and
+  clobazam, UGT1A1 *1/*1 for SN-38) and 8 not assessed, 5 of them because CYP2D6 has no call. (BR-231, BR-258, BR-259)
 - A disease that ClinGen rates below Moderate for the gene no longer keeps one copy of a variant at "no finding"
   when every other disease its ClinVar record names is dominant: the copy is now a risk, and the reason names the
   disease left out. The limits on such a risk stay: none for a truncating variant unless ClinGen says that
@@ -66,8 +69,9 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   `trait:ALDH2` says how well the body clears acetaldehyde after alcohol; no result of it means that alcohol is safe.
   `trait:Gilbert` reads the genotype behind Gilbert syndrome from PharmCAT's UGT1A1 result; it is neither a diagnosis
   nor a bilirubin level. The research scores, such as Graves' disease, varicose veins and endometriosis, come back only
-  when you ask for one. Intracranial aneurysm and uterine fibroids are named as not covered, with the reason. **Run `scripts/bootstrap.sh`
-  first**: it downloads all 124 scoring files again, about 2.2 GB, of which 52 (658 MB) are new. The score steps run again and take longer, and the slice 3f
+  when you ask for one. **Run `scripts/bootstrap.sh`
+  first**: it downloads all 143 scoring files again, about 2.4 GB, of which 71 (797 MB) are new, and names a file that
+  the scoring program could not read. The score steps run again and take longer, and the slice 3f
   calibration table must be built again (`genokeeper calibrate --only slice3f`): until then what it gates, such as HLA
   and blood groups, is not assessed.
 - **A genetic score for a blood test now says that it is not one.** The scores for LDL and HDL cholesterol,
@@ -81,6 +85,13 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   has one that our list left out. The reason now says where the listed evaluations were made and that the score is likely
   less accurate elsewhere. Sixteen more research scores now list those evaluations or give the accuracy measured in
   other groups (BR-264 for the chosen ones).
+- **Sixteen conditions that had no score now have a research score, each with how weak it is.** They are coeliac disease,
+  basal cell carcinoma, psoriasis, the FEV1/FVC ratio, hair colour (four scores), lipoprotein(a), intraocular pressure,
+  fatty liver disease, glioma, enlarged prostate (for men), kidney stones, sleep duration, hearing loss, cataract,
+  intracranial aneurysm and uterine fibroids (for women). They were "not covered" before. The strong ones are few: coeliac
+  disease, red hair and, in Europeans, lipoprotein(a). The fibroid score reads only about three quarters of its variants. The
+  aneurysm score hardly tells who has one, and its authors advise against using it in care. The psoriasis, light brown hair
+  and fatty liver scores lose their most telling variant, and say so (BR-268).
 - **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
   now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
   `--sex`, or could not be measured, both are not assessed and the reason says so (BR-238, BR-251). A man with an
@@ -164,8 +175,9 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   each such call is one "not graded" line that names its genes. On HG002, 97 lines become 25, and the DPYD one is
   gone (BR-044). A real loss of a chromosome's end, which the check held back, is now shown. The first
   `genokeeper refresh` after the update lists the old lines as removed; `changes --gene` finds the new one by any of its
-  genes.
-- **Large deletions, copy-number changes and insertions are now looked for in 774 genes, before 191.** Added are the
+  genes. A call that long which only Dysgu made is now checked the same way, with the reads counted from the alignment;
+  before, nothing checked it. A call with nothing beside it to compare says so (BR-253).
+- **Large deletions, copy-number changes and insertions are now looked for in 805 genes, before 191.** Added are the
   genes where ClinGen says that losing one copy causes disease (NF1, ATM, BRIP1, RAD51C, RAD51D, CDH1, SPAST and
   MECP2 among them), 14 more where a lost copy is a known cause of disease though ClinGen's list has no such rating
   (PAX6, EHMT1, RUNX2, EPCAM, SERPING1 among them), and the recessive genes for which ClinVar has at least two disease-causing deletions; one lost
@@ -173,6 +185,11 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   of them false: the public genome HG002 gets five more, two deletions and three copy-number changes. Each line gives its
   chance of being false and the test that would confirm it. STRC, SDHA, SBDS and SHANK3 cannot be checked
   this way, and where much of a gene has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and others) the result says so.
+  The ClinVar records behind each recessive gene are now listed in `screen_genes_evidence.tsv` (BR-256).
+- **23 more genes count for carrier status, 1,332 instead of 1,309 beside ACMG's own list**, after ClinGen's gene list
+  of 2026-12-29: 24 are new (C1QC, C1S, CLDN19, CYP24A1, DARS1, EPRS1, SLC34A3, ST3GAL3 and VPS13A among them), and WNK1
+  leaves because ClinGen now also names a dominant disease for it. The rule for GAA (Pompe disease) is ClinGen's version
+  2.1; its number did not change (BR-190).
 - The calibration of large deletions no longer counts the calls that check withholds, and the calibration of
   insertions treats an insertion as one point, whatever its length, so its rates of false calls come out slightly
   lower (BR-037). **Run `uv run genokeeper calibrate` again**: the `deletions`, `insertions` and `cnv` tables have to
