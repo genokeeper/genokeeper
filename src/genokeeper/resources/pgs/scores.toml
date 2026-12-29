@@ -16,11 +16,12 @@
 # published threshold: below it an accuracy is too uncertain to grade by. And its 95% interval must
 # exclude no effect, and its people must have taken no part in building the score.
 # tests/fixtures/pgs_evaluations.tsv holds each one's sample, interval and how its independence is
-# known, and tests hold the three rules. Where it is not known, see BR-290.
-# uncounted_evaluations: one that fails either of the first two rules, in a group with none listed, and why; the row's
+# known, and tests hold the three rules. One whose independence is not known is listed only beside a
+# known one in the same group (BR-290).
+# uncounted_evaluations: one that fails a rule, in a group with none listed, and why; the row's
 # reason says it and the grade ignores it. Only published numbers stand in it.
 # A research score is limited anyway, so its list keeps all.
-# exact_test: for a weak score that is not for a laboratory test, the test that is more exact, or that there is
+# exact_test: for a weak score that is not for a laboratory test, and for one whose evaluation may not be independent, the test that is more exact, or that there is
 # none; general medical knowledge, compared with a second list made without seeing this one (2026-12-29).
 # heaviest_unread: the percent of the score's squared weights that its heaviest variant holds,
 # where pgsc_calc never reads that variant: its alleles are A and T or C and G, it is not on
@@ -68,25 +69,29 @@ licence = "PGS obtained from the Catalog should be cited appropriately, and used
 
 # No multi-ancestry hypertension score has a single-ancestry evaluation (the multi-ancestry
 # PRSsum, PGS004236, is evaluated only in mixed sample sets): this European one is
-# evaluated in FinnGen, outside its UK Biobank GWAS.
+# evaluated in FinnGen; whether its GWAS (UK Biobank and ICBP) has some of the same Finns is BR-290.
 [[score]]
 pgs_id = "PGS002765"  # SBP_prscs, 1,077,894 variants, PRS-CS
 condition = "hypertension"
 trait_efo = "MONDO_0005044"  # hypertensive disorder
 publication = "Mars N et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2022.10.009"
 development_ancestry = "GWAS EUR 100%"
-evaluations = [["PPM014965", "EUR"]]
+evaluations = []
+uncounted_evaluations = [["PPM014965", "EUR", "whether its people took part in building the score is not known"]]
+exact_test = "the more exact test: blood pressure measured at home over several days, or by a cuff worn for 24 hours"
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 
 # Five-ancestry GWAS, evaluated by another publication (Ritchie 2024) in every population
-# code but CSA's mixed South-East Asian set.
+# code; the East Asian one may not be independent (BR-290).
 [[score]]
 pgs_id = "PGS003867"  # T2D_PRScs_ARB, 1,068,166 variants, PRS-CS
 condition = "type 2 diabetes"
 trait_efo = "MONDO_0005148"  # type 2 diabetes mellitus
 publication = "Shim I et al., Nature Communications 2023, doi:10.1038/s41467-023-41985-1"
 development_ancestry = "GWAS EUR 51.1%, EAS 28.4%, SAS 8.3%, AFR 6.6%, AMR 5.6%"
-evaluations = [["PPM021415", "EUR"], ["PPM021443", "EUR"], ["PPM021466", "AFR"], ["PPM021492", "AMR"], ["PPM021535", "CSA"], ["PPM021513", "EAS"], ["PPM022895", "MID"]]
+evaluations = [["PPM021415", "EUR"], ["PPM021443", "EUR"], ["PPM021466", "AFR"], ["PPM021492", "AMR"], ["PPM021535", "CSA"], ["PPM022895", "MID"]]
+uncounted_evaluations = [["PPM021513", "EAS", "some people of the same Singapore study took part in building the score, and whether the people tested are among them is not known"]]
+exact_test = "the more exact test: a blood test for HbA1c or fasting glucose"
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 
 # A multi-ancestry GLGC meta-analysis built without UK Biobank, so its evaluation there is

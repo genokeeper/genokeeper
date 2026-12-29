@@ -403,9 +403,9 @@ unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, phys
 its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
 percentile. A score is "moderate" in an ancestry group where it has an evaluation with at least 100 cases (1,000
 people for a measured trait), a bound chosen here and not a published threshold, where the 95% interval
-excludes no effect, and where the people tested took no part in building the score (for three grades that is not known: BR-290).
-An evaluation that fails either of the first two rules does not count, and the reason names it with its numbers where the group
-has no other. A weak score that is not for a laboratory test also names the more exact test, or says that there is none. Thirteen scores never have their heaviest variant read (its letters do not say which strand they
+excludes no effect, and where the people tested took no part in building the score. An evaluation that fails a rule does not count, and the
+reason names it with why where the group has no other. Where the last is not known for any evaluation of the group the grade is "limited" (hypertension in
+Europeans, type 2 diabetes in East Asians: BR-290), and the more exact test is named. A weak score that is not for a laboratory test also names the more exact test, or says that there is none. Thirteen scores never have their heaviest variant read (its letters do not say which strand they
 are on, or it is not on chr1-22): the reason says so, with the share of the score's squared weights it holds, and the grade
 stays (BR-268). Before the first score step the run reads every scoring file, once per set of files, which can take minutes: a
 file pgsc_calc could not read leaves its own score unassessed, with what is wrong, and the others are computed. When no chosen score's

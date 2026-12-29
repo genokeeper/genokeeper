@@ -1279,6 +1279,29 @@ def test_a_group_with_only_a_small_evaluation_reads_its_size() -> None:
     assert prs_validity(score, _result(0.9, "EUR")) == (Validity.MODERATE, None)
 
 
+def test_a_score_without_a_counted_evaluation_says_so(tmp_path: Path) -> None:
+    score = replace(
+        CAD,
+        evaluations=(),
+        uncounted_evaluations=(("PPM000002", "EUR", "why"),),
+        development_ancestry="GWAS EUR 100%",
+    )
+    none = "no evaluation listed for it counts for the grade"
+    small = "; the one in EUR does not count for the grade: why"
+    assert prs_validity(score, _result(0.9, "EUR")) == (
+        Validity.LIMITED,
+        f"{none}, and EUR is the ancestry it was mostly built on{small}",
+    )
+    assert prs_validity(score, _result(0.9, "AFR")) == (
+        Validity.LIMITED,
+        f"{none}, and AFR is where it is likely less accurate",
+    )
+    source = PrsSource([score], {CAD.pgs_id: _result(0.9)}, apoe=())
+    con, _ = _store(tmp_path, source)
+    row = _statement(con, f"pgsc_calc:{CAD.pgs_id}")
+    assert row["source_level"] == "no PGS Catalog evaluation that counts"
+
+
 def test_a_weak_scores_row_says_the_more_exact_test(tmp_path: Path) -> None:
     said = "the more exact test: a scan"
     weak = replace(CAD, weak=True, exact_test=said)

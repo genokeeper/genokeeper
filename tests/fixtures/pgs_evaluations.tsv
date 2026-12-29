@@ -10,10 +10,10 @@
 # on both sides and none is on both. paper: the paper of the evaluation, the score or its GWAS says so, or names all its samples
 # without this one. reasoned: neither, but `because` says why it may count. not known: neither. shared: they did take part.
 # Read 2026-12-29.
-# independent: how it is known that the people tested took no part in building the score. cohorts: the catalog names the cohorts
-# on both sides and none is on both. paper: the paper of the evaluation, the score or its GWAS says so, or names all its samples
-# without this one. reasoned: neither, but `because` says why it may count. not known: neither. shared: they did take part.
-# Read 2026-12-29.
+# March 2022: "All of Us released its first set of genomic data in March 2022" (doi:10.1126/scitranslmed.ade9214).
+# Its GWASs that came out later were received on 2021-04-26 (doi:10.1038/s41588-022-01233-6) and 2021-12-15
+# (doi:10.1038/s41586-022-05165-3).
+# formed from: "combining two existing population-based studies", one of them that program (blog.nus.edu.sg/sphs, "Multi-ethnic Cohort Phase 1").
 pgs_id	ppm	ancestry	people	cases	measure	estimate	low	high	source	independent	because
 PGS000018	PPM000034	EUR	1964	974	ratio	1.74	1.57	1.93	catalog	cohorts	tested in MHI, built on 58 other cohorts
 PGS000018	PPM000036	EUR	5762	173	ratio	1.75	1.49	2.05	catalog	cohorts	tested in CARTaGENE, built on 58 other cohorts
@@ -28,13 +28,13 @@ PGS005168	PPM030619	AMR	40219	1449	ratio	1.34	1.272	1.412	ours	paper	the GWAS's 
 PGS005168	PPM030628	EAS	6832	198	ratio	1.64	1.424	1.889	ours	paper	the GWAS's paper does not name this cohort
 PGS005168	PPM030625	CSA	3806	90	ratio	1.28	1.038	1.578	ours	paper	the GWAS's paper does not name this cohort
 PGS002765	PPM014965	EUR	39444		ratio	1.57	1.51	1.62	catalog	not known	the GWAS includes FINRISK; whether these people are in FinnGen is not said
-PGS003867	PPM021415	EUR	109021	10069	ratio	1.84	1.8	1.88	catalog	reasoned	the GWAS was published in May 2022, the first All of Us genomes were released in March 2022
-PGS003867	PPM021443	EUR	38941	726	ratio	1.95	1.81	2.1	catalog	not known	the GWAS's cohorts are not named; it has British samples
-PGS003867	PPM021466	AFR	44346	5663	ratio	1.37	1.33	1.41	catalog	reasoned	the GWAS was published in May 2022, the first All of Us genomes were released in March 2022
-PGS003867	PPM021492	AMR	33652	4033	ratio	1.72	1.65	1.78	catalog	reasoned	the GWAS was published in May 2022, the first All of Us genomes were released in March 2022
-PGS003867	PPM021535	CSA	852	194	ratio	1.52	1.29	1.81	catalog	not known	the GWAS's cohorts are not named; it has samples from Singapore
-PGS003867	PPM021513	EAS	1149	205	ratio	1.42	1.22	1.66	catalog	not known	the GWAS's cohorts are not named; it has samples from Singapore
-PGS003867	PPM022895	MID	2143	199	ratio	1.576	1.353	1.837	catalog	reasoned	the GWAS has no sample from Qatar or the Middle East
+PGS003867	PPM021415	EUR	109021	10069	ratio	1.84	1.8	1.88	catalog	paper	the GWAS's supplement (table 2) names all its samples, without All of Us
+PGS003867	PPM021443	EUR	38941	726	ratio	1.95	1.81	2.1	catalog	paper	the GWAS's supplement (table 2) names all its samples, without INTERVAL
+PGS003867	PPM021466	AFR	44346	5663	ratio	1.37	1.33	1.41	catalog	paper	the GWAS's supplement (table 2) names all its samples, without All of Us
+PGS003867	PPM021492	AMR	33652	4033	ratio	1.72	1.65	1.78	catalog	paper	the GWAS's supplement (table 2) names all its samples, without All of Us
+PGS003867	PPM021535	CSA	852	194	ratio	1.52	1.29	1.81	catalog	paper	the GWAS's supplement (table 2) names all its samples, without this cohort: its South Asians from Singapore are of the Singapore Indian Eye Study
+PGS003867	PPM021513	EAS	1149	205	ratio	1.42	1.22	1.66	catalog	not known	the GWAS has the Singapore Prospective Study Program, which this cohort was partly formed from
+PGS003867	PPM022895	MID	2143	199	ratio	1.576	1.353	1.837	catalog	paper	the GWAS's supplement (table 2) names all its samples, without one from Qatar
 PGS003978	PPM019139	EUR	423596		z	210.9	208.9	212.9	ours	reasoned	the GWAS is the version without UK Biobank
 PGS003978	PPM019141	EAS	1480		z	10.74	8.784	12.7	ours	reasoned	the GWAS is the version without UK Biobank
 PGS003978	PPM019144	EAS	68978		z	67.98	66.02	69.94	ours	not known	the GWAS's cohorts are not named; it has samples from Taiwan
@@ -64,12 +64,12 @@ PGS002724	PPM020274	AMR	6785		ratio	1.08	0.85	1.36	catalog	paper	the paper: eval
 PGS001790	PPM009294	EUR	358905	6285	z	20.13	18.17	22.09	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
 PGS003972	PPM019135	EUR	7324	1887	AUROC	0.66	0.6451	0.6749	ours	paper	the paper: validation cohorts that were not in the meta-analysis
 PGS003972	PPM019136	EUR	3768	663	AUROC	0.64	0.6156	0.6644	ours	paper	the paper: validation cohorts that were not in the meta-analysis
-PGS005217	PPM022605	EUR	119167	7572	ratio	1.25	1.22	1.27	catalog	reasoned	the catalog names All of Us for none of its GWASs, and most are older than its genomes
-PGS005217	PPM022603	AFR	51691	3043	ratio	1.11	1.06	1.16	catalog	reasoned	the catalog names All of Us for none of its GWASs, and most are older than its genomes
-PGS005217	PPM022606	AMR	39576	1652	ratio	1.19	1.13	1.25	catalog	reasoned	the catalog names All of Us for none of its GWASs, and most are older than its genomes
-PGS005217	PPM022608	CSA	2289	66	ratio	1.34	1.02	1.74	catalog	reasoned	the catalog names All of Us for none of its GWASs, and most are older than its genomes
-PGS005217	PPM022607	MID	509	20	ratio	1.04	0.62	1.75	catalog	reasoned	the catalog names All of Us for none of its GWASs, and most are older than its genomes
-PGS005217	PPM022604	EAS	5268	114	ratio	0.98	0.78	1.22	catalog	reasoned	the catalog names All of Us for none of its GWASs, and most are older than its genomes
+PGS005217	PPM022605	EUR	119167	7572	ratio	1.25	1.22	1.27	catalog	reasoned	every GWAS of it was submitted or published before March 2022, when the first All of Us genomes were released
+PGS005217	PPM022603	AFR	51691	3043	ratio	1.11	1.06	1.16	catalog	reasoned	every GWAS of it was submitted or published before March 2022, when the first All of Us genomes were released
+PGS005217	PPM022606	AMR	39576	1652	ratio	1.19	1.13	1.25	catalog	reasoned	every GWAS of it was submitted or published before March 2022, when the first All of Us genomes were released
+PGS005217	PPM022608	CSA	2289	66	ratio	1.34	1.02	1.74	catalog	reasoned	every GWAS of it was submitted or published before March 2022, when the first All of Us genomes were released
+PGS005217	PPM022607	MID	509	20	ratio	1.04	0.62	1.75	catalog	reasoned	every GWAS of it was submitted or published before March 2022, when the first All of Us genomes were released
+PGS005217	PPM022604	EAS	5268	114	ratio	0.98	0.78	1.22	catalog	reasoned	every GWAS of it was submitted or published before March 2022, when the first All of Us genomes were released
 PGS001796	PPM009300	EUR	356269	6549	z	36.44	34.48	38.4	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
 PGS001796	PPM009310	AFR	6137	120	z	2.291	0.3315	4.251	ours	paper	the paper: the GWAS leaves out the biobank it is tested in
 PGS001792	PPM009296	EUR	347396	1266	z	22.91	20.95	24.87	ours	paper	the paper: the GWAS leaves out the biobank it is tested in

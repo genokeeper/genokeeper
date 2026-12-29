@@ -165,6 +165,11 @@ def prs_validity(score: Score, result: ScoreResult) -> tuple[Validity, str | Non
             for _, group, why in score.uncounted_evaluations
             if group == result.population
         )
+        if not score.evaluations:
+            return Validity.LIMITED, (
+                "no evaluation listed for it counts for the grade, and"
+                f" {result.population} is {there}{uncounted}"
+            )
         return Validity.LIMITED, (
             f"the evaluations listed for it are in {', '.join(known)}, none in"
             f" {result.population}, {there}{uncounted}"
@@ -234,7 +239,9 @@ def _statement(
         "claim": json.dumps(claim, ensure_ascii=False),
         "validity": str(validity),
         "source_level": "PGS Catalog evaluations in "
-        + ", ".join(sorted(score.evaluation_ancestry)),
+        + ", ".join(sorted(score.evaluation_ancestry))
+        if score.evaluations
+        else "no PGS Catalog evaluation that counts",
         "reason": "; ".join(reasons) or None,
         "effect": effect,
         "actionable": False,

@@ -1155,7 +1155,8 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   user's closest population; `limited` means it was not (or the population was assigned
   with low confidence, `validity.reason`): say the percentile is less certain there. An
   evaluation with fewer than 100 cases (1,000 people for a measured trait) does not count, nor
-  does one whose 95% interval includes no effect: the reason says it "does not count for the grade", and why. The bound is
+  does one whose 95% interval includes no effect, nor one where it is not known whether its people took part in building
+  the score, when the group has no other: the reason says it "does not count for the grade", and why. The bound is
   Genokeeper's choice. No clear effect is not proof that the score does not work there.
 - Quote `match_rate`. A score below 0.75 is unassessed, its `reason` the overlap. The value
   pgsc_calc computed is kept under `claim.withheld` (`value`: `decile`, `percentile`,

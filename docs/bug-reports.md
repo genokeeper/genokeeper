@@ -143,7 +143,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-273](bugs/BR-273.md) | low | dashboard | After a group's button the keyboard focus falls to the page, and the chip that clears the group is named only by a × | 2026-12-29 |
 | [BR-275](bugs/BR-275.md) | medium | grading | In IFT140 a truncating ClinVar variant at one copy is "no finding", while a deletion there is a risk of kidney disease | 2026-12-29 |
 | [BR-279](bugs/BR-279.md) | low | evidence | Two results read a screen's call on both copies as real, though no table measures its zygosity | 2026-12-29 |
-| [BR-290](bugs/BR-290.md) | medium | polygenic scores | Three polygenic score grades rest on an evaluation whose people may have taken part in building the score | 2026-12-29 |
+| [BR-290](bugs/BR-290.md) | medium | polygenic scores | Two polygenic scores are graded limited in one group each because it is not known whether the people tested took part in building the score | 2026-12-29 |
 
 ## Partially fixed (15)
 
