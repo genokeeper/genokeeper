@@ -15,7 +15,7 @@ from importlib.resources import files
 from typing import Any
 
 from genokeeper.repeats.loci import RepeatClass
-from genokeeper.sources.repeats import REPEATS_TOOL
+from genokeeper.sources.repeats import REPEATS_TOOL, SECOND_UNSETTLED
 from genokeeper.store.db import Kind, Topic
 
 SENSITIVE_FILE = "sensitive.tsv"
@@ -107,6 +107,14 @@ def sensitive(
     return bool(named) and all(about)
 
 
+def own_condition(finding: dict[str, Any]) -> bool:
+    """Whether a finding is about the person's own condition: one under risks (an expanded
+    dominant repeat, no SMN1 copy, both alleles of a recessive repeat), or a repeat whose
+    second allele is not settled, which may be. Never a word about carrying."""
+    reason = finding["validity"]["reason"] or ""
+    return finding["topic"] == Topic.RISKS or SECOND_UNSETTLED in reason
+
+
 def _audience(
     statement: dict[str, Any], claim: dict[str, Any], typical: bool
 ) -> Audience | None:
@@ -121,13 +129,11 @@ def _audience(
         note = claim.get("type") == "pharmgkb_clinical_annotation"
         first = level.startswith("ClinPGx level 1")
         return Audience.INTEREST if note and not first else Audience.PRESCRIBER
-    if statement["topic"] == Topic.CARRIER:
-        return Audience.FAMILY
     # A score and a single research association place nobody among the ill.
     research = claim.get("type") in ("pgs", "gwas_association")
-    if statement["topic"] == Topic.RISKS and not research:
+    if own_condition(statement) and not research:
         return Audience.DOCTOR
-    return Audience.INTEREST
+    return Audience.FAMILY if statement["topic"] == Topic.CARRIER else Audience.INTEREST
 
 
 def labels(statement: dict[str, Any]) -> dict[str, Any]:

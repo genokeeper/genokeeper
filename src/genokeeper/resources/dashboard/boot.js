@@ -14,12 +14,12 @@ function render() {
     document.getElementById(`${name}-view`).hidden = name !== state.tab;
   }
   const { render: draw, search: searches } = TABS[state.tab];
-  document.getElementById("search").hidden = document.getElementById("chips").hidden = !searches;
+  for (const id of ["search", "chips", "groups"]) document.getElementById(id).hidden = !searches;
   draw();
 }
 
 // The view in the URL's hash, `#tab=<name>&rel=0..2&ev=0..3&tier=first|all&topic=<topic>
-// &q=<text>`, so a link opens one exact view (from file:// too); an unknown key or value is ignored.
+// &for=<group>&q=<text>`, so a link opens one exact view (from file:// too); an unknown key or value is ignored.
 const HASH_SCALES = bare({ rel: "reliability", ev: "validity" });
 function readHash() {
   for (const pair of location.hash.replace(/^#/, "").split("&")) {
@@ -39,7 +39,10 @@ function readHash() {
     } else if (key === "tier" && ["first", "all"].includes(value)) [tab.tier, state.chosen] = [value, true];
     else if (key === "topic" && `${state.reliability}|${state.validity}|${value}` in data.views) state.topic = value;
     else if (key === "q") state.search = value;
+    else if (key === "for" && value in GROUPS) state.group = value;
   }
+  // Folded to one line by a link that carries a filter, so that its row is in view.
+  document.getElementById("groups").open = !(state.search || state.topic || state.group);
 }
 
 // The view written back when a control moves, replacing the history entry; the default pair
@@ -51,6 +54,7 @@ function writeHash() {
   if (pair) parts.push(`rel=${SCALES.reliability.indexOf(state.reliability)}`, `ev=${SCALES.validity.indexOf(state.validity)}`);
   if (state.tab === "changes" && (tab.tier === "all" || (state.chosen && !pair))) parts.push(`tier=${tab.tier}`);
   if (state.topic) parts.push(`topic=${encodeURIComponent(state.topic)}`);
+  if (state.group) parts.push(`for=${state.group}`);
   if (state.search) parts.push(`q=${encodeURIComponent(state.search)}`);
   history.replaceState(null, "", `#${parts.join("&")}`);
 }
@@ -94,7 +98,7 @@ const CELLS = [...SCALES.reliability].reverse().flatMap((r) => SCALES.validity.m
 // An edited hash is the view, read from the defaults as on load; `replaceState` fires no
 // `hashchange`, so writing the view back never loops.
 window.addEventListener("hashchange", () => {
-  Object.assign(state, { reliability, validity, topic, search: "", tab: "feed", chosen: false });
+  Object.assign(state, { reliability, validity, topic, search: "", group: "", tab: "feed", chosen: false });
   tab.tier = "first";
   readHash();
   search.value = state.search;
