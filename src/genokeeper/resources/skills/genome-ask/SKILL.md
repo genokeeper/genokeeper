@@ -884,9 +884,17 @@ Each finding has these keys:
   and ClinPGx's annotations below level 1), or `typical` (`typical` is true); null for a
   statement that is not a finding. It is not a grade: the evidence and the reliability are.
 - `typical` — whether a drug-gene, repeat or APOE result is an ordinary one by its source's words, not always the
-  commonest; the dashboard folds it; false for any other result says nothing. Of a drug gene say "the guideline asks
-  for no change at this result", never that the gene or the response to a drug is typical or normal: the rest of
-  the gene and a drug's safety are not covered.
+  commonest; the dashboard folds it; false for any other result says nothing. Of a drug gene say only what
+  its guidelines say at this result, in these words and by its gene:
+  - "the guideline asks for no change at this result": ABCG2, CYP2B6, CYP2C9, DPYD, G6PD, HLA-A, HLA-B, NUDT15,
+    SLCO1B1, TPMT;
+  - "the guideline asks for no other dose or medicine, but adds advice for whoever prescribes it": CACNA1S, CFTR,
+    MT-RNR1, RYR1, UGT1A1 (atazanavir alone; for its other medicines, no recommendation);
+  - "the guideline gives no recommendation for this result": CYP3A4;
+  - any other gene: the stored result alone, and no word on what a guideline asks for.
+
+  Never say that the gene or the response to a drug is typical or normal: the rest of the gene and a drug's
+  safety are not covered.
 - `sensitive` — whether it is about dementia or another brain disease that starts late in life
   and that no treatment stops (APOE, HTT, C9orf72, the late ataxias' repeats, the Alzheimer's
   and Parkinson's scores). It says nothing about what was found, and it is a hint: a result on

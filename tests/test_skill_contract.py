@@ -20,7 +20,7 @@ from fixtures.contract import CHANGES_CONTRACT, CONTRACT, GENOTYPE_CONTRACT, key
 from fixtures.run_context import run_context
 from fixtures.store_mini import Row, seed, seed_coverage
 
-from genokeeper import cli
+from genokeeper import cli, guidelines
 from genokeeper.ancestry.archaic import ArchaicShare
 from genokeeper.bloodgroups import DEPENDS, SystemCall
 from genokeeper.calibrate.ancestry_fine import AncestryFineTable
@@ -28,6 +28,7 @@ from genokeeper.calibrate.tables import NOT_CALIBRATED as DOSAGE_NOT_CALIBRATED
 from genokeeper.carrier import genotype
 from genokeeper.changes import report
 from genokeeper.config import load_grading
+from genokeeper.dashboard import messages
 from genokeeper.evidence.clinvar import (
     BOTH_COPIES_NOTE,
     BOTH_COPIES_NOTES,
@@ -651,9 +652,10 @@ def test_skill_forbids_dosing() -> None:
     assert '"covered in slice 1b"' not in flat
     assert "drug-response classifications are not findings until then" not in flat
     # Every line of the skill that speaks of a dose forbids one (`dosage` is the genotype's
-    # copy count, not a dose).
+    # copy count, not a dose; the Medicines tab's words for advice ask for no other one).
+    advice = messages("en")["medicine_states"]["advice"]
     for line in text.splitlines():
-        if DOSING.search(line.replace("dosage", "")):
+        if DOSING.search(line.replace("dosage", "").replace(advice, "")):
             assert re.search(r"never|no dosing|holds no", line, re.IGNORECASE), line
 
 
@@ -1437,3 +1439,41 @@ def test_coverage_note_is_the_one_query_writes(tmp_path: Path) -> None:
     note = query(con, None, Filters(gene="PMS2")).to_json()["coverage"]["note"]
     assert note == "not reliably assessed: 82% callable"
     assert f"`{note}`" in " ".join(SKILL.read_text().split())
+
+
+def test_the_skill_says_of_a_drug_gene_what_its_guidelines_say() -> None:
+    """At its ordinary result, in the words of the Medicines tab: "no change" only where a
+    guideline says so; a gene in no list gets no word on what a guideline asks for."""
+    ordinary = [
+        ("Normal Metabolizer", "*1/*1", "2.0"),
+        ("Normal Function", "*1/*1", None),
+        ("Normal", "B (reference)/B (reference)", None),
+        ("Uncertain Susceptibility", "Reference/Reference", None),
+        ("ivacaftor non-responsive in CF patients", "Reference/Reference", None),
+        ("normal risk of aminoglycoside-induced hearing loss", "Reference", None),
+        *((f"*{a} negative", "*07:02/*08:01", None) for a in ("31:01", "15:02", "57:01", "58:01")),
+    ]  # fmt: skip
+    asks = guidelines.Asks
+    states = {asks.NONE: "no_change", asks.ADVICE: "advice", asks.SILENT: "no_recommendation"}  # fmt: skip
+    text = " ".join(SKILL.read_text().split())
+    told: dict[str, set[str]] = {}
+    for asked, state in states.items():
+        words = re.escape(messages("en")["medicine_states"][state])
+        found = re.search(rf'- "{words}": (.*?);(?= - )', text)
+        assert found, state
+        told[asked] = set(re.findall(r"\b[A-Z][A-Z0-9-]{2,}\b", found[1]))
+    genes = {gene for name in guidelines.covered() for gene in guidelines.used(name)}
+    expected: dict[str, set[str]] = {asked: set() for asked in states}
+    for gene in genes - {
+        "CYP4F2",
+        "VKORC1",
+    }:  # warfarin's advice holds whatever was read
+        found_asks = [
+            guidelines.of_gene(gene, {"phenotype": p, "diplotype": d, "activity_score": s}, {})
+            for p, d, s in ordinary
+        ]  # fmt: skip
+        said = set[guidelines.Asks]().union(*found_asks)
+        if said and asks.CHANGE not in said:
+            strongest = next(a for a in (asks.NONE, asks.ADVICE, asks.SILENT) if a in said)  # fmt: skip
+            expected[strongest].add(gene)
+    assert told == expected
