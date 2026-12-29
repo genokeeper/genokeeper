@@ -209,10 +209,16 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   search for runs of homozygosity (73 to 102 minutes on HG002); the alignment and the variant calling stay.
 - **Drug genes can use which copy a variant is on.** Two variants of one gene matter differently on one copy than on
   both, and PharmCAT then answers "A or B". Genokeeper reads this from the DNA reads, but passed it on only once
-  calibration had compared 20 pairs of variants, and it compared one. It now compares all of them in the drug genes
-  (415 pairs on HG002, none wrong), so after the next `uv run genokeeper calibrate` PharmCAT gets it and some of
-  those answers can become one (BR-036). The table `slice3f` has to be built anew. The alignment and the variant calling
-  are not repeated.
+  calibration had compared 20 pairs of variants, and it compared one. It now compares all of them in the drug genes, on the
+  public genome HG002 (412 pairs, none wrong) and on both its parents, so after the next `uv run genokeeper calibrate`
+  PharmCAT gets it and some of those answers can become one (BR-036). A gene in which the reads and the known answer
+  disagree once stays as it is now: on HG002's father that is DPYD, 1 of 160 pairs. Where a result rests on this, its reason
+  says on how many pairs of variants it was checked in that gene, or on none (BR-265). A variant whose own call is
+  doubtful (a chance of more than 1% of being wrong) is no longer placed on a copy, nor used to join two others, here
+  and for two disease-causing variants of one gene. Measured on neighbouring single-letter variants only: on
+  HG002 wrong answers fell from 154 to 73 of about 135,000 pairs, on HG002's father from 62 to 59 of about 51,000, which
+  is no clear gain. About 2 in 100 pairs that had a right answer now read "phase unknown" (BR-274). The table `slice3f` has to be built anew. The alignment and the variant
+  calling are not repeated.
 
 ## [0.5.1] — 2026-12-29
 

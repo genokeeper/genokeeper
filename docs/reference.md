@@ -571,9 +571,12 @@ withheld:
 
 PharmCAT's read-backed phase sets are not trusted: one pair of sites was compared with HG002's
 phased truth and agreed, and the table needs 20 (BR-036). The next calibration compares every heterozygous SNV
-of the drug genes but CYP2D6's, which PharmCAT takes from other callers: on HG002 that is 415 pairs, none in disagreement. Until
-then PharmCAT runs without them,
-as before 3f; the phasing of compound-heterozygote candidates and of APOE is not gated by this
+of the drug genes but CYP2D6's, which PharmCAT takes from other callers, on HG002 and on both parents, whose phase follows from
+what each passed on to HG002. A gene with a pair in disagreement is withheld, and PharmCAT gets it without phase; all are
+withheld only when the pairs leave an error rate above 14% possible (BR-265). Only calls whose own
+chance of being wrong is at most `[reliability] p_low` (1%, GQ 20) are phased or join others (BR-274). The report gives each gene's pairs and the
+highest error rate they leave possible: three pairs without an error still allow 63%. Until then PharmCAT runs without phase
+sets, as before 3f; the phasing of compound-heterozygote candidates and of APOE is not gated by this
 table. The other measures:
 
 - UGT1A1\*28 is trusted: its TA repeat matched the truth on all three libraries, each inside

@@ -712,11 +712,11 @@ GENOTYPES_STEP_VERSION = "2"  # 2: an uncalled base under an allele (BR-226)
 MITO_STEP_VERSION = "2"  # 2: mutserve's VCF too, for haplocheck (slice 3f)
 HAPLOCHECK_STEP_VERSION = "1"
 HAPLOGROUP_STEP_VERSION = "1"
-PHASES_STEP_VERSION = "2"  # 2: the run's het SNVs between a pair's sites
+PHASES_STEP_VERSION = "3"  # 3: no doubtful SNV in the chain (BR-274)
 PGX_ALLELES_STEP_VERSION = "2"  # 2: the level-3 annotations' rsIDs (slice 3f)
 PGX_FREQUENCIES_STEP_VERSION = "1"
 PGX_GENOTYPES_STEP_VERSION = "3"  # 2: level 3 alleles (slice 3f); 3: BR-226
-PGX_PHASES_STEP_VERSION = "1"
+PGX_PHASES_STEP_VERSION = "2"  # 2: no doubtful SNV in the chain (BR-274)
 BCYRIUS_STEP_VERSION = "1"
 STELLARPGX_STEP_VERSION = "1"
 ALDY_STEP_VERSION = "1"
@@ -4773,7 +4773,14 @@ def run_genome(
     # statement it gates is unassessed with the reason, and the run goes on.
     # Imported here: the calibration's modules import the pipeline.
     from genokeeper.calibrate.ancestry_fine import open_ancestry_fine
-    from genokeeper.calibrate.slice3f import CHRM_KEY, HHV6_KEY, ROH_KEY, open_slice3f
+    from genokeeper.calibrate.slice3f import (
+        CHRM_KEY,
+        HHV6_KEY,
+        ROH_KEY,
+        open_slice3f,
+        phase_key,
+        phase_notes,
+    )
 
     slice3f_calibrated, slice3f_table, slice3f_reason = open_slice3f(lab, grading)
     withheld3f = {} if slice3f_table is None else slice3f_table.withheld
@@ -5361,17 +5368,30 @@ def run_genome(
         for a in UGT1A1_28
     )
     pgx_phases: dict[Allele, tuple[int, int]] | None = None
+    pgx_phase_notes: dict[str, str] = {}
+    phase_withheld: dict[str, str] = {}  # drug gene -> why its sites stay unphased
     phase_reason = slice3f_reason
     if cram is None:
         phase_reason = calls.NEEDS_READS
     elif slice3f_table is not None and not slice3f_table.phase_trusted:
         phase_reason = PHASE_UNTRUSTED
     elif slice3f_table is not None:
-        het = phase_candidates({a: pgx_graded[a][0] for a in pgx.alleles}, haploid)
-        regions = [(c, start, end) for _, c, start, end in gene_regions(pgx.positions)]
+        genes = gene_regions(pgx.positions)
+        phase_withheld = {
+            g: withheld3f[phase_key(g)] for g, *_ in genes if phase_key(g) in withheld3f
+        }
+        regions = [(c, s, e) for g, c, s, e in genes if g not in phase_withheld]
+        candidates = phase_candidates(
+            {a: pgx_graded[a][0] for a in pgx.alleles}, haploid
+        )
+        het = [
+            a
+            for a in candidates
+            if any(c == a[0] and s <= a[1] <= e for c, s, e in regions)
+        ]
 
         def build_pgx_phases(out: Path) -> None:
-            found = phase_sites(cram, fasta, vcf, het, regions)
+            found = phase_sites(cram, fasta, vcf, het, regions, p_low=grading.p_low)
             (out / "phases.json").write_text(
                 json.dumps([[list(a), *found[a]] for a in het if a in found])
             )
@@ -5382,7 +5402,8 @@ def run_genome(
                 "pgx_phases",
                 PGX_PHASES_STEP_VERSION,
                 [steps["align"].key, steps["call"].key, IMAGES["whatshap"]]
-                + [shas["fasta"], json.dumps(het), json.dumps(regions)],
+                + [shas["fasta"], json.dumps(het), json.dumps(regions)]
+                + [str(grading.p_low)],
                 "phases.json",
                 build_pgx_phases,
             )
@@ -5396,6 +5417,7 @@ def run_genome(
                 _as_allele(a): (ps, haplotype)
                 for a, ps, haplotype in json.loads(steps["pgx_phases"].path.read_text())
             }
+            pgx_phase_notes = phase_notes(slice3f_table, genes, candidates, pgx_phases)
     steps["pharmcat"] = pharmcat_step(
         work,
         calls={a: pgx_graded[a][0] for a in pgx.alleles},
@@ -5425,6 +5447,7 @@ def run_genome(
         version=PHARMCAT_VERSION,
         ugt1a1_unread=ugt1a1_unread,
         ugt1a1_calls=ugt1a1_read(pgx_graded),
+        phase_notes=pgx_phase_notes,
     )
     pharmgkb_source = PharmGkbSource(
         located=[(a, allele, *pgx_graded[allele]) for a, allele in located],
@@ -5964,7 +5987,7 @@ def run_genome(
     elif pairs:
 
         def build_phases(out: Path) -> None:
-            found = phase_pairs(cram, fasta, vcf, pairs)
+            found = phase_pairs(cram, fasta, vcf, pairs, p_low=grading.p_low)
             (out / "phases.json").write_text(
                 json.dumps([[list(a), list(b), str(found[(a, b)])] for a, b in pairs])
             )
@@ -5980,7 +6003,7 @@ def run_genome(
                     IMAGES["whatshap"],
                     shas["fasta"],
                 ]
-                + [json.dumps(pairs)],
+                + [json.dumps(pairs), str(grading.p_low)],
                 "phases.json",
                 build_phases,
             )
@@ -6058,6 +6081,7 @@ def run_genome(
         "pgx": {
             **pgx.record(),
             "phase": phase_reason,
+            "phase_withheld": phase_withheld,
             "ugt1a1_28_trusted": bool(trusted),
         },
         "prs": prs.record(shas["pgs_panel"]),
