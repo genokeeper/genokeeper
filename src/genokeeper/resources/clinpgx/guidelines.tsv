@@ -1,0 +1,740 @@
+# What each guideline in PharmCAT 3.5.1 asks for by gene result, without its text (scripts/drug_guidelines.py).
+# asks: change (another dose or medicine), advice (neither, but other guidance), none. Of the FDA's only the changes.
+# result: every gene the guideline uses with PharmCAT's own word for its result; a pair of alleles stands sorted.
+# Adapted from ClinPGx (https://www.clinpgx.org), CC BY-SA 4.0; the CPIC content is CC0 1.0.
+source	asks	result	medicines
+CPIC	advice	ABCG2=Decreased Function;SLCO1B1=Decreased Function	rosuvastatin
+CPIC	advice	ABCG2=Decreased Function;SLCO1B1=Possible Decreased Function	rosuvastatin
+CPIC	advice	ABCG2=No Result;SLCO1B1=Decreased Function	rosuvastatin
+CPIC	advice	ABCG2=No Result;SLCO1B1=Possible Decreased Function	rosuvastatin
+CPIC	advice	ABCG2=Normal Function;SLCO1B1=Decreased Function	rosuvastatin
+CPIC	advice	ABCG2=Normal Function;SLCO1B1=Possible Decreased Function	rosuvastatin
+CPIC	advice	CACNA1S=No Result;RYR1=Uncertain Susceptibility	desflurane; enflurane; halothane; isoflurane; methoxyflurane; sevoflurane; succinylcholine
+CPIC	advice	CACNA1S=Uncertain Susceptibility;RYR1=No Result	desflurane; enflurane; halothane; isoflurane; methoxyflurane; sevoflurane; succinylcholine
+CPIC	advice	CACNA1S=Uncertain Susceptibility;RYR1=Uncertain Susceptibility	desflurane; enflurane; halothane; isoflurane; methoxyflurane; sevoflurane; succinylcholine
+CPIC	advice	CYP2C9=2.0;SLCO1B1=Decreased Function	fluvastatin
+CPIC	advice	CYP2C9=2.0;SLCO1B1=Possible Decreased Function	fluvastatin
+CPIC	advice	CYP2C9=No Result;SLCO1B1=Decreased Function	fluvastatin
+CPIC	advice	CYP2C9=No Result;SLCO1B1=Possible Decreased Function	fluvastatin
+CPIC	advice	CYP2C9=n/a;SLCO1B1=Decreased Function	fluvastatin
+CPIC	advice	CYP2C9=n/a;SLCO1B1=Possible Decreased Function	fluvastatin
+CPIC	advice	CYP2D6=0.0	hydrocodone
+CPIC	advice	CYP2D6=0.25	codeine; hydrocodone; tramadol
+CPIC	advice	CYP2D6=0.5	codeine; hydrocodone; tramadol
+CPIC	advice	CYP2D6=0.75	codeine; hydrocodone; tramadol
+CPIC	advice	CYP2D6=1.0	codeine; hydrocodone; tramadol
+CPIC	advice	CYP2D6=1.25	tamoxifen
+CPIC	advice	CYP2D6=1.5	tamoxifen
+CPIC	advice	CYP2D6=1.75	tamoxifen
+CPIC	advice	CYP2D6=2.0	tamoxifen
+CPIC	advice	CYP2D6=2.25	tamoxifen
+CPIC	advice	CYP2D6=2.5	tamoxifen
+CPIC	advice	CYP2D6=2.75	tamoxifen
+CPIC	advice	CYP2D6=3.0	tamoxifen
+CPIC	advice	CYP2D6=4.0	tamoxifen
+CPIC	advice	CYP2D6=≥3.0	tamoxifen
+CPIC	advice	CYP2D6=≥3.25	tamoxifen
+CPIC	advice	CYP2D6=≥3.5	tamoxifen
+CPIC	advice	CYP2D6=≥3.75	tamoxifen
+CPIC	advice	CYP2D6=≥4.0	tamoxifen
+CPIC	advice	CYP2D6=≥5.0	tamoxifen
+CPIC	advice	CYP2D6=≥6.0	tamoxifen
+CPIC	advice	G6PD=Deficient	nitrofurantoin
+CPIC	advice	G6PD=Indeterminate	dapsone; methylene blue; nitrofurantoin; pegloticase; primaquine; rasburicase; tafenoquine; toluidine blue
+CPIC	advice	G6PD=Variable	dapsone; methylene blue; nitrofurantoin; pegloticase; primaquine; rasburicase; tafenoquine; toluidine blue
+CPIC	advice	MT-RNR1=normal risk of aminoglycoside-induced hearing loss	amikacin; dibekacin; gentamicin; kanamycin; neomycin; netilmicin; paromomycin; plazomicin; ribostamycin; streptomycin; tobramycin
+CPIC	advice	MT-RNR1=uncertain risk of aminoglycoside-induced hearing loss	amikacin; dibekacin; gentamicin; kanamycin; neomycin; netilmicin; paromomycin; plazomicin; ribostamycin; streptomycin; tobramycin
+CPIC	advice	NUDT15=Indeterminate;TPMT=Indeterminate	azathioprine; mercaptopurine; thioguanine
+CPIC	advice	NUDT15=Indeterminate;TPMT=No Result	azathioprine; mercaptopurine; thioguanine
+CPIC	advice	NUDT15=No Result;TPMT=Indeterminate	azathioprine; mercaptopurine; thioguanine
+CPIC	advice	SLCO1B1=Decreased Function	pravastatin
+CPIC	advice	SLCO1B1=Possible Decreased Function	pravastatin
+CPIC	advice	UGT1A1=Intermediate Metabolizer	atazanavir
+CPIC	advice	UGT1A1=Normal Metabolizer	atazanavir
+CPIC	change	ABCG2=Decreased Function;SLCO1B1=Poor Function	rosuvastatin
+CPIC	change	ABCG2=No Result;SLCO1B1=Poor Function	rosuvastatin
+CPIC	change	ABCG2=Normal Function;SLCO1B1=Poor Function	rosuvastatin
+CPIC	change	ABCG2=Poor Function;SLCO1B1=Decreased Function	rosuvastatin
+CPIC	change	ABCG2=Poor Function;SLCO1B1=Increased Function	rosuvastatin
+CPIC	change	ABCG2=Poor Function;SLCO1B1=Indeterminate	rosuvastatin
+CPIC	change	ABCG2=Poor Function;SLCO1B1=No Result	rosuvastatin
+CPIC	change	ABCG2=Poor Function;SLCO1B1=Normal Function	rosuvastatin
+CPIC	change	ABCG2=Poor Function;SLCO1B1=Poor Function	rosuvastatin
+CPIC	change	ABCG2=Poor Function;SLCO1B1=Possible Decreased Function	rosuvastatin
+CPIC	change	CACNA1S=Malignant Hyperthermia Susceptibility;RYR1=Malignant Hyperthermia Susceptibility	desflurane; enflurane; halothane; isoflurane; methoxyflurane; sevoflurane; succinylcholine
+CPIC	change	CACNA1S=Malignant Hyperthermia Susceptibility;RYR1=No Result	desflurane; enflurane; halothane; isoflurane; methoxyflurane; sevoflurane; succinylcholine
+CPIC	change	CACNA1S=Malignant Hyperthermia Susceptibility;RYR1=Uncertain Susceptibility	desflurane; enflurane; halothane; isoflurane; methoxyflurane; sevoflurane; succinylcholine
+CPIC	change	CACNA1S=No Result;RYR1=Malignant Hyperthermia Susceptibility	desflurane; enflurane; halothane; isoflurane; methoxyflurane; sevoflurane; succinylcholine
+CPIC	change	CACNA1S=Uncertain Susceptibility;RYR1=Malignant Hyperthermia Susceptibility	desflurane; enflurane; halothane; isoflurane; methoxyflurane; sevoflurane; succinylcholine
+CPIC	change	CFTR=ivacaftor non-responsive in CF patients	ivacaftor
+CPIC	change	CYP2B6=Indeterminate;CYP2C19=Intermediate Metabolizer	sertraline
+CPIC	change	CYP2B6=Indeterminate;CYP2C19=Likely Intermediate Metabolizer	sertraline
+CPIC	change	CYP2B6=Indeterminate;CYP2C19=Likely Poor Metabolizer	sertraline
+CPIC	change	CYP2B6=Indeterminate;CYP2C19=Poor Metabolizer	sertraline
+CPIC	change	CYP2B6=Intermediate Metabolizer	efavirenz
+CPIC	change	CYP2B6=Intermediate Metabolizer;CYP2C19=Indeterminate	sertraline
+CPIC	change	CYP2B6=Intermediate Metabolizer;CYP2C19=Intermediate Metabolizer	sertraline
+CPIC	change	CYP2B6=Intermediate Metabolizer;CYP2C19=Likely Intermediate Metabolizer	sertraline
+CPIC	change	CYP2B6=Intermediate Metabolizer;CYP2C19=Likely Poor Metabolizer	sertraline
+CPIC	change	CYP2B6=Intermediate Metabolizer;CYP2C19=No Result	sertraline
+CPIC	change	CYP2B6=Intermediate Metabolizer;CYP2C19=Normal Metabolizer	sertraline
+CPIC	change	CYP2B6=Intermediate Metabolizer;CYP2C19=Poor Metabolizer	sertraline
+CPIC	change	CYP2B6=No Result;CYP2C19=Intermediate Metabolizer	sertraline
+CPIC	change	CYP2B6=No Result;CYP2C19=Likely Intermediate Metabolizer	sertraline
+CPIC	change	CYP2B6=No Result;CYP2C19=Likely Poor Metabolizer	sertraline
+CPIC	change	CYP2B6=No Result;CYP2C19=Poor Metabolizer	sertraline
+CPIC	change	CYP2B6=Normal Metabolizer;CYP2C19=Intermediate Metabolizer	sertraline
+CPIC	change	CYP2B6=Normal Metabolizer;CYP2C19=Likely Intermediate Metabolizer	sertraline
+CPIC	change	CYP2B6=Normal Metabolizer;CYP2C19=Likely Poor Metabolizer	sertraline
+CPIC	change	CYP2B6=Normal Metabolizer;CYP2C19=Poor Metabolizer	sertraline
+CPIC	change	CYP2B6=Poor Metabolizer	efavirenz
+CPIC	change	CYP2B6=Poor Metabolizer;CYP2C19=Indeterminate	sertraline
+CPIC	change	CYP2B6=Poor Metabolizer;CYP2C19=Intermediate Metabolizer	sertraline
+CPIC	change	CYP2B6=Poor Metabolizer;CYP2C19=Likely Intermediate Metabolizer	sertraline
+CPIC	change	CYP2B6=Poor Metabolizer;CYP2C19=Likely Poor Metabolizer	sertraline
+CPIC	change	CYP2B6=Poor Metabolizer;CYP2C19=No Result	sertraline
+CPIC	change	CYP2B6=Poor Metabolizer;CYP2C19=Normal Metabolizer	sertraline
+CPIC	change	CYP2B6=Poor Metabolizer;CYP2C19=Poor Metabolizer	sertraline
+CPIC	change	CYP2B6=Rapid Metabolizer;CYP2C19=Likely Poor Metabolizer	sertraline
+CPIC	change	CYP2B6=Rapid Metabolizer;CYP2C19=Poor Metabolizer	sertraline
+CPIC	change	CYP2B6=Rapid Metabolizer;CYP2C19=Rapid Metabolizer	sertraline
+CPIC	change	CYP2B6=Rapid Metabolizer;CYP2C19=Ultrarapid Metabolizer	sertraline
+CPIC	change	CYP2B6=Ultrarapid Metabolizer;CYP2C19=Likely Poor Metabolizer	sertraline
+CPIC	change	CYP2B6=Ultrarapid Metabolizer;CYP2C19=Poor Metabolizer	sertraline
+CPIC	change	CYP2B6=Ultrarapid Metabolizer;CYP2C19=Rapid Metabolizer	sertraline
+CPIC	change	CYP2B6=Ultrarapid Metabolizer;CYP2C19=Ultrarapid Metabolizer	sertraline
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=0.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=0.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=0.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=0.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=1.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=2.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=2.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=≥3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=≥3.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=≥3.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=≥3.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=≥4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=≥5.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Indeterminate;CYP2D6=≥6.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer	citalopram; clopidogrel; dexlansoprazole; escitalopram; lansoprazole; omeprazole; pantoprazole
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=0.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=0.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=0.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=0.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=1.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=2.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=2.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=≥3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=≥3.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=≥3.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=≥3.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=≥4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=≥5.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Intermediate Metabolizer;CYP2D6=≥6.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer	citalopram; clopidogrel; dexlansoprazole; escitalopram; lansoprazole; omeprazole; pantoprazole
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=0.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=0.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=0.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=0.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=1.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=2.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=2.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=≥3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=≥3.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=≥3.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=≥3.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=≥4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=≥5.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=≥6.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer	citalopram; clopidogrel; dexlansoprazole; escitalopram; lansoprazole; omeprazole; pantoprazole; voriconazole
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=0.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=0.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=0.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=0.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=1.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=1.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=1.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=1.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=2.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=2.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=2.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=2.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=No Result	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=n/a	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=≥3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=≥3.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=≥3.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=≥3.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=≥4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=≥5.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Likely Poor Metabolizer;CYP2D6=≥6.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=0.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=0.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=0.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=0.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=1.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=2.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=2.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=≥3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=≥3.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=≥3.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=≥3.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=≥4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=≥5.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=No Result;CYP2D6=≥6.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer	dexlansoprazole; lansoprazole; omeprazole; pantoprazole
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=0.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=0.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=0.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=0.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=1.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=2.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=2.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=≥3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=≥3.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=≥3.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=≥3.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=≥4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=≥5.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Normal Metabolizer;CYP2D6=≥6.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer	citalopram; clopidogrel; dexlansoprazole; escitalopram; lansoprazole; omeprazole; pantoprazole; voriconazole
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=0.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=0.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=0.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=0.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=1.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=1.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=1.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=1.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=2.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=2.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=2.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=2.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=No Result	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=n/a	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=≥3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=≥3.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=≥3.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=≥3.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=≥4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=≥5.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Poor Metabolizer;CYP2D6=≥6.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer	citalopram; dexlansoprazole; escitalopram; lansoprazole; omeprazole; pantoprazole; voriconazole
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=0.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=0.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=0.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=0.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=1.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=1.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=1.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=1.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=2.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=2.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=2.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=2.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=No Result	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=n/a	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=≥3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=≥3.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=≥3.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=≥3.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=≥4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=≥5.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Rapid Metabolizer;CYP2D6=≥6.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer	citalopram; dexlansoprazole; escitalopram; lansoprazole; omeprazole; pantoprazole; voriconazole
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=0.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=0.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=0.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=0.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=1.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=1.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=1.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=1.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=2.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=2.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=2.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=2.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=No Result	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=n/a	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=≥3.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=≥3.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=≥3.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=≥3.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=≥4.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=≥5.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C19=Ultrarapid Metabolizer;CYP2D6=≥6.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	change	CYP2C9=0.0	celecoxib; flurbiprofen; ibuprofen; lornoxicam; meloxicam; piroxicam; tenoxicam
+CPIC	change	CYP2C9=0.0;HLA-B=*15:02 negative	fosphenytoin; phenytoin
+CPIC	change	CYP2C9=0.0;HLA-B=*15:02 positive	fosphenytoin; phenytoin
+CPIC	change	CYP2C9=0.0;HLA-B=No Result	fosphenytoin; phenytoin
+CPIC	change	CYP2C9=0.0;SLCO1B1=Decreased Function	fluvastatin
+CPIC	change	CYP2C9=0.0;SLCO1B1=Increased Function	fluvastatin
+CPIC	change	CYP2C9=0.0;SLCO1B1=Indeterminate	fluvastatin
+CPIC	change	CYP2C9=0.0;SLCO1B1=No Result	fluvastatin
+CPIC	change	CYP2C9=0.0;SLCO1B1=Normal Function	fluvastatin
+CPIC	change	CYP2C9=0.0;SLCO1B1=Poor Function	fluvastatin
+CPIC	change	CYP2C9=0.0;SLCO1B1=Possible Decreased Function	fluvastatin
+CPIC	change	CYP2C9=0.5	celecoxib; flurbiprofen; ibuprofen; lornoxicam; meloxicam; piroxicam; tenoxicam
+CPIC	change	CYP2C9=0.5;HLA-B=*15:02 negative	fosphenytoin; phenytoin
+CPIC	change	CYP2C9=0.5;HLA-B=*15:02 positive	fosphenytoin; phenytoin
+CPIC	change	CYP2C9=0.5;HLA-B=No Result	fosphenytoin; phenytoin
+CPIC	change	CYP2C9=0.5;SLCO1B1=Decreased Function	fluvastatin
+CPIC	change	CYP2C9=0.5;SLCO1B1=Increased Function	fluvastatin
+CPIC	change	CYP2C9=0.5;SLCO1B1=Indeterminate	fluvastatin
+CPIC	change	CYP2C9=0.5;SLCO1B1=No Result	fluvastatin
+CPIC	change	CYP2C9=0.5;SLCO1B1=Normal Function	fluvastatin
+CPIC	change	CYP2C9=0.5;SLCO1B1=Poor Function	fluvastatin
+CPIC	change	CYP2C9=0.5;SLCO1B1=Possible Decreased Function	fluvastatin
+CPIC	change	CYP2C9=1.0	celecoxib; flurbiprofen; ibuprofen; lornoxicam; meloxicam; piroxicam; tenoxicam
+CPIC	change	CYP2C9=1.0;HLA-B=*15:02 negative	fosphenytoin; phenytoin
+CPIC	change	CYP2C9=1.0;HLA-B=*15:02 positive	fosphenytoin; phenytoin
+CPIC	change	CYP2C9=1.0;HLA-B=No Result	fosphenytoin; phenytoin
+CPIC	change	CYP2C9=1.0;SLCO1B1=Decreased Function	fluvastatin
+CPIC	change	CYP2C9=1.0;SLCO1B1=Increased Function	fluvastatin
+CPIC	change	CYP2C9=1.0;SLCO1B1=Indeterminate	fluvastatin
+CPIC	change	CYP2C9=1.0;SLCO1B1=No Result	fluvastatin
+CPIC	change	CYP2C9=1.0;SLCO1B1=Normal Function	fluvastatin
+CPIC	change	CYP2C9=1.0;SLCO1B1=Poor Function	fluvastatin
+CPIC	change	CYP2C9=1.0;SLCO1B1=Possible Decreased Function	fluvastatin
+CPIC	change	CYP2C9=1.5;HLA-B=*15:02 positive	fosphenytoin; phenytoin
+CPIC	change	CYP2C9=1.5;SLCO1B1=Decreased Function	fluvastatin
+CPIC	change	CYP2C9=1.5;SLCO1B1=Increased Function	fluvastatin
+CPIC	change	CYP2C9=1.5;SLCO1B1=Indeterminate	fluvastatin
+CPIC	change	CYP2C9=1.5;SLCO1B1=No Result	fluvastatin
+CPIC	change	CYP2C9=1.5;SLCO1B1=Normal Function	fluvastatin
+CPIC	change	CYP2C9=1.5;SLCO1B1=Poor Function	fluvastatin
+CPIC	change	CYP2C9=1.5;SLCO1B1=Possible Decreased Function	fluvastatin
+CPIC	change	CYP2C9=2.0;HLA-B=*15:02 positive	fosphenytoin; phenytoin
+CPIC	change	CYP2C9=2.0;SLCO1B1=Poor Function	fluvastatin
+CPIC	change	CYP2C9=Any Result;CYP4F2=Any Result;VKORC1=Any Result	warfarin
+CPIC	change	CYP2C9=Any Result;CYP4F2=Any Result;VKORC1=No Result	warfarin
+CPIC	change	CYP2C9=Any Result;CYP4F2=No Result;VKORC1=Any Result	warfarin
+CPIC	change	CYP2C9=Any Result;CYP4F2=No Result;VKORC1=No Result	warfarin
+CPIC	change	CYP2C9=No Result;CYP4F2=Any Result;VKORC1=Any Result	warfarin
+CPIC	change	CYP2C9=No Result;CYP4F2=No Result;VKORC1=Any Result	warfarin
+CPIC	change	CYP2C9=No Result;HLA-B=*15:02 positive	fosphenytoin; phenytoin
+CPIC	change	CYP2C9=No Result;SLCO1B1=Poor Function	fluvastatin
+CPIC	change	CYP2C9=n/a;HLA-B=*15:02 positive	fosphenytoin; phenytoin
+CPIC	change	CYP2C9=n/a;SLCO1B1=Poor Function	fluvastatin
+CPIC	change	CYP2D6=0.0	atomoxetine; codeine; desipramine; fluvoxamine; metoprolol; nortriptyline; paroxetine; tamoxifen; tramadol; venlafaxine; vortioxetine
+CPIC	change	CYP2D6=0.25	atomoxetine; desipramine; nortriptyline; paroxetine; tamoxifen
+CPIC	change	CYP2D6=0.5	atomoxetine; desipramine; nortriptyline; paroxetine; tamoxifen
+CPIC	change	CYP2D6=0.75	atomoxetine; desipramine; nortriptyline; paroxetine; tamoxifen
+CPIC	change	CYP2D6=1.0	atomoxetine; desipramine; nortriptyline; paroxetine; tamoxifen
+CPIC	change	CYP2D6=1.25	atomoxetine
+CPIC	change	CYP2D6=1.5	atomoxetine
+CPIC	change	CYP2D6=1.75	atomoxetine
+CPIC	change	CYP2D6=2.0	atomoxetine
+CPIC	change	CYP2D6=2.25	atomoxetine
+CPIC	change	CYP2D6=2.5	atomoxetine; codeine; desipramine; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; vortioxetine
+CPIC	change	CYP2D6=2.75	atomoxetine; codeine; desipramine; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; vortioxetine
+CPIC	change	CYP2D6=3.0	atomoxetine; codeine; desipramine; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; vortioxetine
+CPIC	change	CYP2D6=4.0	atomoxetine; codeine; desipramine; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; vortioxetine
+CPIC	change	CYP2D6=≥3.0	atomoxetine; codeine; desipramine; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; vortioxetine
+CPIC	change	CYP2D6=≥3.25	atomoxetine; codeine; desipramine; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; vortioxetine
+CPIC	change	CYP2D6=≥3.5	atomoxetine; codeine; desipramine; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; vortioxetine
+CPIC	change	CYP2D6=≥3.75	atomoxetine; codeine; desipramine; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; vortioxetine
+CPIC	change	CYP2D6=≥4.0	atomoxetine; codeine; desipramine; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; vortioxetine
+CPIC	change	CYP2D6=≥5.0	atomoxetine; codeine; desipramine; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; vortioxetine
+CPIC	change	CYP2D6=≥6.0	atomoxetine; codeine; desipramine; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; vortioxetine
+CPIC	change	CYP3A5=Intermediate Metabolizer	tacrolimus
+CPIC	change	CYP3A5=Normal Metabolizer	tacrolimus
+CPIC	change	CYP3A5=Possible Intermediate Metabolizer	tacrolimus
+CPIC	change	DPYD=0.0	capecitabine; fluorouracil
+CPIC	change	DPYD=0.5	capecitabine; fluorouracil
+CPIC	change	DPYD=1.0	capecitabine; fluorouracil
+CPIC	change	DPYD=1.5	capecitabine; fluorouracil
+CPIC	change	G6PD=Deficient	dapsone; methylene blue; pegloticase; primaquine; rasburicase; tafenoquine; toluidine blue
+CPIC	change	G6PD=Deficient with CNSHA	dapsone; methylene blue; nitrofurantoin; pegloticase; primaquine; rasburicase; tafenoquine; toluidine blue
+CPIC	change	HLA-A=*31:01 negative;HLA-B=*15:02 positive	carbamazepine
+CPIC	change	HLA-A=*31:01 positive;HLA-B=*15:02 negative	carbamazepine
+CPIC	change	HLA-A=*31:01 positive;HLA-B=*15:02 positive	carbamazepine
+CPIC	change	HLA-A=*31:01 positive;HLA-B=No Result	carbamazepine
+CPIC	change	HLA-A=No Result;HLA-B=*15:02 positive	carbamazepine
+CPIC	change	HLA-B=*15:02 positive	oxcarbazepine
+CPIC	change	HLA-B=*57:01 positive	abacavir
+CPIC	change	HLA-B=*58:01 positive	allopurinol
+CPIC	change	MT-RNR1=increased risk of aminoglycoside-induced hearing loss	amikacin; dibekacin; gentamicin; kanamycin; neomycin; netilmicin; paromomycin; plazomicin; ribostamycin; streptomycin; tobramycin
+CPIC	change	NAT2=Intermediate Metabolizer	hydralazine
+CPIC	change	NAT2=Poor Metabolizer	hydralazine
+CPIC	change	NAT2=Rapid Metabolizer	hydralazine
+CPIC	change	NUDT15=Indeterminate;TPMT=Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Indeterminate;TPMT=Poor Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Indeterminate;TPMT=Possible Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Intermediate Metabolizer;TPMT=Indeterminate	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Intermediate Metabolizer;TPMT=Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Intermediate Metabolizer;TPMT=No Result	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Intermediate Metabolizer;TPMT=Normal Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Intermediate Metabolizer;TPMT=Poor Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Intermediate Metabolizer;TPMT=Possible Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=No Result;TPMT=Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=No Result;TPMT=Poor Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=No Result;TPMT=Possible Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Normal Metabolizer;TPMT=Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Normal Metabolizer;TPMT=Poor Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Normal Metabolizer;TPMT=Possible Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Poor Metabolizer;TPMT=Indeterminate	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Poor Metabolizer;TPMT=Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Poor Metabolizer;TPMT=No Result	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Poor Metabolizer;TPMT=Normal Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Poor Metabolizer;TPMT=Poor Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Poor Metabolizer;TPMT=Possible Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Possible Intermediate Metabolizer;TPMT=Indeterminate	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Possible Intermediate Metabolizer;TPMT=Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Possible Intermediate Metabolizer;TPMT=No Result	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Possible Intermediate Metabolizer;TPMT=Normal Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Possible Intermediate Metabolizer;TPMT=Poor Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	NUDT15=Possible Intermediate Metabolizer;TPMT=Possible Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	change	SLCO1B1=Decreased Function	atorvastatin; lovastatin; pitavastatin; simvastatin
+CPIC	change	SLCO1B1=Poor Function	atorvastatin; lovastatin; pitavastatin; pravastatin; simvastatin
+CPIC	change	SLCO1B1=Possible Decreased Function	atorvastatin; lovastatin; pitavastatin; simvastatin
+CPIC	change	UGT1A1=Poor Metabolizer	atazanavir
+CPIC	none	ABCG2=Decreased Function;SLCO1B1=Increased Function	rosuvastatin
+CPIC	none	ABCG2=Decreased Function;SLCO1B1=Indeterminate	rosuvastatin
+CPIC	none	ABCG2=Decreased Function;SLCO1B1=No Result	rosuvastatin
+CPIC	none	ABCG2=Decreased Function;SLCO1B1=Normal Function	rosuvastatin
+CPIC	none	ABCG2=No Result;SLCO1B1=Increased Function	rosuvastatin
+CPIC	none	ABCG2=No Result;SLCO1B1=Indeterminate	rosuvastatin
+CPIC	none	ABCG2=No Result;SLCO1B1=Normal Function	rosuvastatin
+CPIC	none	ABCG2=Normal Function;SLCO1B1=Increased Function	rosuvastatin
+CPIC	none	ABCG2=Normal Function;SLCO1B1=Indeterminate	rosuvastatin
+CPIC	none	ABCG2=Normal Function;SLCO1B1=No Result	rosuvastatin
+CPIC	none	ABCG2=Normal Function;SLCO1B1=Normal Function	rosuvastatin
+CPIC	none	CFTR=ivacaftor responsive in CF patients	ivacaftor
+CPIC	none	CYP2B6=Indeterminate	efavirenz
+CPIC	none	CYP2B6=Indeterminate;CYP2C19=Indeterminate	sertraline
+CPIC	none	CYP2B6=Indeterminate;CYP2C19=No Result	sertraline
+CPIC	none	CYP2B6=Indeterminate;CYP2C19=Normal Metabolizer	sertraline
+CPIC	none	CYP2B6=Indeterminate;CYP2C19=Rapid Metabolizer	sertraline
+CPIC	none	CYP2B6=Indeterminate;CYP2C19=Ultrarapid Metabolizer	sertraline
+CPIC	none	CYP2B6=Intermediate Metabolizer;CYP2C19=Rapid Metabolizer	sertraline
+CPIC	none	CYP2B6=Intermediate Metabolizer;CYP2C19=Ultrarapid Metabolizer	sertraline
+CPIC	none	CYP2B6=No Result;CYP2C19=Indeterminate	sertraline
+CPIC	none	CYP2B6=No Result;CYP2C19=Normal Metabolizer	sertraline
+CPIC	none	CYP2B6=No Result;CYP2C19=Rapid Metabolizer	sertraline
+CPIC	none	CYP2B6=No Result;CYP2C19=Ultrarapid Metabolizer	sertraline
+CPIC	none	CYP2B6=Normal Metabolizer	efavirenz
+CPIC	none	CYP2B6=Normal Metabolizer;CYP2C19=Indeterminate	sertraline
+CPIC	none	CYP2B6=Normal Metabolizer;CYP2C19=No Result	sertraline
+CPIC	none	CYP2B6=Normal Metabolizer;CYP2C19=Normal Metabolizer	sertraline
+CPIC	none	CYP2B6=Normal Metabolizer;CYP2C19=Rapid Metabolizer	sertraline
+CPIC	none	CYP2B6=Normal Metabolizer;CYP2C19=Ultrarapid Metabolizer	sertraline
+CPIC	none	CYP2B6=Poor Metabolizer;CYP2C19=Rapid Metabolizer	sertraline
+CPIC	none	CYP2B6=Poor Metabolizer;CYP2C19=Ultrarapid Metabolizer	sertraline
+CPIC	none	CYP2B6=Rapid Metabolizer	efavirenz
+CPIC	none	CYP2B6=Rapid Metabolizer;CYP2C19=Indeterminate	sertraline
+CPIC	none	CYP2B6=Rapid Metabolizer;CYP2C19=Intermediate Metabolizer	sertraline
+CPIC	none	CYP2B6=Rapid Metabolizer;CYP2C19=Likely Intermediate Metabolizer	sertraline
+CPIC	none	CYP2B6=Rapid Metabolizer;CYP2C19=No Result	sertraline
+CPIC	none	CYP2B6=Rapid Metabolizer;CYP2C19=Normal Metabolizer	sertraline
+CPIC	none	CYP2B6=Ultrarapid Metabolizer	efavirenz
+CPIC	none	CYP2B6=Ultrarapid Metabolizer;CYP2C19=Indeterminate	sertraline
+CPIC	none	CYP2B6=Ultrarapid Metabolizer;CYP2C19=Intermediate Metabolizer	sertraline
+CPIC	none	CYP2B6=Ultrarapid Metabolizer;CYP2C19=Likely Intermediate Metabolizer	sertraline
+CPIC	none	CYP2B6=Ultrarapid Metabolizer;CYP2C19=No Result	sertraline
+CPIC	none	CYP2B6=Ultrarapid Metabolizer;CYP2C19=Normal Metabolizer	sertraline
+CPIC	none	CYP2C19=Indeterminate	citalopram; clopidogrel; dexlansoprazole; escitalopram; lansoprazole; omeprazole; pantoprazole; voriconazole
+CPIC	none	CYP2C19=Indeterminate;CYP2D6=1.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Indeterminate;CYP2D6=1.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Indeterminate;CYP2D6=1.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Indeterminate;CYP2D6=2.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Indeterminate;CYP2D6=2.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Indeterminate;CYP2D6=No Result	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Indeterminate;CYP2D6=n/a	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Indeterminate;CYP2D6=xN combinations	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Intermediate Metabolizer	voriconazole
+CPIC	none	CYP2C19=Intermediate Metabolizer;CYP2D6=1.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Intermediate Metabolizer;CYP2D6=1.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Intermediate Metabolizer;CYP2D6=1.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Intermediate Metabolizer;CYP2D6=2.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Intermediate Metabolizer;CYP2D6=2.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Intermediate Metabolizer;CYP2D6=No Result	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Intermediate Metabolizer;CYP2D6=n/a	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Intermediate Metabolizer;CYP2D6=xN combinations	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Likely Intermediate Metabolizer	voriconazole
+CPIC	none	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=1.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=1.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=1.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=2.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=2.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=No Result	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=n/a	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Likely Intermediate Metabolizer;CYP2D6=xN combinations	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Likely Poor Metabolizer;CYP2D6=xN combinations	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=No Result;CYP2D6=1.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=No Result;CYP2D6=1.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=No Result;CYP2D6=1.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=No Result;CYP2D6=2.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=No Result;CYP2D6=2.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=No Result;CYP2D6=n/a	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=No Result;CYP2D6=xN combinations	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Normal Metabolizer	citalopram; clopidogrel; escitalopram; voriconazole
+CPIC	none	CYP2C19=Normal Metabolizer;CYP2D6=1.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Normal Metabolizer;CYP2D6=1.5	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Normal Metabolizer;CYP2D6=1.75	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Normal Metabolizer;CYP2D6=2.0	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Normal Metabolizer;CYP2D6=2.25	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Normal Metabolizer;CYP2D6=No Result	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Normal Metabolizer;CYP2D6=n/a	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Normal Metabolizer;CYP2D6=xN combinations	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Poor Metabolizer;CYP2D6=xN combinations	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Rapid Metabolizer	clopidogrel
+CPIC	none	CYP2C19=Rapid Metabolizer;CYP2D6=xN combinations	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C19=Ultrarapid Metabolizer	clopidogrel
+CPIC	none	CYP2C19=Ultrarapid Metabolizer;CYP2D6=xN combinations	amitriptyline; clomipramine; doxepin; imipramine; trimipramine
+CPIC	none	CYP2C9=1.5	celecoxib; flurbiprofen; ibuprofen; lornoxicam; meloxicam; piroxicam; tenoxicam
+CPIC	none	CYP2C9=1.5;HLA-B=*15:02 negative	fosphenytoin; phenytoin
+CPIC	none	CYP2C9=1.5;HLA-B=No Result	fosphenytoin; phenytoin
+CPIC	none	CYP2C9=2.0	celecoxib; flurbiprofen; ibuprofen; lornoxicam; meloxicam; piroxicam; tenoxicam
+CPIC	none	CYP2C9=2.0;HLA-B=*15:02 negative	fosphenytoin; phenytoin
+CPIC	none	CYP2C9=2.0;HLA-B=No Result	fosphenytoin; phenytoin
+CPIC	none	CYP2C9=2.0;SLCO1B1=Increased Function	fluvastatin
+CPIC	none	CYP2C9=2.0;SLCO1B1=Indeterminate	fluvastatin
+CPIC	none	CYP2C9=2.0;SLCO1B1=No Result	fluvastatin
+CPIC	none	CYP2C9=2.0;SLCO1B1=Normal Function	fluvastatin
+CPIC	none	CYP2C9=No Result;HLA-B=*15:02 negative	fosphenytoin; phenytoin
+CPIC	none	CYP2C9=No Result;SLCO1B1=Increased Function	fluvastatin
+CPIC	none	CYP2C9=No Result;SLCO1B1=Indeterminate	fluvastatin
+CPIC	none	CYP2C9=No Result;SLCO1B1=Normal Function	fluvastatin
+CPIC	none	CYP2C9=n/a	celecoxib; flurbiprofen; ibuprofen; lornoxicam; meloxicam; piroxicam; tenoxicam
+CPIC	none	CYP2C9=n/a;HLA-B=*15:02 negative	fosphenytoin; phenytoin
+CPIC	none	CYP2C9=n/a;HLA-B=No Result	fosphenytoin; phenytoin
+CPIC	none	CYP2C9=n/a;SLCO1B1=Increased Function	fluvastatin
+CPIC	none	CYP2C9=n/a;SLCO1B1=Indeterminate	fluvastatin
+CPIC	none	CYP2C9=n/a;SLCO1B1=No Result	fluvastatin
+CPIC	none	CYP2C9=n/a;SLCO1B1=Normal Function	fluvastatin
+CPIC	none	CYP2D6=0.0	ondansetron; tropisetron
+CPIC	none	CYP2D6=0.25	fluvoxamine; metoprolol; ondansetron; tropisetron; venlafaxine; vortioxetine
+CPIC	none	CYP2D6=0.5	fluvoxamine; metoprolol; ondansetron; tropisetron; venlafaxine; vortioxetine
+CPIC	none	CYP2D6=0.75	fluvoxamine; metoprolol; ondansetron; tropisetron; venlafaxine; vortioxetine
+CPIC	none	CYP2D6=1.0	fluvoxamine; metoprolol; ondansetron; tropisetron; venlafaxine; vortioxetine
+CPIC	none	CYP2D6=1.25	codeine; desipramine; fluvoxamine; hydrocodone; metoprolol; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; venlafaxine; vortioxetine
+CPIC	none	CYP2D6=1.5	codeine; desipramine; fluvoxamine; hydrocodone; metoprolol; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; venlafaxine; vortioxetine
+CPIC	none	CYP2D6=1.75	codeine; desipramine; fluvoxamine; hydrocodone; metoprolol; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; venlafaxine; vortioxetine
+CPIC	none	CYP2D6=2.0	codeine; desipramine; fluvoxamine; hydrocodone; metoprolol; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; venlafaxine; vortioxetine
+CPIC	none	CYP2D6=2.25	codeine; desipramine; fluvoxamine; hydrocodone; metoprolol; nortriptyline; ondansetron; paroxetine; tramadol; tropisetron; venlafaxine; vortioxetine
+CPIC	none	CYP2D6=2.5	fluvoxamine; hydrocodone; metoprolol; venlafaxine
+CPIC	none	CYP2D6=2.75	fluvoxamine; hydrocodone; metoprolol; venlafaxine
+CPIC	none	CYP2D6=3.0	fluvoxamine; hydrocodone; metoprolol; venlafaxine
+CPIC	none	CYP2D6=4.0	fluvoxamine; hydrocodone; metoprolol; venlafaxine
+CPIC	none	CYP2D6=n/a	atomoxetine; codeine; desipramine; fluvoxamine; hydrocodone; metoprolol; nortriptyline; ondansetron; paroxetine; tamoxifen; tramadol; tropisetron; venlafaxine; vortioxetine
+CPIC	none	CYP2D6=xN combinations	atomoxetine; codeine; desipramine; fluvoxamine; hydrocodone; nortriptyline; ondansetron; paroxetine; tamoxifen; tramadol; tropisetron; venlafaxine; vortioxetine
+CPIC	none	CYP2D6=≥3.0	fluvoxamine; hydrocodone; metoprolol; venlafaxine
+CPIC	none	CYP2D6=≥3.25	fluvoxamine; hydrocodone; metoprolol; venlafaxine
+CPIC	none	CYP2D6=≥3.5	fluvoxamine; hydrocodone; metoprolol; venlafaxine
+CPIC	none	CYP2D6=≥3.75	fluvoxamine; hydrocodone; metoprolol; venlafaxine
+CPIC	none	CYP2D6=≥4.0	fluvoxamine; hydrocodone; metoprolol; venlafaxine
+CPIC	none	CYP2D6=≥5.0	fluvoxamine; hydrocodone; metoprolol; venlafaxine
+CPIC	none	CYP2D6=≥6.0	fluvoxamine; hydrocodone; metoprolol; venlafaxine
+CPIC	none	CYP3A5=Indeterminate	tacrolimus
+CPIC	none	CYP3A5=Poor Metabolizer	tacrolimus
+CPIC	none	DPYD=2.0	capecitabine; fluorouracil
+CPIC	none	G6PD=Normal	dapsone; methylene blue; nitrofurantoin; pegloticase; primaquine; rasburicase; tafenoquine; toluidine blue
+CPIC	none	HLA-A=*31:01 negative;HLA-B=*15:02 negative	carbamazepine
+CPIC	none	HLA-A=*31:01 negative;HLA-B=No Result	carbamazepine
+CPIC	none	HLA-A=No Result;HLA-B=*15:02 negative	carbamazepine
+CPIC	none	HLA-B=*15:02 negative	oxcarbazepine
+CPIC	none	HLA-B=*57:01 negative	abacavir
+CPIC	none	HLA-B=*58:01 negative	allopurinol
+CPIC	none	NAT2=Indeterminate	hydralazine
+CPIC	none	NUDT15=Indeterminate;TPMT=Normal Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	none	NUDT15=No Result;TPMT=Normal Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	none	NUDT15=Normal Metabolizer;TPMT=Indeterminate	azathioprine; mercaptopurine; thioguanine
+CPIC	none	NUDT15=Normal Metabolizer;TPMT=No Result	azathioprine; mercaptopurine; thioguanine
+CPIC	none	NUDT15=Normal Metabolizer;TPMT=Normal Metabolizer	azathioprine; mercaptopurine; thioguanine
+CPIC	none	SLCO1B1=Increased Function	atorvastatin; lovastatin; pitavastatin; pravastatin; simvastatin
+CPIC	none	SLCO1B1=Indeterminate	atorvastatin; lovastatin; pitavastatin; pravastatin; simvastatin
+CPIC	none	SLCO1B1=Normal Function	atorvastatin; lovastatin; pitavastatin; pravastatin; simvastatin
+CPIC	none	UGT1A1=Indeterminate	atazanavir
+DPWG	advice	CYP2C19=Intermediate Metabolizer	voriconazole
+DPWG	advice	CYP2C19=Likely Intermediate Metabolizer	voriconazole
+DPWG	advice	DPYD=0.5	flucytosine
+DPWG	advice	DPYD=1.0	flucytosine
+DPWG	advice	DPYD=1.5	flucytosine
+DPWG	advice	UGT1A1=*28/*28	sacituzumab govitecan
+DPWG	advice	UGT1A1=*80+*28/*80+*28	sacituzumab govitecan
+DPWG	advice	UGT1A1=Poor Metabolizer	sacituzumab govitecan
+DPWG	change	ABCG2=Decreased Function	allopurinol
+DPWG	change	ABCG2=Poor Function	allopurinol
+DPWG	change	CYP2B6=Intermediate Metabolizer	efavirenz
+DPWG	change	CYP2B6=Poor Metabolizer	efavirenz
+DPWG	change	CYP2C19=Intermediate Metabolizer	citalopram; clopidogrel; escitalopram
+DPWG	change	CYP2C19=Likely Intermediate Metabolizer	citalopram; clopidogrel; escitalopram
+DPWG	change	CYP2C19=Likely Poor Metabolizer	citalopram; clopidogrel; escitalopram; imipramine; mavacamten; voriconazole
+DPWG	change	CYP2C19=Poor Metabolizer	citalopram; clopidogrel; escitalopram; imipramine; mavacamten; sertraline; voriconazole
+DPWG	change	CYP2C19=Ultrarapid Metabolizer	clomipramine; escitalopram; lansoprazole; omeprazole; pantoprazole; voriconazole
+DPWG	change	CYP2C9=*1/*2	phenytoin
+DPWG	change	CYP2C9=*1/*3	phenytoin; siponimod; warfarin
+DPWG	change	CYP2C9=*2/*2	phenytoin; warfarin
+DPWG	change	CYP2C9=*2/*3	phenytoin; siponimod; warfarin
+DPWG	change	CYP2C9=*2/*9	phenytoin
+DPWG	change	CYP2C9=*3/*3	phenytoin; siponimod; warfarin
+DPWG	change	CYP2C9=*3/*9	phenytoin; siponimod; warfarin
+DPWG	change	CYP2C9=0.0	phenytoin; siponimod; warfarin
+DPWG	change	CYP2C9=0.5	phenytoin; siponimod; warfarin
+DPWG	change	CYP2C9=1.0	phenytoin; siponimod; warfarin
+DPWG	change	CYP2C9=1.5	phenytoin; siponimod; warfarin
+DPWG	change	CYP2C9=Intermediate Metabolizer	phenytoin; siponimod; warfarin
+DPWG	change	CYP2C9=Poor Metabolizer	phenytoin; siponimod; warfarin
+DPWG	change	CYP2D6=0.0	amitriptyline; aripiprazole; atomoxetine; brexpiprazole; clomipramine; codeine; doxepin; eliglustat; flecainide; haloperidol; imipramine; metoprolol; nortriptyline; pimozide; propafenone; risperidone; tamoxifen; tramadol; venlafaxine; zuclopenthixol
+DPWG	change	CYP2D6=0.25	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; imipramine; metoprolol; nortriptyline; pimozide; propafenone; tamoxifen; tramadol; venlafaxine; zuclopenthixol
+DPWG	change	CYP2D6=0.5	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; imipramine; metoprolol; nortriptyline; pimozide; propafenone; tamoxifen; tramadol; venlafaxine; zuclopenthixol
+DPWG	change	CYP2D6=0.75	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; imipramine; metoprolol; nortriptyline; pimozide; propafenone; tamoxifen; tramadol; venlafaxine; zuclopenthixol
+DPWG	change	CYP2D6=1.0	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; imipramine; metoprolol; nortriptyline; pimozide; propafenone; tamoxifen; tramadol; venlafaxine; zuclopenthixol
+DPWG	change	CYP2D6=1.75	eliglustat
+DPWG	change	CYP2D6=2.5	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; propafenone; risperidone; tramadol; zuclopenthixol
+DPWG	change	CYP2D6=2.75	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; propafenone; risperidone; tramadol; zuclopenthixol
+DPWG	change	CYP2D6=3.0	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; propafenone; risperidone; tramadol; zuclopenthixol
+DPWG	change	CYP2D6=4.0	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; propafenone; risperidone; tramadol; zuclopenthixol
+DPWG	change	CYP2D6=≥3.0	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; propafenone; risperidone; tramadol; zuclopenthixol
+DPWG	change	CYP2D6=≥3.25	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; propafenone; risperidone; tramadol; zuclopenthixol
+DPWG	change	CYP2D6=≥3.5	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; propafenone; risperidone; tramadol; zuclopenthixol
+DPWG	change	CYP2D6=≥3.75	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; propafenone; risperidone; tramadol; zuclopenthixol
+DPWG	change	CYP2D6=≥4.0	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; propafenone; risperidone; tramadol; zuclopenthixol
+DPWG	change	CYP2D6=≥5.0	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; propafenone; risperidone; tramadol; zuclopenthixol
+DPWG	change	CYP2D6=≥6.0	amitriptyline; atomoxetine; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; propafenone; risperidone; tramadol; zuclopenthixol
+DPWG	change	CYP3A4=Poor Metabolizer	quetiapine
+DPWG	change	CYP3A5=Intermediate Metabolizer	tacrolimus
+DPWG	change	CYP3A5=Normal Metabolizer	tacrolimus
+DPWG	change	CYP3A5=Possible Intermediate Metabolizer	tacrolimus
+DPWG	change	DPYD=0.0	capecitabine; flucytosine; fluorouracil; tegafur
+DPWG	change	DPYD=0.5	capecitabine; fluorouracil; tegafur
+DPWG	change	DPYD=1.0	capecitabine; fluorouracil; tegafur
+DPWG	change	DPYD=1.5	capecitabine; fluorouracil; tegafur
+DPWG	change	HLA-A=*31:01 positive	carbamazepine
+DPWG	change	HLA-B=*15:02 positive	carbamazepine; lamotrigine; oxcarbazepine; phenytoin
+DPWG	change	HLA-B=*15:11 positive	carbamazepine
+DPWG	change	HLA-B=*57:01 positive	abacavir; flucloxacillin
+DPWG	change	HLA-B=*58:01 positive	allopurinol
+DPWG	change	NUDT15=Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+DPWG	change	NUDT15=Poor Metabolizer	azathioprine; mercaptopurine; thioguanine
+DPWG	change	NUDT15=Possible Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+DPWG	change	SLCO1B1=Decreased Function	atorvastatin; rosuvastatin; simvastatin
+DPWG	change	SLCO1B1=Poor Function	atorvastatin; rosuvastatin; simvastatin
+DPWG	change	SLCO1B1=Possible Decreased Function	atorvastatin; rosuvastatin; simvastatin
+DPWG	change	TPMT=Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+DPWG	change	TPMT=Poor Metabolizer	azathioprine; mercaptopurine; thioguanine
+DPWG	change	TPMT=Possible Intermediate Metabolizer	azathioprine; mercaptopurine; thioguanine
+DPWG	change	UGT1A1=*28/*28	atazanavir; irinotecan
+DPWG	change	UGT1A1=*28/*80+*28	atazanavir
+DPWG	change	UGT1A1=*80+*28/*80+*28	atazanavir; irinotecan
+DPWG	change	UGT1A1=Poor Metabolizer	irinotecan
+DPWG	change	VKORC1=rs9923231 variant (T)/rs9923231 variant (T)	acenocoumarol; phenprocoumon; warfarin
+DPWG	none	ABCG2=Normal Function	allopurinol
+DPWG	none	CYP2B6=Indeterminate	efavirenz
+DPWG	none	CYP2B6=Normal Metabolizer	efavirenz
+DPWG	none	CYP2B6=Rapid Metabolizer	efavirenz
+DPWG	none	CYP2B6=Ultrarapid Metabolizer	efavirenz
+DPWG	none	CYP2C19=Indeterminate	citalopram; clomipramine; clopidogrel; escitalopram; imipramine; lansoprazole; mavacamten; omeprazole; pantoprazole; voriconazole
+DPWG	none	CYP2C19=Intermediate Metabolizer	clomipramine; imipramine; lansoprazole; mavacamten; omeprazole; pantoprazole; sertraline
+DPWG	none	CYP2C19=Likely Intermediate Metabolizer	clomipramine; imipramine; lansoprazole; mavacamten; omeprazole; pantoprazole
+DPWG	none	CYP2C19=Likely Poor Metabolizer	clomipramine; lansoprazole; omeprazole; pantoprazole
+DPWG	none	CYP2C19=Normal Metabolizer	citalopram; clomipramine; clopidogrel; escitalopram; imipramine; lansoprazole; mavacamten; omeprazole; pantoprazole; sertraline; voriconazole
+DPWG	none	CYP2C19=Poor Metabolizer	clomipramine; lansoprazole; omeprazole; pantoprazole
+DPWG	none	CYP2C19=Rapid Metabolizer	citalopram; clomipramine; clopidogrel; escitalopram; imipramine; lansoprazole; mavacamten; omeprazole; pantoprazole; voriconazole
+DPWG	none	CYP2C19=Ultrarapid Metabolizer	citalopram; clopidogrel; imipramine; mavacamten; sertraline
+DPWG	none	CYP2C9=*1/*2	siponimod; warfarin
+DPWG	none	CYP2C9=*2/*2	siponimod
+DPWG	none	CYP2C9=*2/*9	siponimod; warfarin
+DPWG	none	CYP2C9=2.0	phenytoin; siponimod; warfarin
+DPWG	none	CYP2C9=Normal Metabolizer	phenytoin; siponimod; warfarin
+DPWG	none	CYP2C9=n/a	phenytoin; siponimod; warfarin
+DPWG	none	CYP2D6=0.0	gefitinib; paroxetine
+DPWG	none	CYP2D6=0.25	aripiprazole; brexpiprazole; gefitinib; haloperidol; paroxetine; risperidone
+DPWG	none	CYP2D6=0.5	aripiprazole; brexpiprazole; gefitinib; haloperidol; paroxetine; risperidone
+DPWG	none	CYP2D6=0.75	aripiprazole; brexpiprazole; gefitinib; haloperidol; paroxetine; risperidone
+DPWG	none	CYP2D6=1.0	aripiprazole; brexpiprazole; gefitinib; haloperidol; paroxetine; risperidone
+DPWG	none	CYP2D6=1.25	amitriptyline; aripiprazole; atomoxetine; brexpiprazole; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; pimozide; propafenone; risperidone; tamoxifen; tramadol; venlafaxine; zuclopenthixol
+DPWG	none	CYP2D6=1.5	amitriptyline; aripiprazole; atomoxetine; brexpiprazole; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; pimozide; propafenone; risperidone; tamoxifen; tramadol; venlafaxine; zuclopenthixol
+DPWG	none	CYP2D6=1.75	amitriptyline; aripiprazole; atomoxetine; brexpiprazole; clomipramine; codeine; doxepin; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; pimozide; propafenone; risperidone; tamoxifen; tramadol; venlafaxine; zuclopenthixol
+DPWG	none	CYP2D6=2.0	amitriptyline; aripiprazole; atomoxetine; brexpiprazole; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; pimozide; propafenone; risperidone; tamoxifen; tramadol; venlafaxine; zuclopenthixol
+DPWG	none	CYP2D6=2.25	amitriptyline; aripiprazole; atomoxetine; brexpiprazole; clomipramine; codeine; doxepin; eliglustat; flecainide; gefitinib; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; pimozide; propafenone; risperidone; tamoxifen; tramadol; venlafaxine; zuclopenthixol
+DPWG	none	CYP2D6=2.5	aripiprazole; brexpiprazole; pimozide; tamoxifen; venlafaxine
+DPWG	none	CYP2D6=2.75	aripiprazole; brexpiprazole; pimozide; tamoxifen; venlafaxine
+DPWG	none	CYP2D6=3.0	aripiprazole; brexpiprazole; pimozide; tamoxifen; venlafaxine
+DPWG	none	CYP2D6=4.0	aripiprazole; brexpiprazole; pimozide; tamoxifen; venlafaxine
+DPWG	none	CYP2D6=n/a	amitriptyline; aripiprazole; atomoxetine; brexpiprazole; clomipramine; codeine; doxepin; eliglustat; flecainide; haloperidol; imipramine; metoprolol; nortriptyline; paroxetine; pimozide; propafenone; risperidone; tamoxifen; tramadol; venlafaxine; zuclopenthixol
+DPWG	none	CYP2D6=≥3.0	aripiprazole; brexpiprazole; pimozide; tamoxifen; venlafaxine
+DPWG	none	CYP2D6=≥3.25	aripiprazole; brexpiprazole; pimozide; tamoxifen; venlafaxine
+DPWG	none	CYP2D6=≥3.5	aripiprazole; brexpiprazole; pimozide; tamoxifen; venlafaxine
+DPWG	none	CYP2D6=≥3.75	aripiprazole; brexpiprazole; pimozide; tamoxifen; venlafaxine
+DPWG	none	CYP2D6=≥4.0	aripiprazole; brexpiprazole; pimozide; tamoxifen; venlafaxine
+DPWG	none	CYP2D6=≥5.0	aripiprazole; brexpiprazole; pimozide; tamoxifen; venlafaxine
+DPWG	none	CYP2D6=≥6.0	aripiprazole; brexpiprazole; pimozide; tamoxifen; venlafaxine
+DPWG	none	CYP3A4=Intermediate Metabolizer	quetiapine
+DPWG	none	CYP3A4=Normal Metabolizer	quetiapine
+DPWG	none	CYP3A5=Indeterminate	tacrolimus
+DPWG	none	CYP3A5=Poor Metabolizer	tacrolimus
+DPWG	none	DPYD=2.0	capecitabine; flucytosine; fluorouracil; tegafur
+DPWG	none	HLA-B=*15:02 negative	lamotrigine
+DPWG	none	HLA-B=1511 and 1502	carbamazepine
+DPWG	none	NUDT15=Indeterminate	azathioprine; mercaptopurine; thioguanine
+DPWG	none	NUDT15=Normal Metabolizer	azathioprine; mercaptopurine; thioguanine
+DPWG	none	SLCO1B1=Increased Function	atorvastatin; rosuvastatin; simvastatin
+DPWG	none	SLCO1B1=Indeterminate	atorvastatin; rosuvastatin; simvastatin
+DPWG	none	SLCO1B1=Normal Function	atorvastatin; rosuvastatin; simvastatin
+DPWG	none	TPMT=Indeterminate	azathioprine; mercaptopurine; thioguanine
+DPWG	none	TPMT=Normal Metabolizer	azathioprine; mercaptopurine; thioguanine
+DPWG	none	UGT1A1=*1/*28	atazanavir; irinotecan; sacituzumab govitecan
+DPWG	none	UGT1A1=*1/*80+*28	atazanavir; irinotecan; sacituzumab govitecan
+DPWG	none	UGT1A1=Indeterminate	atazanavir; irinotecan; sacituzumab govitecan
+DPWG	none	UGT1A1=Intermediate Metabolizer	atazanavir; irinotecan; sacituzumab govitecan
+DPWG	none	UGT1A1=Normal Metabolizer	atazanavir; irinotecan; sacituzumab govitecan
+DPWG	none	UGT1A1=Poor Metabolizer	atazanavir
+DPWG	none	VKORC1=rs9923231 reference (C)/rs9923231 reference (C)	acenocoumarol; phenprocoumon; warfarin
+DPWG	none	VKORC1=rs9923231 reference (C)/rs9923231 variant (T)	acenocoumarol; phenprocoumon; warfarin
+FDA	change	CYP2C19=Intermediate Metabolizer	brivaracetam; clobazam
+FDA	change	CYP2C19=Likely Intermediate Metabolizer	brivaracetam; clobazam
+FDA	change	CYP2C19=Likely Poor Metabolizer	abrocitinib; brivaracetam; clobazam
+FDA	change	CYP2C19=Poor Metabolizer	abrocitinib; brivaracetam; clobazam
+FDA	change	CYP2C9=0.0	deuruxolitinib; nateglinide
+FDA	change	CYP2C9=0.5	deuruxolitinib; nateglinide
+FDA	change	CYP2D6=0.0	amphetamine; aripiprazole lauroxil; clozapine; deutetrabenazine; dextromethorphan hydrobromide / bupropion hydrochloride; iloperidone; metoclopramide; milsaperidone; oliceridine; pitolisant; primaquine; tetrabenazine; thioridazine; valbenazine
+FDA	change	CYP2D6=0.25	primaquine; tetrabenazine; thioridazine
+FDA	change	CYP2D6=0.5	primaquine; tetrabenazine; thioridazine
+FDA	change	CYP2D6=0.75	primaquine; tetrabenazine; thioridazine
+FDA	change	CYP2D6=1.0	primaquine; tetrabenazine; thioridazine
+FDA	change	CYP2D6=1.25	tetrabenazine
+FDA	change	CYP2D6=1.5	tetrabenazine
+FDA	change	CYP2D6=1.75	tetrabenazine
+FDA	change	CYP2D6=2.0	tetrabenazine
+FDA	change	CYP2D6=2.25	tetrabenazine
+FDA	change	CYP2D6=2.5	acetaminophen / caffeine / dihydrocodeine
+FDA	change	CYP2D6=2.75	acetaminophen / caffeine / dihydrocodeine
+FDA	change	CYP2D6=3.0	acetaminophen / caffeine / dihydrocodeine
+FDA	change	CYP2D6=4.0	acetaminophen / caffeine / dihydrocodeine
+FDA	change	CYP2D6=≥3.0	acetaminophen / caffeine / dihydrocodeine
+FDA	change	CYP2D6=≥3.25	acetaminophen / caffeine / dihydrocodeine
+FDA	change	CYP2D6=≥3.5	acetaminophen / caffeine / dihydrocodeine
+FDA	change	CYP2D6=≥3.75	acetaminophen / caffeine / dihydrocodeine
+FDA	change	CYP2D6=≥4.0	acetaminophen / caffeine / dihydrocodeine
+FDA	change	CYP2D6=≥5.0	acetaminophen / caffeine / dihydrocodeine
+FDA	change	CYP2D6=≥6.0	acetaminophen / caffeine / dihydrocodeine
+FDA	change	F5=rs6025 Factor V Leiden (T)/rs6025 Factor V Leiden (T)	ethinyl estradiol / norelgestromin; relugolix / estradiol / norethindrone acetate
+FDA	change	F5=rs6025 Factor V Leiden (T)/rs6025 reference (C)	ethinyl estradiol / norelgestromin; relugolix / estradiol / norethindrone acetate
+FDA	change	G6PD=Deficient	chlorpropamide; glimepiride; glipizide; glyburide; sodium nitrite; tolazamide; tolbutamide; vitamin c
+FDA	change	G6PD=Deficient with CNSHA	chlorpropamide; glimepiride; glipizide; glyburide; sodium nitrite; tolazamide; tolbutamide; vitamin c
+FDA	change	G6PD=Variable	chlorpropamide; glimepiride; glipizide; glyburide; sodium nitrite; tolazamide; tolbutamide; vitamin c
+FDA	change	NAT2=Poor Metabolizer	amifampridine; amifampridine phosphate
+FDA	change	UGT1A1=*28/*28	belinostat
+FDA	change	UGT1A1=*80+*28/*80+*28	belinostat
+FDA	change	UGT1A1=Poor Metabolizer	belinostat

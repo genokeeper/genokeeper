@@ -779,7 +779,8 @@ version, or offer it to others over a network (a hosted service included), you m
 source available under the same licence. Running it for yourself requires nothing.
 [NOTICE](NOTICE) lists the third-party data the repository carries and their terms. Among them
 are Illumina's repeat catalog, STRchive's thresholds, ClinGen's and GenCC's data, MITOMAP, RBCeq2,
-PharmCAT's example report, and the HLA table derived from PharmGKB.
+PharmCAT's example report, and the HLA and guideline tables
+derived from ClinPGx (PharmGKB).
 
 The tools and data the bootstrap fetches keep their own licences
 ([docs/reference.md](docs/reference.md#building-the-store) sets them out), and each user
