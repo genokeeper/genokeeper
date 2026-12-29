@@ -54,10 +54,11 @@ class Score:
     a rare disease, one that mostly comes from something else), and whether its condition is
     what a laboratory measures in blood (`lab_test`: the score is no such measurement).
     `uncounted_evaluations` (PPM ID, population code, why) do not raise the grade: too few
-    people, or a result that does not exclude chance;
+    people, a result that does not exclude chance, or, with no better one in its group, people
+    who may have taken part in building the score (`evaluations` may then be empty);
     `heaviest_unread` is the percent of the score's squared weights that its heaviest variant
     holds, when pgsc_calc never reads that variant (None: it does);
-    `exact_test` says, for a weak score, which test is more exact, or that there is none."""
+    `exact_test` says, for a weak score or one such people leave limited, which test is more exact, or that there is none."""
 
     pgs_id: str
     evaluations: tuple[tuple[str, str], ...]
@@ -112,7 +113,7 @@ def _score(entry: dict[str, Any]) -> Score:
     )
     named = [a for _, a in evaluations] + [a for _, a, _ in uncounted]
     wrong = [a for a in named if a not in (*POPULATIONS, MIXED)]
-    if not evaluations or wrong:
+    if not named or wrong:
         raise ValueError(f"{entry['pgs_id']}: evaluation ancestry {wrong}")
     sex = entry.get("sex")
     if sex not in (None, "male", "female"):

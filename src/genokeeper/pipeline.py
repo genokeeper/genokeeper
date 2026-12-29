@@ -5512,26 +5512,31 @@ def run_genome(
     # Polygenic scores: our calls at every score and ancestry position, then pgsc_calc on
     # them, graded; APOE from the graded ClinVar claims at its two SNPs.
     readable, prs_faults, steps["scoring_files"] = readable_scores(work, prs)
-    steps["prs_genotypes"] = prs_genotypes_step(
-        work,
-        gvcf=gvcf,
-        call=steps["call"],
-        prs=readable,
-        fasta=fasta,
-        fasta_sha=shas["fasta"],
-        haploid=haploid,
-        bcftools=bcftools,
-    )
-    steps["pgsc"] = pgsc_step(
-        work,
-        genotypes=steps["prs_genotypes"].path,
-        grade=grade,
-        prs=readable,
-        panel_sha=shas["pgs_panel"],
-        lab=lab,
-    )
-    prs_results = _pgsc_results(steps["pgsc"], readable.files)
-    _free_nextflow_work("pgsc", steps["pgsc"])
+    prs_results: dict[str, ScoreResult] = {}
+    if readable.scores:
+        steps["prs_genotypes"] = prs_genotypes_step(
+            work,
+            gvcf=gvcf,
+            call=steps["call"],
+            prs=readable,
+            fasta=fasta,
+            fasta_sha=shas["fasta"],
+            haploid=haploid,
+            bcftools=bcftools,
+        )
+        steps["pgsc"] = pgsc_step(
+            work,
+            genotypes=steps["prs_genotypes"].path,
+            grade=grade,
+            prs=readable,
+            panel_sha=shas["pgs_panel"],
+            lab=lab,
+        )
+        prs_results = _pgsc_results(steps["pgsc"], readable.files)
+        _free_nextflow_work("pgsc", steps["pgsc"])
+    else:
+        said = "no chosen score's file can be read, so none is computed; each says why"
+        print(f"genokeeper: {said}", file=sys.stderr, flush=True)
     (
         research_results,
         research_failed,
@@ -5557,6 +5562,8 @@ def run_genome(
     similarity: PopSimilarity | None = None
     similarity_failed: str | None = None
     try:
+        if "pgsc" not in steps:
+            raise PgscFailed("no chosen score's file can be read")
         similarity = parse_similarity(steps["pgsc"].path)
     except (PgscFailed, KeyError, ValueError) as e:
         similarity_failed = f"pgsc_calc's population similarity: {_one_line(e)}"
