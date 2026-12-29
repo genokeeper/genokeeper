@@ -1442,7 +1442,14 @@ its curators say of carriers who stay well (DEPDC5), and on a variant there that
 stays no finding, says that this does not rule the disease out. One truncating copy of ABCB4 stays carrier
 status, as ACMG's list has it, with a note that it can itself cause gallstones or cholestasis. These
 texts are chosen after the pairing, which knows how many copies of the gene are hit: in trans, or beside a variant at two
-copies, the reason speaks of both copies; with the phase unknown it says so and what one and both would mean (BR-269). This is the cautious side, and it misses
+copies, the reason speaks of both copies; with the phase unknown it says so and what one and both would mean (BR-269). One place counts
+the copies hit (`sources.copies`), from the gene's small variants and the deletions, depth losses and insertions the
+screens call there; a gain does not count. A truncating variant with conflicting reports, an unknown genotype, a
+call its table withholds, and a loss called on both copies (that is not calibrated) leave the number not known.
+Two hits of one recessive gene are placed as possibly on different copies: two small variants as their reads show, and a
+screen's loss beside a small variant, which no read phases, as "phase unknown". Both are then findings, the small variant
+under risks at its own level, and the reason says that testing the parents or long reads can settle it (BR-276).
+Two different losses the screens call in one recessive gene are placed the same way. The copy counts of SMN1, STRC and GBA1 are not paired so. This is the cautious side, and it misses
 true risks. In ClinVar's release of 2026-12-08, and before the expert panels' exception, 310 records whose every rated disease a source
 calls dominant are not shown as that risk at one copy: 198
 are no finding and 112 carrier status, as before this rule. Many are real risks: PIK3R1's

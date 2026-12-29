@@ -175,7 +175,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (98)
+## Fixed (99)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -277,6 +277,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-269](bugs/BR-269.md) | One lost copy in DEPDC5, HNRNPU or ABCB4 is shown without its disease or what it means | `fix/single-copy-texts` |
 | [BR-270](bugs/BR-270.md) | In a man, a long deletion call beside the part of chrX shared with chrY reads as a loss with nothing lost | `fix/gene-lists-dominant` |
 | [BR-272](bugs/BR-272.md) | Eleven genes where one lost copy causes disease were unscreened or read as carrier status | `fix/gene-lists-dominant` |
+| [BR-276](bugs/BR-276.md) | A deletion beside a small variant in one recessive gene reads as two carrier results | `fix/single-copy-texts` |
 
 ## Void identifiers (0)
 

@@ -394,8 +394,9 @@ Each finding has these keys:
     can cause and that most people with one never fall ill, with no number: the sources give
     none. `it is not known whether one or both copies are hit; if one: …; if both: …`: give
     both cases and pick neither; testing a parent can settle it. `two damaged copies of ABCB4
-    are linked to …` and `no source used here says what losing both copies changes`: both
-    copies are hit, so never speak of one lost copy. `one lost copy of this gene is enough to cause …, and ClinVar
+    are linked to …`, `two damaged copies of DEPDC5 are linked to …` and `no source used here
+    says what losing both copies changes`: both copies are hit, so never speak of one lost
+    copy. `one lost copy of this gene is enough to cause …, and ClinVar
     does not say whether this variant loses the copy`, on one copy that is no finding: never
     read it as "no risk"; a geneticist can judge the variant.
 - `effect` — null when the source gives none (ClinVar findings); any part may
@@ -1448,8 +1449,14 @@ track's; a deletion common in gnomAD-SV is not shown.
   deletions the screen found, per band; validity `limited`); without
   them say "deletions were not screened in this run", and give the reason of the unassessed
   `deletions:screen` statement (`show deletions:screen --json`). Never "no deletion".
-- A deletion is not paired with a small variant in the same gene for compound
-  heterozygosity: each stands on its own.
+- A deletion, a copy-number loss or an insertion beside a small variant in one recessive
+  gene: both are findings, the small one under risks, with `… and a small variant in this
+  gene; phase unknown: if they are on different copies, both copies are hit, …`. Name both
+  together, never as two carrier results: on different copies they can mean the gene's
+  disease, on one copy carrier status, and the reads cannot tell. Testing the parents or long
+  reads can. The loss itself is often a false call: say that it needs confirmation first.
+  `a … called in this gene was not graded: if it is real and on the other copy, both copies
+  are hit`: say so beside the carrier result; its own row is unassessed.
 
 ## Stage 3c: identity, coverage, sex chromosomes, allele fraction
 

@@ -2641,8 +2641,9 @@ def test_calibrated_slice3d_statements(
             "limited",
             False,
         )
+    # CFTR's loss and insertions are three events, which may be on different copies.
     assert (depth["topic"], dpyd["topic"], named["topic"]) == (
-        "carrier",
+        "risks",
         "drugs",
         "carrier",
     )

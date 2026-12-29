@@ -161,8 +161,14 @@ ONE_LOST_COPY_NOTES = {
     ),
 }
 # Both copies hit. ABCB4: ClinGen's dosage page, "biallelic ... progressive familial
-# intrahepatic cholestasis type 3". No source here speaks of both copies of the others.
+# intrahepatic cholestasis type 3". DEPDC5: ClinGen's dosage page gives its recessive form as
+# developmental and epileptic encephalopathy 111 (OMIM 620504), and so does the CGD. HNRNPU:
+# ClinGen names no recessive form, and calls the one the CGD lists dominant.
 BOTH_COPIES_NOTES = {
+    "DEPDC5": (
+        "two damaged copies of DEPDC5 are linked to developmental and epileptic encephalopathy"
+        " 111, an epilepsy of childhood that also affects development"
+    ),
     "ABCB4": (
         "two damaged copies of ABCB4 are linked to progressive familial intrahepatic"
         " cholestasis type 3, a severe liver disease"
@@ -521,7 +527,7 @@ def lost_copies(
             return None
         return LostCopies(known, known, BOTH_COPIES_NOTES[gene])
     disease = " / ".join(dominance.enough) or "disease"
-    both = BOTH_COPIES_NOTE.format(disease)
+    both = BOTH_COPIES_NOTES.get(gene, BOTH_COPIES_NOTE.format(disease))
     if dominance.loses:
         one = "; ".join(filter(None, (ENOUGH_NOTE.format(disease), known)))
         return LostCopies(one, one, both)

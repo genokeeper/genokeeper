@@ -285,6 +285,7 @@ class ClaimsSource:
                     statement,
                     inheritance=grade.inheritance,
                     copies=grade.copies,
+                    truncates=truncates(claim.consequence),
                 )
             )
         return Collected(

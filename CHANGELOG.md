@@ -58,9 +58,15 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   gene (focal epilepsy; complex neurodevelopmental disorder), also where ClinVar's own record names none. For DEPDC5
   it adds that not everyone with such a copy falls ill. A variant there that stays no finding says that this does not
   rule the disease out. And one lost copy of ABCB4, still carrier status, says that it can itself cause gallstones, or
-  cholestasis, for example in pregnancy, though most people with one never fall ill. With two variants in one of these
-  genes the reason speaks of both copies when both are hit, and when the reads cannot tell, it says so and what each
-  would mean. No result moves to another place (BR-269).
+  cholestasis, for example in pregnancy, though most people with one never fall ill. With a second
+  variant, a deletion, a copy-number loss or an insertion in one of these genes, the reason speaks of both copies when both are hit, and
+  when the data cannot tell, it says so and what each would mean. For DEPDC5 both copies are linked to a childhood
+  epilepsy that also affects development (BR-269).
+- **A deletion and a small variant in one recessive gene are now shown as a possible pair.** Before, they were two separate
+  carrier results, or none in the default view (DPYD), and nothing said that they may lie on different copies, which would mean the
+  disease and not carrier status. Both are now findings, the small variant under risks, and the reason says that testing
+  the parents or long reads can settle it, as two small variants of unknown phase already were. The same holds for a copy-number loss and
+  an insertion. Many of these losses are false calls, so confirm the loss first (BR-276).
 - Two different pathogenic ClinVar variants in one gene are now read as a possible pair, "two heterozygous
   variants; phase unknown", when one of them was graded on a recessive disease its record names, also in a gene
   no list calls recessive. Before, that one stayed "no finding". In that release this concerns RAD50, ROBO1,
@@ -191,7 +197,7 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   MECP2 among them), 25 more where a lost copy is a known cause of disease though ClinGen's list has no such rating
   (PAX6, EHMT1, EPCAM, OPA1, and SERPINC1 and PROS1, which raise the risk of blood clots, among them), and the recessive genes for which ClinVar has at least two disease-causing deletions; one lost
   copy of the latter reads as possible carrier status, and 21 of them also have a dominant disease, on which the line says
-  what a lost copy means. Where both copies are called lost, the line names the disease of one lost copy and that of two, as the number of copies is not measured well, and says nothing that would play it down (BR-272). Expect a few more "possible, needs confirmation" lines, most
+  what a lost copy means. Where both copies are called lost, the line says that the number of copies is not known, names the disease of one lost copy and that of two, and says nothing that would play it down (BR-272). Expect a few more "possible, needs confirmation" lines, most
   of them false: the public genome HG002 gets five more, two deletions and three copy-number changes. Each line gives its
   chance of being false and the test that would confirm it. STRC, SDHA, SBDS and SHANK3 cannot be checked
   this way, and where much of a gene has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and others) the result says so.
