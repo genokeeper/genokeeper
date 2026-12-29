@@ -124,10 +124,15 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   of medicine. It says what was read, never that a disease is ruled out. A run now keeps the names of
   the genes in which it looked for long deletions and insertions. An older run did not, so on it no disease reads
   "checked" but those of a measured repeat: each row says that this is not known, until the next `genokeeper run`.
-- **The dashboard has a Doctor sheet**, a page to print or save as a PDF: the results for a doctor, for whoever prescribes and for
-  family planning, each with how accurate it is and the better test, then what was not read. It is the same whatever you
-  chose or opened, and holds no score, no research result, no unchecked value and nothing of the closed topic; it says that
-  it leaves them out. Send the print, not `dashboard.html`, which holds every result.
+- **The dashboard has a Doctor sheet**, a page to print or save as a PDF: the results for a doctor, for whoever
+  prescribes and for family planning. A ClinVar result reads as gene, disease, one or two copies and what that usually
+  means, in Russian where the program has the disease's Russian name. Each result carries its accuracy, the better test
+  and every caution stored with it. Then come the medicine genes and the familiar tests that were not read, and what the
+  page leaves out, by kind and number; of the closed topic it says only that it is never printed. The page is the same
+  whatever you chose or opened. Chrome prints no address on it, and the address of this tab holds no search. Send the
+  print, not `dashboard.html`, which holds every result.
+- A ClinVar row no longer lists "Inborn genetic diseases" and names such as "F11-related disorder", which name no
+  disease.
 - **The dashboard has a closed section, "Weak or unchecked", under the list.** It holds the research scores, the scores
   read only in part, and values that no test sample could confirm: some repeat sizes, some blood groups, AMY1 copies,
   a mobile element seen by one tool, and a mitochondrial variant in 60% or more of the DNA. They stand under the

@@ -5,7 +5,15 @@ from typing import Any
 
 import pytest
 
-from genokeeper.labels import labels
+from genokeeper.evidence.clinvar import (
+    DOMINANT_NOTE,
+    HEMIZYGOUS_REASON,
+    INHERITANCE_REASON,
+    X_LINKED_NOTE,
+)
+from genokeeper.labels import copies_mean, diseases, labels
+from genokeeper.phasing import IN_CIS_REASON, IN_TRANS_REASON
+from genokeeper.sources.promote import COMPOUND_HET_REASON
 
 
 def _statement(
@@ -120,3 +128,51 @@ def _named(condition: str | None, gene: str = "BRCA1") -> dict[str, Any]:
 )  # fmt: skip
 def test_sensitive(statement: dict[str, Any], sensitive: bool) -> None:
     assert labels(statement)["sensitive"] is sensitive
+
+
+NOTE = f"no ClinGen gene validity; {DOMINANT_NOTE.format('deafness')}"
+
+
+@pytest.mark.parametrize(
+    ("topic", "dosage", "reason", "changed", "means"),
+    [
+        ("carrier", "1", None, {}, "carrier"),
+        ("carrier", "1", NOTE, {}, "carrier_or_ill"),
+        ("carrier", "1", X_LINKED_NOTE, {}, "x_linked"),
+        ("carrier", "1", IN_CIS_REASON, {}, "carrier"),
+        ("risks", "1", None, {}, "one_enough"),
+        ("risks", "1", X_LINKED_NOTE, {}, "x_linked"),
+        ("risks", "1", f"no assertion criteria; {INHERITANCE_REASON}", {}, "unknown"),
+        ("risks", "1", HEMIZYGOUS_REASON, {}, "only_copy"),
+        ("risks", "1", IN_TRANS_REASON, {}, "pair"),
+        ("risks", "1", f"{INHERITANCE_REASON}; {COMPOUND_HET_REASON}", {}, "pair_unknown"),
+        ("risks", "2", INHERITANCE_REASON, {}, "both"),
+        ("risks", "1", None, {"classification": "Established_risk_allele"}, "raises_risk"),
+        # Nothing is said where the copies say nothing.
+        ("risks", "1", None, {"classification": "Conflicting_classifications_of_pathogenicity"}, None),
+        ("risks", "1", None, {"classification": "a new term"}, None),
+        ("risks", "1", None, {"type": "deletion"}, None),
+        ("risks", "unknown", None, {}, None),
+        ("drugs", "1", None, {}, None),
+    ],
+)  # fmt: skip
+def test_what_the_copies_of_a_clinvar_finding_usually_mean(
+    topic: str,
+    dosage: str,
+    reason: str | None,
+    changed: dict[str, str],
+    means: str | None,
+) -> None:
+    claim = {"type": "clinvar_germline", "classification": "Pathogenic", **changed}
+    validity = {"level": "strong", "source_level": None, "reason": reason}
+    finding = _statement(
+        topic, claim=claim, genotype={"dosage": dosage}, validity=validity
+    )
+    assert copies_mean(finding) == means
+    assert copies_mean({**finding, "gene": "MT-TL1"}) is None
+
+
+def test_the_diseases_a_claim_names() -> None:
+    said = "F11-related_disorder|not_provided|Factor_XI_deficiency|Inborn_genetic_diseases|Not_Specified"
+    assert diseases({"condition": said}) == ["Factor XI deficiency"]
+    assert diseases({"condition": None}) == diseases({}) == []

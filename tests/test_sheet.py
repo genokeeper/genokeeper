@@ -1,6 +1,8 @@
 """The Doctor sheet, the tab that prints one page for a doctor. No genotype here is a
 person's."""
 
+import re
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +16,10 @@ from genokeeper.store.db import connect
 SHEET = ("tab-sheet", "", "click")
 
 
+def _text(data: dict[str, Any], tmp_path: Path) -> str:
+    return " ".join(_rendered(data, tmp_path, "#tab=sheet")["sheet"]["text"].split())
+
+
 @pytest.fixture
 def data(tmp_path: Path) -> dict[str, Any]:
     score = {"type": "pgs", "condition": "gout"}
@@ -21,6 +27,7 @@ def data(tmp_path: Path) -> dict[str, Any]:
         *(Row(f"clinvar:{i}", gene=f"G{i}", pos=i) for i in range(1, 8)),
         Row("clinvar:8", gene="WEAK", pos=8, validity="limited"),
         Row("clinvar:9", gene="CFTR", pos=9, topic="carrier"),
+        Row("clinvar:11", gene="LOWQ", pos=11, level="low"),
         Row("clinvar:10", gene="APP", pos=10, condition="Alzheimer_disease"),
         Row("pharmcat:NAT2", gene="NAT2", level=None, topic="drugs", claim=PGX_CLAIM, gene_call=GENE_CALL),
         Row("pgsc_calc:PGS1", gene=None, level=None, topic="risks", claim=score,
@@ -34,16 +41,145 @@ def data(tmp_path: Path) -> dict[str, Any]:
 def test_the_sheet_holds_every_result_for_a_doctor_and_no_other(
     data: dict[str, Any], tmp_path: Path
 ) -> None:
-    text = " ".join(_rendered(data, tmp_path, "#tab=sheet")["sheet"]["text"].split())
-    assert all(f"G{i}: Pathogenic" in text for i in range(1, 8))
-    assert "CFTR: Pathogenic" in text and "NAT2: *1/*2" in text
-    assert "Medicines: hydralazine" in text
-    assert not any(name in text for name in ("WEAK", "APP", "Alzheimer", "gout"))
-    # What was not read: a familiar test with the test that answers better, and CYP2D6.
-    assert "Cystic fibrosis (CFTR): checked in part" in text and "a sweat test" in text
-    assert "Fragile X syndrome (FMR1): not checked" in text
-    assert "were not read: " in text and "CYP2D6" in text
-    assert "Huntington" not in text and "dementia" in text
+    text = _text(data, tmp_path)
+    assert all(
+        f"G{i}: Hereditary breast ovarian cancer One copy. One copy can be enough"
+        in text
+        for i in range(1, 8)
+    )
+    assert (
+        "ClinVar: Pathogenic (2★) · GRCh38 chr17:1:C:T · Strength of evidence: strong"
+        in text
+    )
+    assert "Chance that this reading is wrong: under 0.1%" in text
+    assert "One copy. A carrier, usually without signs" in text
+    assert "NAT2: *1/*2" in text and "Medicines: hydralazine" in text
+    assert not any(
+        name in text for name in ("WEAK", "LOWQ", "APP:", "Alzheimer", "gout")
+    )
+    assert "Huntington" not in text
+
+
+def test_what_was_not_read_stands_by_its_kind(
+    data: dict[str, Any], tmp_path: Path
+) -> None:
+    """What was not checked at all, then what was read in part, then what was checked; a
+    reason that holds for every line of a part once; the drug genes under the medicines."""
+    states: dict[str, tuple[str, dict[str, list[str]]]] = {
+        "CFTR": ("partly", {"no_screen": ["CFTR"]}),
+        "F8": ("partly", {"mechanism": ["F8"], "no_screen": ["F9"]}),
+        "DMD": ("not_checked", {"mechanism": ["DMD"]}),
+        "FMR1": ("not_checked", {"mechanism": ["FMR1"]}),
+        "HFE": ("checked", {}),
+    }
+    familiar = [c for c in data["checks"]["familiar"] if c["genes"][0] in states]
+    data["checks"]["familiar"] = familiar
+    for check in familiar:
+        check["state"], check["reasons"] = states[check["genes"][0]]
+    text = _text(data, tmp_path)
+    parts = ("bear on medicines", "Genes not read: ", "bear on family planning",
+             "not checked at all", "Fragile X syndrome (FMR1). More exact: ",
+             "checked in part", "Cystic fibrosis (CFTR)", "ask about: checked Haemochromatosis (HFE)", "Left out")  # fmt: skip
+    places = [text.index(part) for part in parts]
+    assert places == sorted(places)
+    assert "a sweat test" in text and "CYP2D6" in text[: places[2]]
+    for reason in (
+        "the commonest cause was not looked at",
+        "this run did not look for",
+    ):
+        assert f"For every line here: {reason}" in text
+    assert text.count("this run did not look for") == 1
+    # A reason of some genes only names them.
+    assert "F8: the commonest cause was not looked at" in text
+    state = data["medicines"][0]["genes"][0]
+    state.update(gene="DPYD", state="partly")
+    assert "unknown effect: DPYD" in _text(data, tmp_path)
+
+
+def test_what_is_left_out_is_named_by_kind_and_count(
+    data: dict[str, Any], tmp_path: Path
+) -> None:
+    """Every kind but the closed topic, of which the page says only that it is never here."""
+    data["screened"]["watch"] = [{"id": "x:1"}, {"id": "x:2"}]
+    data["screened"]["normal"] = [{"id": "x:3"}]
+    data["weak"] = [{"id": "x:4"}, {"id": "x:5"}]
+    view = data["views"]["low|conflicting|"]
+    view["hidden"] = {"research_association": 9, "unassessed:research_association": 2}
+    view["unassessed"]["total"] = 6
+
+    def left() -> str:
+        return _text(data, tmp_path).split("Left out of this page")[1]
+
+    kinds = ("read unreliably: 1", "conflicting evidence: 1", "without an answer: 6",
+             "nobody could check: 2", "borderline length: 2", "typical results: 1",
+             "polygenic scores: 1", "research associations: 11")  # fmt: skip
+    said = left()
+    assert [k for k in kinds if k not in said] == []
+    assert "dementia" in said and "of interest only" not in said
+    # A closed line is in no count, and the page says no word of it.
+    data["closed"] = [*data["closed"], "x:2", "x:3", "x:5", "clinvar:11"]
+    view["closed"] = {"hidden": {"research_association": 4}, "unassessed": {"total": 5}}
+    said = left()
+    kinds = ("answer: 1", "check: 1", "length: 1", "associations: 7", "evidence: 1")
+    assert [k for k in kinds if k not in said] == []
+    assert "unreliably" not in said and "typical" not in said
+    assert "dementia" in said
+
+
+def test_a_printed_result_carries_the_cautions_stored_with_it(tmp_path: Path) -> None:
+    con = connect(tmp_path / "cautions.duckdb")
+    smn = {"type": "smn_copy_number"}
+    rows = [
+        Row("clinvar:1", gene="F8", chrom="chrX", reason="hemizygous (haploid locus)"),
+        Row("clinvar:2", gene="LDLR", pos=2, reason="inheritance unknown",
+            warnings=["few reads"], condition="F11-related_disorder|not_provided"),
+        Row("smn:SMN1", gene="SMN1", level=None, claim=smn, reason="a false zero is possible",
+            gene_call={**GENE_CALL, "warnings": ["one caller only", "a false zero is possible"]}),
+    ]  # fmt: skip
+    seed(con, rows)
+    data = payload(con, None, NO_CACHE)
+    text = _text(data, tmp_path)
+    assert "It is the only copy: a man has one X" in text
+    assert re.search(r"Note: hemizygous \(haploid locus\); .*chrX", text)
+    assert "LDLR: ClinVar names no disease One copy. It is not known" in text
+    assert "Note: inheritance unknown; few reads" in text
+    assert "Note: a false zero is possible; one caller only " in text
+    # In Russian too, the terms the program has.
+    text = _text({**data, "lang": "ru"}, tmp_path)
+    assert (
+        "Одна копия. Программа не знает" in text and "ClinVar: патогенный (2★)" in text
+    )
+    assert "Важно: тип наследования неизвестен; few reads" in text
+
+
+def test_a_disease_reads_in_russian_where_the_program_has_its_name(
+    tmp_path: Path,
+) -> None:
+    con = connect(tmp_path / "names.duckdb")
+    told = "Factor_XI_deficiency|Plasma_factor_XI_deficiency|androgen_insensitivity_syndrome|Some_disease"
+    seed(con, [Row("clinvar:1", gene="F11", condition=told)])
+    text = _text({**payload(con, None, NO_CACHE), "lang": "ru"}, tmp_path)
+    assert re.search(
+        r"F11: дефицит фактора XI, [^,]*андроген[^,]*, Some disease ", text
+    )
+
+
+def test_no_search_and_no_path_reach_the_paper(
+    data: dict[str, Any], tmp_path: Path
+) -> None:
+    """The address says the tab alone, however the reader came, and the page leaves the
+    browser no margin to print it in; the search is back on the other tabs."""
+    chosen = "#rel=0&ev=0&topic=risks&for=doctor&q=huntington"
+    opened = _rendered(data, tmp_path, f"{chosen}&tab=sheet")
+    assert opened["#history"]["urls"][-1] == "#tab=sheet"
+    russian = [("lang-ru", "", "click")]
+    clicked = _rendered(data, tmp_path, chosen, [SHEET, *russian])
+    assert set(clicked["#history"]["urls"]) == {"#tab=sheet"}
+    back = _rendered(data, tmp_path, chosen, [SHEET, ("tab-meds", "", "click")])
+    assert back["#history"]["urls"][-1].endswith("&q=huntington")
+    css = files("genokeeper").joinpath("resources", "dashboard", "dashboard.css")
+    assert "@page { margin: 0; }" in css.read_text("utf-8")
+    assert "Headers and footers" in opened["sheet-send"]["text"]
 
 
 def test_the_sheet_is_the_same_whatever_the_reader_chose_or_opened(

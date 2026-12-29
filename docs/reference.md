@@ -1562,13 +1562,17 @@ closed topic's diseases are absent, whatever was read, until it is opened. A gen
 results in the Results tab, another its weaker ones. A run made before `screened_genes` was kept has no
 line "checked": in which genes it looked for long deletions is not known, and each row says so.
 
-The Doctor sheet is one page to print or save as a PDF, about two sheets of paper for the public HG002. It
-holds every result of the groups for a doctor, a prescriber and family planning at the default thresholds,
-the familiar tests of "What was checked" that were not read or read in part, the medicine genes that were
-not read, and what is left out. It is the same whatever the reader chose, searched or opened: it never holds
-a score, a research result, a value of "Weak or unchecked" or anything of the closed topic, and says so. It
-names the run, ClinVar's release and genokeeper's version, and no person. Send the print and not
-`dashboard.html`, which holds every result.
+The Doctor sheet is one page to print or save as a PDF, two sheets of paper for the public HG002. It holds
+every result of the groups for a doctor, a prescriber and family planning at the default thresholds, each with
+its accuracy and the cautions stored with it: the reason, the call's warnings, the note on a man's one X. A
+ClinVar result says what its copies usually mean, by the placement it was graded with (`labels.copies_mean`):
+a carrier, a risk, or not known. Under the medicines stand the genes that were not read, read in part, or
+typical; then the familiar tests of "What was checked", those not checked at all first. What is left out is
+named by kind and number, but for the closed topic, of which the page says to everybody only that it is never
+printed. The sheet is the same whatever the reader chose, searched or opened. It names the run, ClinVar's
+release and genokeeper's version, and no person. Its address is `#tab=sheet` alone, and the page's print rule
+leaves Chrome no margin for the header and footer in which it prints the file's path; in another browser,
+switch "Headers and footers" off. Send the print and not `dashboard.html`, which holds every result.
 
 Under the list, the section "Weak or unchecked" is closed until it is opened. It holds the research
 scores, the scores read below the overlap, and the withheld values that `genokeeper.weak` names: the

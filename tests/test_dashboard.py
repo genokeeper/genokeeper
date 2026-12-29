@@ -149,7 +149,8 @@ def test_items_hold_every_finding_once(con: duckdb.DuckDBPyConnection) -> None:
         {
             k: v
             for k, v in item.items()
-            if k not in ("explanations", "better_test", "search")
+            if k
+            not in ("explanations", "better_test", "diseases", "copies_mean", "search")
         }
         for item in data["items"].values()
     ] == loosest.findings

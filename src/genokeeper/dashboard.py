@@ -83,7 +83,7 @@ from genokeeper.explain import (
 )
 from genokeeper.explain import style as explain_style
 from genokeeper.history import Change, ChangeKind, Dates, Snapshot
-from genokeeper.labels import PLACEHOLDERS, sensitive
+from genokeeper.labels import copies_mean, diseases, sensitive
 from genokeeper.lang import LANGUAGES, Language, language
 from genokeeper.medicines import doubted, medicines, russian_names
 from genokeeper.query import (
@@ -516,6 +516,8 @@ def payload(
             "claim": claim or finding["claim"],
             "explanations": found,
             "better_test": _better_test(finding),
+            "diseases": diseases(claim),
+            "copies_mean": copies_mean(finding),
             "search": search,
         }
 
@@ -585,7 +587,6 @@ def payload(
         "excluded": excluded,
         # The ids no tab shows or counts until the topic is opened (`shows` in `common.js`).
         "closed": sorted(closed),
-        "placeholders": sorted(PLACEHOLDERS),
         "screened": screened,
     }
 

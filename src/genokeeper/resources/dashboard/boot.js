@@ -44,12 +44,15 @@ function readHash() {
   }
   // Folded to one line by a link that carries a filter, so that its row is in view.
   document.getElementById("groups").open = !(state.search || state.topic || state.group);
+  if (state.tab === "sheet") writeHash();
 }
 
 // The view written back when a control moves, replacing the history entry; the default pair
 // is left out, so a copied link opens the Changes tab as an unchosen one does. The Changes
 // tab's tier is written where reopening may not derive it: "all", or one chosen at the default pair.
+// The sheet's says the tab alone: a browser may print the address, on paper for somebody else.
 function writeHash() {
+  if (state.tab === "sheet") return history.replaceState(null, "", "#tab=sheet");
   const parts = [`tab=${state.tab}`];
   const pair = state.reliability !== reliability || state.validity !== validity;
   if (pair) parts.push(`rel=${SCALES.reliability.indexOf(state.reliability)}`, `ev=${SCALES.validity.indexOf(state.validity)}`);

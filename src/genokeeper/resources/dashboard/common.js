@@ -129,11 +129,10 @@ function joined(...parts) {
   return parts.filter((part) => part !== null && part !== undefined && part !== "").join(", ");
 }
 
-// ClinVar's condition names that name no condition (`genokeeper.labels.PLACEHOLDERS`).
-const PLACEHOLDERS = new Set(data.placeholders);
+const firstThree = (names) => names.slice(0, 3).join(", ") + (names.length > 3 ? t("more", { n: names.length - 3 }) : "");
 
 // A ClinVar claim's subtitle: a drug-response row's drugs (its conditions `<drug>_response…`)
-// and what grades it (A3s: never its stars); else its classification and first three named conditions.
+// and what grades it (A3s: never its stars); else its classification and the first three of its `diseases` (`genokeeper.labels`).
 function clinvarHeadline(f) {
   const { classification, condition } = f.claim;
   const parts = String(condition || "").split("|");
@@ -142,9 +141,7 @@ function clinvarHeadline(f) {
   if (classification === "drug_response" && drugs.length) {
     return [t("drug_response", { drugs: drugs.map(term).join(", ") }), f.validity.reason].filter(Boolean).join("; ");
   }
-  const named = parts.map((part) => readable(part)).filter((part) => part && !PLACEHOLDERS.has(part.toLowerCase()));
-  const more = named.length > 3 ? t("more", { n: named.length - 3 }) : "";
-  return joined(readable(classification), named.slice(0, 3).join(", ")) + more;
+  return joined(readable(classification), firstThree(f.diseases));
 }
 
 // A slice 3f claim's result (HLA, MITOMAP, HHV-6, ROH, blood groups, ancestry, traits), or
