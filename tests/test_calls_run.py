@@ -236,6 +236,16 @@ def test_what_needs_reads_is_unassessed_and_says_so(
         ), gene
 
 
+def test_a_run_from_a_file_scores_a_man_by_the_sex_it_was_given(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    """A file has no depths to measure, so nothing can contradict the run's sex (BR-251)."""
+    run_id = _run_calls(genome, _gvcf(genome, tmp_path / "in"), sex="male")
+
+    assert _statements(genome, run_id)["pgsc_calc:PGS005240"]["kind"] == "finding"
+
+
 SURFACES = (
     ("dashboard",),
     ("dashboard", "--lang", "ru"),
