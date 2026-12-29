@@ -832,30 +832,62 @@ def test_docker_amd64_holds_build_inputs_alone() -> None:
             assert "aarch64-conda" not in (AMD64_DIR / file).read_text()
 
 
-def test_the_amd64_scramble_install_step_fails_without_its_data_package() -> None:
-    """`bioconductor-genomeinfodbdata` downloads its data while it is installed, and
-    `micromamba create` ends 0 when that download did not arrive (BR-087). So the step
-    that installs tests for the R package itself, after one more call of the package's own
-    installer, and names the download when it fails: a failed step is not cached. This
-    holds that the line is there; what it does, only a build shows."""
-    text = (AMD64_DIR / "scramble.Dockerfile").read_text().replace("\\\n", " ")
-    steps = [x for x in text.splitlines() if x.startswith("RUN ")]
-    (install,) = [x for x in steps if "micromamba create" in x]
-    library = "/opt/conda/envs/scramble/lib/R/library/GenomeInfoDbData"
-    after = install.partition("micromamba create")[2]
-    assert after.count(f"test -d {library}") == 2
-    assert after.count("installBiocDataPackage.sh genomeinfodbdata-1.2.13") == 1
-    retry, _, message = after.rpartition(f"test -d {library}")
-    assert "installBiocDataPackage.sh" in retry and "exit 1" in message
-    for words in (
-        "GenomeInfoDbData_1.2.13.tar.gz",
-        "https://bioconductor.org/packages/3.20/data/annotation/src/contrib/",
-        "did not arrive",
-        "nothing is cached",
-    ):
-        assert words in message
-    lock = (AMD64_DIR / "scramble.lock").read_text()
-    assert "/bioconductor-genomeinfodbdata-1.2.13-" in lock
+@pytest.mark.parametrize("folder", [DOCKER_DIR, AMD64_DIR], ids=["arm64", "amd64"])
+@pytest.mark.parametrize(
+    ("answers", "installed"),
+    [
+        (("whole", "whole"), ["bioconductor.org"]),
+        # A server that sends some bytes and stalls: curl leaves it, and the next is asked.
+        (("stalls", "whole"), ["bioconductor.org", "depot.galaxyproject.org"]),
+        (("another file", "whole"), ["bioconductor.org", "depot.galaxyproject.org"]),
+        (("stalls", "stalls"), None),
+    ],
+)
+def test_scramble_fetches_its_r_data_from_the_next_address(
+    tmp_path: Path, folder: Path, answers: tuple[str, str], installed: list[str] | None
+) -> None:
+    """BR-087: the step that fetches GenomeInfoDbData is run here as written, with stand-ins
+    for curl, sha256sum and R: each address in turn, and a failed step without the file."""
+    text = (folder / "scramble.Dockerfile").read_text()
+    (step,) = re.findall(
+        r"^RUN (f=/tmp/GenomeInfoDbData.*?[^\\])\n", text, re.MULTILINE | re.DOTALL
+    )
+    assert "--speed-time 30" in step and "--max-time 900" in step
+    lock = (folder / "scramble.lock").read_text()
+    assert "genomeinfodbdata" not in lock and "bioconductor-data-packages" not in lock
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    for name, body in {
+        "curl": """
+            while [ $# -gt 1 ]; do [ "$1" = --output ] && out=$2; shift; done
+            echo "$1" >> asked
+            answer=$(sed -n "$(wc -l < asked | tr -d ' ')p" answers)
+            echo "$answer" > "$out"
+            [ "$answer" != stalls ]""",
+        "sha256sum": """
+            read -r digest file
+            [ ${#digest} = 64 ] && [ "$(cat "$file")" = whole ]""",
+        "R": 'cp "$3" installed',
+    }.items():
+        (tools / name).write_text(f"#!/bin/sh\n{body}\n")
+        (tools / name).chmod(0o755)
+    (tmp_path / "answers").write_text("\n".join(answers) + "\n")
+    ran = subprocess.run(
+        ["/bin/sh", "-c", step.replace("/tmp/", f"{tmp_path}/")],
+        check=False,
+        cwd=tmp_path,
+        env={"PATH": f"{tools}:/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+    )
+    asked = (tmp_path / "asked").read_text().splitlines()
+    if installed is None:
+        assert ran.returncode == 1 and "no address gave" in ran.stderr
+        assert len(asked) == 2 and not (tmp_path / "installed").exists()
+        return
+    assert ran.returncode == 0, ran.stderr
+    assert [url.split("/")[2] for url in asked] == installed
+    assert (tmp_path / "installed").read_text() == "whole\n"
 
 
 def test_the_amd64_build_reads_its_own_lists() -> None:
