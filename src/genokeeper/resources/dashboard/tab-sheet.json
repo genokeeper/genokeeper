@@ -81,7 +81,7 @@
       "unread": "places and checks without an answer",
       "unchecked": "weak scores and values that nobody could check",
       "watched": "values that are only watched, such as a repeat of borderline length",
-      "folded": "results that the tab “Results” folds, and those it lists as excluded or without a finding",
+      "folded": "results folded in the list, and those named there as excluded or without a finding",
       "scores": "polygenic scores",
       "interest": "results of interest only (traits, ancestry, blood groups, research notes)",
       "research": "research associations"
@@ -92,7 +92,7 @@
       "unread": "места и проверки без ответа",
       "unchecked": "слабые оценки и значения, которые никто не смог проверить",
       "watched": "значения, за которыми только наблюдают, например повтор пограничной длины",
-      "folded": "результаты, которые вкладка «Результаты» сворачивает, и те, что в ней исключены или ничего не показали",
+      "folded": "результаты, которые в списке свёрнуты, и те, что названы там исключёнными или без находки",
       "scores": "полигенные оценки",
       "interest": "результаты просто для интереса (признаки, происхождение, группы крови, исследовательские записи)",
       "research": "исследовательские ассоциации"
