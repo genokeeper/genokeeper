@@ -1,7 +1,9 @@
 """The polygenic score list (`genokeeper.prs.scores`): one score per condition of the track
 design's slice 1d, each with its PGS Catalog evaluations, licence and topic."""
 
+import csv
 import re
+from pathlib import Path
 
 import pytest
 
@@ -18,6 +20,8 @@ from genokeeper.prs.scores import (
     topic_for,
 )
 from genokeeper.store.db import Topic
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 # Track design, slice 1d "Scores" (design decision 2026-10-19): heart and vessels,
 # metabolism, cancer, neuro.
@@ -93,32 +97,16 @@ WEAK = {
 
 # Closing design, "Slice 3g", "Not covered", in its order.
 NOT_COVERED = (
-    ("intraocular pressure", Topic.WELLNESS),
     ("urate", Topic.WELLNESS),
     ("apolipoprotein B", Topic.WELLNESS),
-    ("lipoprotein(a)", Topic.WELLNESS),
-    ("basal cell carcinoma", Topic.RISKS),
-    ("psoriasis", Topic.RISKS),
-    ("kidney stones", Topic.RISKS),
-    ("benign prostatic hyperplasia", Topic.RISKS),
     ("migraine", Topic.RISKS),
-    ("MASLD", Topic.RISKS),
-    ("cataract", Topic.RISKS),
-    ("hearing loss", Topic.RISKS),
-    ("glioma", Topic.RISKS),
-    ("coeliac disease", Topic.RISKS),
     ("anxiety", Topic.RISKS),
     ("insomnia", Topic.RISKS),
     ("bipolar disorder", Topic.RISKS),
     ("chronotype", Topic.TRAITS),
     ("neuroticism", Topic.TRAITS),
     ("risk tolerance", Topic.TRAITS),
-    ("sleep duration", Topic.TRAITS),
     ("educational attainment", Topic.TRAITS),
-    ("hair colour", Topic.TRAITS),
-    ("FEV1", Topic.WELLNESS),
-    ("intracranial aneurysm", Topic.RISKS),
-    ("uterine fibroids", Topic.RISKS),
 )
 
 _SCORE = (
@@ -194,6 +182,9 @@ def test_a_score_names_the_one_sex_it_is_for() -> None:
         "male-pattern baldness": "male",
         "endometriosis": "female",
         "endometrial cancer": "female",
+        "prostate-specific antigen (PSA)": "male",
+        "benign prostatic hyperplasia": "male",
+        "uterine fibroids": "female",
     }
     with pytest.raises(ValueError, match="PGS000001: sex 'men'"):
         parse_scores(_SCORE + 'sex = "men"\n')
@@ -214,6 +205,73 @@ def test_a_score_can_carry_a_caution() -> None:
     assert "sun" in cautions["actinic keratosis"]
     with pytest.raises(ValueError, match="PGS000001: caution"):
         parse_scores(_SCORE + 'caution = " "\n')
+
+
+# The substances a laboratory measures in blood, by the score's list.
+LAB_TESTS = {"LDL cholesterol", "HDL cholesterol", "triglycerides", "vitamin D"}
+RESEARCH_LAB_TESTS = {
+    *("urate", "apolipoprotein B", "apolipoprotein A1", "calcium", "phosphate"),
+    *("alanine aminotransferase (ALT)", "aspartate aminotransferase (AST)"),
+    *("alkaline phosphatase (ALP)", "gamma-glutamyl transferase (GGT)"),
+    *("total bilirubin", "albumin", "total protein", "C-reactive protein (CRP)"),
+    *("creatinine", "glucose", "glycated haemoglobin (HbA1c)"),
+    *("sex hormone-binding globulin (SHBG)", "thyroid-stimulating hormone (TSH)"),
+    *("prostate-specific antigen (PSA)", "red blood cell count"),
+    *("white blood cell count", "lymphocyte count", "monocyte count"),
+    *("neutrophil count", "eosinophil count", "omega-3 fatty acids"),
+    *("resistin", "cathepsin D", "galectin-3", "lipoprotein(a)"),
+}
+
+
+def test_the_scores_for_a_laboratory_test_are_marked() -> None:
+    """Every score for what a laboratory measures in blood; no disease, no body measure."""
+    chosen, research = load_scores(), load_research_scores()
+    assert {s.condition for s in chosen if s.lab_test} == LAB_TESTS
+    assert {s.condition for s in research if s.lab_test} == RESEARCH_LAB_TESTS
+    with pytest.raises(ValueError, match="PGS000001: lab_test"):
+        parse_scores(_SCORE + 'lab_test = "yes"\n')
+
+
+_PEOPLE = {
+    "EUR": "European",
+    "CSA": "South Asian",
+    "AFR": "African",
+    "EAS": "East Asian",
+    "AMR": "Hispanic or Latin American",
+    "mixed": "mixed",
+}
+
+
+def test_a_laboratory_score_gives_each_ancestry_its_own_published_share() -> None:
+    """The share in a row's text is the published one of the ancestry it names, and that
+    evaluation is listed under that ancestry: a person is never given another group's
+    accuracy as theirs, nor told that the catalog has no evaluation where it has one."""
+    text = (FIXTURES / "pgs_lab_shares.tsv").read_text()
+    table = (line for line in text.splitlines() if not line.startswith("#"))
+    published = list(csv.DictReader(table, delimiter="\t"))
+    scores = {s.pgs_id: s for s in load_research_scores() if s.lab_test}
+    # Urate and apolipoprotein B name R2, not a share; TSH's range is its paper's abstract's.
+    without = {"PGS004161", "PGS003492", "PGS012585"}
+    assert {r["pgs_id"] for r in published} == set(scores) - without
+    for r in published:
+        score, people = scores[r["pgs_id"]], _PEOPLE[r["ancestry"]]
+        assert (r["ppm"], r["ancestry"]) in score.evaluations, r
+        value = float(r["value"])
+        share = 100 * (value**2 if r["metric"] == "r" else value)
+        shown = f"{share:.0f}" if share >= 2 else f"{share:.1f}".removesuffix(".0")
+        first = re.search(r"about ([\d.]+)%", score.why)
+        others = {
+            name: number
+            for number, name in re.findall(
+                r"([\d.]+)% of (South Asian|African|East Asian|Hispanic or Latin American)",
+                score.why,
+            )
+        }
+        assert first is not None, score.why
+        if r["ancestry"] in ("EUR", "mixed"):
+            assert (first[1], people in score.why) == (shown, True), score.why
+        else:
+            assert others[people] == shown, score.why
 
 
 def test_not_covered_list() -> None:
@@ -241,7 +299,7 @@ def test_not_covered_ids_are_unique_slugs() -> None:
     assert NotCovered("lipoprotein(a)", Topic.WELLNESS, "w").slug == "lipoprotein-a"
     assert NotCovered("Crohn's disease", Topic.RISKS, "w").slug == "crohn-s-disease"
     slugs = [e.slug for e in load_not_covered()]
-    assert len(set(slugs)) == len(slugs) == 26
+    assert len(set(slugs)) == len(slugs) == 10
     assert all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug) for slug in slugs)
     with pytest.raises(ValueError, match="duplicate"):
         parse_not_covered(_not_covered("Hair colour") + _not_covered("hair-colour"))
@@ -320,7 +378,7 @@ def test_the_shipped_research_scores() -> None:
     """Every `[[research_score]]` of the packaged list parses (`why` included) and none
     repeats a chosen score."""
     research = load_research_scores()
-    assert len(research) == 47
+    assert len(research) == 93
     chosen = {s.pgs_id for s in load_scores()}
     assert not {s.pgs_id for s in research} & chosen
     assert all(s.why.strip() and s.evaluations for s in research)

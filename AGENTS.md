@@ -41,7 +41,7 @@ documents it links to.
 - Slice 3g (2026-10-30): 34 more polygenic scores by 1d's rule read strictly, 24 named not covered,
   a weak-power wording; six single-gene traits (2026-11-02: FUT2, ABCC11, MC1R, HERC2, AMPD1, CCR5Δ32).
   Its research layer: scores outside the chosen ones, labelled. Since 2026-12-27: 50 chosen (three for one
-  sex), 47 research, 26 not covered, and the ALDH2 and Gilbert traits.
+  sex), 93 research (30 for blood tests), 10 not covered, and the ALDH2 and Gilbert traits.
 - Stage 3, slice 3d calibrated (2026-11-06): depth copy number (DELLY cnv, CNVpytor),
   insertions (INSurVeyor, Dysgu, Scramble), paralog loci (Parascopy, Gauchian for GBA1, KILDA for
   Lp(a)) and the Tier 4 carrier list. AMY1 is withheld and a mobile element only Scramble called
