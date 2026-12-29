@@ -199,9 +199,10 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   search for runs of homozygosity (73 to 102 minutes on HG002); the alignment and the variant calling stay.
 - **Drug genes can use which copy a variant is on.** Two variants of one gene matter differently on one copy than on
   both, and PharmCAT then answers "A or B". Genokeeper reads this from the DNA reads, but passed it on only once
-  calibration had compared 20 pairs of variants, and it compared one. It now compares all of them in the drug genes
-  (415 pairs on HG002, none wrong), so after the next `uv run genokeeper calibrate` PharmCAT gets it and some of
-  those answers can become one (BR-036). The table `slice3f` has to be built anew. The alignment and the variant calling
+  calibration had compared 20 pairs of variants, and it compared one. It now compares all of them in the drug genes, on the
+  public genome HG002 (415 pairs, none wrong) and on both its parents, so after the next `uv run genokeeper calibrate`
+  PharmCAT gets it and some of those answers can become one (BR-036). A gene in which the reads and the known answer
+  disagree once stays as it is now: on HG002's father that is DPYD, 1 of 162 pairs (BR-265). The table `slice3f` has to be built anew. The alignment and the variant calling
   are not repeated.
 
 ## [0.5.1] — 2026-12-29
