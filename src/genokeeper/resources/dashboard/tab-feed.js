@@ -156,7 +156,7 @@ function weakLine(x) {
     : x.blood ? joined(x.blood.phenotype, x.blood.genotype) + (x.partly ? `; ${t("weak_blood_partly")}` : "")
     : t("mitomap_level", { level: percent(x.level) });
   line.append(el("b", "", `${term(x.name)}${id}`), ": ", el("span", "", value));
-  const test = M.better_tests[x.trait_efo] ?? term(x.test);
+  const test = M.better_tests[x.trait_efo] ?? (x.group === "lab_test" ? t("weak_lab_test", { name: term(x.name) }) : term(x.test));
   if (test) line.append(" · ", labelled(t("better_test"), test));
   if (x.why) {
     const why = el("details");

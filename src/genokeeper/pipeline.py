@@ -712,11 +712,11 @@ GENOTYPES_STEP_VERSION = "2"  # 2: an uncalled base under an allele (BR-226)
 MITO_STEP_VERSION = "2"  # 2: mutserve's VCF too, for haplocheck (slice 3f)
 HAPLOCHECK_STEP_VERSION = "1"
 HAPLOGROUP_STEP_VERSION = "1"
-PHASES_STEP_VERSION = "2"  # 2: the run's het SNVs between a pair's sites
+PHASES_STEP_VERSION = "3"  # 3: no doubtful SNV in the chain (BR-274)
 PGX_ALLELES_STEP_VERSION = "2"  # 2: the level-3 annotations' rsIDs (slice 3f)
 PGX_FREQUENCIES_STEP_VERSION = "1"
 PGX_GENOTYPES_STEP_VERSION = "3"  # 2: level 3 alleles (slice 3f); 3: BR-226
-PGX_PHASES_STEP_VERSION = "1"
+PGX_PHASES_STEP_VERSION = "2"  # 2: no doubtful SNV in the chain (BR-274)
 BCYRIUS_STEP_VERSION = "1"
 STELLARPGX_STEP_VERSION = "1"
 ALDY_STEP_VERSION = "1"
@@ -2791,7 +2791,7 @@ SV_MISSING = "gnomAD-SV missing: run scripts/bootstrap.sh --with-sv"
 @dataclass(frozen=True)
 class DeletionResults:
     """The two callers' union (`read_union`), or None when a step failed; each failed step
-    (`delly`, `dysgu`, `truvari`) -> one line."""
+    (`delly`, `dysgu`, `truvari`, `samtools` for the long calls' depth) -> one line."""
 
     called: list[Deletion] | None
     failed: dict[str, str]
@@ -2799,6 +2799,21 @@ class DeletionResults:
 
 # In a female sample's caller keys: its shards leave chrY out (`deletion_steps`).
 NO_CHRY = "shards without chrY"
+
+
+def shared_x(grading: Grading) -> list[Interval]:
+    """The regions chrX shares with chrY ([par], as 0-based intervals)."""
+    return [("chrX", start - 1, end) for start, end in grading.par["chrX"]]
+
+
+def x_copies(male: bool, dosage: Dosage | None, tolerance: float) -> tuple[int, int]:
+    """The copies of chrX and of `shared_x`, which chrY adds to: as the measured `dosage`
+    counts them (XXY 2 and 3, XYY 1 and 3), else a man's 1 and 2 or a woman's 2 and 2."""
+    if dosage is not None:
+        x, y = copies(dosage.x_ratio, tolerance), copies(dosage.y_ratio, tolerance)
+        if x and y is not None:
+            return x, x + y
+    return (1, 2) if male else (2, 2)
 
 
 def deletion_steps(
@@ -2811,6 +2826,7 @@ def deletion_steps(
     grading: Grading,
     threads: int,
     male: bool,
+    dosage: Dosage | None = None,
 ) -> tuple[DeletionResults, dict[str, _Step]]:
     """The three deletion steps on `cram` (its align step's key `cram_key`), each cached:
     `delly` and `dysgu` at the same time (DELLY's chromosome shards one core each, at most
@@ -2827,6 +2843,9 @@ def deletion_steps(
     sample: on a female one's chrY DELLY finds too few reads to estimate its library and
     fails the step. A female sample's caller keys also hold `NO_CHRY`, as the sex may be
     given rather than read from the CRAM; a male one's keys are as before.
+
+    Then each long call's depth is read (`over_readable`; samtools, not cached), chrX's by
+    the sex chromosomes `dosage` measured (`x_copies`).
 
     A step that fails is in the results' `failed` and nothing after it runs; nothing of it
     is cached. Docker not running or an image missing refuses (`RunRefused`)."""
@@ -2890,8 +2909,21 @@ def deletion_steps(
     )
     if union is None:
         return DeletionResults(None, failed), steps
-    called = read_union(union.path.parent)
-    called = over_readable(called, cram, fasta, t)
+    both = _recorded(failed, "truvari", lambda: read_union(union.path.parent))
+    if both is None:
+        return DeletionResults(None, failed), steps
+    called = _recorded(
+        failed,
+        "samtools",
+        lambda: over_readable(
+            both,
+            cram,
+            fasta,
+            t,
+            shared=shared_x(grading),
+            x_copies=x_copies(male, dosage, grading.dosage.tolerance),
+        ),
+    )
     return DeletionResults(called, failed), steps
 
 
@@ -3134,6 +3166,23 @@ REGIONS_MISSING = (
 SLICE3D_PARTS = ("cnv", "insertions", PARALOGS)
 
 
+def _recorded[T](failed: dict[str, str], tool: str, make: Callable[[], T]) -> T | None:
+    """What `make()` gives; a failure of the deletion steps' class (a tool exiting non-zero
+    or missing, a reader refusing its output, a missing or unwritable file, `_cached`'s
+    "wrote no" `RuntimeError`) is recorded in `failed` (`tool` -> one line) instead, so its
+    part is unassessed and the run goes on. Docker not running or an image missing refuses
+    the run (`RunRefused`), as every container step does."""
+    try:
+        return make()
+    except DockerUnavailable as e:
+        raise RunRefused(_one_line(e)) from e
+    except RunRefused:
+        raise
+    except (ToolFailed, ToolMissing, ValueError, KeyError, OSError, RuntimeError) as e:
+        failed[tool] = _failure(e)
+        return None
+
+
 def _attempt(
     steps: dict[str, _Step],
     failed: dict[str, str],
@@ -3141,23 +3190,13 @@ def _attempt(
     make: Callable[[], _Step],
     tool: str | None = None,
 ) -> _Step | None:
-    """The step `make()` builds or reuses, recorded in `steps` under `name`; a failure of
-    the deletion steps' class (a tool exiting non-zero or missing, a reader refusing its output, a
-    missing or unwritable file, `_cached`'s "wrote no" `RuntimeError`) is recorded in
-    `failed` (`tool`, default the step -> one line) instead and nothing of it is cached, so
-    its part is unassessed and the run goes on. Docker not running or an image missing
-    refuses the run (`RunRefused`), as every container step does. Every stage-3 part runs
-    its steps through here."""
-    try:
-        steps[name] = make()
-    except DockerUnavailable as e:
-        raise RunRefused(_one_line(e)) from e
-    except RunRefused:
-        raise
-    except (ToolFailed, ToolMissing, ValueError, KeyError, OSError, RuntimeError) as e:
-        failed[tool or name] = _failure(e)
-        return None
-    return steps[name]
+    """The step `make()` builds or reuses, recorded in `steps` under `name`; a failure is in
+    `failed` (`_recorded`, under `tool`, default the step) and nothing of it is cached.
+    Every stage-3 part runs its steps through here."""
+    step = _recorded(failed, tool or name, make)
+    if step is not None:
+        steps[name] = step
+    return step
 
 
 def _cached_step(
@@ -4734,7 +4773,14 @@ def run_genome(
     # statement it gates is unassessed with the reason, and the run goes on.
     # Imported here: the calibration's modules import the pipeline.
     from genokeeper.calibrate.ancestry_fine import open_ancestry_fine
-    from genokeeper.calibrate.slice3f import CHRM_KEY, HHV6_KEY, ROH_KEY, open_slice3f
+    from genokeeper.calibrate.slice3f import (
+        CHRM_KEY,
+        HHV6_KEY,
+        ROH_KEY,
+        open_slice3f,
+        phase_key,
+        phase_notes,
+    )
 
     slice3f_calibrated, slice3f_table, slice3f_reason = open_slice3f(lab, grading)
     withheld3f = {} if slice3f_table is None else slice3f_table.withheld
@@ -5322,17 +5368,30 @@ def run_genome(
         for a in UGT1A1_28
     )
     pgx_phases: dict[Allele, tuple[int, int]] | None = None
+    pgx_phase_notes: dict[str, str] = {}
+    phase_withheld: dict[str, str] = {}  # drug gene -> why its sites stay unphased
     phase_reason = slice3f_reason
     if cram is None:
         phase_reason = calls.NEEDS_READS
     elif slice3f_table is not None and not slice3f_table.phase_trusted:
         phase_reason = PHASE_UNTRUSTED
     elif slice3f_table is not None:
-        het = phase_candidates({a: pgx_graded[a][0] for a in pgx.alleles}, haploid)
-        regions = [(c, start, end) for _, c, start, end in gene_regions(pgx.positions)]
+        genes = gene_regions(pgx.positions)
+        phase_withheld = {
+            g: withheld3f[phase_key(g)] for g, *_ in genes if phase_key(g) in withheld3f
+        }
+        regions = [(c, s, e) for g, c, s, e in genes if g not in phase_withheld]
+        candidates = phase_candidates(
+            {a: pgx_graded[a][0] for a in pgx.alleles}, haploid
+        )
+        het = [
+            a
+            for a in candidates
+            if any(c == a[0] and s <= a[1] <= e for c, s, e in regions)
+        ]
 
         def build_pgx_phases(out: Path) -> None:
-            found = phase_sites(cram, fasta, vcf, het, regions)
+            found = phase_sites(cram, fasta, vcf, het, regions, p_low=grading.p_low)
             (out / "phases.json").write_text(
                 json.dumps([[list(a), *found[a]] for a in het if a in found])
             )
@@ -5343,7 +5402,8 @@ def run_genome(
                 "pgx_phases",
                 PGX_PHASES_STEP_VERSION,
                 [steps["align"].key, steps["call"].key, IMAGES["whatshap"]]
-                + [shas["fasta"], json.dumps(het), json.dumps(regions)],
+                + [shas["fasta"], json.dumps(het), json.dumps(regions)]
+                + [str(grading.p_low)],
                 "phases.json",
                 build_pgx_phases,
             )
@@ -5357,6 +5417,7 @@ def run_genome(
                 _as_allele(a): (ps, haplotype)
                 for a, ps, haplotype in json.loads(steps["pgx_phases"].path.read_text())
             }
+            pgx_phase_notes = phase_notes(slice3f_table, genes, candidates, pgx_phases)
     steps["pharmcat"] = pharmcat_step(
         work,
         calls={a: pgx_graded[a][0] for a in pgx.alleles},
@@ -5386,6 +5447,7 @@ def run_genome(
         version=PHARMCAT_VERSION,
         ugt1a1_unread=ugt1a1_unread,
         ugt1a1_calls=ugt1a1_read(pgx_graded),
+        phase_notes=pgx_phase_notes,
     )
     pharmgkb_source = PharmGkbSource(
         located=[(a, allele, *pgx_graded[allele]) for a, allele in located],
@@ -5700,6 +5762,7 @@ def run_genome(
             grading=grading,
             threads=threads,
             male=male,
+            dosage=ratios,
         )
         steps |= found
         if deletions.called is None:
@@ -5924,7 +5987,7 @@ def run_genome(
     elif pairs:
 
         def build_phases(out: Path) -> None:
-            found = phase_pairs(cram, fasta, vcf, pairs)
+            found = phase_pairs(cram, fasta, vcf, pairs, p_low=grading.p_low)
             (out / "phases.json").write_text(
                 json.dumps([[list(a), list(b), str(found[(a, b)])] for a, b in pairs])
             )
@@ -5940,7 +6003,7 @@ def run_genome(
                     IMAGES["whatshap"],
                     shas["fasta"],
                 ]
-                + [json.dumps(pairs)],
+                + [json.dumps(pairs), str(grading.p_low)],
                 "phases.json",
                 build_phases,
             )
@@ -6018,6 +6081,7 @@ def run_genome(
         "pgx": {
             **pgx.record(),
             "phase": phase_reason,
+            "phase_withheld": phase_withheld,
             "ugt1a1_28_trusted": bool(trusted),
         },
         "prs": prs.record(shas["pgs_panel"]),
@@ -6048,6 +6112,9 @@ def run_genome(
             "table": None if deletion_table is None else deletion_table.versions,
             "reason": deletion_reason,
         },
+        # The genes the screens for long deletions, copy numbers and insertions read, by
+        # name: a later version's list says nothing of this run.
+        "screened_genes": sorted(load_exons()),
         "slice3f": {"table": slice3f_calibrated, "reason": slice3f_reason},
         "haplocheck": haplocheck_input,
         "identity": identity,

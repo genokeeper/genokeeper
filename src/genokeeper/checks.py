@@ -13,7 +13,6 @@ the person: what was found is in the Results tab."""
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from functools import cache
 from importlib.resources import files
 from typing import Any
 
@@ -24,7 +23,6 @@ from genokeeper.carrier import (
     assessed_sources,
     load_mechanisms,
 )
-from genokeeper.deletions.exons import listed_genes
 from genokeeper.deletions.screen import DELETION_SCREEN_LIMITS
 from genokeeper.evidence.clinvar import parse_clnsig
 from genokeeper.labels import sensitive
@@ -59,6 +57,13 @@ REPEAT_CONDITIONS = {
 }
 # A repeat is the main cause of Friedreich ataxia, and a small variant the second allele of some.
 _MAIN_REPEAT = "FXN"
+# Genes whose commonest disease-causing change no tool here sees, beside `load_mechanisms`: a
+# longer alanine repeat of PHOX2B (GeneReviews, NBK1427) and an exchange of SBDS with its near
+# copy (NBK1756).
+_UNSEEN = {"PHOX2B", "SBDS"}
+# The gene whose commonest cause is a lost or doubled exon (`load_mechanisms`): the screens
+# look for it and miss many.
+_EXONS_LOST = "DMD"
 # The share of a gene's known disease-causing sites a run must have read.
 MIN_SITES = 0.95
 
@@ -79,7 +84,12 @@ class Reason(StrEnum):
     UNMEASURED = "unmeasured"  # how much of it was read is not measured
     NO_SCREEN = "no_screen"  # long deletions and insertions, in this run
     OUTSIDE = "outside"  # long deletions and insertions, in this gene
-    NEAR_COPY = "near_copy"  # deletions a near copy hides
+    UNRECORDED = (
+        "unrecorded"  # maybe those: the run did not keep in which genes it looked
+    )
+    MISSED = (
+        "missed"  # some deletions: a near copy hides them, or the screens miss many
+    )
     PART = "part"  # the part its own tool could not state
 
 
@@ -90,13 +100,16 @@ _NOTHING = {Reason.MECHANISM, Reason.UNREAD}
 class Run:
     """What `gene_reasons` asks of a run, read once."""
 
-    sites: dict[str, tuple[int, int]]  # the known sites and those of them read
+    # The known sites, and those of them read at more than low reliability.
+    sites: dict[str, tuple[int, int]]
     coverage: dict[
         str, tuple[bool, str | None]
     ]  # read whole, and the tool that owns it
     assessed: set[tuple[str, str]]  # (source, gene) of an assessed gene-level statement
     unstated: set[str]  # the genes whose own tool left a statement unassessed
     screened: bool  # whether every screen for long changes ran
+    # The genes they read; None: an older run kept no list, and no other list speaks for it
+    genes: frozenset[str] | None
 
 
 def _table(name: str) -> list[dict[str, str]]:
@@ -115,7 +128,8 @@ def read_run(con: duckdb.DuckDBPyConnection, run_id: str) -> Run:
     ).fetchall()
     known = [c for (c,) in classes if c and parse_clnsig(c).cls == "pathogenic"]
     sites = con.execute(
-        "SELECT s.gene, count(*), count(*) FILTER (c.dosage IN ('0', '1', '2'))"
+        "SELECT s.gene, count(*), count(*) FILTER ("
+        "c.dosage IN ('0', '1', '2') AND c.level <> 'low')"
         " FROM statement AS s LEFT JOIN call AS c USING (run_id, vid)"
         " WHERE s.run_id = ? AND s.source = 'clinvar'"
         " AND (s.claim->>'classification') IN (SELECT unnest(?)) GROUP BY s.gene",
@@ -129,6 +143,10 @@ def read_run(con: duckdb.DuckDBPyConnection, run_id: str) -> Run:
         " WHERE run_id = ? AND vid IS NULL AND gene IS NOT NULL AND source IN (?, ?, ?, ?)",
         [run_id, REPEATS_TOOL, SMN_TOOL, PARALOGS_TOOL, LPA_TOOL],
     ).fetchall()
+    (genes,) = con.execute(
+        "SELECT CAST(inputs->'$.screened_genes' AS VARCHAR[]) FROM run WHERE run_id = ?",
+        [run_id],
+    ).fetchall()[0]
     return Run(
         sites={gene: (n, read) for gene, n, read in sites},
         coverage={gene: (reliable, owner) for gene, reliable, owner in coverage},
@@ -137,19 +155,19 @@ def read_run(con: duckdb.DuckDBPyConnection, run_id: str) -> Run:
             g for s, g, kind in own if kind == Kind.UNASSESSED and s != REPEATS_TOOL
         },
         screened=SV_NOUNS.keys() <= assessed_sources(con, run_id),
+        genes=None if genes is None else frozenset(genes),
     )
-
-
-@cache
-def _screen_genes() -> set[str]:
-    return listed_genes()
 
 
 def gene_reasons(gene: str, run: Run) -> list[Reason]:
     """What `run` did not read of `gene`; none: it was read whole."""
     stated = any(g == gene for _, g in run.assessed)
+    in_screen = run.screened and run.genes is not None and gene in run.genes
+    unseen = _UNSEEN | (
+        load_mechanisms().keys() - ({_EXONS_LOST} if in_screen else set())
+    )
     main_repeat = gene == _MAIN_REPEAT and (REPEATS_TOOL, gene) not in run.assessed
-    if main_repeat or (gene in load_mechanisms() and not stated):
+    if main_repeat or (gene in unseen and not stated):
         return [Reason.MECHANISM]
     known, read = run.sites.get(gene, (0, 0))
     whole, owner = run.coverage.get(gene, (None, None))
@@ -158,16 +176,17 @@ def gene_reasons(gene: str, run: Run) -> list[Reason]:
     owned = (owner, gene) in run.assessed and owner != REPEATS_TOOL
     if not read and whole is None:
         return [Reason.UNREAD]
-    outside = gene not in _screen_genes()
+    outside = run.genes is not None and gene not in run.genes
     found = {
         Reason.SITES: not known or read < MIN_SITES * known,
         Reason.COVERAGE: whole is False and not owned,
         Reason.UNMEASURED: whole is None,
         Reason.NO_SCREEN: not run.screened,
         Reason.OUTSIDE: run.screened and outside,
-        Reason.NEAR_COPY: run.screened
+        Reason.UNRECORDED: run.screened and run.genes is None,
+        Reason.MISSED: run.screened
         and not outside
-        and gene in DELETION_SCREEN_LIMITS,
+        and (gene in DELETION_SCREEN_LIMITS or (gene == _EXONS_LOST and not stated)),
         Reason.PART: gene in run.unstated,
     }
     return [reason for reason, holds in found.items() if holds]

@@ -9,14 +9,36 @@ A statement counts when its claim lists drugs: PharmCAT's gene results, ClinPGx'
 and the HLA alleles. ClinVar's drug records do not, since they are graded on these or have no
 review, nor does the research layer (ClinPGx level 3). What is on the closed topic (`labels.sensitive`) is left out, opened or not."""
 
-from collections.abc import Iterable
+import json
+from collections.abc import Collection, Iterable, Iterator
 from enum import StrEnum
 from functools import cache
 from importlib.resources import files
 from typing import Any
 
+import duckdb
+
+from genokeeper.evidence.clinvar import NO_CONCLUSION
 from genokeeper.labels import Audience
 from genokeeper.store.db import Kind, Level, Topic
+
+# The claim types that say nothing of the gene's own result: a common variant's association
+# with a trait, and what is listed under its own medicine or is the gene's result itself.
+_SPEAKS_FOR_ITSELF = frozenset(
+    {
+        "gwas_association",
+        "hla_allele",
+        "hla_association",
+        "pharmcat_gene",
+        "pharmgkb_clinical_annotation",
+    }
+)
+# The claim types that leave a gene typical when they found nothing, or rest on its result.
+_READ_AS_ORDINARY = frozenset(
+    {"clinvar_germline", "paralog_copy_number", "repeat_expansion"}
+)
+# How far beside a gene an event still counts: the promoter lies there (UGT1A1*28, VKORC1).
+_BESIDE = 2_000
 
 
 class State(StrEnum):
@@ -44,9 +66,9 @@ def russian_names() -> dict[str, str]:
     return {name: name_ru for name, (name_ru, _) in _index().items()}
 
 
-def _gene_state(row: dict[str, Any], doubted: set[str]) -> State:
-    """The state of a PharmCAT gene result; `doubted`, the genes with a known gap or a
-    possible deletion, which a typical result does not rule out."""
+def _gene_state(row: dict[str, Any], doubted: Collection[str]) -> State:
+    """The state of a PharmCAT gene result; `doubted`, the genes of
+    which the run holds something else that is not ordinary."""
     call = row["gene_call"] or {}
     if row["kind"] == Kind.UNASSESSED:
         return State.NOT_READ
@@ -65,18 +87,80 @@ def _state(row: dict[str, Any]) -> State:
     return State.MATTERS if row["audience"] == Audience.PRESCRIBER else State.NOTE
 
 
-def _doubts(row: dict[str, Any]) -> bool:
-    gap = (row["claim"] or {}).get("type") == "pharmcat_gap"
-    reason = row["validity"]["reason"] or ""
-    return gap or (row["kind"] == Kind.FINDING and reason.startswith("possible"))
+@cache
+def _spans() -> dict[str, tuple[str, int, int]]:
+    """Where each gene PharmCAT calls lies on GRCh38 (`resources/drug_gene_spans.tsv`)."""
+    path = files("genokeeper").joinpath("resources", "drug_gene_spans.tsv")
+    lines = path.read_text("utf-8").splitlines()
+    rows = [line.split("\t") for line in lines if not line.startswith("#")][1:]
+    return {gene: (chrom, int(lo), int(hi)) for gene, chrom, lo, hi in rows}
 
 
-def medicines(statements: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+def _places(value: Any) -> Iterator[tuple[str, int, int]]:
+    """Every place a claim names, at any depth (a withheld event is inside a list)."""
+    if isinstance(value, dict):
+        if {"chrom", "start", "end"} <= value.keys():
+            yield value["chrom"], value["start"], value["end"]
+        for inner in value.values():
+            yield from _places(inner)
+    elif isinstance(value, list):
+        for inner in value:
+            yield from _places(inner)
+
+
+def ordinary(kind: str, claim: dict[str, Any], dosage: str | None, reason: str) -> bool:
+    """Whether a statement on a drug gene leaves a typical result typical. This names what
+    does; anything else, a claim type this version does not know included, is a doubt."""
+    about = claim.get("type")
+    if about in _SPEAKS_FOR_ITSELF:
+        return True
+    if about in _READ_AS_ORDINARY:
+        read = kind == Kind.NON_FINDING and dosage in (None, "0")
+        return read or reason.startswith(("graded on ", NO_CONCLUSION))
+    return False
+
+
+def doubted(con: duckdb.DuckDBPyConnection, run_id: str) -> set[str]:
+    """The drug genes of which the run holds anything not `ordinary`, named by a statement
+    or covered by the place it names, or whose coding sequence was poorly read."""
+    genes = list(_spans())
+    rows = con.execute(
+        "SELECT s.gene, s.kind, s.claim, c.dosage, coalesce(s.reason, '')"
+        " FROM statement AS s LEFT JOIN call AS c USING (run_id, vid) WHERE s.run_id = ?"
+        " AND coalesce(s.claim->>'type', '') NOT IN (SELECT unnest(?::VARCHAR[]))"
+        # Of ClinVar's many statements, only a drug gene's own: none names a place.
+        " AND (coalesce(s.claim->>'type', '') <> 'clinvar_germline'"
+        " OR s.gene IN (SELECT unnest(?::VARCHAR[])))",
+        [run_id, sorted(_SPEAKS_FOR_ITSELF), genes],
+    ).fetchall()
+    found = {
+        gene
+        for (gene,) in con.execute(
+            "SELECT gene FROM coverage WHERE run_id = ? AND NOT reliable", [run_id]
+        ).fetchall()
+    }
+    for gene, kind, text, dosage, reason in rows:
+        claim = json.loads(text) if text else {}
+        if ordinary(kind, claim, dosage, reason):
+            continue
+        found.add(gene)
+        for chrom, start, end in _places(claim):
+            found |= {
+                name
+                for name, (at, lo, hi) in _spans().items()
+                if at == chrom and start <= hi + _BESIDE and end >= lo - _BESIDE
+            }
+    return found & set(genes)
+
+
+def medicines(
+    statements: Iterable[dict[str, Any]], doubted: Collection[str]
+) -> list[dict[str, Any]]:
     """Each medicine with its Russian name (None: not in the index), its state and, by gene,
     what each statement says of it (`id`; None: the run holds none), by state then name.
-    `statements` are the run's findings and unassessed claims in `genokeeper.query`'s shape."""
+    `statements` are the run's findings and unassessed claims in `genokeeper.query`'s shape;
+    `doubted` is `doubted`'s."""
     rows = [r for r in statements if r["topic"] == Topic.DRUGS and not r["sensitive"]]
-    doubted = {row["gene"] for row in rows if _doubts(row)}
     called: dict[str, dict[str, Any]] = {}
     found: dict[str, dict[tuple[str, str | None], State]] = {n: {} for n in _index()}
     for row in rows:
