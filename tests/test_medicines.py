@@ -14,6 +14,7 @@ from genokeeper.evidence.pgx import MISSING
 from genokeeper.guidelines import covered
 from genokeeper.insertions import INSERTION_WORDING
 from genokeeper.labels import labels
+from genokeeper.lang import LANGUAGES
 from genokeeper.medicines import (
     _BESIDE,
     SHOWN,
@@ -438,8 +439,9 @@ def test_the_tab_says_no_word_that_clears_a_reader(tab: str) -> None:
     if tab == "checks":
         said += folder.joinpath("checks", "checks.tsv").read_text("utf-8")
     assert said and told.findall(said) == []
-    assert messages("en")["beside_kinds"].keys() == set(Beside)
-    assert list(messages("en")["medicine_states"]) == list(State)
+    for lang in LANGUAGES:
+        assert messages(lang)["beside_kinds"].keys() == set(Beside)
+        assert list(messages(lang)["medicine_states"]) == list(State)
 
 
 def test_every_fixed_term_has_its_russian_name() -> None:
