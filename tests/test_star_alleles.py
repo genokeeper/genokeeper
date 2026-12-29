@@ -334,6 +334,29 @@ CARRIER_ANN = _ann("HLA-B", "*99:01", CARRIER, id="8")
 AGREE = _hla("*99:01/*38:01", "*99:01/*38:01")
 
 
+def test_a_gene_level_statement_beside_pharmcats_names_both_sources(
+    tmp_path: Path,
+) -> None:
+    """A carrier's ClinPGx finding where PharmCAT reports the drug for another gene: its
+    reason says so, with ClinPGx's own level."""
+    note = "PharmCAT's report for this run also gives somedrug under HLA-B (CPIC): a separate result"
+    read = _read(CARRIER_ANN, tmp_path)
+    source = PharmGkbSource(
+        [],
+        input_rows=1,
+        dropped={},
+        version="20261205",
+        star=[
+            (read, _result("HLA-B", "*99:01/*38:01", "*15:02 negative"), AGREE),
+        ],
+        beside={read.annotation_id: note},
+    )
+    (row,) = source.collect(_context(tmp_path)).rows
+    reason = str(row.statement["reason"])
+    assert row.statement["kind"] == "finding"
+    assert note in reason and "ClinPGx level 2A" in reason
+
+
 def test_a_carried_hla_type_is_a_finding_in_the_sources_words(tmp_path: Path) -> None:
     s = _statement(
         tmp_path,

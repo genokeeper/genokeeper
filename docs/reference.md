@@ -712,8 +712,10 @@ of ClinVar's review status (the submitter's own, not an evidence level). A gene 
 is graded once, on its gene row, at the guideline's recommendation strength; where the
 guideline reports none, at CPIC's level for the gene-drug pair (A strong, B moderate, any
 other limited), and the reason says so. A ClinPGx annotation of level 1B to 2B in such a gene has its own
-row when PharmCAT's report names none of its drugs under any gene (nevirapine in CYP2B6, fentanyl in
-CYP3A4; BR-232). A ClinVar drug-response record in such a gene is limited, graded on the gene's call,
+row unless PharmCAT's report names one of its drugs under the same gene (nevirapine in CYP2B6, fentanyl in
+CYP3A4; BR-232). A drug it names only under another gene (tacrolimus in CYP3A4, which PharmCAT names under CYP3A5;
+acenocoumarol in CYP2C9 and CYP4F2, which it names under VKORC1) is that gene's result: ClinPGx's row stays beside it, and its
+reason names PharmCAT's result, its gene and its source. A ClinVar drug-response record in such a gene is limited, graded on the gene's call,
 unless a ClinPGx annotation has a row at its allele. There, and in any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
 the research layer); the ClinVar record of that variant stays a limited row whose reason names
@@ -760,7 +762,7 @@ of them on chrX).
 <a id="clinpgx-alleles"></a>**ClinPGx annotations keyed by star alleles and HLA types.** ClinPGx writes some annotations for named
 alleles (`NAT2*5`, `CYP2C19*2`, `HLA-B*15:02`) and not for an rsID, and for the genes PharmCAT calls the
 person's diplotype is PharmCAT's own (BR-231). Of the 60 annotations at levels 1B to 2B in those genes (download of 2026-12-05),
-30 are of this kind; PharmCAT names the drug in 15 and keeps them (BR-232). The other 15 each get a gene-level
+30 are of this kind; on the public genome HG002 PharmCAT names the drug for the same gene in 8 and keeps them (BR-232). The other 22 each get a gene-level
 statement, with no marker, whose genotype is PharmCAT's diplotype (`*4/*6`). ClinPGx's texts speak of pairs ("one
 copy of the \*5 allele in combination with any of the \*5, \*6, \*7, \*14, or \*16 allele"), so a text is never looked up
 by one allele, and what a text says about which pairs is not parsed. The texts are a closed set, so all 129
@@ -788,8 +790,8 @@ allele both name it equals the one bundled in PharmCAT 3.5.1 (data of 2026-12-16
 allele is unassessed ("CPIC gives none ... for one of your two alleles"), not read as typical. CYP2D6's and CYP2C9's texts (oxycodone,
 mirtazapine, debrisoquine, dextromethorphan at levels 2A and 1B; acenocoumarol at 2A and 1B) are about how the drug is handled (no
 direction) or, for acenocoumarol, a risk of bleeding or over-anticoagulation; ClinPGx's texts do not say that debrisoquine or
-dextromethorphan are test drugs. Acenocoumarol's two annotations are dropped when PharmCAT's report names the drug (it does, through
-VKORC1's DPWG guideline), so they are reached only where it does not. An increased risk is "less favourable" and
+dextromethorphan are test drugs. Acenocoumarol's two annotations stand beside PharmCAT's DPWG result for the drug, which is VKORC1's,
+and say so. An increased risk is "less favourable" and
 a decreased one "more favourable"; an HLA type the person does not carry is a non-finding, read only where OptiType and T1K agree on it,
 positive or negative (PharmCAT's diplotype is OptiType's alone, and the callers must agree only at `HLA-B*15:02`, `*57:01` and
 `*58:01`); where they differ, or one made no call, it is unassessed and says so (the store's `hla:` rows ask the same of the types they

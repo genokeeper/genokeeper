@@ -184,7 +184,8 @@ class PharmGkbSource:
     there and its grade; the download's rows and where the rest went; the download's
     CREATED date, the statements' source version; the ALTs' frequencies in the panel; and the
     annotations keyed by alleles, each with PharmCAT's result for its gene and the outside
-    call it took (`star`)."""
+    call it took (`star`); and, by annotation id, the note of one that stands beside
+    PharmCAT's result on its drug for another gene (`beside`)."""
 
     located: Sequence[tuple[Annotation, Allele, Called, Reliability]]
     input_rows: int
@@ -193,6 +194,7 @@ class PharmGkbSource:
     tool: str = PHARMGKB_TOOL
     frequencies: Mapping[Allele, float] = field(default_factory=dict)
     star: Sequence[tuple[Annotation, GeneResult, OutsideCall | None]] = ()
+    beside: Mapping[str, str] = field(default_factory=dict)
 
     def _statement(
         self,
@@ -229,6 +231,10 @@ class PharmGkbSource:
             "exclusion": False,
         }
 
+    def _beside(self, annotation: Annotation) -> list[str]:
+        note = self.beside.get(annotation.annotation_id)
+        return [] if note is None else [note]
+
     def collect(self, ctx: RunContext) -> Collected:
         """One variant, call and statement per located annotation, and a gene-level
         statement (no variant, no call) per annotation keyed by alleles."""
@@ -247,6 +253,7 @@ class PharmGkbSource:
             if called.dosage != "unknown":
                 why = not_concluded(annotation, genotype)
             reasons = [RESEARCH_REASON] * research + ([] if why is None else [why])
+            reasons += self._beside(annotation)
             claim = pharmgkb_claim(
                 annotation,
                 genotype,
@@ -269,6 +276,7 @@ class PharmGkbSource:
             claim = pharmgkb_claim(annotation, result.diplotype, None, direction, text)
             level = f"ClinPGx level {annotation.level}: {LEVEL_WORDS[annotation.level]}"
             reasons = [level] if why is None else [why, level]
+            reasons += self._beside(annotation)
             statement = self._statement(ctx, annotation, kind, None, claim, reasons)
             rows.append(Row(None, None, statement))
         return Collected(
