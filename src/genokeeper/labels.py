@@ -79,12 +79,11 @@ def _typical(statement: dict[str, Any], claim: dict[str, Any]) -> bool:
     reference = all(_REFERENCE_ALLELE.fullmatch(a) for a in alleles)
     if reference and _TYPICAL_AT_REFERENCE.fullmatch(phenotype):
         return True
-    # What a guideline asks for comes before the term: a normal CYP3A5 needs more tacrolimus.
-    asked = guidelines.of_gene(statement["gene"], call)
-    if guidelines.Asks.CHANGE in asked:
+    if not all(_TYPICAL.fullmatch(part) for part in phenotype.split("; ")):
         return False
-    usual = all(_TYPICAL.fullmatch(part) for part in phenotype.split("; "))
-    return usual or asked == {guidelines.Asks.NONE}
+    # What a guideline asks for comes before the term: a normal CYP3A5 needs more tacrolimus.
+    asked = guidelines.of_gene(statement["gene"], call, claim)
+    return guidelines.Asks.CHANGE not in asked
 
 
 @cache

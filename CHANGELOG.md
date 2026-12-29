@@ -169,14 +169,14 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   bottom tenth is no longer named above the list.
 - **The dashboard has a new tab, Medicines.** Type a medicine's name in English or Russian, or a gene, and it says what
   your run found, starting from the CPIC or DPWG guideline on that medicine: a result that matters for it, advice only,
-  read in part, gene not read, a research note, an ordinary result for the variants the guideline names, or that no
-  guideline here covers it. A gene that was not read is never called ordinary: for codeine,
-  no answer on CYP2D6 reads "gene not read". "Also on this gene" counts what else the run holds there, such as a possible
+  read in part, gene not read, a research note, that the guideline asks for no change at this result, that it gives no
+  recommendation for it, or that no guideline here covers it. Nothing of the kind is said of a gene that was not read:
+  for codeine, no answer on CYP2D6 reads "gene not read". "Also on this gene" counts what else the run holds there, such as a possible
   deletion in DPYD for fluorouracil, and opens it. The tab says in which genes the run searched for long deletions, and
   that a run from a VCF searched none. Of a medicine that is not in the list the tab says nothing. It gives no dose and
   no advice.
 - **A drug gene's result is no longer called ordinary where a guideline asks for a change at it**: a normal CYP3A5
-  (tacrolimus), a normal CYP2C19 (omeprazole and three like it). CYP3A5 \*3/\*3, which asks for none, now is ordinary.
+  (tacrolimus), a normal CYP2C19 (omeprazole and three like it).
 - On the Russian page, medicines, drug-response phenotypes ("Intermediate Metabolizer") and the names of tests now read
   in Russian, and the search finds them in either language. Genes and alleles stay as the source writes them.
 - **Each row on the dashboard says how accurate it is and which ordinary test answers better**: the measured chance

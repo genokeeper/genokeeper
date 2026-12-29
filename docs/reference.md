@@ -1589,7 +1589,9 @@ PharmCAT, ClinPGx (level 1A to 2B) or HLA result of the run, or a carried ClinVa
 
 A medicine's state starts from its guideline. `src/genokeeper/resources/clinpgx/guidelines.tsv` holds, for each guideline in the
 pinned PharmCAT, the genes and alleles it goes by and what it asks for at each result: another dose or medicine, advice
-only, or nothing. `scripts/drug_guidelines.py` writes it from the image, by PharmCAT's own flags. The store cannot
+only, no change, or that it gives no recommendation. `scripts/drug_guidelines.py` writes it from the image, by PharmCAT's own
+flags, and by the text where nothing is flagged. One answer is set by hand, with its reason in the file: ivacaftor at a CFTR without
+a variant it works on is advice, since it is only for people with cystic fibrosis who carry one. The store cannot
 answer this: it keeps the strength of a recommendation, which is as strong where it is to change nothing, and no medicine
 of a gene that was not read. An FDA text counts where it asks for a change and no guideline on the medicine goes by its
 gene. The first that fits:
@@ -1602,13 +1604,16 @@ gene. The first that fits:
 - `not_read`: none of its genes was read;
 - `note`: a ClinPGx annotation below level 1, a carried ClinVar drug-response record that names the medicine, a pathogenic
   variant at weaker evidence, or one copy of a variant for a recessive disease;
-- `ordinary`: PharmCAT read each of the guideline's genes whole, and the guideline asks for no change. The page says
-  "ordinary result for the variants the guideline names", because it is about nothing else in the gene;
+- `no_change`: PharmCAT read each of the guideline's genes whole, and "the guideline asks for no change at this result", an
+  ultrarapid one among them. It is said of the variants the guideline names, not of the gene;
+- `no_recommendation`: the same, but no guideline on it answers: the text says "no recommendation" or that the evidence is
+  insufficient, or it speaks only of who carries an HLA allele;
 - `no_guideline`: no CPIC or DPWG guideline covers it; the lines say what was read.
 
 So one gene can matter for one medicine and change nothing for another: a normal CYP3A5 asks for more tacrolimus, and
-HLA-B\*57:01 is about abacavir, not allopurinol. A drug gene's result is `ordinary` in the Results tab only when no guideline asks
-for a change at it, except a CFTR gene with no variant, since ivacaftor is for people with cystic fibrosis. An annotation whose text gives no direction for the genotype, or speaks only of a dose or of
+HLA-B\*57:01 is about abacavir, not allopurinol. The Results tab folds a drug gene only when its phenotype is itself normal and no
+guideline asks for a change at it, or when it is the reference (VKORC1, CFTR). An activity score is read from the claim's text,
+where `≥3.0` and `1.0 or 2.0` stand as PharmCAT writes them. An annotation whose text gives no direction for the genotype, or speaks only of a dose or of
 clearance, says so in its line and changes no state.
 
 Under the genes, "Also on this gene" counts what else the run holds there (`genokeeper.medicines.held`), and each

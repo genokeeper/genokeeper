@@ -2395,7 +2395,7 @@ def test_an_empty_group_rules_nothing_out(tmp_path: Path) -> None:
 
 def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
     """The search finds a medicine by its name in either language or by its gene; a chip keeps
-    one state; of one not in the list nothing is claimed; an unread gene is never ordinary."""
+    one state; of one not in the list nothing is claimed, and no change is said of an unread gene."""
     rows = [Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs", claim=PGX_CLAIM,
                 gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer", "activity_score": 2.0}),
             Row("pharmcat:NAT2", gene="NAT2", level=None, topic="drugs", claim=PGX_CLAIM,
@@ -2412,8 +2412,8 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
 
     codeine = "codeine кодеин gene not read CYP2D6: gene not read"
     assert lines("codeine") == lines("Кодеин") == codeine
-    ordinary = "ordinary result for the variants the guideline names source: CPIC CYP2C9: read, *1/*2"  # fmt: skip
-    assert ordinary in lines("celecoxib") and "Also on this gene" not in codeine
+    no_change = "the guideline asks for no change at this result source: CPIC CYP2C9: read, *1/*2"  # fmt: skip
+    assert no_change in lines("celecoxib") and "Also on this gene" not in codeine
     assert (
         "Also on this gene (CYP2C9): results whose effect is not settled: 1"
         in lines("celecoxib")
