@@ -12,21 +12,33 @@ from fixtures.faf_mini import write_faf_table
 from genokeeper.config import load_grading
 from genokeeper.evidence.clingen import Curation
 from genokeeper.evidence.clinvar import (
+    BOTH_COPIES_NOTES,
     DOMINANT_NOTE,
+    ENOUGH_NOTE,
     INHERITANCE_REASON,
     MATERNAL_REASON,
+    NOT_RULED_OUT_NOTE,
+    ONE_LOST_COPY_NOTES,
     PASSED_NOTE,
     X_LINKED_NOTE,
     ValidityGrade,
     grade_clinvar,
 )
-from genokeeper.evidence.disease import Dominance, dominance, parse_clndisdb
+from genokeeper.evidence.disease import (
+    Dominance,
+    dominance,
+    dominant_names,
+    parse_clndisdb,
+)
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.genelists import load_gene_lists
 from genokeeper.genotype.gvcf import Called
-from genokeeper.panel.build import Claim
+from genokeeper.genotype.reliability import Level, Reliability
+from genokeeper.panel.build import Claim, ClaimSet
+from genokeeper.phasing import Phase
 from genokeeper.sources import RunContext
-from genokeeper.sources.panel import grade_claim
+from genokeeper.sources.panel import ClaimsSource, grade_claim
+from genokeeper.sources.promote import candidate_pairs, promote_compound_hets
 from genokeeper.store.db import RowType
 
 LISTS = load_gene_lists()
@@ -242,6 +254,126 @@ def test_a_lost_copy_clingen_calls_enough_is_a_risk_whatever_the_record_names(
     assert (str(grade.kind), str(grade.topic)) == (kind, topic)
 
 
+FOCAL = Curation("MONDO:0005384", "Definitive", frozenset({"AD"}), "focal epilepsy")
+LOST, MISSENSE = "SO:0001587|nonsense", "SO:0001583|missense_variant"
+WITH_ENOUGH = ("ABCB4", "DEPDC5", "HNRNPU")
+
+
+def _told(
+    tmp_path: Path,
+    gene: str,
+    *variants: str,
+    phase: Phase | None = None,
+    dosages: str = "",
+) -> list[tuple[str, str]]:
+    """(topic, reason) of each of a woman's `variants` in `gene` as the run stores them:
+    graded one by one, then placed by their pairs, all in `phase` (None: unphased)."""
+    ctx = _context(tmp_path, gene, [FOCAL] if gene == "DEPDC5" else [], [])
+    claims = [
+        replace(
+            _claim(gene, consequence),
+            variation_id=n,
+            pos=n,
+            vid=f"GRCh38:chr17:{n}:A:G",
+        )
+        for n, consequence in enumerate(variants, 1)
+    ]
+    sure = Reliability(p_wrong=1e-5, level=Level.HIGH, flags=(), warnings=())
+    graded = [
+        (claim, replace(HET, dosage=dosage), sure)
+        for claim, dosage in zip(claims, dosages or "1" * len(claims), strict=True)
+    ]
+    collected = [ClaimsSource(ClaimSet(claims, len(claims), {}), graded).collect(ctx)]
+    given = (LISTS, ctx.inheritance, ctx.haploid)
+    phases = dict.fromkeys(candidate_pairs(collected, *given), phase) if phase else {}
+    (out,) = promote_compound_hets(collected, *given, phases)
+    return [(str(r.statement["topic"]), str(r.statement["reason"])) for r in out.rows]
+
+
+def _single(gene: str) -> str:
+    """The last words of what one lost copy of `gene` means."""
+    disease = "focal epilepsy" if gene == "DEPDC5" else "disease"
+    return ONE_LOST_COPY_NOTES.get(gene) or ENOUGH_NOTE.format(disease)
+
+
+def test_one_lost_copy_names_the_disease_and_who_falls_ill(tmp_path: Path) -> None:
+    """BR-269: ClinVar 817281's condition is "not provided"; ClinGen names the disease."""
+    ((topic, reason),) = _told(tmp_path, "DEPDC5", LOST)
+    enough = ENOUGH_NOTE.format("focal epilepsy")
+    assert topic == "risks"
+    assert reason.endswith(f"{enough}; {ONE_LOST_COPY_NOTES['DEPDC5']}")
+    # No source we hold says that a carrier of a lost HNRNPU may stay well.
+    ((_, reason),) = _told(tmp_path, "HNRNPU", LOST)
+    assert reason.endswith(ENOUGH_NOTE.format("disease"))
+    # A badly rated disease is not named.
+    badly = replace(FOCAL, classification="Limited", name="another epilepsy")
+    assert dominant_names([FOCAL, badly]) == ("focal epilepsy",)
+
+
+def test_a_variant_that_may_not_lose_the_copy_does_not_rule_the_disease_out(
+    tmp_path: Path,
+) -> None:
+    """BR-269: ClinVar 934987, a missense in DEPDC5, stays no finding."""
+    ((topic, reason),) = _told(tmp_path, "DEPDC5", MISSENSE)
+    assert topic == "None"
+    assert reason.endswith(NOT_RULED_OUT_NOTE.format("focal epilepsy"))
+    # ALG9 has no score 3.
+    ((_, reason),) = _told(tmp_path, "ALG9", MISSENSE)
+    assert "one lost copy" not in reason
+
+
+def test_one_lost_copy_of_abcb4_is_not_only_carrier_status(tmp_path: Path) -> None:
+    ((topic, reason),) = _told(tmp_path, "ABCB4", LOST)
+    assert (topic, reason.endswith(_single("ABCB4"))) == ("carrier", True)
+    ((topic, reason),) = _told(tmp_path, "ABCB4", MISSENSE)
+    assert (topic, "one lost copy" in reason) == ("carrier", False)
+
+
+@pytest.mark.parametrize("gene", WITH_ENOUGH)
+def test_two_lost_copies_are_never_told_what_one_means(
+    tmp_path: Path, gene: str
+) -> None:
+    """In trans, as ClinVar 4846553 and 4846462 in ABCB4; two copies of one variant beside
+    another are both copies too, whatever the phase."""
+    for told in (
+        _told(tmp_path, gene, LOST, LOST, phase=Phase.IN_TRANS),
+        _told(tmp_path, gene, LOST, MISSENSE, phase=Phase.IN_TRANS),
+        _told(tmp_path, gene, LOST, LOST, dosages="12"),
+    ):
+        for _, reason in told:
+            assert "one lost copy" not in reason and "never fall ill" not in reason
+            assert "does not rule" not in reason and "not known whether" not in reason
+        assert BOTH_COPIES_NOTES.get(gene, "what losing both") in told[0][1]
+
+
+@pytest.mark.parametrize("gene", WITH_ENOUGH)
+def test_an_unknown_phase_says_what_one_and_both_copies_mean(
+    tmp_path: Path, gene: str
+) -> None:
+    for told in (
+        _told(tmp_path, gene, LOST, LOST),
+        _told(tmp_path, gene, LOST, MISSENSE),
+    ):
+        assert [topic for topic, _ in told] == ["risks", "risks"]
+        reason = told[0][1]
+        frame, _, meant = reason.partition("; if one: ")
+        assert frame.endswith("it is not known whether one or both copies are hit")
+        one, _, both = meant.partition("; if both: ")
+        assert one.endswith(_single(gene))
+        assert BOTH_COPIES_NOTES.get(gene, "what losing both") in both
+        assert all("does not rule" not in reason for _, reason in told)
+
+
+@pytest.mark.parametrize("gene", WITH_ENOUGH)
+def test_two_variants_on_one_copy_read_as_one_lost_copy(
+    tmp_path: Path, gene: str
+) -> None:
+    told = _told(tmp_path, gene, LOST, MISSENSE, phase=Phase.IN_CIS)
+    ((topic, _),) = _told(tmp_path, gene, LOST)
+    assert (told[0][0], told[0][1].endswith(_single(gene))) == (topic, True)
+    assert "if both" not in told[0][1]
+
+
 def test_clingens_bad_rating_reaches_the_claims_dominance(tmp_path: Path) -> None:
     """HBA2's familial erythrocytosis 7: Limited by ClinGen, Strong and dominant by GenCC.
     One copy stays carrier status, and no text calls the disease dominant."""
@@ -379,24 +511,17 @@ def test_a_rating_of_gencc_alone_still_leaves_a_record_undecided(
     assert str(grade.kind) == "non_finding"
 
 
-def _one_copy(
-    tmp_path: Path,
-    gene: str,
-    consequence: str,
-    rated: list[Curation],
-    known: list[Curation],
-    named: tuple[str, ...] = ("MONDO:0008224",),
-    validity_source: dict[str, str] | None = None,
-    clnrevstat: str = TWO,
-) -> ValidityGrade:
-    """One copy, in a woman, of a variant whose diseases are `named`, graded as a run grades it: `rated` ClinGen's curations of the gene, `known` both sources'."""
-    claim = Claim(
+HET = Called("0/1", "1", RowType.PASS, 50, 30, (15, 15, 0), 0.5, ())
+
+
+def _claim(gene: str, consequence: str) -> Claim:
+    return Claim(
         variation_id=2133553,
         gene=gene,
         clnsig="Pathogenic",
-        clnrevstat=clnrevstat,
-        disease_ids="|".join(f"MONDO:{mondo}" for mondo in named),
-        condition="|".join(["disease"] * len(named)),
+        clnrevstat=TWO,
+        disease_ids="MONDO:MONDO:0008224",
+        condition="disease",
         chrom="chr17",
         pos=63_944_000,
         ref="A",
@@ -405,7 +530,16 @@ def _one_copy(
         rsid=None,
         consequence=consequence,
     )
-    ctx = RunContext(
+
+
+def _context(
+    tmp_path: Path,
+    gene: str,
+    rated: list[Curation],
+    known: list[Curation],
+    validity_source: dict[str, str] | None = None,
+) -> RunContext:
+    return RunContext(
         run_id="20261020T000000Z-abcdef",
         lists=LISTS,
         grading=load_grading(),
@@ -421,8 +555,27 @@ def _one_copy(
         validity_source=validity_source or {},
         haploinsufficient=frozenset({"HNRNPU", "DEPDC5", "ABCB4"}),
     )
-    het = Called("0/1", "1", RowType.PASS, 50, 30, (15, 15, 0), 0.5, ())
-    return grade_claim(claim, het, ctx, None)
+
+
+def _one_copy(
+    tmp_path: Path,
+    gene: str,
+    consequence: str,
+    rated: list[Curation],
+    known: list[Curation],
+    named: tuple[str, ...] = ("MONDO:0008224",),
+    validity_source: dict[str, str] | None = None,
+    clnrevstat: str = TWO,
+) -> ValidityGrade:
+    """One copy, in a woman, of a variant whose diseases are `named`, graded as a run grades it: `rated` ClinGen's curations of the gene, `known` both sources'."""
+    claim = replace(
+        _claim(gene, consequence),
+        clnrevstat=clnrevstat,
+        disease_ids="|".join(f"MONDO:{mondo}" for mondo in named),
+        condition="|".join(["disease"] * len(named)),
+    )
+    ctx = _context(tmp_path, gene, rated, known, validity_source)
+    return grade_claim(claim, HET, ctx, None)
 
 
 def test_a_single_copy_that_is_no_finding_carries_the_note_too() -> None:

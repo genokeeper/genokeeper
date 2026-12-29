@@ -162,7 +162,7 @@ def sensitive(
     return bool(named) and all(about)
 
 
-def _reason_aside(reason: str) -> str | None:
+def reason_aside(reason: str | None) -> str | None:
     """A stored reason without what it says of the topic: DOMINANT_NOTE keeps its other names,
     or goes when it has none, and so does any other part that names one of the diseases."""
 
@@ -173,6 +173,8 @@ def _reason_aside(reason: str) -> str | None:
             return found[0]
         return DOMINANT_NOTE.format(" / ".join(kept) + (found[2] or "")) if kept else ""
 
+    if not reason or not on_topic(reason):
+        return reason
     # The note holds a "; " of its own, so it is set apart from the parts around it.
     found = _DOMINANT.search(reason)
     around = [reason] if found is None else [reason[: found.start()], reason[found.end() :]]  # fmt: skip
@@ -182,29 +184,30 @@ def _reason_aside(reason: str) -> str | None:
     return "; ".join(part for part in kept if part) or None
 
 
+def claim_aside(claim: Any) -> Any:
+    """A claim without the topic's diseases among those it names."""
+    named = claim.get("condition") if isinstance(claim, dict) else None
+    if not isinstance(named, str) or not on_topic(named):
+        return claim
+    mark = "|" if "|" in named else " / "
+    kept = [part for part in named.split(mark) if not on_topic(part)]
+    return {**claim, "condition": mark.join(kept)}
+
+
 def aside(finding: dict[str, Any]) -> dict[str, Any]:
     """The finding as it may be shown while the topic is closed: its claim and its reason
     without the topic's diseases. A finding wholly on the topic (`sensitive`) is not shown at
     all then, so it is returned as it is; so is one that names none of them."""
     if finding["sensitive"]:
         return finding
-    claim, validity = finding["claim"], finding["validity"]
-    named = claim.get("condition") if isinstance(claim, dict) else None
-    if isinstance(named, str) and on_topic(named):
-        mark = "|" if "|" in named else " / "
-        kept = [part for part in named.split(mark) if not on_topic(part)]
-        claim = {**claim, "condition": mark.join(kept)}
-    reason = validity["reason"]
-    if reason and on_topic(reason):
-        validity = {**validity, "reason": _reason_aside(reason)}
-    return {**finding, "claim": claim, "validity": validity}
+    validity = finding["validity"]
+    validity = {**validity, "reason": reason_aside(validity["reason"])}
+    return {**finding, "claim": claim_aside(finding["claim"]), "validity": validity}
 
 
 def side_aside(side: dict[str, Any] | None) -> dict[str, Any] | None:
     """`aside` of one side of a change, which holds the reason and no claim."""
-    if side is None or not side["reason"] or not on_topic(side["reason"]):
-        return side
-    return {**side, "reason": _reason_aside(side["reason"])}
+    return side and {**side, "reason": reason_aside(side["reason"])}
 
 
 def own_condition(finding: dict[str, Any]) -> bool:

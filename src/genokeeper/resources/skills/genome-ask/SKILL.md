@@ -215,8 +215,8 @@ Fit the filters to the question:
       one, that gives no conclusion under its own reason, on a known call; a gene result (no marker) under its gene call's first
       warning that starts with `gene call unresolved`; a claim with no marker and no gene
       call under the reason it carries (a polygenic score's `score overlap …`, below 0.75,
-      with a weak score's `weak predictive power: …` after it; a condition no score covers,
-      `not covered: no score meets the criteria (…)`; APOE's `… phase unknown` or
+      with a weak score's `weak predictive power: …` after it; in an older run a condition no
+      score covered, `not covered: …`; APOE's `… phase unknown` or
       `genotype unknown at …`), or `no gene call`.
 - `unassessed_sites` — only with `--list-unassessed`: those same claims, in the shape and
   order of `findings`; never present one as the user's genotype.
@@ -387,7 +387,18 @@ Each finding has these keys:
     inheritance (mitochondrial DNA)` marks a chrM claim. `ClinGen rates the gene … for A;
     one copy is read by the other diseases …`: speak of those, not of A. `ClinGen rates
     the gene … for A; graded by another disease the record names, B (…)`: speak of B, and say that the
-    gene's link to A is not established.
+    gene's link to A is not established. `ClinGen says that one lost copy of this gene is
+    enough to cause …`: name that disease, also where ClinVar's condition is "not provided".
+    `not everyone with one lost copy of DEPDC5 falls ill …`: always say so beside the risk.
+    `one lost copy of ABCB4 can itself cause …`: the user is not only a carrier; say what it
+    can cause and that most people with one never fall ill, with no number: the sources give
+    none. `it is not known whether one or both copies are hit; if one: …; if both: …`: give
+    both cases and pick neither; testing a parent can settle it. `two damaged copies of ABCB4
+    are linked to …`, `two damaged copies of DEPDC5 are linked to …` and `no source used here
+    says what losing both copies changes`: both copies are hit, so never speak of one lost
+    copy. `one lost copy of this gene is enough to cause …, and ClinVar
+    does not say whether this variant loses the copy`, on one copy that is no finding: never
+    read it as "no risk"; a geneticist can judge the variant.
 - `effect` — null when the source gives none (ClinVar findings); any part may
   be null. Never derive an absolute risk from a relative one, or from a score:
   - `relative`: the effect as the source gives it:
@@ -442,11 +453,12 @@ Each finding has these keys:
 
   for a research polygenic score (`pgs_research`, id `pgsc_calc:research:<PGS ID>`, no
   marker and no gene, see Research polygenic scores), the keys of a `pgs` claim below but
-  `weak`, and `why`: why the score is outside the chosen set.
+  `weak` (`unfavourable` only where it is `low`), and `why`: why the score is outside the
+  chosen set.
 
   for a polygenic score (`pgs`, id `pgsc_calc:<PGS ID>`, no marker and no gene), with its
-  `condition` as above (the condition it stands for; a condition no score covers is a
-  `pgs_not_covered` claim with its `condition` alone):
+  `condition` as above (the condition it stands for; in an older run a condition no score
+  covered is a `pgs_not_covered` claim with its `condition` alone):
   - `pgs_id`: the PGS Catalog score id (`https://www.pgscatalog.org/score/<id>`);
   - `trait_efo`: the trait's EFO or MONDO id;
   - `publication`: the score's publication;
@@ -852,8 +864,9 @@ Each finding has these keys:
   `family` (any other carrier status), `interest` (scores, traits, ancestry
   and ClinPGx's annotations below level 1), or `typical` (`typical` is true); null for a
   statement that is not a finding. It is not a grade: the evidence and the reliability are.
-- `typical` — whether a drug-gene, repeat or APOE result is the one most people have, which the
-  dashboard folds; false for any other result says nothing. It speaks only of what was read, never of a drug's safety.
+- `typical` — whether a drug-gene, repeat or APOE result is an ordinary one, which the dashboard folds; false for any
+  other result says nothing. Of a drug gene say "ordinary result for the variants the guideline names", never that the
+  gene or the response to a drug is typical or normal: the rest of the gene and a drug's safety are not covered.
 - `sensitive` — whether it is about dementia or another brain disease that starts late in life
   and that no treatment stops (APOE, HTT, C9orf72, the late ataxias' repeats, the Alzheimer's
   and Parkinson's scores). It says nothing about what was found, and it is a hint: a result on
@@ -1047,7 +1060,10 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   its antiepileptics) is a gene-level statement with no marker: its `genotype_label` is
   PharmCAT's diplotype (`*4/*6`), never a genotype of two bases. Its text speaks of pairs, so
   `text` is only the sentence that is about this pair, with ClinPGx's caveat after it
-  ("However, conflicting evidence has been reported."); say the caveat. Which sentence is about
+  ("However, conflicting evidence has been reported."); say the caveat, and where the text says DPWG or CPIC gave the
+  pair "no recommendation" because it is not clinically actionable, say that beside any "increased risk". Where the reason says
+  CPIC gives no function for one of the two alleles, the pair is not read (never ordinary), and where it says PharmCAT also
+  gives the drug under another gene, name both results and do not merge them. Which sentence is about
   the pair was read by hand into a table keyed by the text's hash; an annotation any of whose texts is not in it is
   unassessed ("genokeeper has not read this ClinPGx annotation's texts"), never "you do not carry the HLA type". The direction is the sentence's
   own, for a risk of a harm: "less favourable" (a finding) or "more favourable"; an HLA type the
@@ -1079,7 +1095,9 @@ The store holds no dosing text, and the answer gives none:
   Name the gene result or the variant, the drugs it concerns (`claim.drugs`) and the
   source's strength, and send the user to a prescriber or pharmacist with it.
 - `actionable` true means CPIC (level A or B) or DPWG has a guideline for one of its drugs:
-  a reason to show the result to a prescriber before that drug is chosen, nothing more.
+  a reason to show the result to a prescriber before that drug is chosen, nothing more. A ClinPGx
+  result is `actionable` only when it is a finding: an ordinary pair, an unassessed one, and a result
+  whose own text says CPIC or DPWG gives no recommendation ("not clinically actionable") are not.
 - PharmCAT's HTML report, whose path `genokeeper run` prints, is the user's own to read with
   a prescriber; it holds recommendation text. Never open, read or quote it: it lies under
   `reports/work/`.
@@ -1104,8 +1122,8 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   "normal" of the blood value, nor a value or a unit, whatever `claim.unfavourable` says. Never
   use it to explain or doubt a laboratory result, or as a reason to skip a test: the laboratory
   test is the exact answer.
-- A condition with no qualifying score is an unassessed `pgsc_calc:not-covered:<slug>`
-  statement, found with `--list-unassessed --text <condition> --min-validity limited`:
+- In an older run, a condition with no qualifying score is an unassessed `pgsc_calc:not-covered:<slug>`
+  statement (each has a research score now, educational attainment as `years of education`), found with `--list-unassessed --text <condition> --min-validity limited`:
   answer "not covered: no score meets the criteria" with its reason, never with a
   percentile or a guess.
 - A score for one sex only (`claim.sex`: prostate and testicular cancer, pelvic organ
@@ -1115,6 +1133,11 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   reason, and that the sex-chromosome dosage (`dosage:sex-chromosomes`) says what was seen. A
   store from a run before `claim.sex` gives such a score to anyone: for the other sex, do not
   quote it.
+- A reason that says "its heaviest variant was not read" gives the share of the score's weight
+  that is missing: say so beside the decile, for the score can tell less than its published
+  accuracy. Its grade does not count this.
+- A reason "the scoring program cannot read this score's file" is about the downloaded file and
+  not about the person: say that this score was not computed, never "unknown genotype".
 - A store from a run before slice 3g has 11 scores and no not-covered statements: a
   condition with neither a score nor a not-covered statement was not analysed in that run,
   so say that.
@@ -1125,14 +1148,17 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   score never get the disease and many with a low one do. A score counts upwards
   in its trait: a high percentile is more of the condition, and for a disease that is the
   unfavourable end. Where `claim.unfavourable` is `low` (HDL cholesterol, vitamin D, grip
-  strength, fat-free mass, physical activity) the LOW percentile is the unfavourable end:
+  strength, fat-free mass, physical activity, FEV1/FVC) the LOW percentile is the unfavourable end:
   say so, but not for a blood test's score (above). A trait that is neither good nor bad (height, chronotype) has no such end; its
   condition says which way it counts where the name does not. The osteoporosis score
   (PGS002768) is built from bone density the other way round, so its HIGH percentile means
   lower bone density, the higher osteoporosis risk, as its condition says.
 - `validity.level` `moderate` means the score was evaluated in the PGS Catalog in the
   user's closest population; `limited` means it was not (or the population was assigned
-  with low confidence, `validity.reason`): say the percentile is less certain there.
+  with low confidence, `validity.reason`): say the percentile is less certain there. An
+  evaluation with fewer than 100 cases (1,000 people for a measured trait) does not count, nor
+  does one whose 95% interval includes no effect: the reason says it "does not count for the grade", and why. The bound is
+  Genokeeper's choice. No clear effect is not proof that the score does not work there.
 - Quote `match_rate`. A score below 0.75 is unassessed, its `reason` the overlap. The value
   pgsc_calc computed is kept under `claim.withheld` (`value`: `decile`, `percentile`,
   `match_rate`, `population`; reliability `low`): it is not a result, and no calibration
@@ -1162,7 +1188,10 @@ can have several (ADHD has two; `claim.why` tells them apart).
 
 - Never present one as a risk, an IQ or a diagnosis, and never as a finding about the person.
   A research score says little about one person: say so, in those words, before anything
-  else, and quote `claim.why`: why it is outside the chosen set.
+  else, and quote `claim.why`: why it is outside the chosen set. `validity.reason`
+  also names "the more exact test", or says that there is none ("there is no ..."): always give it, for a weak chosen score too.
+  A score is no reason to have a scan, an endoscopy or a biopsy without symptoms. The coeliac score never outweighs the HLA-DQ result
+  (`hla_coeliac`): where the two disagree, go by HLA-DQ.
 - `validity.reason` holds `claim.why`, the deciles wording and that sentence; it starts with
   the overlap when the score's overlap is below 0.75 (after the mark of a laboratory score). A low-overlap research score is still
   shown, with that overlap: give it, and say the number is less reliable for it.
@@ -1173,7 +1202,7 @@ can have several (ADHD has two; `claim.why` tells them apart).
 - Give the decile as for a chosen score (`effect.score.decile`, the population,
   `match_rate`), a relative standing in the reference panel and nothing more. Never a
   probability, a percentile as a result about the person, or advice.
-- A chosen score (`pgsc_calc:<PGS ID>`) is not one of these, and a `not-covered` statement
+- A chosen score (`pgsc_calc:<PGS ID>`) is not one of these, and in an older run a `not-covered` statement
   may stand beside a research score for the same condition: the rule still says the condition
   is not covered.
 - If the research run failed, every research score is unassessed, its `validity.reason`
@@ -1439,8 +1468,11 @@ track's; a deletion common in gnomAD-SV is not shown.
   deletions the screen found, per band; validity `limited`); without
   them say "deletions were not screened in this run", and give the reason of the unassessed
   `deletions:screen` statement (`show deletions:screen --json`). Never "no deletion".
-- A deletion is not paired with a small variant in the same gene for compound
-  heterozygosity: each stands on its own.
+- `a possible … was called in this gene as well; it is not confirmed, and …; only if it is real
+  and on the other copy would both copies be hit; …`, on a small variant: the result stays what it
+  is alone, so a carrier is a carrier. Say that a possible deletion (or other loss) was called too,
+  with its chance of being false and what confirms it, and never that both copies are hit. The
+  loss's own row says `a small variant was found in this gene as well; …`.
 
 ## Stage 3c: identity, coverage, sex chromosomes, allele fraction
 

@@ -29,7 +29,6 @@ from genokeeper.sources import Collected, RunContext
 from genokeeper.sources.deletions import (
     CONFIRM_BY,
     CONSEQUENCE_WARNING,
-    COPIES_NOT_MEASURED,
     DELETION_WORDING,
     DELETIONS_TOOL,
     DEPTH_UNREAD,
@@ -43,6 +42,7 @@ from genokeeper.sources.deletions import (
     Wording,
 )
 from genokeeper.sources.panel import WITHHELD
+from genokeeper.sources.promote import COPIES_UNKNOWN_NOTE, promote_compound_hets
 from genokeeper.store.db import Kind, Topic
 
 LONG_BOTH = CallClass("long", "both+depth", False, False)
@@ -98,7 +98,11 @@ def _collect(
         shown, called, dropped, not_run, p_wrong, haploinsufficient, recall
     )
     ctx = replace(run_context(tmp_path, male=male), inheritance=dict(inheritance or {}))
-    return source.collect(ctx)
+    # What a loss means by the copies hit is said in the step across the sources.
+    (out,) = promote_compound_hets(
+        [source.collect(ctx)], ctx.lists, ctx.inheritance, ctx.haploid
+    )
+    return out
 
 
 def _gene_rows(collected: Collected) -> list[dict[str, object]]:
@@ -727,22 +731,21 @@ def test_a_loss_on_both_copies_names_both_diseases_and_never_comforts(
                 assert "one lost copy" not in reason, gene
                 assert "one copy" not in reason and "a lost copy" not in reason, gene
                 continue
-            two = screened.two_copies
-            both = f"both lost can cause {two}" if two else NONE_FOR_BOTH
-            assert f"{COPIES_NOT_MEASURED}: {screened.reason}; {both}" in reason, gene
+            both = screened.two_copies or NONE_FOR_BOTH
+            assert COPIES_UNKNOWN_NOTE.format(screened.reason, both) in reason, gene
 
 
 @pytest.mark.parametrize(
     ("gene", "one", "both"),
     [
         # Two lost copies are hereditary angioedema as well (PMID 31517426).
-        ("SERPING1", "hereditary angioedema", "both lost can cause hereditary angio"),
-        ("POT1", "a tumour predisposition", "both lost can cause Coats plus syndrome"),
-        ("LZTR1", "schwannomatosis", "both lost can cause Noonan syndrome"),
+        ("SERPING1", "hereditary angioedema", "if both: hereditary angio"),
+        ("POT1", "a tumour predisposition", "if both: Coats plus syndrome"),
+        ("LZTR1", "schwannomatosis", "if both: Noonan syndrome"),
         (
             "PAX6",
             "aniridia",
-            "for both lost, the sources read here establish no disease",
+            "if both: no source read here names a disease",
         ),
     ],
 )

@@ -211,7 +211,6 @@ from genokeeper.pipeline import STORE_NAME, RunRefused
 from genokeeper.pipeline import pgx_inputs as read_pgx_inputs
 from genokeeper.prs import pgsc
 from genokeeper.prs.scores import (
-    load_not_covered,
     load_research_scores,
     load_scores,
 )
@@ -1093,8 +1092,10 @@ def test_run_genome_end_to_end(genome: Genome) -> None:
         "optitype",
         "t1k",
         "pharmcat",
+        "scoring_files",
         "prs_genotypes",
         "pgsc",
+        "scoring_files_research",
         "prs_genotypes_research",
         "pgsc_research",
         "haplogroup",
@@ -3248,9 +3249,8 @@ def test_run_writes_polygenic_scores(
             "SELECT tools FROM run WHERE run_id = ?", [run_id]
         ).fetchone()
     scores = load_scores()
-    not_covered = load_not_covered()
     for_women = sum(s.sex == "female" for s in scores)
-    assert set(rows) == {s.pgs_id for s in scores} | {n.slug for n in not_covered}
+    assert set(rows) == {s.pgs_id for s in scores}
     kind, validity, reason, effect = rows["PGS000903"]
     assert (kind, reason) == ("unassessed", "score overlap 0.60, below 0.75")
     kind, validity, reason, effect = rows["PGS000018"]
@@ -3258,9 +3258,9 @@ def test_run_writes_polygenic_scores(
     assert json.loads(effect)["score"]["percentile"] == 90.0
     assert accounting is not None
     assert accounting[:3] == (
-        len(scores) + 1 + len(not_covered),
+        len(scores) + 1,
         len(scores) - 1 - for_women,
-        1 + for_women + len(not_covered),
+        1 + for_women,
     )
     assert json.loads(accounting[3]) == {"apoe_no_clinvar_claim": 1}
     assert tools_row is not None
@@ -3448,11 +3448,6 @@ def _every_research_score_unassessed(genome: Genome, run_id: str) -> dict[str, A
     return rows
 
 
-def _damage_truncated(genome: Genome) -> None:
-    path = pgsc.scoring_file(genome.lab.paths.lab, load_research_scores()[3].pgs_id)
-    path.write_bytes(path.read_bytes()[:20])
-
-
 def _damage_unreadable(genome: Genome) -> None:
     pgsc.scoring_file(genome.lab.paths.lab, load_research_scores()[3].pgs_id).chmod(0)
 
@@ -3461,9 +3456,7 @@ def _damage_results(genome: Genome) -> None:
     genome.nextflow.damage_research = True
 
 
-@pytest.mark.parametrize(
-    "damage", [_damage_truncated, _damage_unreadable, _damage_results]
-)
+@pytest.mark.parametrize("damage", [_damage_unreadable, _damage_results])
 def test_anything_wrong_in_the_research_layer_leaves_the_chosen_run(
     genome: Genome, damage: Any
 ) -> None:
@@ -3483,6 +3476,38 @@ def test_anything_wrong_in_the_research_layer_leaves_the_chosen_run(
     failed = _research_failed(genome, run_id)
     assert failed
     assert "\n" not in failed
+
+
+def test_a_broken_scoring_file_leaves_its_own_score_alone_unassessed(
+    genome: Genome, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A chosen and a research file cut short: pgsc_calc is not given them, and
+    every other score is as before. The files are read once, after a line that says so."""
+    first = _run_genome(genome)
+    chosen = {row[0]: row for row in _chosen_statements(genome, first)}
+    research = _research_rows(genome, first)
+    assert "scoring files, which can take minutes" in capsys.readouterr().err
+    broken = [load_scores()[0].pgs_id, load_research_scores()[3].pgs_id]
+    for pgs_id in broken:
+        path = pgsc.scoring_file(genome.lab.paths.lab, pgs_id)
+        path.write_bytes(path.read_bytes()[:40])
+    run_id = _run_genome(genome)
+    after = {row[0]: row for row in _chosen_statements(genome, run_id)}
+    row = after.pop(f"pgsc_calc:{broken[0]}")
+    said = "the scoring program cannot read this score's file (not read: "
+    assert row[1] == "unassessed" and row[3].startswith(said)
+    assert chosen.pop(f"pgsc_calc:{broken[0]}")[1] == "finding"
+    assert after == chosen
+    rows = _research_rows(genome, run_id)
+    row = rows.pop(broken[1])
+    assert row[0] == "unassessed" and row[2].startswith(said)
+    assert research.pop(broken[1])[0] == "finding"
+    assert rows == research
+    assert not _research_failed(genome, run_id)
+    assert not set(broken) & set().union(*genome.nextflow.scored[-2:])
+    capsys.readouterr()
+    assert _steps(genome, _run_genome(genome))["scoring_files"]["reused"]
+    assert "can take minutes" not in capsys.readouterr().err
 
 
 def test_both_score_runs_write_one_row_per_alt(
@@ -3971,7 +3996,7 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     # a research layer), HHV-6, ROH, 48 blood groups, the three gated ancestry statements
     # and the thirteen traits (no site of theirs on the mini contigs). The scores for one sex
     # are unassessed too: the mini genome's X and Y depths show neither.
-    uncovered = len(load_not_covered()) + len(PARALOG_NOT_COVERED) + ONE_SEX_SCORES
+    uncovered = len(PARALOG_NOT_COVERED) + ONE_SEX_SCORES
     # And DELLY's one megabase call over a screen gene that its depth contradicts.
     large = [
         s

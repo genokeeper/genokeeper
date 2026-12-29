@@ -1763,12 +1763,18 @@ MIXED = {
 }
 
 
-def _mixed(names: list[str], tmp_path: Path) -> dict[str, Any]:
+def _mixed(names: list[str], tmp_path: Path, **row: Any) -> dict[str, Any]:
     """The page of one record, and the note its grading stores with it."""
     note = DOMINANT_NOTE.format("Parkinson disease, late-onset")
     tmp_path.mkdir(exist_ok=True)
     con = connect(tmp_path / "mixed.duckdb")
-    seed(con, [Row("clinvar:4290", gene="GBA1", topic="carrier", condition="|".join(names), reason=note)])  # fmt: skip
+    own = {
+        "gene": "GBA1",
+        "topic": "carrier",
+        "condition": "|".join(names),
+        "reason": note,
+    }
+    seed(con, [Row("clinvar:4290", **{**own, **row})])
     return payload(con, None, NO_CACHE)
 
 
@@ -1835,11 +1841,27 @@ def test_an_explanation_of_the_whole_record_waits_with_it(
     """A model wrote it from every name; one that names the topic on its own waits too."""
     told = Explanation("One copy of a GBA1 change", "It also bears on Parkinson disease.", [], "claude-x")  # fmt: skip
     monkeypatch.setattr(dashboard, "lookup", lambda *_args, **_kwargs: told)
-    for names in (MIXED["last"], OPEN_NAMES):
-        data = _mixed(names, tmp_path / names[-1])
+    for name, note in (
+        ("last", {}),
+        ("the note alone", {}),
+        ("the note alone", {"reason": None}),
+    ):
+        data = _mixed(MIXED[name], tmp_path / f"{name}{len(note)}", **note)
         assert not TOPIC_WORDS.search(_rendered(data, tmp_path)["feed"]["text"])
         shown = _rendered(data, tmp_path, actions=[("feed/0", "", "click")])
         assert "bears on Parkinson" in shown["feed"]["text"]
+
+
+def test_the_medicines_tab_holds_the_same_names_back(tmp_path: Path) -> None:
+    """On the line of a finding that bears on a medicine; among the counted ones, for good."""
+    own, tab = dashboard.messages("en"), "#tab=meds&q=fluorouracil"
+    data = _mixed(MIXED["first"], tmp_path, gene="DPYD")
+    text = _rendered(data, tmp_path, tab)["meds"]["text"]
+    assert not TOPIC_WORDS.search(text) and own["held_back"] in text
+    assert "Lewy" in _rendered(data, tmp_path, tab, OPEN_TOPIC)["meds"]["text"]
+    data = _mixed(MIXED["first"], tmp_path / "counted", gene="DPYD", kind="watch", classification="Uncertain_significance")  # fmt: skip
+    text = _rendered(data, tmp_path, tab)["meds"]["text"]
+    assert "Gaucher" in text and not TOPIC_WORDS.search(text)
 
 
 def test_a_changed_note_on_the_topic_waits_for_the_click(tmp_path: Path) -> None:
@@ -2533,11 +2555,13 @@ def test_an_empty_group_rules_nothing_out(tmp_path: Path) -> None:
 
 def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
     """The search finds a medicine by its name in either language or by its gene; a chip keeps
-    one state; of one not in the list nothing is claimed; an unread gene is never typical."""
+    one state; of one not in the list nothing is claimed; an unread gene is never ordinary."""
     rows = [Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs", claim=PGX_CLAIM,
                 gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer"}),
             Row("pharmcat:NAT2", gene="NAT2", level=None, topic="drugs", claim=PGX_CLAIM,
                 gene_call=GENE_CALL)]  # fmt: skip
+    vus = {"type": "clinvar_germline", "classification": "Uncertain_significance"}
+    rows.append(Row("clinvar:7", gene="CYP2C9", kind="watch", claim=vus))
     con = connect(tmp_path / "meds.duckdb")
     seed(con, rows)
     data = payload(con, None, NO_CACHE)
@@ -2548,15 +2572,22 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
 
     codeine = "codeine кодеин gene not read CYP2D6: gene not read"
     assert lines("codeine") == lines("Кодеин") == codeine
-    # What was read is said whether or not the run looked for long changes; only then "typical".
-    unscreened = lines("celecoxib")
-    assert "*1/*2, Normal Metabolizer; long changes were not looked for" in unscreened
-    assert "typical" not in unscreened
-    screens = [Row(f"{name}:all", kind="non_finding", gene=None, level=None, claim={"type": name})
-               for name in ("copy_number_screen", "deletion_screen", "insertion_screen")]  # fmt: skip
-    seed(con, screens)
-    data = payload(con, None, NO_CACHE)
-    assert "CYP2C9: typical result (*1/*2)" in lines("celecoxib")
+    ordinary = "CYP2C9: ordinary result for the variants the guideline names (*1/*2)"
+    assert ordinary in lines("celecoxib") and "Also on this gene" not in codeine
+    assert (
+        "Also on this gene (CYP2C9): results whose effect is not settled: 1"
+        in lines("celecoxib")
+    )
+    assert "typical" not in lines("celecoxib")
+    data["beside"]["CYP2C9"]["unsettled"]["n"] = 3
+    assert "settled: 3" in lines("celecoxib") and "and 2 more" in lines("celecoxib")
+    for state, said in (
+        ("listed", "these for long deletions: DPYD"),
+        ("unrecorded", "kept no list"),
+        ("none", "searched none"),
+    ):
+        data["searched"] = {"state": state, "genes": ["DPYD"], "n": 25}
+        assert said in _rendered(data, tmp_path, "#tab=meds")["meds-searched"]["text"]
     hydralazine = lines("nat2")
     assert "a result that matters for it NAT2: *1/*2, Intermediate" in hydralazine
     assert "Chance of error not measured" in hydralazine

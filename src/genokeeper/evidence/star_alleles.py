@@ -131,16 +131,27 @@ def unread(annotation: Annotation) -> bool:
     )
 
 
+def _is_key(name: str, key: str) -> bool:
+    # a text for `*1xN` is about every copy number from two up
+    return name == key or (key.endswith("xN") and _COPIES.sub("xN", name) == key)
+
+
 def unclassified(annotation: Annotation, names: tuple[str, str]) -> bool:
     """Whether a text of the annotation speaks of function classes and one of the two
-    alleles has none (unknown or uncertain function): the pair is then undecided."""
+    alleles has none (unknown or uncertain function) and is not named by a text itself (a
+    key): the pair is then undecided. A named allele needs no class, since its own sentence
+    asks one only of its partner."""
     speaks = any(
         partner in CLASSES
         for text in annotation.texts.values()
         for row in readings().get(digest(text), ())
         for _, partner in row.about
     )
-    return speaks and any((annotation.gene, name) not in functions() for name in names)
+    return speaks and any(
+        (annotation.gene, name) not in functions()
+        and not any(_is_key(name, key) for key in annotation.texts)
+        for name in names
+    )
 
 
 def alleles(annotation: Annotation) -> list[str]:
@@ -153,12 +164,8 @@ def _about(gene: str, names: tuple[str, str], key: str, partner: str) -> bool:
     def fits(name: str) -> bool:
         return partner in ("*", name) or functions().get((gene, name)) == partner
 
-    def is_key(name: str) -> bool:
-        # a text for `*1xN` is about every copy number from two up
-        return name == key or (key.endswith("xN") and _COPIES.sub("xN", name) == key)
-
-    return (is_key(names[0]) and fits(names[1])) or (
-        is_key(names[1]) and fits(names[0])
+    return (_is_key(names[0], key) and fits(names[1])) or (
+        _is_key(names[1], key) and fits(names[0])
     )
 
 

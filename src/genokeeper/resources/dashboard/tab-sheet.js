@@ -55,10 +55,11 @@ function sheetPart(title, lines, empty) {
 }
 
 // The drug genes by what the Medicines tab says of them, under the medicines' results; one whose
-// result is not among the `printed` is named too, so that a prescriber knows to ask.
-function drugGenes(printed) {
-  const known = data.medicines.flatMap((m) => m.genes).filter((g) => !closed.has(g.id) && !printed.includes(g.gene));
-  const states = { not_read: ["not_read"], partly: ["partly"], weaker: ["matters", "note"], typical: ["typical"] };
+// result is not among those `found` for a prescriber is named too, so that they know to ask.
+function drugGenes(found) {
+  const printed = (g) => found.some((f) => f.id === g.id || (f.audience === "prescriber" && f.gene === g.gene));
+  const known = data.medicines.flatMap((m) => m.genes).filter((g) => !closed.has(g.id) && !printed(g));
+  const states = { not_read: ["not_read"], partly: ["partly"], weaker: ["matters", "note"], ordinary: ["ordinary"] };
   return Object.entries(states).flatMap(([name, own]) => {
     const genes = [...new Set(known.filter((g) => own.includes(g.state)).map((g) => g.gene))].sort();
     return genes.length ? [labelled(M.sheet_genes[name], genes.join(", "))] : [];
@@ -104,7 +105,7 @@ function leftOut() {
     unread: own(loosest.unassessed.total, loosest.closed.unassessed.total),
     unchecked: apart(data.weak),
     watched: apart(data.screened.watch),
-    typical: all.filter((f) => f.audience === "typical").length + apart(data.screened.normal) + apart(data.excluded),
+    ordinary: all.filter((f) => f.audience === "typical").length + apart(data.screened.normal) + apart(data.excluded),
     scores: scores.length,
     interest: others.length - scores.length,
     research: ["research_association", "unassessed:research_association"].reduce((n, key) => n + own(loosest.hidden[key], loosest.closed.hidden[key]), 0),
@@ -124,7 +125,7 @@ function renderSheet() {
   document.getElementById("sheet").replaceChildren(
     ...SHEET_GROUPS.flatMap((name) => [
       ...sheetPart(M.sheet_groups[name], found.filter((f) => f.audience === name).map(sheetResult), t("sheet_empty")),
-      ...(name === "prescriber" ? drugGenes(found.filter((f) => f.audience === name).map((f) => f.gene)) : []),
+      ...(name === "prescriber" ? drugGenes(found) : []),
     ]),
     ...sheetTests(),
     el("p", "", t("checks_unseen_always")),
