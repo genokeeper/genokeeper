@@ -110,7 +110,7 @@ def test_every_condition_has_one_score() -> None:
 
 def test_evaluation_ids_recorded() -> None:
     for score in load_scores():
-        assert score.evaluations, score.pgs_id
+        assert score.evaluations or score.uncounted_evaluations, score.pgs_id
         for ppm, ancestry in score.evaluations:
             assert re.fullmatch(r"PPM\d{6}", ppm), (score.pgs_id, ppm)
             assert ancestry in (*POPULATIONS, MIXED), (score.pgs_id, ancestry)
@@ -123,6 +123,14 @@ def test_evaluation_ids_recorded() -> None:
     )
     with pytest.raises(ValueError, match="European"):
         parse_scores(text)
+    # None listed is allowed only beside one that is named with why it does not count.
+    none = _SCORE.replace('[["PPM000001", "EUR"]]', "[]")
+    with pytest.raises(ValueError, match="PGS000001"):
+        parse_scores(none)
+    (score,) = parse_scores(
+        none + 'uncounted_evaluations = [["PPM000001", "EUR", "w"]]\n'
+    )
+    assert score.evaluation_ancestry == set()
 
 
 def _rows(name: str) -> list[dict[str, str]]:
@@ -151,9 +159,10 @@ def _shows_no_effect(row: dict[str, str]) -> bool:
     return float(row["low"]) <= _NO_EFFECT[row["measure"]] <= float(row["high"])
 
 
-def test_an_evaluation_that_is_small_or_shows_no_effect_cannot_lift_a_grade() -> None:
-    """BR-264, BR-278: both rules, on the numbers of every evaluation of a chosen score. A new
-    one needs its row in the fixture."""
+def test_an_evaluation_that_fails_one_of_the_three_rules_cannot_lift_a_grade() -> None:
+    """BR-264, BR-278, BR-290: enough people, a clear effect, and in each group at least one
+    evaluation that is known or reasoned to be independent of the score. On the numbers of
+    every evaluation of a chosen score: a new one needs its row in the fixture."""
     rows = {
         (r["pgs_id"], r["ppm"], r["ancestry"]): r for r in _rows("pgs_evaluations.tsv")
     }
@@ -162,15 +171,26 @@ def test_an_evaluation_that_is_small_or_shows_no_effect_cannot_lift_a_grade() ->
         (s.pgs_id, *e[:2]): e[2] for s in load_scores() for e in s.uncounted_evaluations
     }
     assert set(rows) == counted | set(uncounted)
+    known = {"cohorts", "paper", "reasoned"}
+    assert {r["independent"] for r in rows.values()} <= {*known, "not known", "shared"}
+    assert all(r["because"] for r in rows.values())
+    weak = {k for k, r in rows.items() if _too_small(r) or _shows_no_effect(r)}
+    clear = {(k[0], k[2]) for k in set(rows) - weak if rows[k]["independent"] in known}
+    exact_test = {s.pgs_id: s.exact_test for s in load_scores()}
     for key, row in rows.items():
-        fails = _too_small(row) or _shows_no_effect(row)
-        assert fails == (key in uncounted), row
-        if key in uncounted:
+        alone = (key[0], key[2]) not in clear
+        assert (key in weak or alone) == (key in uncounted), row
+        assert row["independent"] != "shared" or key in uncounted, row
+        if key in weak:
             size = f"{int(row['cases'] or row['people']):,}"
             assert size in uncounted[key], row
             if row["source"] != "none":
                 unclear = "shows no clear effect" in uncounted[key]
                 assert unclear == _shows_no_effect(row), row
+        elif alone:
+            assert "took part in building the score" in uncounted[key], row
+            assert uncounted[key].endswith("is not known"), row
+            assert exact_test[key[0]], row
 
 
 def test_only_an_evaluation_with_enough_people_raises_the_grade() -> None:
@@ -195,6 +215,8 @@ def test_only_an_evaluation_with_enough_people_raises_the_grade() -> None:
         for _, group, _ in s.uncounted_evaluations
     }
     assert uncounted == {
+        ("hypertension", "EUR"),
+        ("type 2 diabetes", "EAS"),
         ("atrial fibrillation", "CSA"),
         ("prostate cancer", "CSA"),
         ("prostate cancer", "AFR"),
@@ -260,6 +282,7 @@ def test_a_weak_score_names_the_more_exact_test_or_says_there_is_none() -> None:
     tests = {s.condition: s.exact_test or "" for s in research}
     for condition, test in {
         "coeliac disease": "while still eating gluten",
+        "MASLD (fatty liver disease)": "can miss a small amount",
         "intracranial aneurysm": "MR or CT angiography",
         "uterine fibroids": "ultrasound",
         "hearing loss": "hearing test",
@@ -270,6 +293,9 @@ def test_a_weak_score_names_the_more_exact_test_or_says_there_is_none() -> None:
     for condition in ("glioma", "intracranial aneurysm", "endometrial cancer"):
         assert "not for a score" in tests[condition], condition
     assert not [s.pgs_id for s in research if "exact test" in s.why]
+    (coeliac,) = (s.why for s in research if s.condition == "coeliac disease")
+    assert coeliac.startswith("Genokeeper's HLA-DQ result goes first")
+    assert "most of these people never get the disease" in coeliac
     with pytest.raises(ValueError, match="PGS000001: exact_test"):
         parse_scores(_SCORE + 'exact_test = " "\n')
 

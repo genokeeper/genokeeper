@@ -540,6 +540,55 @@ def test_drug_response_actionable_from_the_drug_named() -> None:
     )  # CPIC levels are for drug responses
 
 
+@pytest.mark.parametrize(
+    ("dosage", "clinpgx", "actionable"),
+    [
+        ("1", {}, True),  # carried, CPIC level A: a guideline has something to say
+        ("2", {}, True),
+        ("0", {}, False),  # not carried: a non-finding
+        ("unknown", {}, False),  # no genotype: unassessed
+        ("1", {"GRCh38:chr10:94761900:C:T": "613978931 (level 2B)"}, False),
+    ],
+)
+def test_a_drug_response_row_is_actionable_only_as_a_finding(
+    dosage: str, clinpgx: dict[str, str], actionable: bool
+) -> None:
+    """The rule of ClinPGx's rows holds for ClinVar's: only a finding in a CPIC level A or B
+    pair is actionable. Where a ClinPGx annotation sits at the allele the ClinVar row is
+    unassessed (the verdicts are ClinPGx's own), so it is never actionable beside one that
+    is not."""
+    lists = load_gene_lists()
+    vid = "GRCh38:chr10:94761900:C:T"
+    revstat = "criteria_provided,_multiple_submitters,_no_conflicts"
+    grade = grade_clinvar(
+        clnsig="drug_response",
+        clnrevstat=revstat,
+        gene="CYP2C19",
+        gene_validity=None,
+        lists=lists,
+        faf_grpmax=None,
+        dosage=dosage,
+        grading=load_grading(),
+        vid=vid,
+        clinpgx=clinpgx,
+    )
+    row = clinvar_statement(
+        "r",
+        variation_id=1,
+        vid=vid,
+        gene="CYP2C19",
+        clnsig="drug_response",
+        clnrevstat=revstat,
+        condition="Clopidogrel response - Efficacy",
+        consequence="",
+        grade=grade,
+        source_version="20261011",
+        lists=lists,
+        cpic_levels=LEVELS,
+    )
+    assert row["actionable"] is actionable
+
+
 # --- slice 3f: UGT1A1*28, IFNL3 and the G6PD gap --------------------------------------------
 
 

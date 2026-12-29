@@ -3,14 +3,16 @@
 // The state chosen by a chip, or none; what each medicine's state is, `genokeeper.medicines` says.
 let medState = "";
 
-// What one statement says: an ordinary or unread gene in one line, any other as its row in the
-// Results tab does, with how accurate it is and the ordinary test that answers better.
-function medicineGene({ gene, id, state: known }) {
+// What one statement says: a gene that was read and asks for nothing, or was not read, in one
+// line; any other as its row in the Results tab does, with how accurate it is and the ordinary
+// test that answers better. Of an HLA result, only the alleles this medicine's guideline names.
+function medicineGene({ gene, id, state: known, alleles }, asks) {
   const f = data.items[id];
-  const said = M.medicine_states[known] ?? t("meds_unsettled");
-  if (known === "ordinary") return el("div", "", `${gene}: ${said} (${f.gene_call.diplotype})`);
+  const said = M.medicine_lines[known] ?? M.medicine_states[known];
+  const typed = alleles && phenotypeText(alleles);
   if (!f) return el("div", "", `${gene}: ${said}`);
-  const line = el("div", "", `${gene}: ${headline(f)}${known === "partly" ? `; ${said}` : ""}`);
+  if (known === "read" && !asks) return el("div", "", `${gene}: ${said}, ${typed || f.gene_call.diplotype}`);
+  const line = el("div", "", `${gene}: ${typed || headline(f)}${known === "partly" ? `; ${said}` : ""}`);
   line.append(el("div", "note", markerLine(f)), accuracy(f));
   return line;
 }
@@ -56,7 +58,8 @@ function renderMeds() {
     // The page's language first; an English page names the Russian one too, since both are searched.
     const [first, second] = lang === "ru" && m.name_ru ? [m.name_ru, m.name] : [m.name, m.name_ru];
     name.append(el("b", "", first), ...(second ? [el("div", "note", second)] : []));
-    genes.append(...m.genes.map(medicineGene), ...[...new Set(m.genes.map((g) => g.gene))].flatMap(besideGene));
+    if (m.guidelines.length) known.append(el("div", "note", t("meds_by", { by: m.guidelines.join(", ") })));
+    genes.append(...m.genes.map((g) => medicineGene(g, ["matters", "advice"].includes(m.state))), ...[...new Set(m.genes.map((g) => g.gene))].flatMap(besideGene));
     line.append(name, known, genes);
     return line;
   }));

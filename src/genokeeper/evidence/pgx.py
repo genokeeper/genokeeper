@@ -104,6 +104,23 @@ def cpic_actionable(
     )
 
 
+def drug_row_actionable(
+    gene: str,
+    drugs: str,
+    cpic_levels: Mapping[tuple[str, str], str],
+    *,
+    finding: bool,
+    no_recommendation: bool = False,
+) -> bool:
+    """The one rule for a drug row of ClinPGx's or ClinVar's: actionable only where a guideline
+    tells the prescriber something for this pair, that is a finding in a CPIC level A or B
+    gene-drug pair whose own text does not say CPIC or DPWG gives no recommendation. A typical
+    pair or an unassessed one is not."""
+    return (
+        finding and not no_recommendation and cpic_actionable(gene, drugs, cpic_levels)
+    )
+
+
 def unresolved(result: GeneResult, outside: OutsideCall | None) -> str | None:
     """Why the gene's call is unresolved (`GENE_UNRESOLVED: <why>`), None when it is not."""
     if outside is not None and outside.unresolved_reason is not None:

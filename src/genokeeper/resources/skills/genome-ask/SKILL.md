@@ -1096,8 +1096,8 @@ The store holds no dosing text, and the answer gives none:
   source's strength, and send the user to a prescriber or pharmacist with it.
 - `actionable` true means CPIC (level A or B) or DPWG has a guideline for one of its drugs:
   a reason to show the result to a prescriber before that drug is chosen, nothing more. A ClinPGx
-  result is `actionable` only when it is a finding: an ordinary pair, an unassessed one, and a result
-  whose own text says CPIC or DPWG gives no recommendation ("not clinically actionable") are not.
+  or ClinVar drug result is `actionable` only when it is a finding: an ordinary pair, an unassessed one, and a
+  ClinPGx result whose own text says CPIC or DPWG gives no recommendation ("not clinically actionable") are not.
 - PharmCAT's HTML report, whose path `genokeeper run` prints, is the user's own to read with
   a prescriber; it holds recommendation text. Never open, read or quote it: it lies under
   `reports/work/`.
@@ -1157,7 +1157,8 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   user's closest population; `limited` means it was not (or the population was assigned
   with low confidence, `validity.reason`): say the percentile is less certain there. An
   evaluation with fewer than 100 cases (1,000 people for a measured trait) does not count, nor
-  does one whose 95% interval includes no effect: the reason says it "does not count for the grade", and why. The bound is
+  does one whose 95% interval includes no effect, nor one where it is not known whether its people took part in building
+  the score, when the group has no other: the reason says it "does not count for the grade", and why. The bound is
   Genokeeper's choice. No clear effect is not proof that the score does not work there.
 - Quote `match_rate`. A score below 0.75 is unassessed, its `reason` the overlap. The value
   pgsc_calc computed is kept under `claim.withheld` (`value`: `decile`, `percentile`,
@@ -1190,8 +1191,9 @@ can have several (ADHD has two; `claim.why` tells them apart).
   A research score says little about one person: say so, in those words, before anything
   else, and quote `claim.why`: why it is outside the chosen set. `validity.reason`
   also names "the more exact test", or says that there is none ("there is no ..."): always give it, for a weak chosen score too.
-  A score is no reason to have a scan, an endoscopy or a biopsy without symptoms. The coeliac score never outweighs the HLA-DQ result
-  (`hla_coeliac`): where the two disagree, go by HLA-DQ.
+  A score is no reason to have a scan, an endoscopy or a biopsy without symptoms. For coeliac disease give the HLA-DQ result
+  (`hla_coeliac`) first, then the score. Without HLA-DQ2 and -DQ8 the disease is very unlikely at any decile. With one of
+  them say calmly that this is common and that most of these people never get the disease.
 - `validity.reason` holds `claim.why`, the deciles wording and that sentence; it starts with
   the overlap when the score's overlap is below 0.75 (after the mark of a laboratory score). A low-overlap research score is still
   shown, with that overlap: give it, and say the number is less reliable for it.

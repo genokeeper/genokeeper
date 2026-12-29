@@ -2299,7 +2299,7 @@ def test_typical_results_fold(con: duckdb.DuckDBPyConnection, tmp_path: Path) ->
     """The CPIC phenotype terms for a typical gene fold into one closed line per topic,
     opened by a search. Counts keep every row."""
     typical = Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs",
-                  gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer"}, claim=PGX_CLAIM)  # fmt: skip
+                  gene_call={**GENE_CALL, "diplotype": "*1/*1", "phenotype": "Normal Metabolizer", "activity_score": 2.0}, claim=PGX_CLAIM)  # fmt: skip
     hla = replace(typical, id="pharmcat:HLA-B", gene="HLA-B",
                   gene_call={**GENE_CALL, "phenotype": "*57:01 negative; *58:01 negative"})  # fmt: skip
     seed(con, [typical, hla])
@@ -2325,7 +2325,7 @@ def test_the_groups_say_whom_each_result_is_for(tmp_path: Path) -> None:
              Row("pharmcat:CYP2D6", gene="CYP2D6", level=None, topic="drugs",
                  gene_call=GENE_CALL, claim=PGX_CLAIM),
              Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs", claim=PGX_CLAIM,
-                 gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer"}),
+                 gene_call={**GENE_CALL, "diplotype": "*1/*1", "phenotype": "Normal Metabolizer", "activity_score": 2.0}),
              Row("apoe:APOE", gene="APOE", level=None, topic="risks", claim={"type": "apoe"}),
              Row("traits:LCT", gene="LCT", level=None, topic="traits",
                  claim={"type": "trait", "trait": "lactase"})]  # fmt: skip
@@ -2398,7 +2398,7 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
     """The search finds a medicine by its name in either language or by its gene; a chip keeps
     one state; of one not in the list nothing is claimed; an unread gene is never ordinary."""
     rows = [Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs", claim=PGX_CLAIM,
-                gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer"}),
+                gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer", "activity_score": 2.0}),
             Row("pharmcat:NAT2", gene="NAT2", level=None, topic="drugs", claim=PGX_CLAIM,
                 gene_call=GENE_CALL)]  # fmt: skip
     vus = {"type": "clinvar_germline", "classification": "Uncertain_significance"}
@@ -2413,7 +2413,7 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
 
     codeine = "codeine кодеин gene not read CYP2D6: gene not read"
     assert lines("codeine") == lines("Кодеин") == codeine
-    ordinary = "CYP2C9: ordinary result for the variants the guideline names (*1/*2)"
+    ordinary = "ordinary result for the variants the guideline names source: CPIC CYP2C9: read, *1/*2"  # fmt: skip
     assert ordinary in lines("celecoxib") and "Also on this gene" not in codeine
     assert (
         "Also on this gene (CYP2C9): results whose effect is not settled: 1"
@@ -2430,7 +2430,10 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
         data["searched"] = {"state": state, "genes": ["DPYD"], "n": 25}
         assert said in _rendered(data, tmp_path, "#tab=meds")["meds-searched"]["text"]
     hydralazine = lines("nat2")
-    assert "a result that matters for it NAT2: *1/*2, Intermediate" in hydralazine
+    assert (
+        "a result that matters for it source: CPIC NAT2: *1/*2, Intermediate"
+        in hydralazine
+    )
     assert "Chance of error not measured" in hydralazine
     to_ru = ("lang-ru", "", "click")
     assert lines("codeine", to_ru).startswith("кодеин codeine ген не прочитан")
@@ -2543,14 +2546,14 @@ def test_the_russian_page_names_a_sources_terms_in_russian(tmp_path: Path) -> No
     shown = text("#tab=meds", to_ru)
     for said in (
         "NAT2: *1/*2, промежуточный метаболизатор",
-        "CYP4F2: *4/*5, ответ на лечение: варфарин, unlisted",
-        "HLA-B: *15:02/*58:01, *15:02 есть; *57:01 нет",
+        "HLA-B: *15:02 есть",
         "аллель HLA-C*04:01, лекарственная гиперчувствительность (синдром Стивенса",
         "точнее:  HLA-типирование в лаборатории",
     ):
         assert said in shown
+    assert "CYP4F2: *4/*5, ответ на лечение: варфарин, unlisted" in text("", to_ru)
     english = text("#tab=meds")
-    assert "Intermediate Metabolizer" in english and "warfarin, unlisted response" in english  # fmt: skip
+    assert "Intermediate Metabolizer" in english
     assert not re.search("[а-я]{4}ый метаб", english)
     assert "HLA-C" in text("#q=гиперчувств", to_ru)
 
