@@ -13,6 +13,7 @@ from functools import cache
 from importlib.resources import files
 from typing import Any
 
+from genokeeper.prs.scores import load_research_scores, load_scores
 from genokeeper.sources.prs import MIN_OVERLAP
 from genokeeper.store.db import Kind
 
@@ -40,15 +41,22 @@ def _reasons() -> dict[str, str]:
     return {pgs_id: reason for pgs_id, reason in rows}
 
 
+@cache
+def _blood_tests() -> set[str]:
+    """The scores for what a blood test measures, by PGS Catalog id: the list says it of a
+    score that an older run stored without the mark too."""
+    return {s.pgs_id for s in (*load_scores(), *load_research_scores()) if s.lab_test}
+
+
 def _score(
-    claim: dict[str, Any], score: dict[str, Any], group: str
+    claim: dict[str, Any], score: dict[str, Any], pgs_id: str, group: str
 ) -> dict[str, Any] | None:
     if score.get("decile") is None and score.get("percentile") is None:
         return None
     rate = score["match_rate"]
     return {
         # Not a blood test: said first, whatever else makes the score weak.
-        "group": "lab_test" if claim.get("lab_test") else group,
+        "group": "lab_test" if pgs_id in _blood_tests() else group,
         "name": claim["condition"],
         "trait_efo": claim.get("trait_efo"),
         "score": score,
@@ -61,17 +69,18 @@ def _line(row: dict[str, Any]) -> dict[str, Any] | None:
     """What the section says of a statement, or None: it stays hidden."""
     claim = row["claim"] or {}
     source, kind = row["sources"][0]["source"], claim.get("type")
+    pgs_id = row["id"].split(":")[-1]
     if kind == "pgs_research" and row["kind"] == Kind.FINDING:
         # A score an older run holds and the list no longer does has no reason of its own.
-        group = _reasons().get(row["id"].split(":")[-1], "not_chosen")
-        return _score(claim, row["effect"]["score"], group)
+        group = _reasons().get(pgs_id, "not_chosen")
+        return _score(claim, row["effect"]["score"], pgs_id, group)
     if row["kind"] != Kind.UNASSESSED or not claim.get("withheld"):
         return None
     held = claim["withheld"][0]
     value, reason = held["value"], held["reason"]
     test = (held["confirm"] or "").removeprefix("needs confirmation by ")
     if source == "pgsc_calc" and kind == "pgs" and reason.startswith("score overlap"):
-        return _score(claim, value, "score_part")
+        return _score(claim, value, pgs_id, "score_part")
     if kind == "insertion" and set(value["callers"]) == {"scramble"}:
         family = value["callers"]["scramble"].split()[0]
         found = {"group": "insertion", "name": row["gene"], "family": family}
