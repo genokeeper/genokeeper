@@ -56,6 +56,7 @@ def _run(**changed: Any) -> Run:
         ("BRCA1", {"genes": None}, ["unrecorded"]),
         ("CHEK2", {"genes": None, "sites": {"CHEK2": (9, 9)}, "coverage": {"CHEK2": (True, None)}}, ["unrecorded", "missed"]),
         ("BRCA1", {"genes": None, "screened": False}, ["no_screen"]),
+        ("BRCA1", {"genes": frozenset({"BRCA2"}), "screened": False}, ["no_screen"]),
         # A lost exon of DMD is looked for where the run's list has it, and often missed.
         ("DMD", {"genes": frozenset({"DMD"}), "sites": {"DMD": (9, 9)}, "coverage": {"DMD": (True, None)}}, ["missed"]),
         ("DMD", {"genes": frozenset({"DMD"}), "screened": False}, ["mechanism"]),
