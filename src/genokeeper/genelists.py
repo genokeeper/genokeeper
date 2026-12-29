@@ -159,6 +159,11 @@ class ScreenGene:
     two_copies: str
     milder: str
 
+    @property
+    def one_is_enough(self) -> bool:
+        """Whether one lost copy counts here whatever ClinGen's dosage score."""
+        return self.placement == "dominant_loss"
+
 
 def parse_screen_genes(text: str) -> dict[str, ScreenGene]:
     """Parse `screen_genes.tsv`; refuse an unknown inheritance or placement, an empty

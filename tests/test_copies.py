@@ -329,6 +329,26 @@ def test_a_deletion_says_what_the_small_variant_does(tmp_path: Path, gene: str) 
     assert small.reason.partition("; ")[2] in lost.reason
 
 
+def test_a_truncating_variant_in_ift140_is_the_risk_its_deletion_is(
+    tmp_path: Path,
+) -> None:
+    """BR-275: ClinGen has one truncating copy as a cause of polycystic kidneys by itself."""
+    (small,) = _told(tmp_path, "IFT140", Small())
+    (lost,) = _told(tmp_path, "IFT140", Event())
+    assert (small.kind, small.topic, small.actionable) == ("finding", "risks", "False")
+    said = "one lost copy can cause polycystic kidney disease"
+    assert small.reason[small.reason.index(said) :] in lost.reason
+    assert "the kidneys usually keep working" in small.reason
+    # Nobody says so of a variant that may leave the copy working.
+    (missense,) = _told(tmp_path, "IFT140", Small(consequence=MISSENSE))
+    assert (missense.kind, "lost copy" in missense.reason) == ("non_finding", False)
+    (both,) = _told(tmp_path, "IFT140", Small("2"))
+    assert both.topic == "risks" and "lost copy" not in both.reason
+    for told in _told(tmp_path, "IFT140", Small(), Small(), phase=Phase.IN_TRANS):
+        assert "kidneys usually" not in told.reason
+        assert load_screen_genes()["IFT140"].two_copies in told.reason
+
+
 def test_a_large_small_variant_and_its_deletion_are_one_event(tmp_path: Path) -> None:
     """DeepVariant and DELLY both call a deletion of 60 bases; ClinVar has it."""
     ctx = run_context(tmp_path, male=False)

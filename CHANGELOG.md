@@ -53,6 +53,10 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   recessive. In ClinVar's release of 2026-12-08 this changes 445 records: 393 pathogenic ones in DEPDC5 and 46 in HNRNPU, and 6 with
   conflicting classifications, which stay graded as conflicting. Another 14 pathogenic records there, half of them changes of
   one amino acid, stay no finding at one copy, which does not rule the epilepsy out (BR-254).
+- **One copy of a truncating variant in IFT140 is now a risk of polycystic kidney disease, no longer "no finding".** ClinGen says
+  that one lost copy of the gene causes it by itself, and a deletion there was already shown so. The reason adds that
+  the kidneys usually keep working and that not every carrier falls ill. In that release this changes 230 records: 227
+  pathogenic ones, and 3 with conflicting classifications, which stay graded as conflicting (BR-275).
 - **One copy in DEPDC5 or HNRNPU now comes with its explanation.** The reason names the disease ClinGen gives for the
   gene (focal epilepsy; complex neurodevelopmental disorder), also where ClinVar's own record names none. For DEPDC5
   it adds that not everyone with such a copy falls ill. A variant there that stays no finding says that this does not

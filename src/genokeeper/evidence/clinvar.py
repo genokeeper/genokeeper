@@ -37,8 +37,10 @@ from genokeeper.genelists import (
     REPORT_BIALLELIC,
     REPORT_TRUNCATING,
     GeneList,
+    ScreenGene,
     carrier_genes,
     gene_mode,
+    load_screen_genes,
 )
 from genokeeper.store.db import Kind, Topic, Validity
 
@@ -174,6 +176,7 @@ BOTH_COPIES_NOTES = {
         " cholestasis type 3, a severe liver disease"
     ),
 }
+NONE_FOR_BOTH = "no source read here names a disease of its own"
 BOTH_COPIES_NOTE = "ClinGen names {} for this gene; no source used here says what losing both copies changes"
 # CFTR's 5T allele by its ClinVar variation ID, and what its statement says beside its class
 # (https://www.ncbi.nlm.nih.gov/clinvar/variation/242535/: "not associated with cystic
@@ -451,9 +454,9 @@ def _claim_placement(
     is listed recessive: HBB's erythrocytosis, HNRNPU's epilepsy (a truncating variant only
     where ClinGen or an expert panel says that one lost copy is enough:
     `sources.panel.grade_claim`). So is a truncating one where ClinGen says so and no ACMG
-    list holds the gene, whatever the record names (DEPDC5, which the CGD calls recessive;
-    BR-254). Neither in an ACMG SF gene, whose list reports two variants there. A record that names dominant and recessive
-    diseases stays carrier status, with DOMINANT_NOTE: GJB2's 35delG and R75W name both.
+    list holds the gene, whatever the record names (DEPDC5 and IFT140, which the CGD calls
+    recessive; BR-254, BR-275). Neither in an ACMG SF gene, whose list reports two variants
+    there. A record that names dominant and recessive diseases stays carrier status, with DOMINANT_NOTE: GJB2's 35delG and R75W name both.
     A woman's one X-linked copy is carrier status with X_LINKED_NOTE, but a risk in the genes
     whose every heterozygote ACMG SF reports (Table 1, footnote a: GLA and OTC).
     """
@@ -513,15 +516,27 @@ def _claim_placement(
     return Kind.FINDING, Topic.RISKS, [X_LINKED_NOTE]
 
 
+def screened_loss(screened: ScreenGene) -> LostCopies:
+    """What the lost copies of a screen gene mean where one is enough for a disease: that
+    disease, what makes it `milder` where only one is hit, and the disease of two."""
+    reason, two = screened.reason, screened.two_copies
+    child = two and f"a child who gets a lost copy from both parents can have {two}"
+    single = "; ".join(filter(None, (reason, screened.milder, child)))
+    return LostCopies(single, reason, two or NONE_FOR_BOTH)
+
+
 def lost_copies(
     gene: str, lists: Mapping[str, GeneList], kind: Kind, dominance: Dominance
 ) -> LostCopies | None:
     """What one copy, placed at `kind` in a recessive gene, says of the gene's lost copies;
-    None in a gene whose one lost copy ClinGen does not call enough, and in one on an ACMG
+    None in a gene whose one lost copy no source calls enough, and in one on an ACMG
     list that has no note of its own (ABCB4 has)."""
     known = ONE_LOST_COPY_NOTES.get(gene)
     if dominance.enough is None or gene in lists["acmg_sf"].genes:
         return None
+    screened = load_screen_genes().get(gene)
+    if screened and screened.one_is_enough and dominance.loses:
+        return screened_loss(screened)
     if gene in carrier_genes(lists):
         if known is None or not dominance.loses:
             return None

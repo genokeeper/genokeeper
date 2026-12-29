@@ -390,6 +390,8 @@ Each finding has these keys:
     gene's link to A is not established. `ClinGen says that one lost copy of this gene is
     enough to cause …`: name that disease, also where ClinVar's condition is "not provided".
     `not everyone with one lost copy of DEPDC5 falls ill …`: always say so beside the risk.
+    `one lost copy can cause polycystic kidney disease, …` (IFT140): always add that the kidneys
+    usually keep working and that not every carrier falls ill.
     `one lost copy of ABCB4 can itself cause …`: the user is not only a carrier; say what it
     can cause and that most people with one never fall ill, with no number: the sources give
     none. `it is not known whether one or both copies are hit; if one: …; if both: …`: give
