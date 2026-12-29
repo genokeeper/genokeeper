@@ -23,11 +23,20 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _sorted_records(path: Path) -> bytes:
+    records = (b"\n" + path.read_bytes().removesuffix(b"\n")).split(b"\n>")
+    return b"\n>".join(sorted(records))
+
+
 def fasta_records_sha256(path: Path) -> str:
     """The hex sha256 of the FASTA at `path` with its records sorted, read whole: the same
     for the same records in any order, another for one changed, missing, repeated or cut."""
-    records = (b"\n" + path.read_bytes().removesuffix(b"\n")).split(b"\n>")
-    return hashlib.sha256(b"\n>".join(sorted(records))).hexdigest()
+    return hashlib.sha256(_sorted_records(path)).hexdigest()
+
+
+def write_sorted_fasta(path: Path, dest: Path) -> None:
+    """The FASTA at `path` with its records sorted by their bytes, as `dest`."""
+    dest.write_bytes(_sorted_records(path).removeprefix(b"\n") + b"\n")
 
 
 def md5_file(path: Path) -> str:
