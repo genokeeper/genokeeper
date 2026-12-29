@@ -3962,7 +3962,14 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     # and the thirteen traits (no site of theirs on the mini contigs). The scores for one sex
     # are unassessed too: the mini genome's X and Y depths show neither.
     uncovered = len(load_not_covered()) + len(PARALOG_NOT_COVERED) + ONE_SEX_SCORES
-    assert result["unassessed"]["total"] == 38 + 80 + uncovered
+    # And DELLY's one megabase call over a screen gene that its depth contradicts.
+    large = [
+        s
+        for s in result["unassessed_sites"]
+        if s["id"].startswith("deletions:large:chr20:")
+    ]
+    assert len(large) == 1
+    assert result["unassessed"]["total"] == 38 + 80 + uncovered + len(large)
     # No source gives an absolute effect.
     effect_keys = {p for p in CONTRACT if p.startswith("effect.absolute.")}
     finding_only = {"finding"}  # `show`'s wrapper key, not part of `query`
@@ -3978,7 +3985,8 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
             part: [
                 f
                 for f in result[part]
-                if not {s["source"] for s in f["sources"]} & SLICE3D_TOOLS
+                if not {s["source"] for s in f["sources"]}
+                & {*SLICE3D_TOOLS, "deletions"}
             ]
             for part in ("findings", "unassessed_sites")
         },

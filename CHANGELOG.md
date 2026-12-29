@@ -120,6 +120,14 @@ calibration tables first (below).
   gone (BR-044). A real loss of a chromosome's end, which the check held back, is now shown. The first
   `genokeeper refresh` after the update lists the old lines as removed; `changes --gene` finds the new one by any of its
   genes.
+- **Large deletions, copy-number changes and insertions are now looked for in 774 genes, before 191.** Added are the
+  genes where ClinGen says that losing one copy causes disease (NF1, ATM, BRIP1, RAD51C, RAD51D, CDH1, SPAST and
+  MECP2 among them), 14 more where a lost copy is a known cause of disease though ClinGen's list has no such rating
+  (PAX6, EHMT1, RUNX2, EPCAM, SERPING1 among them), and the recessive genes for which ClinVar has at least two disease-causing deletions; one lost
+  copy of the latter reads as possible carrier status. Expect a few more "possible, needs confirmation" lines, most
+  of them false: the public genome HG002 gets five more, two deletions and three copy-number changes. Each line gives its
+  chance of being false and the test that would confirm it. STRC, SDHA, SBDS and SHANK3 cannot be checked
+  this way, and where much of a gene has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and others) the result says so.
 - The calibration of large deletions no longer counts the calls that check withholds, and the calibration of
   insertions treats an insertion as one point, whatever its length, so its rates of false calls come out slightly
   lower (BR-037). **Run `uv run genokeeper calibrate` again**: the `deletions`, `insertions` and `cnv` tables have to

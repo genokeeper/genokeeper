@@ -33,15 +33,21 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from genokeeper.deletions.screen import (
+    NEAR_COPY,
     CallClass,
     Deletion,
     Shown,
     depth_disagrees,
     warnings,
 )
-from genokeeper.evidence.clinvar import placement
+from genokeeper.evidence.clinvar import X_LINKED_NOTE, placement
 from genokeeper.evidence.predicted import BOTH_COPIES, GENETICIST_NOTE, lof_gene_gate
-from genokeeper.genelists import carrier_genes, gene_mode
+from genokeeper.genelists import (
+    carrier_genes,
+    gene_mode,
+    load_screen_genes,
+    screen_lists,
+)
 from genokeeper.sources import Collected, Fields, Row, RunContext
 from genokeeper.sources.panel import CLAIM_SCHEMA, WITHHELD, withheld_entry
 from genokeeper.store.db import Kind, Level, RowType, Topic, Validity
@@ -268,44 +274,52 @@ class DeletionSource:
 
     def _place(self, ctx: RunContext, gene: str, shown: Shown) -> Placed:
         """The deletion's kind and topic in `gene`, and the line its reason carries for
-        that: why the gene gate stopped it, or the gene's override note (A4), which places
-        it as the override's class instead of the gate; None where the gate placed it."""
+        that: why the gene gate stopped it, the gene's override note (A4), which places it as
+        the override's class instead of the gate, why a loss counts that ClinGen has not
+        scored, or that one X-linked copy can affect a woman; else None."""
         d = shown.deletion
-        inheritance = ctx.inheritance.get(gene)
+        # A screen gene's own row says which inheritance it was taken for (CGD names more
+        # than one for some).
+        screened = load_screen_genes().get(gene)
+        inheritance = screened.inheritance if screened else ctx.inheritance.get(gene)
+        lists = screen_lists(ctx.lists, self.haploinsufficient)
         if gene in self.placement_overrides:
             cls, note = self.placement_overrides[gene]
             kind, topic, _ = placement(
                 cls=cls,
                 gene=gene,
-                lists=dict(ctx.lists),
+                lists=lists,
                 dosage=_dosage(d.gt),
                 inheritance=inheritance,
                 male=ctx.male,
                 haploid=ctx.haploid(d.chrom, d.pos + self.wording.pos_offset),
             )
             return kind, topic, note
+        counts = screened is not None and screened.placement == "dominant_loss"
         blocked = lof_gene_gate(
             gene,
-            mode=gene_mode(gene, ctx.lists, inheritance),
+            mode=gene_mode(gene, lists, inheritance),
             dosage=_dosage(d.gt),
             filtered=True,
-            carrier=carrier_genes(ctx.lists),
-            haploinsufficient=self.haploinsufficient,
+            carrier=carrier_genes(lists),
+            haploinsufficient=self.haploinsufficient | ({gene} if counts else set()),
         )
         if blocked == BOTH_COPIES:
             return Kind.FINDING, Topic.RESEARCH, blocked
         if blocked is not None:
             return Kind.NON_FINDING, None, blocked
-        kind, topic, _ = placement(
+        kind, topic, reasons = placement(
             cls="pathogenic",
             gene=gene,
-            lists=dict(ctx.lists),
+            lists=lists,
             dosage=_dosage(d.gt),
             inheritance=inheritance,
             male=ctx.male,
             haploid=ctx.haploid(d.chrom, d.pos + self.wording.pos_offset),
         )
-        return kind, topic, None
+        if screened is not None and counts:
+            return kind, topic, screened.reason
+        return kind, topic, X_LINKED_NOTE if X_LINKED_NOTE in reasons else None
 
     def _gene_rows(self, ctx: RunContext, shown: Shown, seen: set[str]) -> list[Row]:
         d, c, w = shown.deletion, shown.call_class, self.wording
@@ -324,6 +338,7 @@ class DeletionSource:
                     w.likely if likely else w.possible_for(d),
                     *([] if line is None else [line]),
                     *([FLANK_ONLY] if gene in shown.flank else []),
+                    *([NEAR_COPY[gene]] if gene in NEAR_COPY else []),
                     *(
                         []
                         if depth is None

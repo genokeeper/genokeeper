@@ -160,7 +160,20 @@ genes' exons. A run without the `sv` files, or without a current deletion table,
 deletion screen unassessed with the reason and goes on; the run's tools name DELLY, Dysgu
 and Truvari only when the screen ran.
 
-Slice 3d screens the same exons, with DPYD and CHEK2 added, for what the deletion screen
+The genes these screens read are ACMG's SF v3.3 and carrier Tier 3 lists and
+`resources/genelists/screen_genes.tsv`, 774 with exons to screen: DPYD, CHEK2, every gene ClinGen gives
+haploinsufficiency score 3, 14 dominant genes it has no such score for though a lost copy is known to cause their
+disease (PAX6, EHMT1, EPCAM, SERPING1 and others; the result says why), and every recessive gene with two or more pathogenic or likely pathogenic single-gene
+deletions of 50 bp or more in ClinVar (a gene's reason is in its row; NPHP1, RUNX2 and CCM2 are added by name). STRC, SDHA and SBDS
+are left out because every exon has a near copy, SLC37A4 and SHANK3 because MANE has no exon of theirs on a primary
+chromosome. Where 20% or more of a gene's exon sequence has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and some 50
+others), its results and `genotype --gene` say so. One lost
+copy of a recessive gene of that file is carrier status; one lost X-linked copy in a woman is placed as a small variant of
+that gene is, and says that it can affect her too. On public HG002 (PCR-free) the 568 genes added on 2026-12-27
+bring 2 deletion findings (both false: GIAB's benchmark covers them and has no such deletion), 3 depth findings,
+no insertion finding, and 25 more statements on withheld events of 1 Mb or more.
+
+Slice 3d screens the same exons for what the deletion screen
 leaves. Losses and gains of read depth of 1 kb or more come from DELLY's `delly cnv` (the
 3b image, one whole-genome run) and CNVpytor 1.3.2 (`cnvpytor`). Insertions of 50 bp or
 more come from Dysgu and INSurVeyor 1.1.3 (`insurveyor`), matched by Truvari, with mobile
