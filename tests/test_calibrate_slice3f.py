@@ -1123,7 +1123,8 @@ def test_phase_compares_every_snv_of_the_genes(
     """BR-036: PharmCAT's own positions gave one pair on HG002. Every heterozygous SNV of
     its genes is compared, but CYP2D6's, which PharmCAT takes from outside alone, and with the
     truth's own phase: here ours alternates, and the truth differs at the last SNV and does
-    not phase the one before it."""
+    not phase the one before it. One more SNV lies past the benchmark's end, where the truth
+    says nothing for certain: not compared."""
     gvcf = tmp_path / "sample.g.vcf.gz"
     gvcf.write_bytes(b"calls")
     positions = positions_path(tmp_path)
@@ -1131,7 +1132,7 @@ def test_phase_compares_every_snv_of_the_genes(
     with gzip.open(positions, "wt") as out:
         for chrom, pos, gene in (("chr1", 5000, "DPYD"), ("chr22", 9000, "CYP2D6")):
             out.write(f"{chrom}\t{pos}\t.\tA\tG\t.\tPASS\tPX={gene}\tGT\t0/0\n")
-    snvs: list[Allele] = [("chr1", 5000 + n, "A", "G") for n in range(22)]
+    snvs: list[Allele] = [("chr1", 5000 + n, "A", "G") for n in range(23)]
 
     def het(_vcf: Path, regions: list[tuple[str, int, int]]) -> set[Allele]:
         assert regions == [("chr1", 4000, 6000)]
@@ -1143,7 +1144,7 @@ def test_phase_compares_every_snv_of_the_genes(
 
     monkeypatch.setattr(build, "het_snvs", het)
     monkeypatch.setattr(build, "phase_sites", phase)
-    genotypes = ["0|1" if n % 2 else "1|0" for n in range(22)]
+    genotypes = ["0|1" if n % 2 else "1|0" for n in range(23)]
     genotypes[20], genotypes[21] = "0/1", "1|0"
     truth = tmp_path / "t.vcf"
     truth.write_text(
@@ -1157,7 +1158,7 @@ def test_phase_compares_every_snv_of_the_genes(
     )
     vcf = Path(pysam.tabix_index(str(truth), preset="vcf", force=True))
     bench = tmp_path / "t.bed"
-    bench.write_text("chr1\t0\t10000\n")
+    bench.write_text("chr1\t0\t5021\n")
     found = build._phase(
         tmp_path,
         (tmp_path / "s.cram", "key", {}, gvcf),
