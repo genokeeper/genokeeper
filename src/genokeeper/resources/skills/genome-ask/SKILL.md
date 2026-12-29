@@ -215,8 +215,8 @@ Fit the filters to the question:
       one, that gives no conclusion under its own reason, on a known call; a gene result (no marker) under its gene call's first
       warning that starts with `gene call unresolved`; a claim with no marker and no gene
       call under the reason it carries (a polygenic score's `score overlap …`, below 0.75,
-      with a weak score's `weak predictive power: …` after it; a condition no score covers,
-      `not covered: no score meets the criteria (…)`; APOE's `… phase unknown` or
+      with a weak score's `weak predictive power: …` after it; in an older run a condition no
+      score covered, `not covered: …`; APOE's `… phase unknown` or
       `genotype unknown at …`), or `no gene call`.
 - `unassessed_sites` — only with `--list-unassessed`: those same claims, in the shape and
   order of `findings`; never present one as the user's genotype.
@@ -442,11 +442,12 @@ Each finding has these keys:
 
   for a research polygenic score (`pgs_research`, id `pgsc_calc:research:<PGS ID>`, no
   marker and no gene, see Research polygenic scores), the keys of a `pgs` claim below but
-  `weak`, and `why`: why the score is outside the chosen set.
+  `weak` (`unfavourable` only where it is `low`), and `why`: why the score is outside the
+  chosen set.
 
   for a polygenic score (`pgs`, id `pgsc_calc:<PGS ID>`, no marker and no gene), with its
-  `condition` as above (the condition it stands for; a condition no score covers is a
-  `pgs_not_covered` claim with its `condition` alone):
+  `condition` as above (the condition it stands for; in an older run a condition no score
+  covered is a `pgs_not_covered` claim with its `condition` alone):
   - `pgs_id`: the PGS Catalog score id (`https://www.pgscatalog.org/score/<id>`);
   - `trait_efo`: the trait's EFO or MONDO id;
   - `publication`: the score's publication;
@@ -1103,8 +1104,8 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   "normal" of the blood value, nor a value or a unit, whatever `claim.unfavourable` says. Never
   use it to explain or doubt a laboratory result, or as a reason to skip a test: the laboratory
   test is the exact answer.
-- A condition with no qualifying score is an unassessed `pgsc_calc:not-covered:<slug>`
-  statement, found with `--list-unassessed --text <condition> --min-validity limited`:
+- In an older run, a condition with no qualifying score is an unassessed `pgsc_calc:not-covered:<slug>`
+  statement (each has a research score now, educational attainment as `years of education`), found with `--list-unassessed --text <condition> --min-validity limited`:
   answer "not covered: no score meets the criteria" with its reason, never with a
   percentile or a guess.
 - A score for one sex only (`claim.sex`: prostate and testicular cancer, pelvic organ
@@ -1114,6 +1115,11 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   reason, and that the sex-chromosome dosage (`dosage:sex-chromosomes`) says what was seen. A
   store from a run before `claim.sex` gives such a score to anyone: for the other sex, do not
   quote it.
+- A reason that says "its heaviest variant was not read" gives the share of the score's weight
+  that is missing: say so beside the decile, for the score can tell less than its published
+  accuracy. Its grade does not count this.
+- A reason "the scoring program cannot read this score's file" is about the downloaded file and
+  not about the person: say that this score was not computed, never "unknown genotype".
 - A store from a run before slice 3g has 11 scores and no not-covered statements: a
   condition with neither a score nor a not-covered statement was not analysed in that run,
   so say that.
@@ -1124,14 +1130,16 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   score never get the disease and many with a low one do. A score counts upwards
   in its trait: a high percentile is more of the condition, and for a disease that is the
   unfavourable end. Where `claim.unfavourable` is `low` (HDL cholesterol, vitamin D, grip
-  strength, fat-free mass, physical activity) the LOW percentile is the unfavourable end:
+  strength, fat-free mass, physical activity, FEV1/FVC) the LOW percentile is the unfavourable end:
   say so, but not for a blood test's score (above). A trait that is neither good nor bad (height, chronotype) has no such end; its
   condition says which way it counts where the name does not. The osteoporosis score
   (PGS002768) is built from bone density the other way round, so its HIGH percentile means
   lower bone density, the higher osteoporosis risk, as its condition says.
 - `validity.level` `moderate` means the score was evaluated in the PGS Catalog in the
   user's closest population; `limited` means it was not (or the population was assigned
-  with low confidence, `validity.reason`): say the percentile is less certain there.
+  with low confidence, `validity.reason`): say the percentile is less certain there. An
+  evaluation with fewer than 100 cases (1,000 people for a measured trait) does not count: the
+  reason names it as "too small to grade by", with its size. That bound is Genokeeper's choice.
 - Quote `match_rate`. A score below 0.75 is unassessed, its `reason` the overlap. The value
   pgsc_calc computed is kept under `claim.withheld` (`value`: `decile`, `percentile`,
   `match_rate`, `population`; reliability `low`): it is not a result, and no calibration
@@ -1161,7 +1169,9 @@ can have several (ADHD has two; `claim.why` tells them apart).
 
 - Never present one as a risk, an IQ or a diagnosis, and never as a finding about the person.
   A research score says little about one person: say so, in those words, before anything
-  else, and quote `claim.why`: why it is outside the chosen set.
+  else, and quote `claim.why`: why it is outside the chosen set. Where it names "the exact test",
+  always give that test too. The coeliac score never outweighs the HLA-DQ result
+  (`hla_coeliac`): where the two disagree, go by HLA-DQ.
 - `validity.reason` holds `claim.why`, the deciles wording and that sentence; it starts with
   the overlap when the score's overlap is below 0.75 (after the mark of a laboratory score). A low-overlap research score is still
   shown, with that overlap: give it, and say the number is less reliable for it.
@@ -1172,7 +1182,7 @@ can have several (ADHD has two; `claim.why` tells them apart).
 - Give the decile as for a chosen score (`effect.score.decile`, the population,
   `match_rate`), a relative standing in the reference panel and nothing more. Never a
   probability, a percentile as a result about the person, or advice.
-- A chosen score (`pgsc_calc:<PGS ID>`) is not one of these, and a `not-covered` statement
+- A chosen score (`pgsc_calc:<PGS ID>`) is not one of these, and in an older run a `not-covered` statement
   may stand beside a research score for the same condition: the rule still says the condition
   is not covered.
 - If the research run failed, every research score is unassessed, its `validity.reason`

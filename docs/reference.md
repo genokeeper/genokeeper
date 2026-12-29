@@ -99,7 +99,7 @@ StellarPGx at commit `1952a4494f` (GitHub's archive of SBIMB/StellarPGx, sha256-
 `twesigomwedavid/stellarpgx-dev`, pinned by digest), the
 chosen scores' harmonised GRCh38 scoring files and the research scores' (a separate step,
 so that fetching one never re-fetches a chosen file; all md5-checked against the PGS
-Catalog's, and read for what would stop pgsc_calc, which one bad file does for a whole run: `genokeeper.prs.scorefile` warns, naming the file; slice 3g's 34 new files are 677,577,718 bytes, fetched once they were approved), the
+Catalog's, and read for what would stop pgsc_calc (`genokeeper.prs.scorefile`): such a file is named, and never replaces a readable one; slice 3g's 34 new files are 677,577,718 bytes, fetched once they were approved), the
 HGDP+1kGP reference panel (16 GB, md5-checked, moved from `prefetch/1d/pgsc_calc/` when a
 copy with that md5 is there) and the panel's ancestry positions, filtered from it by plink2
 in pgsc_calc's own image. The
@@ -390,8 +390,7 @@ calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where Stell
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
 stored as a gene call under drugs; and PharmGKB's level 1B, 2A and 2B clinical annotations
 on drugs PharmCAT's report does not name (outside PharmCAT's genes, whatever the drug), located at their rsID's ClinVar allele and graded on our call
-there ([how](#clinpgx-direction)). Then the polygenic scores, 50 scores (11 from slice 1d, 34 from slice 3g, 5 added since) beside 10
-further conditions named not covered with the reason: pgsc_calc v2.3.0 (Nextflow, offline;
+there ([how](#clinpgx-direction)). Then the polygenic scores, 50 scores (11 from slice 1d, 34 from slice 3g, 5 added since): pgsc_calc v2.3.0 (Nextflow, offline;
 every process in its pinned image with `--network none`, checked task by task after the run,
 which refuses results it cannot verify) on a VCF of our calls at every chosen score's and the
 panel's ancestry positions (an unknown or low call has no row there), each score a finding with
@@ -400,9 +399,15 @@ unassessed, what pgsc_calc computed kept under `claim.withheld`; one for the oth
 for a woman, is "not applicable", and "sex undetermined" where the X and Y depths do not clearly show one sex,
 contradict the run's or could not be measured, with no percentile kept in either case), and APOE's diplotype from our
 calls at rs429358 and rs7412. A score counts upwards in its trait; where the low end is the
-unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity)
+unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity, FEV1/FVC)
 its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
-percentile. pgsc_calc runs once per batch of scoring files, each batch as many
+percentile. A score is "moderate" in an ancestry group where it has an evaluation with at least 100 cases (1,000
+people for a measured trait), a bound chosen here and not a published threshold; a smaller evaluation is named in the reason with its
+size and does not count. Thirteen scores never have their heaviest variant read (its letters do not say which strand they
+are on, or it is not on chr1-22): the reason says so, with the share of the score's squared weights it holds, and the grade
+stays (BR-268). Before the first score step the run reads every scoring file, once per set of files, which can take minutes: a
+file pgsc_calc could not read leaves its own score unassessed, with what is wrong, and the others are computed.
+pgsc_calc runs once per batch of scoring files, each batch as many
 variants as Docker's memory holds (1 kB for each), up to 16 GB: from there on four batches for these scores and
 four for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
 results are refused. Which scores share a batch moves Z in the fourth decimal and can move a

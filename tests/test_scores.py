@@ -10,11 +10,8 @@ import pytest
 from genokeeper.prs.scores import (
     MIXED,
     POPULATIONS,
-    NotCovered,
-    load_not_covered,
     load_research_scores,
     load_scores,
-    parse_not_covered,
     parse_research_scores,
     parse_scores,
     topic_for,
@@ -95,29 +92,12 @@ WEAK = {
     "PGS001791",
 }
 
-# Closing design, "Slice 3g", "Not covered", in its order.
-NOT_COVERED = (
-    ("urate", Topic.WELLNESS),
-    ("apolipoprotein B", Topic.WELLNESS),
-    ("migraine", Topic.RISKS),
-    ("anxiety", Topic.RISKS),
-    ("insomnia", Topic.RISKS),
-    ("bipolar disorder", Topic.RISKS),
-    ("chronotype", Topic.TRAITS),
-    ("neuroticism", Topic.TRAITS),
-    ("risk tolerance", Topic.TRAITS),
-    ("educational attainment", Topic.TRAITS),
-)
 
 _SCORE = (
     '[[score]]\npgs_id = "PGS000001"\ncondition = "c"\ntrait_efo = "EFO_1"\n'
     'publication = "p"\ndevelopment_ancestry = "d"\nlicence = "l"\n'
     'evaluations = [["PPM000001", "EUR"]]\n'
 )
-
-
-def _not_covered(condition: str, topic: str = "risks") -> str:
-    return f'[[not_covered]]\ncondition = "{condition}"\ntopic = "{topic}"\nwhy = "w"\n'
 
 
 def test_every_condition_has_one_score() -> None:
@@ -144,28 +124,93 @@ def test_evaluation_ids_recorded() -> None:
         parse_scores(text)
 
 
-def test_chosen_scores_list_their_independent_evaluations_in_other_ancestries() -> None:
-    """BR-264: listed where the people tested took no part in building the score and the
-    result is clear of chance; the two that fail it stay out, and with them "moderate"."""
+def test_only_an_evaluation_with_enough_people_raises_the_grade() -> None:
+    """BR-264: listed from 100 cases (1,000 people for a measured trait) on; a smaller one is
+    named with its size and leaves the group without a listed one."""
     listed = {
         (s.condition, *evaluation)
         for s in load_scores()
         for evaluation in s.evaluations
     }
     assert listed >= {
-        ("prostate cancer", "PPM022683", "CSA"),
         ("ischaemic stroke", "PPM014745", "EAS"),
-        ("type 1 diabetes", "PPM030677", "CSA"),
         ("systemic lupus erythematosus", "PPM001919", "EAS"),
         ("diverticular disease", "PPM020790", "CSA"),
         ("diverticular disease", "PPM020791", "AFR"),
         ("height", "PPM015527", "CSA"),
         ("height", "PPM015529", "EAS"),
     }
-    ancestries = {s.condition: s.evaluation_ancestry for s in load_scores()}
-    # AUROC 0.55 (0.495 to 0.61); 194 people, on 4% of the score's variants.
-    assert "AFR" not in ancestries["prostate cancer"]
-    assert "MID" not in ancestries["vitamin D"]
+    small = {
+        (s.condition, group): size
+        for s in load_scores()
+        for _, group, size in s.small_evaluations
+    }
+    assert small == {
+        ("atrial fibrillation", "CSA"): "90 cases",
+        ("prostate cancer", "CSA"): "30 cases",
+        ("prostate cancer", "AFR"): "82 cases",
+        ("Parkinson's disease", "CSA"): "90 people",
+        ("ischaemic stroke", "AMR"): "about 70 cases, by its interval",
+        ("peripheral artery disease", "CSA"): "66 cases",
+        ("peripheral artery disease", "MID"): "20 cases",
+        ("gout", "AFR"): "54 cases",
+        ("triglycerides", "EAS"): "868 people",
+        ("type 1 diabetes", "CSA"): "30 cases",
+        ("vitamin D", "MID"): "194 people",
+    }
+    for score in load_scores():
+        assert (
+            not {g for _, g, _ in score.small_evaluations} & score.evaluation_ancestry
+        )
+    with pytest.raises(ValueError, match="South Asian"):
+        parse_scores(
+            _SCORE + 'small_evaluations = [["PPM000002", "South Asian", "9 cases"]]\n'
+        )
+
+
+def test_the_scores_that_lose_their_heaviest_variant() -> None:
+    """BR-268: the share of the squared weights it holds, in percent, read from the files."""
+    unread = {
+        s.condition: s.heaviest_unread
+        for s in (*load_scores(), *load_research_scores())
+        if s.heaviest_unread is not None
+    }
+    assert unread == {
+        "gallstones": 60,
+        "chronic lymphocytic leukaemia": 40,
+        "sex hormone-binding globulin (SHBG)": 75,
+        "psoriasis": 68,
+        "hair colour, light brown": 40,
+        "MASLD (fatty liver disease)": 28,
+        "endometrial cancer": 28,
+        "prostate-specific antigen (PSA)": 18,
+        "vitiligo": 17,
+        "total protein": 10,
+        "aspartate aminotransferase (AST)": 8,
+        "creatinine": 7,
+        "omega-3 fatty acids": 4,
+    }
+    for wrong in ("0", "101", '"60"', "true"):
+        with pytest.raises(ValueError, match="PGS000001: heaviest_unread"):
+            parse_scores(_SCORE + f"heaviest_unread = {wrong}\n")
+
+
+def test_a_weak_score_names_the_exact_test() -> None:
+    why = {s.condition: s.why for s in load_research_scores()}
+    for condition, test in {
+        "uterine fibroids": "ultrasound",
+        "intracranial aneurysm": "angiography",
+        "coeliac disease": "antibodies",
+        "basal cell carcinoma": "biopsy",
+        "psoriasis": "skin",
+        "MASLD (fatty liver disease)": "ultrasound",
+        "glioma": "MRI",
+        "benign prostatic hyperplasia": "ultrasound",
+        "kidney stones": "ultrasound",
+        "sleep duration": "diary",
+    }.items():
+        assert test in why[condition].split("the exact test: ")[1], condition
+    assert "HLA-DQ" in why["coeliac disease"]
 
 
 def test_licence_recorded() -> None:
@@ -296,42 +341,6 @@ def test_a_laboratory_score_gives_each_ancestry_its_own_published_share() -> Non
             assert (first[1], people in score.why) == (shown, True), score.why
         else:
             assert others[people] == shown, score.why
-
-
-def test_not_covered_list() -> None:
-    entries = load_not_covered()
-    assert [(e.condition, e.topic) for e in entries] == list(NOT_COVERED)
-    assert all(e.why.strip() for e in entries)
-
-
-def test_not_covered_never_names_a_chosen_condition() -> None:
-    """A condition with a chosen score is never also not covered: refused, not written
-    twice."""
-    assert parse_not_covered(_SCORE + _not_covered("d")) == (
-        NotCovered("d", Topic.RISKS, "w"),
-    )
-    with pytest.raises(ValueError, match="^c: a chosen score names it"):
-        parse_not_covered(_SCORE + _not_covered("c"))
-    crohn = _SCORE.replace('"c"', '"Crohn\'s disease"')
-    with pytest.raises(ValueError, match="chosen score names it"):
-        parse_not_covered(crohn + _not_covered("crohn's disease"))
-    chosen = {s.condition for s in load_scores()}
-    assert not chosen & {e.condition for e in load_not_covered()}
-
-
-def test_not_covered_ids_are_unique_slugs() -> None:
-    assert NotCovered("lipoprotein(a)", Topic.WELLNESS, "w").slug == "lipoprotein-a"
-    assert NotCovered("Crohn's disease", Topic.RISKS, "w").slug == "crohn-s-disease"
-    slugs = [e.slug for e in load_not_covered()]
-    assert len(set(slugs)) == len(slugs) == 10
-    assert all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug) for slug in slugs)
-    with pytest.raises(ValueError, match="duplicate"):
-        parse_not_covered(_not_covered("Hair colour") + _not_covered("hair-colour"))
-
-
-def test_not_covered_unknown_topic_refused() -> None:
-    with pytest.raises(ValueError, match="health"):
-        parse_not_covered(_not_covered("d", topic="health"))
 
 
 # --- the research layer: scores outside the chosen set ---------------------------------------

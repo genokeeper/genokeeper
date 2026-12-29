@@ -756,7 +756,7 @@ def test_skill_covers_polygenic_breadth() -> None:
     ):
         assert needed in section, needed
     reasons = _bullet_text(text, "unassessed.by_gene.reasons")
-    for quoted in ("`weak predictive power: …`", "`not covered: no score meets the"):
+    for quoted in ("`weak predictive power: …`", "`not covered: …`"):
         assert quoted in reasons, quoted
     assert "`pgs_not_covered`" in text
 
