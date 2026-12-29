@@ -26,7 +26,9 @@ from genokeeper.evidence.disease import (
     parse_clndisdb,
     two_copy_names,
 )
+from genokeeper.evidence.dpyd import dpyd_grade
 from genokeeper.evidence.pgx import drug_row_actionable
+from genokeeper.evidence.pharmgkb import in_words, on_the_medicine
 from genokeeper.genelists import GeneList, gene_mode, load_screen_genes
 from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import Reliability
@@ -72,9 +74,11 @@ def clinvar_claim(
     clnrevstat: str,
     condition: str | None,
     two_copies: str | None = None,
+    drugs: Sequence[str] = (),
 ) -> str:
     """The claim JSON of a ClinVar germline statement (schema `genomelab.claim/1`);
-    `two_copies` are the diseases that need two on a row about one (`Heading`)."""
+    `two_copies` are the diseases that need two on a row about one (`Heading`), and `drugs`
+    those it is about, as a gene result of PharmCAT's has them."""
     return json.dumps(
         {
             "schema": CLAIM_SCHEMA,
@@ -84,6 +88,7 @@ def clinvar_claim(
             "condition": condition,
             "variation_id": variation_id,
             **({TWO_COPIES: two_copies} if two_copies else {}),
+            **({"drugs": [{"drug": d} for d in drugs]} if drugs else {}),
         }
     )
 
@@ -153,6 +158,7 @@ def clinvar_statement(
             clnrevstat=clnrevstat,
             condition=heading.one,
             two_copies=heading.two,
+            drugs=grade.drugs,
         ),
         "validity": None if grade.level is None else str(grade.level),
         "source_level": grade.source_level,
@@ -209,6 +215,8 @@ def grade_claim(
     design decision, 2026-12-27; `clinvar.placement` says where ClinGen's score is enough
     whatever the record names). SCN4A's periodic paralysis is a gain of function, and a
     submitter files a recessive loss of function under it (ClinVar 2133553)."""
+    at = ctx.clinpgx.get(claim.vid, ())
+    found = on_the_medicine(at, claim.gene, claim.condition)
     named = parse_clndisdb(claim.disease_ids)
     known = ctx.diseases.get(claim.gene, [])
     # ClinGen's alone: in a gene it does not curate, `ctx.curations` holds GenCC's.
@@ -245,7 +253,7 @@ def grade_claim(
     )
     if curation.note:  # it names the badly rated disease already
         dominant = replace(dominant, passed=())
-    return grade_clinvar(
+    grade = grade_clinvar(
         clnsig=claim.clnsig,
         clnrevstat=claim.clnrevstat,
         gene=claim.gene,
@@ -262,10 +270,20 @@ def grade_claim(
         inheritance="AR" if curation.recessive else inheritance,
         male=ctx.male,
         haploid=ctx.haploid(claim.chrom, claim.pos),
-        clinpgx=ctx.clinpgx,
+        clinpgx={claim.vid: in_words(found)} if found else {},
+        clinpgx_apart="" if found else in_words(at, genes=True),
         gene_calls=ctx.gene_calls,
         dominance=dominant,
         condition=claim.condition,
+    )
+    if claim.gene != "DPYD":
+        return grade
+    return dpyd_grade(
+        grade,
+        clnsig=claim.clnsig,
+        consequence=claim.consequence,
+        vid=claim.vid,
+        dosage=called.dosage,
     )
 
 

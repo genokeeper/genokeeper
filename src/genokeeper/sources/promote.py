@@ -9,6 +9,7 @@ from dataclasses import replace
 from itertools import combinations
 
 from genokeeper.evidence.clinvar import LostCopies
+from genokeeper.evidence.dpyd import ADVICE, pharmcat_reads, pharmcat_reduced
 from genokeeper.genelists import (
     DPYD_NOTE,
     REPORT_BIALLELIC,
@@ -28,6 +29,7 @@ from genokeeper.sources.copies import (
     phase,
 )
 from genokeeper.sources.panel import TWO_COPIES, WITHHELD
+from genokeeper.sources.pgx import PGX_TOOL
 from genokeeper.sources.predicted import PREDICTED_TOOL
 from genokeeper.store.db import Kind, Topic
 
@@ -80,8 +82,10 @@ def _paired(
             topic = s.get("topic") if s.get("kind") == Kind.FINDING else None
             predicted = s.get("source") == PREDICTED_TOOL
             single = s.get("kind") == Kind.NON_FINDING and gene not in carrier_list
-            # One copy under risks in a recessive gene: its record's diseases are dominant.
-            placed = topic == (Topic.RESEARCH if predicted else Topic.RISKS)
+            # One copy under risks in a recessive gene: its record's diseases are dominant;
+            # one under drugs is DPYD's (`evidence.dpyd`).
+            one_copy = (Topic.RESEARCH,) if predicted else (Topic.RISKS, Topic.DRUGS)
+            placed = topic in one_copy
             if topic == Topic.CARRIER or (mode == "AR" and (single or placed)):
                 paired.setdefault(gene, []).append(hit)
                 lifted |= mode == "AR" != gene_mode(gene, lists, inheritance.get(gene))
@@ -98,7 +102,7 @@ def _means(copies: LostCopies, number: int | None) -> str:
     return {1: copies.single, 2: copies.if_both, None: unknown}[number]
 
 
-def _loss_beside(loss: Hit, row: Row) -> str:
+def _loss_beside(loss: Hit, row: Row, small: Row) -> str:
     """What a small variant's row says of the `loss` beside it, in its own `row`'s words: its
     class's measured chance of being false, and what confirms it."""
     claim = json.loads(str(row.statement["claim"]))
@@ -111,9 +115,25 @@ def _loss_beside(loss: Hit, row: Row) -> str:
         chance=FALSE_CHANCE.format(100 * rate[0]) if rate else CHANCE_UNKNOWN,
         confirm=confirm[1],
     )
-    # The visible row of a DPYD pair is not the loss's, whose advice is on the drugs.
-    dpyd = row.statement["gene"] == "DPYD"
+    # The visible row of a DPYD pair is not the loss's, whose advice is on the drugs, unless
+    # the `small` variant's row has its own (`evidence.dpyd`).
+    own = small.copies is not None or ADVICE in str(small.statement.get("reason"))
+    dpyd = row.statement["gene"] == "DPYD" and not own
     return _joined(note, f"a lost copy of DPYD {DPYD_NOTE}" if dpyd else None)
+
+
+def _pharmcat_dpyd(collected: Sequence[Collected]) -> object:
+    """The activity score of PharmCAT's own DPYD result, where that is a finding."""
+    for c in collected:
+        for row in c.rows:
+            s = row.statement
+            if (
+                s.get("source") == PGX_TOOL
+                and s.get("gene") == "DPYD"
+                and s.get("kind") == Kind.FINDING
+            ):
+                return json.loads(str(s["claim"])).get("activity_score")
+    return None
 
 
 def _about_two(row: Row) -> Row:
@@ -185,6 +205,7 @@ def promote_compound_hets(
     """
     known = phases or {}
     hits = gene_hits(collected, haploid)
+    score = _pharmcat_dpyd(collected)
     outcome: dict[tuple[int, int], tuple[bool, str, bool]] = {}
     notes: dict[tuple[int, int], dict[str, None]] = {}
     for gene, found in _paired(collected, hits, lists, inheritance).items():
@@ -203,7 +224,8 @@ def promote_compound_hets(
             for loss in others(hit, hits[gene]):
                 if loss.noun != SMALL:
                     row = collected[loss.at[0]].rows[loss.at[1]]
-                    notes.setdefault(hit.at, {})[_loss_beside(loss, row)] = None
+                    small = collected[i].rows[j]
+                    notes.setdefault(hit.at, {})[_loss_beside(loss, row, small)] = None
                     said = SMALL_BESIDE_NOTE.format(noun=loss.noun)
                     notes.setdefault(loss.at, {})[said] = None
 
@@ -221,6 +243,14 @@ def promote_compound_hets(
             why.insert(0, _means(row.copies, number))
             if number == 2:
                 row = _about_two(row)
+            elif row.statement.get("gene") == "DPYD":
+                # An allele PharmCAT reads that the reads put on this variant's own copy.
+                same = own is not None and any(
+                    p.key in pharmcat_reads() and phase(own, p, known) is Phase.IN_CIS
+                    for p in others(own, mine)
+                )
+                if said := pharmcat_reduced(score, same_copy=same):
+                    why.append(said)
         return _noted(row, *why) if why else row
 
     return [

@@ -5584,10 +5584,13 @@ def test_uncalibrated_slice3f_unassessed(genome: Genome) -> None:
     )
     assert "pharmgkb:801" not in rows and "pharmgkb_research:802" not in rows
     assert _accounting(genome, run_id, "pharmgkb_research").input_rows == 2
-    # ClinVar's drug-response record at its allele points to it, and it says how common it is.
+    # ClinVar's drug-response record at its allele stands alone: the research annotation 803 is
+    # about another gene, so it takes nothing from it (`on_the_medicine`; the unit tests in
+    # test_pharmgkb.py have the record that one on its own medicine and gene takes over).
     record = rows["clinvar:8010"]
-    assert record["kind"] == "unassessed"
-    assert record["reason"].startswith(f"{NO_CONCLUSION}803 (level 3: ")
+    assert record["kind"] == "finding"
+    assert not record["reason"].startswith(NO_CONCLUSION)
+    assert "803" not in record["reason"]
     claim = json.loads(rows["pharmgkb_research:803"]["claim"])
     assert (claim["direction"], claim["genotype_share"]) == ("less favourable", 0.25)
     assert rows["pharmcat:G6PD-gap"]["kind"] == "unassessed"
