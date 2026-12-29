@@ -158,7 +158,8 @@ doctor, what to show whoever prescribes your medicines, what matters for family 
 is only of interest. Below them is a 3x4 matrix of thresholds,
 genotype reliability down the side and strength of evidence across, each cell counting the
 findings it keeps and choosing them on a click; topic chips; and a search box.
-Below the list, the page counts what the chosen cell hides and why.
+Below the list, the page counts what the chosen cell hides and why. A second tab, Medicines, answers
+by a medicine's name, in English or Russian, and says plainly when its gene was not read.
 
 A whole genome yields thousands of candidate findings, and most rest on an uncertain genotype or
 weak evidence. Each finding carries two measures:
@@ -777,7 +778,8 @@ version, or offer it to others over a network (a hosted service included), you m
 source available under the same licence. Running it for yourself requires nothing.
 [NOTICE](NOTICE) lists the third-party data the repository carries and their terms. Among them
 are Illumina's repeat catalog, STRchive's thresholds, ClinGen's and GenCC's data, MITOMAP, RBCeq2,
-PharmCAT's example report, and the HLA table derived from PharmGKB.
+PharmCAT's example report, and the HLA and guideline tables
+derived from ClinPGx (PharmGKB).
 
 The tools and data the bootstrap fetches keep their own licences
 ([docs/reference.md](docs/reference.md#building-the-store) sets them out), and each user

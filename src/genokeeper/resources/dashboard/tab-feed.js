@@ -114,7 +114,7 @@ function renderExcluded() {
   const list = el("ul");
   const excluded = data.excluded.filter((x) => shows(x.id));
   const aside = topicOpen ? "" : t("topic_aside");
-  for (const x of excluded) list.append(labelledItem(x.gene || t("no_gene"), x.wording, `; ${t("confirm_by")}: `, x.confirm));
+  for (const x of excluded) list.append(labelledItem(x.gene || t("no_gene"), x.wording, `; ${t("confirm_by")}: `, term(x.confirm)));
   if (!excluded.length) list.append(el("li", "", t("no_exclusions") + aside));
   box.replaceChildren(el("b", "", t("excluded")), list);
 }
@@ -232,4 +232,4 @@ function renderFeed() {
   }
 }
 
-TABS.feed = { render: renderFeed, search: true };
+TABS.feed = { render: renderFeed, controls: ["search", "chips", "groups", "matrix"] };

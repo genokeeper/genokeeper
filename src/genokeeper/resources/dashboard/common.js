@@ -51,7 +51,8 @@ const PUBMED = "https://pubmed.ncbi.nlm.nih.gov/";
 const CLINPGX = "https://www.clinpgx.org/clinicalAnnotation/";
 
 const [reliability, validity, topic] = data.default.split("|");
-// Each tab by its name: `render` draws its view, `search` keeps the search box and the topic chips.
+// Each tab by its name: `render` draws its view, `controls` are those of the page's own
+// (`CONTROLS` in `boot.js`) that it keeps.
 const TABS = bare({});
 // The one filter of every tab: a statement of the closed topic (`data.closed`) is in no row
 // and no count until the reader opens it, which lasts until the page is loaded again.
@@ -102,6 +103,22 @@ function percent(share) {
   return `${Math.round(100 * share)}%`;
 }
 
+// A source's English term in the page's language (`genokeeper.dashboard.names`); one without
+// a translation stays as the source writes it.
+const term = (text) => data.names[lang]?.[String(text).toLowerCase()] ?? text;
+
+// A gene result's phenotype: PharmCAT joins several with `; ` and writes a medicine's as
+// `<medicines> response` and an allele's as `*15:02 negative`.
+function phenotypeText(phenotype) {
+  if (!data.names[lang]) return phenotype;
+  return phenotype.split("; ").map((part) => {
+    const drugs = /^(.+) response$/.exec(part);
+    if (drugs) return t("drug_response", { drugs: drugs[1].split(", ").map(term).join(", ") });
+    const allele = /^(\*\S+) (positive|negative)$/.exec(part);
+    return allele ? `${allele[1]} ${term(allele[2])}` : term(part);
+  }).join("; ");
+}
+
 // ClinVar's strings read as words, `_` a space and `|` a comma; the data stays as stored,
 // and another source's text (`pgsc_calc`, a transcript id) is its own.
 function readable(text, source = "clinvar") {
@@ -123,7 +140,7 @@ function clinvarHeadline(f) {
   const drugs = [...new Set(parts.map((part) => /^(.+?)_response(?:_-_|$)/i.exec(part)?.[1]).filter(Boolean)
     .map((drug) => readable(drug).toLowerCase()))];
   if (classification === "drug_response" && drugs.length) {
-    return [t("drug_response", { drugs: drugs.join(", ") }), f.validity.reason].filter(Boolean).join("; ");
+    return [t("drug_response", { drugs: drugs.map(term).join(", ") }), f.validity.reason].filter(Boolean).join("; ");
   }
   const named = parts.map((part) => readable(part)).filter((part) => part && !PLACEHOLDERS.has(part.toLowerCase()));
   const more = named.length > 3 ? t("more", { n: named.length - 3 }) : "";
@@ -138,9 +155,9 @@ function clinvarHeadline(f) {
 function typingHeadline(claim) {
   switch (claim.type) {
     case "hla_allele":
-      return joined(t("hla_allele", claim), claim.condition);
+      return joined(t("hla_allele", claim), term(claim.condition));
     case "hla_association":
-      return joined(t("hla_association", claim), claim.condition);
+      return joined(t("hla_association", claim), term(claim.condition));
     case "hla_coeliac": {
       const t1k = claim.t1k || {};
       const types = [["DQ2.5", t1k.dq25], ["DQ2.2", t1k.dq22], ["DQ8", t1k.dq8]].filter(([, n]) => n).map(([name]) => name);
@@ -197,7 +214,7 @@ function headline(f) {
   // ClinPGx's level is the grade (`sources.pharmgkb` writes "ClinPGx level <level>").
   const clinpgx = /^ClinPGx level (\S+)$/.exec(f.validity.source_level || "");
   if (claim.type === "pharmgkb_clinical_annotation" && clinpgx && (claim.drugs || []).length) {
-    return t("drug_response_clinpgx", { drugs: claim.drugs.map((d) => d.drug).join(", "), level: clinpgx[1] });
+    return t("drug_response_clinpgx", { drugs: claim.drugs.map((d) => term(d.drug)).join(", "), level: clinpgx[1] });
   }
   if (claim.type === "mito_haplogroup") return t("mito_haplogroup", { haplogroup: claim.haplogroup || t("unknown_f") });
   if (claim.type === "y_haplogroup") return t("y_haplogroup", { haplogroup: claim.haplogroup || t("unknown_f") });
@@ -210,7 +227,7 @@ function headline(f) {
   if (claim.type === "repeat_expansion" && call) {
     return joined(call.diplotype || t("no_size"), M.repeat_classes[claim.class] || claim.class, call.phenotype);
   }
-  if (call) return `${call.diplotype || t("no_diplotype")}, ${call.phenotype || t("no_phenotype")}`;
+  if (call) return `${call.diplotype || t("no_diplotype")}, ${call.phenotype ? phenotypeText(call.phenotype) : t("no_phenotype")}`;
   return claim.condition || claim.type;
 }
 
@@ -229,7 +246,7 @@ function markerLine(f) {
       parts.push(t("copies", genotype));
     }
   }
-  parts.push(readable(f.validity.source_level, f.sources[0].source));
+  parts.push(term(readable(f.validity.source_level, f.sources[0].source) ?? ""));
   return parts.filter((part) => part).join(" · ");
 }
 
@@ -276,6 +293,15 @@ function accuracyText(f) {
   if (p === null) return t((f.claim || {}).type === "pgs" ? "accuracy_score" : "accuracy_unmeasured");
   const key = p < 0.001 ? "accuracy_under" : p > 0.99 ? "accuracy_over" : "accuracy";
   return t(key, { p: SHARE.format(key === "accuracy" ? p : p < 0.001 ? 0.001 : 0.99) });
+}
+
+// How accurate the result is and the ordinary test that answers better: by a score's trait,
+// else the one its source names.
+function accuracy(f) {
+  const test = M.better_tests[f.claim?.trait_efo] ?? term(f.better_test);
+  const line = el("div", "note", accuracyText(f));
+  if (test) line.append(` · ${t("better_test")}: `, el("span", "", test));
+  return line;
 }
 
 function effectText(effect) {
@@ -374,11 +400,7 @@ function row(f) {
   if (e) main.append(el("b", "", named ? e.title : `${f.gene}: ${e.title}`), el("div", "note", raw));
   else main.append(el("b", "", raw));
   main.append(el("div", "sub", markerLine(f)));
-  // The ordinary test that answers better: by a score's trait, else the one its source names.
-  const test = M.better_tests[f.claim?.trait_efo] ?? f.better_test;
-  const accuracy = el("div", "note", accuracyText(f));
-  if (test) accuracy.append(` · ${t("better_test")}: `, el("span", "", test));
-  main.append(accuracy);
+  main.append(accuracy(f));
   if (["chrX", "chrY"].includes(contig(f))) main.append(el("div", "warn", t("haploid_note")));
   const pair = el("div", "pair");
   const level = f.reliability.level || (f.gene_call && f.gene_call.level);

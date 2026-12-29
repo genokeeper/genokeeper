@@ -1,0 +1,69 @@
+# The Russian names of terms that a source gives in English only, for the dashboard's Russian page; medicines are in drugs.tsv.
+# A gene, an allele, a diplotype and an identifier are never here: the page shows them as the source writes them.
+name	name_ru
+# CPIC's phenotypes, as PharmCAT writes them
+Ultrarapid Metabolizer	ультрабыстрый метаболизатор
+Rapid Metabolizer	быстрый метаболизатор
+Normal Metabolizer	нормальный метаболизатор
+Likely Intermediate Metabolizer	вероятно, промежуточный метаболизатор
+Possible Intermediate Metabolizer	возможно, промежуточный метаболизатор
+Intermediate Metabolizer	промежуточный метаболизатор
+Likely Poor Metabolizer	вероятно, медленный метаболизатор
+Poor Metabolizer	медленный метаболизатор
+Indeterminate	не определено
+Normal Function	нормальная функция
+Increased Function	повышенная функция
+Decreased Function	сниженная функция
+Possible Decreased Function	возможно, сниженная функция
+Poor Function	значительно сниженная функция
+Normal	нормальный фенотип
+Variable	вариабельная активность
+Deficient	дефицит
+Deficient with CNSHA	дефицит с хронической несфероцитарной гемолитической анемией
+Malignant Hyperthermia Susceptibility	предрасположенность к злокачественной гипертермии
+Uncertain Susceptibility	предрасположенность не определена
+ivacaftor responsive in CF patients	чувствительность к ивакафтору при муковисцидозе
+ivacaftor non-responsive in CF patients	нет чувствительности к ивакафтору при муковисцидозе
+increased risk of aminoglycoside-induced hearing loss	повышенный риск потери слуха от аминогликозидов
+normal risk of aminoglycoside-induced hearing loss	обычный риск потери слуха от аминогликозидов
+uncertain risk of aminoglycoside-induced hearing loss	риск потери слуха от аминогликозидов не определён
+positive	есть
+negative	нет
+# What a source says of its own result
+CPIC Strong	CPIC: сильная рекомендация
+CPIC Moderate	CPIC: умеренная рекомендация
+CPIC Optional	CPIC: необязательная рекомендация
+CPIC level A	CPIC, уровень A
+CPIC level A/B	CPIC, уровень A/B
+CPIC level B	CPIC, уровень B
+ClinPGx level 1A	ClinPGx, уровень 1A
+ClinPGx level 1B	ClinPGx, уровень 1B
+ClinPGx level 2A	ClinPGx, уровень 2A
+ClinPGx level 2B	ClinPGx, уровень 2B
+# The conditions of resources/hla/alleles.tsv
+severe drug hypersensitivity (DRESS, SJS/TEN)	тяжёлая лекарственная гиперчувствительность (DRESS, синдром Стивенса — Джонсона, токсический эпидермальный некролиз)
+severe cutaneous adverse reactions (SJS/TEN)	тяжёлые кожные реакции на лекарство (синдром Стивенса — Джонсона, токсический эпидермальный некролиз)
+drug hypersensitivity (SJS)	лекарственная гиперчувствительность (синдром Стивенса — Джонсона)
+drug hypersensitivity (DRESS, SJS/TEN)	лекарственная гиперчувствительность (DRESS, синдром Стивенса — Джонсона, токсический эпидермальный некролиз)
+ankylosing spondylitis	анкилозирующий спондилит
+Behçet's disease	болезнь Бехчета
+narcolepsy with cataplexy	нарколепсия с катаплексией
+psoriasis	псориаз
+# The tests that a source names as more exact
+HLA typing in a laboratory	HLA-типирование в лаборатории
+HLA-DQ typing in a laboratory	типирование HLA-DQ в лаборатории
+UGT1A1 genotyping in a laboratory	генотипирование UGT1A1 в лаборатории
+serology	серологическое исследование
+a one-off Lp(a) blood test	разовый анализ крови на липопротеин(а)
+ddPCR	цифровая капельная ПЦР (ddPCR)
+a targeted PCR test	прицельное исследование методом ПЦР
+PCR sizing	измерение длины повтора методом ПЦР
+repeat-primed PCR or a Southern blot	ПЦР с праймером к повтору или саузерн-блоттинг
+a chromosomal microarray	хромосомный микроматричный анализ
+MLPA, a microarray, qPCR or long reads	MLPA, микроматричный анализ, количественная ПЦР или секвенирование длинными прочтениями
+long reads or PCR across the insertion	секвенирование длинными прочтениями или ПЦР через место вставки
+a targeted copy-number test such as MLPA	прицельное измерение числа копий, например MLPA
+MLPA or qPCR	MLPA или количественная ПЦР
+Y-chromosome SNP testing in a laboratory	анализ SNP Y-хромосомы в лаборатории
+a SNP microarray	SNP-микроматричный анализ
+mtDNA testing in a clinical laboratory	анализ митохондриальной ДНК в клинической лаборатории

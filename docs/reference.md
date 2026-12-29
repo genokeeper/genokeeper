@@ -728,7 +728,7 @@ carbamazepine in SCN1A, atorvastatin in APOE: `test_a_gene_pharmcat_does_not_cal
 of a drug PharmCAT names under the same gene (antiepileptics under HLA-B, SN-38 under UGT1A1: a hand-made list). Where ClinPGx's own text links
 the allele to another gene's result (HLA-A and HLA-C with allopurinol, linked to HLA-B\*58:01) the note gives that sentence and does not call
 the result separate. A ClinPGx row is `actionable` only when it is a finding in a CPIC level A or B pair and none of its annotation's texts says
-CPIC or DPWG gives no recommendation ("not clinically actionable"; `says_no_recommendation`): a typical pair (`*1/*1`) or an unassessed one tells the
+CPIC or DPWG gives no recommendation ("not clinically actionable"; `says_no_recommendation`): an ordinary pair (`*1/*1`) or an unassessed one tells the
 prescriber nothing. A ClinVar drug-response record in such a gene is limited, graded on the gene's call,
 unless a ClinPGx annotation on the same medicine and gene has a row at its allele (one about another medicine at the allele takes nothing from it). There, and in any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
@@ -807,7 +807,7 @@ allele both name it equals the one bundled in PharmCAT 3.5.1 (data of 2026-12-16
 `test_the_function_table_is_what_the_pinned_pharmcat_says` checks against the pinned image where Docker has it, and
 `allele_function_sources.tsv` records each gene's source, version and date. An allele of unknown or uncertain function (and CYP2D6's
 `*68x2`, which PharmCAT names and CPIC's table does not) has no class: where the sentences speak of classes, a pair with such an
-allele is unassessed ("CPIC gives none ... for one of your two alleles"), not read as typical, unless a text names the allele itself
+allele is unassessed ("CPIC gives none ... for one of your two alleles"), not read as ordinary, unless a text names the allele itself
 (CYP2B6 `*22` and bupropion), whose sentence asks a class only of its partner. Every row shows each sentence of
 its text that says the annotation covers pharmacokinetics only, and each that says CPIC or DPWG gives no recommendation ("not clinically
 actionable"), whatever the medicine; `test_a_row_shows_every_sentence_that_qualifies_its_text` fails on one that no row shows. Where a pair takes two texts, those sentences stand after both alleles' sentences, once. A text about
@@ -1552,8 +1552,8 @@ uv run genokeeper genotype --marker rs80357906 --json
 
 Every statement in `query`, `show` and `genotype` carries three labels, computed when it is
 printed and stored nowhere, so an older run has them too: `audience` (`doctor`, `prescriber`,
-`family`, `interest` or `typical`; null for what is not a finding), `typical` (the result most
-people have, worked out only for a drug gene, a repeat and APOE: false elsewhere says nothing) and
+`family`, `interest` or `typical`; null for what is not a finding), `typical` (an ordinary
+result, worked out only for a drug gene, a repeat and APOE: false elsewhere says nothing) and
 `sensitive` (dementia and late-onset brain disease). `sensitive` is a hint: it goes by the gene and
 the disease the claim names, from a list that may change
 (`src/genokeeper/resources/sensitive.tsv`), and where a record names such a disease beside another
@@ -1594,15 +1594,79 @@ classification, id or drug names (what `genokeeper query --text` searches), or w
 explanation, contain the typed text, ignoring case and reading `_` as a space.
 
 Above the matrix, four groups sort the results of the chosen thresholds by `audience`: a doctor's and
-a prescriber's show their first five rows, family planning and interest a count by topic. A typical
+a prescriber's show their first five rows, family planning and interest a count by topic. An ordinary
 result is in none, nor is a closed one. Each group's button narrows the list to it (`for=<group>` in
 the link), and a link that carries a filter opens with the groups folded to one line.
+
+The Medicines tab lists every medicine that a CPIC or DPWG guideline in PharmCAT speaks of, those without one that
+CPIC pairs, at level A, A/B or B, with a gene PharmCAT calls (`src/genokeeper/resources/drugs.tsv`), and any other that a
+PharmCAT, ClinPGx (level 1A to 2B) or HLA result of the run, or a carried ClinVar record, names.
+
+A medicine's state starts from its guideline. `src/genokeeper/resources/clinpgx/guidelines.tsv` holds, for each guideline in the
+pinned PharmCAT, the genes and alleles it goes by and what it asks for at each result: another dose or medicine, advice
+only, no change, or that it gives no recommendation. `scripts/drug_guidelines.py` writes it from the image, by PharmCAT's own
+flags, and by the text where nothing is flagged. One answer is set by hand, with its reason in the file: ivacaftor at a CFTR without
+a variant it works on is advice, since it is only for people with cystic fibrosis who carry one. The store cannot
+answer this: it keeps the strength of a recommendation, which is as strong where it is to change nothing, and no medicine
+of a gene that was not read. An FDA text counts where it asks for a change and no guideline on the medicine goes by its
+gene. The first that fits:
+
+- `matters`: the guideline asks for another dose or medicine at this result, a ClinPGx annotation or HLA allele is for
+  whoever prescribes (`audience`), or one of its genes holds a pathogenic variant (ClinVar, MITOMAP) at strong or moderate evidence;
+- `advice`: every gene was read whole, and the guideline keeps the dose and the medicine but adds advice;
+- `partly`: a gene or an HLA allele that the guideline goes by was not read, a call is of low reliability, PharmCAT does not know
+  its effect, or a position that defines the gene was not read (G6PD always, which PharmCAT cannot call whole). The line names it;
+- `not_read`: none of its genes was read;
+- `note`: a ClinPGx annotation below level 1, a carried ClinVar drug-response record that names the medicine, a pathogenic
+  variant at weaker evidence, or one copy of a variant for a recessive disease;
+- `no_change`: PharmCAT read each of the guideline's genes whole, and "the guideline asks for no change at this result", an
+  ultrarapid one among them. It is said of the variants the guideline names, not of the gene;
+- `no_recommendation`: the same, but no guideline on it answers: the text says "no recommendation" or that the evidence is
+  insufficient, or it speaks only of who carries an HLA allele;
+- `no_guideline`: no CPIC or DPWG guideline covers it; the lines say what was read.
+
+So one gene can matter for one medicine and change nothing for another: a normal CYP3A5 asks for more tacrolimus, and
+HLA-B\*57:01 is about abacavir, not allopurinol. The Results tab folds a drug gene only when its phenotype is itself normal and no
+guideline asks for a change at it, or when it is the reference (VKORC1, CFTR). An activity score is read from the claim's text,
+where `≥3.0` and `1.0 or 2.0` stand as PharmCAT writes them. An annotation whose text gives no direction for the genotype, or speaks only of a dose or of
+clearance, says so in its line and changes no state.
+
+Under the genes, "Also on this gene" counts what else the run holds there (`genokeeper.medicines.held`), and each
+count opens its rows: weak or unconfirmed notes about medicines, sites whose genotype was not read, results whose
+effect is not settled, damaging variants read with low reliability, unconfirmed long changes, and other results, a kind added later included. The counts
+change no state. Left out are a variant that is not carried, one that ClinVar calls benign, a run of homozygosity,
+and a GWAS association whose trait is not about a medicine. A result belongs to a gene by its place, the variant's or
+any span its claim names, over the gene's body and 3,000 bases on either side (none in mitochondrial DNA, whose
+genes stand side by side), and by the gene it names: ClinVar files variants of UGT1A1 under UGT1A, and of G6PD
+under IKBKG. That margin takes in the promoter and every position PharmCAT reads outside a gene's body, the
+farthest being IFNL3's at 2.9 kb. A pathogenic variant in the margin under another gene's name is
+that gene's and moves no medicine.
+
+One sentence at the top of the tab names the genes that the run searched for long deletions, by the run's own record;
+a run from a VCF searched none.
+
+A common variant tied to height or cholesterol says nothing about a medicine: its association is a small
+average difference between groups of people in that trait, and nearly everyone carries such a variant in or beside
+almost every gene. An association does count where its trait is a response to a medicine, a reaction to
+one, a medicine's level or its dose. The catalog's mapped trait decides, by these words: "response to",
+"responsiveness to", "adverse", "side effect", "hypersensitivity", "toxicity", "toxic epidermal",
+"Stevens-Johnson", "anti-drug", "pharmaco…", "dose", "dosage", "dosing", "treatment", "therapy"; "drug",
+"medicine", "medication", "antibiotic", "chemotherapy", "asparaginase", "heparin" or "statin" before
+"induced", "related", "allergy", "reaction", "resistance", "tolerance", "metabolite", "measurement", "level" or
+"concentration"; and the name of a medicine in `drugs.tsv`, "acetaminophen", "clozapine", "warfarin" (inside a longer name too) or "thiopurine". The catalog writes "response to" of
+exercise and of a diet too, and those count with the rest; so does an association that names no trait. "Use
+measurement" does not count: who takes a medicine is who has the disease.
+
+The tab follows no threshold. Results of the closed topic are never in this tab.
 
 The page holds English and Russian. The EN / RU switch at its top changes the language in place: the
 tab, the filters, the open rows and the scroll position stay, and the browser remembers the choice
 where it allows a page to store one. `--lang` and `GENOKEEPER_LANG` set only the language of the
-first opening. A text that exists in one language (a source's own words, an explanation written in
-one) is shown in it on both pages and marked with its `lang`; nothing is translated on the page.
+first opening. A source's fixed terms (a CPIC phenotype, a medicine, an HLA allele's condition, the
+name of a test) read in Russian on the Russian page, by `src/genokeeper/resources/names_ru.tsv` and
+`drugs.tsv`, and the search finds them in either language. Genes, alleles, diplotypes and identifiers
+are never translated. Any other text that exists in one language (a source's own words, an
+explanation written in one) is shown in it on both pages and marked with its `lang`.
 
 The page opens with the `sensitive` results closed: they are in no row, count, search or change,
 and one card, the same whatever was found, opens them until the page is loaded again. This is a

@@ -104,7 +104,7 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   and blood groups, is not assessed.
 - **A genetic score for a blood test now says that it is not one.** The scores for LDL and HDL cholesterol,
   triglycerides, vitamin D, urate and apolipoprotein B read "Genetic score for ...", say first that nobody has measured
-  this in your blood, are never among what stands out, and call no end of the value good or bad. 27 more are added as
+  this in your blood, and call no end of the value good or bad. 27 more are added as
   research scores: liver enzymes, blood counts, bilirubin, creatinine, glucose, HbA1c, CRP, TSH, PSA (for men) and others,
   each with how much of the differences between people it explains, in Europeans from 1.4% (glucose) to 31% (bilirubin),
   and for people of other ancestry where that was published. An explanation asked of a model calls such a score no blood
@@ -167,6 +167,18 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   its results in the list below. An empty group says that it rules nothing out. A link that carries a search or a
   topic opens with the groups folded to one line. They replace the "What stands out" lines, so a score in the top or
   bottom tenth is no longer named above the list.
+- **The dashboard has a new tab, Medicines.** Type a medicine's name in English or Russian, or a gene, and it says what
+  your run found, starting from the CPIC or DPWG guideline on that medicine: a result that matters for it, advice only,
+  read in part, gene not read, a research note, that the guideline asks for no change at this result, that it gives no
+  recommendation for it, or that no guideline here covers it. Nothing of the kind is said of a gene that was not read:
+  for codeine, no answer on CYP2D6 reads "gene not read". "Also on this gene" counts what else the run holds there, such as a possible
+  deletion in DPYD for fluorouracil, and opens it. The tab says in which genes the run searched for long deletions, and
+  that a run from a VCF searched none. Of a medicine that is not in the list the tab says nothing. It gives no dose and
+  no advice.
+- **A drug gene's result is no longer called ordinary where a guideline asks for a change at it**: a normal CYP3A5
+  (tacrolimus), a normal CYP2C19 (omeprazole and three like it).
+- On the Russian page, medicines, drug-response phenotypes ("Intermediate Metabolizer") and the names of tests now read
+  in Russian, and the search finds them in either language. Genes and alleles stay as the source writes them.
 - **Each row on the dashboard says how accurate it is and which ordinary test answers better**: the measured chance
   that the reading is wrong, or that nobody measured it, and, for example, a cholesterol blood test beside the
   cholesterol score or MLPA beside a deletion.

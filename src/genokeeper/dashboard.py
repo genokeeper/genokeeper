@@ -51,6 +51,7 @@ import re
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, replace
+from functools import cache
 from importlib.resources import files
 from importlib.resources.abc import Traversable
 from itertools import product
@@ -83,6 +84,7 @@ from genokeeper.explain import style as explain_style
 from genokeeper.history import Change, ChangeKind, Dates, Snapshot
 from genokeeper.labels import PLACEHOLDERS, sensitive
 from genokeeper.lang import LANGUAGES, Language, language
+from genokeeper.medicines import held, medicines, russian_names, searched
 from genokeeper.query import (
     HAPLOID_DOSAGE_NOTE,
     OWNS_GENE_CALL,
@@ -109,7 +111,7 @@ _DEFAULT = Filters()
 BASES = 12
 # The page's tabs, in order. Each has three files of its own, `tab-<name>.js`,
 # `tab-<name>.html` (its view) and `tab-<name>.json` (its messages), and a `tab_<name>` message.
-TABS = ("feed", "changes")
+TABS = ("feed", "meds", "changes")
 _PAIRS = [Filters(min_reliability=r, min_validity=v) for r in Level for v in Validity]
 # The claim's and gene call's result fields a row shows, which its search string holds too.
 _RESULTS = ("haplogroup", "class", "consequence", "hgvsc", "hgvsp")
@@ -167,6 +169,16 @@ def messages(lang: Language) -> dict[str, Any]:
         key: own[key] if entry[lang] is None else entry[lang]
         for key, entry in catalog().items()
     }
+
+
+@cache
+def names() -> dict[Language, dict[str, str]]:
+    """The sources' English terms, in lower case, in each other language: the lines of
+    `resources/names_ru.tsv` and the medicines' names."""
+    text = files("genokeeper").joinpath("resources", "names_ru.tsv").read_text("utf-8")
+    lines = [line for line in text.splitlines() if not line.startswith("#")][1:]
+    terms = [line.split("\t") for line in lines]
+    return {"ru": {name.lower(): ru for name, ru in terms} | russian_names()}
 
 
 def _key(f: Filters) -> str:
@@ -459,7 +471,9 @@ def payload(
     search string and its dates, and one view per reliability, validity and topic (or none);
     and `changes`, the Changes tab's, from `reports/snapshots` and the refresh log in
     `lab` (without `reports`, no comparison); `excluded`, the run's exclusions; `screened`,
-    its other stage-3 watch items, each with its explanations, and non-findings."""
+    its other stage-3 watch items, each with its explanations, and non-findings; `medicines`,
+    the Medicines tab's lines; `names`, the sources' terms in
+    Russian."""
     dates = history.dates(reports / "snapshots", run_id) if reports is not None else {}
     # The run read once; every view filters it.
     loaded = load(con, run_id, dates if reports is not None else None)
@@ -486,6 +500,8 @@ def payload(
             call.get("phenotype"),
         ]
         fields = text_fields(finding) + [str(r) for r in results if r is not None]
+        known = names().values()
+        fields += [n[f.lower()] for n in known for f in fields if f.lower() in n]
         fields += [e[k] for e in found.values() for k in ("title", "text")]
         # One field per line, so that a search never matches across two of them; the
         # page reads the typed text as `searchable` does.
@@ -538,13 +554,21 @@ def payload(
         con, loosest.run_id, dict.fromkeys(listed_ids, (None, None, None))
     )
     changed = _changes(con, closed, reports, lab, loosest.run_id, dates)
+    beside = held(con, loosest.run_id)
     return {
         "lang": lang,
         "messages": texts,
+        "names": names(),
         "run_id": loosest.run_id,
         "versions": loosest.versions,
         "items": {finding["id"]: _item(finding) for finding in loosest.findings},
         "views": views,
+        "medicines": medicines(
+            (row for rows in loaded.rows.values() for row in rows),
+            beside.bearing,
+        ),
+        "beside": beside.others,
+        "searched": searched(con, loosest.run_id),
         "default": _key(_DEFAULT),
         "changes": changed,
         "demo": demo_lab(lab),

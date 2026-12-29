@@ -1602,6 +1602,7 @@ def test_a_message_two_files_hold_is_refused(tmp_path: Path) -> None:
     """Each tab's messages are a file of their own, and no file replaces another's text."""
     (tmp_path / "messages.json").write_text('{"a": {"en": "A", "ru": "A"}}')
     (tmp_path / "tab-feed.json").write_text('{"a": {"en": "B", "ru": "B"}}')
+    (tmp_path / "tab-meds.json").write_text("{}")
     (tmp_path / "tab-changes.json").write_text("{}")
     with pytest.raises(ValueError, match=r"tab-feed\.json: a"):
         dashboard.catalog(tmp_path)
@@ -1893,7 +1894,9 @@ def test_excluded_block_rendered(
     assert _page_data(page)["excluded"][0]["gene"] == "HLA-DQ"
     shown = _rendered(data, tmp_path)["excluded"]["text"].replace("\n", "")
     assert "Исключено скринингом" in shown
-    assert f"HLA-DQ: {RULED_OUT}; подтвердить: {CONFIRM}" in shown
+    assert (
+        f"HLA-DQ: {RULED_OUT}; подтвердить: типирование HLA-DQ в лаборатории" in shown
+    )
     assert "HLA-B" not in shown and "HLA-C" not in shown
 
 
@@ -2172,8 +2175,8 @@ def test_headline_for_every_3f_claim_type(
     data = {**payload(con, None, NO_CACHE, lang="ru"), "default": "low|conflicting|"}
     feed = _rendered(data, tmp_path)["feed"]["text"]
     for shown in (
-        "HLA-B: аллель HLA-B*27, ankylosing spondylitis",
-        "HLA-C: исследовательская ассоциация HLA-C*06:02, psoriasis",
+        "HLA-B: аллель HLA-B*27, анкилозирующий спондилит",
+        "HLA-C: исследовательская ассоциация HLA-C*06:02, псориаз",
         "HLA-DQ: целиакия: найден DQ8 — результат скрининга",
         "таблица HLA: 2 гена",
         "MT-TL1: MITOMAP m.3243A>G, MELAS, уровень 30%",
@@ -2295,7 +2298,7 @@ def test_typical_results_fold(con: duckdb.DuckDBPyConnection, tmp_path: Path) ->
     """The CPIC phenotype terms for a typical gene fold into one closed line per topic,
     opened by a search. Counts keep every row."""
     typical = Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs",
-                  gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer"}, claim=PGX_CLAIM)  # fmt: skip
+                  gene_call={**GENE_CALL, "diplotype": "*1/*1", "phenotype": "Normal Metabolizer", "activity_score": 2.0}, claim=PGX_CLAIM)  # fmt: skip
     hla = replace(typical, id="pharmcat:HLA-B", gene="HLA-B",
                   gene_call={**GENE_CALL, "phenotype": "*57:01 negative; *58:01 negative"})  # fmt: skip
     seed(con, [typical, hla])
@@ -2321,7 +2324,7 @@ def test_the_groups_say_whom_each_result_is_for(tmp_path: Path) -> None:
              Row("pharmcat:CYP2D6", gene="CYP2D6", level=None, topic="drugs",
                  gene_call=GENE_CALL, claim=PGX_CLAIM),
              Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs", claim=PGX_CLAIM,
-                 gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer"}),
+                 gene_call={**GENE_CALL, "diplotype": "*1/*1", "phenotype": "Normal Metabolizer", "activity_score": 2.0}),
              Row("apoe:APOE", gene="APOE", level=None, topic="risks", claim={"type": "apoe"}),
              Row("traits:LCT", gene="LCT", level=None, topic="traits",
                  claim={"type": "trait", "trait": "lactase"})]  # fmt: skip
@@ -2388,6 +2391,120 @@ def test_an_empty_group_rules_nothing_out(tmp_path: Path) -> None:
             text = shown["groups"]["text"]
             assert text.count(own["group_empty"].replace("{aside}", aside)) == 3
             assert text.count(own["group_empty_family"].replace("{aside}", aside)) == 1
+
+
+def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
+    """The search finds a medicine by its name in either language or by its gene; a chip keeps
+    one state; of one not in the list nothing is claimed, and no change is said of an unread gene."""
+    rows = [Row("pharmcat:CYP2C9", gene="CYP2C9", level=None, topic="drugs", claim=PGX_CLAIM,
+                gene_call={**GENE_CALL, "phenotype": "Normal Metabolizer", "activity_score": 2.0}),
+            Row("pharmcat:NAT2", gene="NAT2", level=None, topic="drugs", claim=PGX_CLAIM,
+                gene_call=GENE_CALL)]  # fmt: skip
+    vus = {"type": "clinvar_germline", "classification": "Uncertain_significance"}
+    rows.append(Row("clinvar:7", gene="CYP2C9", kind="watch", claim=vus))
+    cftr = {"diplotype": "Reference/Reference", "phenotype": "ivacaftor non-responsive in CF patients"}  # fmt: skip
+    rows.append(Row("pharmcat:CFTR", gene="CFTR", level=None, topic="drugs", claim=PGX_CLAIM, gene_call={**GENE_CALL, **cftr}))  # fmt: skip
+    con = connect(tmp_path / "meds.duckdb")
+    seed(con, rows)
+    data = payload(con, None, NO_CACHE)
+
+    def lines(query: str, *actions: tuple[str, str, str]) -> str:
+        shown = _rendered(data, tmp_path, f"#tab=meds&q={query}", list(actions))
+        return shown["meds"]["text"].replace("\n", " ")
+
+    codeine = "codeine кодеин gene not read CYP2D6: gene not read"
+    assert lines("codeine") == lines("Кодеин") == codeine
+    no_change = "the guideline asks for no change at this result source: CPIC CYP2C9: read, *1/*2"  # fmt: skip
+    assert no_change in lines("celecoxib") and "Also on this gene" not in codeine
+    assert (
+        "Also on this gene (CYP2C9): results whose effect is not settled: 1"
+        in lines("celecoxib")
+    )
+    assert "certain CFTR variants, and none was found source: CPIC" in lines(
+        "ivacaftor"
+    )
+    assert "typical" not in lines("celecoxib")
+    data["beside"]["CYP2C9"]["unsettled"]["n"] = 3
+    assert "settled: 3" in lines("celecoxib") and "and 2 more" in lines("celecoxib")
+    for state, said in (
+        ("listed", "these for long deletions: DPYD"),
+        ("unrecorded", "kept no list"),
+        ("none", "searched none"),
+    ):
+        data["searched"] = {"state": state, "genes": ["DPYD"], "n": 25}
+        assert said in _rendered(data, tmp_path, "#tab=meds")["meds-searched"]["text"]
+    hydralazine = lines("nat2")
+    assert (
+        "a result that matters for it source: CPIC NAT2: *1/*2, Intermediate"
+        in hydralazine
+    )
+    assert "Chance of error not measured" in hydralazine
+    to_ru = ("lang-ru", "", "click")
+    assert lines("codeine", to_ru).startswith("кодеин codeine ген не прочитан")
+
+    page = _rendered(data, tmp_path, "#tab=meds&q=aspirin")
+    assert (
+        page["meds"]["text"] == "" and "not in this list" in page["meds-none"]["text"]
+    )
+    assert not any(
+        "not checked" in str(v)
+        for k, v in dashboard.messages("en").items()
+        if k.startswith("meds_")
+    )
+    assert not page["search"]["hidden"]
+    assert page["matrix"]["hidden"] and page["groups"]["hidden"]
+    page = _rendered(data, tmp_path, "#tab=meds")
+    chips = [b["text"] for b in page["meds-chips"]["buttons"]]
+    assert chips[0] == f"all: {len(data['medicines'])}"
+    counts = [int(chip.rsplit(": ", 1)[1]) for chip in chips]
+    assert counts[0] == sum(counts[1:])
+    one = _rendered(data, tmp_path, "#tab=meds", [("meds-chips/1", "", "click")])
+    assert "NAT2" in one["meds"]["text"] and "CYP2D6" not in one["meds"]["text"]
+
+
+def test_the_russian_page_names_a_sources_terms_in_russian(tmp_path: Path) -> None:
+    """A phenotype, a medicine, a condition and a test of the packaged lists read in Russian,
+    and are found by it; an allele, a diplotype and an unlisted text stay as written."""
+    cyp4f2 = {"diplotype": "*4/*5", "phenotype": "warfarin, unlisted response"}
+    hla = {
+        "diplotype": "*15:02/*58:01",
+        "phenotype": "*15:02 positive; *57:01 negative",
+    }
+    rows = [Row("pharmcat:NAT2", gene="NAT2", level=None, topic="drugs", claim=PGX_CLAIM,
+                gene_call=GENE_CALL),
+            Row("pharmcat:CYP4F2", gene="CYP4F2", level=None, topic="drugs", claim=PGX_CLAIM,
+                gene_call={**GENE_CALL, **cyp4f2}),
+            Row("pharmcat:HLA-B", gene="HLA-B", level=None, topic="drugs", claim=PGX_CLAIM,
+                gene_call={**GENE_CALL, **hla}),
+            Row("hla:HLA-C*04:01", gene="HLA-C", level=None, topic="drugs",
+                claim={"type": "hla_allele", "gene": "HLA-C", "allele": "*04:01",
+                       "condition": "drug hypersensitivity (SJS)", "drugs": ["nevirapine"],
+                       "confirm": "HLA typing in a laboratory"})]  # fmt: skip
+    con = connect(tmp_path / "names.duckdb")
+    seed(con, rows)
+    data = payload(con, None, NO_CACHE)
+    to_ru = ("lang-ru", "", "click")
+
+    def text(url_hash: str, *actions: tuple[str, str, str]) -> str:
+        page = _rendered(data, tmp_path, url_hash, list(actions))
+        return (page["meds"] if "meds" in url_hash else page["feed"])["text"].replace(
+            "\n", " "
+        )
+
+    shown = text("#tab=meds", to_ru)
+    for said in (
+        "NAT2: *1/*2, промежуточный метаболизатор",
+        "HLA-B: *15:02 есть",
+        "HLA-B*15:11: этот аллель не искали",
+        "аллель HLA-C*04:01, лекарственная гиперчувствительность (синдром Стивенса",
+        "точнее:  HLA-типирование в лаборатории",
+    ):
+        assert said in shown
+    assert "CYP4F2: *4/*5, ответ на лечение: варфарин, unlisted" in text("", to_ru)
+    english = text("#tab=meds")
+    assert "Intermediate Metabolizer" in english
+    assert not re.search("[а-я]{4}ый метаб", english)
+    assert "HLA-C" in text("#q=гиперчувств", to_ru)
 
 
 def test_the_hidden_line_names_each_reason_once(

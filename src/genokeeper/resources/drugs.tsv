@@ -1,0 +1,163 @@
+# The medicines `genokeeper.medicines` knows by name, in lower case, each with its Russian name.
+# genes: of a medicine that no guideline in clinpgx/guidelines.tsv covers, every gene PharmCAT calls that CPIC pairs with it at level A, A/B or B (CPIC's pair list, CC0, read 2026-12-13).
+# Without genes: a name only, for a medicine that a guideline there, PharmCAT, ClinPGx (levels 1A to 2B, release of 2026-12-05) or an HLA allele can name.
+name	name_ru	genes
+abacavir	абакавир	
+acenocoumarol	аценокумарол	
+allopurinol	аллопуринол	
+amikacin	амикацин	
+aminoglycoside antibacterials	аминогликозидные антибиотики	
+amitriptyline	амитриптилин	
+anthracyclines and related substances	антрациклины	
+antiepileptics	противоэпилептические препараты	
+aripiprazole	арипипразол	
+aspirin	аспирин (ацетилсалициловая кислота)	
+atazanavir	атазанавир	
+atazanavir / ritonavir	атазанавир/ритонавир	
+atomoxetine	атомоксетин	
+atorvastatin	аторвастатин	
+azathioprine	азатиоприн	
+belinostat	белиностат	UGT1A1
+boceprevir	боцепревир	
+brexpiprazole	брекспипразол	
+brivaracetam	бриварацетам	CYP2C19
+bupropion	бупропион	
+capecitabine	капецитабин	
+captopril	каптоприл	
+carbamazepine	карбамазепин	
+celecoxib	целекоксиб	
+citalopram	циталопрам	
+clobazam	клобазам	
+clomipramine	кломипрамин	
+clopidogrel	клопидогрел	
+co-trimoxazole	ко-тримоксазол	
+codeine	кодеин	
+dapsone	дапсон	
+daunorubicin	даунорубицин	
+debrisoquine	дебризохин	
+desflurane	десфлуран	
+desipramine	дезипрамин	
+dexlansoprazole	декслансопразол	
+dextromethorphan	декстрометорфан	
+dibekacin	дибекацин	
+doxepin	доксепин	
+doxorubicin	доксорубицин	
+drugs for treatment of tuberculosis	противотуберкулёзные препараты	
+efavirenz	эфавиренз	
+elexacaftor / tezacaftor / ivacaftor	элексакафтор/тезакафтор/ивакафтор	
+eliglustat	элиглустат	
+enflurane	энфлуран	
+erlotinib	эрлотиниб	
+escitalopram	эсциталопрам	
+etanercept	этанерцепт	
+ethanol	этанол (алкоголь)	
+fentanyl	фентанил	
+flecainide	флекаинид	
+flucloxacillin	флуклоксациллин	
+flucytosine	флуцитозин	
+fluorouracil	фторурацил	
+flurbiprofen	флурбипрофен	
+fluvastatin	флувастатин	
+fluvoxamine	флувоксамин	
+folfiri	FOLFIRI (иринотекан, фторурацил, лейковорин)	
+fosphenytoin	фосфенитоин	
+gefitinib	гефитиниб	
+gentamicin	гентамицин	
+haloperidol	галоперидол	
+halothane	галотан	
+hmg-coa reductase inhibitors	статины	
+hormonal contraceptives for systemic use	гормональные контрацептивы	
+hydralazine	гидралазин	
+hydrochlorothiazide	гидрохлоротиазид	
+hydrocodone	гидрокодон	
+ibuprofen	ибупрофен	
+imipramine	имипрамин	
+interferons	интерфероны	
+irinotecan	иринотекан	
+isoflurane	изофлуран	
+isoniazid	изониазид	
+ivacaftor	ивакафтор	
+ivacaftor / lumacaftor	ивакафтор/лумакафтор	
+ivacaftor / tezacaftor	ивакафтор/тезакафтор	
+kanamycin	канамицин	
+lamotrigine	ламотриджин	
+lansoprazole	лансопразол	
+lornoxicam	лорноксикам	
+lovastatin	ловастатин	
+lovastatin acid	ловастатиновая кислота	
+mavacamten	мавакамтен	
+meloxicam	мелоксикам	
+mercaptopurine	меркаптопурин	
+methadone	метадон	
+methazolamide	метазоламид	
+methotrexate	метотрексат	
+methoxyflurane	метоксифлуран	
+methylene blue	метиленовый синий	
+metoprolol	метопролол	
+mirtazapine	миртазапин	
+neomycin	неомицин	
+netilmicin	нетилмицин	
+nevirapine	невирапин	
+nicotine	никотин	
+nitrofurantoin	нитрофурантоин	
+norclobazam	норклобазам	
+nortriptyline	нортриптилин	
+oliceridine	олицеридин	CYP2D6
+omeprazole	омепразол	
+ondansetron	ондансетрон	
+oxcarbazepine	окскарбазепин	
+oxycodone	оксикодон	
+pantoprazole	пантопразол	
+paromomycin	паромомицин	
+paroxetine	пароксетин	
+peginterferon alfa-2a	пэгинтерферон альфа-2a	
+peginterferon alfa-2b	пэгинтерферон альфа-2b	
+pegloticase	пеглотиказа	
+phenprocoumon	фенпрокумон	
+phenytoin	фенитоин	
+pimozide	пимозид	
+piroxicam	пироксикам	
+pitavastatin	питавастатин	
+pitolisant	питолизант	CYP2D6
+platinum compounds	препараты платины	
+plazomicin	плазомицин	
+pravastatin	правастатин	
+primaquine	примахин	
+propafenone	пропафенон	
+quetiapine	кветиапин	
+rabeprazole	рабепразол	
+rasburicase	расбуриказа	
+ribavirin	рибавирин	
+ribostamycin	рибостамицин	
+risperidone	рисперидон	
+rituximab	ритуксимаб	
+rosuvastatin	розувастатин	
+sacituzumab govitecan	сацитузумаб говитекан	
+salmeterol	сальметерол	
+sertraline	сертралин	
+sevoflurane	севофлуран	
+simvastatin	симвастатин	
+simvastatin acid	симвастатиновая кислота	
+siponimod	сипонимод	
+sn-38	SN-38 (активная форма иринотекана)	
+streptomycin	стрептомицин	
+succinylcholine	суксаметоний	
+sulfamethoxazole / trimethoprim	сульфаметоксазол/триметоприм	
+tacrolimus	такролимус	
+tafenoquine	тафенохин	
+tamoxifen	тамоксифен	
+tegafur	тегафур	
+telaprevir	телапревир	
+tenoxicam	теноксикам	
+tetrabenazine	тетрабеназин	CYP2D6
+thioguanine	тиогуанин	
+tobramycin	тобрамицин	
+toluidine blue	толуидиновый синий	
+tramadol	трамадол	
+trimipramine	тримипрамин	
+tropisetron	трописетрон	
+venlafaxine	венлафаксин	
+voriconazole	вориконазол	
+vortioxetine	вортиоксетин	
+warfarin	варфарин	
+zuclopenthixol	зуклопентиксол	

@@ -40,8 +40,8 @@
     "ru": "При этих порогах и этом поиске результатов по теме нет. Это не значит, что риска нет."
   },
   "typical": {
-    "en": {"one": "{n} result in {topic} reads as typical", "other": "{n} results in {topic} read as typical"},
-    "ru": {"one": "{n} результат в теме «{topic}» — типичный", "few": "{n} результата в теме «{topic}» — типичные", "other": "{n} результатов в теме «{topic}» — типичные"}
+    "en": {"one": "{n} ordinary result in {topic}", "other": "{n} ordinary results in {topic}"},
+    "ru": {"one": "{n} обычный результат в теме «{topic}»", "few": "{n} обычных результата в теме «{topic}»", "other": "{n} обычных результатов в теме «{topic}»"}
   },
   "all_topics": {"en": "All topics", "ru": "Все темы"},
   "confirm_by": {"en": "confirm by", "ru": "подтвердить"},

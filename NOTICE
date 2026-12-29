@@ -105,6 +105,12 @@ their publications in the file's header. This file, as adapted material, is unde
 not the Apache License; attribution: PharmGKB/ClinPGx (Whirl-Carrillo M et al., Clin Pharmacol
 Ther 2021, doi:10.1002/cpt.2350).
 
+src/genokeeper/resources/clinpgx/guidelines.tsv says, for each CPIC, DPWG and FDA text that
+PharmCAT 3.5.1 carries (prescribing_guidance.json, from ClinPGx), by which gene results it asks
+for a change. Modified: PharmCAT's three flags read as one answer, no text kept, and of the FDA's
+only the changes on a gene no guideline goes by. CC BY-SA 4.0 and the attribution above; the
+CPIC content is CC0 1.0.
+
 
 Publications whose tables are cited in resource files
 -----------------------------------------------------

@@ -18,6 +18,7 @@
     "ru": "Вероятности ошибки измерены при другой глубине: {ours} млрд оснований в этом запуске, {measured} в калибровочных образцах. Если оснований меньше, ошибок на деле может быть больше."
   },
   "tab_feed": {"en": "Feed", "ru": "Лента"},
+  "tab_meds": {"en": "Medicines", "ru": "Лекарства"},
   "tab_changes": {"en": "Changes", "ru": "Изменения"},
   "search_label": {"en": "Search", "ru": "Поиск"},
   "search_placeholder": {
@@ -237,8 +238,8 @@
   "no_gene": {"en": "no gene", "ru": "без гена"},
   "bar_genotype": {"en": "genotype", "ru": "генотип"},
   "bar_evidence": {"en": "evidence", "ru": "данные"},
-  "drug_response": {"en": "response to {drugs}", "ru": "ответ на {drugs}"},
-  "drug_response_clinpgx": {"en": "response to {drugs}, ClinPGx level {level}", "ru": "ответ на {drugs}, уровень ClinPGx {level}"},
+  "drug_response": {"en": "response to {drugs}", "ru": "ответ на лечение: {drugs}"},
+  "drug_response_clinpgx": {"en": "response to {drugs}, ClinPGx level {level}", "ru": "ответ на лечение: {drugs}; уровень ClinPGx {level}"},
   "more": {"en": " +{n} more", "ru": " и ещё {n}"},
   "two_copies": {"en": "; only with two damaged copies: {names}", "ru": "; только при двух повреждённых копиях: {names}"},
   "excluded": {"en": "Excluded by screening", "ru": "Исключено скринингом"},
