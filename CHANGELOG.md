@@ -10,7 +10,7 @@ names for them, and a few ClinVar records that name a disease ClinGen rates badl
 diseases. Three ClinPGx drug results that were lost are back. **Run `genokeeper run` or `genokeeper refresh` again**
 to see all three changes: ClinVar's claims are built and looked up in your stored calls again; the alignment and the
 variant calling are not repeated. PharmCAT is updated too, and its new version needs the bootstrap and one
-calibration table first (below). A new demo command also avoids an install that seems to hang on Python 3.15.
+calibration table first (below).
 
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
@@ -80,15 +80,6 @@ calibration table first (below). A new demo command also avoids an install that 
     its call; two or three drug entries were added to each.
   - PharmCAT now also matches APOE but does not report it yet. Genokeeper leaves that out: its own APOE result
     stays the only one.
-- **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
-  ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
-  instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that
-  on 3.15, because uv does not apply a package's upper limit on Python (BR-227).
-- The package now says that it needs Python 3.14 and not 3.15. The folder `genokeeper demo` writes says so too,
-  so `uv sync` there takes Python 3.14 even where 3.15 comes first. In a folder an earlier version wrote, run
-  `uv sync --python 3.14`, or run the demo's new command again.
-- `genokeeper demo` prints a line once the manifest, the store and the refresh log have matched their sha256.
-- The README and the PyPI page give the demo's size on disk, about 880 MB for a download of 690 MB.
 - **The calibration samples are now cut to one fixed depth, 120 billion bases (about 39x)**, not to the depth of your
   own reads. A table records its samples' bases, and a run far from them (under 0.8 or over 1.25 times) says so once. Tables you have stay valid and are not built again; they hold no
   bases, so they give no such warning. The samples can now be fetched before your first run.
@@ -102,6 +93,26 @@ calibration table first (below). A new demo command also avoids an install that 
   a sample's first million read pairs before the whole of it, and refuses one whose fragments are too short or
   whose duplicates are too many.
 - A calibration table made on Linux says so, and a Mac does not use one. Tables you have stay valid.
+
+## [0.5.1] — 2026-12-29
+
+A new demo command avoids an install that seems to hang on Python 3.15. No result and no grade changes, so
+there is nothing to run again for this version. Your next `genokeeper refresh` does assess the stored calls again, because the
+program's code changed.
+
+- **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
+  ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
+  instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that
+  on 3.15, because uv does not apply a package's upper limit on Python (BR-227).
+- The package now says that it needs Python 3.14 and not 3.15. The folder `genokeeper demo` writes says so too,
+  so `uv sync` there takes Python 3.14 even where 3.15 comes first. In a folder an earlier version wrote, run
+  `uv sync --python 3.14`, or run the demo's new command again.
+- `genokeeper demo` prints a line once the manifest, the store and the refresh log have matched their sha256.
+- The README and the PyPI page give the demo's size on disk, about 880 MB for a download of 690 MB.
+- The public HG002 demo is still the one built with 0.4.0.
+
+Thanks to Muhammad Haseem Ajaz (@haseemajaz), who reported this from a first run on Linux: `uvx` took Python 3.15,
+DuckDB has no wheel for it, and the install ran on for a long time in silence.
 
 ## [0.5.0] — 2026-12-27
 
