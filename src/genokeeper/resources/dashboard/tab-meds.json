@@ -33,6 +33,8 @@
     "ru": "Длинные делеции в этом запуске не искали ни в одном из этих генов, поэтому потерянный кусок гена здесь не виден. Запуск из файла VCF или gVCF искать их не может."
   },
   "beside": {"en": "Also on this gene ({gene}):", "ru": "Ещё в этом гене ({gene}):"},
+  "same_records": {"en": "records: {n}, copies in each: {copies}", "ru": "записей: {n}, копий в каждой: {copies}"},
+  "least_sure": {"en": "{accuracy} (the least sure of them)", "ru": "{accuracy} (у наименее надёжной из них)"},
   "beside_more": {"en": "and {n} more", "ru": "и ещё {n}"},
   "beside_kinds": {
     "en": {"weak": "weak or unconfirmed notes about medicines", "misread": "damaging variants, read with low reliability", "unread": "sites that were not read", "unsettled": "results whose effect is not settled", "long": "unconfirmed long changes", "other": "other results"},

@@ -9,15 +9,6 @@
 const SHEET_GROUPS = ["doctor", "prescriber", "family"];
 const openly = (ids) => ids.filter((id) => !closed.has(id)).map((id) => data.items[id]);
 
-// A disease in the page's language: by the list of "What was checked", else by `term`.
-function diseaseName(name) {
-  for (const { names } of [...data.checks.familiar, ...data.checks.conditions]) {
-    const at = names.en.findIndex((own) => own.toLowerCase() === name.toLowerCase());
-    if (at >= 0) return names[lang][at];
-  }
-  return term(name);
-}
-
 function cautions(f) {
   const warnings = [...(f.reliability.warnings ?? []), ...(f.gene_call?.warnings ?? [])].filter((w) => !w.startsWith("heteroplasmy"));
   const parts = [f.validity.reason, ...warnings].filter(Boolean).map((text) => text.split("; ").map(term).join("; "));
@@ -33,14 +24,13 @@ function sheetResult(f) {
   if (means) {
     const [, said, stars] = /^(.*?)( \(\d★\))?$/.exec(readable(f.validity.source_level));
     const held = namesHeld(f);
-    const named = recordDiseases(f, diseaseName) || (held ? "" : t("sheet_no_disease"));
+    const named = recordDiseases(f) || (held ? "" : t("sheet_no_disease"));
     line.append(el("b", "", [f.gene, named].filter(Boolean).join(": ")), ...(held ? [el("div", "note", t("held_back"))] : []),
       el("div", "", `${M.sheet_copies[f.genotype.dosage]}. ${means}`),
-      el("div", "note", [`ClinVar: ${term(said)}${stars ?? ""}`, f.marker.rsid, `GRCh38 ${f.marker.grch38}`, evidence].filter(Boolean).join(" · ")));
+      accuracy(f, [`ClinVar: ${term(said)}${stars ?? ""}`, f.marker.rsid, `GRCh38 ${f.marker.grch38}`, evidence].filter(Boolean).join(" · ")));
   } else {
-    line.append(el("b", "", f.gene ? `${f.gene}: ${headline(f)}` : headline(f)), el("div", "note", `${markerLine(f)} · ${evidence}`));
+    line.append(el("b", "", f.gene ? `${f.gene}: ${headline(f)}` : headline(f)), accuracy(f, `${markerLine(f)} · ${evidence}`));
   }
-  line.append(accuracy(f));
   const said = clinpgxText(f.claim || {});
   if (said) line.append(said);
   const medicines = data.medicines.filter((m) => m.state === "matters" && m.genes.some((g) => g.id === f.id)).map((m) => term(m.name));

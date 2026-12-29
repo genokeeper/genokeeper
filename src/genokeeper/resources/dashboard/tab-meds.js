@@ -17,6 +17,46 @@ function medicineGene({ gene, id, state: known, alleles }, asks) {
   return line;
 }
 
+// The sources' records on one medicine that say the same of one gene (`sameWords`) are one line
+// with their number, which opens each of them whole; on paper they stand open. Only the place, the
+// record's other medicines and how sure the reading is may differ between them, and the line gives
+// the least sure one.
+function sameWords(g) {
+  const f = data.items[g.id];
+  const { type, classification, category, direction } = f?.claim ?? {};
+  const record = classification === "drug_response" || type === "pharmgkb_clinical_annotation";
+  if (!record) return g;
+  return [g.gene, g.state, f.validity.source_level, f.validity.reason, f.genotype?.dosage, category, direction, f.better_test, Boolean(f.behind)].join("|");
+}
+let folds = [];
+let shut = [];
+window.addEventListener("beforeprint", () => {
+  shut = folds.filter((fold) => !fold.open);
+  for (const fold of shut) fold.open = true;
+});
+window.addEventListener("afterprint", () => {
+  for (const fold of shut) fold.open = false;
+});
+function medicineGenes(m, asks) {
+  const groups = new Map();
+  for (const g of m.genes) groups.set(sameWords(g), [...(groups.get(sameWords(g)) ?? []), g]);
+  return [...groups.values()].map((own) => {
+    const lines = own.map((g) => medicineGene(g, asks));
+    if (own.length === 1) return lines[0];
+    // The line speaks of this medicine alone; what else a record names stands in its own.
+    const [{ gene, id, state: known }] = own;
+    const f = item(id);
+    const about = headline({ ...f, claim: { ...f.claim, drugs: [{ drug: m.name }], condition: `${m.name}_response` } });
+    const fold = el("details");
+    const [least] = own.map((g) => item(g.id)).sort((a, b) => (b.reliability.p_wrong ?? 1) - (a.reliability.p_wrong ?? 1));
+    const line = el("summary", "", `${gene}: ${about}${known === "partly" ? `; ${M.medicine_lines.partly ?? M.medicine_states.partly}` : ""} · ${t("same_records", { n: own.length, copies: f.genotype?.dosage ?? "—" })}`);
+    line.append(el("div", "note", t("least_sure", { accuracy: accuracyText(least) })));
+    fold.append(line, ...lines);
+    folds.push(fold);
+    return fold;
+  });
+}
+
 // What else the run holds on a gene (`genokeeper.medicines.held`): a count by kind, which opens
 // its rows. No judgement, and no part in the medicine's state.
 function besideGene(gene) {
@@ -35,6 +75,7 @@ function besideGene(gene) {
 }
 
 function renderMeds() {
+  folds = [];
   document.getElementById("meds-about").textContent = t("meds_about", { n: data.medicines.length, tab: t("tab_feed") });
   const { state: looked, genes: read, n } = data.searched;
   const search = { listed: "meds_searched_listed", unrecorded: "meds_searched_unrecorded", none: "meds_searched_none" }[looked];
@@ -59,7 +100,7 @@ function renderMeds() {
     const [first, second] = lang === "ru" && m.name_ru ? [m.name_ru, m.name] : [m.name, m.name_ru];
     name.append(el("b", "", first), ...(second ? [el("div", "note", second)] : []));
     if (m.guidelines.length) known.append(el("div", "note", t("meds_by", { by: m.guidelines.join(", ") })));
-    genes.append(...m.genes.map((g) => medicineGene(g, ["matters", "advice"].includes(m.state))), ...[...new Set(m.genes.map((g) => g.gene))].flatMap(besideGene));
+    genes.append(...medicineGenes(m, ["matters", "advice"].includes(m.state)), ...[...new Set(m.genes.map((g) => g.gene))].flatMap(besideGene));
     line.append(name, known, genes);
     return line;
   }));

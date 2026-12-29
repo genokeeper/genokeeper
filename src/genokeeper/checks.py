@@ -120,6 +120,12 @@ def _table(name: str) -> list[dict[str, str]]:
     ]
 
 
+def disease_names() -> dict[str, str]:
+    """The Russian name of every listed test and disease by its English one in lower case."""
+    rows = [*_table("conditions.tsv"), *_table("checks.tsv")]
+    return {row["name"].lower(): row["name_ru"] for row in rows}
+
+
 def read_run(con: duckdb.DuckDBPyConnection, run_id: str) -> Run:
     classes = con.execute(
         "SELECT DISTINCT claim->>'classification' FROM statement"

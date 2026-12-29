@@ -5,6 +5,7 @@ import re
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import pytest
 from fixtures.store_mini import Row, seed
@@ -244,6 +245,22 @@ def test_a_disease_reads_in_russian_where_the_program_has_its_name(
     assert re.search(
         r"F11: дефицит фактора XI, [^,]*андроген[^,]*, Some disease ", text
     )
+
+
+@pytest.mark.parametrize(("lang", "more"), [("en", "+2 more"), ("ru", "и ещё 1")])
+def test_a_record_counts_the_rest_of_its_diseases_alike_in_the_list(
+    lang: str, more: str, tmp_path: Path
+) -> None:
+    con = connect(tmp_path / "count.duckdb")
+    told = "Factor_XI_deficiency|Plasma_factor_XI_deficiency|One_disease|Two_disease|Three_disease"
+    seed(con, [Row("clinvar:1", gene="F11", condition=told)])
+    data = {**payload(con, None, NO_CACHE), "lang": lang}
+    assert f"disease {more}" in _text(data, tmp_path)
+    page = _rendered(data, tmp_path)["feed"]["text"]
+    assert f"disease {more}" in page
+    # What the list shows, its search finds.
+    found = _rendered(data, tmp_path, f"#q={quote('дефицит фактора')}")
+    assert "F11" in found["feed"]["text"]
 
 
 def test_no_search_and_no_path_reach_the_paper(

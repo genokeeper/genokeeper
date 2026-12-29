@@ -57,7 +57,7 @@ h1 { font-size: 18px; margin: 0; }
 .row > summary::-webkit-details-marker { display: none; }
 .row b { font-weight: 600; }
 /* No one token (a ClinVar condition, a URL, an md5 list) may widen a phone's page; the
-   Changes table keeps its tokens whole and scrolls in its `.wrap`. */
+   Changes table breaks its variants alone, and on a narrow page scrolls in its `.wrap`. */
 .row, .frame-note, #footer { overflow-wrap: anywhere; }
 .sub { color: var(--muted); font-size: 12.5px; font-family: ui-monospace, Menlo, monospace; }
 .warn { color: var(--warn); font-size: 12.5px; }
@@ -101,6 +101,7 @@ table.changes th { text-align: left; border-bottom: 2px solid var(--rule); paddi
   white-space: nowrap; cursor: pointer; user-select: none; }
 table.changes td { border-bottom: 1px solid var(--rule); padding: 4px 6px;
   vertical-align: top; }
+table.changes td:nth-child(2) { overflow-wrap: anywhere; min-width: 9em; }
 table.changes tr.line { cursor: pointer; }
 table.changes tr.line:hover { background: var(--sunk); }
 table.changes td.date { white-space: nowrap; font-family: ui-monospace, Menlo, monospace; }
@@ -135,6 +136,10 @@ select { font: inherit; }
   /* The sheet has a title of its own. */
   .frame:has(#sheet-view:not([hidden])) .title { display: none; }
   body { padding: 0; background: none; font-size: 9.5pt; line-height: 1.3; }
+  /* The Russian sheet of the public HG002 holds two sheets of A4 by these. */
+  .frame, .view { gap: 6px; }
+  #sheet-view h3 { margin: 8px 0 2px; }
+  #sheet-view li { margin: 2px 0; }
   .frame { border: 0; padding: 10mm 13mm; max-width: none; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 }
 @media (max-width: 600px) {
