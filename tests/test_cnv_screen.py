@@ -243,6 +243,17 @@ def test_merge_depth_pairs_the_best_overlap_whatever_the_order() -> None:
         }
 
 
+def test_merge_depth_reads_two_delly_events_of_one_span_in_one_order() -> None:
+    """BR-212: of two DELLY events alike in span and type, the one with fewer copies
+    changed gets the CNVpytor event, whichever DELLY wrote first."""
+    het = _event(10_000, 20_000)
+    hom = replace(het, gt="1/1")
+    pytor = _event(10_000, 20_000, PYTOR)
+    for delly in ([het, hom], [hom, het]):
+        merged = merge_depth(delly, [pytor], min_overlap=0.5)
+        assert [d.gt for d in merged if dict(d.callers) == BOTH] == ["0/1"]
+
+
 def test_merge_depth_gives_a_delly_event_its_best_partner() -> None:
     delly = _event(1_000, 3_000)
     best, worse = _event(1_050, 3_050, PYTOR), _event(1_900, 3_900, PYTOR)

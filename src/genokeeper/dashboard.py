@@ -85,7 +85,7 @@ from genokeeper.explain import style as explain_style
 from genokeeper.history import Change, ChangeKind, Dates, Snapshot
 from genokeeper.labels import PLACEHOLDERS, sensitive
 from genokeeper.lang import LANGUAGES, Language, language
-from genokeeper.medicines import medicines, russian_names
+from genokeeper.medicines import doubted, medicines, russian_names
 from genokeeper.query import (
     HAPLOID_DOSAGE_NOTE,
     OWNS_GENE_CALL,
@@ -102,7 +102,7 @@ from genokeeper.schedule import STALE_DAYS
 from genokeeper.sources.research import is_research_layer
 from genokeeper.sources.withheld import CONFIRM_TYPE
 from genokeeper.store.db import Kind, Level, Topic, Validity
-from genokeeper.weak import weak
+from genokeeper.weak import blood_tests, weak
 
 if TYPE_CHECKING:
     from genokeeper.cli import Subparsers
@@ -508,8 +508,12 @@ def payload(
         # One field per line, so that a search never matches across two of them; the
         # page reads the typed text as `searchable` does.
         search = searchable("\n".join(fields))
+        # By the list too: an older run stored the score without the mark.
+        if claim.get("pgs_id") in blood_tests():
+            claim = {**claim, "lab_test": True}
         return {
             **finding,
+            "claim": claim or finding["claim"],
             "explanations": found,
             "better_test": _better_test(finding),
             "search": search,
@@ -571,7 +575,7 @@ def payload(
         "versions": loosest.versions,
         "items": {finding["id"]: _item(finding) for finding in loosest.findings},
         "views": views,
-        "medicines": medicines(statements),
+        "medicines": medicines(statements, doubted(con, loosest.run_id)),
         "weak": unchecked,
         "checks": checked,
         "default": _key(_DEFAULT),

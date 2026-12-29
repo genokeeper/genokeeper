@@ -189,7 +189,7 @@ ARM64_IMAGES: dict[str, str] = {
     "insurveyor": "genomelab/insurveyor:1.1.3-"
     "77d3b37f54cb51a565402d36de7fc246ca6b3df7b3e696841baafc97f28ccc8c",
     "scramble": "genomelab/scramble:1.0.2-"
-    "c2f5ebacca43a7179433e599414899af3303ccb35180e996d4a386780caa25a4",
+    "d326a91826db4768d1100e4fddf6aa5e1e28e0326688df33cb0d0313ca2a752e",
     # Gauchian 1.0.2 (github.com/Illumina/Gauchian tag v1.0.2) and KILDA 1.2.3
     # (github.com/HCL-HUBL/KILDA tag v1.2.3): neither publishes an image, so built here from
     # docker/ (`BUILT`) for linux/arm64 (`PLATFORMS`), each from an explicit conda lockfile;
@@ -342,7 +342,7 @@ AMD64_IMAGES: dict[str, str] = {
     "insurveyor": "genomelab/insurveyor:1.1.3-"
     "4f41a8927011db984a5ba154491896128dbca4589b64375fe4324d9c576c1f8a",
     "scramble": "genomelab/scramble:1.0.2-"
-    "bf106272d4e9e8b2659524cce2ed422f80c3df9b43e2e3d775bf66a3e1bc906b",
+    "cfb1057284e2bb624c7ee19fcfc7c05945b1d79de47663a5500288275d3a3245",
     "gauchian": "genomelab/gauchian:1.0.2-"
     "af95e47b0114400563f8091ed6b97eb3004cdc6e71cc461015d7474d0b29fe72",
     "kilda": "genomelab/kilda:1.2.3-"
