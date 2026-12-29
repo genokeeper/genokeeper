@@ -7,7 +7,7 @@ homozygote's too, and a more favourable one a non-finding (`evidence.pharmgkb.di
 where the text is not read by that rule or not kept, or the call is not two copies of the
 annotation's alleles, the claim is unassessed and says which (`not_concluded`), as it is at an unknown genotype; validity is strong for level 1B and moderate for 2A
 and 2B (ClinPGx's own words; A3s); `actionable` only for a finding in a gene and drug that are a CPIC level A or B pair
-(`evidence.pgx.cpic_actionable`), and never where one of the annotation's own texts says CPIC or DPWG gives no
+(`evidence.pgx.drug_row_actionable`, ClinVar's drug rows follow it), and never where one of the annotation's own texts says CPIC or DPWG gives no
 recommendation (`evidence.pharmgkb.says_no_recommendation`): a typical pair or an unassessed one tells the prescriber nothing.
 
 Built with `tool=PHARMGKB_RESEARCH_TOOL` over the level-3 annotations
@@ -32,7 +32,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from genokeeper.evidence.pgx import cpic_actionable, unresolved
+from genokeeper.evidence.pgx import drug_row_actionable, unresolved
 from genokeeper.evidence.pharmgkb import (
     LESS,
     LEVEL_WORDS,
@@ -222,10 +222,12 @@ class PharmGkbSource:
             "reason": "; ".join(reasons) or None,
             "effect": None,
             "actionable": not research
-            and kind is Kind.FINDING
-            and not says_no_recommendation(annotation)
-            and cpic_actionable(
-                annotation.gene, "; ".join(annotation.drugs), ctx.cpic_levels
+            and drug_row_actionable(
+                annotation.gene,
+                "; ".join(annotation.drugs),
+                ctx.cpic_levels,
+                finding=kind is Kind.FINDING,
+                no_recommendation=says_no_recommendation(annotation),
             ),
             "topic": str(Topic.RESEARCH if research else Topic.DRUGS),
             "source": self.tool,

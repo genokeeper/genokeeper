@@ -54,6 +54,13 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
+# The sentences that limit a whole result: pharmacokinetics only, no CPIC or DPWG recommendation.
+_LIMITS = re.compile(
+    r"only covers the pharmacokinetic|no recommendation|not clinically actionable",
+    re.IGNORECASE,
+)
+
+
 def split_sentences(text: str) -> list[str]:
     return _SENTENCES.split(text)
 
@@ -183,6 +190,10 @@ def read_pair(annotation: Annotation, names: tuple[str, str]) -> PairReading | N
                 directions.append(row.direction)
     if not directions:
         return None
+    # what limits the whole result stands after every allele's sentence, not between them
+    ordered = [s for s in shown if not _LIMITS.search(s)] + [
+        s for s in shown if _LIMITS.search(s)
+    ]
     return PairReading(
-        " ".join(shown), directions[0] if len(set(directions)) == 1 else None
+        " ".join(ordered), directions[0] if len(set(directions)) == 1 else None
     )

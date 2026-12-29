@@ -373,8 +373,8 @@ def test_a_note_does_not_call_a_linked_result_separate(tmp_path: Path) -> None:
             },
             (
                 "PharmCAT's report for this run also gives carbamazepine, phenytoin under HLA-B"
-                " (CPIC): ClinPGx's antiepileptics is a class that holds carbamazepine, phenytoin, so"
-                " the two answer one question"
+                " (CPIC): ClinPGx's antiepileptics is a class that holds carbamazepine, phenytoin,"
+                " a related result, not the same one"
             ),
         ),
         (
@@ -383,7 +383,8 @@ def test_a_note_does_not_call_a_linked_result_separate(tmp_path: Path) -> None:
             {("UGT1A1", "irinotecan", "CPIC"), ("UGT1A1", "atazanavir", "CPIC")},
             (
                 "PharmCAT's report for this run also gives irinotecan under UGT1A1 (CPIC):"
-                " ClinPGx's SN-38 is the active form of irinotecan, so the two answer one question"
+                " ClinPGx's SN-38 is the active form of irinotecan,"
+                " a related result, not the same one"
             ),
         ),
     ],
