@@ -1744,7 +1744,9 @@ unassessed "not calibrated", never normal; a tool that failed leaves it unassess
   UGT1A1's gene call warns `UGT1A1*28 (rs3064744, TA repeat) not read: graded low, not
   calibrated`. IFNL3's result is a non-finding, `retired by CPIC (peginterferon pairs)`.
   PharmCAT gets read-backed phase only when the calibration trusts it; without it its
-  alternatives ("A or B") stand.
+  alternatives ("A or B") stand. A gene's reason says where its diplotype rests on that phase
+  and on how many pairs of sites the calibration checked it in that gene ("no pair of sites in this
+  gene" is weaker), or that the calibration withholds it there and why: pass it on.
 - **Deciles.** A polygenic score shows its decile (`effect.score.decile`), not its
   percentile: one genome's score is less precise than its percentile (Ding et al., Nat
   Genet 2022).
