@@ -158,6 +158,8 @@ function weakLine(x) {
     : x.sizes ? t("weak_repeats", { sizes: x.sizes.map(({ repeats, ci: [low, high] }) => (low === high ? repeats : `${repeats} (${low}–${high})`)).join(", ") })
     : x.copies ? t("weak_copies", { n: x.copies.join(", ") })
     : x.family ? t("weak_insertion", x)
+    : x.drugs ? t("drug_response", { drugs: x.drugs.map(term).join(", ") })
+    : x.class ? `${term(readable(x.class.condition))}: ${graded(x.class.level)}`
     : x.blood ? joined(x.blood.phenotype, x.blood.genotype) + (x.partly ? `; ${t("weak_blood_partly")}` : "")
     : t("mitomap_level", { level: percent(x.level) });
   line.append(el("b", "", `${term(x.name)}${id}`), ": ", el("span", "", value));

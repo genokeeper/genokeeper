@@ -359,6 +359,10 @@ def test_one_copy_of_a_lifted_claim_follows_the_disease_that_lifted_it(
     called.append(replace(called[0], gt="1/1", dosage="2"))
     one, two = (grade_claim(claim, c, ctx, None) for c in called)
     assert (one.kind, two.kind, two.level) == ("non_finding", "finding", "strong")
+    # By a general name alone (BR-215): one step lower than by the disease itself.
+    general = replace(claim, disease_ids="MONDO:MONDO:0016419|.",
+                      condition="Familial_cancer_of_breast|RAD50-related_disorder")  # fmt: skip
+    assert grade_claim(general, called[1], ctx, None).level == "moderate"
 
 
 LONG_QT, JERVELL = "MONDO:0013372", "MONDO:0012871"

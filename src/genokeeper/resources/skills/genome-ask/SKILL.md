@@ -1128,6 +1128,8 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   ClinVar's class of the same variant for a disease (Factor V Leiden's thrombophilia, CFTR,
   RYR1, CACNA1S, DPYD). Answer a disease or carrier question from that row, a drug question
   from the drug rows, and say its `reason`'s sentence on one copy when it has one.
+  A carried record or disease class that is unassessed with `no conclusion: …` and names one star or
+  none (BR-217) is weak: say what ClinVar says, that hardly anyone reviewed it, and the test that would answer it if there is one.
 
 The store holds no dosing text, and the answer gives none:
 

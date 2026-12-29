@@ -10,6 +10,7 @@ from genokeeper.evidence.clinvar import (
     CFTR_5T_NOTE,
     FACTOR_V_LEIDEN,
     FACTOR_V_LEIDEN_NOTE,
+    UNREVIEWED_DISEASE,
     Heading,
     ValidityGrade,
     clnsig_class,
@@ -34,7 +35,7 @@ from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim, ClaimSet
 from genokeeper.sources import Collected, Fields, Row, RunContext
-from genokeeper.store.db import Kind, Level, Topic
+from genokeeper.store.db import Kind, Level, Topic, Validity
 
 CLAIMS_TOOL = "clinvar"
 # Written into every stored claim; `genomelab.claim/1`, in a run from before 1.0, is the same
@@ -199,6 +200,9 @@ def call_row(run_id: str, vid: str, called: Called, reliability: Reliability) ->
     }
 
 
+_WEAKER = {Validity.STRONG: Validity.MODERATE, Validity.MODERATE: Validity.LIMITED}
+
+
 def grade_claim(
     claim: Claim, called: Called, ctx: RunContext, faf_grpmax: float | None
 ) -> ValidityGrade:
@@ -252,6 +256,7 @@ def grade_claim(
         ctx.curations,
         ctx.gene_level.get(claim.gene),
         known,
+        claim.condition,
     )
     if curation.note:  # it names the badly rated disease already
         dominant = replace(dominant, passed=())
@@ -278,15 +283,23 @@ def grade_claim(
         dominance=dominant,
         condition=claim.condition,
     )
-    if claim.gene != "DPYD":
-        return grade
-    return dpyd_grade(
-        grade,
-        clnsig=claim.clnsig,
-        consequence=claim.consequence,
-        vid=claim.vid,
-        dosage=called.dosage,
-    )
+    if curation.general and grade.level:
+        grade = replace(grade, level=_WEAKER.get(grade.level, grade.level))
+    if claim.gene == "DPYD":
+        grade = dpyd_grade(
+            grade,
+            clnsig=claim.clnsig,
+            consequence=claim.consequence,
+            vid=claim.vid,
+            dosage=called.dosage,
+        )
+    # A class of one disease beside a drug class (`Claim.rcv`) that few laboratories stand behind.
+    unreviewed = claim.rcv and stars(claim.clnrevstat) < 2
+    if unreviewed and called.dosage in ("1", "2"):
+        reason = "; ".join(filter(None, (UNREVIEWED_DISEASE, grade.reason)))
+        kept = replace(grade, reason=reason, copies=None, heading=None)
+        return replace(kept, kind=Kind.UNASSESSED, topic=grade.topic or Topic.RISKS)
+    return grade
 
 
 @dataclass(frozen=True)

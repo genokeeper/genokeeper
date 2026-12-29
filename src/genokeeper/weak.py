@@ -1,5 +1,6 @@
 """The dashboard's closed section "Weak or unchecked": the research scores and the values a
-calibration table withheld that may be shown with a mark (how accurate, or why unchecked).
+calibration table withheld that may be shown with a mark (how accurate, or why unchecked), and
+ClinVar's classes that too little review stands behind.
 
 `_line` is the whole list of what may be shown, and anything it does not name stays hidden: a
 value known to mislead (FMR1, AFF2 and RFC1, a long deletion the read depth contradicts, a
@@ -8,11 +9,13 @@ sex. No line carries a verdict: what the statement would be were its value true 
 agent (`claim.withheld`). Each line has the one reason it is weak (`group`, a heading of
 `weak_groups` in the catalog). A line is not a finding, so no view, count or group holds it."""
 
+import re
 from collections.abc import Iterable
 from functools import cache
 from importlib.resources import files
 from typing import Any
 
+from genokeeper.evidence.clinvar import UNREVIEWED_DISEASE, UNREVIEWED_DRUG
 from genokeeper.prs.scores import load_research_scores, load_scores
 from genokeeper.sources.prs import MIN_OVERLAP
 from genokeeper.store.db import Kind
@@ -29,6 +32,12 @@ REPEATS = {
     "CACNA1A": "repeat_off_by_3",
     "ATXN2": "repeat_off_by_3",
 }
+# The test that answers a disease of an unreviewed class, where there is a plain one.
+TESTS = {
+    "Dihydropyrimidine_dehydrogenase_deficiency": "a uracil blood test (DPD activity)",
+    "Gilbert_syndrome": "a bilirubin blood test",
+}
+_RESPONSE = re.compile(r"_response(_-_.*)?$")
 BLOOD = {"ABO", "FUT3", "C4A", "C4B", "CTL2", "MAM", "PIGG", "XG"}
 
 
@@ -65,10 +74,32 @@ def _score(
     }
 
 
+def _unreviewed(row: dict[str, Any], claim: dict[str, Any]) -> dict[str, Any] | None:
+    """A drug-response record no reviewer gave a star and nothing else states, by the medicines
+    it names; or ClinVar's class for a disease that few laboratories stand behind (BR-217)."""
+    if row["kind"] != Kind.UNASSESSED:
+        return None
+    reason = str(row["validity"]["reason"])
+    marker = row["marker"]["rsid"] or str(row["marker"]["grch38"]).removeprefix("GRCh38:")  # fmt: skip
+    name, condition = f"{row['gene']} {marker}", str(claim.get("condition"))
+    said = {"condition": condition, "level": row["validity"]["source_level"]}
+    if reason.startswith(UNREVIEWED_DISEASE):
+        test = TESTS.get(condition)
+        return {"group": "disease_unreviewed", "name": name, "class": said, "test": test}  # fmt: skip
+    if reason.startswith(UNREVIEWED_DRUG):
+        named = [part for part in condition.split("|") if _RESPONSE.search(part)]
+        drugs = [_RESPONSE.sub("", part).replace("_", " ").lower() for part in named]
+        what = {"drugs": list(dict.fromkeys(drugs))} if drugs else {"class": said}
+        return {"group": "drug_unreviewed", "name": name, **what}
+    return None
+
+
 def _line(row: dict[str, Any]) -> dict[str, Any] | None:
     """What the section says of a statement, or None: it stays hidden."""
     claim = row["claim"] or {}
     source, kind = row["sources"][0]["source"], claim.get("type")
+    if row["id"].startswith("clinvar:"):
+        return _unreviewed(row, claim)
     pgs_id = row["id"].split(":")[-1]
     if kind == "pgs_research" and row["kind"] == Kind.FINDING:
         # A score an older run holds and the list no longer does has no reason of its own.

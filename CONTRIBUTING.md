@@ -97,8 +97,8 @@ uv run python scripts/clinvar_disease_classes.py <lab>/clinvar/<date>/clinvar_GR
 diff src/genokeeper/resources/clinvar_disease_classes.tsv /tmp/classes.tsv
 ```
 
-Read each changed or new row on ClinVar's page before taking it: leave out a tumour finding or a
-class that rests on a drug, and say so in the file. The dates in the header
+Read each changed or new row on ClinVar's page before taking it: leave out a tumour finding (the
+script drops a class every submission of which says somatic) or a class that rests on a drug, and say so in the file. The dates in the header
 always differ; a new version (`vcv`) alone changes nothing.
 
 Build the list of conditions again too, from the lab's newest ClinGen and GenCC files:

@@ -1,8 +1,9 @@
 # ClinVar's own class for one disease of a variant that ClinVar's GRCh38 VCF gives the class `drug_response` alone. The VCF holds one class per variant, and an expert panel's drug class outranks the laboratories' disease class; ClinVar's page shows both.
 # source: ClinVar's VCV records over NCBI E-utilities (https://www.ncbi.nlm.nih.gov/clinvar/variation/<variation_id>/), public domain; the records of ClinVar's GRCh38 VCF of 2026-12-08, read 2026-12-27
-# which: pathogenic or likely pathogenic at two stars or more for one disease with a MONDO ID, and no conflicting class for another named disease of the variant. Of several, the most stars, then the most submissions
+# which: pathogenic or likely pathogenic for one disease with a MONDO ID, with no conflicting class for another named disease of the variant. At two stars or more, of several the most stars, then the most submissions; a variant with none such has each of its classes of fewer stars, which are shown as unreviewed. A class every submission of which is of a tumour's own change is left out: it says nothing of a person born with the variant
 # again: `uv run python scripts/clinvar_disease_classes.py CLINVAR_VCF` prints this file as ClinVar has it now (CONTRIBUTING.md, "Releasing")
 variation_id	gene	rcv	clnsig	clnrevstat	mondo	condition	vcv
+18390	ALDH2	RCV001290000	Pathogenic	no_assertion_criteria_provided	MONDO:0030894	AMeD_syndrome	VCV000018390.13
 17626	CACNA1S	RCV000019193	Pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0011163	Malignant_hyperthermia,_susceptibility_to,_5	VCV000017626.22
 575733	CACNA1S	RCV002468602	Pathogenic/Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0011163	Malignant_hyperthermia,_susceptibility_to,_5	VCV000575733.78
 35867	CFTR	RCV000046895	Pathogenic/Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0009061	Cystic_fibrosis	VCV000035867.111
@@ -11,11 +12,24 @@ variation_id	gene	rcv	clnsig	clnrevstat	mondo	condition	vcv
 53685	CFTR	RCV000757802	Pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0009061	Cystic_fibrosis	VCV000053685.51
 53714	CFTR	RCV000577359	Pathogenic/Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0009061	Cystic_fibrosis	VCV000053714.27
 432	DPYD	RCV000000460	Pathogenic/Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0010130	Dihydropyrimidine_dehydrogenase_deficiency	VCV000000432.153
+435	DPYD	RCV000000464	Pathogenic	no_assertion_criteria_provided	MONDO:0010130	Dihydropyrimidine_dehydrogenase_deficiency	VCV000000435.10
 88974	DPYD	RCV000410600	Pathogenic/Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0010130	Dihydropyrimidine_dehydrogenase_deficiency	VCV000088974.151
 88975	DPYD	RCV000410952	Pathogenic/Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0010130	Dihydropyrimidine_dehydrogenase_deficiency	VCV000088975.138
 298300	DPYD	RCV000362597	Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0010130	Dihydropyrimidine_dehydrogenase_deficiency	VCV000298300.13
+635266	DPYD	RCV002267740	Pathogenic	criteria_provided,_single_submitter	MONDO:0010130	Dihydropyrimidine_dehydrogenase_deficiency	VCV000635266.5
 635267	DPYD	RCV003479218	Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0010130	Dihydropyrimidine_dehydrogenase_deficiency	VCV000635267.5
 1032887	DPYD	RCV001335114	Pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0010130	Dihydropyrimidine_dehydrogenase_deficiency	VCV001032887.7
+16609	EGFR	RCV000987885	Pathogenic	criteria_provided,_single_submitter	MONDO:0005138	Lung_carcinoma	VCV000016609.20
+16613	EGFR	RCV000154233	Likely_pathogenic	no_assertion_criteria_provided	MONDO:0005233	Non-small_cell_lung_cancer	VCV000016613.47
+16613	EGFR	RCV001015308	Likely_pathogenic	criteria_provided,_single_submitter	MONDO:0015356	Hereditary_cancer-predisposing_syndrome	VCV000016613.47
+16613	EGFR	RCV001823098	Pathogenic	criteria_provided,_single_submitter	MONDO:0008903	Malignant_neoplasm_of_lung	VCV000016613.47
+16613	EGFR	RCV003466864	Pathogenic	criteria_provided,_single_submitter	MONDO:0014481	Inflammatory_skin_and_bowel_disease,_neonatal,_2	VCV000016613.47
 642	F5	RCV000454249	Pathogenic/Pathogenic,_low_penetrance	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0008560	Thrombophilia_due_to_activated_protein_C_resistance	VCV000000642.133
+8679	KCNJ11	RCV000009216	Pathogenic	no_assertion_criteria_provided	MONDO:0030087	Diabetes_mellitus,_permanent_neonatal_2	VCV000008679.6
+9631	MT-RNR1	RCV000010259	Pathogenic	no_assertion_criteria_provided	MONDO:0010799	Aminoglycoside-induced_deafness	VCV000009631.9
+9631	MT-RNR1	RCV000010260	Pathogenic	no_assertion_criteria_provided	MONDO:0010779	Mitochondrial_non-syndromic_sensorineural_hearing_loss	VCV000009631.9
+9631	MT-RNR1	RCV000010261	Pathogenic	no_assertion_criteria_provided	MONDO:0021944	Auditory_neuropathy	VCV000009631.9
 12972	RYR1	RCV000013839	Likely_pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0007783	Malignant_hyperthermia,_susceptibility_to,_1	VCV000012972.28
 12984	RYR1	RCV000990211	Pathogenic	criteria_provided,_multiple_submitters,_no_conflicts	MONDO:0007783	Malignant_hyperthermia,_susceptibility_to,_1	VCV000012984.71
+157588	SLC19A1	RCV004797782	Likely_pathogenic	no_assertion_criteria_provided	MONDO:0008903	Malignant_neoplasm_of_lung	VCV000157588.11
+37346	SLCO1B1	RCV000999565	Pathogenic	no_assertion_criteria_provided	MONDO:0007745	Gilbert_syndrome	VCV000037346.109

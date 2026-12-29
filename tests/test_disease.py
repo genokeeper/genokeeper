@@ -1,12 +1,20 @@
 """ClinVar's diseases (CLNDISDB) matched to ClinGen's curations by MONDO ID."""
 
+import re
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from genokeeper.evidence.clingen import Curation
 from genokeeper.evidence.clingen import gene_level as clingen_level
-from genokeeper.evidence.disease import CurationMatch, match_curation, parse_clndisdb
+from genokeeper.evidence.disease import (
+    GENERAL_NOTE,
+    CurationMatch,
+    general_names,
+    match_curation,
+    parse_clndisdb,
+)
 
 
 def test_parse_clndisdb_keeps_one_set_of_mondo_ids_per_disease() -> None:
@@ -148,6 +156,41 @@ def test_the_best_supported_disease_a_record_names_grades_it(
 ) -> None:
     found = _rated(gene, *named)
     assert (found.classification, found.matched) == (word, True)
+
+
+def test_a_general_name_lifts_by_the_supported_disease_it_covers() -> None:
+    """BR-215: BRIP1's records name hereditary breast cancer, which ClinGen refutes, and
+    "Hereditary cancer-predisposing syndrome", which covers its ovarian cancer."""
+    ovary = _cur("MONDO:0016248", "Definitive", "familial ovarian cancer", "AD")
+    rated = {"BRIP1": [ovary, _cur(BREAST, "Refuted", "hereditary breast carcinoma")]}
+    general = "Hereditary_cancer-predisposing_syndrome|Familial_cancer_of_breast"
+
+    def found(names: str, *named: str) -> CurationMatch:
+        ids = _diseases(BREAST, *named)
+        return match_curation("BRIP1", ids, rated, "Definitive", rated["BRIP1"], names)
+
+    lifted = found(general)
+    assert (lifted.classification, lifted.matched, lifted.general) == ("Definitive", True, True)  # fmt: skip
+    assert lifted.note == GENERAL_NOTE.format(
+        "Refuted", "hereditary breast carcinoma", "Hereditary cancer-predisposing syndrome",
+        "familial ovarian cancer")  # fmt: skip
+    # The bad disease alone, or a name that is not on the list, changes nothing; a record that
+    # names the supported disease is lifted by it.
+    for names in ("Familial_cancer_of_breast", "Neoplasm_of_stomach"):
+        assert found(names) == CurationMatch("Refuted", matched=True)
+    assert not found(general, "MONDO:0016248").general
+    # The name covers nothing once its disease is no longer supported.
+    rated["BRIP1"][0] = _cur("MONDO:0016248", "Limited", "familial ovarian cancer")
+    assert found(general) == CurationMatch("Refuted", matched=True)
+
+
+def test_the_packaged_general_names_have_their_source() -> None:
+    text = Path("src/genokeeper/resources/clinvar_general_names.tsv").read_text()
+    rows = [x.split("\t") for x in text.splitlines() if x[0] != "#"][1:]
+    assert len(rows) == len(general_names()) == 22
+    for _, _, covers, source in rows:
+        assert re.fullmatch(r"MONDO:\d{7}(,MONDO:\d{7})*", covers)
+        assert re.match(r"name$|MONDO MONDO:\d{7}$|definitions: ", source)
 
 
 def test_the_reason_names_both_ratings() -> None:
