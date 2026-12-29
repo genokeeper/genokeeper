@@ -5,7 +5,7 @@ population frequency above BA1	в популяции встречается сл
 population frequency above BS1	в популяции встречается чаще, чем ожидается для такой болезни (выше порога BS1)
 more common in gnomAD than expected for this gene (above BS1)	в gnomAD встречается чаще, чем ожидается для этого гена (выше порога BS1)
 no assertion criteria	лаборатория не указала критерии оценки
-ClinGen curation not matched to this disease; gene-level	ClinGen оценивал ген, но не эту болезнь
+ClinGen curation not matched to this disease; gene-level	программа не смогла сопоставить эту запись с оценкой болезни в ClinGen, поэтому взята оценка гена в целом
 risk_factor has no review status	у пометки «фактор риска» нет статуса проверки
 maternal inheritance (mitochondrial DNA)	передаётся от матери (митохондриальная ДНК)
 gene validity {} ({})	связь гена с болезнью: {} ({})
@@ -34,10 +34,10 @@ the 5T allele: one copy alone usually causes no disease and is not cystic-fibros
 one copy raises the risk of blood clots in the veins; most people with one copy never have one	одна копия повышает риск тромбов в венах; у большинства людей с одной копией их никогда не бывает
 a loss of function in RYR1 causes recessive muscle disease, not malignant hyperthermia, the disease ACMG SF lists	потеря функции RYR1 вызывает рецессивную болезнь мышц, а не злокачественную гипертермию, из-за которой ген стоит в списке ACMG SF
 a loss of function in APOB lowers cholesterol (hypobetalipoproteinemia); ACMG SF lists familial hypercholesterolemia	потеря функции APOB снижает холестерин (гипобеталипопротеинемия); в списке ACMG SF ген стоит из-за семейной гиперхолестеринемии
-a possible {} was called in this gene as well; it is not confirmed, and {}; only if it is real and on the other copy would both copies be hit; {} can confirm it, and testing the parents or long reads can settle the phase	в этом гене найдена и возможная потеря ({}); она не подтверждена, {}; обе копии задеты, только если она настоящая и находится на другой копии; подтвердить её может другой анализ ({}), а на каких копиях изменения, покажут анализ родителей или длинные прочтения
+a possible {} was called in this gene as well; it is not confirmed, and {}; only if it is real and on the other copy would both copies be hit; {} can confirm it, and testing the parents or long reads can settle the phase	в этом гене найдено и другое возможное изменение ({}); оно не подтверждено, {}; обе копии задеты, только если оно настоящее и находится на другой копии; подтвердить его может другой анализ ({}), а на каких копиях изменения, покажут анализ родителей или длинные прочтения
 the measured chance that such a call is false is {}%	измеренная вероятность того, что такая находка ложная, {} %
 how often such a call is false is not measured	как часто такие находки ложные, не измерено
-a small variant was found in this gene as well; only if this {} is real and on the other copy would both copies be hit; testing the parents or long reads can settle the phase	в этом гене найден и небольшой вариант; обе копии задеты, только если эта потеря ({}) настоящая и находится на другой копии; это покажут анализ родителей или длинные прочтения
+a small variant was found in this gene as well; only if this {} is real and on the other copy would both copies be hit; testing the parents or long reads can settle the phase	в этом гене найден и небольшой вариант; обе копии задеты, только если это изменение ({}) настоящее и находится на другой копии; это покажут анализ родителей или длинные прочтения
 deletion	делеция
 copy-number loss	потеря копий
 insertion	вставка
@@ -105,9 +105,9 @@ a lost copy of DPYD may reduce DPD activity: the EMA recommends a DPD test befor
 graded on the {} gene call	оценено по результату гена {}
 no conclusion: 	вывода нет: 
 ClinVar's record does not say which genotype it means or in which direction	в записи ClinVar не сказано, о каком генотипе речь и в какую сторону он меняет ответ
-its stars are the submitter's review status, and no ClinPGx annotation at levels 1B–3 is shown at this variant	её звёзды говорят только о проверке самой записи, а у ClinPGx для этого варианта аннотаций уровней 1B–3 нет
+its stars are the submitter's review status, and no ClinPGx annotation at levels 1B–3 is shown at this variant	её звёзды говорят только о проверке самой записи, а аннотаций ClinPGx уровней 1B–3 для этого варианта здесь не показано
 its stars are the submitter's review status	её звёзды говорят только о проверке самой записи
-no ClinPGx annotation at levels 1B–3 shown at this variant names both this record's gene and a medicine the record names. Those shown there: 	ни одна аннотация ClinPGx уровней 1B–3 для этого варианта не называет сразу и ген этой записи, и лекарство из неё. Вот какие есть: 
+no ClinPGx annotation at levels 1B–3 shown at this variant names both this record's gene and a medicine the record names. Those shown there: 	ни одна аннотация ClinPGx уровней 1B–3 для этого варианта не называет сразу и ген этой записи, и лекарство из неё. Вот какие показаны: 
 ClinPGx says it for each drug apart: 	ClinPGx говорит об этом для каждого лекарства отдельно: 
 defining positions missing: {}	не прочитаны позиции, по которым определяют аллели: {}
 one study or an unconfirmed association	одно исследование или неподтверждённая связь
@@ -241,7 +241,7 @@ PGS Catalog evaluations in {}	проверено в PGS Catalog, популяц�
 no PGS Catalog evaluation that counts	подходящих проверок в PGS Catalog нет
 Haplogrep3 quality {}	Haplogrep3, качество {}
 Yleaf QC score {}	Yleaf, оценка качества {}
-bcftools roh on our genotypes	bcftools roh по нашим генотипам
+bcftools roh on our genotypes	по генотипам genokeeper, программа bcftools (roh)
 information from the tools' own models	сведения из моделей самих программ
 not checked against a reference genome here	на эталонном геноме здесь не проверено
 not for clinical use: a transfusion is always cross-matched by serology	не для клиники: перед переливанием кровь всегда проверяют на совместимость в лаборатории
@@ -314,9 +314,9 @@ no UGT1A1 copy with reduced function found: Gilbert syndrome not expected	коп
 read from PharmCAT's UGT1A1 result; neither a diagnosis nor a bilirubin level, which a blood test gives; for irinotecan and atazanavir see UGT1A1 under drugs	взято из результата PharmCAT по UGT1A1; это не диагноз и не уровень билирубина, который покажет анализ крови; об иринотекане и атазанавире смотрите UGT1A1 в разделе о лекарствах
 # HLA, HHV-6, sex chromosomes (pgx/hla_typing.py, sources/hhv6.py, sex.py)
 coeliac disease practically excluded: no HLA-DQ2 or -DQ8	целиакия практически исключена: HLA-DQ2 и -DQ8 нет
-possibly carries HLA-DQ2 and -DQ8: common (about 30–40% of Europeans), not a diagnosis	вероятно, есть HLA-DQ2 и -DQ8: это бывает часто (примерно у 30–40 % европейцев) и диагнозом не является
-possibly carries HLA-DQ{}: common (about 30–40% of Europeans), not a diagnosis	вероятно, есть HLA-DQ{}: это бывает часто (примерно у 30–40 % европейцев) и диагнозом не является
-possibly carries half of HLA-DQ2 (DQA1*05 or DQB1*02 alone): coeliac disease is rare with it alone; not a diagnosis	вероятно, есть половина HLA-DQ2 (только DQA1*05 или DQB1*02): с ней одной целиакия бывает редко; это не диагноз
+possibly carries HLA-DQ2 and -DQ8: common (about 30–40% of Europeans), not a diagnosis	возможно, есть HLA-DQ2 и -DQ8: это бывает часто (примерно у 30–40 % европейцев) и диагнозом не является
+possibly carries HLA-DQ{}: common (about 30–40% of Europeans), not a diagnosis	возможно, есть HLA-DQ{}: это бывает часто (примерно у 30–40 % европейцев) и диагнозом не является
+possibly carries half of HLA-DQ2 (DQA1*05 or DQB1*02 alone): coeliac disease is rare with it alone; not a diagnosis	возможно, есть половина HLA-DQ2 (только DQA1*05 или DQB1*02): с ней одной целиакия бывает редко; это не диагноз
 the tag SNPs are validated in Europeans	маркерные варианты проверены на европейцах
 an association: most carriers never develop the disease	это лишь связь: большинство носителей никогда не заболевает
 only meaningful with symptoms (inflammatory back pain, uveitis); about 8% of Europeans carry it	имеет значение только при симптомах (воспалительная боль в спине, увеит); есть примерно у 8 % европейцев
@@ -378,3 +378,196 @@ no call	результата нет
 needs confirmation by {}	нужно подтвердить: {}
 research run failed: {}	исследовательский расчёт не удался: {}
 between one and two copies	между одной и двумя копиями
+its copy number has a result of its own	о числе его копий есть отдельный результат
+every exon has a near copy elsewhere, and short reads cannot say which copy lost a piece	у каждого экзона есть почти такая же копия в другом месте, и по коротким прочтениям не понять, какая из них потеряла кусок
+MANE has no exon of it on a primary chromosome	в MANE нет экзонов этого гена на основных хромосомах
+{}% of its exon sequence has a near copy elsewhere, where short reads cannot say which copy changed: a change there can be missed or belong to the copy, and MLPA with long-range PCR or long reads tell them apart	у {} % последовательности экзонов есть почти такая же копия в другом месте, и по коротким прочтениям не понять, какая из них изменилась: изменение можно пропустить или принять изменение копии за изменение гена; различить их помогут MLPA вместе с длинной ПЦР или длинные прочтения
+a deletion or depth loss of about 9 kb or more that shares half or more of both its length and that of one of gnomAD-SV's two common depth-only deletions over CBS (18 kb and 126 kb; likely artefacts of GRCh38's false duplication of the region) is dropped as common, so the screens can miss a large deletion there	делеция или потеря копий от 9 тыс. букв, которая хотя бы наполовину совпадает с одной из двух частых делеций gnomAD-SV в CBS (18 и 126 тыс. букв; вероятно, это ошибки из-за ложного удвоения участка в GRCh38), отбрасывается как частая, поэтому большую делецию здесь можно пропустить
+read depth not measured	число прочтений не измерено
+common in gnomAD-SV	частая в gnomAD-SV
+it does not say which condition this variant causes	какую именно болезнь вызывает этот вариант, там не сказано
+PharmCAT did not take the outside call	PharmCAT не принял результат другой программы
+no recommendation strength reported	сила рекомендации не указана
+gene call unresolved	результат гена не определён
+defining positions missing	не прочитаны позиции, по которым определяют аллели
+failed LoF gate {}	не прошёл проверку варианта, выключающего ген: {}
+1 technical: an indel in a homopolymer	1, техническая: вставка или делеция в ряду одинаковых букв
+1 technical: in GIAB's low-mappability regions	1, техническая: участок GIAB, где прочтения трудно разместить
+2 transcript: no MANE transcript of the gene on the primary assembly, so the prediction cannot be judged	2, транскрипт: на основной сборке нет транскрипта MANE этого гена, поэтому прогноз не оценить
+2 transcript: not on MANE Select or MANE Plus Clinical	2, транскрипт: не MANE Select и не MANE Plus Clinical
+3 NMD: no NMD Escape data for the transcript	3, распад мРНК: для транскрипта нет данных NMD Escape
+3 NMD: no new stop found on the transcript	3, распад мРНК: новый стоп-кодон в транскрипте не найден
+3 NMD: the new stop escapes nonsense-mediated decay ({})	3, распад мРНК: новый стоп-кодон его не запускает ({})
+3 NMD: the new stop escapes nonsense-mediated decay	3, распад мРНК: новый стоп-кодон его не запускает
+4 start-loss: never a finding	4, потеря старт-кодона: находкой не считается
+5 expression: no pext at the base	5, экспрессия: в этом месте нет данных pext
+5 expression: pext below half the gene's largest	5, экспрессия: pext меньше половины наибольшего в гене
+6 splice: SpliceVault predicts an in-frame event	6, сплайсинг: SpliceVault предсказывает событие без сдвига рамки
+6 splice: no SpliceVault prediction at the site	6, сплайсинг: в этом месте у SpliceVault нет прогноза
+in the last exon or within 50 nt of its junction (UCSC's NMD Escape track)	в последнем экзоне или не дальше 50 букв от его стыка (данные UCSC NMD Escape)
+no NMD Escape data for the transcript	для транскрипта нет данных NMD Escape
+both copies, in a gene where ClinGen judged the loss of one copy alone, and found the evidence that it causes disease insufficient	обе копии; ClinGen оценивал в этом гене только потерю одной копии и счёл недостаточными доказательства, что она вызывает болезнь
+indel site in a reference block	место вставки или делеции внутри участка без отличий от эталона
+reference inferred	отсутствие отличий выведено косвенно
+not calibrated: called by {} outside this pipeline	ошибка не измерена: генотип определён вне genokeeper, программой {}
+mobile elements labelled by Scramble on the target exons only	мобильные элементы Scramble отмечает только в проверяемых экзонах
+MELT and xTea are not open to a private user	MELT и xTea недоступны частному лицу
+T1K did not type DQA1 and DQB1 at two fields (an allele dropped, or equivalent alleles spanning a risk allele)	T1K не определил DQA1 и DQB1 с точностью до двух полей (аллель пропущен, или среди равнозначных аллелей есть аллель риска)
+a DQ tag SNP not called, or the unphased genotypes leave DQ2.2's copies open	маркерный SNP для DQ не определён, или по нефазированным генотипам не понять, сколько копий DQ2.2
+T1K's class II types and the DQ tag SNPs disagree	типы класса II от T1K и маркерные SNP для DQ расходятся
+{} and the DQ tag SNPs	{} и маркерные SNP для DQ
+{}: an allele dropped or equivalent alleles	{}: аллель пропущен или аллели равнозначны
+the gene's two alleles in this table	два аллеля гена в этой таблице
+estimated share of cells without Y: {}% (information; not actionable)	оценка доли клеток без Y: {} % (для сведения; действий не требует)
+possible mosaic loss of Y	возможна мозаичная потеря Y
+possible mosaic sex-chromosome pattern	возможен мозаицизм по половым хромосомам
+sex-chromosome dosage not measured	число половых хромосом не измерено
+not assessed: {} of the reference's sites are genotyped in your calls, below the {} needed	не оценено: в ваших данных определены {} нужных позиций, а требуется не меньше {}
+not assessed: no reference group can be named	не оценено: ни одну группу сравнения нельзя назвать
+no reference group is close: the distance to the nearest is beyond what 99% of held-out reference individuals show to their own group	близкой группы нет: до ближайшей дальше, чем до своей группы у 99 % проверочных людей
+clearly closest: the gap to the second group is more than {} times how far a repeat of the measurement moves it	ближайшая группа определена ясно: отрыв от второй больше сдвига при повторном измерении более чем в {} раза
+a reference group with too few samples to name is as close or closer than the groups listed: they are listed, not ranked	группа, в которой слишком мало образцов, чтобы её назвать, так же близка или ближе названных: они названы не по порядку
+not clearly closest: on held-out reference individuals, claims of {} as clearly closest were often wrong	явно ближайшей группы нет: при проверке вывод «ясно ближайшая {}» часто был ошибочным
+the nearest groups are listed, not ranked	ближайшие группы названы не по порядку
+held out, {} of the {} reference individuals of {} had it as their nearest group	при проверке своя группа оказалась ближайшей у {} из {} людей группы {}
+{} has few reference individuals ({}): supported by {} of {} held-out reference individuals	в группе {} мало людей ({}): при проверке её подтвердили {} из {}
+not confirmed on an independent set	на независимых данных не подтверждено
+{} is among the nearest groups by the panel's own {} individuals, but in a second reference with {} people of that group it is not your nearest group: not confirmed.	{} среди ближайших групп по {} людям основной панели, но во второй, где {} людей этой группы, она для вас не ближайшая: не подтверждено.
+{} is your nearest group in a second reference with {} people of that group, most of them genotyped on an array ({} sites)	{}: это ваша ближайшая группа во второй панели, где {} людей этой группы; большинство из них проверены на чипе ({} позиций)
+of {} further such people held out, {} had it as their nearest group, and {} of {} held-out people of other groups did. The added people were genotyped on an array, not sequenced.	из {} других таких людей при проверке она оказалась ближайшей у {}, а среди людей других групп у {} из {}. Добавленные люди проверены на чипе, а не секвенированы.
+no current ancestry_fine table: run genokeeper calibrate	нет актуальной таблицы ancestry_fine: запустите genokeeper calibrate
+genotype unknown at {}: RBCeq2 would read a no-call as the reference	генотип неизвестен: {}; RBCeq2 принял бы это за отсутствие отличий
+{} ({} RBCeq2 reads for {})	{} ({}, эту систему RBCeq2 читает для {})
+{} ({}, which RBCeq2 reads for {})	{} ({}, эту систему RBCeq2 читает для {})
+small variant	небольшой вариант
+screened: {} {} called, {} shown	проверено: найдено {} ({}), показано {}
+a miss is possible: {}	что-то могло остаться незамеченным: {}
+the screen's recall on HG002 is not recorded	какую долю известных изменений HG002 находит эта проверка, не записано
+on HG002's libraries the screen found {} truth {}	в данных эталонного образца HG002 проверка нашла {} из числа известных ({})
+the gene's recessive disease	рецессивная болезнь этого гена
+not assessed: no human depth to compare the viral depth with	не оценено: не с чем сравнить число вирусных прочтений, человеческое не измерено
+viral depth below the calibration's background	вирусных прочтений меньше фонового уровня при проверке
+viral depth over the haploid human depth	отношение числа вирусных прочтений к числу человеческих на одну копию
+Haplogrep3 not run	Haplogrep3 не запускался
+{} of 16569 chrM positions below {} reads	на {} из 16569 позиций митохондриальной ДНК меньше {} прочтений
+no haplogroup stated	гаплогруппа не названа
+SpliceAI scores only the ACMG SF and carrier genes, so it did not score this splice change	SpliceAI оценивает только гены списков ACMG SF и носительства, поэтому это изменение сплайсинга он не оценил
+gene rated {} on the panel: {}	оценка гена в панели: {} ({})
+this says nothing about this variant	о самом варианте это ничего не говорит
+the panel's research layer could not run: {}	исследовательскую часть панели не удалось посчитать: {}
+Aldy {} gave no CYP2A6 copy number	Aldy {} не определил число копий CYP2A6
+GBA1 exons 9–11: Gauchian calls no variant at this position (it tests only its pseudogene-like sites)	GBA1, экзоны 9–11: в этой позиции Gauchian варианта не находит (он проверяет только места, похожие на псевдоген)
+a pseudogene read may have mismapped	прочтение псевдогена могло попасть сюда по ошибке
+GRCh38 lacks a copy, so its model's reference copy number is wrong	в GRCh38 нет одной копии, поэтому исходное число копий в модели неверно
+Gauchian and Parascopy disagree on GBA+GBAP1 copies ({} and {})	Gauchian и Parascopy расходятся в числе копий GBA+GBAP1 ({} и {})
+Gauchian output not handled: {}	такой результат Gauchian программа не разбирает: {}
+Gauchian output not handled	такой результат Gauchian программа не разбирает
+Gauchian {} gave no GBA1 call	Gauchian {} не дал результата по GBA1
+Gauchian's carrier call gives no count of supporting reads	Gauchian нашёл носительство, но не указал, сколько прочтений за него
+Gauchian's carrier call has {} supporting reads, below {}	за носительство, найденное Gauchian, прочтений {}, а нужно не меньше {}
+KILDA {} gave no KIV-2 copy number	KILDA {} не определила число копий KIV-2
+Parascopy {} gave no usable {} copy number ({})	Parascopy {} не дал пригодного числа копий {} ({})
+Parascopy {} gave no usable SMN1 copy number ({})	Parascopy {} не дал пригодного числа копий SMN1 ({})
+SMNCopyNumberCaller {} gave no SMN1 copy number	SMNCopyNumberCaller {} не определил число копий SMN1
+failed, or quality below {}	проверка не пройдена, или качество ниже {}
+Parascopy's GSTM5 model covers 974 bp, 18%, of GSTM1's MANE span	модель GSTM5 в Parascopy покрывает 974 буквы, 18 % гена GSTM1 по MANE
+Parascopy's UGT2B15 model covers 21% of UGT2B17's MANE span	модель UGT2B15 в Parascopy покрывает 21 % гена UGT2B17 по MANE
+a row failed its filter	одна из строк результата не прошла фильтр
+its {} rows over {} disagree or one is unknown	его строки ({}) для {} расходятся, или одна из них неизвестна
+no row over {}	нет ни одной строки для {}
+biallelic calls are withheld: disputed in an independent check	результат «изменены обе копии» не показывается: независимая проверка его оспорила
+information: AMY1A, AMY1B and AMY1C copies together	для сведения: копии AMY1A, AMY1B и AMY1C вместе
+information: C4A and C4B copies together, which cannot be told apart reliably	для сведения: копии C4A и C4B вместе, надёжно различить их нельзя
+their common carrier alleles, the GT deletion and c.757delG, change no copy number, so a copy-number rule cannot see them	частые аллели носительства в этих генах, делеция GT и c.757delG, не меняют числа копий, поэтому по числу копий их не увидеть
+-α3.7 and -α4.2 not covered: no open caller	-α3.7 и -α4.2 не проверяются: нет открытой программы
+whether deletions removing both genes were screened is in deletions:screen	проверялись ли делеции, которые убирают оба гена, сказано в deletions:screen
+exons 12-15 not covered: Parascopy cannot tell PMS2 from PMS2CL, and HG002 has no truth there	экзоны 12-15 не проверяются: Parascopy не отличает PMS2 от PMS2CL, а для HG002 здесь нет верных ответов
+intron 1 and 22 inversions not covered: no short-read method	инверсии интронов 1 и 22 не проверяются: для коротких прочтений нет метода
+not on GRCh38's primary assembly	гена нет в основной сборке GRCh38
+one STRC copy, but CATSPER2's depth was not measured	копия STRC одна, но число прочтений CATSPER2 не измерено
+one STRC copy, but CATSPER2's unique depth is {} of the mean, outside {}-{}, where a one-copy loss puts it	копия STRC одна, но прочтений CATSPER2 {} от среднего, а при потере одной копии было бы {}-{}
+{} of the mean	{} от среднего
+UGT1A1*28 (rs3064744, TA repeat) not read: graded low, not calibrated	UGT1A1*28 (rs3064744, повтор TA) не прочитан: надёжность низкая, ошибка не измерена
+UGT1A1*28 is the TA7 allele (ALT CATAT	UGT1A1*28 означает аллель TA7 (ALT CATAT
+reference TA6): PharmCAT's diplotype here did not read this call, so it may differ with it	в эталоне TA6): диплотип PharmCAT этот результат не учёл и может с ним расходиться
+retired by CPIC (peginterferon pairs)	CPIC больше не поддерживает эту рекомендацию (пары с пэгинтерфероном)
+PharmCAT gave no UGT1A1 result	PharmCAT не дал результата по UGT1A1
+PharmCAT's UGT1A1 result is {}	результат PharmCAT по UGT1A1: {}
+UGT1A1 not read at {}, so a second reduced copy is not excluded	UGT1A1 прочитан не везде ({}), поэтому вторая ослабленная копия не исключена
+another allele at {}	другой аллель: {}
+the one in {} does not count for the grade: {}	проверка в группе «{}» в оценке не учтена: {}
+Too few of the score's variants matched for its decile to be reliable.	Совпало слишком мало вариантов этой оценки, поэтому дециль ненадёжен.
+not applicable: this score is for {}, and the run's sex is {}	не подходит: эта оценка для другого пола ({}), а пол в данных: {}
+the scoring program cannot read this score's file ({})	программа расчёта не может прочитать файл этой оценки ({})
+ε2/ε4 or ε1/ε3: phase unknown	ε2/ε4 или ε1/ε3: неизвестно, на каких копиях варианты
+possible variable-penetrance CFTR allele: 5T with TG{} on both copies	возможен аллель CFTR с переменной пенетрантностью: 5T с TG{} на обеих копиях
+5T on both copies beside a long TG can itself cause a CFTR-related disorder (absent vas deferens in a man)	5T на обеих копиях рядом с длинным TG может сам вызвать болезнь, связанную с CFTR (у мужчины отсутствие семявыносящих протоков)
+alone it causes no disease, in trans with a cystic-fibrosis variant it can cause a CFTR-related disorder or, in a man, absent vas deferens	сам по себе он болезни не вызывает, а вместе с вариантом муковисцидоза на другой копии может вызвать болезнь, связанную с CFTR, или, у мужчины, отсутствие семявыносящих протоков
+the TG and T tracts are typed apart, so which TG goes with the 5T is not determined	участки TG и T определяются отдельно, поэтому какой TG стоит рядом с 5T, не определено
+RFC1 motif analysis not run	анализ мотивов RFC1 не запускался
+X ratio {}, between copies	отношение X {}, между двумя числами копий
+{} X and a Y	{} X и Y
+a biallelic AAGGG or ACAGG expansion is not seen	удлинения AAGGG или ACAGG в обеих копиях не видно
+rarer pathogenic motifs (AAAGG, CAGGG) are not tested	более редкие опасные мотивы (AAAGG, CAGGG) не проверяются
+a flanking read is longer than every called allele: a longer allele may be hidden	одно из краевых прочтений длиннее всех найденных аллелей: более длинный аллель мог остаться незамеченным
+reads inside the repeat: a longer allele may be hidden	есть прочтения целиком внутри повтора: более длинный аллель мог остаться незамеченным
+an allele has fewer than {} spanning reads	у одного из аллелей меньше {} прочтений, которые проходят его насквозь
+an allele without a spanning read	один из аллелей ни одно прочтение не проходит насквозь
+an allele's upper bound is above the normal range	верхняя граница длины одного из аллелей выше нормы
+{} alleles reported, {} expected	найдено аллелей: {}, ожидалось: {}
+allele longer than the fragment: its exact size is not measured	аллель длиннее фрагмента: точная длина не измерена
+a lab test (PCR or Southern blot) gives the size	длину покажет лабораторный анализ (ПЦР или саузерн-блоттинг)
+an expanded allele of a benign motif	удлинённый аллель с безвредным мотивом
+capped at {} by the calibration	надёжность ограничена по итогам проверки: {}
+expanded range, but {} supporting reads (needs {})	длина в области болезни, но прочтений за неё {} (нужно {})
+expanded, too few reads	удлинён, но прочтений слишком мало
+borderline, indeterminate	пограничная длина, вывод сделать нельзя
+not assessed: the X dosage is not calibrated	не оценено: число X-хромосом не откалибровано
+run `genokeeper calibrate`	запустите `genokeeper calibrate`
+not assessed: the exclusion rule's read threshold was not given	не оценено: не задано, сколько прочтений нужно, чтобы исключить удлинение
+not assessed: the run's X dosage ({}) does not match the call	не оценено: число X-хромосом ({}) не согласуется с результатом
+needs a targeted PCR test	нужна прицельная ПЦР
+possible {}	возможно: {}
+possible expansion (screening)	возможно удлинение повтора (предварительно)
+possible recessive (screening)	возможна рецессивная болезнь (предварительно)
+possible silent carrier	возможно скрытое носительство
+possible zero SMN1 copies (screening)	возможно, копий SMN1 нет (предварительно)
+screening result, needs confirmation: {}	это предварительный результат, его нужно подтвердить: {}
+screening result, needs confirmation by repeat-primed PCR and an eye examination	это предварительный результат, его нужно подтвердить: ПЦР с праймером к повтору и осмотр глаз
+sources differ on where disease begins: GeneReviews says that affected people have 20 to 33 repeats	источники расходятся в том, с какой длины начинается болезнь: по GeneReviews, у больных от 20 до 33 повторов
+sources differ on where disease begins: GeneReviews says that affected people have 33 or more repeats	источники расходятся в том, с какой длины начинается болезнь: по GeneReviews, у больных 33 повтора и больше
+sources differ on where disease begins: MedlinePlus puts spinocerebellar ataxia type 3 above 50 repeats	источники расходятся в том, с какой длины начинается болезнь: по MedlinePlus, спиноцеребеллярная атаксия 3 типа начинается выше 50 повторов
+two alleles on a male X	два аллеля на единственной X-хромосоме мужчины
+Yleaf QC score {} below {}	показатель качества Yleaf {} ниже {}
+Yleaf gave no haplogroup	Yleaf не определил гаплогруппу
+Yleaf not stated	Yleaf: не названа
+DQ tag SNP {} called differently from the truth in calibration	при проверке маркерный SNP для DQ {} определён не так, как в эталоне
+DQ tag SNP {} not graded: no calibration benchmark covers it with a matching call	маркерный SNP для DQ {} не оценён: ни в одном эталонном наборе нет совпадающего результата
+GBA1 not wild type on HG002 {}	у эталонного образца HG002 ({}) GBA1 определён с изменением, которого у него нет
+HG002 exceeds its parents' copies	при проверке у HG002 вышло больше копий, чем допускают копии родителей
+HG002's libraries disagree	при проверке наборы данных HG002 разошлись
+HG002's sizes do not follow its parents' in calibration	при проверке длины повторов у HG002 не сошлись с родительскими
+HHV-6 background ratio {} on {} gives a non-finding ceiling of {}, at or above the band's {}	фоновое отношение HHV-6 {} на {} даёт верхнюю границу отрицательного результата {}, а она должна быть ниже {}
+KILDA off HG002's count by {} ({}%)	при проверке KILDA ошиблась в числе копий у HG002 на {} ({} %)
+Neanderthal share {} on {} outside ±30% of the published {} in calibration	при проверке доля неандертальской ДНК {} на {} отличается от опубликованной ({}) больше чем на 30 %
+RBCeq2 typed {} {} on {}'s calls, {} on its truth, in calibration	при проверке RBCeq2 определил {} как {} по данным genokeeper для {} и как {} по эталону
+SMN1 and SMN2 not 2 and 2 from both callers in calibration	при проверке обе программы не дали по 2 копии SMN1 и SMN2
+Yleaf did not give one haplogroup deriving L816 on both libraries in calibration	при проверке Yleaf не дал на двух наборах данных одну гаплогруппу внутри L816
+a false run of homozygosity on {} ({}:{}-{}) in calibration	при проверке на {} найден ложный участок гомозиготности ({}:{}-{})
+a run of homozygosity missed on {} ({}:{}-{}) in calibration	при проверке на {} пропущен участок гомозиготности ({}:{}-{})
+the artificial isodisomy (spike {}:{}-{}) not found on {} in calibration	при проверке искусственная изодисомия ({}:{}-{}) на {} не найдена
+a finding on a healthy calibration parent	при проверке у здорового родителя появилась находка
+calibration did not see the harmless expanded RFC1 allele HG002 carries, so a normal here is not shown to see an expanded allele	при проверке безвредный удлинённый аллель RFC1, который есть у HG002, не был найден, поэтому норма здесь не доказывает, что удлинённого аллеля нет
+the RFC1 motif call of a healthy calibration parent was not a normal	при проверке анализ мотивов RFC1 у здорового родителя не дал нормы
+the X rule did not hold on the trio in calibration	при проверке на семье из трёх человек правило для X-хромосомы не подтвердилось
+the exclusion rule did not hold on HG002 in calibration	при проверке на HG002 правило исключения удлинения не подтвердилось
+false heteroplasmy at {} in calibration	при проверке найдена ложная гетероплазмия: {}
+haplocheck missed a {} mixture in calibration	при проверке haplocheck не заметил примесь {}
+large {} calls on {} of {} calibration genomes	при проверке крупные находки ({}) были у {} из {} эталонных геномов
+no HG003 homoplasmy HG002 lacks to measure in calibration	при проверке не на чем измерить: у HG003 нет гомоплазмии, которой нет у HG002
+no chrM mixture called within its level in calibration	при проверке ни одна смесь митохондриальной ДНК не определена с верной долей
+{} called HG002's {} {}, not its published {}/{}, in calibration	при проверке {} определил у HG002 {} как {}, а опубликовано {}/{}
+{} not typed in calibration	при проверке не определено: {}
+{} on {} ({}) does not carry HG002's {} {}{} in calibration	при проверке {} на {} ({}) не содержит известного у HG002 {} {}{}
+possible {}, needs confirmation by {}	возможное изменение ({}), его нужно подтвердить: {}
+not stated by the panel	в панели не указано

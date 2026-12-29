@@ -7,12 +7,12 @@ import subprocess
 from itertools import count
 
 import pytest
-from fixtures.notes import VALUE, left_in_english, templates
+from fixtures.notes import VALUE, left_in_english, of_one_score, templates
 
 from genokeeper.dashboard import _folder, messages, names, notes
 from genokeeper.evidence.clinvar import ENOUGH_NOTE, ONE_COPY_NOTE
 
-ENGLISH = re.compile(r"\b[a-z]{2,} [a-z]{2,}")
+ENGLISH = re.compile(r"\b(?!et al\b|genokeeper\b)[a-z]{2,} [a-z]{2,}")
 
 
 def _page(code: str, lang: str = "ru") -> list[str]:
@@ -50,6 +50,7 @@ def test_a_note_has_its_russian_or_stands_on_the_named_list(
     `fixtures/notes_in_english.txt` names it as left in English; so does a line of the list
     that the program no longer writes, or that has its Russian now."""
     english = {text for text, ru in written.items() if ENGLISH.search(ru)}
+    english -= of_one_score()
     assert english ^ left_in_english() == set()
 
 
@@ -60,6 +61,14 @@ def test_no_translation_stands_for_a_note_the_program_does_not_write(
     for note, _ in notes()["ru"]:
         own = re.compile(".+?".join(map(re.escape, note.split(VALUE))), re.IGNORECASE)
         assert any(own.search(text) for text in texts), note
+
+
+def test_a_possible_result_is_not_told_as_likely_nor_a_gain_as_a_loss() -> None:
+    for note, ru in notes()["ru"]:
+        if "possibl" in note.lower() and "likely" not in note.lower():
+            assert "вероятно" not in ru.lower(), note
+        if "a possible {}" in note or "only if this {}" in note:
+            assert "потеря" not in ru, note
 
 
 def test_the_values_of_a_note_come_through(written: dict[str, str]) -> None:

@@ -2200,7 +2200,10 @@ def test_screened_lists_stage3_watch_items_and_non_findings_apart(
     assert "HTT" not in _rendered(data, tmp_path)["screened"]["text"]
     shown = _rendered(data, tmp_path, actions=OPEN_TOPIC)["screened"]["text"]
     assert "Под наблюдением: ни норма, ни находка" in shown
-    assert f"HTT CAG 17/25: \n{SCREENED_ROWS[0].reason}" in shown
+    assert (
+        "HTT CAG 17/25: \nэто предварительный результат, его нужно подтвердить: "
+        in shown
+    )
     assert "Скрининг: не находка" in shown and "DMPK CAG 5/12" in shown
     assert "not a carrier" not in shown
     assert shown.index("HTT") < shown.index("Скрининг") < shown.index("DMPK")

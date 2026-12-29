@@ -80,7 +80,7 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   Medicines tab, ClinVar's or ClinPGx's records that say the same of one gene are one line with their number, which opens to every record.
 - **The Russian page says the program's notes in Russian.** Why a result is held back, what one copy means, what to confirm and by which test, how
   sure a reading is, ClinVar's classes and what a trait means were English there; genes, numbers and medicines in them stay as they are.
-  Reasons about a single polygenic score and some rare screening notes are still in English (BR-303), as is a note that an earlier version
+  What is said of a single polygenic score alone is still in English (BR-303), as are a few rare notes and a note that an earlier version
   stored. The store and the JSON output are unchanged by this (BR-289).
 - **"Inheritance unknown" now stands only where nothing is known of one copy.** In a gene that causes both dominant and recessive
   disease the reason said so even beside a disease ClinGen calls dominant: *ATM*'s cancer predisposition, *GCK*'s diabetes. The reason

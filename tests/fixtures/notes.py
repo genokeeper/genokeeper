@@ -10,6 +10,7 @@ from pathlib import Path
 import genokeeper
 from genokeeper.genelists import load_screen_genes
 from genokeeper.prs.scores import load_research_scores, load_scores
+from genokeeper.sources.repeats import CFTR_5T_BOTH, CFTR_5T_ONE
 
 ROOT = Path(genokeeper.__file__).parent
 # Where notes are written. A new module of these folders is read too.
@@ -23,6 +24,7 @@ WITHHOLD = ("not covered: ", "not assessed: ")
 # A call whose text is no note: a log line, a query, a pattern, a file's own wording.
 ASIDE = {
     *("debug", "info", "warning", "error", "exception", "print", "execute", "compile"),
+    *("NotCovered", "_inserted", "_risk"),
     *("match", "search", "fullmatch", "finditer", "findall", "startswith", "endswith"),
     *(
         "add_argument",
@@ -36,9 +38,18 @@ ASIDE = {
         "read_text",
     ),
 }
+# Texts that are no note but a name, a tool's version, a part of a sentence or a word only the
+# program reads: told by where they stand, so that a new version or condition fails nothing.
+NO_NOTE = re.compile(
+    r"\w*VERSION|SOURCE_LEVEL|source_level|source_id|help|doing|be|end"
+    r"|\w*CONDITIONS?|condition|\w*NOT_COVERED_DEPTH|nouns?|inheritance|describe|uncovered"
+    r"|TITLES|_VALIDITY_RANK|LEVEL_WORDS|LESS|MORE|NOT_A_TREATMENT|_RELATED|_ABSENT|_SHOWS"
+    r"|LARGE_WITHHELD|NAMED_AGAIN|NO_EXON|SAME_POSITION|DROP_REASONS|_litvar_problem"
+    r"|_RFC1_SEEN|_RFC1_UNCLEAR|CFTR_5T_ONE|CFTR_5T_BOTH|MONSUUR|GILBERT_SOURCE|_mc1r"
+)
 VALUE = "{}"
 # A placeholder that holds words and no value, with what it can be.
-WORDS = {"{be}": ("is", "may be")}
+WORDS = {"{be}": ("is", "may be"), "{effect}": (CFTR_5T_ONE, CFTR_5T_BOTH)}
 
 
 @cache
@@ -105,7 +116,9 @@ def _texts(node: ast.expr, path: Path) -> list[str]:
         case ast.IfExp(body=body, orelse=orelse):
             a, b = _texts(body, path), _texts(orelse, path)
             return [*(a or [VALUE]), *(b or [VALUE])] if a or b else []
-        case ast.Name(id=name) if name in _constants(path):
+        case ast.Name(id=name) if name in _constants(path) and not NO_NOTE.fullmatch(
+            name
+        ):
             where, value = _constants(path)[name]
             return _texts(value, where)
         case ast.Attribute(value=ast.Name(id="self"), attr=name):
@@ -129,6 +142,15 @@ def _written(node: ast.AST, path: Path) -> Iterator[str]:
         own = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")  # fmt: skip
         if own in ASIDE:
             return
+    match node:
+        case (
+            ast.FunctionDef(name=name)
+            | ast.keyword(arg=str(name))
+            | ast.Assign(targets=[ast.Name(id=name)])
+            | ast.Assign(targets=[ast.Tuple(elts=[ast.Name(id=name), *_])])
+            | ast.AnnAssign(target=ast.Name(id=name))
+        ) if NO_NOTE.fullmatch(name):
+            return
     if isinstance(node, ast.expr) and (texts := _texts(node, path)):
         yield from texts
         return
@@ -138,14 +160,21 @@ def _written(node: ast.AST, path: Path) -> Iterator[str]:
         yield from _written(child, path)
 
 
+def of_one_score() -> set[str]:
+    """What a score's row says of that score alone: English on every page (BR-303)."""
+    scores = load_scores()
+    own = {why for score in scores for _, _, why in score.uncounted_evaluations}
+    own |= {
+        text for score in scores for text in (score.caution, score.exact_test) if text
+    }
+    return own | {score.why for score in load_research_scores()}
+
+
 def _tables() -> Iterator[str]:
     for gene in load_screen_genes().values():
         if gene.one_is_enough:
             yield from filter(None, (gene.reason, gene.milder, gene.two_copies))
-    for score in load_scores():
-        yield from filter(None, (score.caution, score.exact_test))
-        yield from (why for _, _, why in score.uncounted_evaluations)
-    yield from (score.why for score in load_research_scores())
+    yield from of_one_score()
     traits = ROOT.joinpath("resources/traits/traits.tsv").read_text("utf-8")
     lines = [line.split("\t") for line in traits.splitlines() if line[:1] != "#"]
     for name in ("none", "one", "two", "note"):
