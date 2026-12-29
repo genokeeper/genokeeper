@@ -4047,7 +4047,7 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     assert result["unassessed"]["total"] == 39 + 80 + uncovered + len(large)
     # No source gives an absolute effect.
     effect_keys = {p for p in CONTRACT if p.startswith("effect.absolute.")}
-    finding_only = {"finding"}  # `show`'s wrapper key, not part of `query`
+    show_only = {"statement"}  # `show`'s wrapper key, not part of `query`
     # Every source's keys appear: ClinVar's, PharmCAT's gene results and PharmGKB's.
     # SMN1's two copies here are a non-finding, which `query` does not return (`show` does);
     # `test_skill_contract` pins its claim keys.
@@ -4076,7 +4076,7 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     expected -= PANELAPP_CONTRACT
     # No record here names a disease of one copy and one of two.
     expected -= {"claim.two_copies_condition"}
-    expected -= finding_only | (smn_keys - {"claim.callers"})
+    expected -= show_only | (smn_keys - {"claim.callers"})
     assert key_paths(keyed) == expected
     assert PGX_CONTRACT <= key_paths(result)
     assert {f["sources"][0]["version"] for f in keyed["findings"]} == {
