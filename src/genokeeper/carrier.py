@@ -57,6 +57,7 @@ from genokeeper.evidence.clinvar import CFTR_5T, parse_clnsig
 from genokeeper.evidence.predicted import NOT_HAPLOINSUFFICIENT
 from genokeeper.genotype.sites import risk_copies
 from genokeeper.insertions import INSERTIONS_TOOL
+from genokeeper.labels import own_condition
 from genokeeper.query import (
     RunNotFound,
     _common,
@@ -77,7 +78,6 @@ from genokeeper.sources.predicted import PREDICTED_TOOL
 from genokeeper.sources.repeats import (
     CFTR_CALL,
     REPEATS_TOOL,
-    SECOND_UNSETTLED,
 )
 from genokeeper.sources.smn import SMN_TOOL
 from genokeeper.store.db import Kind, Level, Topic, Validity
@@ -362,11 +362,7 @@ def _gene_level_answer(finding: dict[str, Any], kind: Kind) -> Answer:
     "possible" finding and an exclusion-flagged normal (its claim names the test that
     would confirm it) are screening results: unknown, as CFTR's poly-T/TG is."""
     reason = finding["validity"]["reason"] or ""
-    # A finding under risks is about the person's own condition (an expanded dominant
-    # repeat, no SMN1 copy, both alleles of a recessive repeat), and a repeat whose second
-    # allele is not settled may be: never a word about carrying.
-    own = finding["topic"] == Topic.RISKS or SECOND_UNSETTLED in reason
-    if kind is Kind.FINDING and own:
+    if kind is Kind.FINDING and own_condition(finding):
         return Answer.NEEDS_CONFIRMATION
     if possible_carrier(finding):
         return Answer.POSSIBLE_CARRIER

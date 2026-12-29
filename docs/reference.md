@@ -1523,6 +1523,11 @@ style. Its search box narrows the current view to findings whose gene, condition
 classification, id or drug names (what `genokeeper query --text` searches), or whose cached
 explanation, contain the typed text, ignoring case and reading `_` as a space.
 
+Above the matrix, four groups sort the results of the chosen thresholds by `audience`: a doctor's and
+a prescriber's show their first five rows, family planning and interest a count by topic. A typical
+result is in none, nor is a closed one. Each group's button narrows the list to it (`for=<group>` in
+the link), and a link that carries a filter opens with the groups folded to one line.
+
 The page holds English and Russian. The EN / RU switch at its top changes the language in place: the
 tab, the filters, the open rows and the scroll position stay, and the browser remembers the choice
 where it allows a page to store one. `--lang` and `GENOKEEPER_LANG` set only the language of the

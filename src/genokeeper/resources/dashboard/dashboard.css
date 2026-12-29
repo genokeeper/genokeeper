@@ -39,7 +39,10 @@ h1 { font-size: 18px; margin: 0; }
 .note:empty { display: none; }
 .note ul { margin: 4px 0 0; padding-left: 18px; }
 #hidden { border-top: 1px dashed var(--rule); padding-top: 10px; }
-#stands-out { color: var(--ink); display: flex; flex-direction: column; gap: 2px; }
+/* The four groups above the matrix. */
+#groups > summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.audience { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; margin-top: 8px; }
+.audience h2 { font-size: 15px; margin: 0 0 4px; }
 /* The closed topic's card, one neutral look whatever was found. */
 .topic { background: var(--sunk); border: 1px solid var(--rule); border-radius: 8px;
   padding: 10px 12px; font-size: 13px; }

@@ -30,6 +30,7 @@ from genokeeper.config import load_grading
 from genokeeper.deletions.screen import DELETION_SCREEN_LIMITS
 from genokeeper.evidence.predicted import NOT_HAPLOINSUFFICIENT
 from genokeeper.insertions import INSERTIONS_TOOL
+from genokeeper.labels import Audience
 from genokeeper.paralogs import LOCI, GauchianCall, PsCall
 from genokeeper.query import Filters, query, show
 from genokeeper.repeats.loci import Allele, RepeatCall
@@ -856,9 +857,11 @@ def test_an_unsettled_second_fxn_allele_is_no_carrier_answer(tmp_path: Path) -> 
     unsettled = _fxn_store(tmp_path / "a", Allele(220, (200, 240), 0, 3, 0), big)
     site = genotype(unsettled, None, gene="FXN").to_json()["sites"][0]
     assert site["answer"] == Answer.NEEDS_CONFIRMATION
+    assert site["audience"] == Audience.DOCTOR
     settled = _fxn_store(tmp_path / "b", Allele(9, (9, 9), 20, 0, 0), big)
     site = genotype(settled, None, gene="FXN").to_json()["sites"][0]
     assert site["answer"] == Answer.POSSIBLE_CARRIER
+    assert site["audience"] == Audience.FAMILY
 
 
 def test_a_conditions_own_genotype_is_shown_by_default_and_is_no_carrier_answer(

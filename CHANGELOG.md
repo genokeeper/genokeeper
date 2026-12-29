@@ -105,6 +105,11 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   tab, the filters, the open rows and your place, and the browser remembers the choice where it allows that.
   `--lang` and `GENOKEEPER_LANG` now set only the language the page first opens in. Explanations written in one
   language are shown in it on both.
+- **The dashboard opens with four groups: what to show a doctor, what to show whoever prescribes your medicines, what
+  matters for family planning, and what is only of interest.** They follow the thresholds you pick, and each opens
+  its results in the list below. An empty group says that it rules nothing out. A link that carries a search or a
+  topic opens with the groups folded to one line. They replace the "What stands out" lines, so a score in the top or
+  bottom tenth is no longer named above the list.
 - **Each row on the dashboard says how accurate it is and which ordinary test answers better**: the measured chance
   that the reading is wrong, or that nobody measured it, and, for example, a cholesterol blood test beside the
   cholesterol score or MLPA beside a deletion.
@@ -183,6 +188,8 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   chance of being false and the test that would confirm it. STRC, SDHA, SBDS and SHANK3 cannot be checked
   this way, and where much of a gene has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and others) the result says so.
   The ClinVar records behind each of these genes are now listed in `screen_genes_evidence.tsv` (BR-256).
+- The image that finds mobile-element insertions (Scramble) can be built on a network where bioconductor.org stalls: its R data
+  is fetched from a second address when the first fails. `bash scripts/bootstrap.sh` builds the image again (BR-087).
 - **23 more genes count for carrier status, 1,332 instead of 1,309 beside ACMG's own list**, after ClinGen's gene list
   of 2026-12-29: 24 are new (C1QC, C1S, CLDN19, CYP24A1, DARS1, EPRS1, SLC34A3, ST3GAL3 and VPS13A among them), and WNK1
   leaves because ClinGen now also names a dominant disease for it. The rule for GAA (Pompe disease) is ClinGen's version
