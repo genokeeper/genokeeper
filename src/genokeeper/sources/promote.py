@@ -80,8 +80,10 @@ def _paired(
             topic = s.get("topic") if s.get("kind") == Kind.FINDING else None
             predicted = s.get("source") == PREDICTED_TOOL
             single = s.get("kind") == Kind.NON_FINDING and gene not in carrier_list
-            # One copy under risks in a recessive gene: its record's diseases are dominant.
-            placed = topic == (Topic.RESEARCH if predicted else Topic.RISKS)
+            # One copy under risks in a recessive gene: its record's diseases are dominant;
+            # one under drugs is DPYD's (`evidence.dpyd`).
+            one_copy = (Topic.RESEARCH,) if predicted else (Topic.RISKS, Topic.DRUGS)
+            placed = topic in one_copy
             if topic == Topic.CARRIER or (mode == "AR" and (single or placed)):
                 paired.setdefault(gene, []).append(hit)
                 lifted |= mode == "AR" != gene_mode(gene, lists, inheritance.get(gene))
@@ -98,7 +100,7 @@ def _means(copies: LostCopies, number: int | None) -> str:
     return {1: copies.single, 2: copies.if_both, None: unknown}[number]
 
 
-def _loss_beside(loss: Hit, row: Row) -> str:
+def _loss_beside(loss: Hit, row: Row, small: Row) -> str:
     """What a small variant's row says of the `loss` beside it, in its own `row`'s words: its
     class's measured chance of being false, and what confirms it."""
     claim = json.loads(str(row.statement["claim"]))
@@ -111,8 +113,10 @@ def _loss_beside(loss: Hit, row: Row) -> str:
         chance=FALSE_CHANCE.format(100 * rate[0]) if rate else CHANCE_UNKNOWN,
         confirm=confirm[1],
     )
-    # The visible row of a DPYD pair is not the loss's, whose advice is on the drugs.
-    return _joined(note, DPYD_NOTE if row.statement["gene"] == "DPYD" else None)
+    # The visible row of a DPYD pair is not the loss's, whose advice is on the drugs, unless
+    # the `small` variant's row has its own (`evidence.dpyd`).
+    dpyd = row.statement["gene"] == "DPYD" and small.copies is None
+    return _joined(note, DPYD_NOTE if dpyd else None)
 
 
 def _joined(*reasons: object) -> str:
@@ -193,7 +197,8 @@ def promote_compound_hets(
             for loss in others(hit, hits[gene]):
                 if loss.noun != SMALL:
                     row = collected[loss.at[0]].rows[loss.at[1]]
-                    notes.setdefault(hit.at, {})[_loss_beside(loss, row)] = None
+                    small = collected[i].rows[j]
+                    notes.setdefault(hit.at, {})[_loss_beside(loss, row, small)] = None
                     said = SMALL_BESIDE_NOTE.format(noun=loss.noun)
                     notes.setdefault(loss.at, {})[said] = None
 

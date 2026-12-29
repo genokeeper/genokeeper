@@ -401,6 +401,9 @@ Each finding has these keys:
     copy. `one lost copy of this gene is enough to cause …, and ClinVar
     does not say whether this variant loses the copy`, on one copy that is no finding: never
     read it as "no risk"; a geneticist can judge the variant.
+    `this variant truncates DPYD, so one copy is damaged, …` (a finding under drugs): give the advice in the row, a DPD test (uracil in
+    blood) or a specialist before fluorouracil, capecitabine or tegafur; say that CPIC's guideline does not name the variant and that a normal PharmCAT
+    result for DPYD did not look at it; never call it a guideline's dose advice, and never tell the user to change a dose.
 - `effect` — null when the source gives none (ClinVar findings); any part may
   be null. Never derive an absolute risk from a relative one, or from a score:
   - `relative`: the effect as the source gives it:

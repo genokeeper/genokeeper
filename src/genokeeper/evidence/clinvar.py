@@ -247,7 +247,8 @@ class LostCopies:
 class ValidityGrade:
     """A ClinVar claim's kind, mapped level, the source's own level, reason, topic and alert,
     and the `inheritance` it was given, its gene's or its own disease's, which the gene
-    lists win over (`gene_mode`). `copies` is not yet in the reason (`LostCopies`)."""
+    lists win over (`gene_mode`). `copies` is not yet in the reason (`LostCopies`).
+    `drugs` are those the claim is about (`evidence.dpyd`)."""
 
     kind: Kind
     level: Validity | None
@@ -257,6 +258,7 @@ class ValidityGrade:
     alert: str | None
     inheritance: str | None = None
     copies: LostCopies | None = None
+    drugs: tuple[str, ...] = ()
 
 
 def stars(clnrevstat: str) -> int:

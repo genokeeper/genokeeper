@@ -24,6 +24,7 @@ from genokeeper.evidence.disease import (
     match_curation,
     parse_clndisdb,
 )
+from genokeeper.evidence.dpyd import dpyd_grade
 from genokeeper.evidence.pgx import cpic_actionable
 from genokeeper.genelists import GeneList, load_screen_genes
 from genokeeper.genotype.gvcf import Called
@@ -62,9 +63,15 @@ def withheld_entry(
 
 
 def clinvar_claim(
-    *, variation_id: int, clnsig: str, clnrevstat: str, condition: str
+    *,
+    variation_id: int,
+    clnsig: str,
+    clnrevstat: str,
+    condition: str,
+    drugs: Sequence[str] = (),
 ) -> str:
-    """The claim JSON of a ClinVar germline statement (schema `genomelab.claim/1`)."""
+    """The claim JSON of a ClinVar germline statement (schema `genomelab.claim/1`), with the
+    `drugs` it is about, as a gene result of PharmCAT's has them."""
     return json.dumps(
         {
             "schema": CLAIM_SCHEMA,
@@ -73,6 +80,7 @@ def clinvar_claim(
             "review_status": clnrevstat,
             "condition": condition,
             "variation_id": variation_id,
+            **({"drugs": [{"drug": d} for d in drugs]} if drugs else {}),
         }
     )
 
@@ -138,6 +146,7 @@ def clinvar_statement(
             clnsig=clnsig,
             clnrevstat=clnrevstat,
             condition=condition,
+            drugs=grade.drugs,
         ),
         "validity": None if grade.level is None else str(grade.level),
         "source_level": grade.source_level,
@@ -220,7 +229,7 @@ def grade_claim(
     )
     if curation.note:  # it names the badly rated disease already
         dominant = replace(dominant, passed=())
-    return grade_clinvar(
+    grade = grade_clinvar(
         clnsig=claim.clnsig,
         clnrevstat=claim.clnrevstat,
         gene=claim.gene,
@@ -240,6 +249,15 @@ def grade_claim(
         clinpgx=ctx.clinpgx,
         gene_calls=ctx.gene_calls,
         dominance=dominant,
+    )
+    if claim.gene != "DPYD":
+        return grade
+    return dpyd_grade(
+        grade,
+        clnsig=claim.clnsig,
+        consequence=claim.consequence,
+        vid=claim.vid,
+        dosage=called.dosage,
     )
 
 
