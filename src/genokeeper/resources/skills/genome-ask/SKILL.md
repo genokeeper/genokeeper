@@ -1093,7 +1093,7 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
 - A score for one sex only (`claim.sex`: prostate and testicular cancer, pelvic organ
   prolapse, and three research scores) is unassessed for the other, its reason starting `not applicable:`: say that the score is not for this
   person, never "unknown" and never a percentile. Where the reason starts `sex undetermined:`
-  the sex chromosomes do not clearly show one sex: say that the score was not given for that
+  the sex chromosomes do not clearly show one sex, or were not measured: say that the score was not given for that
   reason, and that the sex-chromosome dosage (`dosage:sex-chromosomes`) says what was seen. A
   store from a run before `claim.sex` gives such a score to anyone: for the other sex, do not
   quote it.

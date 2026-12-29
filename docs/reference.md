@@ -392,8 +392,8 @@ which refuses results it cannot verify) on a VCF of our calls at every chosen sc
 panel's ancestry positions (an unknown or low call has no row there), each score a finding with
 its percentile against the population you are closest to (one below 0.75 overlap is
 unassessed, what pgsc_calc computed kept under `claim.withheld`; one for the other sex, as prostate cancer's is
-for a woman, is "not applicable", and "sex undetermined" where the X and Y depths do not clearly show one sex or
-contradict the run's, with no percentile kept in either case), and APOE's diplotype from our
+for a woman, is "not applicable", and "sex undetermined" where the X and Y depths do not clearly show one sex,
+contradict the run's or could not be measured, with no percentile kept in either case), and APOE's diplotype from our
 calls at rs429358 and rs7412. A score counts upwards in its trait; where the low end is the
 unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity)
 its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
