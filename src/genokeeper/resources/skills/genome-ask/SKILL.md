@@ -434,8 +434,10 @@ Each finding has these keys:
   - `classification`: ClinVar's CLNSIG;
   - `review_status`: ClinVar's CLNREVSTAT;
   - `condition`: ClinVar's CLNDN; for a PharmGKB annotation, its phenotypes (the
-    conditions it was studied in), or null. On a risk of one copy, only what one copy can
-    cause; null where no source names it for this variant: then say so, and name no disease
+    conditions it was studied in), or null. On a risk of one copy, without the
+    diseases known to need two; one that stays can still need two where the sources are thin,
+    so check its inheritance before you call it the user's risk. Null where no source names a
+    disease of one copy for this variant: then say so, and name no disease
     as the user's risk;
   - `two_copies_condition`: only on such a row, the diseases ClinVar's record names that need
     two damaged copies. Never tell them as the user's own risk: one copy does not cause them,

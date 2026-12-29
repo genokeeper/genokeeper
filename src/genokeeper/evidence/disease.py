@@ -43,6 +43,10 @@ def _positive(curations: Sequence[Curation], diseases: frozenset[str]) -> bool:
     )
 
 
+def _undisputed(c: Curation) -> bool:
+    return c.classification.lower() not in NEGATIVE_VALIDITY
+
+
 def dominant_names(curations: Sequence[Curation]) -> tuple[str, ...]:
     """The diseases a positive curation among `curations` calls dominant."""
     return tuple(
@@ -154,20 +158,40 @@ def own_gene(
     return genes[0]
 
 
-def _needs_two(name: str, ids: frozenset[str], curations: Sequence[Curation]) -> bool:
-    """Whether the disease a record calls `name` needs two copies in the gene of
-    `curations`: its name says recessive, or each curation of its `ids` does. Never where the
-    name says dominant, whoever files it (MEFV's, "Dominant/Recessive"). A weak curation
-    counts, as it too says how; a disputed or refuted one does not."""
-    said = name.lower()
-    if _SAYS_DOMINANT.search(said):
-        return False
-    own = [
-        c.modes
-        for c in curations
-        if c.mondo in ids and c.classification.lower() not in NEGATIVE_VALIDITY
-    ]
-    return "recessive" in said or bool(own) and all(m == {"AR"} for m in own)
+def two_copy_names(
+    diseases: Sequence[frozenset[str]],
+    names: str,
+    rated: Sequence[Curation],
+    filed: Sequence[Curation],
+    *,
+    filings_count: bool,
+) -> tuple[str, ...]:
+    """A record's names that need two copies in its gene, on positive evidence only: the
+    name says recessive and not dominant, or ClinGen (`rated`) curates its MONDO ID as
+    recessive alone, with no submission to GenCC (`filed`) that calls it dominant and no
+    wider or narrower disease of its name that ClinGen does. Weak statements count, disputed
+    ones do not. Submitters alone, all agreeing, move a name only where `filings_count`:
+    KRT14's epidermolysis bullosa simplex, mostly dominant, has one, who says recessive."""
+
+    def needs_two(ids: frozenset[str], name: str) -> bool:
+        if _SAYS_DOMINANT.search(name.lower()) or "recessive" in name.lower():
+            return not _SAYS_DOMINANT.search(name.lower())
+        by_clingen, by_gencc = (
+            [c for c in given if c.mondo in ids and _undisputed(c)]
+            for given in (rated, filed)
+        )
+        kin = [
+            c
+            for c in filter(_undisputed, rated)
+            for own in by_clingen
+            if _subtype(own.name, c.name) or _subtype(c.name, own.name)
+        ]
+        proof = by_clingen or (by_gencc if filings_count else [])
+        against = any(c.modes & {"AD", "SD"} for c in [*by_gencc, *kin])
+        return bool(proof) and all(c.modes == {"AR"} for c in proof) and not against
+
+    named = zip(diseases, names.split("|"), strict=False)
+    return tuple(name for ids, name in named if needs_two(ids, name))
 
 
 @dataclass(frozen=True)
@@ -175,10 +199,10 @@ class Dominance:
     """What the diseases a record names say of one copy: `only`, whether each of them that
     ClinGen does not rate badly is curated dominant and nothing else, the `names` of
     those curated dominant or semidominant at all, and, where `only`, ClinGen's ratings of
-    the ones `passed` over; `recessive` are the record's own names, as it writes them, that need
-    two copies in this gene. Beside them, what the caller knows of the gene and the variant:
+    the ones `passed` over. Beside them, what the caller knows of the gene and the variant:
     `enough`, the dominant diseases ClinGen names for a gene whose one lost copy it calls
-    enough (None for any other gene), and `loses`, whether the variant loses the copy."""
+    enough (None for any other gene), `loses`, whether the variant loses the copy, and
+    `recessive`, the record's names that need two (`two_copy_names`)."""
 
     only: bool = False
     names: tuple[str, ...] = ()
@@ -204,10 +228,7 @@ def dominance(
     modes: list[frozenset[str]] = []
     dominant: list[str] = []
     passed: list[str] = []
-    recessive: list[str] = []
     for ids, name in zip(diseases, names.split("|"), strict=False):
-        if _needs_two(name, ids, [*rated, *known]):
-            recessive.append(name)
         if not ids:
             continue
         own = [c for c in supported if c.mondo in ids]
@@ -229,9 +250,4 @@ def dominance(
         if modes[-1] & {"AD", "SD"}:
             dominant.append(name.replace("_", " "))
     only = bool(modes) and all(m == {"AD"} for m in modes)
-    return Dominance(
-        only,
-        tuple(dominant),
-        tuple(passed) if only else (),
-        recessive=tuple(recessive),
-    )
+    return Dominance(only, tuple(dominant), tuple(passed) if only else ())

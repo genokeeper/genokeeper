@@ -9,6 +9,7 @@ import pytest
 from fixtures.run_context import run_context
 
 from genokeeper.evidence.clingen import Curation
+from genokeeper.evidence.gencc import gene_diseases
 from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim, ClaimSet
@@ -29,7 +30,7 @@ def _curation(
 
 ADPKD = "autosomal dominant polycystic kidney disease"
 CANCER = "ATM-related cancer predisposition"
-KNOWN = {
+CLINGEN = {
     "IFT140": [_curation(1, "AD", ADPKD), _curation(2, "AR", "a ciliopathy")],
     "ATM": [_curation(3, "AD", CANCER), _curation(4, "AR", "ataxia-telangiectasia")],
     # A gain of function, and no source says that one lost copy is enough.
@@ -41,24 +42,42 @@ KNOWN = {
     "LZTR1": [
         _curation(7, "AD", "Noonan syndrome"),
         _curation(8, "AD", "schwannomatosis"),
-        _curation(9, "AR", "Noonan syndrome 2"),
+        _curation(9, "AR", "LZTR1 deficiency"),
     ],
-    # A submitter files the first, dominant by its name, as recessive.
-    "MEFV": [
-        _curation(12, "AR", "familial Mediterranean fever, autosomal dominant"),
-        _curation(13, "SD", "familial Mediterranean fever"),
-    ],
+    "MEFV": [_curation(13, "SD", "familial Mediterranean fever")],
     "RAD51C": [_curation(14, "AR", "Fanconi anemia group O", "Limited")],
-    "EDN3": [
-        _curation(15, "AR", "Waardenburg syndrome 4B", "Moderate"),
-        _curation(15, "AD", "Waardenburg syndrome 4B", "Limited"),
-    ],
     "TRIM63": [
         _curation(16, "AR", "cardiomyopathy", "Moderate"),
         _curation(16, "AD", "cardiomyopathy", "Disputed"),
     ],
     # Only the loss of its last exons causes it.
     "EPCAM": [_curation(10, "AD", "Lynch syndrome"), _curation(11, "AR", "diarrhea")],
+    "PAX3": [_curation(17, "AD", "Waardenburg syndrome")],
+    "JPH2": [
+        _curation(18, "AD", "dilated cardiomyopathy"),
+        _curation(19, "AR", "cardiomyopathy, dilated, 2E"),
+    ],
+    "TTN": [
+        _curation(20, "AR", "TTN-related myopathy"),
+        _curation(21, "AD", "TTN-related myopathy, dominant-negative"),
+    ],
+    "GP1BA": [_curation(22, "AR", "Bernard-Soulier syndrome")],
+    "SLC4A1": [_curation(23, "AR", "renal tubular acidosis")],
+}
+# What GenCC's submitters file, one by one.
+GENCC = {
+    "IFT140": [
+        _curation(24, "AR", "short-rib thoracic dysplasia 9", "Strong"),
+        _curation(24, "AR", "short-rib thoracic dysplasia 9", "Limited"),
+        _curation(25, "AR", "Leber congenital amaurosis", "Strong"),
+        _curation(25, "AD", "Leber congenital amaurosis", "Limited"),
+    ],
+    # A submitter files the first, dominant by its name, as recessive.
+    "MEFV": [_curation(12, "AR", "familial Mediterranean fever, autosomal dominant")],
+    "KRT14": [_curation(26, "AR", "epidermolysis bullosa simplex", "Moderate")],
+    "PAX3": [_curation(27, "AR", "Waardenburg syndrome type 3", "Strong")],
+    "GP1BA": [_curation(22, "AD", "Bernard-Soulier syndrome", "Limited")],
+    "SLC4A1": [_curation(23, "AD", "renal tubular acidosis", "Disputed")],
 }
 
 
@@ -73,9 +92,10 @@ def _claims(
     """The claims of a run that carries `records` (MONDO numbers, names) of `gene`."""
     ctx = replace(
         run_context(tmp_path, male=False),
-        curations=KNOWN,
-        diseases=KNOWN,
-        gene_level=dict.fromkeys(KNOWN, "Definitive"),
+        curations=CLINGEN,
+        diseases=gene_diseases(CLINGEN, GENCC),
+        submissions=GENCC,
+        gene_level=dict.fromkeys(CLINGEN, "Definitive"),
         inheritance={"IFT140": "AR"},
         haploinsufficient=frozenset({"ATM"}),
     )
@@ -107,7 +127,7 @@ def _claims(
     return [json.loads(str(row.statement["claim"])) for row in out.rows]
 
 
-CILIOPATHY = ("2 2", "Saldino-Mainzer_dysplasia|Retinitis_pigmentosa_80")
+CILIOPATHY = ("24 24", "Saldino-Mainzer_dysplasia|Retinitis_pigmentosa_80")
 
 
 @pytest.mark.parametrize(
@@ -123,7 +143,7 @@ CILIOPATHY = ("2 2", "Saldino-Mainzer_dysplasia|Retinitis_pigmentosa_80")
         # Nothing needs two copies here, and the gene's own mode places it: as it was.
         ("ATM", "0", "not_provided", "not_provided", None),
         ("SLC12A6", "6", "Andermann_syndrome", None, "Andermann_syndrome"),
-        ("LZTR1", "9", "Noonan_syndrome_2", None, "Noonan_syndrome_2"),
+        ("LZTR1", "9", "LZTR1_deficiency", None, "LZTR1_deficiency"),
         ("EPCAM", "11", "Diarrhea_5", None, "Diarrhea_5"),
         # A name that says dominant never needs two copies, whoever files it as recessive.
         ("MEFV", "12", "FMF,_autosomal_dominant", "FMF,_autosomal_dominant", None),
@@ -137,8 +157,17 @@ CILIOPATHY = ("2 2", "Saldino-Mainzer_dysplasia|Retinitis_pigmentosa_80")
         ("ATM", "4", "SMA,_leg-predominant", CANCER, "SMA,_leg-predominant"),
         # Weak evidence says how a disease is inherited too; disputed evidence does not.
         ("RAD51C", "14", "Fanconi_anemia_O", None, "Fanconi_anemia_O"),
-        ("EDN3", "15", "Waardenburg_4B", "Waardenburg_4B", None),
         ("TRIM63", "16", "Cardiomyopathy", None, "Cardiomyopathy"),
+        ("GP1BA", "22", "Bernard-Soulier", "Bernard-Soulier", None),
+        ("SLC4A1", "23", "Acidosis", None, "Acidosis"),
+        # Submitters alone move no name (ClinVar 1048025, 4214)...
+        ("KRT14", "26", "EB_simplex", "EB_simplex", None),
+        ("PAX3", "27", "Waardenburg_3", "Waardenburg_3", None),
+        # ...but in IFT140, and there only where all of them agree.
+        ("IFT140", "25", "Leber", f"{ADPKD}|Leber", None),
+        # ClinGen calls a wider or a narrower disease of the name dominant.
+        ("JPH2", "19", "Cardiomyopathy_2E", "Cardiomyopathy_2E", None),
+        ("TTN", "20", "Myopathy", "Myopathy", None),
         # A name that says so, without an ID anybody rates.
         (
             "ATM",

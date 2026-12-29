@@ -146,7 +146,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-284](bugs/BR-284.md) | low | evidence | A deletion's edge counts as near exact also where the caller says it is not | 2026-12-29 |
 | [BR-285](bugs/BR-285.md) | medium | evidence | One predicted loss is no finding in a gene whose one-copy disease rests on its curation, not on ClinGen's dosage score | 2026-12-29 |
 | [BR-290](bugs/BR-290.md) | medium | polygenic scores | Two polygenic scores are graded limited in one group each because it is not known whether the people tested took part in building the score | 2026-12-29 |
-| [BR-291](bugs/BR-291.md) | low | evidence | Some risks of one copy are still headed with a disease of two, or lose one of one copy | 2026-12-29 |
+| [BR-291](bugs/BR-291.md) | low | evidence | Many risks of one copy are still headed with a disease that needs two | 2026-12-29 |
 
 ## Partially fixed (15)
 

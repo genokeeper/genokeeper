@@ -24,9 +24,10 @@ from genokeeper.evidence.disease import (
     dominant_names,
     match_curation,
     parse_clndisdb,
+    two_copy_names,
 )
 from genokeeper.evidence.pgx import drug_row_actionable
-from genokeeper.genelists import GeneList, load_screen_genes
+from genokeeper.genelists import GeneList, gene_mode, load_screen_genes
 from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim, ClaimSet
@@ -221,8 +222,18 @@ def grade_claim(
     enough = dominant_names(rated) if scored or counts else None
     if loses and enough is None and stars(claim.clnrevstat) < 3:
         dominant = replace(dominant, only=False)
-    dominant = replace(dominant, enough=enough, loses=loses)
     inheritance = ctx.inheritance.get(claim.gene)
+    # In a recessive gene the risk of one copy is this table's word alone (IFT140), so there
+    # submitters who all say recessive are enough to keep its other diseases apart (BR-282).
+    listed_here = counts and gene_mode(claim.gene, ctx.lists, inheritance) == "AR"
+    two = two_copy_names(
+        named,
+        claim.condition,
+        rated,
+        ctx.submissions.get(claim.gene, []),
+        filings_count=listed_here,
+    )
+    dominant = replace(dominant, enough=enough, loses=loses, recessive=two)
     if claim.variation_id == FACTOR_V_LEIDEN:
         inheritance = "AD"  # its thrombophilia's; F5 is in no list and not in CGD
     curation = match_curation(

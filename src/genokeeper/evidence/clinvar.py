@@ -245,8 +245,8 @@ class LostCopies:
 
 @dataclass(frozen=True)
 class Heading:
-    """What a risk of one copy is headed with: the diseases `one` copy can cause (None: no
-    source names one for this variant), and those of the record's names that need `two`."""
+    """What a risk of one copy is headed with: the diseases of `one` copy, and any not known
+    to need two (None: none is named), and those of the record's names that need `two`."""
 
     one: str | None
     two: str | None
