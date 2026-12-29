@@ -202,6 +202,13 @@ WATCH_NOTE = """\
   diagnosis, in the title or the text.
 """
 
+# Added the same way for a genetic score for what a laboratory measures in blood.
+LAB_NOTE = """\
+- This one is a genetic score, not a blood test: nobody has measured the value. In the title and
+  the text call it the genetic score for it, and say that only a laboratory can tell the value.
+  Never say that the person's value is, or tends to be, high, low, raised, reduced or normal.
+"""
+
 type Ask = Callable[[str], str]
 
 
@@ -237,15 +244,18 @@ class Rejected:
 
 def grounding(finding: dict[str, Any], medlineplus: MedlinePlus | None) -> list[Source]:
     """The finding's own source (its claim, without a local file's absolute path such as a
-    REViewer image's: it names the user's home, and without what a table withheld, which
-    no explanation states), then the MedlinePlus summaries of its
+    REViewer image's: it names the user's home, without what a table withheld, which
+    no explanation states, and without which end of a blood value is the unfavourable one,
+    where only a genetic score for it is known), then the MedlinePlus summaries of its
     gene and of each `|`-separated part of its claim's condition that names one."""
     claim = finding["claim"]
     if isinstance(claim, dict):
         claim = {
             k: v
             for k, v in claim.items()
-            if k != WITHHELD and not (isinstance(v, str) and v.startswith("/"))
+            if k != WITHHELD
+            and not (isinstance(v, str) and v.startswith("/"))
+            and not (k == "unfavourable" and claim.get("lab_test"))
         }
     sources = [Source(finding["id"], json.dumps(claim, sort_keys=True))]
     if medlineplus is None:
@@ -269,7 +279,7 @@ def prompt(
     """The instructions in `lang` and `tone`, then the finding's facts and the sources (each
     its id and text, not its version) as JSON. The facts keep the call's or gene call's warnings and
     what dosage means on chrX, chrY and chrM, not `p_wrong`; a watch item's add its `kind`,
-    and its instructions `WATCH_NOTE`."""
+    and its instructions `WATCH_NOTE`; a score for a blood test's, `LAB_NOTE`."""
     facts = {
         key: finding[key]
         for key in (
@@ -307,6 +317,8 @@ def prompt(
         # Only a watch item's facts name its kind, so a finding's prompt keeps its bytes.
         facts["kind"] = finding["kind"]
         instructions = instructions.replace(_FACTS_HEAD, WATCH_NOTE + _FACTS_HEAD)
+    if (finding["claim"] or {}).get("lab_test"):
+        instructions = instructions.replace(_FACTS_HEAD, LAB_NOTE + _FACTS_HEAD)
     document = {
         "finding": facts,
         "sources": [{"id": s.id, "text": s.text} for s in sources],

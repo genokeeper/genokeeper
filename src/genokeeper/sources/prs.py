@@ -49,7 +49,7 @@ from genokeeper.prs.pgsc import (
     ScoreResult,
     apoe_genotype,
 )
-from genokeeper.prs.scores import NotCovered, ResearchScore, Score
+from genokeeper.prs.scores import MIXED, NotCovered, ResearchScore, Score
 from genokeeper.sex import Sex
 from genokeeper.sources import Collected, Fields, Row, RunContext
 from genokeeper.sources.panel import (
@@ -122,7 +122,15 @@ def prs_validity(score: Score, result: ScoreResult) -> tuple[Validity, str | Non
     """Moderate when the score has a PGS Catalog evaluation in the population pgsc_calc
     finds the user closest to, assigned with confidence; limited, with why, otherwise."""
     if result.population not in score.evaluation_ancestry:
-        return Validity.LIMITED, f"no PGS Catalog evaluation in {result.population}"
+        # Of the evaluations listed, not of the catalog: it may hold one this list leaves out.
+        known = sorted(score.evaluation_ancestry - {MIXED})
+        return Validity.LIMITED, (
+            f"the evaluations listed for it are in {', '.join(known)}, none in"
+            f" {result.population}, where it is likely less accurate"
+            if known
+            else "the evaluations listed for it are in samples of mixed ancestry, none in"
+            f" {result.population} alone"
+        )
     if result.low_confidence:
         return Validity.LIMITED, (
             f"closest population {result.population} assigned with low confidence"

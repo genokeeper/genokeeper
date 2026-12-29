@@ -66,6 +66,7 @@ from genokeeper.sources.prs import (
     PrsSource,
     ResearchScoreSource,
     decile,
+    prs_validity,
 )
 from genokeeper.store.db import (
     Level,
@@ -983,7 +984,15 @@ def test_no_percentile_at_a_passing_rate_says_so(tmp_path: Path) -> None:
     [
         ("EUR", False, "moderate", None),
         ("MID", False, "moderate", None),
-        ("EAS", False, "limited", "no PGS Catalog evaluation in EAS"),
+        (
+            "EAS",
+            False,
+            "limited",
+            (
+                "the evaluations listed for it are in AFR, AMR, EUR, MID, none in EAS, where"
+                " it is likely less accurate"
+            ),
+        ),
         ("EUR", True, "limited", "closest population EUR assigned with low confidence"),
     ],
 )
@@ -1055,6 +1064,13 @@ def test_a_caution_ends_the_reason_of_a_scored_row(tmp_path: Path) -> None:
     assert row["reason"] == f"{DECILE_REASON}; a rare disease"
 
 
+def test_a_score_evaluated_only_in_mixed_samples_says_so() -> None:
+    score = replace(CAD, evaluations=(("PPM000001", "mixed"),))
+    assert prs_validity(score, _result(0.9, "EUR"))[1] == (
+        "the evaluations listed for it are in samples of mixed ancestry, none in EUR alone"
+    )
+
+
 @pytest.mark.parametrize("rate", [0.9, 0.6])
 def test_a_score_for_a_laboratory_test_says_first_that_it_is_none(
     rate: float, tmp_path: Path
@@ -1067,6 +1083,23 @@ def test_a_score_for_a_laboratory_test_says_first_that_it_is_none(
     row = _statement(con, f"pgsc_calc:{CAD.pgs_id}")
     assert row["reason"].startswith(f"{LAB_MARK}; ")
     assert json.loads(row["claim"])["lab_test"] is True
+
+
+@pytest.mark.parametrize("rate", [0.9, 0.6])
+def test_a_research_score_for_a_laboratory_test_says_so_first_too(
+    rate: float, tmp_path: Path
+) -> None:
+    """The skill knows these rows by the claim's `lab_test`; the mark comes before an overlap
+    under the limit."""
+    score = next(s for s in load_research_scores() if s.condition == "total bilirubin")
+    result = ScoreResult(score.pgs_id, 50.0, 0.0, "AFR", False, rate, 0.0)
+    source = ResearchScoreSource(scores=[score], results={score.pgs_id: result})
+    (row,) = source.collect(_context(tmp_path, "r1")).rows
+    reason = str(row.statement["reason"])
+    assert reason.startswith(f"{LAB_MARK}; ")
+    assert ("score overlap 0.60, below 0.75" in reason) == (rate < 0.75)
+    assert "22% of African" in reason and "none in AFR" not in reason
+    assert json.loads(str(row.statement["claim"]))["lab_test"] is True
 
 
 # Words that would read as a verdict on a blood value, and the units of one.

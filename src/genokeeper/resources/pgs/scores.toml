@@ -14,6 +14,8 @@
 # development_ancestry: the catalog's ancestry distribution of the GWAS and of the score's
 # development sample, in its own codes (MAE multi-ancestry including European, MAO
 # excluding European, GME Greater Middle Eastern, ASN Asian unspecified).
+# why (a research score's): an accuracy in it names the ancestry it was measured in, and gives
+# the other ancestries' where the catalog has them.
 # licence: the catalog's licence field, verbatim.
 # sex: "male" or "female" for a score of a condition only one sex can have, or one built and
 # tested in one sex only (male-pattern baldness); else left out.
@@ -812,9 +814,9 @@ condition = "years of education"
 trait_efo = "EFO_0011015"  # educational attainment
 publication = "Ding Y et al., Nature 2023, doi:10.1038/s41586-023-06079-4"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM017501", "EUR"], ["PPM017585", "EUR"], ["PPM017669", "EUR"], ["PPM017753", "mixed"], ["PPM017921", "CSA"], ["PPM018005", "EAS"], ["PPM018089", "AFR"], ["PPM018173", "AFR"]]
+evaluations = [["PPM017501", "EUR"], ["PPM017585", "EUR"], ["PPM017669", "EUR"], ["PPM017753", "MID"], ["PPM017921", "CSA"], ["PPM018005", "EAS"], ["PPM018089", "AFR"], ["PPM018173", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "trained and evaluated only in UK Biobank (partial R2 3% in Europeans; Ding 2023), so no independent evaluation; within families, education GWAS effects shrink by about half (Howe 2022)"
+why = "trained and evaluated only in UK Biobank (partial R2 3% in Europeans, 0 to 1% in other ancestries; Ding 2023), so no independent evaluation; within families, education GWAS effects shrink by about half (Howe 2022)"
 
 [[research_score]]
 pgs_id = "PGS002231"  # portability-ldpred2_years_of_edu, 950,845 variants, LDpred2 (bigsnpr)
@@ -822,9 +824,9 @@ condition = "years of education"
 trait_efo = "EFO_0011015"  # educational attainment
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM012694", "EUR"], ["PPM012695", "EUR"], ["PPM012696", "EUR"], ["PPM012697", "mixed"], ["PPM012698", "CSA"], ["PPM012699", "EAS"], ["PPM012700", "AFR"], ["PPM012701", "AFR"]]
+evaluations = [["PPM012694", "EUR"], ["PPM012695", "EUR"], ["PPM012696", "EUR"], ["PPM012697", "MID"], ["PPM012698", "CSA"], ["PPM012699", "EAS"], ["PPM012700", "AFR"], ["PPM012701", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "trained and evaluated only in UK Biobank (partial r 0.20, about 4% of the variance, in held-out Europeans; Prive 2022), so no independent evaluation; within families, education GWAS effects shrink by about half (Howe 2022)"
+why = "trained and evaluated only in UK Biobank (partial r 0.20, about 4% of the variance, in held-out Europeans, 0.02 to 0.12 in other ancestries; Prive 2022), so no independent evaluation; within families, education GWAS effects shrink by about half (Howe 2022)"
 
 [[research_score]]
 pgs_id = "PGS002786"  # BD_SDPR, 948,996 variants, SDPR
@@ -854,7 +856,7 @@ publication = "Weissbrod O et al., Nat Genet 2022, doi:10.1038/s41588-022-01036-
 development_ancestry = "GWAS EUR 100%"
 evaluations = [["PPM013107", "AFR"], ["PPM013156", "EAS"], ["PPM013205", "EUR"], ["PPM013254", "CSA"], ["PPM038319", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "trained on a UK Biobank GWAS and evaluated only in UK Biobank (incremental R2 3.1% in Europeans; Weissbrod 2022), so no independent evaluation"
+why = "trained on a UK Biobank GWAS and evaluated only in UK Biobank (incremental R2 3.1% in Europeans, 2.4% in South Asian, 1% in East Asian and 0.3% in African people; Weissbrod 2022), so no independent evaluation"
 
 [[research_score]]
 pgs_id = "PGS004451"  # disease.F41.score, 1,059,939 variants, LDpred2
@@ -872,9 +874,9 @@ condition = "chronotype (a high percentile means more of an evening person)"
 trait_efo = "EFO_0008328"  # chronotype measurement
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM012519", "EUR"], ["PPM012520", "EUR"], ["PPM012521", "EUR"], ["PPM012522", "mixed"], ["PPM012523", "CSA"], ["PPM012524", "EAS"], ["PPM012525", "AFR"], ["PPM012526", "AFR"]]
+evaluations = [["PPM012519", "EUR"], ["PPM012520", "EUR"], ["PPM012521", "EUR"], ["PPM012522", "MID"], ["PPM012523", "CSA"], ["PPM012524", "EAS"], ["PPM012525", "AFR"], ["PPM012526", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "trained and evaluated only in UK Biobank (partial r 0.22 in held-out Europeans; Prive 2022), so no independent evaluation"
+why = "trained and evaluated only in UK Biobank (partial r 0.22 in held-out Europeans, 0.07 to 0.16 in other ancestries; Prive 2022), so no independent evaluation"
 
 [[research_score]]
 pgs_id = "PGS000205"  # RISK_PC_COGA, 1,110,737 variants, PRS-CS
@@ -904,7 +906,7 @@ publication = "Monti R et al., Am J Hum Genet 2024, doi:10.1016/j.ajhg.2024.06.0
 development_ancestry = "GWAS EUR 63.1%, EAS 27.5%, AFR 7.4%, SAS 2%, AMR 0.1%; development EUR 100%"
 evaluations = [["PPM019856", "CSA"], ["PPM019857", "CSA"], ["PPM019858", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "no European evaluation outside UK Biobank, its training cohort (R2 0.09 in Europeans; Monti 2024); its one other evaluation labelled European, in Genes & Health (R2 0.08), is a British Bangladeshi and Pakistani cohort"
+why = "no European evaluation outside UK Biobank, its training cohort (R2 0.09 in Europeans, 0.07 in South Asian people; Monti 2024); its one other evaluation labelled European, in Genes & Health (R2 0.08), is a British Bangladeshi and Pakistani cohort"
 lab_test = true
 
 [[research_score]]
@@ -913,9 +915,9 @@ condition = "apolipoprotein B"
 trait_efo = "EFO_0004615"  # apolipoprotein B measurement
 publication = "Ding Y et al., Nature 2023, doi:10.1038/s41586-023-06079-4"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM017420", "EUR"], ["PPM017504", "EUR"], ["PPM017588", "EUR"], ["PPM017672", "mixed"], ["PPM017840", "CSA"], ["PPM017924", "EAS"], ["PPM018008", "AFR"], ["PPM018092", "AFR"]]
+evaluations = [["PPM017420", "EUR"], ["PPM017504", "EUR"], ["PPM017588", "EUR"], ["PPM017672", "MID"], ["PPM017840", "CSA"], ["PPM017924", "EAS"], ["PPM018008", "AFR"], ["PPM018092", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "trained and evaluated only in UK Biobank (partial R2 0.15 in Europeans; Ding 2023), so no independent evaluation"
+why = "trained and evaluated only in UK Biobank (partial R2 0.15 in Europeans, 0.06 to 0.12 in other ancestries; Ding 2023), so no independent evaluation"
 lab_test = true
 
 [[research_score]]
@@ -935,7 +937,7 @@ low_unfavourable = true
 trait_efo = "EFO_0006941"  # grip strength measurement
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM011991", "EUR"], ["PPM011992", "EUR"], ["PPM011993", "EUR"], ["PPM011994", "mixed"], ["PPM011995", "CSA"], ["PPM011996", "EAS"], ["PPM011997", "AFR"], ["PPM011998", "AFR"]]
+evaluations = [["PPM011991", "EUR"], ["PPM011992", "EUR"], ["PPM011993", "EUR"], ["PPM011994", "MID"], ["PPM011995", "CSA"], ["PPM011996", "EAS"], ["PPM011997", "AFR"], ["PPM011998", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 why = "trained and evaluated only in UK Biobank on hand grip strength (partial r 0.26 in held-out Europeans, 0.08 to 0.20 in other ancestries; Prive 2022), so no independent evaluation"
 
@@ -968,7 +970,7 @@ low_unfavourable = true
 trait_efo = "EFO_0004995"  # lean body mass
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM012191", "EUR"], ["PPM012192", "EUR"], ["PPM012193", "EUR"], ["PPM012194", "mixed"], ["PPM012195", "CSA"], ["PPM012196", "EAS"], ["PPM012197", "AFR"], ["PPM012198", "AFR"]]
+evaluations = [["PPM012191", "EUR"], ["PPM012192", "EUR"], ["PPM012193", "EUR"], ["PPM012194", "MID"], ["PPM012195", "CSA"], ["PPM012196", "EAS"], ["PPM012197", "AFR"], ["PPM012198", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 why = "trained and evaluated only in UK Biobank on whole body fat-free mass (partial r 0.45 in held-out Europeans, 0.19 to 0.38 in other ancestries; Prive 2022), so no independent evaluation; also on hearing difficulty"
 
@@ -978,7 +980,7 @@ condition = "pulse rate"
 trait_efo = "OBA_1001087"  # heart rate
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM012391", "EUR"], ["PPM012392", "EUR"], ["PPM012393", "EUR"], ["PPM012394", "mixed"], ["PPM012395", "CSA"], ["PPM012396", "EAS"], ["PPM012397", "AFR"], ["PPM012398", "AFR"]]
+evaluations = [["PPM012391", "EUR"], ["PPM012392", "EUR"], ["PPM012393", "EUR"], ["PPM012394", "MID"], ["PPM012395", "CSA"], ["PPM012396", "EAS"], ["PPM012397", "AFR"], ["PPM012398", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 why = "trained and evaluated only in UK Biobank on pulse rate (partial r 0.27 in held-out Europeans, 0.14 to 0.27 in other ancestries; Prive 2022) and on heart-rate response to beta blockers (2,157 UK Biobank Europeans; Sadler), so no independent evaluation"
 
@@ -988,7 +990,7 @@ condition = "body fat percentage"
 trait_efo = "EFO_0007800"  # body fat percentage
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM011919", "EUR"], ["PPM011920", "EUR"], ["PPM011921", "EUR"], ["PPM011922", "mixed"], ["PPM011923", "CSA"], ["PPM011924", "EAS"], ["PPM011925", "AFR"], ["PPM011926", "AFR"], ["PPM020899", "AFR"]]
+evaluations = [["PPM011919", "EUR"], ["PPM011920", "EUR"], ["PPM011921", "EUR"], ["PPM011922", "MID"], ["PPM011923", "CSA"], ["PPM011924", "EAS"], ["PPM011925", "AFR"], ["PPM011926", "AFR"], ["PPM020899", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 why = "trained and evaluated only in UK Biobank on body fat percentage (partial r 0.34 in held-out Europeans, 0.15 to 0.29 in other ancestries; Prive 2022), so no independent evaluation; outside it only raised coronary lesions in PDAY and hearing difficulty"
 
@@ -1008,7 +1010,7 @@ condition = "waist circumference"
 trait_efo = "OBA_1001085"  # waist circumference
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM012455", "EUR"], ["PPM012456", "EUR"], ["PPM012457", "EUR"], ["PPM012458", "mixed"], ["PPM012459", "CSA"], ["PPM012460", "EAS"], ["PPM012461", "AFR"], ["PPM012462", "AFR"]]
+evaluations = [["PPM012455", "EUR"], ["PPM012456", "EUR"], ["PPM012457", "EUR"], ["PPM012458", "MID"], ["PPM012459", "CSA"], ["PPM012460", "EAS"], ["PPM012461", "AFR"], ["PPM012462", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 why = "trained and evaluated only in UK Biobank on waist circumference (partial r 0.32 in held-out Europeans, 0.13 to 0.26 in other ancestries; Prive 2022), so no independent evaluation; also on hearing difficulty"
 
@@ -1028,7 +1030,7 @@ condition = "overweight and obesity"
 trait_efo = "MONDO_0011122"  # obesity disorder
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM011135", "EUR"], ["PPM011136", "EUR"], ["PPM011137", "EUR"], ["PPM011138", "mixed"], ["PPM011139", "CSA"], ["PPM011140", "EAS"], ["PPM011141", "AFR"], ["PPM011142", "AFR"]]
+evaluations = [["PPM011135", "EUR"], ["PPM011136", "EUR"], ["PPM011137", "EUR"], ["PPM011138", "MID"], ["PPM011139", "CSA"], ["PPM011140", "EAS"], ["PPM011141", "AFR"], ["PPM011142", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 why = "trained and evaluated only in UK Biobank on its phecode for overweight, obesity and other hyperalimentation (partial r 0.08 in held-out Europeans, 0.01 to 0.08 in other ancestries; Prive 2022), so no independent evaluation; also on hearing difficulty"
 
@@ -1130,9 +1132,9 @@ condition = "Dupuytren's contracture"
 trait_efo = "EFO_0004229"  # Dupuytren Contracture
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM011593", "EUR"]]
+evaluations = [["PPM011593", "EUR"], ["PPM011596", "MID"], ["PPM011597", "CSA"], ["PPM011598", "AFR"], ["PPM011599", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "trained and evaluated only in UK Biobank (partial correlation 0.08 in 18,971 Europeans; Privé 2022), so no independent evaluation"
+why = "trained and evaluated only in UK Biobank (partial correlation 0.08 in 18,971 Europeans, -0.03 to 0.05 in other ancestries, so next to nothing there; Privé 2022), so no independent evaluation"
 
 [[research_score]]
 pgs_id = "PGS002093"  # portability-ldpred2_735.3, 773,461 variants, LDpred2 (bigsnpr)
@@ -1140,9 +1142,9 @@ condition = "hallux valgus (bunion)"
 trait_efo = "HP_0001822"  # Hallux valgus
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM011600", "EUR"]]
+evaluations = [["PPM011600", "EUR"], ["PPM011603", "MID"], ["PPM011604", "CSA"], ["PPM011605", "EAS"], ["PPM011606", "AFR"], ["PPM011607", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "trained and evaluated only in UK Biobank (partial correlation 0.05 in 19,732 Europeans; Privé 2022), so no independent evaluation"
+why = "trained and evaluated only in UK Biobank (partial correlation 0.05 in 19,732 Europeans, 0.00 to 0.04 in other ancestries, so next to nothing there; Privé 2022), so no independent evaluation"
 
 [[research_score]]
 pgs_id = "PGS002225"  # portability-ldpred2_snoring, 913,306 variants, LDpred2 (bigsnpr)
@@ -1150,9 +1152,9 @@ condition = "snoring"
 trait_efo = "EFO_0008341"  # snoring measurement
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM012646", "EUR"]]
+evaluations = [["PPM012646", "EUR"], ["PPM012649", "MID"], ["PPM012650", "CSA"], ["PPM012651", "EAS"], ["PPM012652", "AFR"], ["PPM012653", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "trained and evaluated only in UK Biobank (partial correlation 0.13 in 18,616 Europeans; Privé 2022), so no independent evaluation"
+why = "trained and evaluated only in UK Biobank (partial correlation 0.13 in 18,616 Europeans, 0.07 to 0.10 in other ancestries; Privé 2022), so no independent evaluation"
 
 [[research_score]]
 pgs_id = "PGS002204"  # portability-ldpred2_M_less_hair, 593,179 variants, LDpred2 (bigsnpr)
@@ -1160,9 +1162,9 @@ condition = "male-pattern baldness"
 trait_efo = "EFO_0007825"  # balding measurement
 publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM012479", "EUR"]]
+evaluations = [["PPM012479", "EUR"], ["PPM012482", "MID"], ["PPM012483", "CSA"], ["PPM012484", "EAS"], ["PPM012485", "AFR"], ["PPM012486", "AFR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "trained and evaluated only in UK Biobank (partial correlation 0.46 in 4,285 Europeans; Privé 2022), so no independent evaluation"
+why = "trained and evaluated only in UK Biobank (partial correlation 0.46 in 4,285 Europeans, 0.18 to 0.38 in other ancestries; Privé 2022), so no independent evaluation"
 sex = "male"
 
 [[research_score]]
@@ -1171,9 +1173,9 @@ condition = "allergic rhinitis (hay fever)"
 trait_efo = "MONDO_0005324"  # seasonal allergic rhinitis
 publication = "Tanigawa Y et al., PLoS Genet 2022, doi:10.1371/journal.pgen.1010105"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM008802", "EUR"]]
+evaluations = [["PPM008802", "EUR"], ["PPM008803", "CSA"], ["PPM008800", "AFR"], ["PPM008801", "EAS"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "only 349 variants, below the rule's 100,000, trained and evaluated only in UK Biobank (AUROC 0.55 without age and sex; Tanigawa 2022)"
+why = "only 349 variants, below the rule's 100,000, trained and evaluated only in UK Biobank (AUROC 0.55 without age and sex in Europeans, 0.52 to 0.54 in other ancestries; Tanigawa 2022)"
 
 [[research_score]]
 pgs_id = "PGS000947"  # GBE_BIN_FC1006149, 1,648 variants, snpnet
@@ -1181,9 +1183,9 @@ condition = "mouth ulcers"
 trait_efo = "HP_0000155"  # Oral ulcer
 publication = "Tanigawa Y et al., PLoS Genet 2022, doi:10.1371/journal.pgen.1010105"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM007561", "EUR"]]
+evaluations = [["PPM007561", "EUR"], ["PPM007562", "CSA"], ["PPM007559", "AFR"], ["PPM007560", "EAS"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "only 1,648 variants, below the rule's 100,000, trained and evaluated only in UK Biobank (AUROC 0.56 without age and sex; Tanigawa 2022)"
+why = "only 1,648 variants, below the rule's 100,000, trained and evaluated only in UK Biobank (AUROC 0.56 without age and sex in Europeans, 0.51 to 0.59 in other ancestries; Tanigawa 2022)"
 
 [[research_score]]
 pgs_id = "PGS002292"  # PRS36_KC, 36 variants, Genome-wide significant variants
@@ -1248,7 +1250,7 @@ publication = "Pazoki R et al., Nat Commun 2021, doi:10.1038/s41467-021-22338-2"
 development_ancestry = "GWAS EUR 100%; development EUR 100%"
 evaluations = [["PPM002176", "EUR"], ["PPM002173", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it is associated with ALT in 3,620 Finns born in 1966, odds ratio 1.72 (Pazoki 2021), and the catalog does not say how much of the differences between people it explains; only 150 variants, below the rule's 100,000"
+why = "it explains about 10% of the differences between people of European ancestry (330 British police staff of the Airwave study; Pazoki 2021); only 150 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1257,9 +1259,9 @@ condition = "aspartate aminotransferase (AST)"
 trait_efo = "EFO_0004736"  # aspartate aminotransferase measurement
 publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM007294", "EUR"]]
+evaluations = [["PPM007294", "EUR"], ["PPM007293", "CSA"], ["PPM007290", "AFR"], ["PPM007291", "EAS"]]
 licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
-why = "it explains about 3% of the differences between people, and was tested only in UK Biobank, the cohort it was built in (64,238 people kept out of the training; Sinnott-Armstrong 2021); only 12,829 variants, below the rule's 100,000"
+why = "it explains about 3% of the differences between people of European ancestry, 3% of South Asian, 0.4% of African and 1.5% of East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); only 12,829 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1270,7 +1272,7 @@ publication = "Pazoki R et al., Nat Commun 2021, doi:10.1038/s41467-021-22338-2"
 development_ancestry = "GWAS EUR 100%; development EUR 100%"
 evaluations = [["PPM002175", "EUR"], ["PPM002172", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it is associated with ALP in 3,620 Finns born in 1966, odds ratio 1.88 (Pazoki 2021), and the catalog does not say how much of the differences between people it explains; only 290 variants, below the rule's 100,000"
+why = "it explains about 6% of the differences between people of European ancestry (331 British police staff of the Airwave study; Pazoki 2021); only 290 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1281,7 +1283,7 @@ publication = "Pazoki R et al., Nat Commun 2021, doi:10.1038/s41467-021-22338-2"
 development_ancestry = "GWAS EUR 100%; development EUR 100%"
 evaluations = [["PPM002177", "EUR"], ["PPM002174", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it is associated with GGT in 3,620 Finns born in 1966, odds ratio 1.96 (Pazoki 2021), and the catalog does not say how much of the differences between people it explains; only 200 variants, below the rule's 100,000"
+why = "it explains about 7% of the differences between people of European ancestry (13,420 British police staff of the Airwave study; Pazoki 2021); only 200 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1290,9 +1292,9 @@ condition = "total bilirubin"
 trait_efo = "EFO_0004570"  # bilirubin measurement
 publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM007414", "EUR"]]
+evaluations = [["PPM007414", "EUR"], ["PPM007413", "CSA"], ["PPM007410", "AFR"], ["PPM007411", "EAS"]]
 licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
-why = "it explains about 31% of the differences between people, and was tested only in UK Biobank, the cohort it was built in (64,211 people kept out of the training; Sinnott-Armstrong 2021); only 1,159 variants, below the rule's 100,000"
+why = "it explains about 31% of the differences between people of European ancestry, 26% of South Asian, 22% of African and 16% of East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); only 1,159 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1301,9 +1303,9 @@ condition = "albumin"
 trait_efo = "OBA_2050068"  # serum albumin amount
 publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM007274", "EUR"]]
+evaluations = [["PPM007274", "EUR"], ["PPM007273", "CSA"], ["PPM007270", "AFR"], ["PPM007271", "EAS"]]
 licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
-why = "it explains about 7% of the differences between people, and was tested only in UK Biobank, the cohort it was built in (59,097 people kept out of the training; Sinnott-Armstrong 2021); only 11,912 variants, below the rule's 100,000"
+why = "it explains about 7% of the differences between people of European ancestry, 5% of South Asian, 1.3% of African and 5% of East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); only 11,912 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1312,9 +1314,9 @@ condition = "total protein"
 trait_efo = "EFO_0004536"  # total blood protein measurement
 publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM007419", "EUR"]]
+evaluations = [["PPM007419", "EUR"], ["PPM007418", "CSA"], ["PPM007415", "AFR"], ["PPM007416", "EAS"]]
 licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
-why = "it explains about 8% of the differences between people, and was tested only in UK Biobank, the cohort it was built in (59,024 people kept out of the training; Sinnott-Armstrong 2021); only 16,420 variants, below the rule's 100,000"
+why = "it explains about 8% of the differences between people of European ancestry, 7% of South Asian, 2% of African and 6% of East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); only 16,420 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1323,9 +1325,9 @@ condition = "C-reactive protein (CRP)"
 trait_efo = "EFO_0004458"  # C-reactive protein measurement
 publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM001593", "EUR"]]
+evaluations = [["PPM007304", "EUR"], ["PPM001593", "EUR"], ["PPM007303", "CSA"], ["PPM007300", "AFR"], ["PPM007301", "EAS"]]
 licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
-why = "it explains about 6% of the differences between people (correlation 0.25 with the measured value in 2,128 Europeans of MESA; Sinnott-Armstrong 2021); only 17,378 variants, below the rule's 100,000"
+why = "it explains about 3% of the differences between people of European ancestry, 4% of South Asian, 1.2% of African and 3% of East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); in Europeans of another cohort, MESA, its rank correlation with the value was 0.25, age and sex allowed for (Sinnott-Armstrong 2021); only 17,378 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1334,9 +1336,9 @@ condition = "creatinine"
 trait_efo = "OBA_2050096"  # serum creatinine amount
 publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM001579", "EUR"]]
+evaluations = [["PPM007319", "EUR"], ["PPM001579", "EUR"], ["PPM007318", "CSA"], ["PPM007315", "AFR"], ["PPM007316", "EAS"]]
 licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
-why = "it explains about 6% of the differences between people (correlation 0.24 with the measured value in 2,129 Europeans of MESA; Sinnott-Armstrong 2021); only 21,027 variants, below the rule's 100,000"
+why = "it explains about 5% of the differences between people of European ancestry, 2% of South Asian, 0.5% of African and 1.1% of East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); in Europeans of another cohort, MESA, its rank correlation with the value was 0.24, age and sex allowed for (Sinnott-Armstrong 2021); only 21,027 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1345,9 +1347,9 @@ condition = "glucose"
 trait_efo = "EFO_0004468"  # glucose measurement
 publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM001583", "EUR"], ["PPM001584", "EUR"]]
+evaluations = [["PPM007349", "EUR"], ["PPM001583", "EUR"], ["PPM007348", "CSA"], ["PPM007345", "AFR"], ["PPM007346", "EAS"]]
 licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
-why = "it explains about 2% of the differences between people (correlation 0.13 with the measured value in 2,129 Europeans of MESA; Sinnott-Armstrong 2021); only 3,313 variants, below the rule's 100,000"
+why = "it explains about 1.4% of the differences between people of European ancestry, 1.1% of South Asian, 0.3% of African and 1% of East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); in Europeans of another cohort, MESA, its rank correlation with the value was 0.13, age and sex allowed for (Sinnott-Armstrong 2021); only 3,313 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1356,9 +1358,9 @@ condition = "glycated haemoglobin (HbA1c)"
 trait_efo = "EFO_0004541"  # HbA1c measurement
 publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM001585", "EUR"]]
+evaluations = [["PPM007354", "EUR"], ["PPM001585", "EUR"], ["PPM007353", "CSA"], ["PPM007350", "AFR"], ["PPM007351", "EAS"]]
 licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
-why = "it explains about 5% of the differences between people (correlation 0.22 with the measured value in 1,995 Europeans of MESA; Sinnott-Armstrong 2021); only 14,658 variants, below the rule's 100,000"
+why = "it explains about 7% of the differences between people of European ancestry, 4% of South Asian, 0.6% of African and 4% of East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); in Europeans of another cohort, MESA, its rank correlation with the value was 0.22, age and sex allowed for (Sinnott-Armstrong 2021); only 14,658 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1367,9 +1369,9 @@ condition = "apolipoprotein A1"
 trait_efo = "EFO_0004614"  # apolipoprotein A 1 measurement
 publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM001580", "EUR"]]
+evaluations = [["PPM007284", "EUR"], ["PPM001580", "EUR"], ["PPM007283", "CSA"], ["PPM007280", "AFR"], ["PPM007281", "EAS"]]
 licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
-why = "it explains about 6% of the differences between people (correlation 0.24 with the measured value in 1,378 Europeans of MESA; Sinnott-Armstrong 2021); only 19,324 variants, below the rule's 100,000"
+why = "it explains about 13% of the differences between people of European ancestry, 12% of South Asian, 4% of African and 8% of East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); in Europeans of another cohort, MESA, its rank correlation with the value was 0.24, age and sex allowed for (Sinnott-Armstrong 2021); only 19,324 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1378,9 +1380,9 @@ condition = "calcium"
 trait_efo = "EFO_0004838"  # calcium measurement
 publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM001590", "EUR"]]
+evaluations = [["PPM007309", "EUR"], ["PPM001590", "EUR"], ["PPM007308", "CSA"], ["PPM007305", "AFR"], ["PPM007306", "EAS"]]
 licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
-why = "it explains about 4% of the differences between people (correlation 0.20 with the measured value in 2,072 Europeans of MESA; Sinnott-Armstrong 2021); only 12,334 variants, below the rule's 100,000"
+why = "it explains about 6% of the differences between people of European ancestry, 4% of South Asian, 1.4% of African and 4% of East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); in Europeans of another cohort, MESA, its rank correlation with the value was 0.20, age and sex allowed for (Sinnott-Armstrong 2021); only 12,334 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1389,9 +1391,9 @@ condition = "phosphate"
 trait_efo = "EFO_0010968"  # phosphate measurement
 publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM001587", "EUR"]]
+evaluations = [["PPM007389", "EUR"], ["PPM001587", "EUR"], ["PPM007388", "CSA"], ["PPM007385", "AFR"], ["PPM007386", "EAS"]]
 licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
-why = "it explains about 6% of the differences between people (correlation 0.25 with the measured value in 2,081 Europeans of MESA; Sinnott-Armstrong 2021); only 12,448 variants, below the rule's 100,000"
+why = "it explains about 6% of the differences between people of European ancestry, 5% of South Asian, 1.5% of African and 4% of East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); in Europeans of another cohort, MESA, its rank correlation with the value was 0.25, age and sex allowed for (Sinnott-Armstrong 2021); only 12,448 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1400,9 +1402,9 @@ condition = "sex hormone-binding globulin (SHBG)"
 trait_efo = "EFO_0004696"  # sex hormone-binding globulin measurement
 publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
 development_ancestry = "development EUR 100%"
-evaluations = [["PPM001571", "EUR"]]
+evaluations = [["PPM007399", "EUR"], ["PPM001571", "EUR"], ["PPM007398", "CSA"], ["PPM007395", "AFR"], ["PPM007396", "EAS"]]
 licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
-why = "it explains about 4% of the differences between people (correlation 0.19 with the measured value in 2,129 Europeans of MESA; Sinnott-Armstrong 2021); only 19,328 variants, below the rule's 100,000"
+why = "it explains about 11% of the differences between people of European ancestry, 7% of South Asian, 4% of African and 4% of East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); in Europeans of another cohort, MESA, its rank correlation with the value was 0.19, age and sex allowed for (Sinnott-Armstrong 2021); only 19,328 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1413,7 +1415,7 @@ publication = "Kuś A et al., Thyroid 2024, doi:10.1089/thy.2024.0045"
 development_ancestry = "GWAS EUR 100%"
 evaluations = [["PPM030749", "EUR"], ["PPM030750", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it explains 9 to 11% of the differences between people without thyroid disease (6,834 people of the Rotterdam Study and 3,800 of a Nijmegen cohort; Kuś 2024); only 59 variants, below the rule's 100,000"
+why = "it explains 9 to 11% of the differences between people of European ancestry without thyroid disease (6,834 people of the Rotterdam Study and 3,800 of a Nijmegen cohort; Kuś 2024); only 59 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1422,9 +1424,9 @@ condition = "prostate-specific antigen (PSA)"
 trait_efo = "OBA_2050200"  # prostate specific antigen amount
 publication = "Hoffmann TJ et al., Nat Genet 2025, doi:10.1038/s41588-024-02068-z"
 development_ancestry = "development EUR 75.7%, AFR 15.7%, AMR 6.8%, ASN 1.8%"
-evaluations = [["PPM022211", "EUR"], ["PPM022223", "EUR"]]
+evaluations = [["PPM022211", "EUR"], ["PPM022223", "EUR"], ["PPM022227", "AFR"], ["PPM022215", "AFR"], ["PPM022235", "AMR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it explains 14 to 15% of the differences between men (22,173 men of SELECT and 11,922 of All of Us; Hoffmann 2025); a laboratory measures it directly"
+why = "it explains about 14% of the differences between men of European ancestry (22,173 men of SELECT), 14% of Hispanic or Latin American and 6% of African ancestry (1,336 and 2,469 men of All of Us), age allowed for (Hoffmann 2025); a laboratory measures it directly"
 lab_test = true
 sex = "male"
 
@@ -1436,7 +1438,7 @@ publication = "Xu Y et al., Cell Genom 2022, doi:10.1016/j.xgen.2021.100086"
 development_ancestry = "GWAS EUR 100%; development EUR 100%"
 evaluations = [["PPM000253", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it explains about 18% of the differences between people (correlation 0.43 with the measured value in 40,262 blood donors of INTERVAL; Xu 2022); only 23,242 variants, below the rule's 100,000"
+why = "in people of European ancestry it explains about 18% of the differences that are left once age, sex, diet, smoking and alcohol are allowed for (40,262 blood donors of INTERVAL; Xu 2022); only 23,242 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1447,7 +1449,7 @@ publication = "Xu Y et al., Cell Genom 2022, doi:10.1016/j.xgen.2021.100086"
 development_ancestry = "GWAS EUR 100%; development EUR 100%"
 evaluations = [["PPM000259", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it explains about 15% of the differences between people (correlation 0.39 with the measured value in 40,466 blood donors of INTERVAL; Xu 2022); only 28,383 variants, below the rule's 100,000"
+why = "in people of European ancestry it explains about 15% of the differences that are left once age, sex, diet, smoking and alcohol are allowed for (40,466 blood donors of INTERVAL; Xu 2022); only 28,383 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1458,7 +1460,7 @@ publication = "Xu Y et al., Cell Genom 2022, doi:10.1016/j.xgen.2021.100086"
 development_ancestry = "GWAS EUR 100%; development EUR 100%"
 evaluations = [["PPM000227", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it explains about 16% of the differences between people (correlation 0.41 with the measured value in 39,191 blood donors of INTERVAL; Xu 2022); only 24,646 variants, below the rule's 100,000"
+why = "in people of European ancestry it explains about 16% of the differences that are left once age, sex, diet, smoking and alcohol are allowed for (39,191 blood donors of INTERVAL; Xu 2022); only 24,646 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1469,7 +1471,7 @@ publication = "Xu Y et al., Cell Genom 2022, doi:10.1016/j.xgen.2021.100086"
 development_ancestry = "GWAS EUR 100%; development EUR 100%"
 evaluations = [["PPM000237", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it explains about 23% of the differences between people (correlation 0.48 with the measured value in 39,177 blood donors of INTERVAL; Xu 2022); only 28,162 variants, below the rule's 100,000"
+why = "in people of European ancestry it explains about 23% of the differences that are left once age, sex, diet, smoking and alcohol are allowed for (39,177 blood donors of INTERVAL; Xu 2022); only 28,162 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1480,7 +1482,7 @@ publication = "Xu Y et al., Cell Genom 2022, doi:10.1016/j.xgen.2021.100086"
 development_ancestry = "GWAS EUR 100%; development EUR 100%"
 evaluations = [["PPM000243", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it explains about 12% of the differences between people (correlation 0.35 with the measured value in 39,138 blood donors of INTERVAL; Xu 2022); only 23,864 variants, below the rule's 100,000"
+why = "in people of European ancestry it explains about 12% of the differences that are left once age, sex, diet, smoking and alcohol are allowed for (39,138 blood donors of INTERVAL; Xu 2022); only 23,864 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1491,7 +1493,7 @@ publication = "Xu Y et al., Cell Genom 2022, doi:10.1016/j.xgen.2021.100086"
 development_ancestry = "GWAS EUR 100%; development EUR 100%"
 evaluations = [["PPM000213", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it explains about 15% of the differences between people (correlation 0.39 with the measured value in 40,276 blood donors of INTERVAL; Xu 2022); only 22,949 variants, below the rule's 100,000"
+why = "in people of European ancestry it explains about 15% of the differences that are left once age, sex, diet, smoking and alcohol are allowed for (40,276 blood donors of INTERVAL; Xu 2022); only 22,949 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1500,9 +1502,9 @@ condition = "omega-3 fatty acids"
 trait_efo = "EFO_0010119"  # omega-3 polyunsaturated fatty acid measurement
 publication = "Xu H et al., Clin Nutr 2026, doi:10.1016/j.clnu.2026.106774"
 development_ancestry = "GWAS EUR 88.4%, SAS 8.3%, EAS 3.3%"
-evaluations = [["PPM030718", "EUR"]]
+evaluations = [["PPM030718", "mixed"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it explains about 7% of the differences between people, and was tested only in UK Biobank, among the people it was built on (Xu 2026); only 214 variants, below the rule's 100,000"
+why = "it explains about 7% of the differences between people in a sample of mixed ancestry, 96% European, and was tested only in UK Biobank, among the people it was built on (Xu 2026); only 214 variants, below the rule's 100,000"
 lab_test = true
 
 [[research_score]]
@@ -1513,7 +1515,7 @@ publication = "Folkersen L et al., Nat Metab 2020, doi:10.1038/s42255-020-00287-
 development_ancestry = "development EUR 100%"
 evaluations = [["PPM000709", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it explains about 3% of the differences between people (4,678 people of the Malmö Diet and Cancer study; Folkersen 2020); a laboratory measures it directly"
+why = "on top of age and sex it explains about 3% of the differences between people of European ancestry (4,678 people of the Malmö Diet and Cancer study; Folkersen 2020); a laboratory measures it directly"
 lab_test = true
 
 [[research_score]]
@@ -1524,7 +1526,7 @@ publication = "Folkersen L et al., Nat Metab 2020, doi:10.1038/s42255-020-00287-
 development_ancestry = "development EUR 100%"
 evaluations = [["PPM000695", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it explains about 2% of the differences between people (4,678 people of the Malmö Diet and Cancer study; Folkersen 2020); a laboratory measures it directly"
+why = "on top of age and sex it explains about 1.8% of the differences between people of European ancestry (4,678 people of the Malmö Diet and Cancer study; Folkersen 2020); a laboratory measures it directly"
 lab_test = true
 
 [[research_score]]
@@ -1535,5 +1537,5 @@ publication = "Folkersen L et al., Nat Metab 2020, doi:10.1038/s42255-020-00287-
 development_ancestry = "development EUR 100%"
 evaluations = [["PPM000721", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
-why = "it explains about 5% of the differences between people (4,678 people of the Malmö Diet and Cancer study; Folkersen 2020); a laboratory measures it directly"
+why = "on top of age and sex it explains about 5% of the differences between people of European ancestry (4,678 people of the Malmö Diet and Cancer study; Folkersen 2020); a laboratory measures it directly"
 lab_test = true

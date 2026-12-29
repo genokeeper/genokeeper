@@ -453,7 +453,8 @@ Each finding has these keys:
   - `development_ancestry`: the ancestry of the GWAS and development samples, in the PGS
     Catalog's codes (`MAE` multi-ancestry including European);
   - `evaluations`: the PGS Catalog evaluations the choice rests on, each `[PPM id,
-    population]` (`mixed` for a multi-ancestry sample);
+    population]` (`mixed` for a multi-ancestry sample). The catalog may hold more: never say
+    that it has none for the user's group;
   - `licence`: the scoring file's licence as the PGS Catalog gives it;
   - `weak`: true when the score's predictive power is weak (its `validity.reason` then
     says so); absent in a run before slice 3g;

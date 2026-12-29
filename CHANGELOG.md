@@ -63,8 +63,13 @@ calibration tables first (below).
   triglycerides, vitamin D, urate and apolipoprotein B read "Genetic score for ...", say first that nobody has measured
   this in your blood, are never among what stands out, and call no end of the value good or bad. 27 more are added as
   research scores: liver enzymes, blood counts, bilirubin, creatinine, glucose, HbA1c, CRP, TSH, PSA (for men) and others,
-  each with how much of the differences between people it explains, from 2 to 31%. A run already in the store has the
-  new wording after the next run.
+  each with how much of the differences between people it explains, in Europeans from 1.4% (glucose) to 31% (bilirubin),
+  and for people of other ancestry where that was published. An explanation asked of a model calls such a score no blood
+  value either. A run already in the store has the new wording after the next run.
+- **A polygenic score no longer says that the PGS Catalog has no evaluation in your ancestry group.** For some scores it
+  has one that our list left out. The reason now says where the listed evaluations were made and that the score is likely
+  less accurate elsewhere. Sixteen more research scores now list those evaluations or give the accuracy measured in
+  other groups (BR-264 for the chosen ones).
 - **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
   now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
   `--sex`, or could not be measured, both are not assessed and the reason says so (BR-238, BR-251). A man with an

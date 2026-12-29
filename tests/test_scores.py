@@ -1,7 +1,9 @@
 """The polygenic score list (`genokeeper.prs.scores`): one score per condition of the track
 design's slice 1d, each with its PGS Catalog evaluations, licence and topic."""
 
+import csv
 import re
+from pathlib import Path
 
 import pytest
 
@@ -18,6 +20,8 @@ from genokeeper.prs.scores import (
     topic_for,
 )
 from genokeeper.store.db import Topic
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 # Track design, slice 1d "Scores" (design decision 2026-10-19): heart and vessels,
 # metabolism, cancer, neuro.
@@ -240,6 +244,48 @@ def test_the_scores_for_a_laboratory_test_are_marked() -> None:
     assert {s.condition for s in research if s.lab_test} == RESEARCH_LAB_TESTS
     with pytest.raises(ValueError, match="PGS000001: lab_test"):
         parse_scores(_SCORE + 'lab_test = "yes"\n')
+
+
+_PEOPLE = {
+    "EUR": "European",
+    "CSA": "South Asian",
+    "AFR": "African",
+    "EAS": "East Asian",
+    "AMR": "Hispanic or Latin American",
+    "mixed": "mixed",
+}
+
+
+def test_a_laboratory_score_gives_each_ancestry_its_own_published_share() -> None:
+    """The share in a row's text is the published one of the ancestry it names, and that
+    evaluation is listed under that ancestry: a person is never given another group's
+    accuracy as theirs, nor told that the catalog has no evaluation where it has one."""
+    text = (FIXTURES / "pgs_lab_shares.tsv").read_text()
+    table = (line for line in text.splitlines() if not line.startswith("#"))
+    published = list(csv.DictReader(table, delimiter="\t"))
+    scores = {s.pgs_id: s for s in load_research_scores() if s.lab_test}
+    # Urate and apolipoprotein B name R2, not a share; TSH's range is its paper's abstract's.
+    without = {"PGS004161", "PGS003492", "PGS012585"}
+    assert {r["pgs_id"] for r in published} == set(scores) - without
+    for r in published:
+        score, people = scores[r["pgs_id"]], _PEOPLE[r["ancestry"]]
+        assert (r["ppm"], r["ancestry"]) in score.evaluations, r
+        value = float(r["value"])
+        share = 100 * (value**2 if r["metric"] == "r" else value)
+        shown = f"{share:.0f}" if share >= 2 else f"{share:.1f}".removesuffix(".0")
+        first = re.search(r"about ([\d.]+)%", score.why)
+        others = {
+            name: number
+            for number, name in re.findall(
+                r"([\d.]+)% of (South Asian|African|East Asian|Hispanic or Latin American)",
+                score.why,
+            )
+        }
+        assert first is not None, score.why
+        if r["ancestry"] in ("EUR", "mixed"):
+            assert (first[1], people in score.why) == (shown, True), score.why
+        else:
+            assert others[people] == shown, score.why
 
 
 def test_not_covered_list() -> None:
