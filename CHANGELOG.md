@@ -80,16 +80,16 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   less accurate elsewhere. Sixteen more research scores now list those evaluations or give the accuracy measured in
   other groups. No score is called less accurate in the ancestry it was mostly built on.
 - **A polygenic score is "moderate" in your ancestry group only where at least 100 cases (1,000 people for a measured trait)
-  were tested.** The bound is our choice. Four chosen scores rise from "limited" to "moderate": diverticular disease (South Asian,
+  were tested and the result excludes chance.** The bound is our choice. Four chosen scores rise from "limited" to "moderate": diverticular disease (South Asian,
   African), stroke and lupus (East Asian) and height (South and East Asian). Six fall to "limited", because the only test there
-  was smaller: atrial fibrillation and Parkinson's disease (South Asian), peripheral artery disease (South Asian, Middle
-  Eastern), gout (African), triglycerides (East Asian) and stroke (Latin American). The reason names the small test and its size
-  (BR-264).
+  was smaller or showed no clear effect: atrial fibrillation and Parkinson's disease (South Asian), peripheral artery disease (South Asian, Middle
+  Eastern, East Asian), gout (African), triglycerides (East Asian) and stroke (Latin American). The reason names that test and its
+  numbers (BR-264, BR-278).
 - **Thirteen polygenic scores say that their heaviest variant is not read, and how much of the score's weight it holds.** It is
   most for SHBG (75%), psoriasis (68%), gallstones (60%), chronic lymphocytic leukaemia and light brown hair (40%). The grade
   does not change (BR-268).
-- **Ten weak research scores name the test that gives the exact answer**, such as an ultrasound for fibroids or antibodies in
-  blood for coeliac disease. The coeliac text says that your HLA-DQ result can say the opposite, and that it is then the one to go
+- **Every weak polygenic score names the more exact test, or says that there is none**, such as an ultrasound for fibroids or
+  antibodies in blood for coeliac disease. A score for a blood value sends you to the laboratory, as before. The coeliac text says that your HLA-DQ result can say the opposite, and that it is then the one to go
   by. The texts for fibroids, fatty liver, glioma and five others say more exactly what was measured, and the FEV1/FVC score now
   tells the assistant that its low end is the unfavourable one.
 - **One broken scoring file no longer leaves a whole set of polygenic scores unassessed.** Only its own score is not assessed, with

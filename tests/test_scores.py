@@ -2,6 +2,7 @@
 design's slice 1d, each with its PGS Catalog evaluations, licence and topic."""
 
 import csv
+import math
 import re
 from pathlib import Path
 
@@ -124,9 +125,57 @@ def test_evaluation_ids_recorded() -> None:
         parse_scores(text)
 
 
+def _rows(name: str) -> list[dict[str, str]]:
+    lines = (FIXTURES / name).read_text().splitlines()
+    return list(
+        csv.DictReader((x for x in lines if not x.startswith("#")), delimiter="\t")
+    )
+
+
+_NO_EFFECT = {"ratio": 1.0, "AUROC": 0.5, "beta": 0.0, "z": 0.0}
+
+
+def _too_small(row: dict[str, str]) -> bool:
+    if row["cases"]:
+        return int(row["cases"]) < 100
+    if row["measure"] == "ratio":
+        # No case count: the fewest cases an interval this narrow can come from.
+        width = math.log(float(row["high"]) / float(row["low"]))
+        return (2 * 1.96 / width) ** 2 < 100
+    return int(row["people"]) < 1000
+
+
+def _shows_no_effect(row: dict[str, str]) -> bool:
+    """Whether the 95% interval includes no effect."""
+    assert row["source"] != "none", f"no interval to judge by: {row}"
+    return float(row["low"]) <= _NO_EFFECT[row["measure"]] <= float(row["high"])
+
+
+def test_an_evaluation_that_is_small_or_shows_no_effect_cannot_lift_a_grade() -> None:
+    """BR-264, BR-278: both rules, on the numbers of every evaluation of a chosen score. A new
+    one needs its row in the fixture."""
+    rows = {
+        (r["pgs_id"], r["ppm"], r["ancestry"]): r for r in _rows("pgs_evaluations.tsv")
+    }
+    counted = {(s.pgs_id, *e) for s in load_scores() for e in s.evaluations}
+    uncounted = {
+        (s.pgs_id, *e[:2]): e[2] for s in load_scores() for e in s.uncounted_evaluations
+    }
+    assert set(rows) == counted | set(uncounted)
+    for key, row in rows.items():
+        fails = _too_small(row) or _shows_no_effect(row)
+        assert fails == (key in uncounted), row
+        if key in uncounted:
+            size = f"{int(row['cases'] or row['people']):,}"
+            assert size in uncounted[key], row
+            if row["source"] != "none":
+                unclear = "shows no clear effect" in uncounted[key]
+                assert unclear == _shows_no_effect(row), row
+
+
 def test_only_an_evaluation_with_enough_people_raises_the_grade() -> None:
-    """BR-264: listed from 100 cases (1,000 people for a measured trait) on; a smaller one is
-    named with its size and leaves the group without a listed one."""
+    """BR-264: listed from 100 cases (1,000 people for a measured trait) on; another one leaves
+    the group without a listed one."""
     listed = {
         (s.condition, *evaluation)
         for s in load_scores()
@@ -140,31 +189,34 @@ def test_only_an_evaluation_with_enough_people_raises_the_grade() -> None:
         ("height", "PPM015527", "CSA"),
         ("height", "PPM015529", "EAS"),
     }
-    small = {
-        (s.condition, group): size
+    uncounted = {
+        (s.condition, group)
         for s in load_scores()
-        for _, group, size in s.small_evaluations
+        for _, group, _ in s.uncounted_evaluations
     }
-    assert small == {
-        ("atrial fibrillation", "CSA"): "90 cases",
-        ("prostate cancer", "CSA"): "30 cases",
-        ("prostate cancer", "AFR"): "82 cases",
-        ("Parkinson's disease", "CSA"): "90 people",
-        ("ischaemic stroke", "AMR"): "about 70 cases, by its interval",
-        ("peripheral artery disease", "CSA"): "66 cases",
-        ("peripheral artery disease", "MID"): "20 cases",
-        ("gout", "AFR"): "54 cases",
-        ("triglycerides", "EAS"): "868 people",
-        ("type 1 diabetes", "CSA"): "30 cases",
-        ("vitamin D", "MID"): "194 people",
+    assert uncounted == {
+        ("atrial fibrillation", "CSA"),
+        ("prostate cancer", "CSA"),
+        ("prostate cancer", "AFR"),
+        ("Parkinson's disease", "CSA"),
+        ("ischaemic stroke", "AMR"),
+        ("peripheral artery disease", "CSA"),
+        ("peripheral artery disease", "MID"),
+        ("peripheral artery disease", "EAS"),
+        ("gout", "AFR"),
+        ("triglycerides", "EAS"),
+        ("type 1 diabetes", "CSA"),
+        ("vitamin D", "MID"),
     }
     for score in load_scores():
         assert (
-            not {g for _, g, _ in score.small_evaluations} & score.evaluation_ancestry
+            not {g for _, g, _ in score.uncounted_evaluations}
+            & score.evaluation_ancestry
         )
     with pytest.raises(ValueError, match="South Asian"):
         parse_scores(
-            _SCORE + 'small_evaluations = [["PPM000002", "South Asian", "9 cases"]]\n'
+            _SCORE
+            + 'uncounted_evaluations = [["PPM000002", "South Asian", "9 cases"]]\n'
         )
 
 
@@ -195,22 +247,31 @@ def test_the_scores_that_lose_their_heaviest_variant() -> None:
             parse_scores(_SCORE + f"heaviest_unread = {wrong}\n")
 
 
-def test_a_weak_score_names_the_exact_test() -> None:
-    why = {s.condition: s.why for s in load_research_scores()}
+def test_a_weak_score_names_the_more_exact_test_or_says_there_is_none() -> None:
+    """Every research score and weak chosen one, but those for a laboratory test, whose mark
+    already sends the reader to the laboratory."""
+    research = load_research_scores()
+    for score in (*(s for s in load_scores() if s.weak), *research):
+        if score.lab_test:
+            assert score.exact_test is None, score.condition
+            continue
+        told = score.exact_test or ""
+        assert told.startswith(("the more exact test: ", "there is no ")), score.pgs_id
+    tests = {s.condition: s.exact_test or "" for s in research}
     for condition, test in {
+        "coeliac disease": "while still eating gluten",
+        "intracranial aneurysm": "MR or CT angiography",
         "uterine fibroids": "ultrasound",
-        "intracranial aneurysm": "angiography",
-        "coeliac disease": "antibodies",
-        "basal cell carcinoma": "biopsy",
-        "psoriasis": "skin",
-        "MASLD (fatty liver disease)": "ultrasound",
-        "glioma": "MRI",
-        "benign prostatic hyperplasia": "ultrasound",
-        "kidney stones": "ultrasound",
-        "sleep duration": "diary",
+        "hearing loss": "hearing test",
+        "years of education": "there is no",
     }.items():
-        assert test in why[condition].split("the exact test: ")[1], condition
-    assert "HLA-DQ" in why["coeliac disease"]
+        assert test in tests[condition], condition
+    # A scan or biopsy is never offered to a healthy person because of a score.
+    for condition in ("glioma", "intracranial aneurysm", "endometrial cancer"):
+        assert "not for a score" in tests[condition], condition
+    assert not [s.pgs_id for s in research if "exact test" in s.why]
+    with pytest.raises(ValueError, match="PGS000001: exact_test"):
+        parse_scores(_SCORE + 'exact_test = " "\n')
 
 
 def test_licence_recorded() -> None:

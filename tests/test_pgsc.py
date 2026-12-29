@@ -1246,13 +1246,30 @@ def test_a_group_with_only_a_small_evaluation_reads_its_size() -> None:
     score = replace(
         CAD,
         evaluations=(("PPM000001", "EUR"),),
-        small_evaluations=(("PPM000002", "CSA", "30 cases"),),
+        uncounted_evaluations=(("PPM000002", "CSA", "only 30 cases"),),
     )
-    small = "; the one in CSA is too small to grade by (30 cases)"
+    small = "; the one in CSA does not count for the grade: only 30 cases"
     validity, why = prs_validity(score, _result(0.9, "CSA"))
     assert validity is Validity.LIMITED and (why or "").endswith(small)
     assert small not in (prs_validity(score, _result(0.9, "EAS"))[1] or "")
     assert prs_validity(score, _result(0.9, "EUR")) == (Validity.MODERATE, None)
+
+
+def test_a_weak_scores_row_says_the_more_exact_test(tmp_path: Path) -> None:
+    said = "the more exact test: a scan"
+    weak = replace(CAD, weak=True, exact_test=said)
+    source = PrsSource([weak], {CAD.pgs_id: _result(0.9)}, apoe=())
+    con, _ = _store(tmp_path, source)
+    assert said in _statement(con, f"pgsc_calc:{CAD.pgs_id}")["reason"].split("; ")
+    research = replace(_ADHD, exact_test=said)
+    result = ScoreResult(_ADHD.pgs_id, 90.0, 1.28, "EUR", False, 0.9, 0.4)
+    for found in (
+        ResearchScoreSource([research], {_ADHD.pgs_id: result}),
+        ResearchScoreSource([research], {}, failed="no Docker"),
+        ResearchScoreSource([research], {}, faults={_ADHD.pgs_id: FAULT}),
+    ):
+        (row,) = found.collect(_context(tmp_path, "r1")).rows
+        assert said in str(row.statement["reason"]).split("; ")
 
 
 def test_a_score_without_its_heaviest_variant_says_so_and_keeps_its_grade(

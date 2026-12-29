@@ -155,17 +155,17 @@ def prs_validity(score: Score, result: ScoreResult) -> tuple[Validity, str | Non
             if _mostly_built_on(score, result.population)
             else "where it is likely less accurate"
         )
-        small = "".join(
-            f"; the one in {group} is too small to grade by ({size})"
-            for _, group, size in score.small_evaluations
+        uncounted = "".join(
+            f"; the one in {group} does not count for the grade: {why}"
+            for _, group, why in score.uncounted_evaluations
             if group == result.population
         )
         return Validity.LIMITED, (
             f"the evaluations listed for it are in {', '.join(known)}, none in"
-            f" {result.population}, {there}{small}"
+            f" {result.population}, {there}{uncounted}"
             if known
             else "the evaluations listed for it are in samples of mixed ancestry, none in"
-            f" {result.population} alone{small}"
+            f" {result.population} alone{uncounted}"
         )
     if result.low_confidence:
         return Validity.LIMITED, (
@@ -268,6 +268,7 @@ def _score_row(
             _heaviest(score),
             None if unscored else DECILE_REASON,
             WEAK_REASON if score.weak else None,
+            score.exact_test,
             None if unscored else score.caution,
         )
         if r
@@ -295,6 +296,10 @@ def _score_row(
     return _statement(ctx, score, claim, validity, reasons, effect, kind)
 
 
+def _why(score: ResearchScore) -> list[str]:
+    return [score.why, *([score.exact_test] if score.exact_test else [])]
+
+
 def _research_row(ctx: RunContext, score: ResearchScore, result: ScoreResult) -> Row:
     scored = result.percentile is not None
     overlap = (
@@ -310,7 +315,7 @@ def _research_row(ctx: RunContext, score: ResearchScore, result: ScoreResult) ->
             None if scored else "pgsc_calc gave no percentile",
             prs_validity(score, result)[1],
             _heaviest(score),
-            score.why,
+            *_why(score),
             DECILE_REASON if scored else None,
             RESEARCH_REASON,
         )
@@ -383,11 +388,11 @@ class ResearchScoreSource:
 
     def _row(self, ctx: RunContext, score: ResearchScore) -> Row:
         if self.failed is not None:
-            why = [f"research run failed: {self.failed}", score.why, RESEARCH_REASON]
+            why = [f"research run failed: {self.failed}", *_why(score), RESEARCH_REASON]
         elif wrong_sex := _wrong_sex(score, self.sex):
             why = [wrong_sex]
         elif fault := self.faults.get(score.pgs_id):
-            why = [_unreadable(fault), score.why, RESEARCH_REASON]
+            why = [_unreadable(fault), *_why(score), RESEARCH_REASON]
         else:
             return _research_row(ctx, score, self.results[score.pgs_id])
         return _research_statement(ctx, score, Kind.UNASSESSED, why, None)

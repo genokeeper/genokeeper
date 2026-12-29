@@ -402,8 +402,9 @@ calls at rs429358 and rs7412. A score counts upwards in its trait; where the low
 unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity, FEV1/FVC)
 its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
 percentile. A score is "moderate" in an ancestry group where it has an evaluation with at least 100 cases (1,000
-people for a measured trait), a bound chosen here and not a published threshold; a smaller evaluation is named in the reason with its
-size and does not count. Thirteen scores never have their heaviest variant read (its letters do not say which strand they
+people for a measured trait), a bound chosen here and not a published threshold; and where the 95% interval
+excludes no effect. An evaluation that fails either rule does not count, and the reason names it with its numbers where the group
+has no other. A weak score that is not for a laboratory test also names the more exact test, or says that there is none. Thirteen scores never have their heaviest variant read (its letters do not say which strand they
 are on, or it is not on chr1-22): the reason says so, with the share of the score's squared weights it holds, and the grade
 stays (BR-268). Before the first score step the run reads every scoring file, once per set of files, which can take minutes: a
 file pgsc_calc could not read leaves its own score unassessed, with what is wrong, and the others are computed.

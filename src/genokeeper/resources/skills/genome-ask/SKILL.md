@@ -1138,8 +1138,9 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
 - `validity.level` `moderate` means the score was evaluated in the PGS Catalog in the
   user's closest population; `limited` means it was not (or the population was assigned
   with low confidence, `validity.reason`): say the percentile is less certain there. An
-  evaluation with fewer than 100 cases (1,000 people for a measured trait) does not count: the
-  reason names it as "too small to grade by", with its size. That bound is Genokeeper's choice.
+  evaluation with fewer than 100 cases (1,000 people for a measured trait) does not count, nor
+  does one whose 95% interval includes no effect: the reason says it "does not count for the grade", and why. The bound is
+  Genokeeper's choice. No clear effect is not proof that the score does not work there.
 - Quote `match_rate`. A score below 0.75 is unassessed, its `reason` the overlap. The value
   pgsc_calc computed is kept under `claim.withheld` (`value`: `decile`, `percentile`,
   `match_rate`, `population`; reliability `low`): it is not a result, and no calibration
@@ -1169,8 +1170,9 @@ can have several (ADHD has two; `claim.why` tells them apart).
 
 - Never present one as a risk, an IQ or a diagnosis, and never as a finding about the person.
   A research score says little about one person: say so, in those words, before anything
-  else, and quote `claim.why`: why it is outside the chosen set. Where it names "the exact test",
-  always give that test too. The coeliac score never outweighs the HLA-DQ result
+  else, and quote `claim.why`: why it is outside the chosen set. `validity.reason`
+  also names "the more exact test", or says that there is none ("there is no ..."): always give it, for a weak chosen score too.
+  A score is no reason to have a scan, an endoscopy or a biopsy without symptoms. The coeliac score never outweighs the HLA-DQ result
   (`hla_coeliac`): where the two disagree, go by HLA-DQ.
 - `validity.reason` holds `claim.why`, the deciles wording and that sentence; it starts with
   the overlap when the score's overlap is below 0.75 (after the mark of a laboratory score). A low-overlap research score is still

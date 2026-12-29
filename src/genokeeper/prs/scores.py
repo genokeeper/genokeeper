@@ -39,7 +39,7 @@ _FIELDS = (
     "evaluations",
     "licence",
 )
-_OPTIONAL = ("sex", "caution", "small_evaluations", "heaviest_unread")
+_OPTIONAL = ("sex", "caution", "uncounted_evaluations", "heaviest_unread", "exact_test")
 _FLAGS = ("weak", "low_unfavourable", "lab_test")  # optional, false when absent
 
 
@@ -53,9 +53,11 @@ class Score:
     the one sex it is for (None: anyone), what its decile cannot say by itself (`caution`:
     a rare disease, one that mostly comes from something else), and whether its condition is
     what a laboratory measures in blood (`lab_test`: the score is no such measurement).
-    `small_evaluations` (PPM ID, population code, size) are too small to grade by;
+    `uncounted_evaluations` (PPM ID, population code, why) do not raise the grade: too few
+    people, or a result that does not exclude chance;
     `heaviest_unread` is the percent of the score's squared weights that its heaviest variant
-    holds, when pgsc_calc never reads that variant (None: it does)."""
+    holds, when pgsc_calc never reads that variant (None: it does);
+    `exact_test` says, for a weak score, which test is more exact, or that there is none."""
 
     pgs_id: str
     evaluations: tuple[tuple[str, str], ...]
@@ -70,8 +72,9 @@ class Score:
     sex: Sex | None = None
     caution: str | None = None
     lab_test: bool = False
-    small_evaluations: tuple[tuple[str, str, str], ...] = ()
+    uncounted_evaluations: tuple[tuple[str, str, str], ...] = ()
     heaviest_unread: int | None = None
+    exact_test: str | None = None
 
     @property
     def evaluation_ancestry(self) -> set[str]:
@@ -104,19 +107,20 @@ def _score(entry: dict[str, Any]) -> Score:
         if value is not True and value is not False:
             raise ValueError(f"{entry['pgs_id']}: {flag} {value!r} is not a boolean")
     evaluations = tuple((str(p), str(a)) for p, a in entry["evaluations"])
-    small = tuple(
-        (str(p), str(a), str(n)) for p, a, n in entry.get("small_evaluations", ())
+    uncounted = tuple(
+        (str(p), str(a), str(n)) for p, a, n in entry.get("uncounted_evaluations", ())
     )
-    named = [a for _, a in evaluations] + [a for _, a, _ in small]
+    named = [a for _, a in evaluations] + [a for _, a, _ in uncounted]
     wrong = [a for a in named if a not in (*POPULATIONS, MIXED)]
     if not evaluations or wrong:
         raise ValueError(f"{entry['pgs_id']}: evaluation ancestry {wrong}")
     sex = entry.get("sex")
     if sex not in (None, "male", "female"):
         raise ValueError(f"{entry['pgs_id']}: sex {sex!r} is not male or female")
-    caution = entry.get("caution")
-    if caution is not None and (not isinstance(caution, str) or not caution.strip()):
-        raise ValueError(f"{entry['pgs_id']}: caution {caution!r} is no text")
+    for key in ("caution", "exact_test"):
+        text = entry.get(key)
+        if text is not None and (not isinstance(text, str) or not text.strip()):
+            raise ValueError(f"{entry['pgs_id']}: {key} {text!r} is no text")
     unread = entry.get("heaviest_unread")
     if unread is not None and (type(unread) is not int or not 0 < unread <= 100):
         raise ValueError(f"{entry['pgs_id']}: heaviest_unread {unread!r} is no percent")
@@ -130,9 +134,10 @@ def _score(entry: dict[str, Any]) -> Score:
         development_ancestry=entry["development_ancestry"],
         licence=entry["licence"],
         sex=sex,
-        caution=caution,
-        small_evaluations=small,
+        caution=entry.get("caution"),
+        uncounted_evaluations=uncounted,
         heaviest_unread=unread,
+        exact_test=entry.get("exact_test"),
         **flags,
     )
 
