@@ -9,13 +9,19 @@ import pytest
 from fixtures.run_context import run_context
 
 from genokeeper.evidence.clingen import Curation
+from genokeeper.evidence.clinvar import (
+    ENOUGH_NOTE,
+    INHERITANCE_REASON,
+    NOT_MATCHED_REASON,
+    ONE_COPY_NOTE,
+)
 from genokeeper.evidence.gencc import gene_diseases
 from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim, ClaimSet
 from genokeeper.phasing import Phase
 from genokeeper.query import text_fields
-from genokeeper.sources.panel import ClaimsSource
+from genokeeper.sources.panel import ClaimsSource, grade_claim
 from genokeeper.sources.promote import candidate_pairs, promote_compound_hets
 from genokeeper.store.db import Level, RowType
 
@@ -125,6 +131,42 @@ def _claims(
     phases = dict.fromkeys(candidate_pairs(collected, *given), phase) if phase else {}
     (out,) = promote_compound_hets(collected, *given, phases)
     return [json.loads(str(row.statement["claim"])) for row in out.rows]
+
+
+@pytest.mark.parametrize(
+    ("variation_id", "gene", "consequence", "score", "names", "said"),
+    [
+        # ClinGen's dosage score 3: no disease, for NUS1's was scored for another one.
+        (3337414, "NUS1", LOST, True, "", ENOUGH_NOTE.format("a disease")),
+        (4167793, "ATM", LOST, True, "", ENOUGH_NOTE.format("a disease")),
+        # No such score: the screen's own reason, SLC4A1's spherocytosis and not the acidosis.
+        (5023759, "LZTR1", LOST, False, "", "one lost copy can cause schwannomatosis, though ClinGen's dosage list does not say so"),
+        (958392, "COL4A3", LOST, False, "", "one lost copy can cause Alport syndrome, though ClinGen's dosage list does not say so"),
+        (2815953, "SLC4A1", LOST, False, "", "one lost copy can cause hereditary spherocytosis, though ClinGen's dosage list does not say so"),
+        (958392, "COL4A3", MISSENSE, False, "", INHERITANCE_REASON),
+        # Neither: the record's own disease, which is one of an overactive protein.
+        (3754825, "CARD11", LOST, False, "BENTA_disease", ONE_COPY_NOTE.format("BENTA disease")),
+        (3754825, "CARD11", LOST, False, "", INHERITANCE_REASON),
+    ],
+)  # fmt: skip
+def test_one_lost_copy_is_enough_only_by_who_says_so(
+    tmp_path: Path, variation_id: int, gene: str, consequence: str, score: bool, names: str, said: str
+) -> None:  # fmt: skip
+    dominant = {gene: [_curation(1, "AD", "BENTA disease")]}
+    ctx = replace(
+        run_context(tmp_path, male=False),
+        curations=dominant,
+        diseases=dominant,
+        gene_level={gene: "Definitive"},
+        haploinsufficient=frozenset({gene} if score else ()),
+    )
+    ids = "MONDO:MONDO:1" if names else "."
+    vid = "GRCh38:chr6:1:C:T"
+    stars = "criteria_provided,_multiple_submitters,_no_conflicts"
+    claim = Claim(variation_id, gene, "Pathogenic", stars, ids, names or "not_provided", "chr6", 1, "C", "T", vid, None, consequence)  # fmt: skip
+    called = Called("0/1", "1", RowType.PASS, 50, 30, (15, 15), 0.5, ())
+    reason = str(grade_claim(claim, called, ctx, None).reason)
+    assert reason.removeprefix(f"{NOT_MATCHED_REASON}; ") == said
 
 
 CILIOPATHY = ("24 24", "Saldino-Mainzer_dysplasia|Retinitis_pigmentosa_80")

@@ -35,6 +35,7 @@ from genokeeper.evidence.clinvar import (
     DOMINANT_NOTE,
     ENOUGH_NOTE,
     NOT_RULED_OUT_NOTE,
+    ONE_COPY_NOTE,
     ONE_LOST_COPY_NOTES,
 )
 from genokeeper.evidence.predicted import GATE_NO_MANE
@@ -1318,7 +1319,7 @@ def test_skill_explains_the_dominant_note_wherever_it_stands() -> None:
 
 def test_skill_explains_the_notes_on_one_lost_copy() -> None:
     text = " ".join(SKILL.read_text().split())
-    for note in (ENOUGH_NOTE, NOT_RULED_OUT_NOTE):
+    for note in (ENOUGH_NOTE, NOT_RULED_OUT_NOTE, ONE_COPY_NOTE):
         assert "`" + note.split("{")[0].strip() in text
     for note in (*ONE_LOST_COPY_NOTES.values(), *BOTH_COPIES_NOTES.values()):
         assert "`" + " ".join(note.split()[:6]) in text
@@ -1461,6 +1462,8 @@ def test_the_skill_says_of_a_drug_gene_what_its_guidelines_say() -> None:
         words = re.escape(messages("en")["medicine_states"][state])
         found = re.search(rf'- "{words}": (.*?);(?= - )', text)
         assert found, state
+        if asked is asks.NONE:  # its guideline goes by the genotype, whatever it is
+            assert "not of warfarin" in found[1]
         told[asked] = set(re.findall(r"\b[A-Z][A-Z0-9-]{2,}\b", found[1]))
     genes = {gene for name in guidelines.covered() for gene in guidelines.used(name)}
     expected: dict[str, set[str]] = {asked: set() for asked in states}

@@ -25,7 +25,7 @@ it is a finding under drugs; at dosage 0 a non-finding.
 and the gene's report rule in `acmg_sf_v3.3.tsv`.
 """
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from genokeeper.config import Grading
@@ -130,9 +130,16 @@ RISK_PART_REASON = "risk_factor has no review status"
 INHERITANCE_REASON = "inheritance unknown"
 MATERNAL_REASON = "maternal inheritance (mitochondrial DNA)"
 X_LINKED_NOTE = "X-linked: one copy can affect a woman too; how often and how badly depends on the disease"
+_WHICH = "; it does not say which condition this variant causes"
 DOMINANT_NOTE = (
-    "ClinVar's record also names a dominant condition ({}), for which one copy is enough; it"
-    " does not say which condition this variant causes"
+    "ClinVar's record also names a dominant condition ({}), for which one copy is enough"
+    f"{_WHICH}"
+)
+# Of one copy in a gene whose own inheritance is not known, where a disease the record names
+# is curated dominant or semidominant (`Dominance.names`).
+ONE_COPY_NOTE = (
+    "ClinVar's record names a dominant condition ({}), for which one copy can be enough"
+    f"{_WHICH}"
 )
 PASSED_NOTE = (
     "ClinGen rates the gene {}; one copy is read by the other diseases the record names, all"
@@ -475,7 +482,10 @@ def _claim_placement(
     `sources.panel.grade_claim`). So is a truncating one where ClinGen says so and no ACMG
     list holds the gene, whatever the record names (DEPDC5 and IFT140, which the CGD calls
     recessive; BR-254, BR-275). Neither in an ACMG SF gene, whose list reports two variants
-    there. A record that names dominant and recessive diseases stays carrier status, with DOMINANT_NOTE: GJB2's 35delG and R75W name both.
+    there. In a gene whose inheritance is not known, the reason of one copy is what the record's
+    own diseases, or what is known of a lost copy, say of it (`_one_copy_known`). A record
+    that names dominant and recessive diseases stays carrier status, with DOMINANT_NOTE:
+    GJB2's 35delG and R75W name both.
     A woman's one X-linked copy is carrier status with X_LINKED_NOTE, but a risk in the genes
     whose every heterozygote ACMG SF reports (Table 1, footnote a: GLA and OTC).
     """
@@ -504,6 +514,8 @@ def _claim_placement(
     mode = gene_mode(gene, lists, inheritance)
     if mode not in INHERITANCE:
         why = MATERNAL_REASON if gene.startswith("MT-") else INHERITANCE_REASON
+        if dosage == "1" and why == INHERITANCE_REASON:
+            why = _one_copy_known(gene, dominance) or why
         return Kind.FINDING, Topic.RISKS, [why, *unknown]
     unlisted = gene not in carrier_genes(lists)
     one_lost = dominance.enough is not None and dominance.loses and unlisted
@@ -524,15 +536,33 @@ def _claim_placement(
     if carrier and mode == "XL":
         return Kind.FINDING, Topic.CARRIER, [X_LINKED_NOTE]
     if mode == "AR":
-        names = sorted(dominance.names)
-        more = f" and {len(names) - 2} more" if len(names) > 2 else ""
-        named = [DOMINANT_NOTE.format(" / ".join(names[:2]) + more)] if names else []
+        names = _first_two(dominance.names)
+        named = [DOMINANT_NOTE.format(names)] if names else []
         # Outside the carrier lists a single het in a recessive gene is no finding.
         if carrier:
             return Kind.FINDING, Topic.CARRIER, named
         return Kind.NON_FINDING, None, named
     # An XL het in a female, outside the carrier lists or in a gene ACMG SF reports.
     return Kind.FINDING, Topic.RISKS, [X_LINKED_NOTE]
+
+
+def _first_two(names: Sequence[str]) -> str:
+    more = f" and {len(names) - 2} more" if len(names) > 2 else ""
+    return " / ".join(sorted(names)[:2]) + more
+
+
+def _one_copy_known(gene: str, dominance: Dominance) -> str | None:
+    """What is known of one copy where the gene's inheritance is not: a disease of the record
+    that is curated dominant, else that the variant loses a copy whose loss is enough: by
+    ClinGen's dosage score, which names no disease here, for the gene's dominant one may be
+    of an altered protein; or by the screen's own reason (`ScreenGene`)."""
+    if dominance.names:
+        return ONE_COPY_NOTE.format(_first_two(dominance.names))
+    if dominance.enough is None or not dominance.loses:
+        return None
+    if dominance.scored:
+        return ENOUGH_NOTE.format("a disease")
+    return load_screen_genes()[gene].reason
 
 
 def one_copy_heading(

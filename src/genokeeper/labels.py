@@ -25,6 +25,7 @@ from genokeeper.evidence.clinvar import (
     INHERITANCE_REASON,
     MAY_NOT_LOSE_NOTE,
     NOT_RULED_OUT_NOTE,
+    ONE_COPY_NOTE,
     PASSED_NOTE,
     X_LINKED_NOTE,
     parse_clnsig,
@@ -70,6 +71,7 @@ _NAMING = {
         NOT_RULED_OUT_NOTE,
         MAY_NOT_LOSE_NOTE,
         ENOUGH_NOTE,
+        ONE_COPY_NOTE,
         BOTH_COPIES_NOTE,
         PASSED_NOTE,
     )
