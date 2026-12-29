@@ -9,7 +9,7 @@ from dataclasses import replace
 from itertools import combinations
 
 from genokeeper.evidence.clinvar import LostCopies
-from genokeeper.evidence.dpyd import ADVICE, pharmcat_reduced
+from genokeeper.evidence.dpyd import ADVICE, pharmcat_reads, pharmcat_reduced
 from genokeeper.genelists import (
     DPYD_NOTE,
     REPORT_BIALLELIC,
@@ -28,7 +28,7 @@ from genokeeper.sources.copies import (
     pair,
     phase,
 )
-from genokeeper.sources.panel import WITHHELD
+from genokeeper.sources.panel import TWO_COPIES, WITHHELD
 from genokeeper.sources.pgx import PGX_TOOL
 from genokeeper.sources.predicted import PREDICTED_TOOL
 from genokeeper.store.db import Kind, Topic
@@ -119,12 +119,11 @@ def _loss_beside(loss: Hit, row: Row, small: Row) -> str:
     # the `small` variant's row has its own (`evidence.dpyd`).
     own = small.copies is not None or ADVICE in str(small.statement.get("reason"))
     dpyd = row.statement["gene"] == "DPYD" and not own
-    return _joined(note, DPYD_NOTE if dpyd else None)
+    return _joined(note, f"a lost copy of DPYD {DPYD_NOTE}" if dpyd else None)
 
 
-def _pharmcat_dpyd(collected: Sequence[Collected]) -> str | None:
-    """What PharmCAT's own DPYD result says of the other copy, where its activity score is
-    below normal (`evidence.dpyd.pharmcat_reduced`)."""
+def _pharmcat_dpyd(collected: Sequence[Collected]) -> object:
+    """The activity score of PharmCAT's own DPYD result, where that is a finding."""
     for c in collected:
         for row in c.rows:
             s = row.statement
@@ -133,10 +132,17 @@ def _pharmcat_dpyd(collected: Sequence[Collected]) -> str | None:
                 and s.get("gene") == "DPYD"
                 and s.get("kind") == Kind.FINDING
             ):
-                return pharmcat_reduced(
-                    json.loads(str(s["claim"])).get("activity_score")
-                )
+                return json.loads(str(s["claim"])).get("activity_score")
     return None
+
+
+def _about_two(row: Row) -> Row:
+    """`row` headed first with what two copies cause, where that stood apart."""
+    claim = json.loads(str(row.statement["claim"]))
+    if (two := claim.pop(TWO_COPIES, None)) is None:
+        return row
+    claim["condition"] = "|".join(filter(None, (two, claim["condition"])))
+    return replace(row, statement={**row.statement, "claim": json.dumps(claim)})
 
 
 def _joined(*reasons: object) -> str:
@@ -199,7 +205,7 @@ def promote_compound_hets(
     """
     known = phases or {}
     hits = gene_hits(collected, haploid)
-    pharmcat = _pharmcat_dpyd(collected)
+    score = _pharmcat_dpyd(collected)
     outcome: dict[tuple[int, int], tuple[bool, str, bool]] = {}
     notes: dict[tuple[int, int], dict[str, None]] = {}
     for gene, found in _paired(collected, hits, lists, inheritance).items():
@@ -230,10 +236,21 @@ def promote_compound_hets(
         if row.copies is not None:
             mine = hits.get(str(row.statement.get("gene")), [])
             own = next((h for h in mine if h.at == at), None)
+            if own is not None and at in notes:
+                # What the other sort of hit would mean is said by its note, with its doubt.
+                mine = [h for h in mine if (h.noun == SMALL) == (own.noun == SMALL)]
             number = 1 if own is None else copies_hit(own, mine, known)
             why.insert(0, _means(row.copies, number))
-            if pharmcat and number != 2 and row.statement.get("gene") == "DPYD":
-                why.append(pharmcat)
+            if number == 2:
+                row = _about_two(row)
+            elif row.statement.get("gene") == "DPYD":
+                # An allele PharmCAT reads that the reads put on this variant's own copy.
+                same = own is not None and any(
+                    p.key in pharmcat_reads() and phase(own, p, known) is Phase.IN_CIS
+                    for p in others(own, mine)
+                )
+                if said := pharmcat_reduced(score, same_copy=same):
+                    why.append(said)
         return _noted(row, *why) if why else row
 
     return [

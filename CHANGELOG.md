@@ -65,13 +65,21 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **One copy of a truncating variant in IFT140 is now a risk of polycystic kidney disease, no longer "no finding".** ClinGen says
   that one lost copy of the gene causes it by itself, and a deletion there was already shown so. The reason adds that
   the kidneys usually keep working and that not every carrier falls ill. In that release this changes 230 records: 227
-  pathogenic ones, and 3 with conflicting classifications, which stay graded as conflicting (BR-275).
+  pathogenic ones, and 3 with conflicting classifications, which stay graded as conflicting. A variant there that stays no
+  finding now says that this does not rule the kidney disease out (BR-275).
+- **A risk of one copy is headed with what one copy can cause, where the sources tell the two apart.** Many ClinVar records name both, or only the
+  second: one copy of a pathogenic *ATM* variant read "Ataxia-telangiectasia". Such a row is now headed with what one copy can cause, and the
+  other names follow after "only with two damaged copies". Where no source names a disease of one copy for the variant, the
+  heading is ClinVar's class alone. A name moves only where it says "recessive" itself or ClinGen calls the disease recessive
+  alone and nothing speaks against it; in *IFT140* agreeing submissions to GenCC are enough. In that release this changes the
+  heading of 24,552 records in 255 genes, and no result's grade. Where the evidence is thinner the name stays at the head: 13,352
+  records still name there a disease that the sources call only recessive (BR-282, BR-291).
 - **One copy in DEPDC5 or HNRNPU now comes with its explanation.** The reason names the disease ClinGen gives for the
   gene (focal epilepsy; complex neurodevelopmental disorder), also where ClinVar's own record names none. For DEPDC5
   it adds that not everyone with such a copy falls ill. A variant there that stays no finding says that this does not
   rule the disease out. And one lost copy of ABCB4, still carrier status, says that it can itself cause gallstones, or
   cholestasis, for example in pregnancy, though most people with one never fall ill. With a second
-  variant, a deletion, a copy-number loss or an insertion in one of these genes, the reason speaks of both copies when both are hit, and
+  variant in one of these genes, the reason speaks of both copies when both are hit, and
   when the data cannot tell, it says so and what each would mean. For DEPDC5 both copies are linked to a childhood
   epilepsy that also affects development (BR-269).
 - **A small variant now says when a possible deletion was called in the same recessive gene.** Before, nothing said that the two
@@ -276,8 +284,11 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   copy is damaged, that before these drugs a DPD test (uracil in blood) or a specialist can settle it, that CPIC's guideline does
   not name the variant, and that a normal PharmCAT result did not look at it. No source names these variants, so this is read from
   the kind of variant, and no dose is given. The same text now stands on two copies of such a variant and, as "if the variant is
-  there", on an unknown genotype; their grade and place are as they were. Beside a possible deletion, or with the phase of two
-  variants unknown, it says what one and what both copies would mean. Six missense or start-codon records stay no finding
+  there", on an unknown genotype; their grade and place are as they were, and their claim names the three drugs as one copy's does. Beside a possible
+  deletion the row stays one copy's and says that both copies are hit only if the deletion is real and on the other copy; with the phase of two variants unknown
+  it says what one and what both copies would mean. Where PharmCAT's own DPYD result is below normal, one copy's row adds it: that it is below normal (or "may be",
+  for a score of "1.0 or 2.0"), and that both copies are hit if the allele it reads is on the other copy, or that the reads put it on this variant's own copy; below
+  an activity score of 1 it says that PharmCAT already counts both copies as lowered, and at 0.0 as without function. Six missense or start-codon records stay no finding
   and say that no source settles their effect. **Run `genokeeper run` or `genokeeper refresh` again** to see it: a stored run keeps
   the old rows.
 

@@ -407,7 +407,9 @@ Each finding has these keys:
     `both copies carry a pathogenic variant, and this one truncates DPYD, …`: the same advice, for two copies; do not say
     the other copy is damaged where its variant is a missense one. `if the variant is there: …` (genotype unknown): say that
     the genotype is not known, then the same advice. `PharmCAT's DPYD result here is below normal …`: PharmCAT already sees a
-    reduced enzyme, and that allele may be on the other copy.
+    reduced enzyme; if the allele it reads is on the other copy, both copies are hit (`may be below normal`: its score is "1.0 or 2.0", one of two);
+    `… the reads put an allele it reads on the same copy as this variant`: do not say the other copy. `already counts both copies as lowered` or
+    `as without function` (activity score under 1, or 0.0): both copies are already counted, so say that, not "the other copy".
 - `effect` — null when the source gives none (ClinVar findings); any part may
   be null. Never derive an absolute risk from a relative one, or from a score:
   - `relative`: the effect as the source gives it:
@@ -441,7 +443,14 @@ Each finding has these keys:
   - `classification`: ClinVar's CLNSIG;
   - `review_status`: ClinVar's CLNREVSTAT;
   - `condition`: ClinVar's CLNDN; for a PharmGKB annotation, its phenotypes (the
-    conditions it was studied in), or null;
+    conditions it was studied in), or null. On a risk of one copy, without the
+    diseases known to need two; one that stays can still need two where the sources are thin,
+    so check its inheritance before you call it the user's risk. Null where no source names a
+    disease of one copy for this variant: then say so, and name no disease
+    as the user's risk;
+  - `two_copies_condition`: only on such a row, the diseases ClinVar's record names that need
+    two damaged copies. Never tell them as the user's own risk: one copy does not cause them,
+    but a child who gets one from each parent can have them;
   - `variation_id`: the ClinVar variation id;
 
   for a pharmacogenomic gene result (`pharmcat_gene`, id `pharmcat:<gene>`, topic `drugs`):
@@ -843,7 +852,8 @@ Each finding has these keys:
   number, Lp(a)), `information`; none is ever `carrier`. It is about this allele only, never the
   gene.
 - `classification` — in `sites` only: the claim's classification, e.g. ClinVar's CLNSIG.
-- `condition` — in `sites` only: the claim's condition, e.g. ClinVar's CLNDN.
+- `condition` — in `sites` only: the claim's condition, e.g. ClinVar's CLNDN (null on a risk
+  of one copy whose record names only diseases of two: `claim.two_copies_condition`).
 - `not_a_finding_because` — in `sites` only: null for a finding, else why the claim is not
   one (the allele is not carried, a benign or uncertain classification, one copy in a
   recessive gene outside the carrier list, one deletion, copy-number loss or insertion in a

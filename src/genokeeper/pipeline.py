@@ -311,6 +311,7 @@ from genokeeper.evidence.clingen import (
     DOSAGE_FILE,
     RECURRENT_FILE,
     REGIONS_FILE,
+    Curation,
     DosageList,
     gene_level,
     gene_validity_date,
@@ -4718,6 +4719,7 @@ def run_genome(
     validity_source: dict[str, str] = {}
     gencc_input: dict[str, object] = {"present": False, "reason": GENCC_MISSING}
     diseases = curations
+    submissions: dict[str, list[Curation]] = {}
     if gencc is not None:
         try:
             submissions = load_gencc(gencc)
@@ -6013,6 +6015,7 @@ def run_genome(
         source_version=release,
         validity_source=validity_source,
         diseases=diseases,
+        submissions=submissions,
         haploinsufficient=dosage.haploinsufficient,
     )
     pairs = promote.candidate_pairs(
@@ -6349,6 +6352,7 @@ def run_genome(
                 ),
                 validity_source=validity_source,
                 diseases=diseases,
+                submissions=submissions,
                 haploinsufficient=dosage.haploinsufficient,
             )
             store_sources(

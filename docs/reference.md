@@ -1468,11 +1468,17 @@ stars or more; in this release 16 variants, all in PIK3R1): laboratories file re
 under a gene's dominant disease too (SCN4A, COL7A1). In a gene ClinGen scores 3 that no ACMG list holds, a truncating
 variant is that risk whatever its record names: the CGD calls DEPDC5 and HNRNPU recessive, and most of DEPDC5's records
 name no disease curated as dominant alone (BR-254). So is one in IFT140, which has no score 3 but whose curation at ClinGen
-(Definitive) says that one lost copy causes polycystic kidneys by itself; the reason is the one a deletion there has, with the kidneys usually working on (BR-275). The reason names the disease ClinGen gives for the gene, adds what
+(Definitive) says that one lost copy causes polycystic kidneys by itself; the reason is the one a deletion there has, with the kidneys usually working on (BR-275).
+The reason names the disease ClinGen gives for the gene, adds what
 its curators say of carriers who stay well (DEPDC5), and on a variant there that ClinVar does not call truncating, which
 stays no finding, says that this does not rule the disease out. One truncating copy of ABCB4 stays carrier
-status, as ACMG's list has it, with a note that it can itself cause gallstones or cholestasis. These
-texts are chosen after the pairing, which knows how many copies of the gene are hit: in trans, or beside a variant at two
+status, as ACMG's list has it, with a note that it can itself cause gallstones or cholestasis.
+On a risk of one copy, a name of the record that needs two moves to `two_copies_condition`, and where one lost copy is enough, the variant loses it, the record names no
+dominant disease and the sources name exactly one, that one leads. Otherwise the row is headed with what is left, or with
+the classification alone. A name needs two only on positive evidence: it says "recessive" and not "dominant", or ClinGen curates its MONDO ID in this gene as
+recessive alone while no undisputed submission to GenCC calls that ID dominant or semidominant, and ClinGen no wider or narrower disease of the name. In IFT140 GenCC's submissions are
+enough where all say recessive. In any doubt the name stays in the heading (BR-282), so many diseases of two copies still stand there (BR-291).
+The reasons are chosen after the pairing, which knows how many copies of the gene are hit: in trans, or beside a variant at two
 copies, the reason speaks of both copies; with the phase unknown it says so and what one and both would mean (BR-269). One place counts
 the copies hit (`sources.copies`), from the gene's small variants and the deletions, depth losses, tandem duplications and
 insertions the screens call there; any other gain does not count. A truncating variant with conflicting reports, an unknown genotype, a
@@ -1485,13 +1491,12 @@ none) and 6 are missense or lose the start codon. The 153, at one copy, are a fi
 deficiency and should receive reduced starting doses" (the row gives no dose), and its allele table gives no function to five truncating alleles (read 2026-12-29), but no source names a truncating variant
 outside it: DPWG (PMID 31745289) gives "no recommendations ... for other variants in DPYD", and the capecitabine label (DailyMed, 2026-12-04) calls its list "not a
 complete listing of all DPYD variants that may result in DPD deficiency". The row says that one copy is damaged, that before fluorouracil, capecitabine or tegafur a DPD test
-(uracil in blood) or a specialist can settle it, and that a normal PharmCAT result did not look at the variant; beside a possible deletion it says that it is not known whether one or both
-copies are hit; where PharmCAT's own DPYD result is below normal (an allele it reads, which ClinVar files as a drug response and `sources.copies` therefore does not count), it adds that the other copy may be hit too. Two copies of the variant keep their grade and place and say what both copies would mean, naming the three drugs and the DPD test; an unknown genotype says the same as "if the variant is there". When a pair's partner is a variant no source settles, the text says that both copies carry a pathogenic variant, not that both are damaged. The 6 missense records say in one sentence that no source settles it. The pairs of the paragraph above are placed as they were.
+(uracil in blood) or a specialist can settle it, and that a normal PharmCAT result did not look at the variant; beside a possible deletion it says that both copies are hit only if the deletion is real and on the other copy; where PharmCAT's own DPYD result is below normal (an allele it reads, which ClinVar files as a drug response and `sources.copies` therefore does not count), it adds that, if that allele is on the other copy, both copies are hit; "1.0 or 2.0" is told as "may be below normal", an activity score under 1 (0.5, 0.0) as PharmCAT already counting both copies as lowered (as without function at 0.0), and where the reads put an allele it reads on the variant's own copy, that this is so, with no "other copy". Two copies of the variant keep their grade and place and say what both copies would mean, naming the three drugs and the DPD test, and their claim names the drugs as one copy's does; an unknown genotype says the same as "if the variant is there". When a pair's partner is a variant no source settles, the text says that both copies carry a pathogenic variant, not that both are damaged. The 6 missense records say in one sentence that no source settles it. The pairs of the paragraph above are placed as they were.
 Two small variants of one recessive gene are placed as possibly on different copies, as their reads show. A screen's loss beside a
-small variant moves neither, because it is not confirmed: each row stays what it is alone and says that both copies would be hit
+small variant moves neither, because it is not confirmed: each row stays what it is alone, its own sentence on one copy included, and says that both copies would be hit
 only if the loss is real and on the other copy. The variant's row gives the measured chance that such a call is false and what confirms
 it (BR-276). A small variant on one copy inside a deletion or a depth loss speaks against it, so nothing is said there; within 50 bases
-of a deletion's edge, or 1,000 of a depth loss's, it may lie outside, and the sentence stays. A loss of a megabase or more names no gene and is not read here.
+of a deletion's edge, or 1,000 of a depth loss's, it may lie outside, and the sentence stays. A loss of a megabase or more is no one gene's event and is not read here.
 The copy counts of SMN1, STRC and GBA1 are not paired so. This is the cautious side, and it misses
 true risks. In ClinVar's release of 2026-12-08, and before the expert panels' exception, 297 records whose every rated disease a source
 calls dominant are not shown as that risk at one copy: 185

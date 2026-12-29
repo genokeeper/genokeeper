@@ -57,9 +57,22 @@ IF_THERE = (
     " the DPD enzyme that breaks down fluorouracil, capecitabine and tegafur, and two copies"
     f" can leave it missing; CPIC's guideline does not name it; {ADVICE}"
 )
+# What PharmCAT's own result, on the alleles it reads, adds to a row about one copy.
+PHARMCAT_NONE_WORKING = (
+    "PharmCAT's DPYD result here already counts both copies as without function (activity"
+    " score {score}), from alleles it reads"
+)
+PHARMCAT_BOTH_LOWERED = (
+    "PharmCAT's DPYD result here already counts both copies as lowered (activity score"
+    " {score}), from alleles it reads"
+)
 PHARMCAT_REDUCED = (
-    "PharmCAT's DPYD result here is below normal (activity score {score}), from an allele it"
-    " reads; if that allele is on the other copy, both copies are hit"
+    "PharmCAT's DPYD result here {be} below normal (activity score {score}), from an allele"
+    " it reads; if that allele is on the other copy, both copies are hit"
+)
+PHARMCAT_SAME_COPY = (
+    "PharmCAT's DPYD result here {be} below normal (activity score {score}); the reads put an"
+    " allele it reads on the same copy as this variant"
 )
 NOT_SETTLED = (
     "no source used here says whether one copy of this variant lowers the DPD enzyme that"
@@ -78,13 +91,21 @@ def pharmcat_reads() -> frozenset[str]:
     )
 
 
-def pharmcat_reduced(activity_score: object) -> str | None:
-    """PharmCAT's DPYD activity score as the text of `PHARMCAT_REDUCED` when it is below
-    normal (2), else None; "1.0 or 2.0" is below, as one of its alternatives is."""
-    scores = re.findall(r"\d+(?:\.\d+)?", str(activity_score or ""))
-    if not scores or min(map(float, scores)) >= 2:
+def pharmcat_reduced(activity_score: object, *, same_copy: bool = False) -> str | None:
+    """What PharmCAT's DPYD activity score says beside one copy of a variant it does not
+    read; None for a normal (2) or a missing one. The score is a text or a number, and 0.0
+    is a score. Below 1 it has counted both copies already; "1.0 or 2.0" only may be below
+    normal. `same_copy`: the reads put an allele it reads on the variant's own copy."""
+    text = "" if activity_score is None else str(activity_score)
+    scores = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", text)]
+    if not scores or min(scores) >= 2:
         return None
-    return PHARMCAT_REDUCED.format(score=activity_score)
+    if max(scores) == 0:
+        return PHARMCAT_NONE_WORKING.format(score=text)
+    if max(scores) < 1:
+        return PHARMCAT_BOTH_LOWERED.format(score=text)
+    said = PHARMCAT_SAME_COPY if same_copy else PHARMCAT_REDUCED
+    return said.format(be="is" if max(scores) < 2 else "may be", score=text)
 
 
 def dpyd_grade(
@@ -105,9 +126,10 @@ def dpyd_grade(
         reason = "; ".join(filter(None, (grade.reason, NOT_SETTLED)))
         return replace(grade, reason=reason)
     if dosage == "2":
-        return replace(grade, copies=COPIES)
+        return replace(grade, copies=COPIES, drugs=FLUOROPYRIMIDINES)
     if dosage == "unknown":
-        return replace(grade, reason="; ".join(filter(None, (grade.reason, IF_THERE))))
+        reason = "; ".join(filter(None, (grade.reason, IF_THERE)))
+        return replace(grade, reason=reason, drugs=FLUOROPYRIMIDINES)
     level = Validity.MODERATE if grade.level is Validity.STRONG else grade.level
     return replace(
         grade,

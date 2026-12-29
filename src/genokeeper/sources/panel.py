@@ -10,6 +10,7 @@ from genokeeper.evidence.clinvar import (
     CFTR_5T_NOTE,
     FACTOR_V_LEIDEN,
     FACTOR_V_LEIDEN_NOTE,
+    Heading,
     ValidityGrade,
     clnsig_class,
     grade_clinvar,
@@ -23,10 +24,11 @@ from genokeeper.evidence.disease import (
     dominant_names,
     match_curation,
     parse_clndisdb,
+    two_copy_names,
 )
 from genokeeper.evidence.dpyd import dpyd_grade
 from genokeeper.evidence.pgx import drug_row_actionable
-from genokeeper.genelists import GeneList, load_screen_genes
+from genokeeper.genelists import GeneList, gene_mode, load_screen_genes
 from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim, ClaimSet
@@ -39,6 +41,8 @@ CLAIMS_TOOL = "clinvar"
 CLAIM_SCHEMA = "genomelab.claim/1"
 # The claim key of what a calibration table withheld (`withheld_entry`, `sources.withheld`).
 WITHHELD = "withheld"
+# The claim key of the record's diseases that need two copies, on a row about one.
+TWO_COPIES = "two_copies_condition"
 
 
 def withheld_entry(
@@ -67,11 +71,13 @@ def clinvar_claim(
     variation_id: int,
     clnsig: str,
     clnrevstat: str,
-    condition: str,
+    condition: str | None,
+    two_copies: str | None = None,
     drugs: Sequence[str] = (),
 ) -> str:
-    """The claim JSON of a ClinVar germline statement (schema `genomelab.claim/1`), with the
-    `drugs` it is about, as a gene result of PharmCAT's has them."""
+    """The claim JSON of a ClinVar germline statement (schema `genomelab.claim/1`);
+    `two_copies` are the diseases that need two on a row about one (`Heading`), and `drugs`
+    those it is about, as a gene result of PharmCAT's has them."""
     return json.dumps(
         {
             "schema": CLAIM_SCHEMA,
@@ -80,6 +86,7 @@ def clinvar_claim(
             "review_status": clnrevstat,
             "condition": condition,
             "variation_id": variation_id,
+            **({TWO_COPIES: two_copies} if two_copies else {}),
             **({"drugs": [{"drug": d} for d in drugs]} if drugs else {}),
         }
     )
@@ -123,6 +130,7 @@ def clinvar_statement(
         FACTOR_V_LEIDEN_NOTE if leiden and dosage == "1" else None,
     )
     reason = "; ".join(r for r in notes if r) or None
+    heading = grade.heading or Heading(condition, None)
     actionable = sf_actionable(
         clnsig=clnsig,
         gene=gene,
@@ -147,7 +155,8 @@ def clinvar_statement(
             variation_id=variation_id,
             clnsig=clnsig,
             clnrevstat=clnrevstat,
-            condition=condition,
+            condition=heading.one,
+            two_copies=heading.two,
             drugs=grade.drugs,
         ),
         "validity": None if grade.level is None else str(grade.level),
@@ -213,13 +222,23 @@ def grade_claim(
     dominant = dominance(named, claim.condition, known, rated)
     loses = truncates(claim.consequence)
     screened = load_screen_genes().get(claim.gene)
-    counts = loses and screened is not None and screened.one_is_enough
+    counts = screened is not None and screened.truncation_is_enough
     scored = claim.gene in ctx.haploinsufficient
     enough = dominant_names(rated) if scored or counts else None
     if loses and enough is None and stars(claim.clnrevstat) < 3:
         dominant = replace(dominant, only=False)
-    dominant = replace(dominant, enough=enough, loses=loses)
     inheritance = ctx.inheritance.get(claim.gene)
+    # In a recessive gene the risk of one copy is this table's word alone (IFT140), so there
+    # submitters who all say recessive are enough to keep its other diseases apart (BR-282).
+    listed_here = counts and gene_mode(claim.gene, ctx.lists, inheritance) == "AR"
+    two = two_copy_names(
+        named,
+        claim.condition,
+        rated,
+        ctx.submissions.get(claim.gene, []),
+        filings_count=listed_here,
+    )
+    dominant = replace(dominant, enough=enough, loses=loses, recessive=two)
     if claim.variation_id == FACTOR_V_LEIDEN:
         inheritance = "AD"  # its thrombophilia's; F5 is in no list and not in CGD
     curation = match_curation(
@@ -251,6 +270,7 @@ def grade_claim(
         clinpgx=ctx.clinpgx,
         gene_calls=ctx.gene_calls,
         dominance=dominant,
+        condition=claim.condition,
     )
     if claim.gene != "DPYD":
         return grade

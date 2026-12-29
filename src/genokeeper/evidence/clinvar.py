@@ -244,11 +244,21 @@ class LostCopies:
 
 
 @dataclass(frozen=True)
+class Heading:
+    """What a risk of one copy is headed with: the diseases of `one` copy, and any not known
+    to need two (None: none is named), and those of the record's names that need `two`."""
+
+    one: str | None
+    two: str | None
+
+
+@dataclass(frozen=True)
 class ValidityGrade:
     """A ClinVar claim's kind, mapped level, the source's own level, reason, topic and alert,
     and the `inheritance` it was given, its gene's or its own disease's, which the gene
     lists win over (`gene_mode`). `copies` is not yet in the reason (`LostCopies`).
-    `drugs` are those the claim is about (`evidence.dpyd`)."""
+    `drugs` are those the claim is about (`evidence.dpyd`); `heading` replaces the record's
+    own names on a risk of one copy (`one_copy_heading`)."""
 
     kind: Kind
     level: Validity | None
@@ -259,6 +269,7 @@ class ValidityGrade:
     inheritance: str | None = None
     copies: LostCopies | None = None
     drugs: tuple[str, ...] = ()
+    heading: Heading | None = None
 
 
 def stars(clnrevstat: str) -> int:
@@ -518,6 +529,27 @@ def _claim_placement(
     return Kind.FINDING, Topic.RISKS, [X_LINKED_NOTE]
 
 
+def one_copy_heading(
+    condition: str, dominance: Dominance, *, recessive: bool
+) -> Heading | None:
+    """The `Heading` of a risk of one copy whose record names `condition`; None where the
+    record's names stand as they are. The names that need two copies leave the heading. Where
+    one lost copy is enough, the variant loses it and the record names no dominant disease,
+    the gene's own leads: in a `recessive` gene, whose risk rests on it, or in place of what
+    left. A gene with several is passed over: one may be a gain of function's (LZTR1, VWF)."""
+    rest = [name for name in condition.split("|") if name not in dominance.recessive]
+    enough = dominance.enough or ()
+    if (
+        dominance.loses
+        and len(enough) == 1
+        and not dominance.names
+        and (recessive or dominance.recessive)
+    ):
+        rest = [*enough, *rest]
+    one, two = "|".join(rest), "|".join(dominance.recessive)
+    return None if one == condition else Heading(one or None, two or None)
+
+
 def screened_loss(screened: ScreenGene) -> LostCopies:
     """What the lost copies of a screen gene mean where one is enough for a disease: that
     disease, what makes it `milder` where only one is hit, and the disease of two."""
@@ -638,6 +670,7 @@ def grade_clinvar(
     clinpgx: Mapping[str, str] | None = None,
     gene_calls: Collection[str] = frozenset(),
     dominance: Dominance = _NO_DOMINANCE,
+    condition: str = "",
     validity_note: str | None = None,
 ) -> ValidityGrade:
     """Grade one ClinVar claim at a site where the user has `dosage` copies of the allele.
@@ -652,7 +685,8 @@ def grade_clinvar(
     `validity_matched` whether a curation of the claim's own disease gave it;
     `validity_source` who gave it, named in the reasons when given (GenCC's, slice 3f),
     `validity_note` the bad rating it outweighs (`CurationMatch.note`).
-    `dominance` is what the claim's own diseases say of one copy (`disease.dominance`).
+    `dominance` is what the claim's own diseases say of one copy (`disease.dominance`), and
+    `condition` their names.
     A drug_response claim's reason is `drug_response_reason` of its `vid`, `clinpgx` and
     `gene_calls`; where `clinpgx` names annotations it is unassessed at every genotype, carried
     or not: the verdicts are those annotations' own statements.
@@ -717,6 +751,7 @@ def grade_clinvar(
     reasons = level_reasons + kind_reasons
     single = dosage == "1" and not haploid and cls in ("pathogenic", "conflicting")
     recessive = gene_mode(gene, lists, inheritance) == "AR"
+    risk = single and kind is Kind.FINDING and topic is Topic.RISKS
     return ValidityGrade(
         kind=kind,
         level=level,
@@ -727,5 +762,8 @@ def grade_clinvar(
         inheritance=inheritance,
         copies=lost_copies(gene, lists, kind, dominance)
         if single and recessive
+        else None,
+        heading=one_copy_heading(condition, dominance, recessive=recessive)
+        if risk
         else None,
     )
