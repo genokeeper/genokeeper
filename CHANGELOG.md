@@ -48,7 +48,7 @@ calibration tables first (below).
 - **One copy of a truncating variant in DEPDC5 or HNRNPU is now a risk of epilepsy, no longer "no finding".** ClinGen
   says that one lost copy of either gene is enough, but the table Genokeeper takes the inheritance from calls both
   recessive. In ClinVar's release of 2026-12-08 this changes 449 records: 397 pathogenic ones in DEPDC5 and 46 in HNRNPU, and 6 with
-  conflicting classifications, which stay graded as conflicting. Another 14 pathogenic records there, mostly changes of
+  conflicting classifications, which stay graded as conflicting. Another 14 pathogenic records there, half of them changes of
   one amino acid, stay no finding at one copy, which does not rule the epilepsy out (BR-254).
 - Two different pathogenic ClinVar variants in one gene are now read as a possible pair, "two heterozygous
   variants; phase unknown", when one of them was graded on a recessive disease its record names, also in a gene
