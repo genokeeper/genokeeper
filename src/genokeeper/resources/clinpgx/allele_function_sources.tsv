@@ -1,0 +1,7 @@
+gene	source	version	retrieved
+CYP2B6	PharmCAT phenotype/CYP2B6.json namedAlleles, functionValue	PharmCAT 3.5.1, data 2026-12-16-15-25	2026-12-27
+CYP2C19	PharmCAT phenotype/CYP2C19.json namedAlleles, functionValue	PharmCAT 3.5.1, data 2026-12-16-15-25	2026-12-27
+CYP3A5	PharmCAT phenotype/CYP3A5.json namedAlleles, functionValue	PharmCAT 3.5.1, data 2026-12-16-15-25	2026-12-27
+UGT1A1	PharmCAT phenotype/UGT1A1.json namedAlleles, functionValue	PharmCAT 3.5.1, data 2026-12-16-15-25	2026-12-27
+CYP2C9	CPIC allele table (api.cpicpgx.org/v1/allele), clinicalfunctionalstatus; equal to PharmCAT 3.5.1's for every allele both name	CPIC rows up to version 419; PharmCAT 3.5.1, data 2026-12-16-15-25	2026-12-29
+CYP2D6	CPIC allele table (api.cpicpgx.org/v1/allele), clinicalfunctionalstatus; equal to PharmCAT 3.5.1's for every allele both name	CPIC rows up to version 418; PharmCAT 3.5.1, data 2026-12-16-15-25	2026-12-29
