@@ -90,7 +90,7 @@ def _named(condition: str | None, gene: str = "BRCA1") -> dict[str, Any]:
         (_repeat("CACNA1A"), True),
         (_statement("risks", gene="CACNA1A"), False),
         (_repeat("DMPK"), False),
-        *((_repeat(gene), True) for gene in ("DAB1", "BEAN1", "EP400", "GOLGA8A", "NOTCH2NLC")),
+        *((_repeat(gene), True) for gene in ("BIN1", "DAB1", "BEAN1", "EP400", "GOLGA8A", "NOTCH2NLC")),
         # A listed gene goes by the disease its claim names, and by the gene when it names none.
         (_named(None, "SOD1"), True),
         (_named("not_provided|LRRK2-related_disorder|Inborn_genetic_diseases", "LRRK2"), True),
