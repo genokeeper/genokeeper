@@ -140,6 +140,12 @@ calibration tables first (below).
   BR-190, BR-191). Run `uv run genokeeper calibrate` again: the table `stage3` has to be built anew, and until then the
   repeat genes, SMN1 and the Y haplogroup are not assessed. The next run repeats the typing steps, among them the
   search for runs of homozygosity (73 to 102 minutes on HG002); the alignment and the variant calling stay.
+- **Drug genes can use which copy a variant is on.** Two variants of one gene matter differently on one copy than on
+  both, and PharmCAT then answers "A or B". Genokeeper reads this from the DNA reads, but passed it on only once
+  calibration had compared 20 pairs of variants, and it compared one. It now compares all of them in the drug genes
+  (415 pairs on HG002, none wrong), so after the next `uv run genokeeper calibrate` PharmCAT gets it and some of
+  those answers can become one (BR-036). The table `slice3f` has to be built anew. The alignment and the variant calling
+  are not repeated.
 
 ## [0.5.1] — 2026-12-29
 

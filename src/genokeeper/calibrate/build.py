@@ -286,7 +286,6 @@ from genokeeper.pgx.hla_typing import DQ25_TAG, TAG_ALLELES, TAG_RSIDS, load_hg0
 from genokeeper.pgx.pharmcat import (
     UGT1A1_28,
     gene_regions,
-    pharmcat_positions,
     positions_path,
     write_pharmcat_vcf,
 )
@@ -2051,20 +2050,21 @@ def _mixtures(
 def _phase(
     lab: Path, record: _Record, truth: tuple[Path, Path], *, fasta_sha: str
 ) -> tuple[int, int]:
-    """WhatsHap on HG002 PCR-free at its heterozygous PharmCAT positions, chained through
-    each PharmCAT gene's span (`phasing.phase_sites`, as the run phases them), against
-    HG002's phased truth (`compare_phase`)."""
+    """WhatsHap on HG002 PCR-free at every heterozygous SNV of the PharmCAT genes' spans, the
+    chain the run links PharmCAT's own positions by (`phasing.phase_sites`), against HG002's
+    phased truth (`compare_phase`). Those positions alone gave one pair (BR-036). Not
+    CYP2D6's: PharmCAT takes that gene from outside calls only (`pharmcat_args` asks for no
+    more), and reads of its near copy CYP2D7 mix into it."""
     cram, cram_key, _, gvcf = record
     fasta = grch38_fasta(lab)
     vcf = gvcf.with_name(f"{GENOME_SAMPLE}.vcf.gz")
     positions = positions_path(lab)
 
     def build(out: Path) -> None:
-        alleles = pharmcat_positions(positions)
-        sites = sorted(
-            het_snvs(vcf, [(a[0], a[1], a[1]) for a in alleles]) & {*alleles}
-        )
-        regions = [(c, s, e) for _, c, s, e in gene_regions(positions)]
+        regions = [
+            (c, s, e) for gene, c, s, e in gene_regions(positions) if gene != "CYP2D6"
+        ]
+        sites = sorted(het_snvs(vcf, regions))
         phased = phase_sites(cram, fasta, vcf, sites, regions)
         rows = [[list(site), ps, hap] for site, (ps, hap) in phased.items()]
         (out / "phased.json").write_text(json.dumps(rows))
@@ -2077,7 +2077,7 @@ def _phase(
                 "slice3f_phase",
                 SLICE3F_STEP_VERSION,
                 [cram_key, calls_key(gvcf), sha256_file(positions)]
-                + [IMAGES["whatshap"], fasta_sha],
+                + [IMAGES["whatshap"], fasta_sha, "every SNV of the genes"],
                 "phased.json",
                 build,
             )
