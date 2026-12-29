@@ -1605,7 +1605,8 @@ the link), and a link that carries a filter opens with the groups folded to one 
 The Medicines tab lists every medicine that a CPIC or DPWG guideline in PharmCAT speaks of, those without one that
 CPIC pairs, at level A, A/B or B, with a gene PharmCAT calls (`src/genokeeper/resources/drugs.tsv`), and any other that a
 PharmCAT, ClinPGx (level 1A to 2B) or HLA result of the run, or a carried ClinVar record, names.
-ClinVar's or ClinPGx's records that say the same of one gene, at one evidence level and for one reason, are one line with their number; it opens to each of them.
+ClinVar's or ClinPGx's records that say the same of one gene are one line with their number: the evidence level, the reason, the copies the person has, and ClinPGx's
+category and direction are equal. The line gives how sure the least sure reading is. It opens to each of them, and stands open on paper.
 
 A medicine's state starts from its guideline. `src/genokeeper/resources/clinpgx/guidelines.tsv` holds, for each guideline in the
 pinned PharmCAT, the genes and alleles it goes by and what it asks for at each result: another dose or medicine, advice

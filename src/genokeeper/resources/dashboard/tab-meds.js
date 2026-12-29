@@ -18,13 +18,25 @@ function medicineGene({ gene, id, state: known, alleles }, asks) {
 }
 
 // The sources' records on one medicine that say the same of one gene (`sameWords`) are one line
-// with their number, which opens each of them whole.
+// with their number, which opens each of them whole; on paper they stand open. Only the place, the
+// record's other medicines and how sure the reading is may differ between them, and the line gives
+// the least sure one.
 function sameWords(g) {
   const f = data.items[g.id];
-  const { type, classification } = f?.claim ?? {};
+  const { type, classification, category, direction } = f?.claim ?? {};
   const record = classification === "drug_response" || type === "pharmgkb_clinical_annotation";
-  return record ? [g.gene, g.state, f.validity.source_level, f.validity.reason].join("|") : g;
+  if (!record) return g;
+  return [g.gene, g.state, f.validity.source_level, f.validity.reason, f.genotype?.dosage, category, direction, f.better_test, Boolean(f.behind)].join("|");
 }
+let folds = [];
+let shut = [];
+window.addEventListener("beforeprint", () => {
+  shut = folds.filter((fold) => !fold.open);
+  for (const fold of shut) fold.open = true;
+});
+window.addEventListener("afterprint", () => {
+  for (const fold of shut) fold.open = false;
+});
 function medicineGenes(m, asks) {
   const groups = new Map();
   for (const g of m.genes) groups.set(sameWords(g), [...(groups.get(sameWords(g)) ?? []), g]);
@@ -36,7 +48,11 @@ function medicineGenes(m, asks) {
     const f = item(id);
     const about = headline({ ...f, claim: { ...f.claim, drugs: [{ drug: m.name }], condition: `${m.name}_response` } });
     const fold = el("details");
-    fold.append(el("summary", "", `${gene}: ${about}${known === "partly" ? `; ${M.medicine_lines.partly ?? M.medicine_states.partly}` : ""} · ${t("same_records", { n: own.length })}`), ...lines);
+    const [least] = own.map((g) => item(g.id)).sort((a, b) => (b.reliability.p_wrong ?? 1) - (a.reliability.p_wrong ?? 1));
+    const line = el("summary", "", `${gene}: ${about}${known === "partly" ? `; ${M.medicine_lines.partly ?? M.medicine_states.partly}` : ""} · ${t("same_records", { n: own.length, copies: f.genotype?.dosage ?? "—" })}`);
+    line.append(el("div", "note", t("least_sure", { accuracy: accuracyText(least) })));
+    fold.append(line, ...lines);
+    folds.push(fold);
     return fold;
   });
 }
@@ -59,6 +75,7 @@ function besideGene(gene) {
 }
 
 function renderMeds() {
+  folds = [];
   document.getElementById("meds-about").textContent = t("meds_about", { n: data.medicines.length, tab: t("tab_feed") });
   const { state: looked, genes: read, n } = data.searched;
   const search = { listed: "meds_searched_listed", unrecorded: "meds_searched_unrecorded", none: "meds_searched_none" }[looked];
