@@ -153,6 +153,9 @@
   "accuracy_over": {"en": "Chance that this reading is wrong: over {p}", "ru": "Вероятность ошибки чтения: больше {p}"},
   "accuracy_score": {"en": "A tendency, not a diagnosis; for one person the score is approximate", "ru": "Склонность, а не диагноз; для одного человека оценка приблизительна"},
   "accuracy_unmeasured": {"en": "Chance of error not measured", "ru": "Вероятность ошибки не измерена"},
+  "held_back": {"en": "This record says more, which not everyone wants to read.", "ru": "В записи есть ещё сведения, которые не все хотят читать."},
+  "held_back_open": {"en": "Show it", "ru": "Показать"},
+  "held_back_names": {"en": "The record also names: {names}", "ru": "В записи названы ещё: {names}"},
   "better_test": {"en": "more exact", "ru": "точнее"},
   "better_tests": {
     "en": {

@@ -11,7 +11,7 @@ from genokeeper.evidence.clinvar import (
     INHERITANCE_REASON,
     X_LINKED_NOTE,
 )
-from genokeeper.labels import copies_mean, diseases, labels
+from genokeeper.labels import aside, copies_mean, diseases, labels, side_aside
 from genokeeper.phasing import IN_CIS_REASON, IN_TRANS_REASON
 from genokeeper.sources.promote import COMPOUND_HET_REASON
 
@@ -176,3 +176,60 @@ def test_the_diseases_a_claim_names() -> None:
     said = "F11-related_disorder|not_provided|Factor_XI_deficiency|Inborn_genetic_diseases|Not_Specified"
     assert diseases({"condition": said}) == ["Factor XI deficiency"]
     assert diseases({"condition": None}) == diseases({}) == []
+
+
+LATE = "Parkinson_disease,_late-onset"
+
+
+@pytest.mark.parametrize(
+    ("condition", "shown"),
+    [
+        (f"Gaucher_disease|{LATE}|not_provided", "Gaucher_disease|not_provided"),
+        (f"{LATE}|Late_onset_dementia|Gaucher_disease", "Gaucher_disease"),
+        ("MM / Dementia+diabetes / DEAF", "MM / DEAF"),
+        ("Gaucher_disease", "Gaucher_disease"),
+        # Wholly on the topic: not shown at all, so nothing is taken out.
+        (f"{LATE}|not_provided", f"{LATE}|not_provided"),
+        (None, None),
+    ],
+)
+def test_a_record_leaves_out_the_topics_names_while_it_is_closed(
+    condition: str | None, shown: str | None
+) -> None:
+    finding = _statement("risks", claim={"condition": condition})
+    finding |= labels(finding)
+    assert aside(finding)["claim"]["condition"] == shown
+    assert finding["claim"]["condition"] == condition
+
+
+def _noted(names: str) -> str:
+    return DOMINANT_NOTE.format(names)
+
+
+@pytest.mark.parametrize(
+    ("reason", "shown"),
+    [
+        (_noted("Parkinson disease, late-onset"), None),
+        (_noted("Lewy body dementia / Parkinson disease, late-onset and 2 more"), None),
+        (_noted("deafness / Parkinson disease and 1 more"), _noted("deafness and 1 more")),
+        (_noted("deafness / keratoderma"), _noted("deafness / keratoderma")),
+        (f"no assertion criteria; {_noted('ALS / Parkinson disease')}; few reads", f"no assertion criteria; {_noted('ALS')}; few reads"),
+        ("few reads; read as Alzheimer disease", "few reads"),
+        ("few reads", "few reads"),
+        (None, None),
+    ],
+)  # fmt: skip
+def test_a_stored_note_leaves_out_the_topics_names_while_it_is_closed(
+    reason: str | None, shown: str | None
+) -> None:
+    """The note says that one copy is enough, so what the copies mean follows it."""
+    validity = {"level": "strong", "source_level": None, "reason": reason}
+    claim = {"type": "clinvar_germline", "classification": "Pathogenic", "condition": "Gaucher_disease"}  # fmt: skip
+    finding = _statement("carrier", claim=claim, validity=validity, genotype={"dosage": "1"})  # fmt: skip
+    finding |= labels(finding)
+    assert aside(finding)["validity"]["reason"] == shown
+    noted = shown is not None and "dominant condition" in shown
+    assert copies_mean(aside(finding)) == ("carrier_or_ill" if noted else "carrier")
+    side = {"reason": reason, "kind": "finding"}
+    assert side_aside(side) == {**side, "reason": shown}
+    assert side_aside(None) is None

@@ -128,6 +128,7 @@ function expanded(row) {
   } else if (!row.before || !row.after) {
     box.append(el("span", "", t(row.before ? "statement_gone" : "statement_new")));
   }
+  box.append(...heldBack(row));
   const timeline = el("ul");
   for (const h of row.history) {
     const parts = h.kind === null
@@ -263,7 +264,7 @@ function renderChanges() {
 
   const kinds = compared.views[`${state.reliability}|${state.validity}`];
   const kindOrder = (kind) => Object.keys(KINDS).indexOf(kind);
-  const rows = Object.values(compared.rows).filter((row) => shows(row.id));
+  const rows = Object.values(compared.rows).filter((row) => shows(row.id)).map(whole);
   const first = rows.filter((row) => changes.first_tier.includes(kinds[row.id]));
   // Thresholds no one chose that keep no change, where the loosest keep some: all of them.
   const loosest = compared.views[`${SCALES.reliability[0]}|${SCALES.validity[0]}`];

@@ -1,7 +1,8 @@
 // --- the Doctor sheet: one page to print ------------------------------------------------------
 
 // The same whatever the reader chose or opened: the default thresholds, no search, and never a
-// result of the closed topic (`closed`, not `shows`). No score is for a doctor (`audience`).
+// result of the closed topic (`closed`, not `shows`; `data.items`, not `item`, so that a record
+// naming one of its diseases beside another prints without it and without a word of it). No score is for a doctor (`audience`).
 // One rule for paper: what is left out is named by kind and count (`leftOut`), and a printed
 // result carries every caution stored with it (`cautions`).
 const SHEET_GROUPS = ["doctor", "prescriber", "family"];

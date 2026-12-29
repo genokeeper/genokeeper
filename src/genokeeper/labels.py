@@ -6,7 +6,8 @@ elsewhere says nothing); `sensitive`, a topic a reader may not want to meet unas
 
 `sensitive` is a convenience for whoever shows the result, not a control: the statement is
 printed in full beside it. It goes by the disease the claim names, so that a result a doctor
-can act on stays in view beside it."""
+can act on stays in view beside it. What such a record says of the topic is taken out of it
+by `aside`, the one place that says what may be shown of a record while the topic is closed."""
 
 import re
 from enum import StrEnum
@@ -45,6 +46,10 @@ _NO_DISEASE = re.compile(
     r"|not provided|not specified|see cases|none provided|not applicable"
     r"|inborn genetic diseases|\S+[- ](related|associated) (disorder|condition)s?",
     re.IGNORECASE,
+)
+# The names in DOMINANT_NOTE: the first two, then how many more.
+_DOMINANT = re.compile(
+    re.escape(DOMINANT_NOTE).replace(re.escape("{}"), r"(.*?)( and \d+ more)?")
 )
 # APOE's commonest genotype, which a little over half of people have.
 _APOE_TYPICAL = "ε3/ε3"
@@ -90,6 +95,11 @@ def _typical(kind: str, claim: dict[str, Any], call: dict[str, Any]) -> bool:
 @cache
 def _diseases() -> re.Pattern[str]:
     return re.compile("|".join(sorted(_listed()["condition"])))
+
+
+def on_topic(text: str) -> bool:
+    """Whether a text names a disease of the listed topic."""
+    return _diseases().search(text.replace("_", " ").lower()) is not None
 
 
 def diseases(claim: dict[str, Any]) -> list[str]:
@@ -146,10 +156,55 @@ def sensitive(
     if gene in listed["repeat"] and source == REPEATS_TOOL:
         return True
     named = diseases(claim)
-    about = [_diseases().search(part.lower()) is not None for part in named]
+    about = [on_topic(part) for part in named]
     if gene in listed["gene"]:
         return not named or any(about)
     return bool(named) and all(about)
+
+
+def _reason_aside(reason: str) -> str | None:
+    """A stored reason without what it says of the topic: DOMINANT_NOTE keeps its other names,
+    or goes when it has none, and so does any other part that names one of the diseases."""
+
+    def note(found: re.Match[str]) -> str:
+        names = found[1].split(" / ")
+        kept = [name for name in names if not on_topic(name)]
+        if len(kept) == len(names):
+            return found[0]
+        return DOMINANT_NOTE.format(" / ".join(kept) + (found[2] or "")) if kept else ""
+
+    # The note holds a "; " of its own, so it is set apart from the parts around it.
+    found = _DOMINANT.search(reason)
+    around = [reason] if found is None else [reason[: found.start()], reason[found.end() :]]  # fmt: skip
+    kept = ["; ".join(p for p in x.split("; ") if p and not on_topic(p)) for x in around]  # fmt: skip
+    if found is not None:
+        kept.insert(1, note(found))
+    return "; ".join(part for part in kept if part) or None
+
+
+def aside(finding: dict[str, Any]) -> dict[str, Any]:
+    """The finding as it may be shown while the topic is closed: its claim and its reason
+    without the topic's diseases. A finding wholly on the topic (`sensitive`) is not shown at
+    all then, so it is returned as it is; so is one that names none of them."""
+    if finding["sensitive"]:
+        return finding
+    claim, validity = finding["claim"], finding["validity"]
+    named = claim.get("condition") if isinstance(claim, dict) else None
+    if isinstance(named, str) and on_topic(named):
+        mark = "|" if "|" in named else " / "
+        kept = [part for part in named.split(mark) if not on_topic(part)]
+        claim = {**claim, "condition": mark.join(kept)}
+    reason = validity["reason"]
+    if reason and on_topic(reason):
+        validity = {**validity, "reason": _reason_aside(reason)}
+    return {**finding, "claim": claim, "validity": validity}
+
+
+def side_aside(side: dict[str, Any] | None) -> dict[str, Any] | None:
+    """`aside` of one side of a change, which holds the reason and no claim."""
+    if side is None or not side["reason"] or not on_topic(side["reason"]):
+        return side
+    return {**side, "reason": _reason_aside(side["reason"])}
 
 
 def own_condition(finding: dict[str, Any]) -> bool:
