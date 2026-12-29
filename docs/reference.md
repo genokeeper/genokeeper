@@ -787,7 +787,10 @@ allele both name it equals the one bundled in PharmCAT 3.5.1 (data of 2026-12-16
 `test_the_function_table_is_what_the_pinned_pharmcat_says` checks against the pinned image where Docker has it, and
 `allele_function_sources.tsv` records each gene's source, version and date. An allele of unknown or uncertain function (and CYP2D6's
 `*68x2`, which PharmCAT names and CPIC's table does not) has no class: where the sentences speak of classes, a pair with such an
-allele is unassessed ("CPIC gives none ... for one of your two alleles"), not read as typical. CYP2D6's and CYP2C9's texts (oxycodone,
+allele is unassessed ("CPIC gives none ... for one of your two alleles"), not read as typical, unless a text names the allele itself
+(CYP2B6 `*22` and bupropion), whose sentence asks a class only of its partner. A row with a direction shows every sentence that
+qualifies it, such as DPWG's "no recommendation" for acenocoumarol, "not clinically actionable"; the same holds for the CYP3A4
+tacrolimus rows, which stand beside PharmCAT's result and say the annotation covers pharmacokinetics only. CYP2D6's and CYP2C9's texts (oxycodone,
 mirtazapine, debrisoquine, dextromethorphan at levels 2A and 1B; acenocoumarol at 2A and 1B) are about how the drug is handled (no
 direction) or, for acenocoumarol, a risk of bleeding or over-anticoagulation; ClinPGx's texts do not say that debrisoquine or
 dextromethorphan are test drugs. Acenocoumarol's two annotations stand beside PharmCAT's DPWG result for the drug, which is VKORC1's,

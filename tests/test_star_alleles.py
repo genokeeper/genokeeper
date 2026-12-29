@@ -9,6 +9,7 @@ release (2026-12-05) and says which of its texts the table has no entry for.
 
 import csv
 import json
+import re
 import shutil
 import subprocess
 from dataclasses import replace
@@ -85,6 +86,12 @@ COPIES = _text(
     " have increased clearance of the drug as compared to patients with two normal function"
     " alleles."
 )
+# A text that names an allele of unknown function itself, and asks a class of its partner.
+NAMED = _text(
+    "Patients with the CYP2B6*22 allele in combination with a normal function allele may"
+    " have decreased clearance of the drug as compared to patients with two normal function"
+    " alleles."
+)
 LOWER = _text("Patients with the NAT2*5 allele may have a decreased risk of rash.")
 # One annotation of three HLA types, as ClinPGx writes sulfamethoxazole/trimethoprim.
 TYPES = {
@@ -95,7 +102,7 @@ TYPES = {
     for t in "123"
 }
 # The annotation each invented text belongs to, in the invented table.
-IDS = {PAIR: "7", CARRIER: "8", HANDLING: "9", LOWER: "11", COPIES: "13"}
+IDS = {PAIR: "7", CARRIER: "8", HANDLING: "9", LOWER: "11", COPIES: "13", NAMED: "14"}
 
 
 def _ann(
@@ -133,6 +140,7 @@ def table(monkeypatch: pytest.MonkeyPatch) -> None:
         digest(HANDLING): [parse_row("*1+normal", "none", "0,1")],
         digest(LOWER): [parse_row("*5+*6", "more", "0")],
         digest(COPIES): [parse_row("*1xN+normal", "none", "0")],
+        digest(NAMED): [parse_row("*22+normal", "none", "0")],
     }
     found |= {
         digest(t): [parse_row(f"*99:0{k}+*", "less", "0")] for k, t in TYPES.items()
@@ -144,6 +152,7 @@ def table(monkeypatch: pytest.MonkeyPatch) -> None:
         "10": {("*5", digest(PAIR)), ("*4", digest(LOWER))},
         "11": {("*5", digest(LOWER))},
         "13": {("*1xN", digest(COPIES))},
+        "14": {("*22", digest(NAMED))},
         "12": {(f"*99:0{k}", digest(t)) for k, t in TYPES.items()},
     }
     monkeypatch.setattr(star_alleles, "readings", lambda: found)
@@ -157,6 +166,7 @@ def table(monkeypatch: pytest.MonkeyPatch) -> None:
             ("CYP2D6", "*1"): "normal",
             ("CYP2D6", "*1x2"): "increased",
             ("CYP2D6", "*1x≥3"): "increased",
+            ("CYP2B6", "*1"): "normal",  # *22 has no class
         },
     )
 
@@ -507,6 +517,18 @@ def test_an_allele_with_no_function_class_leaves_the_pair_undecided(
     assert NO_PAIR_TEXT in str(named["reason"])
 
 
+def test_an_allele_the_text_names_itself_needs_no_class(tmp_path: Path) -> None:
+    """CYP2B6 *22 has uncertain function, but ClinPGx's text names it and asks a class only
+    of its partner: *1/*22 is read; another allele with no class and no row is not."""
+    ann = _ann("CYP2B6", "*22", NAMED, "Metabolism/PK")
+    named = _statement(tmp_path, ann, _result("CYP2B6", "*1/*22"))
+    assert ALLELE_NO_CLASS not in str(named["reason"])
+    assert PAIR_NO_DIRECTION in str(named["reason"])
+    assert json.loads(str(named["claim"]))["text"].startswith("Patients with the")
+    other = _statement(tmp_path, ann, _result("CYP2B6", "*1/*12"))
+    assert ALLELE_NO_CLASS in str(other["reason"])
+
+
 @pytest.mark.parametrize(
     ("text", "kind", "direction"),
     [(PAIR, "finding", "less favourable"), (LOWER, "non_finding", "more favourable")],
@@ -855,6 +877,25 @@ def test_the_table_reads_the_release_it_was_made_from(
         assert "However, conflicting evidence has been reported." in reading.text
     assert star_alleles.unclassified(bleeding, ("*1", "*7"))  # *7: function not known
     assert not star_alleles.unclassified(bleeding, ("*1", "*3"))
+    # an allele a text names itself needs no class (CYP2B6 *22, bupropion)
+    bupropion = by_id["1445421156"]
+    assert not star_alleles.unclassified(bupropion, ("*1", "*22"))
+    assert read_pair(bupropion, ("*1", "*22")) is not None
+    # a row with a direction shows every sentence that qualifies it ("no recommendation" by
+    # DPWG, "not clinically actionable"), and the medicines that appear beside PharmCAT's
+    # result show the pharmacokinetic caveat too
+    qualifying = re.compile(r"actionable|no recommendation", re.IGNORECASE)
+    for a in annotations:
+        for key, text in a.texts.items():
+            for row in star_alleles._tsv("allele_texts.tsv"):  # pyright: ignore[reportPrivateUsage]
+                if (row["annotation"], row["key"]) != (a.annotation_id, key):
+                    continue
+                shown = {int(i) for i in row["sentences"].split(",") if i}
+                for i, sentence in enumerate(star_alleles.split_sentences(text)):
+                    if row["direction"] != "none" and qualifying.search(sentence):
+                        assert i in shown, (a.annotation_id, key, sentence)
+                    if a.annotation_id == "1183689931" and "only covers" in sentence:
+                        assert i in shown, (a.annotation_id, key)
     # CYP2D6 and oxycodone: *1xN covers *1x2; a normal and a no function allele is no pair
     oxycodone = by_id["1183617979"]
     copies = read_pair(oxycodone, ("*1x2", "*1"))

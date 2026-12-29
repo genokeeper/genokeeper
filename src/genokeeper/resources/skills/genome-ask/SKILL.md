@@ -1046,7 +1046,10 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   its antiepileptics) is a gene-level statement with no marker: its `genotype_label` is
   PharmCAT's diplotype (`*4/*6`), never a genotype of two bases. Its text speaks of pairs, so
   `text` is only the sentence that is about this pair, with ClinPGx's caveat after it
-  ("However, conflicting evidence has been reported."); say the caveat. Which sentence is about
+  ("However, conflicting evidence has been reported."); say the caveat, and where the text says DPWG or CPIC gave the
+  pair "no recommendation" because it is not clinically actionable, say that beside any "increased risk". Where the reason says
+  CPIC gives no function for one of the two alleles, the pair is not read (never typical), and where it says PharmCAT also
+  gives the drug under another gene, name both results and do not merge them. Which sentence is about
   the pair was read by hand into a table keyed by the text's hash; an annotation any of whose texts is not in it is
   unassessed ("genokeeper has not read this ClinPGx annotation's texts"), never "you do not carry the HLA type". The direction is the sentence's
   own, for a risk of a harm: "less favourable" (a finding) or "more favourable"; an HLA type the
