@@ -36,10 +36,19 @@ _FILES = {
     "carrier_tier4": "acmg_carrier_tier4.tsv",
 }
 SCREEN_GENES = "screen_genes.tsv"
-SCREEN_COLUMNS = ("gene", "inheritance", "placement", "reason")
+SCREEN_COLUMNS = (
+    "gene",
+    "inheritance",
+    "placement",
+    "reason",
+    "two_copies",
+    "milder",
+)
 # How a loss in a screen gene is placed: through the gene gate, as any listed gene's
-# (`lof`), or as a drug-response finding instead (`drug_response`, A4).
-PLACEMENTS = frozenset({"lof", "dominant_loss", "drug_response"})
+# (`lof`), the same with the row's reason beside one lost copy, on the gene's dominant
+# disease (`recessive_only`), as a loss that counts whatever ClinGen's score
+# (`dominant_loss`), or as a drug-response finding instead (`drug_response`, A4).
+PLACEMENTS = frozenset({"lof", "recessive_only", "dominant_loss", "drug_response"})
 DPYD_NOTE = (
     "may reduce DPD activity: the EMA recommends a DPD test before systemic"
     " fluoropyrimidines and DPWG a DPYD test before any, and CPIC's guideline is for a"
@@ -139,12 +148,16 @@ def gene_mode(
 @dataclass(frozen=True)
 class ScreenGene:
     """A gene the structural screens read beyond the ACMG lists: its inheritance, how a
-    loss there is placed (`PLACEMENTS`) and why the screen reads it."""
+    loss there is placed (`PLACEMENTS`), why the screen reads it, and for a
+    `dominant_loss` gene the disease of two lost copies ("": the sources name none) and what
+    makes one lost copy `milder` than its reason sounds ("": nothing)."""
 
     gene: str
     inheritance: str
     placement: str
     reason: str
+    two_copies: str
+    milder: str
 
 
 def parse_screen_genes(text: str) -> dict[str, ScreenGene]:
@@ -165,7 +178,7 @@ def parse_screen_genes(text: str) -> dict[str, ScreenGene]:
             continue
         if len(fields) != len(SCREEN_COLUMNS):
             raise ValueError(f"{SCREEN_GENES}:{number}: expected {SCREEN_COLUMNS}")
-        gene, inheritance, placement, reason = fields
+        gene, inheritance, placement, reason, *more = fields
         if inheritance not in INHERITANCE:
             raise ValueError(
                 f"{SCREEN_GENES}:{number}: unknown inheritance {inheritance!r}"
@@ -178,7 +191,9 @@ def parse_screen_genes(text: str) -> dict[str, ScreenGene]:
             raise ValueError(f"{SCREEN_GENES}:{number}: {gene} has no reason")
         if gene in genes:
             raise ValueError(f"{SCREEN_GENES}:{number}: duplicate gene {gene}")
-        genes[gene] = ScreenGene(gene, inheritance, placement, reason)
+        genes[gene] = ScreenGene(
+            gene, inheritance, placement, reason, *(m.removeprefix("-") for m in more)
+        )
     for key in ("source", "version"):
         if key not in meta:
             raise ValueError(f"{SCREEN_GENES}: no '# {key}:' line")
@@ -202,7 +217,7 @@ def screen_lists(
     recessive = {
         g.gene: g.inheritance
         for g in load_screen_genes().values()
-        if g.placement == "lof"
+        if g.placement in ("lof", "recessive_only")
         and (
             g.inheritance == "AR"
             or (g.inheritance == "XL" and g.gene not in haploinsufficient)

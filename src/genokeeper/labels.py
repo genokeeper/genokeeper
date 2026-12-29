@@ -1,6 +1,6 @@
 """Three labels of a statement, computed from its query shape and stored nowhere, so that an
-older run has them too: `audience`, whom a finding is for; `typical`, a result most people
-have, which the dashboard folds (known only for a drug gene, a repeat and APOE; false
+older run has them too: `audience`, whom a finding is for; `typical`, the usual result by
+its source's words, which the dashboard folds (known only for a drug gene, a repeat and APOE; false
 elsewhere says nothing); `sensitive`, a topic a reader may not want to meet unasked
 (`resources/sensitive.tsv`). The query and the dashboard both take them from here.
 
@@ -14,7 +14,16 @@ from functools import cache
 from importlib.resources import files
 from typing import Any
 
+from genokeeper.evidence.clinvar import (
+    DOMINANT_NOTE,
+    HEMIZYGOUS_REASON,
+    INHERITANCE_REASON,
+    X_LINKED_NOTE,
+    parse_clnsig,
+)
+from genokeeper.phasing import IN_TRANS_REASON
 from genokeeper.repeats.loci import RepeatClass
+from genokeeper.sources.promote import COMPOUND_HET_REASON
 from genokeeper.sources.repeats import REPEATS_TOOL, SECOND_UNSETTLED
 from genokeeper.store.db import Kind, Topic
 
@@ -31,13 +40,11 @@ _TYPICAL_AT_REFERENCE = re.compile(
     r"Uncertain Susceptibility|ivacaftor non-responsive in CF patients|.+ response"
 )
 _REFERENCE_ALLELE = re.compile(r"Reference|\*1|rs\d+ reference \(\w+\)")
-# ClinVar's condition names that name no disease, as read: `_` a space, in lower case. The
-# dashboard leaves them out of a row's subtitle.
-PLACEHOLDERS = frozenset(
-    ("not provided", "not specified", "see cases", "none provided", "not applicable")
-)
+# ClinVar's condition names that name no disease, as read: `_` a space.
 _NO_DISEASE = re.compile(
-    r"|inborn genetic diseases|\S+[- ](related|associated) (disorder|condition)s?"
+    r"|not provided|not specified|see cases|none provided|not applicable"
+    r"|inborn genetic diseases|\S+[- ](related|associated) (disorder|condition)s?",
+    re.IGNORECASE,
 )
 # APOE's commonest genotype, which a little over half of people have.
 _APOE_TYPICAL = "ε3/ε3"
@@ -85,6 +92,50 @@ def _diseases() -> re.Pattern[str]:
     return re.compile("|".join(sorted(_listed()["condition"])))
 
 
+def diseases(claim: dict[str, Any]) -> list[str]:
+    """The diseases a claim names, as read, without the names that name none."""
+    # ClinVar separates the diseases of a record with `|`, MITOMAP with ` / `.
+    read = (claim.get("condition") or "").replace("_", " ")
+    named = re.split(r"\|| / ", read)
+    return [part for part in named if not _NO_DISEASE.fullmatch(part)]
+
+
+def copies_mean(finding: dict[str, Any]) -> str | None:
+    """What the copies of a ClinVar finding usually mean, as `grade_clinvar` and the promotion
+    of a pair placed it (a key of the page's `sheet_means`); None where they say nothing: no
+    disease-causing or risk class, a medicine's row, a mitochondrial variant."""
+    claim, topic = finding["claim"] or {}, finding["topic"]
+    dosage = (finding["genotype"] or {}).get("dosage")
+    if (
+        claim.get("type") != "clinvar_germline"
+        or topic not in (Topic.RISKS, Topic.CARRIER)
+        or dosage not in ("1", "2")
+        or (finding["gene"] or "").startswith("MT-")
+    ):
+        return None
+    cls = parse_clnsig(claim.get("classification") or "").cls
+    if cls == "risk":
+        return "raises_risk"
+    if cls != "pathogenic":
+        return None
+    reason = finding["validity"]["reason"] or ""
+    if HEMIZYGOUS_REASON in reason:
+        return "only_copy"
+    if dosage == "2":
+        return "both"
+    if IN_TRANS_REASON in reason:
+        return "pair"
+    if COMPOUND_HET_REASON in reason:
+        return "pair_unknown"
+    if INHERITANCE_REASON in reason:
+        return "unknown"
+    if X_LINKED_NOTE in reason:
+        return "x_linked"
+    if topic == Topic.RISKS:
+        return "one_enough"
+    return "carrier_or_ill" if DOMINANT_NOTE.split("{}")[0] in reason else "carrier"
+
+
 def sensitive(
     gene: str | None, source: str | None, claim: dict[str, Any], rsid: str | None
 ) -> bool:
@@ -94,14 +145,8 @@ def sensitive(
         return True
     if gene in listed["repeat"] and source == REPEATS_TOOL:
         return True
-    # ClinVar separates the diseases of a record with `|`, MITOMAP with ` / `.
-    read = (claim.get("condition") or "").lower().replace("_", " ")
-    named = [
-        part
-        for part in re.split(r"\|| / ", read)
-        if part not in PLACEHOLDERS and not _NO_DISEASE.fullmatch(part)
-    ]
-    about = [_diseases().search(part) is not None for part in named]
+    named = diseases(claim)
+    about = [_diseases().search(part.lower()) is not None for part in named]
     if gene in listed["gene"]:
         return not named or any(about)
     return bool(named) and all(about)

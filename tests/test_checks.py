@@ -32,6 +32,7 @@ def _run(**changed: Any) -> Run:
         "assessed": set[tuple[str, str]](),
         "unstated": set[str](),
         "screened": True,
+        "genes": frozenset({"BRCA1", "BRCA2", "CHEK2"}),
     }
     return Run(**{**whole, **changed})
 
@@ -49,13 +50,23 @@ def _run(**changed: Any) -> Run:
         ("BRCA1", {"unstated": {"BRCA1"}}, ["part"]),
         # Outside the screen, and in it beside a near copy.
         ("F5", {"sites": {"F5": (9, 9)}, "coverage": {"F5": (True, None)}}, ["outside"]),
-        ("CHEK2", {"sites": {"CHEK2": (9, 9)}, "coverage": {"CHEK2": (True, None)}}, ["near_copy"]),
+        ("CHEK2", {"sites": {"CHEK2": (9, 9)}, "coverage": {"CHEK2": (True, None)}}, ["missed"]),
+        # The list is the run's own: without one nothing is said of the search.
+        ("BRCA1", {"genes": frozenset({"BRCA2"})}, ["outside"]),
+        ("BRCA1", {"genes": None}, ["unrecorded"]),
+        ("CHEK2", {"genes": None, "sites": {"CHEK2": (9, 9)}, "coverage": {"CHEK2": (True, None)}}, ["unrecorded", "missed"]),
+        ("BRCA1", {"genes": None, "screened": False}, ["no_screen"]),
+        ("BRCA1", {"genes": frozenset({"BRCA2"}), "screened": False}, ["no_screen"]),
+        # A lost exon of DMD is looked for where the run's list has it, and often missed.
+        ("DMD", {"genes": frozenset({"DMD"}), "sites": {"DMD": (9, 9)}, "coverage": {"DMD": (True, None)}}, ["missed"]),
+        ("DMD", {"genes": frozenset({"DMD"}), "screened": False}, ["mechanism"]),
+        ("PHOX2B", {"sites": {"PHOX2B": (9, 9)}, "coverage": {"PHOX2B": (True, None)}}, ["mechanism"]),
         # A tool that states the gene answers for its coverage, one that did not does not.
         ("BRCA1", {"coverage": {"BRCA1": (False, "smn")}}, ["coverage"]),
         ("BRCA1", {"coverage": {"BRCA1": (False, "smn")}, "assessed": {("smn", "BRCA1")}}, []),
         # The commonest cause unread outweighs a gene read whole, until a tool states it.
         ("DMD", {"sites": {"DMD": (9, 9)}, "coverage": {"DMD": (True, None)}}, ["mechanism"]),
-        ("DMD", {"sites": {"DMD": (9, 9)}, "coverage": {"DMD": (True, None)}, "assessed": {("paralogs", "DMD")}}, []),
+        ("DMD", {"sites": {"DMD": (9, 9)}, "coverage": {"DMD": (True, None)}, "assessed": {("paralogs", "DMD")}, "genes": frozenset({"DMD"})}, []),
         ("FXN", {"assessed": {("paralogs", "FXN")}}, ["mechanism"]),
         ("FXN", {"assessed": {("expansionhunter", "FXN")}}, ["unread"]),
     ],
@@ -102,6 +113,7 @@ def _store(tmp_path: Path) -> Any:
     ]  # fmt: skip
     seed(con, rows)
     con.execute("UPDATE statement SET source = split_part(statement_id, ':', 1)")
+    con.execute("""UPDATE run SET inputs = '{"screened_genes": ["AR", "BRCA1"]}'""")
     seed_coverage(con, "BRCA1", 0.99)
     seed_coverage(con, "AR", 0.5, owner="expansionhunter")
     return con
@@ -115,7 +127,12 @@ def test_a_runs_known_sites_coverage_and_own_tools(tmp_path: Path) -> None:
         assessed={("expansionhunter", "AR")},
         unstated={"PMS2"},
         screened=True,
+        genes=frozenset({"AR", "BRCA1"}),
     )
+    con.execute("UPDATE call SET level = 'low' WHERE vid LIKE '%:1:%'")
+    assert read_run(con, RUN).sites == {"BRCA1": (4, 1)}
+    con.execute("UPDATE run SET inputs = '{}'")
+    assert read_run(con, RUN).genes is None
     con.execute("DELETE FROM statement WHERE source = 'cnv'")
     assert not read_run(con, RUN).screened
 
@@ -155,7 +172,7 @@ def test_the_tab_answers_by_name_or_gene_and_never_clears_a_reader(
 
     for query in ("pku", "aspirin"):
         shown = page(query)
-        assert "was not checked" in shown["checks-none"]["text"]
+        assert "says nothing about it" in shown["checks-none"]["text"]
         assert shown["checks-familiar"]["text"] == shown["checks-areas"]["text"] == ""
     shown = page("brca1")
     assert "Breast and ovarian cancer" in shown["checks-familiar"]["text"]
@@ -179,6 +196,18 @@ def test_a_result_opens_in_the_results_tab(tmp_path: Path) -> None:
     shown = _rendered(data, tmp_path, "#tab=checks&q=breast&rel=2", click)
     assert not shown["feed-view"]["hidden"] and "BRCA1" in shown["feed"]["text"]
     assert shown["#history"]["urls"][-1] == "#tab=feed&q=BRCA1"
+
+
+def test_a_weaker_result_is_counted_beside_the_line(tmp_path: Path) -> None:
+    """A variant below the default thresholds is no silence: its button opens it."""
+    con = _store(tmp_path)
+    seed(con, [Row("clinvar:8", gene="BRCA1", pos=8, level="low")])
+    data = payload(con, None, NO_CACHE)
+    said = _rendered(data, tmp_path, "#tab=checks&q=breast")["checks-familiar"]["text"]
+    assert "BRCA1: 1 result" in said and "BRCA1: 1 weaker or doubtful record" in said
+    click = [("checks-familiar/1", "", "click")]
+    shown = _rendered(data, tmp_path, "#tab=checks&q=breast", click)
+    assert shown["#history"]["urls"][-1] == "#tab=feed&rel=0&ev=0&q=BRCA1"
 
 
 def test_the_closed_topics_diseases_are_not_in_the_tab(tmp_path: Path) -> None:

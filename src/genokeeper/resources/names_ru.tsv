@@ -209,3 +209,29 @@ hearing loss	тугоухость
 cataract	катаракта
 intracranial aneurysm	аневризма сосудов головного мозга
 uterine fibroids	миома матки
+# ClinVar's classes, and the names it gives factor XI deficiency
+Pathogenic	патогенный
+Likely pathogenic	вероятно патогенный
+Pathogenic/Likely pathogenic	патогенный или вероятно патогенный
+risk factor	фактор риска
+Bleeding and platelet disorders	нарушения свёртываемости и болезни тромбоцитов
+Factor XI deficiency	дефицит фактора XI
+Plasma factor XI deficiency	дефицит фактора XI
+Hereditary factor XI deficiency disease	дефицит фактора XI
+Thrombocytopenia	тромбоцитопения
+Abnormal bleeding	кровоточивость
+# The cautions stored with a result, by their parts
+inheritance unknown	тип наследования неизвестен
+hemizygous (haploid locus)	единственная копия (гаплоидный участок)
+no recommendation strength reported	сила рекомендации не указана
+CPIC level A for warfarin	CPIC, уровень A для варфарина
+no ClinGen gene validity	ClinGen не оценивал связь гена с болезнью
+discuss with a geneticist	обсудите с врачом-генетиком
+predicted, not classified	предсказание программы, не классификация
+conflicting classifications	лаборатории расходятся в классификации
+two heterozygous variants	два гетерозиготных варианта
+phase unknown	в каких они копиях, неизвестно
+in trans (read-backed)	в разных копиях гена (по прочтениям)
+in cis (read-backed)	в одной копии гена (по прочтениям)
+X-linked: one copy can affect a woman too	сцеплено с X: одна копия может повлиять и на женщину
+how often and how badly depends on the disease	насколько часто и сильно, зависит от болезни

@@ -42,7 +42,7 @@ def _reasons() -> dict[str, str]:
 
 
 @cache
-def _blood_tests() -> set[str]:
+def blood_tests() -> set[str]:
     """The scores for what a blood test measures, by PGS Catalog id: the list says it of a
     score that an older run stored without the mark too."""
     return {s.pgs_id for s in (*load_scores(), *load_research_scores()) if s.lab_test}
@@ -56,7 +56,7 @@ def _score(
     rate = score["match_rate"]
     return {
         # Not a blood test: said first, whatever else makes the score weak.
-        "group": "lab_test" if pgs_id in _blood_tests() else group,
+        "group": "lab_test" if pgs_id in blood_tests() else group,
         "name": claim["condition"],
         "trait_efo": claim.get("trait_efo"),
         "score": score,

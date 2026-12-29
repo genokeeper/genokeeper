@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from fixtures.run_context import run_context
 
+from genokeeper.deletions.exons import load_exons
 from genokeeper.deletions.screen import (
     NO_EXON,
     SHORT,
@@ -28,12 +29,13 @@ from genokeeper.sources import Collected, RunContext
 from genokeeper.sources.deletions import (
     CONFIRM_BY,
     CONSEQUENCE_WARNING,
+    COPIES_NOT_MEASURED,
     DELETION_WORDING,
     DELETIONS_TOOL,
-    DEPTH_DISAGREES,
     DEPTH_UNREAD,
     FLANK_ONLY,
     LIKELY_REASON,
+    NONE_FOR_BOTH,
     POSSIBLE_REASON,
     SOURCE_LEVEL,
     ZYGOSITY_WARNING,
@@ -273,12 +275,28 @@ def test_a_megabase_the_depth_does_not_see_is_withheld(
     shown = replace(shown, deletion=replace(shown.deletion, depth_ratio=ratio))
     (statement,) = _gene_rows(_collect(tmp_path, [shown]))
     assert (statement["kind"] == str(Kind.UNASSESSED)) == withheld
-    assert (statement["reason"] == DEPTH_DISAGREES) == withheld
+    assert str(statement["reason"]).startswith("not graded: ") == withheld
     unread = end == 43044000 + 10**6 and ratio is None
     assert (DEPTH_UNREAD in str(statement["reason"])) == unread
     if withheld:
         (entry,) = json.loads(str(statement["claim"]))[WITHHELD]
         assert entry["value"]["depth_ratio"] == ratio
+
+
+@pytest.mark.parametrize(
+    ("one_lost", "left"), [(0.5, "about 0.50"), (2 / 3, "about 0.67"), (0.0, "none")]
+)
+def test_a_withheld_megabase_says_what_was_measured(
+    tmp_path: Path, one_lost: float, left: str
+) -> None:
+    """One of three copies lost leaves two thirds, not half, and the depth did drop."""
+    shown = _shown(end=43044000 + 10**6)
+    d = replace(shown.deletion, depth_ratio=0.712, one_lost=one_lost)
+    (statement,) = _gene_rows(_collect(tmp_path, [replace(shown, deletion=d)]))
+    reason = str(statement["reason"])
+    assert "the read depth along it is 0.71 of that beside it" in reason
+    assert f"one lost in every cell would leave {left}, and" in reason
+    assert reason.endswith("shown only below 0.7")
 
 
 @pytest.mark.parametrize("ratio", [0.5, None])
@@ -309,7 +327,7 @@ def test_a_withheld_megabase_is_one_statement_naming_its_genes(tmp_path: Path) -
     assert statement["statement_id"] == f"deletions:large:chr17:43044000-{end}"
     assert (statement["gene"], statement["vid"]) == (None, None)
     assert (statement["kind"], statement["topic"]) == (str(Kind.UNASSESSED), "risks")
-    assert statement["reason"] == DEPTH_DISAGREES
+    assert str(statement["reason"]).startswith("not graded: ")
     claim = json.loads(str(statement["claim"]))
     assert claim["genes_hit"] == {g: list(n) for g, n in genes.items()}
     (entry,) = claim[WITHHELD]
@@ -651,6 +669,114 @@ def test_a_dominant_gene_clingen_has_not_scored_is_a_risk_that_says_why(
     )
     assert (row["kind"], row["topic"]) == ("finding", "risks")
     assert load_screen_genes()["PAX6"].reason in str(row["reason"])
+
+
+def test_one_lost_copy_speaks_of_the_genes_dominant_disease_too(
+    tmp_path: Path,
+) -> None:
+    """A recessive gene with a dominant disease that comes from an altered protein (ACOX1):
+    one lost copy is carrier status, and the row names that disease; two are a risk, and it
+    does not. Where one lost copy is enough for the dominant one (IFT140), it is a risk."""
+    for gene, gt, topic, said in (
+        ("ACOX1", "0/1", "carrier", True),
+        ("ACOX1", "1/1", "risks", False),
+        ("IFT140", "0/1", "risks", True),
+    ):
+        (row,) = _gene_rows(
+            _collect(tmp_path, [_shown(gene, gt=gt)], haploinsufficient=frozenset())
+        )
+        assert (row["kind"], row["topic"]) == ("finding", topic), (gene, gt)
+        reason = load_screen_genes()[gene].reason
+        assert (reason in str(row["reason"])) == said, (gene, gt)
+    assert "Mitchell syndrome" in load_screen_genes()["ACOX1"].reason
+
+
+COMFORT = ("often it shows as blood", "usually keep working", "stay well", "1 in 100")
+COMFORT += (
+    "mostly mild",
+    "mild or silent",
+    "falls ill",
+    "fall ill",
+    "preserved",
+    "alone",
+)
+
+
+def test_a_loss_on_both_copies_names_both_diseases_and_never_comforts(
+    tmp_path: Path,
+) -> None:
+    """The count of copies is not measured well, so the row names the disease of one lost
+    copy too, without what makes it milder; then the disease of two, or that the sources
+    establish none. Every screened gene, in a man and a woman."""
+    genes = dict.fromkeys(sorted(load_exons()), (1,))
+    for male in (True, False):
+        rows = _gene_rows(
+            _collect(
+                tmp_path,
+                [_shown(gt="1/1", exons=genes)],
+                haploinsufficient=frozenset(),
+                male=male,
+            )
+        )
+        assert len(rows) == len(genes)
+        for row in rows:
+            gene, reason = str(row["gene"]), str(row["reason"])
+            assert not [word for word in COMFORT if word in reason], gene
+            screened = load_screen_genes().get(gene)
+            if screened is None or screened.placement != "dominant_loss":
+                assert "one lost copy" not in reason, gene
+                assert "one copy" not in reason and "a lost copy" not in reason, gene
+                continue
+            two = screened.two_copies
+            both = f"both lost can cause {two}" if two else NONE_FOR_BOTH
+            assert f"{COPIES_NOT_MEASURED}: {screened.reason}; {both}" in reason, gene
+
+
+@pytest.mark.parametrize(
+    ("gene", "one", "both"),
+    [
+        # Two lost copies are hereditary angioedema as well (PMID 31517426).
+        ("SERPING1", "hereditary angioedema", "both lost can cause hereditary angio"),
+        ("POT1", "a tumour predisposition", "both lost can cause Coats plus syndrome"),
+        ("LZTR1", "schwannomatosis", "both lost can cause Noonan syndrome"),
+        (
+            "PAX6",
+            "aniridia",
+            "for both lost, the sources read here establish no disease",
+        ),
+    ],
+)
+def test_both_lost_copies_name_the_gene_s_diseases(
+    tmp_path: Path, gene: str, one: str, both: str
+) -> None:
+    (row,) = _gene_rows(_collect(tmp_path, [_shown(gene, gt="1/1")]))
+    assert f"one lost copy can cause {one}" in str(row["reason"])
+    assert both in str(row["reason"])
+
+
+def test_one_lost_copy_keeps_what_makes_it_milder(tmp_path: Path) -> None:
+    milder = {g.gene: g.milder for g in load_screen_genes().values() if g.milder}
+    assert set(milder) == {
+        "COL4A3",
+        "COL4A4",
+        "IFT140",
+        "IMPG1",
+        "LZTR1",
+        "PRPF31",
+        "SLC4A1",
+        "VWF",
+    }
+    for gene, said in milder.items():
+        (row,) = _gene_rows(_collect(tmp_path, [_shown(gene)]))
+        assert said in str(row["reason"]), gene
+
+
+def test_one_lost_copy_says_what_two_do_to_a_child(tmp_path: Path) -> None:
+    for gene, said in (("SLC4A1", True), ("PAX6", False)):
+        (row,) = _gene_rows(_collect(tmp_path, [_shown(gene)]))
+        reason = str(row["reason"])
+        assert "one lost copy can cause" in reason
+        assert ("a child who gets a lost copy from both parents" in reason) == said
 
 
 def test_a_near_copy_is_named_in_the_row(tmp_path: Path) -> None:

@@ -9,10 +9,10 @@
     "en": {
       "gene": ["Gene", "A stretch of DNA with the instructions for one part of the body’s work, usually for one protein. Genes are named by short codes such as BRCA1."],
       "variant": ["Variant", "A place where the DNA that was read differs from the reference human genome. Everybody has millions of them, and most change nothing that we know of."],
-      "genotype": ["Genotype", "What was read in both copies at one place, for example C/T: C in one copy and T in the other. One copy comes from each parent."],
+      "genotype": ["Genotype", "What was read at one place in both copies, one from each parent. “Copies of T: 1” means that T stands in one copy of the two; an opened row writes the same as 0/1, and T in both copies as 1/1."],
       "carrier": ["Carrier", "A person with one copy of a variant that causes its disease only in two copies. A carrier is usually not ill, but a child can be, if both parents pass such a variant on."],
       "finding": ["Result", "A statement that this run stands behind at the thresholds you chose. It is not a diagnosis."],
-      "typical": ["Typical result", "The result that most people have in this gene. It says nothing about the rest of the genes."],
+      "typical": ["Typical result", "The source that grades this gene counts the result as its usual function. It need not be the commonest result, and it says nothing about the rest of the genes."],
       "reliability": ["Genotype reliability", "How sure the program is that it read the DNA letters right. It is not the chance of falling ill."],
       "evidence": ["Strength of evidence", "How well studies prove that a variant is linked to the disease. It is not the chance of falling ill either."],
       "clinvar": ["ClinVar", "A public database in which laboratories and researchers publish how they class genetic variants. More stars mean that more of them, or an expert panel, have checked the class."],
@@ -37,10 +37,10 @@
     "ru": {
       "gene": ["Ген", "Участок ДНК с инструкцией для одной части работы организма, обычно для одного белка. Гены обозначают короткими кодами, например BRCA1."],
       "variant": ["Вариант", "Место, где прочитанная ДНК отличается от эталонного генома человека. Таких мест у каждого миллионы, и большинство ни на что известное не влияет."],
-      "genotype": ["Генотип", "Что прочитано в одном месте в обеих копиях, например C/T: в одной копии C, в другой T. По одной копии достаётся от каждого из родителей."],
+      "genotype": ["Генотип", "Что прочитано в одном месте в обеих копиях, по одной от каждого из родителей. «Копий T: 1» значит, что T стоит в одной копии из двух; в открытой строке то же записано как 0/1, а T в обеих копиях — как 1/1."],
       "carrier": ["Носитель", "Человек с одной копией варианта, который вызывает болезнь только в двух копиях. Сам носитель обычно не болеет, но ребёнок может заболеть, если такой вариант передадут оба родителя."],
       "finding": ["Результат", "Утверждение, за которое этот запуск ручается при выбранных порогах. Это не диагноз."],
-      "typical": ["Типичный результат", "Результат, который в этом гене есть у большинства людей. О других генах он ничего не говорит."],
+      "typical": ["Типичный результат", "Источник, который оценивает этот ген, считает такую его работу обычной. Это не обязательно самый частый результат, и о других генах он ничего не говорит."],
       "reliability": ["Надёжность генотипа", "Насколько программа уверена, что прочитала буквы ДНК верно. Это не вероятность заболеть."],
       "evidence": ["Сила доказательств", "Насколько хорошо исследования доказали связь варианта с болезнью. Это тоже не вероятность заболеть."],
       "clinvar": ["ClinVar", "Открытая база, где лаборатории и исследователи публикуют свои оценки генетических вариантов. Чем больше звёзд, тем лучше оценка проверена: несколькими лабораториями или группой экспертов."],
@@ -67,7 +67,7 @@
     "en": {
       "doses": ["Doses and the choice of a medicine", "They also depend on other medicines, the kidneys, the liver and weight. The page names the gene and the medicine; the rest is for whoever prescribes it."],
       "risk": ["Your own chance of a disease, in per cent", "It also depends on age, family, tests and the way you live, which the genome does not hold."],
-      "diet": ["Diet and sport by genes", "The effects of single variants are tiny, and new studies often fail to find them again."],
+      "diet": ["Advice on diet and sport by genes", "The page names a few traits, such as lactose tolerance, but gives no advice from them. The effects of single variants are tiny, and new studies often fail to find them again."],
       "mthfr": ["Advice on MTHFR", "Its two common variants are found in a large part of all people, and medical geneticists’ guidelines advise against testing them because of blood clots or pregnancy loss."],
       "telomeres": ["Telomere length and biological age", "Short reads give only a rough average length, and there is no accepted scale that turns it into an age or a result."],
       "abo": ["The ABO blood group as a result", "There was no public genome with a known answer to measure the program’s mistakes on, so it stands only among the unchecked values. An ordinary blood test tells it exactly."],
@@ -76,7 +76,7 @@
     "ru": {
       "doses": ["Дозы и выбор лекарства", "Они зависят ещё и от других лекарств, почек, печени и веса. Страница называет ген и лекарство, остальное решает тот, кто его назначает."],
       "risk": ["Ваша личная вероятность болезни в процентах", "Она зависит ещё и от возраста, семьи, анализов и образа жизни, а в геноме этого нет."],
-      "diet": ["Питание и спорт по генам", "Влияние отдельных вариантов очень мало, и новые исследования часто его не подтверждают."],
+      "diet": ["Советы о питании и спорте по генам", "Несколько признаков, например переносимость лактозы, страница называет, но советов по ним не даёт. Влияние отдельных вариантов очень мало, и новые исследования часто его не подтверждают."],
       "mthfr": ["Советы по MTHFR", "Два частых варианта этого гена есть у очень многих людей, и руководства медицинских генетиков советуют не проверять их из-за тромбозов или потери беременности."],
       "telomeres": ["Длина теломер и биологический возраст", "Короткие прочтения дают лишь грубую среднюю длину, а принятой шкалы, которая переводит её в возраст или результат, нет."],
       "abo": ["Группа крови ABO как результат", "Не нашлось открытого генома с известным ответом, чтобы измерить на нём ошибки программы, поэтому она есть только среди непроверенных значений. Точно её определяет обычный анализ крови."],

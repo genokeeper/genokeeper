@@ -836,7 +836,7 @@ class FakeStage3:
         return ""
 
 
-def dellys_ratio(calls: list[Deletion], *_: object) -> list[Deletion]:
+def dellys_ratio(calls: list[Deletion], *_: object, **__: object) -> list[Deletion]:
     """Stands in for `pipeline.over_readable` where the lab's FASTA lacks chr20's bases,
     which `FakeDeletions`' megabase calls lie on: the ratios stay DELLY's."""
     return calls

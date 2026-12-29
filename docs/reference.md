@@ -161,15 +161,16 @@ deletion screen unassessed with the reason and goes on; the run's tools name DEL
 and Truvari only when the screen ran.
 
 The genes these screens read are ACMG's SF v3.3 and carrier Tier 3 lists and
-`resources/genelists/screen_genes.tsv`, 805 genes with exons to screen in all: DPYD, CHEK2, every gene ClinGen gives
-haploinsufficiency score 3, 14 dominant genes it has no such score for though a lost copy is known to cause their
-disease (PAX6, EHMT1, EPCAM, SERPING1 and others; the result says why), and every recessive gene with two or more pathogenic or likely pathogenic single-gene
-deletions of 50 bp or more in ClinVar (a gene's reason is in its row, and its ClinVar records are in
-`screen_genes_evidence.tsv`; NPHP1, RUNX2 and CCM2 are added by name). STRC, SDHA and SBDS
+`resources/genelists/screen_genes.tsv`, 811 genes with exons to screen in all: DPYD, CHEK2, every gene ClinGen gives
+haploinsufficiency score 3, 25 genes it has no such score for though a lost copy is known to cause a dominant
+disease (PAX6, EHMT1, EPCAM, OPA1, SERPINC1, PROS1 and others; the result says why, and where both copies are called lost it names the diseases of one and of two), and every recessive gene with two or more pathogenic or likely pathogenic single-gene
+deletions of 50 bp or more on its exons in ClinVar (a gene's reason is in its row, and its ClinVar records are in
+`screen_genes_evidence.tsv`, with what is known of one lost copy and the genes left out for it; NPHP1, RUNX2 and CCM2 are added by name). STRC, SDHA and SBDS
 are left out because every exon has a near copy, SLC37A4 and SHANK3 because MANE has no exon of theirs on a primary
 chromosome. Where 20% or more of a gene's exon sequence has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and some 50
 others), its results and `genotype --gene` say so. One lost
-copy of a recessive gene of that file is carrier status; one lost X-linked copy in a woman is placed as a small variant of
+copy of a recessive gene of that file is carrier status, and for the 21 that also have a dominant disease the result
+says what a lost copy means for it; one lost X-linked copy in a woman is placed as a small variant of
 that gene is, and says that it can affect her too. On public HG002 (PCR-free) the 568 genes added on 2026-12-27
 bring 2 deletion findings (both false: GIAB's benchmark covers them and has no such deletion), 3 depth findings,
 no insertion finding, and 25 more statements on withheld events of 1 Mb or more.
@@ -251,7 +252,8 @@ the bound: there the inside is compared with the better-covered side alone. The 
 made, the same reads are counted from the alignment with samtools (BR-253). A call with no readable sequence
 beside it to compare is shown, and its reason says that the depth neither supports nor contradicts it. Such an event is one statement,
 `deletions:large:<chrom>:<pos>-<end>`, which names every gene it hits under `claim.genes_hit`, and `query --gene`
-finds it by any of them. A call the depth supports keeps a statement per gene. On public HG002 (PCR-free) all 25
+finds it by any of them. Its reason gives the ratio, what one lost copy would leave with the person's own copies there
+(half of two, two thirds of three) and the bound. A call the depth supports keeps a statement per gene. On public HG002 (PCR-free) all 25
 shown calls of 1 Mb or more are withheld (up to 223 Mb, ratios 0.89 to 8.3; the lowest was 0.69 before): 25
 statements where there were 97. The deletion table leaves such calls out of its rates.
 
@@ -569,9 +571,12 @@ withheld:
 
 PharmCAT's read-backed phase sets are not trusted: one pair of sites was compared with HG002's
 phased truth and agreed, and the table needs 20 (BR-036). The next calibration compares every heterozygous SNV
-of the drug genes but CYP2D6's, which PharmCAT takes from other callers: on HG002 that is 415 pairs, none in disagreement. Until
-then PharmCAT runs without them,
-as before 3f; the phasing of compound-heterozygote candidates and of APOE is not gated by this
+of the drug genes but CYP2D6's, which PharmCAT takes from other callers, on HG002 and on both parents, whose phase follows from
+what each passed on to HG002. A gene with a pair in disagreement is withheld, and PharmCAT gets it without phase; all are
+withheld only when the pairs leave an error rate above 14% possible (BR-265). Only calls whose own
+chance of being wrong is at most `[reliability] p_low` (1%, GQ 20) are phased or join others (BR-274). The report gives each gene's pairs and the
+highest error rate they leave possible: three pairs without an error still allow 63%. Until then PharmCAT runs without phase
+sets, as before 3f; the phasing of compound-heterozygote candidates and of APOE is not gated by this
 table. The other measures:
 
 - UGT1A1\*28 is trusted: its TA repeat matched the truth on all three libraries, each inside
@@ -1530,9 +1535,13 @@ the link), and a link that carries a filter opens with the groups folded to one 
 The Medicines tab lists every medicine that CPIC pairs, at level A, A/B or B, with a gene PharmCAT
 calls (`src/genokeeper/resources/drugs.tsv`), and any other that a PharmCAT, ClinPGx (level 1A to 2B)
 or HLA result of the run names. Its state is the first that fits: `matters` (a result for whoever
-prescribes, `audience`), `note` (a ClinPGx annotation below level 1), `partly` (a gene not read beside one
-that was, a call of low reliability, an effect not known, G6PD's known gap, a possible deletion),
-`not_read` (no gene of its was read) and `typical` (every gene read and typical). It follows no
+prescribes, `audience`), `note` (a ClinPGx annotation below level 1), `partly` (a gene not read beside
+one that was, a call of low reliability, an effect not known, or a doubt), `not_read` (no gene of its was
+read) and `typical` (every gene read and typical, and no doubt). A doubt is anything the run holds on the
+gene, or over the place where it lies, that `genokeeper.medicines.ordinary` does not name as saying
+nothing against a typical result: an event of any likelihood, withheld or not, a carried or unread ClinVar
+variant, a prediction, G6PD's known gap, a poorly read coding sequence, and any kind of result added
+later. It follows no
 threshold. ClinVar's drug records stay in the Results list: they are graded on the same sources or have no
 review. Results of the closed topic are never in this tab.
 
@@ -1542,23 +1551,28 @@ of one field with the same genes share a line. What a run read of a line is comp
 
 | State | When |
 |---|---|
-| checked | for every gene, 95% or more of its coding sequence and of ClinVar's disease-causing sites were read, the screens for long deletions, depth changes and insertions ran and cover it, and nothing hides a deletion or part of it |
+| checked | for every gene, 95% or more of its coding sequence and of ClinVar's disease-causing sites were read at more than low reliability, the screens for long deletions, depth changes and insertions ran and the run's own list of their genes (`run.inputs.screened_genes`) holds it, and nothing hides a deletion or part of it |
 | checked in part | any other line; each reason is written with its genes |
 | not checked | in every gene the commonest cause was not looked at (`mechanism_not_assessed.tsv`, or an unassessed repeat), or nothing was read |
 
 A disease that a repeat's length alone causes goes by its repeat, and another disease of the same gene by the
-rule above. No state says anything about the person, and a disease the list does not hold was not
-checked. The familiar tests name what the program cannot see and the test that answers better. The
+rule above. No state says anything about the person, and of a disease the list does not hold the tab
+says nothing. The familiar tests name what the program cannot see and the test that answers better. The
 closed topic's diseases are absent, whatever was read, until it is opened. A gene's button opens its
-results in the Results tab.
+results in the Results tab, another its weaker ones. A run made before `screened_genes` was kept has no
+line "checked": in which genes it looked for long deletions is not known, and each row says so.
 
-The Doctor sheet is one page to print or save as a PDF, about two sheets of paper for the public HG002. It
-holds every result of the groups for a doctor, a prescriber and family planning at the default thresholds,
-the familiar tests of "What was checked" that were not read or read in part, the medicine genes that were
-not read, and what is left out. It is the same whatever the reader chose, searched or opened: it never holds
-a score, a research result, a value of "Weak or unchecked" or anything of the closed topic, and says so. It
-names the run, ClinVar's release and genokeeper's version, and no person. Send the print and not
-`dashboard.html`, which holds every result.
+The Doctor sheet is one page to print or save as a PDF, two sheets of paper for the public HG002. It holds
+every result of the groups for a doctor, a prescriber and family planning at the default thresholds, each with
+its accuracy and the cautions stored with it: the reason, the call's warnings, the note on a man's one X. A
+ClinVar result says what its copies usually mean, by the placement it was graded with (`labels.copies_mean`):
+a carrier, a risk, or not known. Under the medicines stand the genes that were not read, read in part, or
+typical; then the familiar tests of "What was checked", those not checked at all first. What is left out is
+named by kind and number, but for the closed topic, of which the page says to everybody only that it is never
+printed. The sheet is the same whatever the reader chose, searched or opened. It names the run, ClinVar's
+release and genokeeper's version, and no person. Its address is `#tab=sheet` alone, and the page's print rule
+leaves Chrome no margin for the header and footer in which it prints the file's path; in another browser,
+switch "Headers and footers" off. Send the print and not `dashboard.html`, which holds every result.
 
 The Guide says in plain words what the terms of the page mean, and names what the page leaves out on
 purpose, each with its reason. It is static text in `tab-guide.json`.

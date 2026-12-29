@@ -71,7 +71,7 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   and blood groups, is not assessed.
 - **A genetic score for a blood test now says that it is not one.** The scores for LDL and HDL cholesterol,
   triglycerides, vitamin D, urate and apolipoprotein B read "Genetic score for ...", say first that nobody has measured
-  this in your blood, are never among what stands out, and call no end of the value good or bad. 27 more are added as
+  this in your blood, and call no end of the value good or bad. 27 more are added as
   research scores: liver enzymes, blood counts, bilirubin, creatinine, glucose, HbA1c, CRP, TSH, PSA (for men) and others,
   each with how much of the differences between people it explains, in Europeans from 1.4% (glucose) to 31% (bilirubin),
   and for people of other ancestry where that was published. An explanation asked of a model calls such a score no blood
@@ -112,22 +112,29 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   bottom tenth is no longer named above the list.
 - **The dashboard has a new tab, Medicines.** Type a medicine's name in English or Russian, or a gene, and it says what
   your run knows: a result that matters for it, a research note, read only in part, gene not read, or a typical result.
-  A gene that was not read is never called typical: for codeine, no answer on CYP2D6 reads "gene not read". A medicine
-  that is not in the list was not checked, and the page says so. It gives no dose and no advice.
+  A gene that was not read is never called typical: for codeine, no answer on CYP2D6 reads "gene not read". Nor is a
+  gene in which the run holds anything unconfirmed or unread, such as a possible deletion in DPYD for fluorouracil, a
+  large copy-number change over the gene, or a ClinVar variant of unknown effect: it reads "read in part". Of a medicine
+  that is not in the list the tab says nothing. It gives no dose and no advice.
 - On the Russian page, scores, medicines, drug-response phenotypes ("Intermediate Metabolizer") and the names of tests now read
   in Russian, and the search finds them in either language. Genes and alleles stay as the source writes them.
 - **The dashboard has a new tab, What was checked.** Type a disease in English or Russian, or a gene, and it says
   whether this run looked for it: checked, checked in part (with what was missed) or not checked. It holds 24
   genetic tests people ask about, each with its limit and the test that answers better, and 564 conditions by field
-  of medicine. It says what was read, never that a disease is ruled out. On the public genome HG002, 90 of the 489 lines
-  read "checked", 390 "in part" and 9 "not checked" with the closed topic closed. The older run behind the demo measured
-  how well a gene was read for 214 genes only, which is the commonest reason for "in part".
-- **The dashboard has a Doctor sheet**, a page to print or save as a PDF: the results for a doctor, for whoever prescribes and for
-  family planning, each with how accurate it is and the better test, then what was not read. It is the same whatever you
-  chose or opened, and holds no score, no research result, no unchecked value and nothing of the closed topic; it says that
-  it leaves them out. Send the print, not `dashboard.html`, which holds every result.
+  of medicine. It says what was read, never that a disease is ruled out. A run now keeps the names of
+  the genes in which it looked for long deletions and insertions. An older run did not, so on it no disease reads
+  "checked" but those of a measured repeat: each row says that this is not known, until the next `genokeeper run`.
+- **The dashboard has a Doctor sheet**, a page to print or save as a PDF: the results for a doctor, for whoever
+  prescribes and for family planning. A ClinVar result reads as gene, disease, one or two copies and what that usually
+  means, in Russian where the program has the disease's Russian name. Each result carries its accuracy, the better test
+  and every caution stored with it. Then come the medicine genes and the familiar tests that were not read, and what the
+  page leaves out, by kind and number; of the closed topic it says only that it is never printed. The page is the same
+  whatever you chose or opened. Chrome prints no address on it, and the address of this tab holds no search. Send the
+  print, not `dashboard.html`, which holds every result.
+- A ClinVar row no longer lists "Inborn genetic diseases" and names such as "F11-related disorder", which name no
+  disease.
 - **The dashboard has a Guide**: 26 words of the page in plain language, and seven things it leaves out on purpose, each with
-  the reason, such as doses, your own chance of a disease in per cent, diet and sport by genes, and biological age.
+  the reason, such as doses, your own chance of a disease in per cent, advice on diet and sport by genes, and biological age.
 - **The dashboard has a closed section, "Weak or unchecked", under the list.** It holds the research scores, the scores
   read only in part, and values that no test sample could confirm: some repeat sizes, some blood groups, AMY1 copies,
   a mobile element seen by one tool, and a mitochondrial variant in 60% or more of the DNA. They stand under the
@@ -199,16 +206,21 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   gone (BR-044). A real loss of a chromosome's end, which the check held back, is now shown. The first
   `genokeeper refresh` after the update lists the old lines as removed; `changes --gene` finds the new one by any of its
   genes. A call that long which only Dysgu made is now checked the same way, with the reads counted from the alignment;
-  before, nothing checked it. A call with nothing beside it to compare says so (BR-253).
-- **Large deletions, copy-number changes and insertions are now looked for in 805 genes, before 191.** Added are the
+  before, nothing checked it. A call with nothing beside it to compare says so (BR-253). In a man, a call beside the part of X that Y shares
+  is compared fairly: there he has two copies, and a call with nothing lost could look like a loss. With an extra X or Y the copies
+  are counted as measured (BR-270).
+- **Large deletions, copy-number changes and insertions are now looked for in 811 genes, before 191.** Added are the
   genes where ClinGen says that losing one copy causes disease (NF1, ATM, BRIP1, RAD51C, RAD51D, CDH1, SPAST and
-  MECP2 among them), 14 more where a lost copy is a known cause of disease though ClinGen's list has no such rating
-  (PAX6, EHMT1, RUNX2, EPCAM, SERPING1 among them), and the recessive genes for which ClinVar has at least two disease-causing deletions; one lost
-  copy of the latter reads as possible carrier status. Expect a few more "possible, needs confirmation" lines, most
+  MECP2 among them), 25 more where a lost copy is a known cause of disease though ClinGen's list has no such rating
+  (PAX6, EHMT1, EPCAM, OPA1, and SERPINC1 and PROS1, which raise the risk of blood clots, among them), and the recessive genes for which ClinVar has at least two disease-causing deletions; one lost
+  copy of the latter reads as possible carrier status, and 21 of them also have a dominant disease, on which the line says
+  what a lost copy means. Where both copies are called lost, the line names the disease of one lost copy and that of two, as the number of copies is not measured well, and says nothing that would play it down (BR-272). Expect a few more "possible, needs confirmation" lines, most
   of them false: the public genome HG002 gets five more, two deletions and three copy-number changes. Each line gives its
   chance of being false and the test that would confirm it. STRC, SDHA, SBDS and SHANK3 cannot be checked
   this way, and where much of a gene has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and others) the result says so.
-  The ClinVar records behind each recessive gene are now listed in `screen_genes_evidence.tsv` (BR-256).
+  The ClinVar records behind each of these genes are now listed in `screen_genes_evidence.tsv` (BR-256).
+- The image that finds mobile-element insertions (Scramble) can be built on a network where bioconductor.org stalls: its R data
+  is fetched from a second address when the first fails. `bash scripts/bootstrap.sh` builds the image again (BR-087).
 - **23 more genes count for carrier status, 1,332 instead of 1,309 beside ACMG's own list**, after ClinGen's gene list
   of 2026-12-29: 24 are new (C1QC, C1S, CLDN19, CYP24A1, DARS1, EPRS1, SLC34A3, ST3GAL3 and VPS13A among them), and WNK1
   leaves because ClinGen now also names a dominant disease for it. The rule for GAA (Pompe disease) is ClinGen's version
@@ -227,10 +239,16 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   search for runs of homozygosity (73 to 102 minutes on HG002); the alignment and the variant calling stay.
 - **Drug genes can use which copy a variant is on.** Two variants of one gene matter differently on one copy than on
   both, and PharmCAT then answers "A or B". Genokeeper reads this from the DNA reads, but passed it on only once
-  calibration had compared 20 pairs of variants, and it compared one. It now compares all of them in the drug genes
-  (415 pairs on HG002, none wrong), so after the next `uv run genokeeper calibrate` PharmCAT gets it and some of
-  those answers can become one (BR-036). The table `slice3f` has to be built anew. The alignment and the variant calling
-  are not repeated.
+  calibration had compared 20 pairs of variants, and it compared one. It now compares all of them in the drug genes, on the
+  public genome HG002 (412 pairs, none wrong) and on both its parents, so after the next `uv run genokeeper calibrate`
+  PharmCAT gets it and some of those answers can become one (BR-036). A gene in which the reads and the known answer
+  disagree once stays as it is now: on HG002's father that is DPYD, 1 of 160 pairs. Where a result rests on this, its reason
+  says on how many pairs of variants it was checked in that gene, or on none (BR-265). A variant whose own call is
+  doubtful (a chance of more than 1% of being wrong) is no longer placed on a copy, nor used to join two others, here
+  and for two disease-causing variants of one gene. Measured on neighbouring single-letter variants only: on
+  HG002 wrong answers fell from 154 to 73 of about 135,000 pairs, on HG002's father from 62 to 59 of about 51,000, which
+  is no clear gain. About 2 in 100 pairs that had a right answer now read "phase unknown" (BR-274). The table `slice3f` has to be built anew. The alignment and the variant
+  calling are not repeated.
 
 ## [0.5.1] — 2026-12-29
 

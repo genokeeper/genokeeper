@@ -123,16 +123,19 @@ select { font: inherit; }
 #guide dt { font-weight: 600; margin-top: 10px; }
 #guide dd { margin: 0; }
 #sheet-view h2 { font-size: 17px; margin: 0; }
-#sheet-view h3 { font-size: 14px; margin: 12px 0 4px; }
+#sheet-view h3 { font-size: 14px; margin: 12px 0 4px; break-after: avoid; }
 #sheet-view p, #sheet-view ul { margin: 0; }
 #sheet-view li { margin: 4px 0; break-inside: avoid; }
-#sheet-view li > span { display: block; }
+#sheet-view li > span, #sheet > span { display: block; }
+/* No page margin leaves Chrome no room for its header and footer, which hold the file's path;
+   the frame's own padding, repeated on each sheet, stands in for it. */
+@page { margin: 0; }
 @media print {
   #weak, .tabs, #languages, .filters, #sheet-send, #footer details { display: none; }
   /* The sheet has a title of its own. */
   .frame:has(#sheet-view:not([hidden])) .title { display: none; }
   body { padding: 0; background: none; font-size: 9.5pt; line-height: 1.35; }
-  .frame { border: 0; padding: 0; max-width: none; }
+  .frame { border: 0; padding: 12mm 14mm; max-width: none; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 }
 @media (max-width: 600px) {
   .filters, .row > summary { grid-template-columns: 1fr; }

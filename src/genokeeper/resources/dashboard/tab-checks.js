@@ -11,20 +11,23 @@ const geneList = (genes) => (genes.length > GENES_SHOWN
 // What was not read, with its genes where it is not every gene of the line.
 const unreadText = (check, reason, genes) => (genes.length < check.genes.length ? `${geneList(genes)}: ` : "") + M.check_reasons[reason];
 
-// How many results on `gene` the Results tab shows at its default thresholds, of the topics
-// that speak of a disease; the button opens them there.
+// The results on `gene`, of the topics that speak of a disease: those the Results tab shows at
+// its default thresholds, then those only its lowest thresholds show. A button opens them there.
 function checkResults(gene) {
-  const n = data.views[data.default].findings.filter((id) => shows(id) && data.items[id].gene === gene && ["risks", "carrier"].includes(data.items[id].topic)).length;
-  if (!n) return [];
-  const open = el("button", "link", t("check_results", { gene, n }));
-  open.type = "button";
-  open.addEventListener("click", () => {
-    Object.assign(state, { reliability, validity, topic, group: "", search: gene, tab: "feed" });
-    search.value = gene;
-    render();
-    writeHash();
+  const at = (view) => data.views[view].findings.filter((id) => shows(id) && data.items[id].gene === gene && ["risks", "carrier"].includes(data.items[id].topic));
+  const shown = at(data.default).length;
+  const weaker = at("low|conflicting|").length - shown;
+  return [["check_results", shown, reliability, validity], ["check_weaker", weaker, "low", "conflicting"]].filter(([, n]) => n).map(([key, n, ...at]) => {
+    const open = el("button", "link", t(key, { gene, n }));
+    open.type = "button";
+    open.addEventListener("click", () => {
+      Object.assign(state, { reliability: at[0], validity: at[1], topic, group: "", search: gene, tab: "feed" });
+      search.value = gene;
+      render();
+      writeHash();
+    });
+    return open;
   });
-  return [open];
 }
 
 function checkLine(check) {
@@ -45,7 +48,7 @@ function renderChecks() {
   const matches = (check) => shows(check.id) && [...check.genes, ...Object.values(check.names).flat()].some((text) => text.toLowerCase().includes(q));
   const familiar = data.checks.familiar.filter(matches);
   const conditions = data.checks.conditions.filter(matches);
-  document.getElementById("checks-none").textContent = familiar.length + conditions.length ? "" : t("checks_none", { q: state.search.trim() });
+  document.getElementById("checks-none").textContent = familiar.length + conditions.length ? "" : t("checks_none", { q: state.search.trim(), tab: t("tab_feed") });
   const chosen = (check, name) => !name || check.state === name;
   // A chip counts the list; the familiar tests stand above it with the same states.
   document.getElementById("checks-chips").replaceChildren(...["", ...Object.keys(M.check_states)].map((name) => {
