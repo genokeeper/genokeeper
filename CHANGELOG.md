@@ -10,7 +10,7 @@ names for them, and a few ClinVar records that name a disease ClinGen rates badl
 diseases. Three ClinPGx drug results that were lost are back. **Run `genokeeper run` or `genokeeper refresh` again**
 to see all three changes: ClinVar's claims are built and looked up in your stored calls again; the alignment and the
 variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, and the new versions need the bootstrap and four
-calibration tables first (below). A new demo command also avoids an install that seems to hang on Python 3.15.
+calibration tables first (below).
 
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
@@ -96,6 +96,13 @@ calibration tables first (below). A new demo command also avoids an install that
   same on public HG002 in every step that was compared, those of the alignment among them. An upgrade no longer repeats the alignment, the calls or a calibration
   table. The quality check and a few short steps still run again. On Linux the bootstrap stays with samtools and
   bcftools 1.24, because no mosdepth package is built for 1.25 there yet.
+
+## [0.5.1] — 2026-12-29
+
+A new demo command avoids an install that seems to hang on Python 3.15. No result and no grade changes, so
+there is nothing to run again for this version. Your next `genokeeper refresh` does assess the stored calls again, because the
+program's code changed.
+
 - **The demo's command is now `uvx --python 3.14 genokeeper demo`.** Genokeeper needs DuckDB 1.5, which has no
   ready-made package for Python 3.15. On 3.15 the old command, `uvx genokeeper demo`, starts compiling DuckDB
   instead and seems to hang: one attempt on Linux stood for about 7 minutes. The old command still does that
@@ -105,6 +112,10 @@ calibration tables first (below). A new demo command also avoids an install that
   `uv sync --python 3.14`, or run the demo's new command again.
 - `genokeeper demo` prints a line once the manifest, the store and the refresh log have matched their sha256.
 - The README and the PyPI page give the demo's size on disk, about 880 MB for a download of 690 MB.
+- The public HG002 demo is still the one built with 0.4.0.
+
+Thanks to Muhammad Haseem Ajaz (@haseemajaz), who reported this from a first run on Linux: `uvx` took Python 3.15,
+DuckDB has no wheel for it, and the install ran on for a long time in silence.
 
 ## [0.5.0] — 2026-12-27
 
