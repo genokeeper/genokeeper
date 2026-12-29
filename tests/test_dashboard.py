@@ -2411,6 +2411,14 @@ def test_the_medicines_tab_answers_by_either_name(tmp_path: Path) -> None:
 
     codeine = "codeine кодеин gene not read CYP2D6: gene not read"
     assert lines("codeine") == lines("Кодеин") == codeine
+    # What was read is said whether or not the run looked for long changes; only then "typical".
+    unscreened = lines("celecoxib")
+    assert "*1/*2, Normal Metabolizer; long changes were not looked for" in unscreened
+    assert "typical" not in unscreened
+    screens = [Row(f"{name}:all", kind="non_finding", gene=None, level=None, claim={"type": name})
+               for name in ("copy_number_screen", "deletion_screen", "insertion_screen")]  # fmt: skip
+    seed(con, screens)
+    data = payload(con, None, NO_CACHE)
     assert "CYP2C9: typical result (*1/*2)" in lines("celecoxib")
     hydralazine = lines("nat2")
     assert "a result that matters for it NAT2: *1/*2, Intermediate" in hydralazine

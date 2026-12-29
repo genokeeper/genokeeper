@@ -5,12 +5,14 @@ let medState = "";
 
 // What one statement says: a typical or unread gene in one line, any other as its row in the
 // Results tab does, with how accurate it is and the ordinary test that answers better.
-function medicineGene({ gene, id, state: known }) {
+function medicineGene({ gene, id, state: known, doubts }) {
   const f = data.items[id];
   const said = M.medicine_states[known];
   if (known === "typical") return el("div", "", `${gene}: ${said} (${f.gene_call.diplotype})`);
   if (!f) return el("div", "", `${gene}: ${said}`);
-  const line = el("div", "", `${gene}: ${headline(f)}${known !== "partly" ? "" : `; ${f.typical ? t("meds_beside") : said}`}`);
+  // An ordinary result that is not called typical says what holds it back.
+  const why = doubts.length ? doubts.map((name) => M.medicine_doubts[name]).join("; ") : said;
+  const line = el("div", "", `${gene}: ${headline(f)}${known === "partly" ? `; ${why}` : ""}`);
   line.append(el("div", "note", markerLine(f)), accuracy(f));
   return line;
 }
