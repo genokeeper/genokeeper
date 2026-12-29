@@ -241,6 +241,14 @@ WHATSHAP_OUT = {
     ("chr1", 1100, "G", "T"): "1|0:1000",
     ("chr1", 2500, "G", "T"): "0/1",
     ("chr1", 4000, "G", "T"): "0/1",
+    # The sites of `test_a_doubted_site_stays_unphased`.
+    ("chr1", 1100, "A", "C"): "0|1:1000",
+    ("chr1", 1200, "AA", "A"): "0|1:1000",
+    ("chr1", 1300, "AA", "A"): "0|1:1000",
+    ("chr1", 1400, "A", "C"): "0|1:1000",
+    **{("chr1", 2000 + gq, "AA", "A"): "0|1:1000" for gq in (7, 40)},
+    **{("chr1", 2100 + gq, "A", "C"): "0|1:1000" for gq in (6, 41)},
+    **{("chr1", 2202 + gq, "A", "C"): "0|1:1000" for gq in (8, 42)},
 }
 
 
@@ -343,21 +351,28 @@ def test_candidate_sites_and_their_chain_phased(
         fasta,
         [
             (("chr1", 1000, "A", "T"), "PASS", "0/1"),  # at a candidate's position
+            (A, "PASS", "0/1"),
             (chain[0], "PASS", "0/1"),
+            (B, "PASS", "0/1"),
             (("chr1", 2000, "G", "T"), "PASS", "1/1"),
             (("chr1", 2100, "G", "T"), "RefCall", "0/1"),
             (("chr1", 2200, "GA", "G"), "PASS", "0/1"),  # an indel
             (("chr1", 2300, "G", "T,C"), "PASS", "1/2"),
             (chain[1], "PASS", "0|1"),
+            (C, "PASS", "0/1"),
+            (d, "PASS", "0/1"),
+            (("chr1", 3500, "G", "T"), "PASS", "0/1:19"),  # doubtful: no link
+            (("chr1", 3600, "G", "T"), "PASS", "0/1:."),
             (chain[2], "PASS", "0/1"),
+            (("chr1", 5000, "T", "A"), "PASS", "0/1"),
             (("chr1", 5800, "G", "T"), "PASS", "0/1"),  # past every pair
         ],
     )
 
-    phases = phase_pairs(cram, fasta, calls, asked)
+    phases = phase_pairs(cram, fasta, calls, asked, p_low=0.01)
 
     # The candidate sites and the heterozygous PASS SNVs between a pair's sites, each
-    # once, in order.
+    # once, in order; none the caller itself puts above `p_low` to be wrong (BR-274).
     assert fake.sites == [
         A,
         chain[0],
@@ -436,7 +451,8 @@ def _synthetic(tmp_path: Path) -> tuple[Path, Path, list[Allele]]:
 
 
 def _calls(path: Path, fasta: Path, rows: Sequence[tuple[Allele, str, str]]) -> Path:
-    """`rows` (allele, FILTER, GT) as the run's bgzipped, indexed calls."""
+    """`rows` (allele, FILTER, GT) as the run's bgzipped, indexed calls: at GQ 20, or the
+    GQ after a colon in GT."""
     contigs = "".join(
         f"##contig=<ID={c},length={n}>\n" for c, n in fasta_contigs(fasta).items()
     )
@@ -444,9 +460,11 @@ def _calls(path: Path, fasta: Path, rows: Sequence[tuple[Allele, str, str]]) -> 
         '##fileformat=VCFv4.2\n##FILTER=<ID=RefCall,Description="x">\n'
         + contigs
         + '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+        + '##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Quality">\n'
         + "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tsample\n"
         + "".join(
-            f"{c}\t{p}\t.\t{r}\t{a}\t.\t{f}\t.\tGT\t{gt}\n"
+            f"{c}\t{p}\t.\t{r}\t{a}\t.\t{f}\t.\tGT:GQ\t"
+            f"{gt if ':' in gt else gt + ':20'}\n"
             for (c, p, r, a), f, gt in rows
         )
     )
@@ -460,7 +478,9 @@ def test_whatshap_phases_pairs_farther_apart_than_a_fragment(tmp_path: Path) -> 
     far_cis, far_trans = (site[2], site[30]), (site[2], site[29])
     near, gap = (site[4], site[5]), (site[30], site[31])
 
-    phases = phase_pairs(cram, fasta, calls, [far_cis, far_trans, near, gap])
+    phases = phase_pairs(
+        cram, fasta, calls, [far_cis, far_trans, near, gap], p_low=0.01
+    )
 
     assert phases == {
         far_cis: Phase.IN_CIS,  # 8.4 kb apart, one haplotype
@@ -533,21 +553,21 @@ def test_phase_sites_reads_hg002_fixture(
     cram.parent.mkdir()
     cram.write_text("placeholder\n")
     inside = ("chr1", 97100000, "G", "T")  # in DPYD's span, not one of the sites
-    calls = _calls(
-        tmp_path / "calls.vcf",
-        fasta,
-        [
-            (inside, "PASS", "0/1"),
-            (("chr1", 97100100, "G", "T"), "PASS", "1/1"),
-            (("chr1", 97100200, "G", "T"), "RefCall", "0/1"),
-            (("chr1", 97100300, "GA", "G"), "PASS", "0/1"),
-            (("chr1", 120000000, "G", "T"), "PASS", "0/1"),  # outside every region
-            (("chr2", 233760000, "A", "C"), "PASS", "0/1"),  # UGT1A1's span
-        ],
-    )
+    rows = [(site, "PASS", "0/1") for site in sites]
+    rows += [
+        (inside, "PASS", "0/1"),
+        (("chr1", 97100100, "G", "T"), "PASS", "1/1"),
+        (("chr1", 97100200, "G", "T"), "RefCall", "0/1"),
+        (("chr1", 97100300, "GA", "G"), "PASS", "0/1"),
+        (("chr1", 120000000, "G", "T"), "PASS", "0/1"),  # outside every region
+        (("chr2", 233760000, "A", "C"), "PASS", "0/1"),  # UGT1A1's span
+    ]
+    order = {c: i for i, c in enumerate(fasta_contigs(fasta))}
+    rows.sort(key=lambda row: (order[row[0][0]], row[0][1]))
+    calls = _calls(tmp_path / "calls.vcf", fasta, rows)
     regions = [("chr1", 97077000, 97922000), ("chr2", 233759000, 233773000)]
 
-    phased = phasing.phase_sites(cram, fasta, calls, sites, regions)
+    phased = phasing.phase_sites(cram, fasta, calls, sites, regions, p_low=0.01)
 
     assert set(phased) <= set(sites)
     assert len(phased) == 624
@@ -563,6 +583,57 @@ def test_phase_sites_reads_hg002_fixture(
     assert set(sites) <= set(fake.sites)
     # The work directory is removed.
     assert sorted(p.name for p in cram.parent.iterdir()) == ["sample.cram"]
+
+
+def test_a_doubted_site_stays_unphased(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BR-274: a site asked about whose own call the caller doubts (GQ under 20) is not
+    handed to WhatsHap: such a pair is wrong more often than others. An indel counts by its
+    GQ too, in a record of two ALTs as well, whose allele the pair holds trimmed; a site
+    the calls give no GQ for is not phased either."""
+    fake = FakeWhatsHap()
+    monkeypatch.setattr(phasing, "run_container", fake)
+    fasta = tmp_path / "ref" / "ref.fa"
+    fasta.parent.mkdir()
+    fasta.write_text(">chr1\n" + "A" * 6000 + "\n")
+    pysam.faidx(str(fasta))
+    cram = tmp_path / "reads" / "sample.cram"
+    cram.parent.mkdir()
+    cram.write_text("placeholder\n")
+    sure, doubted = ("chr1", 1000, "A", "C"), ("chr1", 1100, "A", "C")
+    indel, doubted_indel = ("chr1", 1200, "AA", "A"), ("chr1", 1300, "AA", "A")
+    absent = ("chr1", 1400, "A", "C")
+    # Trimmed out of records of two ALTs: `AAA>A,AA`, `AAA>A,CAA` and, starting before it,
+    # `AAA>AAC,A`.
+    two = {gq: ("chr1", 2000 + gq, "AA", "A") for gq in (7, 40)}
+    two_snv = {gq: ("chr1", 2100 + gq, "A", "C") for gq in (6, 41)}
+    later = {gq: ("chr1", 2202 + gq, "A", "C") for gq in (8, 42)}
+    calls = _calls(
+        tmp_path / "sample.vcf",
+        fasta,
+        [
+            (sure, "PASS", "0/1:20"),
+            (doubted, "PASS", "0/1:19"),
+            (indel, "PASS", "0/1:35"),
+            (doubted_indel, "PASS", "0/1:12"),
+            *((("chr1", 2000 + gq, "AAA", "A,AA"), "PASS", f"1/2:{gq}") for gq in two),
+            *(
+                (("chr1", 2100 + gq, "AAA", "A,CAA"), "PASS", f"1/2:{gq}")
+                for gq in two_snv
+            ),
+            *(
+                (("chr1", 2200 + gq, "AAA", "AAC,A"), "PASS", f"1/2:{gq}")
+                for gq in later
+            ),
+        ],
+    )
+    multi = [*two.values(), *two_snv.values(), *later.values()]
+    pairs = [(sure, s) for s in (doubted, indel, doubted_indel, absent, *multi)]
+    phases = phase_pairs(cram, fasta, calls, pairs, p_low=0.01)
+    assert fake.sites == [sure, indel, two[40], two_snv[41], later[42]]
+    unphased = {pair[1] for pair, phase in phases.items() if phase is Phase.UNPHASED}
+    assert unphased == {doubted, doubted_indel, absent, two[7], two_snv[6], later[8]}
 
 
 def test_phase_candidates_are_het_snvs() -> None:

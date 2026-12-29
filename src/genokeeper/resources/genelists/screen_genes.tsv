@@ -1,621 +1,627 @@
-# source: DPYD and CHEK2 from slice 3d's plan, research notes R4 (typing, DPYD) and R7 (gaps, CHEK2); the rest from ClinGen's dosage file of 2026-12-13 and gene-validity file of 2026-12-29 (2026-12-13 for the dominant genes), ClinVar's GRCh38 VCF of 2026-12-08 and its web search of 2026-12-29 (screen_genes_evidence.tsv names each recessive gene's records; 2026-12-28 for the dominant genes)
+# source: DPYD and CHEK2 from slice 3d's plan, research notes R4 (typing, DPYD) and R7 (gaps, CHEK2); the rest from ClinGen's dosage file of 2026-12-13 and gene-validity file of 2026-12-29, ClinVar's GRCh38 VCF of 2026-12-08 and its web search of 2026-12-29 (screen_genes_evidence.tsv names each counted gene's records, and what is known of one lost copy)
 # version: 2026-12-29
-# rule: off both ACMG lists, and ClinGen haploinsufficiency score 3, or recessive (ACMG Tier 4, or ClinGen AR or XL at Definitive or Strong, or ClinGen dosage score 30) with two or more pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar; or dominant (ClinGen Definitive or Strong) without score 3, with two or more such deletions and a known mechanism of loss; NPHP1, RUNX2 and CCM2 by name; not STRC, SDHA or SBDS (every exon has a near copy) nor SHANK3 (no MANE exon on a primary chromosome)
-# placement: lof goes through the gene gate as a listed gene's loss; dominant_loss is a loss that counts whatever ClinGen's score, its reason said in the result; drug_response is placed as a drug-response finding instead (A4)
-gene	inheritance	placement	reason
-DPYD	AR	drug_response	CPIC level A for fluoropyrimidines; an exon deletion is outside PharmCAT's activity score (R4)
-CHEK2	AD	lof	exon 9-10 founder deletion (del5395), among the commonest pathogenic CHEK2 alleles in Eastern-European ancestry (R7)
-AAGAB	AD	lof	ClinGen haploinsufficiency score 3
-AARS1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ABCA4	AR	lof	recessive; 7 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ABCB4	AD	lof	ClinGen haploinsufficiency score 3
-ACAD9	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ACOX1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ADA	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ADA2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ADAMTS13	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ADGRV1	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ADNP	AD	lof	ClinGen haploinsufficiency score 3
-AFG2A	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-AGL	AR	lof	recessive; 7 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-AGRN	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-AHDC1	AD	lof	ClinGen haploinsufficiency score 3
-AK2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ALDH3A2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ALDH5A1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ALDH7A1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ALMS1	AR	lof	recessive; 8 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-AMER1	XL	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ANK2	AD	lof	ClinGen haploinsufficiency score 3
-ANKRD11	AD	lof	ClinGen haploinsufficiency score 3
-ANKRD17	AD	lof	ClinGen haploinsufficiency score 3
-ANO5	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ANOS1	XL	lof	ClinGen haploinsufficiency score 3
-AP1S2	XL	lof	ClinGen haploinsufficiency score 3
-AP3B1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-AP5Z1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-AR	XL	lof	ClinGen haploinsufficiency score 3
-ARCN1	AD	lof	ClinGen haploinsufficiency score 3
-ARHGEF9	XL	lof	ClinGen haploinsufficiency score 3
-ARID1A	AD	lof	ClinGen haploinsufficiency score 3
-ARID1B	AD	lof	ClinGen haploinsufficiency score 3
-ARID2	AD	lof	ClinGen haploinsufficiency score 3
-ARPC1B	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ARSB	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ARSL	XL	lof	ClinGen haploinsufficiency score 3
-ASH1L	AD	lof	ClinGen haploinsufficiency score 3
-ASS1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ASXL1	AD	lof	ClinGen haploinsufficiency score 3
-ASXL3	AD	lof	ClinGen haploinsufficiency score 3
-ATM	AD	lof	ClinGen haploinsufficiency score 3
-ATP13A2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ATP2A2	AD	lof	ClinGen haploinsufficiency score 3
-ATP2B2	AD	lof	ClinGen haploinsufficiency score 3
-ATP7A	XL	lof	ClinGen haploinsufficiency score 3
-ATRX	XL	lof	ClinGen haploinsufficiency score 3
-AUTS2	AD	lof	ClinGen haploinsufficiency score 3
-AVPR2	XL	lof	ClinGen haploinsufficiency score 3
-AXIN2	AD	lof	ClinGen haploinsufficiency score 3
-B3GALT6	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-BAP1	AD	lof	ClinGen haploinsufficiency score 3
-BARD1	AD	lof	ClinGen haploinsufficiency score 3
-BBS4	AR	lof	recessive; 7 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-BBS7	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-BBS9	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-BCAP31	XL	lof	ClinGen haploinsufficiency score 3
-BCKDK	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-BCL11A	AD	lof	ClinGen haploinsufficiency score 3
-BCOR	XL	lof	ClinGen haploinsufficiency score 3
-BMP4	AD	lof	ClinGen haploinsufficiency score 3
-BMPR2	AD	lof	ClinGen haploinsufficiency score 3
-BPTF	AD	lof	ClinGen haploinsufficiency score 3
-BRAT1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-BRIP1	AD	lof	ClinGen haploinsufficiency score 3
-BRPF1	AD	lof	ClinGen haploinsufficiency score 3
-BRSK2	AD	lof	ClinGen haploinsufficiency score 3
-BRWD3	XL	lof	ClinGen haploinsufficiency score 3
-BTK	XL	lof	ClinGen haploinsufficiency score 3
-CACNA1A	AD	lof	ClinGen haploinsufficiency score 3
-CACNA1F	XL	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CAMTA1	AD	lof	ClinGen haploinsufficiency score 3
-CAPN3	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CASK	XL	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CC2D1A	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CCDC39	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CCDC40	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CCM2	AD	dominant_loss	one lost copy can cause cerebral cavernous malformations, though ClinGen's dosage list does not say so
-CD36	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CD40LG	XL	lof	ClinGen haploinsufficiency score 3
-CDC73	AD	lof	ClinGen haploinsufficiency score 3
-CDH1	AD	lof	ClinGen haploinsufficiency score 3
-CDK13	AD	lof	ClinGen haploinsufficiency score 3
-CDKL5	XL	lof	ClinGen haploinsufficiency score 3
-CDKN1B	AD	lof	ClinGen haploinsufficiency score 3
-CDKN1C	AD	lof	ClinGen haploinsufficiency score 3
-CDKN2A	AD	lof	ClinGen haploinsufficiency score 3
-CEP78	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CHD2	AD	lof	ClinGen haploinsufficiency score 3
-CHD7	AD	lof	ClinGen haploinsufficiency score 3
-CHD8	AD	lof	ClinGen haploinsufficiency score 3
-CHM	XL	lof	ClinGen haploinsufficiency score 3
-CHRDL1	XL	lof	ClinGen haploinsufficiency score 3
-CHRNB1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CIC	AD	lof	ClinGen haploinsufficiency score 3
-CLCN5	XL	lof	ClinGen haploinsufficiency score 3
-CLDN16	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CLN3	AR	lof	recessive; 9 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CLN5	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CLN6	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CLN8	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CLTC	AD	lof	ClinGen haploinsufficiency score 3
-CNGB1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CNKSR2	XL	lof	ClinGen haploinsufficiency score 3
-CNOT1	AD	lof	ClinGen haploinsufficiency score 3
-CNTNAP2	AR	lof	recessive; 7 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-COL18A1	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-COL1A1	AD	lof	ClinGen haploinsufficiency score 3
-COL1A2	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-COL2A1	AD	lof	ClinGen haploinsufficiency score 3
-COL4A1	AD	dominant_loss	one lost copy can cause COL4A1-related small vessel disease of the brain, though ClinGen's dosage list does not say so
-COL4A3	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-COL4A5	XL	lof	ClinGen haploinsufficiency score 3
-COL5A1	AD	lof	ClinGen haploinsufficiency score 3
-COL6A1	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-COL6A2	AR	lof	recessive; 8 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-COL6A3	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-COL9A1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-COLQ	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CP	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CRB1	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CREBBP	AD	lof	ClinGen haploinsufficiency score 3
-CRPPA	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CSNK2B	AD	lof	ClinGen haploinsufficiency score 3
-CTCF	AD	lof	ClinGen haploinsufficiency score 3
-CTNNA1	AD	lof	ClinGen haploinsufficiency score 3
-CTNNB1	AD	lof	ClinGen haploinsufficiency score 3
-CTNS	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-CUL4B	XL	lof	ClinGen haploinsufficiency score 3
-CUX1	AD	lof	ClinGen haploinsufficiency score 3
-CYBB	XL	lof	ClinGen haploinsufficiency score 3
-CYLD	AD	lof	ClinGen haploinsufficiency score 3
-DBT	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-DCDC2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-DCLRE1C	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-DCX	XL	lof	ClinGen haploinsufficiency score 3
-DDX3X	XL	lof	ClinGen haploinsufficiency score 3
-DDX41	AD	lof	ClinGen haploinsufficiency score 3
-DEPDC5	AD	lof	ClinGen haploinsufficiency score 3
-DICER1	AD	lof	ClinGen haploinsufficiency score 3
-DIS3L2	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-DLG3	XL	lof	ClinGen haploinsufficiency score 3
-DLG4	AD	lof	ClinGen haploinsufficiency score 3
-DLL1	AD	lof	ClinGen haploinsufficiency score 3
-DNAAF1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-DNAAF4	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-DNAH11	AR	lof	recessive; 11 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-DNAH5	AR	lof	recessive; 12 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-DNAH9	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-DNAI2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-DNMT3A	AD	lof	ClinGen haploinsufficiency score 3
-DOCK7	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-DOCK8	AR	lof	recessive; 9 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-DOK7	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-DRC1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-DYRK1A	AD	lof	ClinGen haploinsufficiency score 3
-DYSF	AR	lof	recessive; 11 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-EBF3	AD	lof	ClinGen haploinsufficiency score 3
-EBP	XL	lof	ClinGen haploinsufficiency score 3
-EDA	XL	lof	ClinGen haploinsufficiency score 3
-EDAR	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-EFNB1	XL	lof	ClinGen haploinsufficiency score 3
-EFTUD2	AD	lof	ClinGen haploinsufficiency score 3
-EHMT1	AD	dominant_loss	one lost copy can cause Kleefstra syndrome, though ClinGen's dosage list does not say so
-EIF2AK3	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ELN	AD	lof	ClinGen haploinsufficiency score 3
-EP300	AD	lof	ClinGen haploinsufficiency score 3
-EPCAM	AD	dominant_loss	a deletion of EPCAM's last exons silences MSH2 and causes Lynch syndrome; one elsewhere in the gene is carrier status for a recessive bowel disease
-EPM2A	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ERCC4	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ERF	AD	lof	ClinGen haploinsufficiency score 3
-ETFA	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ETHE1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ETV6	AD	lof	ClinGen haploinsufficiency score 3
-EVC	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-EXT1	AD	lof	ClinGen haploinsufficiency score 3
-EXT2	AD	lof	ClinGen haploinsufficiency score 3
-EYA1	AD	lof	ClinGen haploinsufficiency score 3
-EYA4	AD	lof	ClinGen haploinsufficiency score 3
-EYS	AR	lof	recessive; 13 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-F10	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-FANCA	AR	lof	recessive; 26 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-FANCB	XL	lof	ClinGen haploinsufficiency score 3
-FANCD2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-FANCI	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-FANCM	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-FARS2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-FBP1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-FERMT1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-FGD1	XL	lof	ClinGen haploinsufficiency score 3
-FGD4	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-FGF10	AD	lof	ClinGen haploinsufficiency score 3
-FGFR1	AD	lof	ClinGen haploinsufficiency score 3
-FH	AD	lof	ClinGen haploinsufficiency score 3
-FIG4	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-FLCN	AD	lof	ClinGen haploinsufficiency score 3
-FLG	AD	lof	ClinGen haploinsufficiency score 3
-FLNA	XL	lof	ClinGen haploinsufficiency score 3
-FOXC1	AD	lof	ClinGen haploinsufficiency score 3
-FOXC2	AD	lof	ClinGen haploinsufficiency score 3
-FOXF1	AD	lof	ClinGen haploinsufficiency score 3
-FOXG1	AD	lof	ClinGen haploinsufficiency score 3
-FOXL2	AD	lof	ClinGen haploinsufficiency score 3
-FOXP1	AD	lof	ClinGen haploinsufficiency score 3
-FOXP2	AD	lof	ClinGen haploinsufficiency score 3
-FRAS1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-FRMD7	XL	lof	ClinGen haploinsufficiency score 3
-FUCA1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-FZD4	AD	lof	ClinGen haploinsufficiency score 3
-GALC	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-GALNS	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-GANAB	AD	lof	ClinGen haploinsufficiency score 3
-GATA2	AD	lof	ClinGen haploinsufficiency score 3
-GATA3	AD	lof	ClinGen haploinsufficiency score 3
-GATA4	AD	lof	ClinGen haploinsufficiency score 3
-GATA6	AD	lof	ClinGen haploinsufficiency score 3
-GATAD2B	AD	lof	ClinGen haploinsufficiency score 3
-GCDH	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-GCH1	AD	lof	ClinGen haploinsufficiency score 3
-GCK	AD	lof	ClinGen haploinsufficiency score 3
-GDF5	AD	lof	ClinGen haploinsufficiency score 3
-GFM1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-GJB1	XL	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-GK	XL	lof	ClinGen haploinsufficiency score 3
-GLDC	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-GLI2	AD	lof	ClinGen haploinsufficiency score 3
-GLI3	AD	lof	ClinGen haploinsufficiency score 3
-GLMN	AD	lof	ClinGen haploinsufficiency score 3
-GNAS	AD	lof	ClinGen haploinsufficiency score 3
-GNE	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-GNPTG	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-GP9	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-GPC3	XL	lof	ClinGen haploinsufficiency score 3
-GPR143	XL	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-GRHPR	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-GRIN2A	AD	lof	ClinGen haploinsufficiency score 3
-GRIN2B	AD	lof	ClinGen haploinsufficiency score 3
-GRK1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-GUCY2D	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-GYS2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-HDAC8	XL	lof	ClinGen haploinsufficiency score 3
-HEXB	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-HGD	AR	lof	recessive; 8 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-HINT1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-HIVEP2	AD	lof	ClinGen haploinsufficiency score 3
-HMBS	AD	lof	ClinGen haploinsufficiency score 3
-HNF1B	AD	lof	ClinGen haploinsufficiency score 3
-HNF4A	AD	lof	ClinGen haploinsufficiency score 3
-HNRNPK	AD	lof	ClinGen haploinsufficiency score 3
-HNRNPU	AD	lof	ClinGen haploinsufficiency score 3
-HOXD13	AD	lof	ClinGen haploinsufficiency score 3
-HPRT1	XL	lof	ClinGen haploinsufficiency score 3
-HSD17B4	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-HYDIN	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-IDS	XL	lof	ClinGen haploinsufficiency score 3
-IFT140	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-IFT74	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-IGF1R	AD	lof	ClinGen haploinsufficiency score 3
-IGHMBP2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-IKBKG	XL	lof	ClinGen haploinsufficiency score 3
-IKZF1	AD	lof	ClinGen haploinsufficiency score 3
-IL10RA	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-IL1RAPL1	XL	lof	ClinGen haploinsufficiency score 3
-IMPG1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-IMPG2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-INSR	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-INVS	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-IQSEC2	XL	lof	ClinGen haploinsufficiency score 3
-IRF6	AD	lof	ClinGen haploinsufficiency score 3
-ITGA2B	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ITGB2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ITGB3	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ITPA	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-IVD	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-JAG1	AD	lof	ClinGen haploinsufficiency score 3
-KANSL1	AD	lof	ClinGen haploinsufficiency score 3
-KAT6A	AD	lof	ClinGen haploinsufficiency score 3
-KAT6B	AD	lof	ClinGen haploinsufficiency score 3
-KCNQ2	AD	lof	ClinGen haploinsufficiency score 3
-KDM5C	XL	lof	ClinGen haploinsufficiency score 3
-KDM6A	XL	lof	ClinGen haploinsufficiency score 3
-KDM6B	AD	lof	ClinGen haploinsufficiency score 3
-KIF11	AD	lof	ClinGen haploinsufficiency score 3
-KIT	AD	lof	ClinGen haploinsufficiency score 3
-KMT2A	AD	lof	ClinGen haploinsufficiency score 3
-KMT2B	AD	lof	ClinGen haploinsufficiency score 3
-KMT2C	AD	lof	ClinGen haploinsufficiency score 3
-KMT2D	AD	lof	ClinGen haploinsufficiency score 3
-KMT2E	AD	lof	ClinGen haploinsufficiency score 3
-KMT5B	AD	lof	ClinGen haploinsufficiency score 3
-KRIT1	AD	dominant_loss	one lost copy can cause cerebral cavernous malformations, though ClinGen's dosage list does not say so
-LAMA2	AR	lof	recessive; 14 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-LAMC2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-LAMP2	XL	lof	ClinGen haploinsufficiency score 3
-LARGE1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-LEMD3	AD	lof	ClinGen haploinsufficiency score 3
-LGI1	AD	lof	ClinGen haploinsufficiency score 3
-LHX3	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-LMX1B	AD	lof	ClinGen haploinsufficiency score 3
-LRP5	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-LRPPRC	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-LZTR1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-MAGT1	XL	lof	ClinGen haploinsufficiency score 3
-MAN2B1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-MAOA	XL	lof	ClinGen haploinsufficiency score 3
-MBD5	AD	lof	ClinGen haploinsufficiency score 3
-MECOM	AD	lof	ClinGen haploinsufficiency score 3
-MECP2	XL	lof	ClinGen haploinsufficiency score 3
-MED12	XL	lof	ClinGen haploinsufficiency score 3
-MED13	AD	dominant_loss	one lost copy can cause a neurodevelopmental disorder, though ClinGen's dosage list does not say so
-MED13L	AD	lof	ClinGen haploinsufficiency score 3
-MEF2C	AD	lof	ClinGen haploinsufficiency score 3
-MEGF10	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-MEIS2	AD	lof	ClinGen haploinsufficiency score 3
-MFN2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-MFSD8	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-MITF	AD	lof	ClinGen haploinsufficiency score 3
-MKKS	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-MKS1	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-MNX1	AD	lof	ClinGen haploinsufficiency score 3
-MPV17	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-MRE11	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-MSH3	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-MSL3	XL	lof	ClinGen haploinsufficiency score 3
-MSX1	AD	lof	ClinGen haploinsufficiency score 3
-MTM1	XL	lof	ClinGen haploinsufficiency score 3
-MYCN	AD	lof	ClinGen haploinsufficiency score 3
-MYLK	AD	lof	ClinGen haploinsufficiency score 3
-MYO15A	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-MYO6	AD	lof	ClinGen haploinsufficiency score 3
-MYO7A	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-MYRF	AD	lof	ClinGen haploinsufficiency score 3
-MYT1L	AD	lof	ClinGen haploinsufficiency score 3
-NAA15	AD	lof	ClinGen haploinsufficiency score 3
-NAGLU	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-NARS2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-NBAS	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-NBEA	AD	lof	ClinGen haploinsufficiency score 3
-NBN	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-NCKAP1	AD	lof	ClinGen haploinsufficiency score 3
-NDP	XL	lof	ClinGen haploinsufficiency score 3
-NDUFS6	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-NEXMIF	XL	lof	ClinGen haploinsufficiency score 3
-NF1	AD	lof	ClinGen haploinsufficiency score 3
-NFIA	AD	lof	ClinGen haploinsufficiency score 3
-NFIB	AD	lof	ClinGen haploinsufficiency score 3
-NFIX	AD	lof	ClinGen haploinsufficiency score 3
-NFKB1	AD	lof	ClinGen haploinsufficiency score 3
-NGLY1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-NHS	XL	lof	ClinGen haploinsufficiency score 3
-NIPBL	AD	lof	ClinGen haploinsufficiency score 3
-NKX2-1	AD	dominant_loss	one lost copy can cause benign hereditary chorea, hypothyroidism and lung disease, though ClinGen's dosage list does not say so
-NKX2-5	AD	lof	ClinGen haploinsufficiency score 3
-NLGN4X	XL	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-NMNAT1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-NOG	AD	lof	ClinGen haploinsufficiency score 3
-NONO	XL	lof	ClinGen haploinsufficiency score 3
-NOTCH1	AD	lof	ClinGen haploinsufficiency score 3
-NPC1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-NPHP1	AR	lof	recessive; its known deletion takes neighbouring genes too, so ClinVar's single-gene records leave it out
-NPRL3	AD	lof	ClinGen haploinsufficiency score 3
-NR2E3	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-NR2F1	AD	lof	ClinGen haploinsufficiency score 3
-NR3C2	AD	lof	ClinGen haploinsufficiency score 3
-NR4A2	AD	lof	ClinGen haploinsufficiency score 3
-NR5A1	AD	lof	ClinGen haploinsufficiency score 3
-NRXN1	AD	lof	ClinGen haploinsufficiency score 3
-NSD1	AD	lof	ClinGen haploinsufficiency score 3
-NSD2	AD	lof	ClinGen haploinsufficiency score 3
-NSDHL	XL	lof	ClinGen haploinsufficiency score 3
-NSUN2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-NTRK1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-NUS1	AD	lof	ClinGen haploinsufficiency score 3
-NYX	XL	lof	ClinGen haploinsufficiency score 3
-OAT	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-OCRL	XL	lof	ClinGen haploinsufficiency score 3
-ODAD2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-OFD1	XL	lof	ClinGen haploinsufficiency score 3
-OPHN1	XL	lof	ClinGen haploinsufficiency score 3
-OTOA	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-OTOF	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-OTOGL	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-OTX2	AD	lof	ClinGen haploinsufficiency score 3
-PAFAH1B1	AD	lof	ClinGen haploinsufficiency score 3
-PAK3	XL	lof	ClinGen haploinsufficiency score 3
-PARN	AD	lof	ClinGen haploinsufficiency score 3
-PAX2	AD	lof	ClinGen haploinsufficiency score 3
-PAX3	AD	lof	ClinGen haploinsufficiency score 3
-PAX6	AD	dominant_loss	one lost copy can cause aniridia, though ClinGen's dosage list does not say so
-PAX9	AD	lof	ClinGen haploinsufficiency score 3
-PBX1	AD	lof	ClinGen haploinsufficiency score 3
-PCCA	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PCCB	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PCDH19	XL	lof	ClinGen haploinsufficiency score 3
-PCNT	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PDHA1	XL	lof	ClinGen haploinsufficiency score 3
-PDHX	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PEPD	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PEX1	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PEX6	AR	lof	recessive; 8 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PHEX	XL	lof	ClinGen haploinsufficiency score 3
-PHF12	AD	lof	ClinGen haploinsufficiency score 3
-PHF21A	AD	lof	ClinGen haploinsufficiency score 3
-PHF6	XL	lof	ClinGen haploinsufficiency score 3
-PHF8	XL	lof	ClinGen haploinsufficiency score 3
-PHIP	AD	lof	ClinGen haploinsufficiency score 3
-PHKB	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PHOX2B	AD	lof	ClinGen haploinsufficiency score 3
-PIEZO1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PIGN	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PITX2	AD	lof	ClinGen haploinsufficiency score 3
-PKD1	AD	lof	ClinGen haploinsufficiency score 3
-PKD2	AD	lof	ClinGen haploinsufficiency score 3
-PLA2G6	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PLOD1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PMP22	AD	lof	ClinGen haploinsufficiency score 3
-POGZ	AD	lof	ClinGen haploinsufficiency score 3
-POLR1D	AD	lof	ClinGen haploinsufficiency score 3
-POMGNT1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PORCN	XL	lof	ClinGen haploinsufficiency score 3
-POT1	AD	dominant_loss	one lost copy can cause a tumour predisposition, though ClinGen's dosage list does not say so
-POU3F4	XL	lof	ClinGen haploinsufficiency score 3
-POU4F3	AD	lof	ClinGen haploinsufficiency score 3
-PPP1R12A	AD	lof	ClinGen haploinsufficiency score 3
-PPT1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PQBP1	XL	lof	ClinGen haploinsufficiency score 3
-PREPL	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PRKAR1A	AD	lof	ClinGen haploinsufficiency score 3
-PRKCSH	AD	lof	ClinGen haploinsufficiency score 3
-PRKN	AR	lof	recessive; 22 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PROM1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PRPF31	AD	dominant_loss	one lost copy can cause retinitis pigmentosa, with carriers who stay well, though ClinGen's dosage list does not say so
-PRR12	AD	lof	ClinGen haploinsufficiency score 3
-PRRT2	AD	lof	ClinGen haploinsufficiency score 3
-PRX	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PTCH1	AD	lof	ClinGen haploinsufficiency score 3
-PTCHD1	XL	lof	ClinGen haploinsufficiency score 3
-PTH1R	AD	lof	ClinGen haploinsufficiency score 3
-PTHLH	AD	lof	ClinGen haploinsufficiency score 3
-PTPN11	AD	lof	ClinGen haploinsufficiency score 3
-PTPRQ	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PTS	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-PUF60	AD	lof	ClinGen haploinsufficiency score 3
-PURA	AD	lof	ClinGen haploinsufficiency score 3
-QRICH1	AD	lof	ClinGen haploinsufficiency score 3
-RAB23	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-RAB27A	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-RAB39B	XL	lof	ClinGen haploinsufficiency score 3
-RAD21	AD	lof	ClinGen haploinsufficiency score 3
-RAD51C	AD	lof	ClinGen haploinsufficiency score 3
-RAD51D	AD	lof	ClinGen haploinsufficiency score 3
-RAI1	AD	lof	ClinGen haploinsufficiency score 3
-RASA1	AD	lof	ClinGen haploinsufficiency score 3
-RDH12	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-RECQL4	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-RFX3	AD	lof	ClinGen haploinsufficiency score 3
-RLBP1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-ROGDI	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-RORB	AD	lof	ClinGen haploinsufficiency score 3
-RP2	XL	lof	ClinGen haploinsufficiency score 3
-RPGRIP1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-RPGRIP1L	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-RPL5	AD	lof	ClinGen haploinsufficiency score 3
-RPS17	AD	lof	ClinGen haploinsufficiency score 3
-RPS19	AD	lof	ClinGen haploinsufficiency score 3
-RPS24	AD	lof	ClinGen haploinsufficiency score 3
-RPS26	AD	lof	ClinGen haploinsufficiency score 3
-RPS6KA3	XL	lof	ClinGen haploinsufficiency score 3
-RUNX1	AD	lof	ClinGen haploinsufficiency score 3
-RUNX2	AD	dominant_loss	one lost copy can cause cleidocranial dysplasia, though ClinGen's dosage list does not say so
-SACS	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SALL4	AD	lof	ClinGen haploinsufficiency score 3
-SAMHD1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SATB2	AD	lof	ClinGen haploinsufficiency score 3
-SBF2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SCN1A	AD	lof	ClinGen haploinsufficiency score 3
-SCN2A	AD	lof	ClinGen haploinsufficiency score 3
-SCN8A	AD	lof	ClinGen haploinsufficiency score 3
-SEC63	AD	lof	ClinGen haploinsufficiency score 3
-SELENON	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SERPING1	AD	dominant_loss	one lost copy can cause hereditary angioedema, though ClinGen's dosage list does not say so
-SET	AD	lof	ClinGen haploinsufficiency score 3
-SETBP1	AD	lof	ClinGen haploinsufficiency score 3
-SETD1A	AD	lof	ClinGen haploinsufficiency score 3
-SETD1B	AD	lof	ClinGen haploinsufficiency score 3
-SETD2	AD	lof	ClinGen haploinsufficiency score 3
-SETD5	AD	lof	ClinGen haploinsufficiency score 3
-SF3B4	AD	lof	ClinGen haploinsufficiency score 3
-SGCE	AD	lof	ClinGen haploinsufficiency score 3
-SGCG	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SGSH	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SH2D1A	XL	lof	ClinGen haploinsufficiency score 3
-SH3TC2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SHANK2	AD	lof	ClinGen haploinsufficiency score 3
-SHH	AD	lof	ClinGen haploinsufficiency score 3
-SIN3A	AD	lof	ClinGen haploinsufficiency score 3
-SIX3	AD	lof	ClinGen haploinsufficiency score 3
-SKIC3	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SLC12A3	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SLC16A2	XL	lof	ClinGen haploinsufficiency score 3
-SLC25A15	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SLC25A46	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SLC2A1	AD	lof	ClinGen haploinsufficiency score 3
-SLC2A10	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SLC34A3	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SLC35A2	XL	lof	ClinGen haploinsufficiency score 3
-SLC39A4	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SLC3A1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SLC4A1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SLC6A1	AD	lof	ClinGen haploinsufficiency score 3
-SLC7A7	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SLC7A9	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SLC9A6	XL	lof	ClinGen haploinsufficiency score 3
-SLX4	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SMARCA4	AD	lof	ClinGen haploinsufficiency score 3
-SMARCB1	AD	lof	ClinGen haploinsufficiency score 3
-SMARCE1	AD	lof	ClinGen haploinsufficiency score 3
-SMC1A	XL	lof	ClinGen haploinsufficiency score 3
-SMS	XL	lof	ClinGen haploinsufficiency score 3
-SON	AD	lof	ClinGen haploinsufficiency score 3
-SOX10	AD	lof	ClinGen haploinsufficiency score 3
-SOX11	AD	lof	ClinGen haploinsufficiency score 3
-SOX2	AD	lof	ClinGen haploinsufficiency score 3
-SOX5	AD	lof	ClinGen haploinsufficiency score 3
-SOX9	AD	lof	ClinGen haploinsufficiency score 3
-SPAG1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SPAST	AD	lof	ClinGen haploinsufficiency score 3
-SPEN	AD	lof	ClinGen haploinsufficiency score 3
-SPG11	AR	lof	recessive; 8 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SPG7	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SPINK1	AD	lof	ClinGen haploinsufficiency score 3
-SPRED1	AD	lof	ClinGen haploinsufficiency score 3
-SPTAN1	AD	lof	ClinGen haploinsufficiency score 3
-SRCAP	AD	lof	ClinGen haploinsufficiency score 3
-SRD5A2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SRRM2	AD	lof	ClinGen haploinsufficiency score 3
-SRSF1	AD	lof	ClinGen haploinsufficiency score 3
-SRY	AD	lof	ClinGen haploinsufficiency score 3
-STAG1	AD	lof	ClinGen haploinsufficiency score 3
-STAG2	XL	lof	ClinGen haploinsufficiency score 3
-STS	XL	lof	ClinGen haploinsufficiency score 3
-STX11	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-STX1B	AD	dominant_loss	one lost copy can cause epilepsy that often starts with fever seizures, though ClinGen's dosage list does not say so
-STXBP1	AD	lof	ClinGen haploinsufficiency score 3
-STXBP2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SUFU	AD	lof	ClinGen haploinsufficiency score 3
-SYN1	XL	lof	ClinGen haploinsufficiency score 3
-SYNCRIP	AD	lof	ClinGen haploinsufficiency score 3
-SYNE1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SYNE4	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-SYNGAP1	AD	lof	ClinGen haploinsufficiency score 3
-TAOK1	AD	lof	ClinGen haploinsufficiency score 3
-TBC1D24	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-TBCD	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-TBCK	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-TBL1XR1	AD	lof	ClinGen haploinsufficiency score 3
-TBR1	AD	lof	ClinGen haploinsufficiency score 3
-TBX22	XL	lof	ClinGen haploinsufficiency score 3
-TBX3	AD	lof	ClinGen haploinsufficiency score 3
-TBX4	AD	lof	ClinGen haploinsufficiency score 3
-TBX5	AD	lof	ClinGen haploinsufficiency score 3
-TCF12	AD	lof	ClinGen haploinsufficiency score 3
-TCF20	AD	lof	ClinGen haploinsufficiency score 3
-TCF4	AD	lof	ClinGen haploinsufficiency score 3
-TCN2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-TCOF1	AD	lof	ClinGen haploinsufficiency score 3
-TECPR2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-TERC	AD	lof	ClinGen haploinsufficiency score 3
-TFAP2B	AD	lof	ClinGen haploinsufficiency score 3
-TGIF1	AD	lof	ClinGen haploinsufficiency score 3
-TIMM8A	XL	lof	ClinGen haploinsufficiency score 3
-TJP2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-TMC6	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-TMEM231	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-TNRC6B	AD	lof	ClinGen haploinsufficiency score 3
-TPK1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-TPO	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-TRAPPC2	XL	lof	ClinGen haploinsufficiency score 3
-TRIO	AD	lof	ClinGen haploinsufficiency score 3
-TRIP12	AD	lof	ClinGen haploinsufficiency score 3
-TRPS1	AD	lof	ClinGen haploinsufficiency score 3
-TULP1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-TUSC3	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-TWIST1	AD	lof	ClinGen haploinsufficiency score 3
-UBE3A	AD	lof	ClinGen haploinsufficiency score 3
-UBE3B	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-UPF3B	XL	lof	ClinGen haploinsufficiency score 3
-USP7	AD	lof	ClinGen haploinsufficiency score 3
-USP9X	XL	lof	ClinGen haploinsufficiency score 3
-VPS13A	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-VPS13B	AR	lof	recessive; 16 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-VPS33B	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-VWF	AD	dominant_loss	one lost copy can cause von Willebrand disease, often mild or silent with one lost copy, though ClinGen's dosage list does not say so
-WAC	AD	lof	ClinGen haploinsufficiency score 3
-WAS	XL	lof	ClinGen haploinsufficiency score 3
-WDFY3	AD	lof	ClinGen haploinsufficiency score 3
-WDR26	AD	lof	ClinGen haploinsufficiency score 3
-WDR35	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-WDR45	XL	lof	ClinGen haploinsufficiency score 3
-WDR72	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-WRN	AR	lof	recessive; 7 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-WWOX	AR	lof	recessive; 10 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar
-XIAP	XL	lof	ClinGen haploinsufficiency score 3
-XIST	XL	lof	ClinGen haploinsufficiency score 3
-ZBTB18	AD	lof	ClinGen haploinsufficiency score 3
-ZC4H2	XL	lof	ClinGen haploinsufficiency score 3
-ZDHHC9	XL	lof	ClinGen haploinsufficiency score 3
-ZEB2	AD	lof	ClinGen haploinsufficiency score 3
-ZFHX4	AD	lof	ClinGen haploinsufficiency score 3
-ZIC2	AD	lof	ClinGen haploinsufficiency score 3
-ZIC3	XL	lof	ClinGen haploinsufficiency score 3
-ZMYND11	AD	lof	ClinGen haploinsufficiency score 3
-ZNF462	AD	lof	ClinGen haploinsufficiency score 3
+# rule: off both ACMG lists, and ClinGen haploinsufficiency score 3, or recessive (ACMG Tier 4, or ClinGen AR, XL or SD at Definitive or Strong, or ClinGen dosage score 30) with two or more pathogenic or likely pathogenic single-gene deletions of 50 bp or more on its exons in ClinVar; or dominant (ClinGen AD or SD at Definitive or Strong) without score 3, with two or more such deletions and a source that one lost copy causes the disease; NPHP1, RUNX2 and CCM2 by name; not STRC, SDHA or SBDS (every exon has a near copy) nor SHANK3 (no MANE exon on a primary chromosome)
+# placement: lof goes through the gene gate as a listed gene's loss; recessive_only does too, and where one lost copy is carrier status the result gives the row's reason, on the gene's dominant disease; dominant_loss is a loss that counts whatever ClinGen's score, its reason said in the result; drug_response is placed as a drug-response finding instead (A4); two_copies is the disease of two lost copies as ClinGen or a GenCC submitter names it, given for a dominant_loss gene (-: none named, or not asked; for COL4A1 Orphanet's two entries in GenCC, Walker-Warburg syndrome and schizencephaly, both only Supportive, are left out); milder is what the reason leaves out because it comforts, said beside one lost copy and never where both are called lost (-: nothing)
+gene	inheritance	placement	reason	two_copies	milder
+DPYD	AR	drug_response	CPIC level A for fluoropyrimidines; an exon deletion is outside PharmCAT's activity score (R4)	-	-
+CHEK2	AD	lof	exon 9-10 founder deletion (del5395), among the commonest pathogenic CHEK2 alleles in Eastern-European ancestry (R7)	-	-
+AAGAB	AD	lof	ClinGen haploinsufficiency score 3	-	-
+AARS1	AR	recessive_only	the gene also has a dominant disease (Charcot-Marie-Tooth disease type 2N), which a lost copy is not known to cause	-	-
+ABCA4	AR	lof	recessive; 7 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ABCB4	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ABCC6	AR	recessive_only	whether one lost copy alone can cause mild signs of its disease, pseudoxanthoma elasticum, is debated	-	-
+ACAD9	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ACOX1	AR	recessive_only	the gene also has a dominant disease (Mitchell syndrome), which a lost copy is not known to cause	-	-
+ADA	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ADA2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ADAMTS13	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ADGRV1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ADNP	AD	lof	ClinGen haploinsufficiency score 3	-	-
+AFG2A	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+AGL	AR	lof	recessive; 7 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+AGRN	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+AHDC1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+AK2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ALDH3A2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ALDH5A1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ALDH7A1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ALMS1	AR	lof	recessive; 8 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+AMER1	XL	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ANK2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ANKRD11	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ANKRD17	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ANO5	AR	recessive_only	the gene also has a dominant disease (gnathodiaphyseal dysplasia), which a lost copy is not known to cause	-	-
+ANOS1	XL	lof	ClinGen haploinsufficiency score 3	-	-
+AP1S2	XL	lof	ClinGen haploinsufficiency score 3	-	-
+AP3B1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+AP5Z1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+AR	XL	lof	ClinGen haploinsufficiency score 3	-	-
+ARCN1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ARHGEF9	XL	lof	ClinGen haploinsufficiency score 3	-	-
+ARID1A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ARID1B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ARID2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ARPC1B	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ARSB	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ARSL	XL	lof	ClinGen haploinsufficiency score 3	-	-
+ASH1L	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ASS1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ASXL1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ASXL3	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ATM	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ATP13A2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ATP2A2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ATP2B2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ATP7A	XL	lof	ClinGen haploinsufficiency score 3	-	-
+ATRX	XL	lof	ClinGen haploinsufficiency score 3	-	-
+AUTS2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+AVPR2	XL	lof	ClinGen haploinsufficiency score 3	-	-
+AXIN2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+B3GALT6	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+BAP1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+BARD1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+BBS4	AR	lof	recessive; 7 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+BBS7	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+BBS9	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+BCAP31	XL	lof	ClinGen haploinsufficiency score 3	-	-
+BCKDK	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+BCL11A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+BCOR	XL	lof	ClinGen haploinsufficiency score 3	-	-
+BMP4	AD	lof	ClinGen haploinsufficiency score 3	-	-
+BMPR2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+BPTF	AD	lof	ClinGen haploinsufficiency score 3	-	-
+BRAT1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+BRIP1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+BRPF1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+BRSK2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+BRWD3	XL	lof	ClinGen haploinsufficiency score 3	-	-
+BTK	XL	lof	ClinGen haploinsufficiency score 3	-	-
+CACNA1A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CACNA1F	XL	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CAMTA1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CAPN3	AR	recessive_only	the gene also has a dominant disease (a dominant limb-girdle muscular dystrophy), which a lost copy is not known to cause; a deletion that keeps the reading frame can cause it	-	-
+CASK	XL	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CC2D1A	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CCDC39	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CCDC40	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CCM2	AD	dominant_loss	one lost copy can cause cerebral cavernous malformations, though ClinGen's dosage list does not say so	-	-
+CD36	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CD40LG	XL	lof	ClinGen haploinsufficiency score 3	-	-
+CDC73	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CDH1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CDK13	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CDKL5	XL	lof	ClinGen haploinsufficiency score 3	-	-
+CDKN1B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CDKN1C	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CDKN2A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CEP78	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CHD2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CHD7	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CHD8	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CHM	XL	lof	ClinGen haploinsufficiency score 3	-	-
+CHRDL1	XL	lof	ClinGen haploinsufficiency score 3	-	-
+CHRNB1	AR	recessive_only	the gene also has a dominant disease (a dominant congenital myasthenic syndrome), which a lost copy is not known to cause	-	-
+CIC	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CLCN5	XL	lof	ClinGen haploinsufficiency score 3	-	-
+CLDN16	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CLN3	AR	lof	recessive; 9 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CLN5	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CLN6	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CLN8	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CLTC	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CNGB1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CNKSR2	XL	lof	ClinGen haploinsufficiency score 3	-	-
+CNOT1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CNTNAP2	AR	lof	recessive; 7 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+COL18A1	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+COL1A1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+COL1A2	AR	recessive_only	the gene also has a dominant disease (osteogenesis imperfecta and Ehlers-Danlos syndrome), which a lost copy is not known to cause; a deletion that keeps the reading frame can cause it	-	-
+COL2A1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+COL4A1	AD	dominant_loss	one lost copy can cause COL4A1-related small vessel disease of the brain, though ClinGen's dosage list does not say so	-	-
+COL4A3	AD	dominant_loss	one lost copy can cause Alport syndrome, though ClinGen's dosage list does not say so	the recessive form of Alport syndrome, with kidney failure, hearing loss and eye changes	often it shows as blood in the urine alone
+COL4A4	AD	dominant_loss	one lost copy can cause Alport syndrome, though ClinGen's dosage list does not say so	the recessive form of Alport syndrome, with kidney failure, hearing loss and eye changes	often it shows as blood in the urine alone
+COL4A5	XL	lof	ClinGen haploinsufficiency score 3	-	-
+COL5A1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+COL6A1	AR	recessive_only	the gene also has a dominant disease (collagen 6-related myopathy), which a lost copy is not known to cause; a deletion that keeps the reading frame can cause it	-	-
+COL6A2	AR	recessive_only	the gene also has a dominant disease (collagen 6-related myopathy), which a lost copy is not known to cause; a deletion that keeps the reading frame can cause it	-	-
+COL6A3	AR	recessive_only	the gene also has a dominant disease (collagen 6-related myopathy), which a lost copy is not known to cause; a deletion that keeps the reading frame can cause it	-	-
+COL9A1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+COLQ	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CP	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CRB1	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CREBBP	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CRPPA	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CSNK2B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CTCF	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CTNNA1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CTNNB1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CTNS	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+CUL4B	XL	lof	ClinGen haploinsufficiency score 3	-	-
+CUX1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+CYBB	XL	lof	ClinGen haploinsufficiency score 3	-	-
+CYLD	AD	lof	ClinGen haploinsufficiency score 3	-	-
+DBT	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+DCDC2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+DCLRE1C	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+DCX	XL	lof	ClinGen haploinsufficiency score 3	-	-
+DDX3X	XL	lof	ClinGen haploinsufficiency score 3	-	-
+DDX41	AD	lof	ClinGen haploinsufficiency score 3	-	-
+DEPDC5	AD	lof	ClinGen haploinsufficiency score 3	-	-
+DICER1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+DIS3L2	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+DLG3	XL	lof	ClinGen haploinsufficiency score 3	-	-
+DLG4	AD	lof	ClinGen haploinsufficiency score 3	-	-
+DLL1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+DNAAF1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+DNAAF4	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+DNAH11	AR	lof	recessive; 11 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+DNAH5	AR	lof	recessive; 12 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+DNAH9	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+DNAI2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+DNMT3A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+DOCK7	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+DOCK8	AR	lof	recessive; 9 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+DOK7	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+DRC1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+DYRK1A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+DYSF	AR	lof	recessive; 11 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+EBF3	AD	lof	ClinGen haploinsufficiency score 3	-	-
+EBP	XL	lof	ClinGen haploinsufficiency score 3	-	-
+EDA	XL	lof	ClinGen haploinsufficiency score 3	-	-
+EDAR	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+EFNB1	XL	lof	ClinGen haploinsufficiency score 3	-	-
+EFTUD2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+EHMT1	AD	dominant_loss	one lost copy can cause Kleefstra syndrome, though ClinGen's dosage list does not say so	-	-
+EIF2AK3	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ELN	AD	lof	ClinGen haploinsufficiency score 3	-	-
+EP300	AD	lof	ClinGen haploinsufficiency score 3	-	-
+EPCAM	AD	dominant_loss	a deletion of EPCAM's last exons silences MSH2 and causes Lynch syndrome; one elsewhere in the gene does not	congenital tufting enteropathy, a bowel disease from birth, and Lynch syndrome where the gene's last exons are lost	-
+EPM2A	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ERCC4	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ERF	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ETFA	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ETHE1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ETV6	AD	lof	ClinGen haploinsufficiency score 3	-	-
+EVC	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+EXT1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+EXT2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+EYA1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+EYA4	AD	lof	ClinGen haploinsufficiency score 3	-	-
+EYS	AR	lof	recessive; 13 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+F10	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+FANCA	AR	lof	recessive; 26 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+FANCB	XL	lof	ClinGen haploinsufficiency score 3	-	-
+FANCD2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+FANCI	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+FANCM	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+FARS2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+FBP1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+FERMT1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+FGD1	XL	lof	ClinGen haploinsufficiency score 3	-	-
+FGD4	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+FGF10	AD	lof	ClinGen haploinsufficiency score 3	-	-
+FGFR1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+FH	AD	lof	ClinGen haploinsufficiency score 3	-	-
+FIG4	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+FLCN	AD	lof	ClinGen haploinsufficiency score 3	-	-
+FLG	AD	lof	ClinGen haploinsufficiency score 3	-	-
+FLNA	XL	lof	ClinGen haploinsufficiency score 3	-	-
+FOXC1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+FOXC2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+FOXF1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+FOXG1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+FOXL2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+FOXP1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+FOXP2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+FRAS1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+FRMD7	XL	lof	ClinGen haploinsufficiency score 3	-	-
+FUCA1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+FZD4	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GALC	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+GALNS	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+GANAB	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GATA2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GATA3	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GATA4	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GATA6	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GATAD2B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GCDH	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+GCH1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GCK	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GDAP1	AR	recessive_only	the gene also has a dominant disease (Charcot-Marie-Tooth disease), which a lost copy is not known to cause	-	-
+GDF5	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GFM1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+GJB1	XL	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+GK	XL	lof	ClinGen haploinsufficiency score 3	-	-
+GLDC	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+GLI2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GLI3	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GLMN	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GNAS	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GNPTG	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+GP9	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+GPC3	XL	lof	ClinGen haploinsufficiency score 3	-	-
+GPR143	XL	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+GRHPR	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+GRIN2A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GRIN2B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+GRK1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+GUCY2D	AR	recessive_only	the gene also has a dominant disease (a dominant cone-rod dystrophy), which a lost copy is not known to cause	-	-
+GYS2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+HDAC8	XL	lof	ClinGen haploinsufficiency score 3	-	-
+HEXB	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+HGD	AR	lof	recessive; 8 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+HINT1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+HIVEP2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+HMBS	AD	lof	ClinGen haploinsufficiency score 3	-	-
+HNF1B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+HNF4A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+HNRNPK	AD	lof	ClinGen haploinsufficiency score 3	-	-
+HNRNPU	AD	lof	ClinGen haploinsufficiency score 3	-	-
+HOXD13	AD	lof	ClinGen haploinsufficiency score 3	-	-
+HPRT1	XL	lof	ClinGen haploinsufficiency score 3	-	-
+HSD17B4	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+HYDIN	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+IDS	XL	lof	ClinGen haploinsufficiency score 3	-	-
+IFT140	AD	dominant_loss	one lost copy can cause polycystic kidney disease, though ClinGen's dosage list does not say so	a recessive ciliopathy of the retina, often of the skeleton and kidneys too	the kidneys usually keep working, and not every carrier falls ill
+IFT74	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+IGF1R	AD	lof	ClinGen haploinsufficiency score 3	-	-
+IGHMBP2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+IKBKG	XL	lof	ClinGen haploinsufficiency score 3	-	-
+IKZF1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+IL10RA	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+IL1RAPL1	XL	lof	ClinGen haploinsufficiency score 3	-	-
+IMPG1	AD	dominant_loss	one lost copy can cause a retinal disease (macular or retinitis pigmentosa), though ClinGen's dosage list does not say so	a recessive retinal disease (macular or retinitis pigmentosa)	some carriers stay well
+IMPG2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+INSR	AR	recessive_only	the gene also has a dominant disease, type A insulin resistance, mostly from an altered protein; how often one lost copy causes it is not settled	-	-
+INVS	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+IQSEC2	XL	lof	ClinGen haploinsufficiency score 3	-	-
+IRF6	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ITGA2B	AR	recessive_only	the gene also has a dominant disease (platelet-type bleeding disorder 16), which a lost copy is not known to cause; a deletion that keeps the reading frame can cause it	-	-
+ITGB2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ITGB3	AR	recessive_only	the gene also has a dominant disease (platelet-type bleeding disorder 24), which a lost copy is not known to cause; a deletion that keeps the reading frame can cause it	-	-
+ITPA	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+IVD	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+JAG1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+KANSL1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+KAT6A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+KAT6B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+KCNQ2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+KDM5C	XL	lof	ClinGen haploinsufficiency score 3	-	-
+KDM6A	XL	lof	ClinGen haploinsufficiency score 3	-	-
+KDM6B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+KIF11	AD	lof	ClinGen haploinsufficiency score 3	-	-
+KIT	AD	lof	ClinGen haploinsufficiency score 3	-	-
+KMT2A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+KMT2B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+KMT2C	AD	lof	ClinGen haploinsufficiency score 3	-	-
+KMT2D	AD	lof	ClinGen haploinsufficiency score 3	-	-
+KMT2E	AD	lof	ClinGen haploinsufficiency score 3	-	-
+KMT5B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+KRIT1	AD	dominant_loss	one lost copy can cause cerebral cavernous malformations, though ClinGen's dosage list does not say so	-	-
+LAMA2	AR	lof	recessive; 14 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+LAMC2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+LAMP2	XL	lof	ClinGen haploinsufficiency score 3	-	-
+LARGE1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+LEMD3	AD	lof	ClinGen haploinsufficiency score 3	-	-
+LGI1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+LHX3	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+LMX1B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+LRP5	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+LRPPRC	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+LZTR1	AD	dominant_loss	one lost copy can cause schwannomatosis, though ClinGen's dosage list does not say so	Noonan syndrome	without a family history fewer than 1 in 100 people with one fall ill
+MAGT1	XL	lof	ClinGen haploinsufficiency score 3	-	-
+MAN2B1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+MAOA	XL	lof	ClinGen haploinsufficiency score 3	-	-
+MBD5	AD	lof	ClinGen haploinsufficiency score 3	-	-
+MECOM	AD	lof	ClinGen haploinsufficiency score 3	-	-
+MECP2	XL	lof	ClinGen haploinsufficiency score 3	-	-
+MED12	XL	lof	ClinGen haploinsufficiency score 3	-	-
+MED13	AD	dominant_loss	one lost copy can cause a neurodevelopmental disorder, though ClinGen's dosage list does not say so	-	-
+MED13L	AD	lof	ClinGen haploinsufficiency score 3	-	-
+MEF2C	AD	lof	ClinGen haploinsufficiency score 3	-	-
+MEGF10	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+MEIS2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+MFN2	AR	recessive_only	the gene also has a dominant disease (Charcot-Marie-Tooth disease type 2A2), which a lost copy is not known to cause	-	-
+MFSD8	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+MITF	AD	lof	ClinGen haploinsufficiency score 3	-	-
+MKKS	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+MKS1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+MNX1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+MPV17	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+MRE11	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+MSH3	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+MSL3	XL	lof	ClinGen haploinsufficiency score 3	-	-
+MSX1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+MTM1	XL	lof	ClinGen haploinsufficiency score 3	-	-
+MYCN	AD	lof	ClinGen haploinsufficiency score 3	-	-
+MYLK	AD	lof	ClinGen haploinsufficiency score 3	-	-
+MYO15A	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+MYO6	AD	lof	ClinGen haploinsufficiency score 3	-	-
+MYO7A	AR	recessive_only	the gene also has a dominant disease (a dominant hearing loss), which a lost copy is not known to cause; a deletion that keeps the reading frame can cause it	-	-
+MYRF	AD	lof	ClinGen haploinsufficiency score 3	-	-
+MYT1L	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NAA15	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NAGLU	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+NARS2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+NBAS	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+NBEA	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NBN	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+NCKAP1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NDP	XL	lof	ClinGen haploinsufficiency score 3	-	-
+NDUFS6	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+NEXMIF	XL	lof	ClinGen haploinsufficiency score 3	-	-
+NF1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NFIA	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NFIB	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NFIX	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NFKB1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NGLY1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+NHS	XL	lof	ClinGen haploinsufficiency score 3	-	-
+NIPBL	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NKX2-1	AD	dominant_loss	one lost copy can cause benign hereditary chorea, hypothyroidism and lung disease, though ClinGen's dosage list does not say so	-	-
+NKX2-5	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NLGN4X	XL	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+NMNAT1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+NOG	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NONO	XL	lof	ClinGen haploinsufficiency score 3	-	-
+NOTCH1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NPC1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+NPHP1	AR	lof	recessive; its known deletion takes neighbouring genes too, so ClinVar's single-gene records leave it out	-	-
+NPRL3	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NR2E3	AR	recessive_only	the gene also has a dominant disease (a dominant retinitis pigmentosa), which a lost copy is not known to cause	-	-
+NR2F1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NR3C2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NR4A2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NR5A1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NRXN1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NSD1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NSD2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NSDHL	XL	lof	ClinGen haploinsufficiency score 3	-	-
+NSUN2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+NTRK1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+NUS1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+NYX	XL	lof	ClinGen haploinsufficiency score 3	-	-
+OAT	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+OCRL	XL	lof	ClinGen haploinsufficiency score 3	-	-
+ODAD2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+OFD1	XL	lof	ClinGen haploinsufficiency score 3	-	-
+OPA1	AD	dominant_loss	one lost copy can cause optic atrophy, though ClinGen's dosage list does not say so	Behr syndrome or Leigh syndrome, with optic atrophy and neurological disease from infancy	-
+OPHN1	XL	lof	ClinGen haploinsufficiency score 3	-	-
+OTOA	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+OTOF	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+OTOGL	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+OTX2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PAFAH1B1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PAK3	XL	lof	ClinGen haploinsufficiency score 3	-	-
+PARN	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PAX2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PAX3	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PAX6	AD	dominant_loss	one lost copy can cause aniridia, though ClinGen's dosage list does not say so	-	-
+PAX9	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PBX1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PCCA	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PCCB	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PCDH19	XL	lof	ClinGen haploinsufficiency score 3	-	-
+PCNT	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PDHA1	XL	lof	ClinGen haploinsufficiency score 3	-	-
+PDHX	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PEPD	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PEX1	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PEX6	AR	lof	recessive; 8 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PHEX	XL	lof	ClinGen haploinsufficiency score 3	-	-
+PHF12	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PHF21A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PHF6	XL	lof	ClinGen haploinsufficiency score 3	-	-
+PHF8	XL	lof	ClinGen haploinsufficiency score 3	-	-
+PHIP	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PHKB	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PHOX2B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PIEZO1	AR	recessive_only	the gene also has a dominant disease (dehydrated hereditary stomatocytosis), which a lost copy is not known to cause	-	-
+PIGN	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PITX2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PKD1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PKD2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PLA2G6	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PLOD1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PMP22	AD	lof	ClinGen haploinsufficiency score 3	-	-
+POGZ	AD	lof	ClinGen haploinsufficiency score 3	-	-
+POLR1D	AD	lof	ClinGen haploinsufficiency score 3	-	-
+POMGNT1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PORCN	XL	lof	ClinGen haploinsufficiency score 3	-	-
+POT1	AD	dominant_loss	one lost copy can cause a tumour predisposition, though ClinGen's dosage list does not say so	Coats plus syndrome, though the evidence is thin (one family, with an altered protein)	-
+POU3F4	XL	lof	ClinGen haploinsufficiency score 3	-	-
+POU4F3	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PPP1R12A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PPT1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PQBP1	XL	lof	ClinGen haploinsufficiency score 3	-	-
+PREPL	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PRKAR1A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PRKCSH	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PRKN	AR	lof	recessive; 20 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PROM1	AR	recessive_only	the gene also has a dominant disease (a dominant retinopathy), which a lost copy is not known to cause	-	-
+PROS1	AD	dominant_loss	one lost copy can cause protein S deficiency, which raises the risk of blood clots, though ClinGen's dosage list does not say so	severe protein S deficiency, with blood clots	-
+PRPF31	AD	dominant_loss	one lost copy can cause retinitis pigmentosa, though ClinGen's dosage list does not say so	-	some carriers stay well
+PRPH2	AD	dominant_loss	one lost copy can cause a retinal disease (macular or retinitis pigmentosa), though ClinGen's dosage list does not say so	an early retinal disease (Leber congenital amaurosis or retinitis pigmentosa)	-
+PRR12	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PRRT2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PRX	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PTCH1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PTCHD1	XL	lof	ClinGen haploinsufficiency score 3	-	-
+PTH1R	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PTHLH	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PTPN11	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PTPRQ	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+PUF60	AD	lof	ClinGen haploinsufficiency score 3	-	-
+PURA	AD	lof	ClinGen haploinsufficiency score 3	-	-
+QRICH1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+RAB23	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+RAB27A	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+RAB39B	XL	lof	ClinGen haploinsufficiency score 3	-	-
+RAD21	AD	lof	ClinGen haploinsufficiency score 3	-	-
+RAD51C	AD	lof	ClinGen haploinsufficiency score 3	-	-
+RAD51D	AD	lof	ClinGen haploinsufficiency score 3	-	-
+RAI1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+RASA1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+RDH12	AR	recessive_only	the gene also has a dominant disease (a dominant retinopathy), which a lost copy is not known to cause	-	-
+RECQL4	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+RFX3	AD	lof	ClinGen haploinsufficiency score 3	-	-
+RLBP1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+ROGDI	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+RORB	AD	lof	ClinGen haploinsufficiency score 3	-	-
+RP2	XL	lof	ClinGen haploinsufficiency score 3	-	-
+RPGRIP1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+RPGRIP1L	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+RPL5	AD	lof	ClinGen haploinsufficiency score 3	-	-
+RPS17	AD	lof	ClinGen haploinsufficiency score 3	-	-
+RPS19	AD	lof	ClinGen haploinsufficiency score 3	-	-
+RPS24	AD	lof	ClinGen haploinsufficiency score 3	-	-
+RPS26	AD	lof	ClinGen haploinsufficiency score 3	-	-
+RPS6KA3	XL	lof	ClinGen haploinsufficiency score 3	-	-
+RTEL1	AD	dominant_loss	one lost copy can cause pulmonary fibrosis or bone marrow failure from short telomeres, though ClinGen's dosage list does not say so	dyskeratosis congenita, with early bone marrow failure	-
+RUNX1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+RUNX2	AD	dominant_loss	one lost copy can cause cleidocranial dysplasia, though ClinGen's dosage list does not say so	-	-
+SACS	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SALL4	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SAMHD1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SATB2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SBF2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SCN1A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SCN2A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SCN8A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SEC63	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SELENON	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SERPINC1	AD	dominant_loss	one lost copy can cause antithrombin deficiency, which raises the risk of blood clots, though ClinGen's dosage list does not say so	severe antithrombin deficiency, with blood clots	-
+SERPING1	AD	dominant_loss	one lost copy can cause hereditary angioedema, though ClinGen's dosage list does not say so	hereditary angioedema too	-
+SET	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SETBP1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SETD1A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SETD1B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SETD2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SETD5	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SF3B4	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SGCE	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SGCG	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SGSH	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SH2D1A	XL	lof	ClinGen haploinsufficiency score 3	-	-
+SH3TC2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SHANK2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SHH	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SIN3A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SIX3	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SKIC3	AR	lof	recessive; 5 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SLC12A3	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SLC16A2	XL	lof	ClinGen haploinsufficiency score 3	-	-
+SLC25A15	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SLC25A46	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SLC2A1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SLC2A10	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SLC34A3	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SLC35A2	XL	lof	ClinGen haploinsufficiency score 3	-	-
+SLC39A4	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SLC3A1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SLC4A1	AD	dominant_loss	one lost copy can cause hereditary spherocytosis, though ClinGen's dosage list does not say so	distal renal tubular acidosis with haemolytic anaemia	it is mostly mild
+SLC6A1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SLC7A7	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SLC7A9	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SLC9A6	XL	lof	ClinGen haploinsufficiency score 3	-	-
+SLX4	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SMARCA4	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SMARCB1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SMARCE1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SMC1A	XL	lof	ClinGen haploinsufficiency score 3	-	-
+SMS	XL	lof	ClinGen haploinsufficiency score 3	-	-
+SON	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SOX10	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SOX11	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SOX2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SOX5	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SOX9	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SPAG1	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SPAST	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SPEN	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SPG11	AR	lof	recessive; 8 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SPG7	AR	lof	recessive; 6 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SPINK1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SPRED1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SPTAN1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SRCAP	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SRD5A2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SRRM2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SRSF1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SRY	AD	lof	ClinGen haploinsufficiency score 3	-	-
+STAG1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+STAG2	XL	lof	ClinGen haploinsufficiency score 3	-	-
+STS	XL	lof	ClinGen haploinsufficiency score 3	-	-
+STX11	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+STX1B	AD	dominant_loss	one lost copy can cause epilepsy that often starts with fever seizures, though ClinGen's dosage list does not say so	-	-
+STXBP1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+STXBP2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SUFU	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SYN1	XL	lof	ClinGen haploinsufficiency score 3	-	-
+SYNCRIP	AD	lof	ClinGen haploinsufficiency score 3	-	-
+SYNE1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SYNE4	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+SYNGAP1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TAOK1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TBC1D24	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+TBCD	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+TBCK	AR	lof	recessive; 4 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+TBL1XR1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TBR1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TBX22	XL	lof	ClinGen haploinsufficiency score 3	-	-
+TBX3	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TBX4	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TBX5	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TCF12	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TCF20	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TCF4	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TCN2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+TCOF1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TECPR2	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+TERC	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TFAP2B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TGIF1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TIMM8A	XL	lof	ClinGen haploinsufficiency score 3	-	-
+TJP2	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+TMC6	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+TMEM231	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+TNRC6B	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TPK1	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+TPO	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+TRAPPC2	XL	lof	ClinGen haploinsufficiency score 3	-	-
+TRIO	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TRIP12	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TRPS1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+TULP1	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+TUSC3	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+TWIST1	AD	lof	ClinGen haploinsufficiency score 3	-	-
+UBE3A	AD	lof	ClinGen haploinsufficiency score 3	-	-
+UBE3B	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+UPF3B	XL	lof	ClinGen haploinsufficiency score 3	-	-
+USP7	AD	lof	ClinGen haploinsufficiency score 3	-	-
+USP9X	XL	lof	ClinGen haploinsufficiency score 3	-	-
+VPS13A	AR	lof	recessive; 3 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+VPS13B	AR	lof	recessive; 16 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+VPS33B	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+VWF	AD	dominant_loss	one lost copy can cause von Willebrand disease, though ClinGen's dosage list does not say so	von Willebrand disease type 3, a severe bleeding disorder	with one lost copy it is often mild or silent
+WAC	AD	lof	ClinGen haploinsufficiency score 3	-	-
+WAS	XL	lof	ClinGen haploinsufficiency score 3	-	-
+WDFY3	AD	lof	ClinGen haploinsufficiency score 3	-	-
+WDR26	AD	lof	ClinGen haploinsufficiency score 3	-	-
+WDR35	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+WDR45	XL	lof	ClinGen haploinsufficiency score 3	-	-
+WDR72	AR	lof	recessive; 2 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+WRN	AR	lof	recessive; 7 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+WWOX	AR	lof	recessive; 10 pathogenic or likely pathogenic single-gene deletions of 50 bp or more in ClinVar	-	-
+XIAP	XL	lof	ClinGen haploinsufficiency score 3	-	-
+XIST	XL	lof	ClinGen haploinsufficiency score 3	-	-
+ZBTB18	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ZC4H2	XL	lof	ClinGen haploinsufficiency score 3	-	-
+ZDHHC9	XL	lof	ClinGen haploinsufficiency score 3	-	-
+ZEB2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ZFHX4	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ZIC2	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ZIC3	XL	lof	ClinGen haploinsufficiency score 3	-	-
+ZMYND11	AD	lof	ClinGen haploinsufficiency score 3	-	-
+ZNF462	AD	lof	ClinGen haploinsufficiency score 3	-	-
