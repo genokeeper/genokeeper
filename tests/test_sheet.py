@@ -117,6 +117,31 @@ def test_the_medicines_stand_by_their_own_state(
     assert "guideline here covers: codeine" in told("no_guideline", "UGT1A1")
 
 
+def test_the_medicines_name_no_more_than_was_read(
+    data: dict[str, Any], tmp_path: Path
+) -> None:
+    """Under a printed result only the medicines it matters for; a gene once, as unread where
+    it is unread for one medicine; and never a gene of the closed topic."""
+
+    def medicine(name: str, state: str, line: str, gene: str, sid: str | None) -> dict[str, Any]:  # fmt: skip
+        lines = [{"gene": gene, "id": sid, "state": line, "alleles": None}]
+        return {"name": name, "state": state, "guidelines": [], "genes": lines}
+
+    data["medicines"] = [
+        medicine("codeine", "matters", "read", "G1", "clinvar:1"),
+        medicine("tramadol", "advice", "read", "G1", "clinvar:1"),
+        medicine("warfarin", "not_read", "not_read", "CYP4F2", None),
+        medicine("phenytoin", "partly", "partly", "CYP4F2", None),
+        medicine("aspirin", "partly", "partly", "NUDT15", None),
+        medicine("levodopa", "not_read", "not_read", "SNCA", "x:closed"),
+    ]
+    data["closed"] = [*data["closed"], "x:closed"]
+    text = _text(data, tmp_path)
+    assert re.findall(r"Medicines: (\S+)", text) == ["codeine"]
+    assert "Genes and alleles not read: CYP4F2 " in text
+    assert "has an unknown effect: NUDT15 " in text and "SNCA" not in text
+
+
 def test_what_is_left_out_is_named_by_kind_and_count(
     data: dict[str, Any], tmp_path: Path
 ) -> None:

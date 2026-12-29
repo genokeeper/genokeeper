@@ -182,7 +182,9 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   print, not `dashboard.html`, which holds every result.
 - **A ClinVar record that names dementia or another disease of the closed topic beside a different disease no longer
   shows that name until you open it.** The row stays, with its other diseases, and one line opens the rest. The search
-  does not find the row by that disease before then, and the Doctor sheet never prints it.
+  does not find the row by that disease before then, and the Doctor sheet never prints it. The same holds for every
+  text of the row: the stored note, a warning, an explanation, ClinPGx's words. Inherited prion disease, PINK1-related
+  parkinsonism and parkinsonism-plus now belong to the topic by name; two ataxias of childhood no longer do.
 - A ClinVar row no longer lists "Inborn genetic diseases" and names such as "F11-related disorder", which name no
   disease.
 - **The dashboard has a closed section, "Weak or unchecked", under the list.** It holds the research scores, the scores

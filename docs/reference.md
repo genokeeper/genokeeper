@@ -1685,7 +1685,7 @@ The page opens with the `sensitive` results closed: they are in no row, count, s
 and one card, the same whatever was found, opens them until the page is loaded again. This is a
 convenience and no protection: the file holds them, and `query`, `show`, `genotype` and `changes`
 print them. A record that names a disease of the topic beside another one (`labels.aside`) keeps its row,
-without that name and without the stored note about it, and one line, "This record says more, which not everyone
+without that name in any of its texts (the stored note, a warning, an explanation, ClinPGx's words), and one line, "This record says more, which not everyone
 wants to read", opens the rest for that row; opening the topic opens it for all. A search for the disease does not
 find such a row until then, and the Doctor sheet never prints the name or says that one was left out. Each row also says how accurate it is (the measured chance that the reading is wrong, a
 score's own limit, or that it was not measured) and, where there is one, which ordinary test

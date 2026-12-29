@@ -25,7 +25,7 @@ from genokeeper import guidelines
 from genokeeper.evidence.clinvar import parse_clnsig
 from genokeeper.evidence.pgx import MISSING
 from genokeeper.guidelines import Asks
-from genokeeper.labels import Audience, claim_aside, reason_aside, sensitive
+from genokeeper.labels import Audience, sensitive, value_aside
 from genokeeper.sources.pharmgkb import HLA_CALLERS_DIFFER, NO_DIPLOTYPE
 from genokeeper.store.db import Kind, Level, Topic, Validity
 
@@ -241,14 +241,14 @@ def _beside(row: dict[str, Any], claim: dict[str, Any]) -> Beside | None:
 def _shown(row: dict[str, Any], claim: dict[str, Any], place: str) -> dict[str, Any]:  # fmt: skip
     """A counted statement as its list on the page names it, a disease of the closed topic
     never."""
-    claim = claim_aside(claim)
+    claim = value_aside(claim)
     named = ", ".join(_drugs(claim)) or claim.get("condition") or claim.get("type")
     return {
         "id": row["statement_id"],
         "name": place or str(named or ""),
         "says": claim.get("classification") or row["source_level"],
         "marker": row["rsid"] or (row["vid"] or "").removeprefix("GRCh38:") or None,
-        "reason": reason_aside(row["reason"]),
+        "reason": value_aside(row["reason"]),
     }
 
 

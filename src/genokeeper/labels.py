@@ -10,6 +10,7 @@ can act on stays in view beside it. What such a record says of the topic is take
 by `aside`, the one place that says what may be shown of a record while the topic is closed."""
 
 import re
+import unicodedata
 from enum import StrEnum
 from functools import cache
 from importlib.resources import files
@@ -17,9 +18,14 @@ from typing import Any
 
 from genokeeper import guidelines
 from genokeeper.evidence.clinvar import (
+    BOTH_COPIES_NOTE,
     DOMINANT_NOTE,
+    ENOUGH_NOTE,
     HEMIZYGOUS_REASON,
     INHERITANCE_REASON,
+    MAY_NOT_LOSE_NOTE,
+    NOT_RULED_OUT_NOTE,
+    PASSED_NOTE,
     X_LINKED_NOTE,
     parse_clnsig,
 )
@@ -48,12 +54,26 @@ _NO_DISEASE = re.compile(
     r"|inborn genetic diseases|\S+[- ](related|associated) (disorder|condition)s?",
     re.IGNORECASE,
 )
-# The names in DOMINANT_NOTE: the first two, then how many more.
 # What parts the names of a claim or of DOMINANT_NOTE, a reason's parts and sentences.
-_PARTS = re.compile(r"\|| / |;|[.!?]\s|\n")
-_DOMINANT = re.compile(
-    re.escape(DOMINANT_NOTE).replace(re.escape("{}"), r"(.*?)( and \d+ more)?")
-)
+_BETWEEN = re.compile(r"(\|| / |; |\n|(?<=[.!?])\s+)")
+# The signs a text may write in more than one way: the hyphens and dashes, the apostrophe.
+_PLAIN = str.maketrans(dict.fromkeys("‐‑‒–—−", "-") | {"’": "'"})
+# The reasons that hold names of diseases, in the order they are looked for: each keeps the
+# names that may be shown (after the first two DOMINANT_NOTE says how many more).
+_NAMING = {
+    template: re.compile(
+        re.escape(template).replace(re.escape("{}"), r"(.*?)( and \d+ more)?")
+        + r"(?=; |$)"
+    )
+    for template in (
+        DOMINANT_NOTE,
+        NOT_RULED_OUT_NOTE,
+        MAY_NOT_LOSE_NOTE,
+        ENOUGH_NOTE,
+        BOTH_COPIES_NOTE,
+        PASSED_NOTE,
+    )
+}
 # APOE's commonest genotype, which a little over half of people have.
 _APOE_TYPICAL = "ε3/ε3"
 
@@ -68,13 +88,13 @@ class Audience(StrEnum):
 
 @cache
 def _listed() -> dict[str, frozenset[str]]:
-    """The packaged list's values by kind: `site`, `gene`, `repeat` and `condition`."""
+    """The packaged list's values by kind."""
     text = files("genokeeper").joinpath("resources", SENSITIVE_FILE).read_text("utf-8")
     lines = [line for line in text.splitlines() if not line.startswith("#")]
     rows = [line.split("\t") for line in lines[1:]]
     return {
         kind: frozenset(value for k, value, _disease in rows if k == kind)
-        for kind in ("site", "gene", "repeat", "condition")
+        for kind in ("site", "gene", "repeat", "condition", "other")
     }
 
 
@@ -102,16 +122,17 @@ def _typical(statement: dict[str, Any], claim: dict[str, Any]) -> bool:
 
 
 @cache
-def _diseases() -> re.Pattern[str]:
-    return re.compile("|".join(sorted(_listed()["condition"])))
+def _any(kind: str) -> re.Pattern[str]:
+    return re.compile("|".join(sorted(_listed()[kind], key=len, reverse=True)))
 
 
 def on_topic(text: str) -> bool:
-    """Whether a text names a disease of the listed topic. Each name of a list and each
-    sentence is asked alone: a rule that leaves out a childhood form goes by the words of one
-    name, and a neighbour's are not its own."""
-    parts = _PARTS.split(text.replace("_", " ").lower())
-    return any(_diseases().search(part) for part in parts)
+    """Whether a text names a disease of the listed topic: the one question asked of a name, a
+    list, a note or a sentence. The names of other diseases that hold the same words are taken
+    out first, so a name is answered the same whatever stands around it."""
+    said = " ".join(unicodedata.normalize("NFKC", text).replace("_", " ").split())
+    said = said.lower().translate(_PLAIN)
+    return bool(_any("condition").search(_any("other").sub("·", said)))
 
 
 def diseases(claim: dict[str, Any]) -> list[str]:
@@ -174,52 +195,43 @@ def sensitive(
     return bool(named) and all(about)
 
 
-def reason_aside(reason: str | None) -> str | None:
-    """A stored reason without what it says of the topic: DOMINANT_NOTE keeps its other names,
-    or goes when it has none, and so does any other part that names one of the diseases."""
+def text_aside(text: str) -> str | None:
+    """A text without what it says of the topic: the names of a list, the parts of a reason and
+    the sentences that are on it. A reason that names diseases (`_NAMING`) keeps the others, or
+    goes when it has none. None when nothing is left."""
+    if not on_topic(text):
+        return text
+    for template, form in _NAMING.items():
 
-    def note(found: re.Match[str]) -> str:
-        names = found[1].split(" / ")
-        kept = [name for name in names if not on_topic(name)]
-        if len(kept) == len(names):
-            return found[0]
-        return DOMINANT_NOTE.format(" / ".join(kept) + (found[2] or "")) if kept else ""
+        def note(found: re.Match[str], template: str = template) -> str:
+            kept = text_aside(found[1])
+            return template.format(kept + (found[2] or "")) if kept else ""
 
-    if not reason or not on_topic(reason):
-        return reason
-    # The note holds a "; " of its own, so it is set apart from the parts around it.
-    found = _DOMINANT.search(reason)
-    around = [reason] if found is None else [reason[: found.start()], reason[found.end() :]]  # fmt: skip
-    kept = ["; ".join(p for p in x.split("; ") if p and not on_topic(p)) for x in around]  # fmt: skip
-    if found is not None:
-        kept.insert(1, note(found))
-    return "; ".join(part for part in kept if part) or None
+        text = form.sub(note, text)
+    parts = _BETWEEN.split(text)
+    # Every second one is what parts the names around it.
+    kept = [i for i in range(0, len(parts), 2) if parts[i] and not on_topic(parts[i])]
+    return "".join((parts[i - 1] if n else "") + parts[i] for n, i in enumerate(kept)) or None  # fmt: skip
 
 
-def claim_aside(claim: Any) -> Any:
-    """A claim without the topic's diseases among those it names."""
-    named = claim.get("condition") if isinstance(claim, dict) else None
-    if not isinstance(named, str) or not on_topic(named):
-        return claim
-    mark = "|" if "|" in named else " / "
-    kept = [part for part in named.split(mark) if not on_topic(part)]
-    return {**claim, "condition": mark.join(kept)}
+def value_aside(value: Any) -> Any:
+    """`text_aside` of every text a stored value holds, at any depth, so that a field nobody
+    thought of is asked too; a list loses the texts that have nothing left."""
+    if isinstance(value, str):
+        return text_aside(value)
+    if isinstance(value, dict):
+        return {key: value_aside(held) for key, held in value.items()}
+    if isinstance(value, list):
+        shown = [(held, value_aside(held)) for held in value]
+        return [new for held, new in shown if new is not None or held is None]
+    return value
 
 
 def aside(finding: dict[str, Any]) -> dict[str, Any]:
-    """The finding as it may be shown while the topic is closed: its claim and its reason
-    without the topic's diseases. A finding wholly on the topic (`sensitive`) is not shown at
-    all then, so it is returned as it is; so is one that names none of them."""
-    if finding["sensitive"]:
-        return finding
-    validity = finding["validity"]
-    validity = {**validity, "reason": reason_aside(validity["reason"])}
-    return {**finding, "claim": claim_aside(finding["claim"]), "validity": validity}
-
-
-def side_aside(side: dict[str, Any] | None) -> dict[str, Any] | None:
-    """`aside` of one side of a change, which holds the reason and no claim."""
-    return side and {**side, "reason": reason_aside(side["reason"])}
+    """The finding as it may be shown while the topic is closed: without the topic's diseases
+    in any of its texts. A finding wholly on the topic (`sensitive`) is not shown at all then,
+    so it is returned as it is."""
+    return finding if finding["sensitive"] else value_aside(finding)
 
 
 def own_condition(finding: dict[str, Any]) -> bool:

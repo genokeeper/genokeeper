@@ -11,7 +11,7 @@ from genokeeper.evidence.clinvar import (
     INHERITANCE_REASON,
     X_LINKED_NOTE,
 )
-from genokeeper.labels import aside, copies_mean, diseases, labels, side_aside
+from genokeeper.labels import aside, copies_mean, diseases, labels
 from genokeeper.phasing import IN_CIS_REASON, IN_TRANS_REASON
 from genokeeper.sources.promote import COMPOUND_HET_REASON
 
@@ -242,6 +242,3 @@ def test_a_stored_note_leaves_out_the_topics_names_while_it_is_closed(
     assert aside(finding)["validity"]["reason"] == shown
     noted = shown is not None and "dominant condition" in shown
     assert copies_mean(aside(finding)) == ("carrier_or_ill" if noted else "carrier")
-    side = {"reason": reason, "kind": "finding"}
-    assert side_aside(side) == {**side, "reason": shown}
-    assert side_aside(None) is None
