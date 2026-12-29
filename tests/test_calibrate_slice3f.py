@@ -3,6 +3,7 @@ the versions it is measured under, and the table written whole and read back. Ev
 synthetic: the calibration itself runs on the trio's data, never in a test."""
 
 import gzip
+import hashlib
 import json
 import shutil
 from collections.abc import Callable, Mapping
@@ -59,7 +60,7 @@ from genokeeper.calibrate.tables import (
     stale_tables,
     write_table,
 )
-from genokeeper.checksum import sha256_file
+from genokeeper.checksum import bgzf_text_sha256_cached, sha256_cached, sha256_file
 from genokeeper.config import (
     Hhv6Thresholds,
     RohThresholds,
@@ -552,6 +553,26 @@ def test_other_compression_of_the_frequency_files_keeps_the_table(
     assert open_slice3f(lab, load_grading())[2] is None
 
 
+def test_a_digest_of_the_files_bytes_is_not_taken_for_its_texts(tmp_path: Path) -> None:
+    """A lab of an earlier release remembers the frequency files' bytes in the same cache
+    (BR-263): the two digests keep names of their own, whichever came first."""
+    lab, af, text = _with_an_af_file(tmp_path)
+    of_text, of_bytes = hashlib.sha256(text).hexdigest(), sha256_file(af)
+    assert of_text != of_bytes
+    for digests in (
+        (sha256_cached, bgzf_text_sha256_cached),
+        (bgzf_text_sha256_cached, sha256_cached),
+    ):
+        cache = tmp_path / f"{digests[0].__name__}.json"
+        for digest in digests * 2:
+            wanted = of_bytes if digest is sha256_cached else of_text
+            assert digest(af, cache) == wanted
+    cache = layout(lab)["fastq"].parents[1] / slice3f.IDENTITIES
+    cache.unlink()
+    sha256_cached(af, cache)
+    assert open_slice3f(lab, load_grading())[2] is None
+
+
 def test_other_or_damaged_frequency_files_do_not_keep_the_table(tmp_path: Path) -> None:
     """Another row makes the table stale; a file or index cut anywhere (at a block's end and
     without the end marker alone too), with a flipped bit, empty or gone is named."""
@@ -807,6 +828,29 @@ def test_typing_step_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     _, rebuilt = _typing(lab, work)
     changed = {name for name, step in rebuilt.items() if step.key != again[name].key}
     assert changed == {"admixture"}
+
+
+def test_t1k_s_step_follows_the_alleles_not_their_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BR-267: T1K reads the index in one order, so a build in another order keeps its
+    result, a result of an earlier release, keyed by the file's bytes, is not taken, and
+    another allele runs it again."""
+    lab = make_lab(tmp_path / "lab")
+    _fake_typing_tools(monkeypatch)
+
+    def key(alleles: Mapping[str, str]) -> str:
+        t1k_index(lab).write_text(_fasta_of(alleles))
+        return _typing(lab, tmp_path / "work")[1]["t1k"].key
+
+    first = key(_INDEX)
+    assert key(dict(reversed(_INDEX.items()))) == first
+    assert key({**_INDEX, "B*07": "GGCC"}) != first
+    key(_INDEX)
+    reads = _typing(lab, tmp_path / "work")[1]["hla_reads"].key
+    for version in ("1", pipeline.T1K_STEP_VERSION):
+        parts = [reads, IMAGES["t1k"], sha256_file(t1k_index(lab))]
+        assert first != pipeline._key("t1k", version, *parts)  # pyright: ignore[reportPrivateUsage]
 
 
 def test_typing_step_failure_kept(

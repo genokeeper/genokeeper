@@ -235,7 +235,12 @@ from genokeeper.call.deepvariant import (
     checkpoint_path,
     run_deepvariant,
 )
-from genokeeper.checksum import md5_cached, sha256_cached, sha256_file
+from genokeeper.checksum import (
+    fasta_records_sha256,
+    md5_cached,
+    sha256_cached,
+    sha256_file,
+)
 from genokeeper.cnv.callers import (
     expected_ploidy,
     read_cnvpytor,
@@ -717,7 +722,7 @@ STELLARPGX_STEP_VERSION = "1"
 ALDY_STEP_VERSION = "1"
 HLA_READS_STEP_VERSION = "1"
 OPTITYPE_STEP_VERSION = "1"
-T1K_STEP_VERSION = "1"
+T1K_STEP_VERSION = "2"  # 2: the index in one order (BR-267)
 PHARMCAT_STEP_VERSION = "3"  # 2: phase sets, trusted alleles (slice 3f); 3: 3.5.1
 # 2: no guessed allele beside a named one (BR-196); 3: no undecided pair (BR-221); 4: BR-226
 PRS_GENOTYPES_STEP_VERSION = "4"
@@ -1838,8 +1843,8 @@ def outside_steps(
     """The outside callers' cached steps on the `aligned` CRAM: BCyrius (`bcyrius`), Aldy
     on CYP2D6 and CYP2B6 (`aldy`), the MHC-region and unmapped reads (`hla_reads`, keyed by
     samtools' version and the region), and OptiType and T1K on those (`optitype`; `t1k`
-    with the HLA `index`'s sha256); with `hla_only` the last three alone (slice 3f's
-    `typing_steps`). Each caller's key holds its image.
+    with the sha256 of the HLA `index`'s sorted records, as it reads them); with `hla_only`
+    the last three alone (slice 3f's `typing_steps`). Each caller's key holds its image.
 
     A step that fails (exit non-zero, no result, or one its reader cannot take) is left
     out, and its failure returned (caller -> why), so the genes it serves are unresolved (but
@@ -1942,7 +1947,7 @@ def outside_steps(
         T1K,
         "t1k",
         T1K_STEP_VERSION,
-        [reads.key, IMAGES["t1k"], sha256_file(index)],
+        [reads.key, IMAGES["t1k"], fasta_records_sha256(index)],
         f"{T1K_PREFIX}_genotype.tsv",
         build_t1k,
     )

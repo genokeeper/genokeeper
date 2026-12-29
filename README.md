@@ -189,9 +189,10 @@ it in a browser. It loads nothing from the network.
 
 ![The demo dashboard at its default thresholds: the topic chips, the threshold matrix, what stands out and the first findings with genotype-reliability and evidence bars](docs/demo/dashboard.png)
 
-**Language.** Text is in English by default. `GENOKEEPER_LANG=ru`, or `--lang ru` on
-`dashboard` and `explain`, switches the dashboard, the explanations and the update notices to
-Russian. The skill answers in the language you ask in.
+**Language.** Text is in English by default. The dashboard holds English and Russian, with an EN / RU
+switch at the top that works offline and remembers your choice where the browser allows it.
+`GENOKEEPER_LANG=ru` (or `--lang ru` on `dashboard` and `explain`) sets the language the dashboard
+first opens in, and the language of the explanations and the update notices. The skill answers in the language you ask in.
 
 ## Quick start
 

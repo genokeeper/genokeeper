@@ -670,7 +670,8 @@ def test_every_page_says_whose_terms_the_data_is_under(tmp_path: Path) -> None:
     out = _package(tmp_path)
     for name in SITE_FILES:
         summary = re.search(
-            r'<details class="frame-note"><summary>(.*?)</summary>', _read(out, name)
+            r'<details class="frame-note"[^>]*><summary>(.*?)</summary>',
+            _read(out, name),
         )
         assert summary is not None and TERMS_SUMMARY in summary[1], name
     assert html.escape(TERMS) in _read(out, "dashboard.html")
@@ -771,9 +772,9 @@ def test_dashboard_shows_the_demo_roots_explanations(tmp_path: Path) -> None:
         lab, tmp_path / "out", home=home, private_ids=None, no_private_ids=True
     )
     shown = _page_data(_read(out, "dashboard.html"))["items"]["clinvar:2"][
-        "explanation"
+        "explanations"
     ]
-    assert shown == {"title": "T.", "text": "X.", "cites": ["medlineplus:gene:GENE2"],
+    assert shown["en"] == {"title": "T.", "text": "X.", "cites": ["medlineplus:gene:GENE2"],
                      "model": model, "gist": "You G."}  # fmt: skip
     # The only explained result is the landing's opened one, with both bars and a link.
     [card] = re.findall(r'<aside class="card"[^>]*>(.*?)</aside>', _read(out, "index.html"),
