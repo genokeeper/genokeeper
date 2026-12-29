@@ -1,105 +1,133 @@
-"""Compound-heterozygote promotion: a pure step over every source's collected rows, with
-the phase read-backed phasing found for each candidate pair (`genokeeper.phasing`)."""
+"""Compound-heterozygote promotion: a pure step over every source's collected rows, on the
+hits of each gene (`sources.copies`), with the phase read-backed phasing found for each
+candidate pair of small variants (`genokeeper.phasing`)."""
 
 import json
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from itertools import combinations
 
-from genokeeper.annotate.vep import locus
-from genokeeper.evidence.clinvar import parse_clnsig
-from genokeeper.evidence.predicted import FAILED_GATE
-from genokeeper.genelists import REPORT_BIALLELIC, GeneList, carrier_genes, gene_mode
+from genokeeper.evidence.clinvar import LostCopies
+from genokeeper.genelists import (
+    DPYD_NOTE,
+    REPORT_BIALLELIC,
+    GeneList,
+    carrier_genes,
+    gene_mode,
+)
 from genokeeper.phasing import IN_CIS_REASON, IN_TRANS_REASON, Pair, Phase
-from genokeeper.sources import Collected, Fields, Row
+from genokeeper.sources import Collected, Row
+from genokeeper.sources.copies import (
+    SMALL,
+    Hit,
+    copies_hit,
+    gene_hits,
+    others,
+    pair,
+    phase,
+)
+from genokeeper.sources.panel import WITHHELD
 from genokeeper.sources.predicted import PREDICTED_TOOL
 from genokeeper.store.db import Kind, Topic
 
 COMPOUND_HET_REASON = "two heterozygous variants; phase unknown"
-_SOURCES = frozenset({"clinvar", PREDICTED_TOOL})
+# What a screen's loss and a small variant of one gene say of each other. The loss is not
+# confirmed, so it moves neither row.
+LOSS_BESIDE_NOTE = (
+    "a possible {noun} was called in this gene as well; it is not confirmed, and {chance}; only"
+    " if it is real and on the other copy would both copies be hit; {confirm} can confirm it,"
+    " and testing the parents or long reads can settle the phase"
+)
+FALSE_CHANCE = "the measured chance that such a call is false is {:.4g}%"
+CHANCE_UNKNOWN = "how often such a call is false is not measured"
+SMALL_BESIDE_NOTE = (
+    "a small variant was found in this gene as well; only if this {noun} is real and on the"
+    " other copy would both copies be hit; testing the parents or long reads can settle the"
+    " phase"
+)
+_CONFIRM = re.compile(r"needs confirmation by ([^;]+)")
+COPIES_UNKNOWN_NOTE = (
+    "it is not known whether one or both copies are hit; if one: {}; if both: {}"
+)
 
-type _Het = tuple[int, int, object]  # (source, row, vid)
 
-
-def _hets(
+def _paired(
     collected: Sequence[Collected],
+    hits: Mapping[str, list[Hit]],
     lists: Mapping[str, GeneList],
     inheritance: Mapping[str, str],
-    haploid: Callable[[str, int], bool],
-) -> dict[str, list[_Het]]:
-    """Per recessive gene, its heterozygous pathogenic-class statements, ClinVar's and the
-    predicted ones (slice 1e, `sources.predicted`), that their single-het grading left as
-    one copy: a carrier finding (or, for a dominant disease, a risk) in a carrier gene (Tier 3 or 4, `carrier_genes`), a
-    non-finding in an AR gene outside them,
-    or a predicted research statement in an AR gene that failed no LoF gate (design
-    decision, 2026-10-28). A ClinVar statement's inheritance is the one that placed its copy
-    (`Row.inheritance`: KCNE1's, by the disease that lifted it), not read again from the
-    gene. Beside a copy placed as recessive so, in a gene nothing else calls recessive,
-    ClinVar's one-copy risks of the gene count too (design decision, 2026-12-27). Each is
-    judged on the call the store keeps at its vid."""
+) -> dict[str, list[Hit]]:
+    """Per recessive gene, its sure heterozygous small variants that their single-het grading
+    left as one copy: a carrier finding (or, for a dominant disease, a risk) in a carrier gene
+    (Tier 3 or 4, `carrier_genes`), a non-finding in an AR gene outside them, or a predicted
+    research statement in an AR gene that failed no LoF gate (design decision, 2026-10-28). A
+    ClinVar statement's inheritance is the one that placed its copy (`Row.inheritance`:
+    KCNE1's, by the disease that lifted it), not read again from the gene. Beside a copy
+    placed as recessive so, in a gene nothing else calls recessive, ClinVar's one-copy risks
+    of the gene count too (design decision, 2026-12-27)."""
     carrier_list = carrier_genes(lists)
-    calls: dict[object, Fields] = {}
-    for c in collected:
-        for row in c.rows:
-            if row.call is not None:
-                calls.setdefault(row.call["vid"], row.call)
-    by_gene: dict[str, list[_Het]] = {}
-    partners: dict[str, list[_Het]] = {}
-    lifted: set[str] = set()
-    for i, c in enumerate(collected):
-        for j, row in enumerate(c.rows):
+    paired: dict[str, list[Hit]] = {}
+    for gene, found in hits.items():
+        partners: list[Hit] = []
+        lifted = False
+        for hit in found:
+            if hit.noun != SMALL or not (hit.sure and hit.counts) or hit.copies != 1:
+                continue
+            row = collected[hit.at[0]].rows[hit.at[1]]
             s = row.statement
-            gene = str(s.get("gene") or "")
-            given = row.inheritance or inheritance.get(gene)
-            mode = gene_mode(gene, lists, given)
-            found = s.get("kind") == Kind.FINDING
-            carrier = found and s.get("topic") == Topic.CARRIER
-            risk = found and s.get("topic") == Topic.RISKS
-            # One copy under risks in a recessive gene: its record's diseases are dominant.
-            dominant = risk and mode == "AR"
+            mode = gene_mode(gene, lists, row.inheritance or inheritance.get(gene))
+            topic = s.get("topic") if s.get("kind") == Kind.FINDING else None
+            predicted = s.get("source") == PREDICTED_TOOL
             single = s.get("kind") == Kind.NON_FINDING and gene not in carrier_list
-            source = s.get("source")
-            research = (
-                source == PREDICTED_TOOL
-                and s.get("kind") == Kind.FINDING
-                and s.get("topic") == Topic.RESEARCH
-                and FAILED_GATE not in str(s.get("reason"))
-            )
-            if source == "clinvar":
-                carrier = carrier or dominant
-            partner = source == "clinvar" and risk and not dominant
-            paired = carrier or ((single or research) and mode == "AR")
-            if not gene or not (paired or partner):
-                continue
-            if source not in _SOURCES:
-                continue
-            if source == "clinvar":
-                # APOE's diplotype, from ClinVar's sites, is no record and has no class.
-                clnsig = json.loads(str(s.get("claim"))).get("classification", "")
-                if parse_clnsig(clnsig).cls != "pathogenic":
-                    continue
-            vid = s.get("vid")
-            call = calls.get(vid) if vid is not None else None
-            if call is None or call.get("dosage") != "1":
-                continue
-            chrom, pos, _, _ = locus(str(vid))
-            if haploid(chrom, pos):
-                continue
-            (by_gene if paired else partners).setdefault(gene, []).append((i, j, vid))
-            if mode == "AR" != gene_mode(gene, lists, inheritance.get(gene)):
-                lifted.add(gene)
-    for gene in lifted:
-        by_gene[gene] += partners.get(gene, [])
-    return {
-        gene: hets
-        for gene, hets in by_gene.items()
-        if len({vid for _, _, vid in hets}) >= 2
-    }
+            # One copy under risks in a recessive gene: its record's diseases are dominant.
+            placed = topic == (Topic.RESEARCH if predicted else Topic.RISKS)
+            if topic == Topic.CARRIER or (mode == "AR" and (single or placed)):
+                paired.setdefault(gene, []).append(hit)
+                lifted |= mode == "AR" != gene_mode(gene, lists, inheritance.get(gene))
+            elif topic == Topic.RISKS and not predicted:
+                partners.append(hit)
+        if lifted:
+            paired[gene] += partners
+    return paired
 
 
-def _pair(a: object, b: object) -> Pair:
-    x, y = sorted((locus(str(a)), locus(str(b))))
-    return x, y
+def _means(copies: LostCopies, number: int | None) -> str:
+    """What a gene's lost copies mean, by how many are hit."""
+    unknown = COPIES_UNKNOWN_NOTE.format(copies.if_one, copies.if_both)
+    return {1: copies.single, 2: copies.if_both, None: unknown}[number]
+
+
+def _loss_beside(loss: Hit, row: Row) -> str:
+    """What a small variant's row says of the `loss` beside it, in its own `row`'s words: its
+    class's measured chance of being false, and what confirms it."""
+    claim = json.loads(str(row.statement["claim"]))
+    rate = claim.get("false_call_rate")
+    held = [entry["confirm"] for entry in claim.get(WITHHELD, [])]
+    confirm = _CONFIRM.search(_joined(row.statement["reason"], *held))
+    assert confirm is not None, row.statement["statement_id"]
+    note = LOSS_BESIDE_NOTE.format(
+        noun=loss.noun,
+        chance=FALSE_CHANCE.format(100 * rate[0]) if rate else CHANCE_UNKNOWN,
+        confirm=confirm[1],
+    )
+    # The visible row of a DPYD pair is not the loss's, whose advice is on the drugs.
+    return _joined(note, DPYD_NOTE if row.statement["gene"] == "DPYD" else None)
+
+
+def _joined(*reasons: object) -> str:
+    return "; ".join(str(r) for r in reasons if r)
+
+
+def _noted(row: Row, *why: str) -> Row:
+    """`row` with `why` in its reason, or in that of what a table withheld from it."""
+    claim = json.loads(str(row.statement["claim"]))
+    if held := claim.get(WITHHELD):
+        for entry in held:
+            entry["significance"] = _joined(entry["significance"], *why)
+        return replace(row, statement={**row.statement, "claim": json.dumps(claim)})
+    reason = _joined(row.statement.get("reason"), *why)
+    return replace(row, statement={**row.statement, "reason": reason})
 
 
 def candidate_pairs(
@@ -108,13 +136,14 @@ def candidate_pairs(
     inheritance: Mapping[str, str],
     haploid: Callable[[str, int], bool],
 ) -> list[Pair]:
-    """The pairs read-backed phasing is asked about: every two distinct alleles of a gene
-    `promote_compound_hets` would promote, as GRCh38 `(chrom, pos, ref, alt)` from their
+    """The pairs read-backed phasing is asked about: every two distinct small variants of a
+    gene `promote_compound_hets` would promote, as GRCh38 `(chrom, pos, ref, alt)` from their
     vids, each pair in order, sorted."""
     pairs: set[Pair] = set()
-    for hets in _hets(collected, lists, inheritance, haploid).values():
-        vids = sorted({str(vid) for _, _, vid in hets})
-        pairs |= {_pair(a, b) for a, b in combinations(vids, 2)}
+    hits = gene_hits(collected, haploid)
+    for found in _paired(collected, hits, lists, inheritance).values():
+        small = {h.key: h for h in found}
+        pairs |= {pair(a, b) for a, b in combinations(small.values(), 2)}
     return sorted(pairs)
 
 
@@ -129,58 +158,72 @@ def promote_compound_hets(
     left as it is.
 
     Two or more heterozygous pathogenic-class statements at different variants in one
-    recessive gene, ClinVar's or predicted (slice 1e), each graded as one copy (`_hets`: a
-    carrier finding in a carrier gene, a non-finding, or predicted research), are judged by their
-    pairs' `phases` (`candidate_pairs`; a pair without one is unphased): a statement in
+    recessive gene, ClinVar's or predicted, each graded as one copy (`_paired`), are judged by
+    their pairs' `phases` (`candidate_pairs`; a pair without one is unphased): a statement in
     trans with any partner becomes a finding under risks, "in trans (read-backed)"; one in
     cis with every partner keeps its single-het kind and topic, "in cis (read-backed)", as
     two variants on one haplotype still make one copy; any other becomes a finding under
     risks, "two heterozygous variants; phase unknown". Without `phases` every pair is
     unphased. A promoted ClinVar statement in an ACMG SF gene whose report rule is
     `biallelic` becomes actionable: SF v3.3 reports two P/LP variants "even when phase is
-    undetermined" (Table 1 footnote a); a predicted one never does. Each statement is judged on the call the store keeps at its vid, the first
-    one written (`write_collected`), whichever source collected the statement. A copy on a haploid locus (`haploid(chrom,
-    pos)`, at the vid's GRCh38 locus) is no het and never enters the promotion; nor does
-    an unknown genotype (only a dosage of 1 counts), so an unassessed statement never
-    counts toward a pair and is never promoted.
+    undetermined" (Table 1 footnote a); a predicted one never does.
+
+    A screen's loss beside such a statement moves neither, as it is not confirmed: each row
+    says what the other would mean (LOSS_BESIDE_NOTE), unless the variant is in trans already
+    or speaks against the loss (`copies.others`). Last, each statement with `Row.copies` says
+    what the gene's lost copies mean, by their number (`copies_hit`).
     """
     known = phases or {}
+    hits = gene_hits(collected, haploid)
     outcome: dict[tuple[int, int], tuple[bool, str, bool]] = {}
-    for gene, hets in _hets(collected, lists, inheritance, haploid).items():
+    notes: dict[tuple[int, int], dict[str, None]] = {}
+    for gene, found in _paired(collected, hits, lists, inheritance).items():
         sf = lists["acmg_sf"].report.get(gene) == REPORT_BIALLELIC
-        for i, j, vid in hets:
-            partners = {str(other) for _, _, other in hets if other != vid}
-            found = {known.get(_pair(vid, p), Phase.UNPHASED) for p in partners}
+        for hit in found:
+            i, j = hit.at
+            phased = {phase(hit, p, known) for p in others(hit, found)}
             reported = sf and collected[i].rows[j].statement.get("source") == "clinvar"
-            if Phase.IN_TRANS in found:
-                outcome[(i, j)] = (True, IN_TRANS_REASON, reported)
-            elif found == {Phase.IN_CIS}:
-                outcome[(i, j)] = (False, IN_CIS_REASON, False)
-            else:
-                outcome[(i, j)] = (True, COMPOUND_HET_REASON, reported)
+            if Phase.IN_TRANS in phased:
+                outcome[hit.at] = (True, IN_TRANS_REASON, reported)
+                continue
+            if phased == {Phase.IN_CIS}:
+                outcome[hit.at] = (False, IN_CIS_REASON, False)
+            elif phased:
+                outcome[hit.at] = (True, COMPOUND_HET_REASON, reported)
+            for loss in others(hit, hits[gene]):
+                if loss.noun != SMALL:
+                    row = collected[loss.at[0]].rows[loss.at[1]]
+                    notes.setdefault(hit.at, {})[_loss_beside(loss, row)] = None
+                    said = SMALL_BESIDE_NOTE.format(noun=loss.noun)
+                    notes.setdefault(loss.at, {})[said] = None
+
+    def finished(at: tuple[int, int], row: Row) -> Row:
+        if at in outcome:
+            row = _judged(row, *outcome[at])
+        why = list(notes.get(at, ()))
+        if row.copies is not None:
+            mine = hits.get(str(row.statement.get("gene")), [])
+            own = next((h for h in mine if h.at == at), None)
+            number = 1 if own is None else copies_hit(own, mine, known)
+            why.insert(0, _means(row.copies, number))
+        return _noted(row, *why) if why else row
+
     return [
-        replace(
-            c,
-            rows=[
-                _judged(row, *outcome[(i, j)]) if (i, j) in outcome else row
-                for j, row in enumerate(c.rows)
-            ],
-        )
+        replace(c, rows=[finished((i, j), row) for j, row in enumerate(c.rows)])
         for i, c in enumerate(collected)
     ]
 
 
 def _judged(row: Row, finding: bool, why: str, reported: bool) -> Row:
-    reason = "; ".join(str(r) for r in (row.statement.get("reason"), why) if r)
+    row = _noted(row, why)
     if not finding:
-        return replace(row, statement={**row.statement, "reason": reason})
+        return row
     return replace(
         row,
         statement={
             **row.statement,
             "kind": str(Kind.FINDING),
             "topic": str(Topic.RISKS),
-            "reason": reason,
             "actionable": row.statement.get("actionable") is True or reported,
         },
     )

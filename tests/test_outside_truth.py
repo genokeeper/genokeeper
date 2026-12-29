@@ -69,6 +69,7 @@ def test_a_score_whose_low_end_is_the_unfavourable_one_says_so_in_its_claim() ->
     skill = re.sub(r"\s+", " ", SKILL.read_text(encoding="utf-8"))
     assert "`claim.unfavourable` is `low`" in skill
     assert "is the one where a LOW percentile" not in skill
+    assert re.search(r"`claim.unfavourable` is `low` \([^)]*FEV1/FVC", skill)
 
 
 def test_the_chronotype_score_says_which_way_it_counts() -> None:

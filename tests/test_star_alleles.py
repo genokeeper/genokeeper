@@ -20,6 +20,7 @@ from fixtures.pharmgkb_mini import Ann
 from test_pharmgkb import _context, _download
 
 from genokeeper.evidence import star_alleles
+from genokeeper.evidence.pgx import cpic_actionable, load_cpic_levels
 from genokeeper.evidence.pharmgkb import (
     LESS,
     MORE,
@@ -52,7 +53,7 @@ from genokeeper.sources.pharmgkb import (
     TEXT_NOT_READ,
     PharmGkbSource,
 )
-from genokeeper.store.db import connect, start_run, transaction
+from genokeeper.store.db import Kind, connect, start_run, transaction
 from genokeeper.store.writer import StoreWriter
 
 CAVEAT = "However, conflicting evidence has been reported."
@@ -925,3 +926,78 @@ def test_a_row_shows_every_sentence_that_qualifies_its_text(
         for i, sentence in enumerate(star_alleles.split_sentences(text)):
             if qualifying.search(sentence):
                 assert i in shown, (row["annotation"], row["key"], sentence)
+
+
+# --- what "actionable" says -------------------------------------------------------------
+
+NO_REC = (
+    " This drug-variant pair has been assigned a “no recommendation” by DPWG, as it was"
+    " determined to be not clinically actionable."
+)
+KINDS = (Kind.FINDING, Kind.NON_FINDING, Kind.UNASSESSED)
+CPIC_PAIRS = Path.home() / "genome-lab" / "cpic" / "20261213" / "cpic_pairs.json"
+
+
+def _flag(
+    tmp_path: Path,
+    annotation: Annotation,
+    kind: Kind,
+    levels: dict[tuple[str, str], str],
+) -> object:
+    source = PharmGkbSource([], input_rows=0, dropped={}, version="20261205")
+    ctx = replace(_context(tmp_path), cpic_levels=levels)
+    return source._statement(ctx, annotation, kind, None, "{}", [])["actionable"]  # pyright: ignore[reportPrivateUsage]
+
+
+def test_a_row_is_actionable_only_where_a_guideline_tells_the_prescriber_something(
+    tmp_path: Path,
+) -> None:
+    """A finding in a CPIC level A or B pair is actionable; a typical pair or an unassessed
+    one is not, nor is a row whose own text says CPIC or DPWG gives no recommendation."""
+    levels = {("HLA-B", "somedrug"): "B"}
+    plain = _read(CARRIER_ANN, tmp_path)
+    assert _flag(tmp_path, plain, Kind.FINDING, levels) is True
+    assert _flag(tmp_path, plain, Kind.NON_FINDING, levels) is False
+    assert _flag(tmp_path, plain, Kind.UNASSESSED, levels) is False
+    texts = {k: t + NO_REC for k, t in plain.texts.items()}
+    said = replace(plain, texts=texts)
+    assert all(_flag(tmp_path, said, k, levels) is False for k in KINDS)
+    assert _flag(tmp_path, plain, Kind.FINDING, {("HLA-B", "somedrug"): "C"}) is False
+
+
+@pytest.mark.skipif(
+    not (LAB.exists() and CPIC_PAIRS.exists()),
+    reason="the ClinPGx download or CPIC's pair list is not on this machine",
+)
+def test_no_row_with_a_no_recommendation_sentence_is_actionable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Over the whole release: whatever the pair and CPIC's level for gene and medicine, an
+    annotation one of whose texts says no recommendation, or not clinically actionable, is
+    never actionable, and nothing but a finding is."""
+    monkeypatch.undo()
+    levels = load_cpic_levels(CPIC_PAIRS)
+    says = re.compile(r"no recommendation|not clinically actionable", re.IGNORECASE)
+    annotations = read_clinical_annotations(LAB).annotations
+    said = [a for a in annotations if any(says.search(t) for t in a.texts.values())]
+    assert {a.annotation_id for a in said} >= {"1449269868", "1449188570", "1183617979"}
+    for a in annotations:
+        for kind in KINDS:
+            flag = _flag(tmp_path, a, kind, levels)
+            if a in said or kind is not Kind.FINDING:
+                assert flag is False, (a.annotation_id, kind)
+            else:
+                assert flag == cpic_actionable(a.gene, "; ".join(a.drugs), levels)
+    # CPIC's list does give CYP2C9 and acenocoumarol a level; DPWG's own sentence wins
+    assert levels[("CYP2C9", "acenocoumarol")] in ("A", "B")
+    (acenocoumarol,) = (a for a in annotations if a.annotation_id == "1449269868")
+    source = PharmGkbSource(
+        [],
+        input_rows=1,
+        dropped={},
+        version="20261205",
+        star=[(acenocoumarol, _result("CYP2C9", "*1/*2"), None)],
+    )
+    ctx = replace(_context(tmp_path), cpic_levels=levels)
+    (row,) = source.collect(ctx).rows
+    assert row.statement["kind"] == "finding" and row.statement["actionable"] is False

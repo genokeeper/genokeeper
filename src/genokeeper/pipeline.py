@@ -546,9 +546,9 @@ from genokeeper.prs.pgsc import (
     target_positions,
     write_target_vcf,
 )
+from genokeeper.prs.scorefile import fault
 from genokeeper.prs.scores import (
     Score,
-    load_not_covered,
     load_research_scores,
     load_scores,
 )
@@ -729,6 +729,7 @@ PHARMCAT_STEP_VERSION = "3"  # 2: phase sets, trusted alleles (slice 3f); 3: 3.5
 PRS_GENOTYPES_STEP_VERSION = "4"
 # 2: --min_overlap 0; 3: no --keep_multiallelic; 4: no row for a no-call (BR-220)
 PGSC_STEP_VERSION = "4"
+SCORING_FILES_STEP_VERSION = "1"
 GWAS_ALLELES_STEP_VERSION = "2"  # 2: a beta by its word anywhere; ties by accession
 GWAS_GENOTYPES_STEP_VERSION = "2"  # 2: BR-226
 CLINVAR_VIDS_STEP_VERSION = "3"  # 3: every germline-classified record, any shape
@@ -2077,6 +2078,7 @@ def pharmcat_step(
 # The prs_genotypes step's artifact: one JSON line per target position, the allele and our
 # call there (millions of them: never one JSON document).
 PRS_GENOTYPES = "genotypes.jsonl.gz"
+SCORING_FAULTS = "faults.json"
 type Grade = Callable[[Allele, dict[str, Any] | None], tuple[Called, Reliability]]
 
 
@@ -2140,6 +2142,30 @@ def prs_inputs(lab: Path) -> PrsInputs:
     if not plugin.is_dir():
         raise _bootstrap_missing(f"no Nextflow plugin nf-schema {plugin}")
     return PrsInputs(scores, files, panel_path(lab), ancestry_pvar(lab))
+
+
+def readable_scores(
+    work: Path, prs: PrsInputs, step: str = "scoring_files"
+) -> tuple[PrsInputs, dict[str, str], _Step]:
+    """`prs` without the scoring files that would stop pgsc_calc for every score of the run,
+    and what is wrong with each of those (`scorefile.fault`, by PGS ID); cached under `step`
+    by the files' sha256, because reading them takes minutes. With no such file the steps
+    after it keep their keys."""
+
+    def build(out: Path) -> None:
+        said = f"checking {len(prs.files)} scoring files, which can take minutes"
+        print(f"genokeeper: {said}", file=sys.stderr, flush=True)
+        found = {i: why for i, path in prs.files.items() if (why := fault(path))}
+        (out / SCORING_FAULTS).write_text(json.dumps(found))
+
+    parts = [f"{i} {prs.shas[i]}" for i in prs.files]
+    kept = _cached(work, step, SCORING_FILES_STEP_VERSION, parts, SCORING_FAULTS, build)
+    faults: dict[str, str] = json.loads(kept.path.read_text())
+    if faults:
+        scores = tuple(s for s in prs.scores if s.pgs_id not in faults)
+        files = {i: p for i, p in prs.files.items() if i not in faults}
+        prs = replace(prs, scores=scores, files=files)
+    return prs, faults, kept
 
 
 def prs_genotypes_step(
@@ -2316,9 +2342,10 @@ def _research_layer(
     bcftools: str,
     panel_sha: str,
     lab: Path,
-) -> tuple[dict[str, ScoreResult], str | None, dict[str, object]]:
+) -> tuple[dict[str, ScoreResult], str | None, dict[str, object], dict[str, str]]:
     """The research scores' second pgsc_calc run, on steps of their own whose keys the
-    chosen run's do not depend on: its results, what failed, and its `run.inputs` record.
+    chosen run's do not depend on: its results, what failed, its `run.inputs` record, and
+    the scores left out for their scoring file (`readable_scores`).
 
     The layer's one boundary, with one rule: it is optional, so anything that goes wrong
     inside leaves every research score unassessed with the error's one line (no results,
@@ -2326,8 +2353,14 @@ def _research_layer(
     it refuses the run as every container step does (`_attempt`)."""
     try:
         research = research_inputs(lab, prs, scores)
+        record = research.record(panel_sha)
         results: dict[str, ScoreResult] = {}
+        faults: dict[str, str] = {}
         if scores:
+            research, faults, steps["scoring_files_research"] = readable_scores(
+                work, research, "scoring_files_research"
+            )
+        if research.scores:
             steps["prs_genotypes_research"] = prs_genotypes_step(
                 work,
                 gvcf=gvcf,
@@ -2350,11 +2383,11 @@ def _research_layer(
             )
             results = _pgsc_results(steps["pgsc_research"], research.files)
             _free_nextflow_work("pgsc_research", steps["pgsc_research"])
-        return results, None, research.record(panel_sha)
+        return results, None, record, faults
     except Exception as e:
         if isinstance(e.__cause__ or e, DockerUnavailable):
             raise
-        return {}, _one_line(e) or type(e).__name__, {}
+        return {}, _one_line(e) or type(e).__name__, {}, {}
 
 
 def _panelapp_layer(
@@ -5478,11 +5511,12 @@ def run_genome(
 
     # Polygenic scores: our calls at every score and ancestry position, then pgsc_calc on
     # them, graded; APOE from the graded ClinVar claims at its two SNPs.
+    readable, prs_faults, steps["scoring_files"] = readable_scores(work, prs)
     steps["prs_genotypes"] = prs_genotypes_step(
         work,
         gvcf=gvcf,
         call=steps["call"],
-        prs=prs,
+        prs=readable,
         fasta=fasta,
         fasta_sha=shas["fasta"],
         haploid=haploid,
@@ -5492,13 +5526,18 @@ def run_genome(
         work,
         genotypes=steps["prs_genotypes"].path,
         grade=grade,
-        prs=prs,
+        prs=readable,
         panel_sha=shas["pgs_panel"],
         lab=lab,
     )
-    prs_results = _pgsc_results(steps["pgsc"], prs.files)
+    prs_results = _pgsc_results(steps["pgsc"], readable.files)
     _free_nextflow_work("pgsc", steps["pgsc"])
-    research_results, research_failed, research_record = _research_layer(
+    (
+        research_results,
+        research_failed,
+        research_record,
+        research_faults,
+    ) = _research_layer(
         work,
         steps,
         scores=research_scores,
@@ -6030,14 +6069,15 @@ def run_genome(
         results=prs_results,
         apoe=apoe,
         apoe_phase=phases.get((APOE_E4, APOE_E2)),
-        not_covered=load_not_covered(),
         sex=one_sex,
+        faults=prs_faults,
     )
     prs_research_source = ResearchScoreSource(
         scores=research_scores,
         results=research_results,
         failed=research_failed,
         sex=one_sex,
+        faults=research_faults,
     )
     panelapp_source, panelapp_record = _panelapp_layer(
         lab, predicted=predicted_source, pending=pending

@@ -1425,7 +1425,10 @@ def write_prs(lab: GenomeLab, scored: Sequence[int], ancestry: Sequence[int]) ->
         path = scoring_file(home, score.pgs_id)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(
-            gzip.compress(f"#pgs_id={score.pgs_id}\n{columns}{rows}".encode())
+            gzip.compress(
+                f"#pgs_id={score.pgs_id}\n#trait_reported=t\n#genome_build=NR\n"
+                f"#HmPOS_build=GRCh38\n#HmPOS_date=2022-07-29\n{columns}{rows}".encode()
+            )
         )
     ancestry_pvar(home).parent.mkdir(parents=True)
     for pvar in (ancestry_pvar(home), panel_pvar(home)):  # the panel's: the same here

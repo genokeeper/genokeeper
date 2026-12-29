@@ -1911,8 +1911,21 @@ def test_a_scoring_file_pgsc_calc_would_stop_at_is_named(
     assert done.returncode == 0, done.stderr
     assert "PGS000002_hmPOS_GRCh38.txt.gz: row 1: effect_weight 'NA'" in done.stderr
     assert "PGS000001_hmPOS_GRCh38.txt.gz:" not in done.stderr
-    assert "pgsc_calc cannot read the files above" in done.stderr
-    assert scoring_file(Path(lab["GENOKEEPER_HOME"]), "PGS000002").is_file()
+    assert "their scores will be unassessed" in done.stderr
+    assert "checking 2 files, which can take minutes" in done.stderr
+    home = Path(lab["GENOKEEPER_HOME"])
+    assert scoring_file(home, "PGS000002").is_file()
+    # The catalog's file breaks after a good one was filed: the good one stays.
+    before = scoring_file(home, "PGS000001").read_bytes()
+    name = "PGS000001_hmPOS_GRCh38.txt.gz"
+    (serve / name).write_bytes(gzip.compress(good.format("PGS000001", "NA").encode()))
+    md5 = hashlib.md5((serve / name).read_bytes()).hexdigest()
+    (serve / f"{name}.md5").write_text(f"{md5}  {name}\n")
+    again = _run(env, 'pgs_fetch_scores t "files" "PGS000001 PGS000002"')
+    assert again.returncode == 0, again.stderr
+    assert scoring_file(home, "PGS000001").read_bytes() == before
+    assert f"kept the earlier {name}" in again.stderr
+    assert "kept the earlier PGS000002" not in again.stderr
 
 
 def test_pgs_panel_moved_from_prefetch_when_its_md5_matches(
