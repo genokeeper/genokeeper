@@ -105,6 +105,11 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   tab, the filters, the open rows and your place, and the browser remembers the choice where it allows that.
   `--lang` and `GENOKEEPER_LANG` now set only the language the page first opens in. Explanations written in one
   language are shown in it on both.
+- **The dashboard opens with four groups: what to show a doctor, what to show whoever prescribes your medicines, what
+  matters for family planning, and what is only of interest.** They follow the thresholds you pick, and each opens
+  its results in the list below. An empty group says that it rules nothing out. A link that carries a search or a
+  topic opens with the groups folded to one line. They replace the "What stands out" lines, so a score in the top or
+  bottom tenth is no longer named above the list.
 - **Each row on the dashboard says how accurate it is and which ordinary test answers better**: the measured chance
   that the reading is wrong, or that nobody measured it, and, for example, a cholesterol blood test beside the
   cholesterol score or MLPA beside a deletion.
