@@ -17,6 +17,7 @@ from typing import Any
 import pysam
 
 from genokeeper.annotate.vep import fasta_contigs
+from genokeeper.deletions.exons import Exon, load_exons
 from genokeeper.evidence.clingen import Curation
 from genokeeper.evidence.clinvar import clnsig_class, stars
 from genokeeper.evidence.disease import own_gene, parse_clndisdb
@@ -124,6 +125,16 @@ STRUCTURAL_VARIANT_BASES = 50
 # drug_response. A VUS is a claim only in a listed gene, where it is a watch item.
 _EVERY_GENE = frozenset({"pathogenic", "conflicting", "risk", "drug_response"})
 _BASES = re.compile(r"[ACGTN]+")
+# ClinVar's MC terms of a change in a protein or at its splice sites (`_outside`).
+_CHANGES_PROTEIN = frozenset(
+    {
+        *("missense_variant", "nonsense", "frameshift_variant", "stop_lost"),
+        *("inframe_deletion", "inframe_insertion", "inframe_indel"),
+        *("initiator_codon_variant", "splice_donor_variant", "splice_acceptor_variant"),
+    }
+)
+# How far past an exon a record still counts as the gene's own, in bases.
+SPLICE_MARGIN = 20
 
 
 @dataclass(frozen=True)
@@ -367,14 +378,29 @@ def build_claims(
 def own_genes(found: ClaimSet, curations: Mapping[str, list[Curation]]) -> ClaimSet:
     """`found` with each claim under the gene its own diseases name (`disease.own_gene`).
     Apart from `build_claims`, whose result is cached, so new curations do not rebuild it."""
+    exons = load_exons()
+
+    def filed(c: Claim) -> str:
+        ids = parse_clndisdb(c.disease_ids)
+        outside = _outside(c, exons.get(c.genes[0], []))
+        return own_gene(c.genes, ids, curations, c.condition, outside)
+
     return replace(
         found,
         claims=[
-            replace(c, gene=own_gene(c.genes, parse_clndisdb(c.disease_ids), curations))
-            if len(c.genes) > 1
-            else c
-            for c in found.claims
+            replace(c, gene=filed(c)) if len(c.genes) > 1 else c for c in found.claims
         ],
+    )
+
+
+def _outside(claim: Claim, exons: Sequence[Exon]) -> bool:
+    """Whether `claim` changes a protein or a splice site, by ClinVar's consequence, at no
+    MANE exon of the gene whose `exons` these are: then it is another gene's there."""
+    terms = {part.partition("|")[2] for part in claim.consequence.split(",")}
+    end = claim.pos + len(claim.ref)
+    return bool(exons and terms & _CHANGES_PROTEIN) and not any(
+        e.start - SPLICE_MARGIN < end and claim.pos <= e.end + SPLICE_MARGIN
+        for e in exons
     )
 
 

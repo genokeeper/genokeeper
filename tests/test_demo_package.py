@@ -405,6 +405,24 @@ def test_the_drug_guides_pharmcat_version_comes_from_the_releases_pin() -> None:
     assert re.search(r'^PHARMCAT_VERSION = "[0-9.]+"$', source, re.MULTILINE)
 
 
+def test_landing_leaves_out_the_changes_of_the_closed_topic(tmp_path: Path) -> None:
+    """BR-247: the landing counts and shows what the Changes tab does before the topic is opened."""
+    lab, home = _lab(tmp_path)
+    with connect(demo_paths(lab).reports / STORE_FILE) as con:
+        con.execute(
+            "UPDATE statement SET gene = 'PSEN1', claim = json_merge_patch(claim, ?)"
+            " WHERE statement_id IN ('clinvar:2', 'clinvar:8')",
+            [json.dumps({"condition": "Alzheimer_disease"})],
+        )
+    out = package(lab, tmp_path / "out", home=home, private_ids=None, no_private_ids=True)  # fmt: skip
+    index, data = _read(out, "index.html"), _page_data(_read(out, "dashboard.html"))
+    rows = data["changes"]["bases"][RUN1]["rows"]
+    assert {"clinvar:2", "clinvar:8"} <= {*data["closed"]} & {*rows}
+    openly = len(rows.keys() - {*data["closed"]})
+    assert "PSEN1" not in index and f"ClinVar brought {openly} changes; " in index
+    assert "; 2 results entered or left" in index and "and 1 entered or left" in index
+
+
 def test_landing_links_every_guide() -> None:
     root = Path(__file__).parents[1]
     page = (root / "src/genokeeper/resources/demo/index.html").read_text("utf-8")
