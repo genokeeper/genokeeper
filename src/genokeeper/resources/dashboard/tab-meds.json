@@ -11,8 +11,8 @@
     "en": "“{q}” is not in this list, so this tab says nothing about it. The tab “{tab}” may still hold weak records that name it: search there with the lowest thresholds.",
     "ru": "«{q}» нет в этом списке, поэтому эта вкладка о нём ничего не говорит. Во вкладке «{tab}» могут быть слабые записи, где он назван: поищите там с самыми низкими порогами."
   },
-  "meds_beside": {
-    "en": "but the run also holds an unconfirmed or unread result in this gene",
-    "ru": "но в этом гене есть и неподтверждённый или непрочитанный результат"
+  "medicine_doubts": {
+    "en": {"unread": "something else in this gene was not read", "unsettled": "this gene also holds a result that is not confirmed or whose effect is not known", "unscreened": "long changes were not looked for in this run"},
+    "ru": {"unread": "что-то ещё в этом гене не прочитано", "unsettled": "в этом гене есть и результат, который не подтверждён или влияние которого неизвестно", "unscreened": "длинные изменения в этом запуске не искали"}
   }
 }
