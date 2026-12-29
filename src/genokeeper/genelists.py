@@ -36,7 +36,14 @@ _FILES = {
     "carrier_tier4": "acmg_carrier_tier4.tsv",
 }
 SCREEN_GENES = "screen_genes.tsv"
-SCREEN_COLUMNS = tuple("gene inheritance placement reason two_copies milder".split())
+SCREEN_COLUMNS = (
+    "gene",
+    "inheritance",
+    "placement",
+    "reason",
+    "two_copies",
+    "milder",
+)
 # How a loss in a screen gene is placed: through the gene gate, as any listed gene's
 # (`lof`), the same with the row's reason beside one lost copy, on the gene's dominant
 # disease (`recessive_only`), as a loss that counts whatever ClinGen's score
