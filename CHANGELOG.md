@@ -217,6 +217,15 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
     and was refused others (2 before); `explain` gives 3 when some explanations were written and others were not
     (1 before), and 1 when every answer was rejected (0 before); `refresh --explain` counts a rejected answer as a failed
     one; `check-updates` gives 3 when only its notification failed (1 before) and 1 when no source could be read (0 before).
+- **`genokeeper calibrate` goes on past a table whose file it may not read.** One line names the file, that table and those that need
+  it are skipped, and the others are built. Until now it ended in a traceback, for every table (BR-152).
+- `genokeeper build-fine-panel` that fails or is stopped at its second reference keeps the 222 MB it downloaded and the
+  second reference built before (BR-174).
+- **A FASTQ pair with fewer reads in one file is refused.** Until now the reads without a partner were dropped and nothing said
+  so, for example when a lane was left out while joining a delivery's files. The run learns it when the alignment ends, and names
+  the shorter file (BR-054). An alignment that an earlier version made and kept is not checked again.
+- On Linux with rootless Docker, a run held under a memory limit (by systemd or a container) now plans its variant calling and
+  scores for that limit, not for the whole machine, and below 21 GiB says that scores may fail (BR-181). Limits of cgroup v1 are not read.
 - **The dashboard has a Doctor sheet**, a page to print or save as a PDF: the results for a doctor, for whoever
   prescribes and for family planning. A ClinVar result reads as gene, disease, one or two copies and what that usually
   means, in Russian where the program has the disease's Russian name. Each result carries its accuracy, the better test

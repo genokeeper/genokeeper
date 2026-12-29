@@ -4,6 +4,8 @@ table, and the openers' one reason. The registry is a set of fake tables monkeyp
 each builder recording its call."""
 
 import json
+import os
+import shutil
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -212,7 +214,7 @@ def _readable(fakes: Fakes, monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     fakes.current(name)
 
 
-@pytest.mark.parametrize("damage", ["{", "{}", "[]", None])
+@pytest.mark.parametrize("damage", ["{", "{}", "[]", "1", None])
 def test_calibrate_builds_a_table_no_run_can_read(
     fakes: Fakes,
     monkeypatch: pytest.MonkeyPatch,
@@ -237,13 +239,14 @@ def test_calibrate_builds_a_table_no_run_can_read(
     assert not (folder(fakes.lab, "c") / "mark").exists()
 
 
-def test_a_damaged_versions_file_is_kept_too(fakes: Fakes) -> None:
+@pytest.mark.parametrize("damage", ["{", "[]"])
+def test_a_damaged_versions_file_is_kept_too(fakes: Fakes, damage: str) -> None:
     fakes.current("a", "b", "c")
-    (folder(fakes.lab, "c") / "versions.json").write_text("{")
+    (folder(fakes.lab, "c") / "versions.json").write_text(damage)
     assert calibrate(fakes.lab, only=None, report=False, threads=3) == 0
     assert fakes.built == ["c"]
     (kept,) = folder(fakes.lab, "c").parent.glob("c.unreadable-*")
-    assert (kept / "versions.json").read_text() == "{"
+    assert (kept / "versions.json").read_text() == damage
 
 
 def test_a_readable_table_is_never_set_aside(
@@ -275,17 +278,49 @@ def test_an_unreadable_table_stays_when_its_build_is_refused(
     assert len(list(folder(fakes.lab, "c").parent.glob("c.unreadable-*"))) == 1
 
 
-def test_a_disk_that_does_not_answer_rebuilds_nothing(
-    fakes: Fakes, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def read(path: Path) -> object:
-        raise PermissionError(13, "Permission denied", str(path))
+def _a_file(table: Path) -> None:
+    shutil.rmtree(table)
+    table.write_text("x")
 
-    fakes.current("a", "b", "c")
-    monkeypatch.setitem(build.READERS, "c", read)
-    with pytest.raises(PermissionError):
-        calibrate(fakes.lab, only=None, report=False, threads=3)
-    assert fakes.built == []
+
+# What the disk can refuse of a table: its folder is a file, a file may not be read, or is a
+# link to nothing (its disk may not be connected).
+REFUSED: dict[str, Callable[[Path], object]] = {
+    "": _a_file,
+    "versions.json, a folder's link": lambda table: (
+        shutil.rmtree(table),
+        table.symlink_to(table.parent / "gone"),
+    ),
+    "versions.json": lambda table: (table / "versions.json").chmod(0),
+    "table.json": lambda table: (table / "table.json").chmod(0),
+    "table.json, a link": lambda table: (
+        (table / "table.json").unlink(),
+        (table / "table.json").symlink_to(table / "gone"),
+    ),
+}
+
+
+@pytest.mark.skipif(os.getuid() == 0, reason="root reads every file")
+@pytest.mark.parametrize("named", REFUSED)
+def test_a_table_the_disk_refuses_costs_itself_and_what_needs_it(
+    fakes: Fakes,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    named: str,
+) -> None:
+    """One line names the file; nothing of it is copied, moved or built, and `c` is."""
+    _readable(fakes, monkeypatch, "a")
+    table = folder(fakes.lab, "a")
+    (table / "table.json").write_text('{"v": 1}')
+    REFUSED[named](table)
+    assert stale_tables(fakes.lab) == ["a", "b", "c"]
+    assert calibrate(fakes.lab, only=None, report=False, threads=3) == 3
+    assert fakes.built == ["c"]
+    (line,) = capsys.readouterr().err.splitlines()
+    assert line.startswith("genokeeper calibrate: a: ") and "skipped b" in line
+    assert str(table / named.partition(",")[0]) in line
+    assert not list(table.parent.glob("a.unreadable-*"))
+    assert calibrate(fakes.lab, only="c", report=False, threads=3) == 0
 
 
 def test_every_table_a_run_reads_has_its_reader(tmp_path: Path) -> None:
@@ -303,6 +338,10 @@ def test_old_flags_are_gone() -> None:
         assert raised.value.code == 2
 
 
+def _of_another_shape(staging: Path) -> None:
+    (staging / "table.json").write_text("[]")
+
+
 def test_openers_use_the_one_reason(tmp_path: Path) -> None:
     """On an empty lab the stage-3 and deletion openers give the one reason; the
     calibration table's opener returns None there (the run refuses after its QC step,
@@ -312,6 +351,10 @@ def test_openers_use_the_one_reason(tmp_path: Path) -> None:
     for opener in (open_stage3, open_deletions):
         table, reason = opener(lab, {})
         assert table is None and reason == NOT_CALIBRATED
+    for name, opener in (("stage3", open_stage3), ("deletions", open_deletions)):
+        write_table(lab, name, _of_another_shape, {})
+        table, reason = opener(lab, {})
+        assert table is None and "unreadable" in str(reason)
     assert NOT_CALIBRATED.endswith(RUN)
     assert open_calibration(lab, {}) is None
     assert open_table(lab, "small_variants", versions={}) == Stale(NOT_CALIBRATED)

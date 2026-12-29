@@ -84,6 +84,12 @@ jobs:
             [ ! -e "site/$(basename "$f")" ] || { echo "$f would replace a page of the release"; exit 1; }
             cp "$f" site/
           done
+          # The guide says what the newest release runs, so its version comes from that release's pin.
+          tag=$(gh release view --repo genokeeper/genokeeper --json tagName -q .tagName)
+          pin=$(gh api "repos/genokeeper/genokeeper/contents/src/genokeeper/pgx/pharmcat.py?ref=$tag" \
+            -H 'Accept: application/vnd.github.raw' | sed -n 's/^PHARMCAT_VERSION = "\([0-9.]*\)"$/\1/p')
+          [ -n "$pin" ] || { echo "no PharmCAT version in $tag"; exit 1; }
+          sed -i "s/PHARMCAT_VERSION/$pin/" site/drug-response-from-genome.html
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site

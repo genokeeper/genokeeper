@@ -7,8 +7,8 @@ that supplies it). A table lives in `folder(lab, name)`, written whole or not at
 `write_table` with a `versions.json` beside what its writer left (and the writer's optional
 `report.txt`). `open_table` is the one staleness check: no folder or no `versions.json` is
 `NOT_CALIBRATED`, a versions key that differs is "stale: <key>, ... changed; run `genokeeper
-calibrate`". `calibrate` also builds a table no run can read (`_unreadable`), once a copy
-of it is kept beside it. `calibrate` builds each stale table, every table before those that need it.
+calibrate`". `judge` also reads a current one: `calibrate` builds a table no run can read
+(`Damaged`) once a copy of it is kept beside it, and leaves one the disk refuses (`Refused`). `calibrate` builds each stale table, every table before those that need it.
 
 3c's rows are `small_variants` (2b's HG003 table), `hg002_cells` (needing it), `stage3`
 (3a), `deletions` (3b) and `foundation` (`calibrate.foundation`); 3d's are `cnv`, `insertions`
@@ -77,6 +77,18 @@ class Stale:
     """A table that is missing or measured under other versions, and why."""
 
     reason: str
+
+
+class Damaged(Stale):
+    """One whose files were read and make no table."""
+
+
+class Refused(Stale):
+    """One with a file the disk does not give; it says nothing of the table, which stays."""
+
+
+# What reading a file that is no table of ours raises: cut, another format, another shape.
+DAMAGE = (LookupError, ValueError, TypeError, AttributeError)
 
 
 def _row(
@@ -270,10 +282,16 @@ def open_table(
     target = folder(lab, name)
     try:
         recorded = json.loads((target / VERSIONS).read_text())
-    except FileNotFoundError:
+        if not isinstance(recorded, dict):
+            raise TypeError("not a JSON object")
+    except FileNotFoundError as e:
+        if target.is_symlink() or (target / VERSIONS).is_symlink():  # to nothing
+            return Refused(f"unreadable {VERSIONS} ({_one_line(e)}); {RUN}")
         return Stale(NOT_CALIBRATED)
-    except (OSError, ValueError) as e:
-        return Stale(f"unreadable {VERSIONS} ({_one_line(e)}); {RUN}")
+    except OSError as e:
+        return Refused(f"unreadable {VERSIONS} ({_one_line(e)}); {RUN}")
+    except DAMAGE as e:
+        return Damaged(f"unreadable {VERSIONS} ({_one_line(e)}); {RUN}")
     if versions is None:
         try:
             versions = TABLES[name].versions(lab)
@@ -293,21 +311,24 @@ def open_table(
     return Current(target, {k: v for k, v in recorded.items() if k != MACHINE})
 
 
-def _unreadable(lab: Path, name: str) -> str | None:
-    """Why no run can read the table `name`, else None: its versions file, or the table of a
-    current one. A disk that does not answer raises: it says nothing of the table."""
+def judge(lab: Path, name: str) -> Current | Stale:
+    """`open_table`, a current table read as a run reads it. A file that is gone is damage; a link
+    to nothing is the disk's refusal, as its disk may not be connected."""
     from genokeeper.calibrate.build import READERS
 
     found = open_table(lab, name)
-    if isinstance(found, Stale):
-        damaged = found.reason.startswith(f"unreadable {VERSIONS}")
-        return found.reason.removesuffix(f"; {RUN}") if damaged else None
+    if isinstance(found, Stale) or name not in READERS:
+        return found
     try:
-        if name in READERS:
-            READERS[name](found.folder)
-    except (LookupError, ValueError, TypeError, AttributeError, FileNotFoundError) as e:
-        return f"unreadable ({type(e).__name__}: {_one_line(e)})"
-    return None
+        READERS[name](found.folder)
+    except (*DAMAGE, OSError) as e:
+        gone = (
+            isinstance(e, FileNotFoundError) and not Path(e.filename or "").is_symlink()
+        )
+        refused = isinstance(e, OSError) and not gone
+        kind = Refused if refused else Damaged
+        return kind(f"unreadable ({type(e).__name__}: {_one_line(e)})")
+    return found
 
 
 def _ordered(names: set[str]) -> list[str]:
@@ -339,11 +360,7 @@ def stale_tables(lab: Path) -> list[str]:
     """The stale tables' names among `wanted_tables`, every table before those that need
     it."""
     return _ordered(
-        {
-            name
-            for name in wanted_tables(lab)
-            if isinstance(open_table(lab, name), Stale) or _unreadable(lab, name)
-        }
+        {name for name in wanted_tables(lab) if isinstance(judge(lab, name), Stale)}
     )
 
 
@@ -365,22 +382,28 @@ def _report(lab: Path, name: str) -> None:
         print(path.read_text(), end="")
 
 
+def _set_aside(lab: Path, name: str) -> Path:
+    """A copy of the damaged table, named by its own date: a refused build leaves the table there."""
+    from genokeeper.pipeline import RunRefused
+
+    old = folder(lab, name)
+    kept = old.with_name(f"{name}.unreadable-{(old / VERSIONS).stat().st_mtime_ns}")
+    try:
+        shutil.copytree(old, kept, dirs_exist_ok=True)
+    except OSError as e:
+        raise RunRefused(f"the damaged table cannot be copied to {kept}: {e}") from e
+    return kept
+
+
 def calibrate(lab: Path, *, only: str | None, report: bool, threads: int) -> int:
     """Build each stale table, every table before those that need it (with `only`, that
-    table alone, refused while a table it needs is stale); a table whose builder refuses
-    is skipped with one line, and so is every table that needs it. A current table prints
+    table alone, refused while a table it needs is stale); a table whose builder refuses, or
+    with a file the disk refuses, is skipped with one line, and so is every table that needs it. A current table prints
     "<name>: current". With `report`, each built table's report is printed (with `only`,
     a current one's too). Returns `Exit.REFUSED` when a table was refused, `PARTLY`
     where another was built."""
     from genokeeper.pipeline import RunRefused  # the pipeline imports this module
 
-    stale = stale_tables(lab)
-    if (
-        only in TABLES
-        and only not in stale
-        and (isinstance(open_table(lab, only), Stale) or _unreadable(lab, only))
-    ):
-        stale = [*stale, only]  # an optional table asked for by name
     if only is not None:
         if only not in TABLES:
             print(
@@ -388,7 +411,7 @@ def calibrate(lab: Path, *, only: str | None, report: bool, threads: int) -> int
                 file=sys.stderr,
             )
             return 2
-        behind = [n for n in _needed(only) if n in stale]
+        behind = [n for n in _needed(only) if isinstance(judge(lab, n), Stale)]
         if behind:
             print(
                 f"genokeeper calibrate: {only} needs {', '.join(behind)}, which is not"
@@ -399,28 +422,33 @@ def calibrate(lab: Path, *, only: str | None, report: bool, threads: int) -> int
         names = [only]
     else:
         names = list(_ordered(set(wanted_tables(lab))))
+    judged = {name: judge(lab, name) for name in names}
     skipped: set[str] = set()
     refused = built = False
     for name in names:
         if name in skipped:
             continue
-        if name not in stale:
+        found = judged[name]
+        if isinstance(found, Current):
             print(f"{name}: current")
             if report and only is not None:
                 _report(lab, name)
             continue
-        if (why := _unreadable(lab, name)) is not None:
-            # A copy, named by the table's own date: a refused build leaves the table there.
-            old = folder(lab, name)
-            kept = old.with_name(
-                f"{name}.unreadable-{(old / VERSIONS).stat().st_mtime_ns}"
-            )
-            shutil.copytree(old, kept, dirs_exist_ok=True)
-            said = (
-                f"{why}; building it again, which can take hours; the old one: {kept}"
-            )
-            print(f"genokeeper calibrate: {name}: {said}", file=sys.stderr, flush=True)
+        why = found.reason.removesuffix(f"; {RUN}")
         try:
+            if isinstance(found, Refused):
+                raise RunRefused(
+                    f"{why}; the disk refuses it, so it is neither built again nor removed: make"
+                    " the file readable, connect its disk, or move the table away"
+                )
+            if isinstance(found, Damaged):
+                kept = _set_aside(lab, name)
+                print(
+                    f"genokeeper calibrate: {name}: {why}; building it again, which can take"
+                    f" hours; the old one: {kept}",
+                    file=sys.stderr,
+                    flush=True,
+                )
             TABLES[name].build(lab, threads)
         except RunRefused as e:
             dependents = [n for n in TABLES if name in _needed(n)]

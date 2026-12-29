@@ -230,11 +230,37 @@ def test_a_test_part_person_in_the_reference_fails_the_build(
     with pytest.raises(ValueError, match="2 people of the held-out part") as refused:
         extended.build(lab)
     assert "person" not in str(refused.value)
-    assert not extended.reference_dir(lab).exists()
+    assert _left(lab) == ["source"]
     assert (build_fine.reference_dir(lab) / build_fine.MANIFEST).is_file()
 
 
-def test_a_failed_fetch_leaves_no_folder(
+def _left(lab: Path) -> list[str]:
+    return sorted(p.name for p in extended.reference_dir(lab).iterdir())
+
+
+def test_a_failed_rebuild_keeps_the_downloads_and_the_earlier_reference(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lab, _, _ = _stub(tmp_path, monkeypatch, COHORT)
+    ref = extended.build(lab).parent
+    # What a killed build left, with the cohort's genotypes unpacked in it.
+    (ref / ".build-1").mkdir()
+    before = {p: p.read_bytes() for p in ref.rglob("*") if p.is_file()}
+
+    def interrupted(_ref: Path, _work: Path) -> dict[str, object]:
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as m:
+        m.setattr(extended, "measure_gate", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            extended.build(lab)
+    assert {p: p.read_bytes() for p in ref.rglob("*") if p.is_file()} == before
+    assert extended.read_gate(lab) == {"named": True}
+    extended.build(lab)  # over the earlier one
+    assert not list(ref.glob(".*"))
+
+
+def test_a_failed_fetch_leaves_no_reference(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     lab, _, _ = _stub(tmp_path, monkeypatch, COHORT)
@@ -247,7 +273,7 @@ def test_a_failed_fetch_leaves_no_folder(
     monkeypatch.setattr(panel_fine, "fetch", cut_short)
     with pytest.raises(OSError, match="disk full"):
         extended.build(lab)
-    assert not extended.reference_dir(lab).exists()
+    assert _left(lab) == ["source"]
     assert (build_fine.reference_dir(lab) / build_fine.MANIFEST).is_file()
 
 
@@ -267,7 +293,7 @@ def test_a_gate_that_cannot_be_measured_costs_the_second_reference_alone(
     monkeypatch.setattr(extended, "measure_gate", broken)
     with pytest.raises(ToolFailed):
         extended.build(lab)
-    assert not extended.reference_dir(lab).exists() and extended.read_gate(lab) is None
+    assert _left(lab) == ["source"] and extended.read_gate(lab) is None
     assert main.read_text() == "{}" and ancestry_fine.versions(lab) == measured
     assert isinstance(tables.open_table(lab, ancestry_fine.NAME), tables.Current)
 

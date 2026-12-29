@@ -39,6 +39,7 @@ import tempfile
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
+from genokeeper.align import machine_memory, memory_limit
 from genokeeper.tools import ToolFailed, gated, run_tool
 
 # The images published for linux/amd64 only; on Apple silicon each runs under Rosetta.
@@ -445,10 +446,42 @@ def image_missing(name: str) -> bool:
     return subprocess.run(inspect, check=False, capture_output=True).returncode != 0
 
 
+# What this run holds beside its containers while the scores are computed: its Python process
+# 4.0 GB and Nextflow's Java 0.6 GB, measured on HG003 on Linux (BR-181), and a little over.
+OWN_MEMORY = 5 * 2**30
+
+
+def limited_memory() -> int | None:
+    """The bytes a memory limit on this run (`align.memory_limit`), a systemd unit's for example,
+    leaves its containers: the limit less `OWN_MEMORY`, at least half of it. None where no limit
+    holds them: there is none, or the containers lie outside it, as rootful Docker's do and those
+    in Docker Desktop's VM; under rootless Docker they are the caller's own."""
+    if not LINUX or (limit := memory_limit()) >= machine_memory():
+        return None
+    if container_user() != "0:0":
+        return None
+    return max(limit - OWN_MEMORY, limit // 2)
+
+
 def docker_memory() -> int:
-    """The bytes of memory Docker's VM gives its containers (`docker info` MemTotal); on
-    Linux without Docker Desktop, the host's."""
-    return int(_docker_info("--format", "{{.MemTotal}}"))
+    """The bytes of memory the containers may use: what Docker's VM has (`docker info` MemTotal),
+    on Linux without Docker Desktop the host's, or less under a limit (`limited_memory`)."""
+    total = int(_docker_info("--format", "{{.MemTotal}}"))
+    return min(total, limited_memory() or total)
+
+
+def more_memory(memory: int) -> str:
+    """What raises `memory`, the containers' (`docker_memory`), by what bounds it: the run's own
+    limit, or Docker's memory."""
+    if memory == limited_memory():
+        return (
+            "raise the memory limit this run is under (systemd, a container) to"
+            f" {(16 * 2**30 + OWN_MEMORY) / 2**30:.0f} GiB or more"
+        )
+    return (
+        "raise it in Docker Desktop (Settings, Resources); without Docker Desktop it is this"
+        " machine's whole memory"
+    )
 
 
 def container_user() -> str | None:

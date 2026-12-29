@@ -305,6 +305,39 @@ def test_docker_memory_is_the_vms_memtotal(
         docker_memory()
 
 
+@pytest.mark.parametrize(
+    ("limit", "linux", "docker_is", "given"),  # GiB, on a machine of 64
+    [
+        (16, True, "[name=rootless]", 11),
+        (6, True, "[name=rootless]", 3),
+        (64, True, "[name=rootless]", None),  # no limit of its own
+        (16, True, "[]", None),  # rootful: the containers lie outside the limit
+        (16, False, "[]", None),
+    ],
+)
+def test_the_runs_limit_counts_where_it_holds_the_containers(
+    docker: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    limit: int,
+    linux: bool,
+    docker_is: str,
+    given: int | None,
+) -> None:
+    """BR-181: the memory planned for and the advice follow what bounds the containers, the
+    run's own limit or Docker's memory, never the platform alone."""
+    monkeypatch.setattr(containers, "machine_memory", lambda: 64 * 2**30)
+    monkeypatch.setattr(containers, "memory_limit", lambda: limit * 2**30)
+    monkeypatch.setattr(containers, "LINUX", linux)
+    monkeypatch.setenv("DOCKER_SECURITY", docker_is)
+    memory = docker_memory()
+    advice = containers.more_memory(memory)
+    if given is None:
+        assert memory == 18833149952 and "Docker Desktop (Settings" in advice
+    else:
+        assert memory == given * 2**30 and "limit this run is under" in advice
+        assert "Docker Desktop" not in advice and "21 GiB" in advice
+
+
 def test_failed_container_raises_with_its_stderr(
     docker: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

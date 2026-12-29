@@ -252,7 +252,18 @@ def judge_platform(
 
 
 class AlignmentStopped(RuntimeError):
-    """The alignment does not fit the memory there is, or one of its stages was killed."""
+    """The alignment does not fit the memory there is, one of its stages was killed, or the
+    pair's files hold different numbers of reads."""
+
+
+# What bwa (0.7.19, the bootstrap's) says on stderr when one file of the pair ends before the
+# other; it then drops the longer one's rest and exits 0. A test holds the words to the bwa here.
+_FEWER = re.compile(r"the (1st|2nd) file has fewer sequences")
+
+
+def machine_memory() -> int:
+    """The bytes of memory this machine has."""
+    return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
 
 
 def memory_limit(own: Path = Path("/proc/self/cgroup"), root: Path = _CGROUP) -> int:
@@ -260,7 +271,7 @@ def memory_limit(own: Path = Path("/proc/self/cgroup"), root: Path = _CGROUP) ->
     (cgroup v2 `memory.max`) of the unit it runs in and of those above it, as systemd, a
     container or a batch system sets one. On a Mac the machine's, Docker's share included:
     macOS takes back what Docker's machine leaves idle, and swaps before it kills."""
-    limits = [os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")]
+    limits = [machine_memory()]
     if own.is_file():
         for line in own.read_text().splitlines():
             if line.startswith("0::"):
@@ -324,7 +335,8 @@ def align(
     the threads; the output does not depend on either.
 
     Every stage's exit status is checked: one that was killed raises `AlignmentStopped`, else
-    the first that failed raises `ToolFailed` with its stderr. The CRAM and its index are
+    the first that failed raises `ToolFailed` with its stderr. A pair whose files hold different
+    numbers of reads raises `AlignmentStopped` too. The CRAM and its index are
     written under temp names and renamed only when every stage succeeded, so a failed or
     killed run leaves no `out`."""
     require("bwa", "samtools")
@@ -387,6 +399,13 @@ def align(
             if code:
                 stderr = (work / f"err{i}").read_text(errors="replace")
                 raise ToolFailed(code, stages[i], None, stderr)
+        if short := _FEWER.search((work / "err0").read_text(errors="replace")):
+            fewer, more = (fastq1, fastq2) if short[1] == "1st" else (fastq2, fastq1)
+            raise AlignmentStopped(
+                f"{fewer} holds fewer reads than {more}, so the reads left over have no mate and"
+                " the alignment is not kept. A lane or the end of a download may be missing from"
+                " one file: compare both with the delivery, then run again"
+            )
         os.replace(f"{tmp}.crai", f"{out}.crai")
         os.replace(tmp, out)
     finally:
