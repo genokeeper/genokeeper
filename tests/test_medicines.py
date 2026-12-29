@@ -436,7 +436,7 @@ def test_the_tab_says_no_word_that_clears_a_reader() -> None:
     for lang in LANGUAGES:
         texts = messages(lang)
         assert texts["beside_kinds"].keys() == set(Beside)
-        assert texts["medicine_states"].keys() == set(State)
+        assert list(texts["medicine_states"]) == list(State)
         said = [*texts["medicine_states"].values(), texts["meds_about"], texts["meds_none"], *texts["beside_kinds"].values()]  # fmt: skip
         assert not [text for text in said if told.search(text)]
 
