@@ -134,7 +134,7 @@ def test_write_table_is_whole_or_nothing(fakes: Fakes) -> None:
     with pytest.raises(OSError, match="disk full"):
         write_table(fakes.lab, "a", broken, {"v": "2"})
     assert (target / "data.txt").read_text() == "old\n"
-    assert json.loads((target / "versions.json").read_text()) == {"v": "1"}
+    assert json.loads((target / "versions.json").read_text())["v"] == "1"
     assert [p.name for p in target.parent.iterdir()] == ["a"]
 
 

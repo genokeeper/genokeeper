@@ -164,6 +164,16 @@ def built_from(calls_from: str) -> str:
     )
 
 
+def depth_said(other_depth: str) -> str:
+    """What a text surface says once of a run whose `tools` hold `other_depth`
+    (`pipeline.other_depth`)."""
+    ours, measured = other_depth.split(" vs ")
+    return (
+        f"error rates measured at another depth: {ours} billion bases here, {measured} in"
+        " the calibration samples"
+    )
+
+
 # The run's `tools` hold this under `calls_scale` for a file with `Accepted.older_scale`.
 OLDER_SCALE = "without machine learning"
 OLDER_SCALE_NOTE = (

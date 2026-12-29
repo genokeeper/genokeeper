@@ -53,6 +53,10 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   When `versions` also holds `calls_scale`, add to the opening once: "the file was made
   without DRAGEN's machine-learning step, so its confidence numbers are on an older scale,
   which genokeeper has checked on one public genome".
+- **A run of another depth says so once.** When `versions` holds `other_depth` (for example
+  `90 vs 120`), this run has 90 billion bases and the samples its error rates were measured on
+  120. Say it once in the answer, not beside each number: the rates stand as measured, and with
+  fewer bases here the true ones may be higher.
 - **A withheld value is never a result.** Where a calibration table withheld what a tool
   measured, the statement stays unassessed and its claim keeps the value under `withheld`.
   Report it with its reliability, the reason and its significance, never as the user's

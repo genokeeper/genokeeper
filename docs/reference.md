@@ -40,8 +40,8 @@ walks through it step by step):
 ```bash
 bash scripts/bootstrap.sh --check          # list what is missing; changes nothing
 bash scripts/bootstrap.sh --with-gnomad --with-vep --with-masked-reference --with-sv --with-typing
-uv run genokeeper run                      # aligns, records your bases, stops: not calibrated
-bash scripts/bootstrap.sh --with-calibration --with-hg002 --with-hg004  # downsampled to your bases
+uv run genokeeper run                      # aligns, checks quality, stops: not calibrated
+bash scripts/bootstrap.sh --with-calibration --with-hg002 --with-hg004  # cut to 120 billion bases
 uv run python -m genokeeper.calibrate.hg002 align pcrfree  # also pcr, and hg004 (refused unless female)
 uv run python -m genokeeper.calibrate.hg002 accept hg004   # accepted at SNP F1 0.99 or more
 uv run genokeeper calibrate [--only NAME]  # every stale calibration table, in order
@@ -55,9 +55,28 @@ On Linux x86_64 the images are native linux/amd64 builds of the same tool versio
 (`AMD64_IMAGES` in `src/genokeeper/containers.py`, their locks in `docker/amd64/`). Parascopy
 1.19.0 runs on htslib 1.24 there and on 1.21 on a Mac: bioconda's builds differ. An image's name
 is in its steps' cache keys and in the versions of the tables measured with it, so a table that
-names an image with two builds is stale on the other platform. `small_variants`,
-`hg002_cells` and `foundation` name no such image (DeepVariant's is the same on both), so nothing
-marks one copied from a Mac as stale. Calibrate on each platform.
+names an image with two builds is stale on the other platform. Every table made on Linux x86_64 also
+records that (`machine` in its `versions.json`), and a Mac calls it stale until the results of both
+machines have been compared (`LINUX_TABLES_ON_A_MAC` in `src/genokeeper/calibrate/tables.py`, empty
+today). A Mac's table, and any that an earlier release made, holds no such mark, so nothing marks a
+copied one as stale where it names no image with two builds: `small_variants`, `hg002_cells` and
+`foundation`. Calibrate on each platform.
+
+A table copied to another machine needs its whole folder, `versions.json` and `bases.json` with it.
+Two tables are also compared with the records of the libraries they were measured on, and read as
+stale without them:
+
+| Table | Records to copy, under the lab's `calibration/` |
+|---|---|
+| `foundation` | `hg002/pcrfree/aligned.json`, `hg002/pcr/aligned.json`, `hg003/aligned.json`, `hg004/pcrfree/aligned.json` |
+| `slice3f` | the same but `hg002/pcr/aligned.json` |
+
+No CRAM or gVCF has to come along. A record names its CRAM by the path on the machine that wrote it:
+on a machine with alignments of its own, keep a copy of its four records first, because `calibrate`
+needs them back before it can measure from those alignments. A run needs no record for the other
+tables; `hg002_cells` is refused only where the machine's own record of `pcrfree` is of another
+alignment, and a Linux table that a Mac may read is not held to the Mac's record at all.
+
 [What has been run there](#what-has-been-run-on-linux-x86_64) is listed below.
 
 The bootstrap fills `~/genome-lab/`: the ClinVar GRCh38 weekly VCF, ClinGen's gene-disease
@@ -118,8 +137,7 @@ differs from ExpansionHunter's), `smncaller` (SMNCopyNumberCaller 1.1.2), `paras
 precomputed data (52 MB, Zenodo record 15019940, md5-checked). `--with-hg002` fetches GIAB's
 HG002 v5.0q GRCh38 truth and the two public HG002 libraries (ENA, PRJNA1465120): each FASTQ is
 downloaded whole and resumably over parallel range requests (one raw file, about 150 GB, on
-disk at a time), md5-checked, downsampled to the bases of your own run (which a first
-`genokeeper run` records; before one, the libraries wait and the bootstrap goes on) and deleted, so about 170 GB of
+disk at a time), md5-checked, downsampled to 120 billion bases (`TARGET_BASES`, about 39x) and deleted, so about 170 GB of
 downsampled FASTQ stay under `calibration/`. `uv run genokeeper calibrate` (or `--only
 stage3`) runs both libraries through the run's own align, QC gate and the three tools and
 writes the stage-3 calibration table under `calibration/`; a run refuses a table made with
@@ -282,10 +300,11 @@ supplies them (exit 2). `--only NAME` builds that table alone (`small_variants`,
 `slice3f`, `ancestry_fine`) and refuses while one it needs is stale. `ancestry_fine` is optional:
 a lab without the reference of `genokeeper build-fine-panel` leaves it out of the default
 command, of "tables current" counts and of the refresh plan, and only `--only ancestry_fine`
-asks for it (and refuses, naming that command). The `small_variants` table downsamples HG003's FASTQ by bases to your run's (the total
-a `genokeeper run` recorded in its QC; it refuses before one has) into
+asks for it (and refuses, naming that command). The `small_variants` table downsamples HG003's FASTQ to 120 billion bases into
 `calibration/hg003/downsampled/`, runs it through the run's
-own align, QC gate, sex (refusing unless male) and call steps, scores its gVCF against GIAB's truth with rtg (given an 8 GiB Java heap and at most 8 threads: rtg alone would take 90% of the machine's memory, and be killed where the job is allowed less), and writes the
+own align, QC gate, sex (refusing unless male) and call steps (every reference library's first
+million read pairs are aligned first, and one whose insert size or duplicates already fail the gate
+is refused before its hours of alignment; duplicates made by PCR show only at full depth), scores its gVCF against GIAB's truth with rtg (given an 8 GiB Java heap and at most 8 threads: rtg alone would take 90% of the machine's memory, and be killed where the job is allowed less), and writes the
 calibration table (`calibration/small_variants/`): genotype error per GQ bin, row type, SNV or indel
 and easy or difficult region, with the versions of the pipeline it measured (bwa, samtools,
 the DeepVariant image, the checkpoint's and reference's md5, the DeepVariant flags).
@@ -307,7 +326,7 @@ aligns it again; `clean` then deletes what the new record replaced. On a new lab
 pcrfree` and `align pcr` align HG002's downsampled pairs, and `genokeeper calibrate` aligns
 HG003 itself. `--with-hg004` fetches
 HG004's v4.2.1 truth and downloads its PCR-free library (CNGB `CNR1441269`, from the lane
-of 2b's HG003; ENA's trio runs are mislabelled), downsampled to your run's bases; `align hg004` aligns and calls it, refused unless its
+of 2b's HG003; ENA's trio runs are mislabelled), downsampled to the same 120 billion bases; `align hg004` aligns and calls it, refused unless its
 sex is female, and records it not yet accepted; `accept hg004` then scores it against
 HG004's truth and accepts it only when its SNP F1 reaches 0.99.
 The `foundation` table then measures, on HG002's two libraries, HG003 and HG004, the X and
@@ -430,7 +449,13 @@ chrX call with two X chromosomes among them, is marked "outside calibrated regio
 to start without a complete FAF table (naming `--with-gnomad`), with a calibration table
 measured under other pipeline versions (naming `genokeeper calibrate`), or without any other
 input the bootstrap supplies (naming `scripts/bootstrap.sh`); with no calibration table it
-aligns and measures QC, recording the bases the calibration needs, then refuses.
+aligns and measures QC, then refuses.
+
+Each table's folder holds `bases.json`, the bases of each library it was measured on. A run whose own
+bases are under 0.8 or over 1.25 times those (a design value) keeps the rates and says once
+"error rates measured at another depth": at the end of the run, above the answers of
+`genokeeper query` and at the top of the dashboard. A table an earlier release wrote holds no
+`bases.json` and gives no such warning.
 
 Slice 3c's checks run on every run. After the call, the run compares its genotypes at the
 GWAS Catalog SNPs with the delivered 23andMe-format file in `data/raw/` (the one `*.txt`,
