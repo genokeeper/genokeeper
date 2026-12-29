@@ -17,11 +17,13 @@ from genokeeper.deletions.screen import (
     PopulationSv,
     Shown,
 )
+from genokeeper.evidence.clinvar import X_LINKED_NOTE
 from genokeeper.evidence.predicted import (
     BOTH_COPIES,
     NOT_HAPLOINSUFFICIENT,
     ONE_RECESSIVE_COPY,
 )
+from genokeeper.genelists import load_screen_genes
 from genokeeper.sources import Collected, RunContext
 from genokeeper.sources.deletions import (
     CONFIRM_BY,
@@ -85,13 +87,14 @@ def _collect(
     haploinsufficient: frozenset[str] = HAPLOINSUFFICIENT,
     recall: Mapping[str, Mapping[str, tuple[int, int]]] = RECALL,
     inheritance: Mapping[str, str] | None = None,
+    male: bool = True,
 ) -> Collected:
     dropped = dropped or {}
     called = len(shown) + sum(dropped.values())
     source = DeletionSource(
         shown, called, dropped, not_run, p_wrong, haploinsufficient, recall
     )
-    ctx = replace(run_context(tmp_path), inheritance=dict(inheritance or {}))
+    ctx = replace(run_context(tmp_path, male=male), inheritance=dict(inheritance or {}))
     return source.collect(ctx)
 
 
@@ -113,7 +116,7 @@ def test_finding_wording_and_not_actionable(tmp_path: Path) -> None:
     assert statement["topic"] == "risks"
     assert statement["actionable"] is False
     assert statement["source_level"] == SOURCE_LEVEL
-    assert statement["source_version"] == "DELLY 2.7.0; Dysgu 1.9.0; Truvari 5.5.0"
+    assert statement["source_version"] == "DELLY 2.7.0; Dysgu 1.10.0; Truvari 5.5.0"
     reason = str(statement["reason"])
     assert reason == (
         f"{LIKELY_REASON}; predicted, not classified; discuss with a geneticist"
@@ -268,16 +271,37 @@ def test_a_megabase_the_depth_does_not_see_is_withheld(
     if withheld:
         (entry,) = json.loads(str(statement["claim"]))[WITHHELD]
         assert entry["value"]["depth_ratio"] == ratio
-    # In a gene the gate stops (PCSK9) the call stays a non-finding: an unassessed row
-    # needs the topic a non-finding has none of.
-    pcsk9 = _shown("PCSK9", chrom="chr1", pos=55039000, end=55039000 + (end - 43044000))
-    pcsk9 = replace(
-        pcsk9,
-        call_class=shown.call_class,
-        deletion=replace(pcsk9.deletion, depth_ratio=ratio),
+
+
+def test_a_withheld_megabase_is_one_statement_naming_its_genes(tmp_path: Path) -> None:
+    """The depth speaks of the event, not of a gene: one unassessed statement names every
+    gene it hits, under risks where it would be a risk in one of them, else under its first
+    gene's topic, else (the gene gate stops it in each) under research. A megabase the
+    depth supports keeps a statement per gene, as what it means differs by gene."""
+    genes = {"BRCA1": (2, 3), "PALB2": (1,), "PCSK9": (4,)}
+    end = 43044000 + 10**6
+    shown = _shown(end=end, exons=genes)
+    seen = replace(shown, deletion=replace(shown.deletion, depth_ratio=1.0))
+    collected = _collect(tmp_path, [seen])
+    (statement,) = _gene_rows(collected)
+    assert statement["statement_id"] == f"deletions:large:chr17:43044000-{end}"
+    assert (statement["gene"], statement["vid"]) == (None, None)
+    assert (statement["kind"], statement["topic"]) == (str(Kind.UNASSESSED), "risks")
+    assert statement["reason"] == DEPTH_DISAGREES
+    claim = json.loads(str(statement["claim"]))
+    assert claim["genes_hit"] == {g: list(n) for g, n in genes.items()}
+    (entry,) = claim[WITHHELD]
+    assert entry["value"]["genes_hit"] == claim["genes_hit"]
+    assert entry["would_be"] == str(Kind.FINDING)
+    assert [(r.variant, r.call) for r in collected.rows] == [(None, None)] * 2
+
+    stopped = replace(seen, exons={"PCSK9": (4,)})
+    (statement,) = _gene_rows(_collect(tmp_path, [stopped]))
+    assert (statement["kind"], statement["topic"]) == (
+        str(Kind.UNASSESSED),
+        str(Topic.RESEARCH),
     )
-    (statement,) = _gene_rows(_collect(tmp_path, [pcsk9]))
-    assert (statement["kind"], statement["topic"]) == (str(Kind.NON_FINDING), None)
+    assert len(_gene_rows(_collect(tmp_path, [shown]))) == len(genes)
 
 
 def test_class_sets_rate_and_warnings(tmp_path: Path) -> None:
@@ -367,7 +391,7 @@ def test_not_run_unassessed(tmp_path: Path) -> None:
     assert s["reason"] == "no deletion table"
     assert s["source"] == DELETIONS_TOOL
     assert s["source_level"] == SOURCE_LEVEL
-    assert s["source_version"] == "DELLY 2.7.0; Dysgu 1.9.0; Truvari 5.5.0"
+    assert s["source_version"] == "DELLY 2.7.0; Dysgu 1.10.0; Truvari 5.5.0"
     assert (collected.input_rows, collected.dropped) == (1, {})
 
 
@@ -423,8 +447,8 @@ def test_deletion_wording_unchanged(tmp_path: Path) -> None:
     screen_row, gene_row = (r.statement for r in collected.rows)
     common = {
         "source": "deletions",
-        "source_level": "DELLY 2.7.0 and Dysgu 1.9.0, matched by Truvari 5.5.0",
-        "source_version": "DELLY 2.7.0; Dysgu 1.9.0; Truvari 5.5.0",
+        "source_level": "DELLY 2.7.0 and Dysgu 1.10.0, matched by Truvari 5.5.0",
+        "source_version": "DELLY 2.7.0; Dysgu 1.10.0; Truvari 5.5.0",
     }
     assert {k: screen_row[k] for k in (*common, "statement_id", "reason", "claim")} == {
         **common,
@@ -565,7 +589,7 @@ def test_placement_override(tmp_path: Path) -> None:
     dpyd = _shown("DPYD", chrom="chr1", pos=97500000, end=97502000)
     (gated,) = _gene_rows(_source([dpyd]).collect(run_context(tmp_path)))
     assert gated["kind"] == str(Kind.NON_FINDING)
-    assert NOT_HAPLOINSUFFICIENT in str(gated["reason"])
+    assert ONE_RECESSIVE_COPY in str(gated["reason"])
     overridden = _source(
         [dpyd], placement_overrides={"DPYD": ("drug_response", "a note")}
     ).collect(run_context(tmp_path))
@@ -576,3 +600,66 @@ def test_placement_override(tmp_path: Path) -> None:
     assert statement["reason"] == (
         f"{LIKELY_REASON}; a note; predicted, not classified; discuss with a geneticist"
     )
+
+
+def test_one_lost_x_linked_copy_in_a_woman_says_that_it_can_affect_her(
+    tmp_path: Path,
+) -> None:
+    """MECP2 is in carrier Tier 4, NSDHL in no list: each is placed as its small variants
+    are, with the same sentence. CASK is a screen gene for its recessive disease alone."""
+    genes = [("MECP2", "carrier"), ("NSDHL", "risks"), ("CASK", "carrier")]
+    for gene, topic in genes:
+        (row,) = _gene_rows(
+            _collect(
+                tmp_path,
+                [_shown(gene, chrom="chrX", pos=154_000_000, end=154_002_000)],
+                haploinsufficient=frozenset({"MECP2", "NSDHL"}),
+                male=False,
+            )
+        )
+        assert (row["kind"], row["topic"]) == ("finding", topic), gene
+        assert X_LINKED_NOTE in str(row["reason"]), gene
+
+
+def test_a_dominant_gene_clingen_has_not_scored_is_a_risk_that_says_why(
+    tmp_path: Path,
+) -> None:
+    (row,) = _gene_rows(
+        _collect(tmp_path, [_shown("PAX6")], haploinsufficient=frozenset())
+    )
+    assert (row["kind"], row["topic"]) == ("finding", "risks")
+    assert load_screen_genes()["PAX6"].reason in str(row["reason"])
+
+
+def test_a_near_copy_is_named_in_the_row(tmp_path: Path) -> None:
+    pkd1, nf1, atm = (
+        _gene_rows(_collect(tmp_path, [_shown(g)]))[0] for g in ("PKD1", "NF1", "ATM")
+    )
+    assert "74% of its exon sequence has a near copy" in str(pkd1["reason"])
+    assert "31% of its exon sequence has a near copy" in str(nf1["reason"])
+    assert "near copy" not in str(atm["reason"])
+
+
+def test_screen_genes_are_placed_by_the_list_they_came_from(tmp_path: Path) -> None:
+    """One lost copy of a recessive screen gene is carrier status and two are a risk, also
+    where no ACMG list has the gene and CGD names two inheritances (CAPN3) or a dominant one
+    (SYNE1); one of a haploinsufficient gene is a risk, though Tier 4 lists it recessive
+    (HNRNPU); a gene whose loss ClinGen no longer rates so is a non-finding with its reason."""
+    cases = [
+        ("CAPN3", "0/1", "finding", "carrier"),
+        ("CAPN3", "1/1", "finding", "risks"),
+        ("SYNE1", "0/1", "finding", "carrier"),
+        ("HNRNPU", "0/1", "finding", "risks"),
+        ("NF1", "0/1", "non_finding", None),
+    ]
+    for gene, gt, kind, topic in cases:
+        (row,) = _gene_rows(
+            _collect(
+                tmp_path,
+                [_shown(gene, gt=gt)],
+                haploinsufficient=frozenset({"HNRNPU"}),
+                inheritance={"SYNE1": "AD"},
+            )
+        )
+        assert (row["kind"], row["topic"]) == (kind, topic), (gene, gt)
+        assert (NOT_HAPLOINSUFFICIENT in str(row["reason"])) == (topic is None)

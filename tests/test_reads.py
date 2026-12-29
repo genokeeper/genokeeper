@@ -23,6 +23,7 @@ from fixtures.grch38_mini import (
 
 from genokeeper import pipeline, reads
 from genokeeper.align import align
+from genokeeper.calibrate.tables import SAME_MEASURE
 from genokeeper.cli import main
 from genokeeper.config import Paths
 from genokeeper.pipeline import RunRefused
@@ -483,7 +484,7 @@ def test_another_platform_is_refused_by_its_first_reads(
     for i in range(8):
         made.pair(i, name=ILLUMINA.format(i=i))
     source = made.write(tmp_path / f"reads.{suffix}", fasta)
-    with pytest.raises(ReadsRefused, match="Illumina read names"):
+    with pytest.raises(ReadsRefused, match="Illumina reads"):
         check_reads(source, _reference(suffix, fasta))
 
 
@@ -617,6 +618,11 @@ def test_the_step_writes_the_pair_once(
 
     monkeypatch.setattr(reads, "to_fastq", never)
     monkeypatch.setattr(reads, "counts", never)
+    assert pipeline.reads_step(paths, source, None, threads=2) == pair
+    # Neither does an upgrade to a samtools that writes the same.
+    installed = pipeline._tool_version("samtools")
+    monkeypatch.setitem(SAME_MEASURE, "samtools", {"9.9": installed})
+    monkeypatch.setattr(pipeline, "_tool_version", lambda _tool: "9.9")
     assert pipeline.reads_step(paths, source, None, threads=2) == pair
 
 
@@ -821,7 +827,7 @@ def test_the_run_command_refuses_another_platforms_bam_on_an_empty_lab(
     monkeypatch.setattr(reads, "to_fastq", lambda *_a, **_k: pytest.fail("converted"))
     assert main(["run", "--reads", str(bam)]) == 2
     err = capsys.readouterr().err
-    assert "Illumina read names" in err
+    assert "Illumina reads" in err
     assert len(err.strip().splitlines()) == 1
 
 
@@ -846,7 +852,7 @@ def test_the_run_command_judges_a_cram_before_the_bootstrap(
     assert len(err.strip().splitlines()) == 1
     assert main(["run", "--reads", str(cram), "--reference", str(fasta)]) == 2
     err = capsys.readouterr().err
-    assert "Illumina read names" in err
+    assert "Illumina reads" in err
     assert len(err.strip().splitlines()) == 1
 
 

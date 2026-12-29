@@ -18,6 +18,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TypedDict
 
+from genokeeper import calibrate
+from genokeeper.align import DNBSEQ
 from genokeeper.calibrate import calibration_dir, hg003_dir
 from genokeeper.checksum import sha256_cached
 from genokeeper.config import grch38_fasta
@@ -31,7 +33,13 @@ RECORDED = ("pcrfree", "pcr", "hg003", "hg004")
 # it: another sample's calls (ENA's mislabelled trio runs) would score far below.
 HG004_MIN_SNP_F1 = 0.99
 _HG002 = ("pcrfree", "pcr")
-_CLI = "python -m genokeeper.calibrate.hg002"
+
+
+def cli() -> str:
+    """The command the messages name, for the platform this process works on."""
+    name = calibrate.platform
+    asked = "" if name == DNBSEQ else f" --platform {name}"
+    return f"python -m genokeeper.calibrate.hg002{asked}"
 
 
 def hg002_dir(lab: Path) -> Path:
@@ -141,7 +149,7 @@ def on_this_reference(lab: Path, record: Record) -> bool:
 
 def _first(key: str) -> str:
     """The command that makes `key`'s first record: HG003's is re-aligned from its CRAM."""
-    return f"`{_CLI} realign hg003`" if key == "hg003" else f"`{_CLI} align {key}`"
+    return f"`{cli()} realign hg003`" if key == "hg003" else f"`{cli()} align {key}`"
 
 
 def aside(lab: Path, key: str) -> str:
@@ -152,7 +160,7 @@ def aside(lab: Path, key: str) -> str:
 def realign_hint(lab: Path, key: str) -> str:
     """The command that puts `key`'s record on this reference: `realign`, which HG004 has
     not (its record moved aside, `align hg004` aligns its pair, `fetch hg004` first)."""
-    return aside(lab, key) if key == "hg004" else f"run `{_CLI} realign {key}`"
+    return aside(lab, key) if key == "hg004" else f"run `{cli()} realign {key}`"
 
 
 def _current(lab: Path, key: str) -> Record:
@@ -169,7 +177,7 @@ def _current(lab: Path, key: str) -> Record:
         if record.snp_f1 is None:
             raise RunRefused(
                 f"{label(key)} is not accepted: not yet scored against its truth; run"
-                f" `{_CLI} accept {key}`"
+                f" `{cli()} accept {key}`"
             )
         raise RunRefused(
             f"{label(key)} is not accepted: SNP F1 {record.snp_f1:.2f} against its"
@@ -208,8 +216,8 @@ def read_called(lab: Path, key: str) -> Path:
 def recall_hint(key: str) -> str:
     """The command that calls `key`'s recorded alignment again with this pipeline's caller;
     HG004 is then scored against its truth again before a table may read it."""
-    then = f", then `{_CLI} accept hg004`" if key == "hg004" else ""
-    return f"run `{_CLI} recall {key}`{then}"
+    then = f", then `{cli()} accept hg004`" if key == "hg004" else ""
+    return f"run `{cli()} recall {key}`{then}"
 
 
 def caller_mark(lab: Path, keys: tuple[str, ...] | list[str]) -> dict[str, str]:
@@ -241,7 +249,7 @@ def called_here(lab: Path, key: str, record: Record) -> bool:
 
     if record.gvcf is None:
         return False
-    _, checkpoint = calling_inputs(lab)
+    _, checkpoint = calling_inputs(lab, calibrate.platform)
     identities = calibration_dir(lab) / IDENTITIES  # the lab's digest cache
     expected = call_key(
         record.key,

@@ -224,8 +224,9 @@ class DeletionThresholds:
     likely_below: float = 0.1
 
 
-# Rules applied to a call the run shows, which no calibration table reads: a table's versions
-# leave them out, so changing one leaves a measured table current.
+# Rules applied to a call the run shows, which the class tables do not read: their versions
+# leave them out, so changing one leaves a measured table current. The deletion table alone
+# reads `depth_decides_from`, and names it itself (`calibrate.deletions.deletion_versions`).
 SHOWN_ONLY = frozenset({"likely_below", "depth_decides_from"})
 
 

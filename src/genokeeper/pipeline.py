@@ -128,6 +128,8 @@ import pysam
 from genokeeper import __version__, calls, history, reads, timings
 from genokeeper import coverage as gene_coverage
 from genokeeper.align import (
+    DNBSEQ,
+    ILLUMINA,
     AlignmentStopped,
     Platform,
     PlatformRefused,
@@ -216,14 +218,17 @@ from genokeeper.calibrate.stage3 import (
     stage3_versions,
     two_x_key,
 )
-from genokeeper.calibrate.table import MANIFEST, CalibrationTable
+from genokeeper.calibrate.table import MANIFEST, PLATFORM_KEY, CalibrationTable
 from genokeeper.calibrate.tables import (
     NOT_CALIBRATED,
+    SAME_MEASURE,
     Current,
     Stale,
+    library_bases,
     open_table,
     table_files,
 )
+from genokeeper.calibrate.tables import folder as table_folder
 from genokeeper.call.deepvariant import (
     CALLING_FLAGS,
     CHECKPOINT_FILES,
@@ -273,6 +278,7 @@ from genokeeper.deletions.callers import (
     caller_min_length,
     deletions_only,
     filter_expression,
+    over_readable,
     run_delly,
     run_dysgu,
 )
@@ -351,6 +357,7 @@ from genokeeper.evidence.pharmgkb import (
     read_clinical_annotations,
 )
 from genokeeper.evidence.predicted import homopolymer_runs, load_escapes, predicted_rule
+from genokeeper.evidence.star_alleles import is_star
 from genokeeper.genelists import LISTED, GeneList, load_gene_lists, screen_overrides
 from genokeeper.genotype.clonal import ClonalIndex
 from genokeeper.genotype.gvcf import Allele, Called, calls_at
@@ -771,6 +778,7 @@ def _cached(
     name: str,
     build: Callable[[Path], None],
     check: Callable[[Path], object] | None = None,
+    same: Sequence[str] | None = None,
 ) -> _Step:
     """`<work>/<step>/<key>/<name>`, where `build(directory)` writes `name` and anything
     beside it; built in a fresh directory renamed into place, so a directory that exists
@@ -782,9 +790,13 @@ def _cached(
 
     The key hashes the step's `version` (its `*_STEP_VERSION`) and the step's inputs, not
     the code nor the genokeeper version: after changing how a step builds its artifact, bump
-    its step version.
+    its step version. `same` are parts that give the same result: a result kept under them
+    alone is used, with its key.
     """
     key = _key(step, version, *parts)
+    if same is not None and not (work / step / key).is_dir():
+        other = _key(step, version, *same)
+        key = other if (work / step / other).is_dir() else key
     final = work / step / key
     refused = False
     if (final / name).exists():
@@ -1037,7 +1049,7 @@ def check_calls(con: duckdb.DuckDBPyConnection, run_id: str) -> None:
     annotated = con.execute(
         "SELECT s.vid, s.claim->>'genotype_label', s.claim->>'direction', s.kind, c.gt, c.dosage"
         " FROM statement s LEFT JOIN call c ON c.run_id = s.run_id AND c.vid = s.vid"
-        " WHERE s.run_id = ? AND s.source IN (?, ?)",
+        " WHERE s.run_id = ? AND s.vid IS NOT NULL AND s.source IN (?, ?)",
         [run_id, PHARMGKB_TOOL, PHARMGKB_RESEARCH_TOOL],
     ).fetchall()
     drugs = sum(
@@ -1102,6 +1114,11 @@ def clinvar_release(clinvar: Path) -> str:
     return date
 
 
+def _same_samtools(version: str) -> str:
+    """The samtools version that writes what `version` does (`SAME_MEASURE`), or itself."""
+    return SAME_MEASURE["samtools"].get(version, version)
+
+
 def _file(path: Path, sha: str) -> dict[str, str]:
     return {"path": str(path), "sha256": sha}
 
@@ -1148,9 +1165,13 @@ def genome_tool_versions() -> dict[str, str]:
     return versions
 
 
-def calling_inputs(lab: Path) -> tuple[Path, Path]:
+# Illumina's model in the versions and keys: the pinned image's digest beside it fixes it.
+IMAGE_MODEL = "the DeepVariant image's WGS model"
+
+
+def calling_inputs(lab: Path, platform: str = DNBSEQ) -> tuple[Path, Path | None]:
     """The lab's GRCh38 FASTA, its .fai and bwa index beside it, and the T7 checkpoint
-    prefix; refuses (`RunRefused`) what is missing, naming the bootstrap."""
+    prefix (None for Illumina's reads: the DeepVariant image holds their model); refuses (`RunRefused`) what is missing, naming the bootstrap."""
     fasta = grch38_fasta(lab)
     for what, path in (
         ("the GRCh38 FASTA", fasta),
@@ -1159,6 +1180,8 @@ def calling_inputs(lab: Path) -> tuple[Path, Path]:
     ):
         if not path.is_file():
             raise _bootstrap_missing(f"no {what} at {path}")
+    if platform == ILLUMINA:
+        return fasta, None
     checkpoint = checkpoint_path(lab)
     absent = [n for n in CHECKPOINT_FILES if not (checkpoint.parent / n).is_file()]
     if absent:
@@ -1169,7 +1192,7 @@ def calling_inputs(lab: Path) -> tuple[Path, Path]:
 
 
 def calibration_versions(
-    lab: Path, *, tools: Mapping[str, str], identities: Path
+    lab: Path, *, tools: Mapping[str, str], identities: Path, platform: str = DNBSEQ
 ) -> dict[str, str]:
     """The seven versions a calibration table is measured under (`VERSION_KEYS`), as this
     machine's pipeline has them: bwa's and samtools' from `tools` (`genome_tool_versions`),
@@ -1177,9 +1200,10 @@ def calibration_versions(
     DeepVariant arguments that decide the calls (`CALLING_FLAGS`; the shard count follows
     the machine and is not one), the GRCh38 FASTA's md5, and the sha256 of the correct
     copies its benchmark leaves out. The digests are cached in `identities` (`md5_cached`).
+    Another platform than DNBSEQ is named beside them (`PLATFORM_KEY`).
     `genokeeper calibrate` writes these into the table it measures; `genokeeper run` computes
     its own and compares them (`open_calibration`)."""
-    fasta, checkpoint = calling_inputs(lab)
+    fasta, checkpoint = calling_inputs(lab, platform)
     return {
         "bwa": tools["bwa"],
         "samtools": tools["samtools"],
@@ -1187,10 +1211,13 @@ def calibration_versions(
         "checkpoint_md5": ",".join(
             f"{name}:{md5_cached(checkpoint.parent / name, identities)}"
             for name in CHECKPOINT_FILES
-        ),
+        )
+        if checkpoint
+        else IMAGE_MODEL,
         "make_examples_flags": " ".join(CALLING_FLAGS),
         "reference_md5": md5_cached(fasta, identities),
         "correct_copies": correct_copies_sha256(),
+        **({} if platform == DNBSEQ else {PLATFORM_KEY: platform}),
     }
 
 
@@ -1210,7 +1237,7 @@ class Calibration:
 def open_calibration(lab: Path, versions: Mapping[str, str]) -> Calibration | None:
     """The lab's calibration table (`tables.folder(lab, "small_variants")`) and HG003's
     benchmark BED without the correct copies, or None with no table there (the run refuses
-    after its QC step, which records the bases the calibration needs); refuse (`RunRefused`) a table measured under
+    after its QC step, so that its alignment is kept); refuse (`RunRefused`) a table measured under
     other `versions` than the run's own (`calibration_versions`) with `tables.open_table`'s
     reason, naming each that differs, a table that is unreadable, and a missing benchmark
     BED. HG002's cells are opened beside it (`open_cells`) and never refuse:
@@ -1285,14 +1312,19 @@ def align_step(
     shas: Mapping[str, str],
     versions: Mapping[str, str],
     threads: int,
+    platform: str = DNBSEQ,
+    first: Callable[[], None] = lambda: None,
 ) -> _Step:
     """The run's alignment (`align`) of the pair, cached under `<work>/align/<key>/`, the
     key holding the sha256 of both FASTQ and the FASTA (`shas` "fastq1", "fastq2",
-    "fasta"), bwa's and samtools' `versions` and the read group's sample name. The run
+    "fasta"), bwa's and samtools' `versions`, the read group's sample name and another
+    `platform` than DNBSEQ; one a samtools with the same output wrote is reused. `first` runs
+    before an alignment that is not cached. The run
     and the calibration sample (`genokeeper.calibrate.sample`) both align through here."""
 
     def build(out: Path) -> None:
         try:
+            first()
             align(
                 fastq1,
                 fastq2,
@@ -1300,18 +1332,26 @@ def align_step(
                 out / f"{GENOME_SAMPLE}.cram",
                 sample=GENOME_SAMPLE,
                 threads=threads,
+                platform=platform,
             )
         except AlignmentStopped as e:
             raise RunRefused(str(e)) from e
+
+    def parts(samtools: str) -> list[str]:
+        return (
+            [shas["fastq1"], shas["fastq2"], shas["fasta"], versions["bwa"]]
+            + [samtools, GENOME_SAMPLE]
+            + ([] if platform == DNBSEQ else [platform])
+        )
 
     return _cached(
         work,
         "align",
         ALIGN_STEP_VERSION,
-        [shas["fastq1"], shas["fastq2"], shas["fasta"], versions["bwa"]]
-        + [versions["samtools"], GENOME_SAMPLE],
+        parts(versions["samtools"]),
         f"{GENOME_SAMPLE}.cram",
         build,
+        same=parts(_same_samtools(versions["samtools"])),
     )
 
 
@@ -1321,7 +1361,7 @@ def call_step(
     aligned: _Step,
     fasta: Path,
     fasta_sha: str,
-    checkpoint: Path,
+    checkpoint: Path | None,
     identities: Path,
     sex: Sex,
     grading: Grading,
@@ -1359,7 +1399,7 @@ def call_step(
 def _call_parts(
     aligned_key: str,
     fasta_sha: str,
-    checkpoint: Path,
+    checkpoint: Path | None,
     identities: Path,
     sex: Sex,
     grading: Grading,
@@ -1375,7 +1415,7 @@ def _call_parts(
 def call_key(
     aligned_key: str,
     fasta_sha: str,
-    checkpoint: Path,
+    checkpoint: Path | None,
     identities: Path,
     sex: Sex,
     grading: Grading,
@@ -1537,13 +1577,32 @@ def sex_step(
         raise RunRefused(_one_line(e)) from e
 
 
-def recorded_bases(reports: Path) -> int | None:
-    """The total bases the newest QC of the user's run recorded (`reports/work/qc/`), or
-    None before a run measured them: the target `genokeeper calibrate` downsamples HG003
-    to. An aggregate count, read from the run's own cache."""
-    qc = sorted((reports / "work" / "qc").glob("*/qc.json"), key=os.path.getmtime)
-    bases = [json.loads(p.read_text()).get("total_bases") for p in qc]
-    return next((int(b) for b in reversed(bases) if b is not None), None)
+# The share of the calibration's bases a run may have with no warning, and its inverse: a
+# design value, not a measured one.
+DEPTH_NEAR = 0.8
+
+
+def other_depth(ours: float, measured: Collection[int]) -> str | None:
+    """What a run of `ours` bases records when some calibration samples' (`measured`) are far
+    from it: its billion bases and theirs, which `calls.depth_said` puts in words once."""
+    far = [m for m in measured if not DEPTH_NEAR * m <= ours <= m / DEPTH_NEAR]
+    ends = (
+        sorted({f"{m / 1e9:.0f}" for m in (min(far), max(far))}, key=int) if far else []
+    )
+    return f"{ours / 1e9:.0f} vs {'-'.join(ends)}" if ends else None
+
+
+def record_key(record: Mapping[str, object]) -> str:
+    """The calibration record without its paths, as a key part: a lab at another path holds
+    the same tables, which their digests name (BR-166)."""
+
+    def content(value: object) -> object:
+        if not isinstance(value, Mapping):
+            return value
+        parts = cast(Mapping[str, object], value)
+        return {k: content(v) for k, v in parts.items() if k != "path"}
+
+    return json.dumps(content(record), sort_keys=True)
 
 
 def call_qc_step(work: Path, *, called: _Step, bcftools: str) -> _Step:
@@ -1628,7 +1687,9 @@ def genome_calls(
     ]
 
 
-def _checkpoint_id(checkpoint: Path, identities: Path) -> str:
+def _checkpoint_id(checkpoint: Path | None, identities: Path) -> str:
+    if checkpoint is None:
+        return IMAGE_MODEL
     return _key(
         *(
             f"{name}:{sha256_cached(checkpoint.parent / name, identities)}"
@@ -2825,6 +2886,7 @@ def deletion_steps(
     if union is None:
         return DeletionResults(None, failed), steps
     called = read_union(union.path.parent)
+    called = over_readable(called, fasta, t)
     return DeletionResults(called, failed), steps
 
 
@@ -4501,7 +4563,7 @@ def run_genome(
     table measured under other pipeline versions (naming `genokeeper calibrate`), or another
     run holding the lock;
     and then on a platform the T7 checkpoint was not trained on, a failed QC gate, no
-    calibration table (after the QC step has recorded the bases), an
+    calibration table (after the QC step, whose results are kept), an
     ambiguous sex, Docker not running, a pharmacogenomic caller that wrote no result, or
     VEP or SpliceAI failing (the finished steps stay cached). Raises `CallMismatch`, rolling the run back, if
     a statement's kind contradicts its stored call (a bug).
@@ -4555,7 +4617,8 @@ def run_genome(
         clonal = ClonalIndex.load(grading.af_guard.clonal_genes)
     except ValueError as e:
         raise RunRefused(_one_line(e)) from e
-    fasta, checkpoint = calling_inputs(lab)
+    kind = DNBSEQ if platform is None else platform.kind
+    fasta, checkpoint = calling_inputs(lab, kind)
     giab = giab38_dir(lab)
     beds = {flag: giab / name for flag, name in grading.strata.items()}
     regions = [giab / QC_AUTOSOMES] + ([giab / SEX_REGIONS] if sex is None else [])
@@ -4635,7 +4698,9 @@ def run_genome(
         None, None, None, dict.fromkeys(SLICE3D_PARTS, calls.NEEDS_READS), {}
     )
     if foreign is None:
-        calibrated = calibration_versions(lab, tools=versions, identities=identities)
+        calibrated = calibration_versions(
+            lab, tools=versions, identities=identities, platform=kind
+        )
         calibration = open_calibration(lab, calibrated)
         # Without the Parascopy data stage 3 is unassessed, naming the bootstrap; the run
         # goes on.
@@ -4680,6 +4745,7 @@ def run_genome(
             shas=shas,
             versions=versions,
             threads=threads,
+            platform=kind,
         )
         cram: Path | None = steps["align"].path
         steps["qc"] = qc_step(
@@ -4696,9 +4762,8 @@ def run_genome(
 
         if calibration is None:
             raise RunRefused(
-                f"this run has recorded its {metrics['total_bases']:.0f} bases, which"
-                " `genokeeper calibrate` downsamples HG003 to; the calibration table at"
-                f" {table_dir(lab)} is {NOT_CALIBRATED}"
+                f"this run is aligned ({metrics['total_bases']:.0f} bases) and keeps"
+                f" that; the calibration table at {table_dir(lab)} is {NOT_CALIBRATED}"
             )
 
         if sex is None:
@@ -5302,11 +5367,16 @@ def run_genome(
     left, answered = left_by_drug(
         pgx.annotations.annotations, {d.drug for r in results for d in r.drugs}
     )
-    located, unlocated = locate(left, rsid_alleles)
+    by_outside = {call.gene: call for call in outside}
+    by_gene = {r.gene: r for r in results}
+    keyed, rest = [], []  # annotations keyed by alleles (BR-231), and the others
+    for a in left:
+        (keyed if is_star(a) and a.gene in by_gene else rest).append(a)
+    located, unlocated = locate(rest, rsid_alleles)
     unlocated["pharmcat_gene"] += answered
     pgx_source = PgxSource(
         results=results,
-        outside={call.gene: call for call in outside},
+        outside=by_outside,
         cpic_levels=pgx.cpic_levels,
         version=PHARMCAT_VERSION,
         ugt1a1_unread=ugt1a1_unread,
@@ -5321,6 +5391,7 @@ def run_genome(
         },
         version=pgx.annotations.created,
         frequencies=frequencies,
+        star=[(a, by_gene[a.gene], by_outside.get(a.gene)) for a in keyed],
     )
     # The level-3 annotations as research (slice 3f), left by gene, located as the first.
     research_left, research_answered = left_by_pharmcat(
@@ -5692,7 +5763,7 @@ def run_genome(
             # The calls and their grading: the call step, the calibration and the grading.
             calls_key=_key(
                 steps["call"].key,
-                json.dumps(calibration_record, sort_keys=True),
+                record_key(calibration_record),
                 _grading_key(grading),
                 # A file made without machine learning is graded by a bound of its own.
                 *([f"hard GQ {calls.DRAGEN_HARD_GQ}"] if older_scale else []),
@@ -5879,7 +5950,12 @@ def run_genome(
             for a, b, phase in json.loads(steps["phases"].path.read_text()):
                 phases[(_as_allele(a), _as_allele(b))] = Phase(phase)
 
-    one_sex = score_sex(sex, foundation.dosage, grading.dosage)
+    # On reads whose dosage step failed, two X are not known to be a woman's (BR-251).
+    one_sex = (
+        None
+        if cram is not None and foundation.dosage is None
+        else score_sex(sex, foundation.dosage, grading.dosage)
+    )
     prs_source = PrsSource(
         scores=prs.scores,
         results=prs_results,
@@ -6099,6 +6175,24 @@ def run_genome(
         "identity": f"{IDENTITY_TOOL}: {identity_text}",
         "reference": MASKED_REFERENCE,
     }
+    graded_with = {
+        "small_variants": calibration,
+        "hg002_cells": (calibration and calibration.extra) or None,
+        "stage3": stage3_table,
+        "deletions": deletion_table,
+        "cnv": slice3d_tables.cnv,
+        "insertions": slice3d_tables.insertions,
+        "paralogs": slice3d_tables.paralogs,
+        "slice3f": slice3f_table,
+    }
+    measured_on = {
+        bases
+        for name, table in graded_with.items()
+        if table is not None
+        for bases in library_bases(table_folder(lab, name)).values()
+    }
+    if cram is not None and (far := other_depth(metrics["total_bases"], measured_on)):
+        tools["other_depth"] = far
     if foreign is not None:
         # The file's caller, not this pipeline's DeepVariant.
         tools["calls_from"] = calls_from
@@ -6391,7 +6485,13 @@ def reads_step(
         except ToolMissing as e:
             raise RunRefused(str(e)) from e
         step = _cached(
-            work, "reads", READS_STEP_VERSION, [sha, samtools], names[0], build
+            work,
+            "reads",
+            READS_STEP_VERSION,
+            [sha, samtools],
+            names[0],
+            build,
+            same=[sha, _same_samtools(samtools)],
         )
     return step.path, step.path.with_name(names[1])
 
@@ -6583,6 +6683,8 @@ def _genome(args: argparse.Namespace) -> int:
                 " not assessed from this file; a run from DNBSEQ-T7 reads assesses them"
             )
     print(table)
+    if "other_depth" in tools:
+        print(calls.depth_said(tools["other_depth"]))
     print("QC: " + ", ".join(f"{k} {v:.4g}" for k, v in sorted(metrics.items())))
     print(f"population frequency: {faf.describe()}")
     print(f"identity: {tools.get('identity')}")

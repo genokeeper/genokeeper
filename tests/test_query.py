@@ -15,6 +15,7 @@ from genokeeper.calls import (
     OLDER_SCALE_NOTE,
     UNMASKED_REASON,
     built_from,
+    depth_said,
 )
 from genokeeper.carrier import genotype
 from genokeeper.cli import main
@@ -663,6 +664,17 @@ def test_grch38_row_on_a_sex_chromosome_is_noted(
     assert (HAPLOID_DOSAGE_NOTE in capsys.readouterr().out) is noted
 
 
+def test_a_gene_finds_an_event_that_names_it(con: duckdb.DuckDBPyConnection) -> None:
+    """A withheld megabase deletion is one statement without a gene of its own; a question
+    about any gene in its claim's `genes_hit` finds it, one about another does not."""
+    claim = {"schema": "genomelab.claim/1", "genes_hit": {"BRCA2": [2], "GJB2": [1]}}
+    row = Row("deletions:large:chr13:1-2", kind="unassessed", gene=None, level=None)
+    seed(con, [replace(row, claim=claim, reason="not graded")])
+    for gene, total in (("BRCA2", 1), ("gjb2", 1), ("CFTR", 0)):
+        found = query(con, None, Filters(gene=gene), list_unassessed=True)
+        assert found.unassessed["total"] == total, gene
+
+
 @pytest.mark.parametrize("text", ["ovarian", "LIKELY_PATH", "clinvar:41", "brca"])
 def test_text_searches_gene_condition_classification_and_id(
     con: duckdb.DuckDBPyConnection, text: str
@@ -868,6 +880,22 @@ def test_cli_query_says_when_the_run_was_built_from_a_vcf(
     con.close()
     assert main(["query", "--db", str(path)]) == 0
     assert capsys.readouterr().out.splitlines()[2] == OLDER_SCALE_NOTE
+
+
+def test_cli_query_says_once_that_the_rates_are_of_another_depth(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "genomelab.duckdb"
+    con = connect(path)
+    seed(con, [Row("clinvar:96", pos=1096), Row("clinvar:97", pos=1097)])
+    tools = json.dumps({**TOOLS, "other_depth": "90 vs 120"})
+    con.execute("UPDATE run SET tools = ?", [tools])
+    con.close()
+    assert main(["query", "--db", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert out.splitlines()[1] == depth_said("90 vs 120")
+    assert out.count("another depth") == 1
+    assert "90 billion bases here, 120 in the calibration samples" in out
 
 
 def test_cli_query_prints_unassessed_counts_and_lists_them_on_request(

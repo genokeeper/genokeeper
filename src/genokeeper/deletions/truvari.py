@@ -106,6 +106,7 @@ def read_union(
                 d,
                 callers={**d.callers, **partner.callers},
                 depth_ratio=partner.depth_ratio,
+                depth_counts=partner.depth_counts,
             )
         )
     return [

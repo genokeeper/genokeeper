@@ -43,15 +43,15 @@ BLOODGROUP_TOOL = "rbceq2"
 NOT_CLINICAL = "not for clinical use: a transfusion is always cross-matched by serology"
 RH_REASON = (
     "not covered: RhD and RHCE need copy number that short reads do not give"
-    " (RBCeq2 2.4.4); RhD zygosity is stated under RHD"
+    " (RBCeq2 2.4.5); RhD zygosity is stated under RHD"
 )
 MNS_REASON = (
     "not covered: MNS depends on GYPA/GYPB hybrid genes that the truth genomes do not"
     " carry, so it cannot be checked here"
 )
 HPA_REASON = (
-    "not covered: RBCeq2 2.4.4's platelet-antigen positions are GRCh37 coordinates in"
-    " its GRCh38 table"
+    "not covered: genokeeper has not checked RBCeq2 2.4.5's corrected platelet-antigen"
+    " positions against the truth genomes"
 )
 UNCOVERED = (
     "genotype unknown at {positions}: RBCeq2 would read a no-call as the reference"

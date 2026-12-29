@@ -1,4 +1,4 @@
-"""Blood groups by RBCeq2 2.4.4 (slice 3f, "Blood groups"; rulings R8, R9, R10).
+"""Blood groups by RBCeq2 2.4.5 (slice 3f, "Blood groups"; rulings R8, R9, R10).
 
 `fixtures/hg002/hg002.rbceq2_*.tsv.txt` are RBCeq2's three tables on HG002's GIAB v5.0q
 truth genotypes at the packaged positions, run without `--HPAs` (Task 5): 51 systems called,

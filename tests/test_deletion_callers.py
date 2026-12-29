@@ -9,22 +9,26 @@ under test."""
 import gzip
 import threading
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
+from genokeeper.config import load_grading
 from genokeeper.deletions import callers
 from genokeeper.deletions.callers import (
     caller_filter,
     caller_min_length,
     deletions_only,
     filter_expression,
+    over_readable,
     read_deletions,
     read_records,
     run_delly,
     run_dysgu,
 )
 from genokeeper.deletions.exons import PRIMARY
+from genokeeper.deletions.screen import Deletion
 
 FIXTURES = Path(__file__).parent / "fixtures" / "hg002"
 DELLY = FIXTURES / "hg002.delly.vcf.txt"
@@ -107,6 +111,58 @@ def test_delly_depth_ratio(tmp_path: Path) -> None:
     assert hand.callers == {"delly": "DEL00000002 QUAL 960"}
     assert flanks_zero.depth_ratio is None
     assert left_zero.depth_ratio is None
+
+
+MEGABASE = replace(load_grading().deletions, depth_decides_from=60)
+
+
+def _counted(pos: int, end: int, *counts: int) -> Deletion:
+    """A DELLY call with its reads inside, on the left and on the right."""
+    ratio = counts[0] / (counts[1] + counts[2]) if counts[1] and counts[2] else None
+    d = Deletion("chr1", pos, end, "A", "0/1", {"delly": "1 QUAL 9"}, ratio)
+    return replace(d, depth_counts=(counts[0], counts[1], counts[2]))
+
+
+def test_megabase_ratio_leaves_out_bases_no_read_covers(tmp_path: Path) -> None:
+    """BR-044: DELLY's ratio is over the whole call and half its length on each side. From
+    a megabase on (60 bases here), the N bases in either are left out where that raises it.
+    A shorter call's ratio stays DELLY's, and so does one with nothing readable inside."""
+    fasta = tmp_path / "ref.fa"
+    # 100 readable, 60 N, 240 readable: a call at 100-200 has 40 of its 100 bases readable.
+    fasta.write_text(">chr1\n" + "A" * 100 + "N" * 60 + "a" * 240 + "\n")
+    d = _counted(100, 200, 40, 50, 50)  # one read a base everywhere: nothing is lost
+    all_n = _counted(100, 160, 4, 5, 5)
+    dysgu = replace(d, depth_ratio=None, depth_counts=None)
+    fixed = over_readable([d, all_n, dysgu], fasta, MEGABASE)
+    assert [f.depth_ratio for f in fixed] == [pytest.approx(1.0), 0.4, None]
+    longer = replace(MEGABASE, depth_decides_from=101)
+    assert over_readable([d], fasta, longer) == [d]
+
+
+@pytest.mark.parametrize(
+    ("pos", "end", "counts", "ratio"),
+    [
+        # One lost copy that ends 10 bases before the chromosome's end, and one that reaches
+        # the N bases there, where DELLY counts no read and gives no ratio.
+        (200, 300, (50, 50, 10), 0.5),
+        (210, 310, (50, 50, 0), 0.5),
+        # The same places with nothing lost.
+        (200, 300, (100, 50, 10), 1.0),
+        (210, 310, (100, 50, 0), 1.0),
+        # Nothing lost beside a gap whose few readable bases are repeats with many reads (as
+        # on HG002's chr2): the side the reads cover decides, not the pile beside the gap.
+        (200, 300, (100, 50, 100), 1.0),
+        # Both sides covered well enough: DELLY's own ratio.
+        (100, 200, (50, 50, 50), 0.5),
+    ],
+)
+def test_a_megabase_beside_a_chromosomes_end_is_read_from_its_other_side(
+    tmp_path: Path, pos: int, end: int, counts: tuple[int, int, int], ratio: float
+) -> None:
+    fasta = tmp_path / "ref.fa"
+    fasta.write_text(">chr1\n" + "A" * 310 + "N" * 10 + "\n")
+    (fixed,) = over_readable([_counted(pos, end, *counts)], fasta, MEGABASE)
+    assert fixed.depth_ratio == pytest.approx(ratio)
 
 
 def test_deletions_only_measures_from_ref(tmp_path: Path) -> None:

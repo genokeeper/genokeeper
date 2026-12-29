@@ -17,16 +17,16 @@ Where the space goes. The numbers are approximate; each names its source.
 | HG003's download (steps 7 to 8) | the lab | 147 GB | the bootstrap |
 | HG004's download (step 7, while it is cut down) | the lab | 144 GB | the bootstrap |
 | HG002's cut-down reads | the lab | 170 GB | the bootstrap |
-| HG003's and HG004's cut-down reads | the lab | F each | they hold your run's bases |
+| HG003's and HG004's cut-down reads | the lab | 85 GB each | they hold 120 billion bases, as each of HG002's two does |
 | four aligned reference libraries | the lab | 45 GB each | a rough estimate, not measured by the code |
 
 HG002's 170 GB for two cut-down pairs suggests F is about 85 GB for a 30x run.
 
 - **Peak:** in step 8, just before `calibrate` deletes HG003's download. On disk then: the lab,
   the images, your FASTQ and run, HG003's download and its cut-down reads, HG002's and HG004's
-  cut-down reads, and three aligned libraries. That is about 700 GB plus 3F, so about 950 GB.
+  cut-down reads, and three aligned libraries. That is about 870 GB plus F, so about 950 GB.
   Keep 1 TB free.
-- **After calibration:** about 600 GB plus 3F, so about 850 GB.
+- **After calibration:** about 770 GB plus F, so about 850 GB.
 - **After freeing what is listed below:** about 430 GB plus F, so about 0.5 TB.
 
 May be deleted once `genokeeper calibrate` says every table is current:
@@ -166,4 +166,3 @@ stopped, and finished steps are not redone.
 lists the inputs of every step whatever `--with-…` flags you give it (only LitVar2's file and
 ClinVar's citations wait for `--with-publications`), and the reference samples (HG002,
 HG003, HG004 and their truth sets) come in step 7. Their lines go once step 7 has fetched them.
-HG002's and HG004's cut-down reads stay listed until a first run has recorded your bases.

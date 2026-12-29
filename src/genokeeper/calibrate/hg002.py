@@ -18,6 +18,9 @@ deleted. The records and their folders are `genokeeper.calibrate.records`', re-e
     python -m genokeeper.calibrate.hg002 clean {hg003,hg004,pcr,pcrfree}
     python -m genokeeper.calibrate.hg002 accept hg004   # HG004's SNP F1 against its truth
     python -m genokeeper.calibrate.hg002 layout    # key, sample, aligned.json, the pair
+
+`--platform illumina` before the command works on Google's public Illumina libraries of the
+same samples (`ILLUMINA_LIBRARIES`), HG003's among them, in a folder of their own.
 """
 
 import argparse
@@ -33,13 +36,16 @@ import subprocess
 import sys
 import threading
 import time
+import zlib
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import IO
 
-from genokeeper.calibrate import hg004_truth, layout, realign, rtg_path
+from genokeeper import calibrate
+from genokeeper.align import DNBSEQ, ILLUMINA, PlatformRefused, judge_platform
+from genokeeper.calibrate import TARGET_BASES, hg004_truth, layout, realign, rtg_path
 from genokeeper.calibrate.measure import count_cells
 from genokeeper.calibrate.records import (
     ALIGNED,
@@ -48,6 +54,7 @@ from genokeeper.calibrate.records import (
     RECORDED,
     Record,
     Replaced,
+    cli,
     hg002_dir,
     label,
     library_dir,
@@ -63,6 +70,7 @@ from genokeeper.calibrate.records import (
 from genokeeper.calibrate.sample import (
     SEED,
     align_sample,
+    check_sampler,
     downsample,
     recall_sample,
     run_sample,
@@ -71,7 +79,7 @@ from genokeeper.calibrate.sample import (
 from genokeeper.config import Paths, load_paths, unmasked_fasta
 from genokeeper.genotype.reliability import StrataIndex
 from genokeeper.masking import load_correct_copies, load_mask
-from genokeeper.pipeline import RunRefused, calling_inputs, recorded_bases
+from genokeeper.pipeline import RunRefused, calling_inputs
 from genokeeper.regions import read_bed, subtract
 from genokeeper.sex import Sex
 from genokeeper.tools import ToolFailed, ToolMissing, gated, require
@@ -93,9 +101,11 @@ __all__ = [
 
 CHUNK_BYTES = 64 * 2**20
 BGZIP_THREADS = 4
-# `fetch`'s exit status before `genokeeper run` recorded the bases a library is downsampled
-# to: the bootstrap goes on to its later steps rather than stopping (its step_hg002, step_hg004).
+# An exit status the bootstrap still reads (its step_hg002, step_hg004), from when `fetch`
+# waited for a run's bases. Nothing returns it now.
 NOT_YET = 3
+# The start of a library's first file, enough for thousands of reads.
+_FIRST_BYTES = 2**20
 # Redirects are followed (BR-053), but may not leave HTTPS, which every address here uses.
 _CURL = ["curl", "-fsSL", "--proto-redir", "=https", "--retry", "5"]
 _CURL += ["--retry-all-errors"]
@@ -202,15 +212,71 @@ HG004 = Library(
 SAMPLE_LIBRARIES: dict[str, Library] = {**LIBRARIES, "hg004": HG004}
 
 
+def _google(
+    name: str,
+    file: str,
+    md5s: tuple[str, str],
+    sizes: tuple[int, int],
+    *,
+    sample: str = "HG002",
+    sex: Sex = "male",
+    calls: bool = True,
+) -> Library:
+    urls = (f"{_GOOGLE}/{file}.R1.fastq.gz", f"{_GOOGLE}/{file}.R2.fastq.gz")
+    return Library(name, file, urls, md5s, sizes, None, sample, sex, calls)
+
+
+# The trio on a NovaSeq 6000 (2 x 151 bp) from Google's public bucket brain-genomics-public:
+# the deepest set of each, which all hold more than `TARGET_BASES`. md5s and sizes as the
+# bucket's own headers give them, read 2026-12-27; it publishes no base count.
+_GOOGLE = "https://storage.googleapis.com/brain-genomics-public/research/sequencing/fastq/novaseq"
+ILLUMINA_LIBRARIES: dict[str, Library] = {
+    "pcrfree": _google(
+        "pcrfree",
+        "wgs_pcr_free/50x/HG002.novaseq.pcr-free.50x",
+        ("0203a3e0e3e8801d3f055394430369ce", "bd3d50e0a301f2d595897ce70ed3b8ee"),
+        (47917822631, 49732478780),
+    ),
+    "pcr": _google(
+        "pcr",
+        "wgs_pcr_plus/40x/HG002.novaseq.pcr-plus.40x",
+        ("ce766788380b72609f3a04db305a2f1b", "2a4ee31696c189edfd84c3e90e13aea4"),
+        (35174127216, 36286847915),
+        calls=False,
+    ),
+    "hg003": _google(
+        "hg003",
+        "wgs_pcr_free/50x/HG003.novaseq.pcr-free.50x",
+        ("59ee75c059dfac99fc79ef4179fec54c", "ac623a1182b9248313c3bb54173467ff"),
+        (45711082906, 47618431220),
+        sample="HG003",
+    ),
+    "hg004": _google(
+        "hg004",
+        "wgs_pcr_free/50x/HG004.novaseq.pcr-free.50x",
+        ("d99fc43a3ae9494bb1d26f8632b6dbac", "5c4f6f505bde2e7406fdf6bb23f2fb6f"),
+        (44321256211, 45907429961),
+        sample="HG004",
+        sex="female",
+    ),
+}
+
+
+def libraries() -> dict[str, Library]:
+    """The libraries fetched here, of the platform this process works on (DNBSEQ's HG003 is
+    the bootstrap's)."""
+    return SAMPLE_LIBRARIES if calibrate.platform == DNBSEQ else ILLUMINA_LIBRARIES
+
+
 def library_sex(key: str) -> Sex:
     """The sex of the sample behind `key` (HG003, the trio's father, is male)."""
-    return "male" if key == "hg003" else SAMPLE_LIBRARIES[key].sex
+    return "male" if key == "hg003" else libraries()[key].sex
 
 
 def downsampled_pair(lab: Path, library: str) -> tuple[Path, Path]:
     """Where `fetch` puts the library's downsampled FASTQ pair."""
     folder = library_dir(lab, library) / "downsampled"
-    urls = SAMPLE_LIBRARIES[library].urls
+    urls = libraries()[library].urls
     first, second = (folder / url.rsplit("/", 1)[1] for url in urls)
     return first, second
 
@@ -486,6 +552,7 @@ def downsample_fastq(
     exits 0 on a gzip cut short). Raises `ToolFailed`, `ToolMissing` and `RunRefused` (too
     little free disk for the output); hidden leftovers of an earlier run are removed."""
     require("gzip", "seqtk", "bgzip")
+    check_sampler()
     out.parent.mkdir(parents=True, exist_ok=True)
     for old in out.parent.glob(f".{out.name}.*"):
         shutil.rmtree(old) if old.is_dir() else old.unlink()
@@ -566,6 +633,30 @@ def fetch(
     return outs
 
 
+def check_first_reads(library: Library) -> None:
+    """The platform gate on the first reads of the library's first file, before hours of
+    download (BR-045); `RunRefused` on reads of another platform."""
+    url = library.urls[0]
+    command = [*_CURL, *_STALL, "-r", f"0-{_FIRST_BYTES - 1}"]
+    # A server that ignores the range is cut off, not read whole into memory.
+    command += ["--max-filesize", str(_FIRST_BYTES), url]
+    require("curl")
+    got = subprocess.run(command, check=False, capture_output=True)
+    if got.returncode != 0:
+        raise ToolFailed(got.returncode, command, None, got.stderr.decode())
+    left, text = got.stdout, b""
+    while left:  # one gzip member after another, the last one cut short
+        member = zlib.decompressobj(wbits=31)
+        text += member.decompress(left)
+        left = member.unused_data
+    lines = text.decode().split("\n")
+    records = ((lines[i], lines[i + 3]) for i in range(0, len(lines) - 4, 4))
+    try:
+        judge_platform(records, Path(url), wanted=calibrate.platform)
+    except PlatformRefused as e:
+        raise RunRefused(str(e)) from e
+
+
 def _fetch_command(args: argparse.Namespace) -> int:
     paths = load_paths()
     record = read_record(paths.lab, args.library)
@@ -581,18 +672,17 @@ def _fetch_command(args: argparse.Namespace) -> int:
                 f" fetched: {realign_hint(paths.lab, args.library)}"
             )
         return 0
-    target = recorded_bases(paths.reports)
-    if target is None:
-        print(
-            f"hg002 fetch: no recorded bases for your run to downsample {label(args.library)}"
-            " to: run genokeeper run, then rerun scripts/bootstrap.sh with this flag",
-            file=sys.stderr,
+    library = libraries().get(args.library)
+    if library is None:
+        raise RunRefused(
+            "HG003's DNBSEQ reads come with scripts/bootstrap.sh --with-calibration"
         )
-        return NOT_YET
+    check_first_reads(library)
+    check_sampler()
     fetch(
         paths.lab,
-        SAMPLE_LIBRARIES[args.library],
-        target_bases=target,
+        library,
+        target_bases=TARGET_BASES,
         connections=args.connections,
     )
     return 0
@@ -630,7 +720,7 @@ def _recall_command(args: argparse.Namespace) -> int:
 def _calls(key: str) -> bool:
     """Whether DeepVariant calls `key`'s library (HG003 is called; HG002 pcr is aligned
     only)."""
-    return key == "hg003" or SAMPLE_LIBRARIES[key].calls
+    return key == "hg003" or libraries()[key].calls
 
 
 def _align(
@@ -689,7 +779,7 @@ def _align_command(args: argparse.Namespace) -> int:
     pair = downsampled_pair(paths.lab, key)
     if not all(p.is_file() for p in pair):
         fix = (
-            f"run `python -m genokeeper.calibrate.hg002 fetch {key}`"
+            f"run `{cli()} fetch {key}`"
             if old is None
             else realign_hint(paths.lab, key)  # `fetch` skips any record
         )
@@ -716,7 +806,8 @@ def _realign_command(args: argparse.Namespace) -> int:
             f" ({library_dir(lab, key) / ALIGNED}); nothing to re-align"
         )
         return 0
-    calling_inputs(lab)  # the masked FASTA and its index refuse here, not hours later
+    # The masked FASTA and its index refuse here, not hours later.
+    calling_inputs(lab, calibrate.platform)
     pair = realign.hg003_pair(lab) if key == "hg003" else downsampled_pair(lab, key)
     threads = args.threads or os.cpu_count() or 4
     cram, fasta = Path(old.cram), unmasked_fasta(lab)
@@ -762,8 +853,8 @@ def _clean_command(args: argparse.Namespace) -> int:
     if record is None or not on_this_reference(lab, record):
         fix = "align" if key == "hg004" else "realign"
         raise RunRefused(
-            f"{label(key)} is not aligned on this reference; run `python -m"
-            f" genokeeper.calibrate.hg002 {fix} {key}` first: clean deletes only what a"
+            f"{label(key)} is not aligned on this reference; run"
+            f" `{cli()} {fix} {key}` first: clean deletes only what a"
             " current record replaced"
         )
     if key == "hg004":
@@ -833,8 +924,7 @@ def _accept_command(args: argparse.Namespace) -> int:
     record = read_record(lab, args.library)
     if record is None or record.gvcf is None or not Path(record.gvcf).is_file():
         raise RunRefused(
-            f"{label(args.library)} is not called; run"
-            f" `python -m genokeeper.calibrate.hg002 align {args.library}`"
+            f"{label(args.library)} is not called; run `{cli()} align {args.library}`"
         )
     if not on_this_reference(lab, record):
         raise RunRefused(
@@ -862,8 +952,8 @@ def _layout_command(_args: argparse.Namespace) -> int:
     line; `-` for a pair with no fixed name (HG003's)."""
     lab = load_paths().lab
     for key in RECORDED:
-        if key in SAMPLE_LIBRARIES:
-            sample = SAMPLE_LIBRARIES[key].sample
+        if key in libraries():
+            sample = libraries()[key].sample
             first, second = (str(p) for p in downsampled_pair(lab, key))
         else:
             sample, first, second = label(key), "-", "-"
@@ -873,9 +963,10 @@ def _layout_command(_args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m genokeeper.calibrate.hg002")
+    parser.add_argument("--platform", choices=(DNBSEQ, ILLUMINA), default=DNBSEQ)
     sub = parser.add_subparsers(dest="command", required=True)
     for name, handler, keys in (
-        ("fetch", _fetch_command, SAMPLE_LIBRARIES),
+        ("fetch", _fetch_command, RECORDED),
         ("align", _align_command, SAMPLE_LIBRARIES),
         ("realign", _realign_command, [*LIBRARIES, "hg003"]),
         ("recall", _recall_command, RECORDED),
@@ -893,6 +984,7 @@ def main(argv: list[str] | None = None) -> int:
     accept.set_defaults(handler=_accept_command)
     sub.add_parser("layout").set_defaults(handler=_layout_command)
     args = parser.parse_args(argv)
+    calibrate.platform = args.platform
     try:
         return args.handler(args)
     except (RunRefused, ValueError, ToolFailed, ToolMissing) as e:

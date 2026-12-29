@@ -232,6 +232,25 @@ def shown(call: HlaCall | None) -> str:
     return "no call" if call is None else "/".join(a or "?" for a in call)
 
 
+def agree_on(callers: Mapping[str, str], alleles: Sequence[str]) -> bool:
+    """Whether the two callers, as `OutsideCall.callers` shows them (`shown`), name the same
+    status, positive or negative, at every one of `alleles`. `hla_outside` asks that only at
+    `PGX_HLA`'s alleles; a type outside them is asked here."""
+
+    def parse(text: str) -> HlaCall | None:
+        if text == "no call":
+            return None
+        first, second = (None if a == "?" else a for a in text.split("/"))
+        return first, second
+
+    if len(callers) != 2 or not alleles:
+        return False
+    one, two = (parse(text) for text in callers.values())
+    return all(
+        (st := status(one, a)) != "unknown" and st == status(two, a) for a in alleles
+    )
+
+
 def hla_outside(
     opt: Mapping[str, HlaCall], t1k: Mapping[str, HlaCall]
 ) -> list[OutsideCall]:

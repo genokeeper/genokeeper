@@ -1,4 +1,4 @@
-"""DELLY 2.7.0 and Dysgu 1.9.0 on the CRAM, and their deletions read as `Deletion`s (slice 3b).
+"""DELLY 2.7.0 and Dysgu 1.10.0 on the CRAM, and their deletions read as `Deletion`s (slice 3b).
 
 Both run offline in their images (`containers.IMAGES`, built from docker/) behind the core
 gate, on the CRAM, its index and the FASTA (with its `.fai`) mounted read-only and one output
@@ -12,7 +12,7 @@ runs natively (`run_tool`), as 3a's wrappers run samtools.
 
 Coordinates are `Deletion`'s: `pos` is the base before the deletion, `end` its last deleted
 base. A sequence-resolved record's end comes from its REF (`POS + len(REF) - 1`), whatever its
-`INFO/END` says: Dysgu 1.9.0 sets `END` (and `SVLEN`) one base past its own REF, on 355 of 355
+`INFO/END` says: Dysgu (1.9.0 and 1.10.0) sets `END` (and `SVLEN`) one base past its own REF, on 355 of 355
 of HG002's chr20 deletions (plan Task 9, measured 2026-10-28); a symbolic record's is its
 `INFO/END`.
 
@@ -26,8 +26,12 @@ bound.
 """
 
 from collections.abc import Collection, Iterator, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 
+import pysam
+
+from genokeeper.config import DeletionThresholds
 from genokeeper.containers import run_container
 from genokeeper.deletions.screen import Deletion
 from genokeeper.parallel import map_until_failure
@@ -291,14 +295,65 @@ def _info(text: str) -> dict[str, str]:
     return {name: value for name, _, value in pairs}
 
 
-def depth_ratio(values: Mapping[str, str]) -> float | None:
-    """DELLY's read count inside the deletion over its two flanks' together (`RC`, `RCL`,
-    `RCR` at v2.7.0); None when a field is missing or a flank count is 0."""
+def depth_counts(values: Mapping[str, str]) -> tuple[int, int, int] | None:
+    """DELLY's read counts inside the call, on its left and on its right (`RC`, `RCL`, `RCR`
+    at v2.7.0); None when a field is missing."""
     try:
-        inside, left, right = (int(values[k]) for k in ("RC", "RCL", "RCR"))
+        return int(values["RC"]), int(values["RCL"]), int(values["RCR"])
     except KeyError, ValueError:
         return None
-    return None if left == 0 or right == 0 else inside / (left + right)
+
+
+def depth_ratio(counts: tuple[int, int, int] | None) -> float | None:
+    """The reads inside over the two flanks' together; None without counts or when a flank
+    has none."""
+    if counts is None or 0 in counts[1:]:
+        return None
+    return counts[0] / (counts[1] + counts[2])
+
+
+def over_readable(
+    calls: Sequence[Deletion], fasta: Path, t: DeletionThresholds
+) -> list[Deletion]:
+    """`calls`, the `depth_ratio` of those of `depth_decides_from` or more taken over the
+    bases a read can cover (BR-044). DELLY counts reads over the whole call and over half its
+    length on each side, a chromosome's end or the FASTA's N bases (centromeres, gaps)
+    included: a false call over chr1's centromere had 0.69, and 1.05 here. Only ever raised:
+    beside a centromere the flank's readable part holds repeats with too many reads, and
+    leaving out its N bases took a false call on HG002's chr2 from 0.91 to 0.65.
+
+    Where the flanks have so few readable bases that one lost copy would not bring DELLY's
+    ratio below `max_depth_ratio` (a call that reaches a chromosome's end), the flank with
+    more of them is compared alone. A call with nothing readable to compare stays DELLY's."""
+    with pysam.FastaFile(str(fasta)) as reference:
+
+        def readable(chrom: str, start: int, end: int) -> int:
+            bases = reference.fetch(chrom, max(start, 0), end)
+            return len(bases) - bases.count("N") - bases.count("n")
+
+        def corrected(d: Deletion) -> Deletion:
+            if d.depth_counts is None or d.length < t.depth_decides_from:
+                return d
+            half = d.length // 2
+            inside = readable(d.chrom, d.pos, d.end)
+            flanks = (
+                readable(d.chrom, d.pos - half, d.pos),
+                readable(d.chrom, d.end, d.end + half),
+            )
+            if not inside or not any(flanks):
+                return d
+            reads, *beside = d.depth_counts
+            if sum(flanks) * t.max_depth_ratio <= inside / 2:
+                bases, count = max(zip(flanks, beside, strict=True))
+                if not count:
+                    return d
+                return replace(d, depth_ratio=reads / inside / (count / bases))
+            if d.depth_ratio is None:
+                return d
+            ratio = d.depth_ratio * max(sum(flanks) / inside, 1)
+            return replace(d, depth_ratio=ratio)
+
+        return [corrected(d) for d in calls]
 
 
 def _of_type(svtype: str, info: Mapping[str, str], ref: str, alt: str) -> bool:
@@ -363,6 +418,7 @@ def read_records(
             continue
         start = int(pos)
         end, svlen, lower_bound = _event(svtype, start, ref, alt, info)
+        counts = depth_counts(values) if caller == "delly" else None
         deletion = Deletion(
             chrom=chrom,
             pos=start,
@@ -370,10 +426,11 @@ def read_records(
             ref=ref[0],
             gt=values["GT"],
             callers={caller: f"{vid} QUAL {qual}"},
-            depth_ratio=depth_ratio(values) if caller == "delly" else None,
+            depth_ratio=depth_ratio(counts),
             svtype=svtype,
             svlen=svlen,
             lower_bound=lower_bound,
+            depth_counts=counts,
         )
         found.append((deletion, info))
     return found

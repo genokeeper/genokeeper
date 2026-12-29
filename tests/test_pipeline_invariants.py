@@ -59,6 +59,7 @@ from fixtures.genome_mini import (
     FakeVerifyBamID,
     FakeWhatsHap,
     GenomeLab,
+    dellys_ratio,
     write_calibration,
     write_cnv,
     write_deletions,
@@ -85,6 +86,7 @@ from fixtures.pharmgkb_mini import Ann, write_annotations
 from genokeeper import (
     checksum,
     cli,
+    containers,
     haplocheck,
     haplogroup,
     insertions,
@@ -105,6 +107,7 @@ from genokeeper.ancestry.build_fine import reference_dir as fine_reference_dir
 from genokeeper.annotate import vep
 from genokeeper.calibrate import (
     BENCH_BED,
+    TARGET_BASES,
     TRUTH_VCF,
     ancestry_fine,
     hg003_dir,
@@ -816,6 +819,7 @@ def genome(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Genome:
     monkeypatch.setattr(smn, "run_container", fake_slice3d.over(fake_stage3))
     monkeypatch.setattr(expansionhunter, "run_tool", fake_stage3.tool)
     fake_deletions = FakeDeletions()
+    monkeypatch.setattr(pipeline, "over_readable", dellys_ratio)
     for module in (deletion_callers, deletion_truvari):
         monkeypatch.setattr(module, "run_container", fake_slice3d.over(fake_deletions))
     for module in (cnv_callers, insertions, paralogs):
@@ -1443,7 +1447,7 @@ def _eh_line(vcf: str, varid: str, alt: str, sample: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-# The 22 loci written as not covered, each with its own reason whatever the run.
+# The 23 loci written as not covered, each with its own reason whatever the run.
 NOT_COVERED_IDS = {f"expansionhunter:{entry.gene}" for entry in NOT_COVERED}
 
 
@@ -1455,7 +1459,7 @@ def _assert_stage3_unassessed(genome: Genome, run_id: str, reason: str) -> None:
         rows, accounting = _stage3(con, run_id)
         inputs = _inputs_json(con, run_id)
     repeats = [r for r in rows.values() if r["source"] == "expansionhunter"]
-    assert len(repeats) == 48
+    assert len(repeats) == 49
     assert {r["kind"] for r in rows.values()} == {"unassessed"}
     assert NOT_COVERED_IDS <= set(rows)
     assert all(rows[i]["reason"].startswith("not covered:") for i in NOT_COVERED_IDS)
@@ -1472,7 +1476,7 @@ def _assert_stage3_unassessed(genome: Genome, run_id: str, reason: str) -> None:
     }
     assert genome.stage3.runs == {}
     assert accounting == {
-        "expansionhunter": (48, 0, 0, 0, 48),
+        "expansionhunter": (49, 0, 0, 0, 49),
         "smn": (1, 0, 0, 0, 1),
         "yleaf": (1, 0, 0, 0, 1),
     }
@@ -1526,7 +1530,7 @@ def test_calibrated_stage3_statements(
     watch items (their intervals reach past the normal range), AR withheld by the table;
     of the thirteen new loci seven normal (AFF2 "normal, … on the one X"), FMR1 and NOP56
     on too few spanning reads and four with two alleles of one length unassessed; RFC1 and
-    CFTR normal; the 22 not-covered loci unassessed; SMN1 two copies, reduced risk; the Y
+    CFTR normal; the 23 not-covered loci unassessed; SMN1 two copies, reduced risk; the Y
     haplogroup stated. No repeat statement is actionable, none a watch but the eleven's,
     TCF4's or PABPN1's; the accounting balances; the run records the table's versions,
     ExpansionHunter's build and the five images."""
@@ -1582,11 +1586,11 @@ def test_calibrated_stage3_statements(
     assert (y["kind"], y["topic"]) == ("finding", "ancestry")
     assert json.loads(y["claim"])["haplogroup"] == "J-C134621"
     assert not any(r["actionable"] for r in rows.values())
-    # 48 statements: 24 loci, RFC1, CFTR and 22 not covered. Watch: ATXN2, CACNA1A.
+    # 49 statements: 24 loci, RFC1, CFTR and 23 not covered. Watch: ATXN2, CACNA1A.
     # Normal: 8 of the eleven, the 7 new, RFC1 and CFTR (17). Unassessed: AR, FMR1, NOP56,
-    # PPP2R2B, JPH3, ZFHX3, THAP11 and the 22 (29).
+    # PPP2R2B, JPH3, ZFHX3, THAP11 and the 23 (30).
     assert accounting == {
-        "expansionhunter": (48, 0, 2, 17, 29),
+        "expansionhunter": (49, 0, 2, 17, 30),
         "smn": (1, 0, 0, 1, 0),
         "yleaf": (1, 1, 0, 0, 0),
     }
@@ -1622,7 +1626,7 @@ def test_rfc1_failure_unassessed_rest_written(genome: Genome, tmp_path: Path) ->
     assert rows["expansionhunter:CFTR-polyT-TG"]["kind"] == "non_finding"
     # The calibrated run's counts, under the shipped [dosage]: AFF2 unassessed by the X
     # dosage, RFC1 by the failure.
-    assert accounting["expansionhunter"] == (48, 0, 2, 15, 31)
+    assert accounting["expansionhunter"] == (49, 0, 2, 15, 32)
 
 
 def test_female_run_fmr1_two_x(
@@ -2151,7 +2155,7 @@ def test_calibrated_deletions_statements(
     ]
     assert len(listed) == 2
     tools_json = _tools(genome, run_id)
-    assert {tools_json[name] for name in DELETION_TOOLS} == {"2.7.0", "1.9.0", "5.5.0"}
+    assert {tools_json[name] for name in DELETION_TOOLS} == {"2.7.0", "1.10.0", "5.5.0"}
     assert inputs["deletions"] == {
         "table": genome.deletion_table.versions,
         "reason": None,
@@ -3179,19 +3183,26 @@ def test_run_phases_and_states_an_apoe_double_heterozygote(
         ("male", ONE_X, "finding", "shown in deciles"),
         ("female", TWO_X, "unassessed", "not applicable: this score is for men"),
         ("female", (1.0, 0.5), "unassessed", "sex undetermined"),
+        ("female", None, "unassessed", "sex undetermined"),
     ],
 )
 def test_a_score_for_men_follows_the_sex_the_run_measured(
     genome: Genome,
     monkeypatch: pytest.MonkeyPatch,
     sex: Literal["male", "female"],
-    ratios: tuple[float, float],
+    ratios: tuple[float, float] | None,
     kind: str,
     reason: str,
 ) -> None:
-    run_id = _run_genome(
-        genome, sex=sex, grading=_dosage_at(genome, monkeypatch, ratios)
-    )
+    """`ratios` None: the dosage step failed, so nothing says that two X are a woman's."""
+    grading = _dosage_at(genome, monkeypatch, ratios or TWO_X)
+    if ratios is None:
+
+        def fail(*_a: object, **_k: object) -> None:
+            raise tools.ToolFailed(1, ["mosdepth"], "", "boom")
+
+        monkeypatch.setattr(pipeline, "measure_ratios", fail)
+    run_id = _run_genome(genome, sex=sex, grading=grading)
     with connect(genome.store) as con:
         rows = con.execute(
             "SELECT kind, reason, effect->'score'->>'percentile' FROM statement"
@@ -3951,14 +3962,21 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     # [dosage], one more than the slice-3e plan counted; seven of the thirteen slice-3e
     # loci (FMR1 and AFF2 by the X dosage, which that [dosage] leaves unmeasured; NOP56
     # on too few spanning reads; PPP2R2B, JPH3, ZFHX3 and THAP11 with two alleles of one
-    # length); the 22 not-covered loci: 7 + 1 + 1 + 7 + 22; each condition no polygenic
+    # length); the 23 not-covered loci: 7 + 1 + 1 + 7 + 23; each condition no polygenic
     # score covers; slice 3d's genes not covered (`sources.paralogs.NOT_COVERED`); and
     # slice 3f's 80 without a slice 3f table: 14 HLA (its three disease associations are
     # a research layer), HHV-6, ROH, 48 blood groups, the three gated ancestry statements
     # and the thirteen traits (no site of theirs on the mini contigs). The scores for one sex
     # are unassessed too: the mini genome's X and Y depths show neither.
     uncovered = len(load_not_covered()) + len(PARALOG_NOT_COVERED) + ONE_SEX_SCORES
-    assert result["unassessed"]["total"] == 38 + 80 + uncovered
+    # And DELLY's one megabase call over a screen gene that its depth contradicts.
+    large = [
+        s
+        for s in result["unassessed_sites"]
+        if s["id"].startswith("deletions:large:chr20:")
+    ]
+    assert len(large) == 1
+    assert result["unassessed"]["total"] == 39 + 80 + uncovered + len(large)
     # No source gives an absolute effect.
     effect_keys = {p for p in CONTRACT if p.startswith("effect.absolute.")}
     finding_only = {"finding"}  # `show`'s wrapper key, not part of `query`
@@ -3974,7 +3992,8 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
             part: [
                 f
                 for f in result[part]
-                if not {s["source"] for s in f["sources"]} & SLICE3D_TOOLS
+                if not {s["source"] for s in f["sources"]}
+                & {*SLICE3D_TOOLS, "deletions"}
             ]
             for part in ("findings", "unassessed_sites")
         },
@@ -4086,8 +4105,8 @@ def test_a_replaced_checkpoint_refuses_the_table(genome: Genome) -> None:
 
 
 def test_run_refuses_without_calibration(genome: Genome) -> None:
-    """Without a table the run aligns and measures QC, recording the sample's bases
-    (what `genokeeper calibrate` downsamples HG003 to), and refuses before calling."""
+    """Without a table the run aligns and measures QC, which it keeps, and refuses before
+    calling."""
     shutil.rmtree(table_dir(genome.lab.paths.lab))
     with pytest.raises(
         RunRefused,
@@ -4095,7 +4114,6 @@ def test_run_refuses_without_calibration(genome: Genome) -> None:
     ):
         _run_genome(genome)
     assert genome.deepvariant.calls == 0 and not genome.store.exists()
-    assert pipeline.recorded_bases(genome.lab.paths.reports) == 2 * 400 * READ
     write_calibration(genome.lab, genome.lab.paths.repo / "calibration-scratch")
     (layout(genome.lab.paths.lab)["truth"] / BENCH_BED).unlink()
     shutil.rmtree(genome.lab.paths.reports / "work" / "align")
@@ -4125,6 +4143,13 @@ def test_open_cells_stale_is_not_a_refusal(genome: Genome) -> None:
     write_cells(cells_dir(lab), dict.fromkeys(regions, genome.table), regions)
     extra, reason = open_cells(lab, versions)
     assert reason is None and [part.haploid for part in extra] == [True, False]
+    # samtools 1.25 writes what 1.24 does (`SAME_MEASURE`).
+    older = CalibrationTable(
+        cells=genome.table.cells, versions={**versions, "samtools": "1.24"}
+    )
+    write_cells(cells_dir(lab), dict.fromkeys(regions, older), regions)
+    assert open_cells(lab, {**versions, "samtools": "1.25"})[1] is None
+    write_cells(cells_dir(lab), dict.fromkeys(regions, genome.table), regions)
     assert extra[0].regions.flags_at("chrX", 500) and not extra[1].regions.flags_at(
         "chrX", 500
     )
@@ -4138,6 +4163,88 @@ def test_open_cells_stale_is_not_a_refusal(genome: Genome) -> None:
         }
         for part in (HAPLOID, ONLY)
     }
+
+
+def test_a_run_does_not_use_cells_cut_by_other_regions(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What `calibrate` calls stale and a run can compute, a run does not grade with
+    (BR-143): `[par]`, HG003's benchmark and HG002's alignment. The v5.0q files, which a run
+    does not need, are not asked for."""
+    lab = genome.lab.paths.lab
+    write_record(
+        lab,
+        "pcrfree",
+        Record(
+            cram="x",
+            key="k",
+            metrics={},
+            gvcf=None,
+            reference_sha256=None,
+            accepted=True,
+            snp_f1=None,
+            replaced=None,
+        ),
+    )
+    regions = {part: [("chr1", 0, 1000)] for part in (HAPLOID, ONLY, SHARED)}
+    current = {
+        "pcrfree": "k",
+        "par": json.dumps(load_grading().par, sort_keys=True),
+        "hg003_benchmark": sha256_file(layout(lab)["truth"] / BENCH_BED),
+        "v5_truth": "not asked for",
+    }
+    for other in (None, "pcrfree", "par", "hg003_benchmark"):
+        recorded = current if other is None else {**current, other: "earlier"}
+        write_calibration_table(
+            lab,
+            "hg002_cells",
+            lambda s: write_cells(s, dict.fromkeys(regions, genome.table), regions),
+            {**genome.table.versions, **recorded},
+        )
+        extra, reason = open_cells(lab, genome.table.versions)
+        if other is None:
+            assert reason is None and len(extra) == 2
+        else:
+            assert extra == ()
+            assert reason == f"HG002 cells measured under other versions: {other}"
+    # Made on Linux: refused by name until the list holds it, and then not held to this
+    # Mac's own alignment of HG002, which it was not cut from.
+    monkeypatch.setattr(containers, "AMD64", True)
+    write_calibration_table(
+        lab,
+        "hg002_cells",
+        lambda s: write_cells(s, dict.fromkeys(regions, genome.table), regions),
+        {**genome.table.versions, **current, "pcrfree": "Linux's"},
+    )
+    monkeypatch.setattr(containers, "AMD64", False)
+    extra, reason = open_cells(lab, genome.table.versions)
+    assert extra == ()
+    assert reason == "HG002 cells measured under other versions: machine, pcrfree"
+    monkeypatch.setattr(tables, "LINUX_TABLES_ON_A_MAC", frozenset({"hg002_cells"}))
+    extra, reason = open_cells(lab, genome.table.versions)
+    assert reason is None and len(extra) == 2
+
+
+def test_a_run_far_from_the_calibration_s_depth_says_so_once(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In the run's tools, by every table the run graded with, and on no call."""
+    lab = genome.lab.paths.lab
+    ours = 2 * 400 * READ
+    monkeypatch.setattr(pipeline, "other_depth", lambda o, m: f"{o:.0f} vs {sorted(m)}")
+    for name, bases in (("small_variants", ours), ("deletions", 2 * ours)):
+        (tables.folder(lab, name) / tables.BASES).write_text(json.dumps({"x": bases}))
+    (stale := tables.folder(lab, "ancestry_fine")).mkdir(parents=True)
+    (stale / tables.BASES).write_text(json.dumps({"x": 7}))  # a table no run opened
+    run_id = _run_genome(genome)
+    assert _tools(genome, run_id)["other_depth"] == f"{ours} vs {[ours, 2 * ours]}"
+    with connect(genome.store) as con:
+        said = con.execute("SELECT warnings FROM call WHERE run_id = ?", [run_id])
+        assert not any(
+            "another depth" in w for (ws,) in said.fetchall() for w in ws or []
+        )
+    monkeypatch.setattr(pipeline, "other_depth", lambda _o, _m: None)
+    assert "other_depth" not in _tools(genome, _run_genome(genome))
 
 
 def test_hg002_cells_stale_when_their_regions_change(
@@ -4383,8 +4490,7 @@ def test_calibration_versions_come_from_the_pipeline(genome: Genome) -> None:
 def test_calibrate_writes_a_table_the_run_accepts(
     genome: Genome, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """`genokeeper calibrate` downsamples HG003 to the bases the user's run recorded,
-    runs it through the run's steps, checks its inferred sex is male, scores it and
+    """`genokeeper calibrate` downsamples HG003 to the target, with no run needed, runs it through the run's steps, checks its inferred sex is male, scores it and
     writes the table with the versions the run computes: a run then accepts it. Its
     downsampling, sex and scoring (rtg) are faked; their own tests run them for real."""
     lab = genome.lab.paths.lab
@@ -4425,7 +4531,7 @@ def test_calibrate_writes_a_table_the_run_accepts(
             cli.main(["calibrate", "--only", "small_variants", "--threads", "2"]) == 2
         )
         lines = capsys.readouterr().err.strip().splitlines()
-        said = [x for x in lines if not x.startswith("genokeeper: aligning with ")]
+        said = [x for x in lines if not x.startswith("genokeeper: ")]  # progress
         assert len(said) == 1 and not table_dir(lab).exists(), lines
         assert said[0].startswith("genokeeper calibrate: ")
         assert re.search(match, said[0]), said
@@ -4434,11 +4540,10 @@ def test_calibrate_writes_a_table_the_run_accepts(
     monkeypatch.setattr(calibrate_build, "downsample", failed)
     monkeypatch.setattr(calibrate_build, "load_paths", lambda: genome.lab.paths)
     monkeypatch.setattr(calibrate_build, "load_grading", _grading)
-    refused("no run of your FASTQ has recorded its bases.*genokeeper run")
     with pytest.raises(
         RunRefused, match="is not calibrated: run `genokeeper calibrate`"
     ):
-        _run_genome(genome)  # records the user's bases, then refuses
+        _run_genome(genome)
     refused("cannot downsample")
     assert all(f.is_file() for f in full)  # a failed downsample deletes nothing
     monkeypatch.setattr(calibrate_build, "downsample", downsample)
@@ -4455,7 +4560,7 @@ def test_calibrate_writes_a_table_the_run_accepts(
         )
         == 0
     )
-    assert targets == [2 * 400 * READ]  # once: a rerun reuses the downsampled pair
+    assert targets == [TARGET_BASES]  # once: a rerun reuses the downsampled pair
     out = capsys.readouterr().out
     assert f"calibration table: {table_dir(lab)}" in out
     assert "held out, odd chromosomes -> even chromosomes" in out

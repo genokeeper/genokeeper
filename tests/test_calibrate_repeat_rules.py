@@ -16,7 +16,8 @@ from genokeeper.calibrate.repeat_rules import (
     NOT_INHERITED,
     NOT_VALIDATED,
     PARENT_FINDING,
-    RFC1_WITHHELD,
+    RFC1_MISSED,
+    RFC1_PARENT,
     RULE_DID_NOT_HOLD,
     X_RULE_DID_NOT_HOLD,
     SampleRepeats,
@@ -133,8 +134,8 @@ def test_merge_withheld_precedence() -> None:
         "HTT": FALSE_CALL
     }
     # A key's only reason passes through: RFC1's, and 3a's SMN and Y haplogroup.
-    assert merge_withheld({RFC1_LOCUS: RFC1_WITHHELD}, {SMN_KEY: SMN_WITHHELD}) == {
-        RFC1_LOCUS: RFC1_WITHHELD,
+    assert merge_withheld({RFC1_LOCUS: RFC1_MISSED}, {SMN_KEY: SMN_WITHHELD}) == {
+        RFC1_LOCUS: RFC1_MISSED,
         SMN_KEY: SMN_WITHHELD,
     }
     # A size off the pedigree before a parent's finding; no validating normal last.
@@ -145,7 +146,7 @@ def test_merge_withheld_precedence() -> None:
     with pytest.raises(ValueError, match="not covered: something else"):
         merge_withheld({"CNBP": "not covered: something else"})
     with pytest.raises(ValueError, match=RFC1_LOCUS):
-        merge_withheld({RFC1_LOCUS: RFC1_WITHHELD}, {RFC1_LOCUS: NO_CALL})
+        merge_withheld({RFC1_LOCUS: RFC1_MISSED}, {RFC1_LOCUS: NO_CALL})
 
 
 def test_rfc1_needs_hg002s_benign_expansion_seen() -> None:
@@ -155,17 +156,21 @@ def test_rfc1_needs_hg002s_benign_expansion_seen() -> None:
     samples = _trio()
     carrier = _rfc1("carrier", "1 expanded pathogenic allele, 1 short reference allele")
     missed = _rfc1(description="no expanded allele")
-    for key, rfc1 in (
-        (MOTHER, carrier),
-        (FATHER, _rfc1(description="2 expanded alleles (possibly reference)")),
-        ("pcr", None),
-        (FATHER, None),
-        (CHILD, missed),
-        ("pcr", missed),
+    for key, rfc1, reason in (
+        (MOTHER, carrier, RFC1_PARENT),
+        (
+            FATHER,
+            _rfc1(description="2 expanded alleles (possibly reference)"),
+            RFC1_PARENT,
+        ),
+        ("pcr", None, RFC1_MISSED),
+        (FATHER, None, RFC1_PARENT),
+        (CHILD, missed, RFC1_MISSED),
+        ("pcr", missed, RFC1_MISSED),
     ):
         changed = {**samples, key: replace(samples[key], rfc1=rfc1)}
         withheld, _, measured = _measure(changed)
-        assert withheld == {RFC1_LOCUS: RFC1_WITHHELD}, (key, rfc1)
+        assert withheld == {RFC1_LOCUS: reason}, (key, rfc1)
     assert measured["pcr"]["rfc1"]["kind"] == "non_finding"
     # The parents need a normal, not HG002's benign expansion.
     plain = {k: replace(s, rfc1=missed) for k, s in samples.items() if k not in HG002}
@@ -230,14 +235,14 @@ def test_low_depth_rfc1_and_cftr_validate_nothing() -> None:
         for key, s in _trio().items()
     }
     withheld, _, measured = _measure(samples)
-    assert withheld == {RFC1_LOCUS: RFC1_WITHHELD}
+    assert withheld == {RFC1_LOCUS: RFC1_PARENT}
     assert measured[FATHER]["rfc1"]["kind"] == "unassessed"
     # HG002's benign expanded allele read at low depth is not seen.
     seen = replace(_rfc1(), low_depth=True)
     samples = {
         key: replace(s, rfc1=seen) if key in HG002 else s for key, s in _trio().items()
     }
-    assert _measure(samples)[0] == {RFC1_LOCUS: RFC1_WITHHELD}
+    assert _measure(samples)[0] == {RFC1_LOCUS: RFC1_MISSED}
     tg = replace(_call(CFTR_TG, 11, 12), low_depth=True)
     withheld, _, measured = _measure(_with(_trio(), HG002, tg))
     assert withheld == {CFTR_GENE: LOW_DEPTH}

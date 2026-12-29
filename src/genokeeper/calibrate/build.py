@@ -61,6 +61,8 @@ from typing import TYPE_CHECKING, Any
 
 import pysam
 
+from genokeeper import calibrate as calibrate_package
+from genokeeper.align import DNBSEQ, ILLUMINA, PlatformRefused, check_platform
 from genokeeper.ancestry.build_fine import FOLDER as FINE_FOLDER
 from genokeeper.ancestry.build_fine import has_reference as has_fine_reference
 from genokeeper.bloodgroups import DEPENDS as BLOODGROUP_DEPENDS
@@ -76,6 +78,7 @@ from genokeeper.bloodgroups import holes as bloodgroup_holes
 from genokeeper.bloodgroups import systems as bloodgroup_systems
 from genokeeper.calibrate import (
     BENCH_BED,
+    TARGET_BASES,
     TRUTH_VCF,
     hg003_dir,
     layout,
@@ -137,6 +140,7 @@ from genokeeper.calibrate.measure import Cells, count_cells
 from genokeeper.calibrate.records import (
     RECORDED,
     called_here,
+    cli,
     label,
     on_this_reference,
     reference_sha256,
@@ -255,6 +259,7 @@ from genokeeper.deletions.screen import (
     Screen,
     _Index,  # pyright: ignore[reportPrivateUsage]
     classify,
+    depth_disagrees,
     is_short,
     rare,
 )
@@ -281,7 +286,6 @@ from genokeeper.pgx.hla_typing import DQ25_TAG, TAG_ALLELES, TAG_RSIDS, load_hg0
 from genokeeper.pgx.pharmcat import (
     UGT1A1_28,
     gene_regions,
-    pharmcat_positions,
     positions_path,
     write_pharmcat_vcf,
 )
@@ -308,7 +312,6 @@ from genokeeper.pipeline import (
     load_screen,
     paralog_steps,
     parascopy_depth_step,
-    recorded_bases,
     repeat_steps,
     run_lock,
     stage3_steps,
@@ -472,7 +475,7 @@ def build_table(
     read. A record on another reference is `realign hg003`'s alone (its count checks), so
     it refuses naming that command. Without a record (a fresh lab) the pair is the two
     FASTQ in the downsampled folder (`layout`), written there first by `downsample` from
-    HG003's full FASTQ to the bases the user's run recorded (`recorded_bases`), the full
+    HG003's full FASTQ to `TARGET_BASES`, once its reads pass the platform gate, the full
     FASTQ deleted once both files have landed; HG003 must show as male (`run_sample`), and
     its record is written after the call. `grading` defaults to config/grading.toml (its
     [strata] are the difficult regions, its [qc] the gate), `threads` to this machine's
@@ -495,29 +498,23 @@ def build_table(
     pair: tuple[Path, Path] | None
     if record is not None and not on_this_reference(lab, record):
         raise RunRefused(
-            "HG003 is aligned on another reference; run"
-            " `python -m genokeeper.calibrate.hg002 realign hg003`"
+            f"HG003 is aligned on another reference; run `{cli()} realign hg003`"
         )
     if record is not None and record.gvcf is not None:
         if not called_here(lab, "hg003", record):
             raise RunRefused(
                 "HG003 was called by another caller or with other settings than this"
-                " pipeline's (BR-043); run `python -m genokeeper.calibrate.hg002 recall"
-                " hg003`"
+                f" pipeline's (BR-043); run `{cli()} recall hg003`"
             )
         pair = None  # scored from its record
     elif any(where["downsampled"].glob("*q.gz")):
         pair = fastq_pair(where["downsampled"])
-    elif (bases := recorded_bases(paths.reports)) is None:
-        raise RunRefused(
-            "missing input: no run of your FASTQ has recorded its bases, which"
-            " HG003 is downsampled to; run `genokeeper run` first"
-        )
     else:
         full = fastq_pair(where["fastq"])
         try:
-            pair = downsample(*full, where["downsampled"], target_bases=bases)
-        except ValueError as e:
+            check_platform(full[0], wanted=calibrate_package.platform)
+            pair = downsample(*full, where["downsampled"], target_bases=TARGET_BASES)
+        except (PlatformRefused, ValueError) as e:
             raise RunRefused(" ".join(str(e).split())) from e
         # Both downsampled files landed: nothing reads the full FASTQ again.
         for fastq in full:
@@ -552,7 +549,10 @@ def build_table(
             ),
         )
     versions = calibration_versions(
-        lab, tools=genome_tool_versions(), identities=hg003_dir(lab) / IDENTITIES
+        lab,
+        tools=genome_tool_versions(),
+        identities=hg003_dir(lab) / IDENTITIES,
+        platform=calibrate_package.platform,
     )
     # HG003 is scored on the masked reference: its benchmark loses the masked blocks and
     # their correct copies, where the truth, made on the unmasked reference, can lack real
@@ -851,8 +851,13 @@ def build_deletions(
                 raise _refused(library, results.failed, "deletion")
             s = load_screen(lab, grading, [*results.called, *truth_all], work)
             # The screen's `SHORT` cut first: DELLY's calls from half of `min_length` only
-            # confirm Dysgu's, and are never counted as calls.
-            shown = [d for d in results.called if not is_short(d, t)]
+            # confirm Dysgu's, and are never counted as calls. Nor are those the run
+            # withholds by their depth: the rates are of the calls it grades.
+            shown = [
+                d
+                for d in results.called
+                if not is_short(d, t) and not depth_disagrees(d, t)
+            ]
             calls[library], found[library] = judge_library(
                 work / "deletions-truth",
                 shown,
@@ -1446,7 +1451,9 @@ def build_insertions(lab: Path, threads: int) -> None:
             distance=t.max_distance,
             classify=of,
         )
-        calls[library] = [*judged_calls, *mei_calls]
+        # An insertion is a point: it touches a target as one base does (BR-037).
+        points = [(c, 1, ok) for c, _, ok in judged_calls]
+        calls[library] = [*points, *mei_calls]
         found[library] = [*((band_of(n, t), ok) for n, ok in judged_truth), *mei_truth]
     assert s is not None
 
@@ -2043,20 +2050,21 @@ def _mixtures(
 def _phase(
     lab: Path, record: _Record, truth: tuple[Path, Path], *, fasta_sha: str
 ) -> tuple[int, int]:
-    """WhatsHap on HG002 PCR-free at its heterozygous PharmCAT positions, chained through
-    each PharmCAT gene's span (`phasing.phase_sites`, as the run phases them), against
-    HG002's phased truth (`compare_phase`)."""
+    """WhatsHap on HG002 PCR-free at every heterozygous SNV of the PharmCAT genes' spans, the
+    chain the run links PharmCAT's own positions by (`phasing.phase_sites`), against HG002's
+    phased truth (`compare_phase`). Those positions alone gave one pair (BR-036). Not
+    CYP2D6's: PharmCAT takes that gene from outside calls only (`pharmcat_args` asks for no
+    more), and reads of its near copy CYP2D7 mix into it."""
     cram, cram_key, _, gvcf = record
     fasta = grch38_fasta(lab)
     vcf = gvcf.with_name(f"{GENOME_SAMPLE}.vcf.gz")
     positions = positions_path(lab)
 
     def build(out: Path) -> None:
-        alleles = pharmcat_positions(positions)
-        sites = sorted(
-            het_snvs(vcf, [(a[0], a[1], a[1]) for a in alleles]) & {*alleles}
-        )
-        regions = [(c, s, e) for _, c, s, e in gene_regions(positions)]
+        regions = [
+            (c, s, e) for gene, c, s, e in gene_regions(positions) if gene != "CYP2D6"
+        ]
+        sites = sorted(het_snvs(vcf, regions))
         phased = phase_sites(cram, fasta, vcf, sites, regions)
         rows = [[list(site), ps, hap] for site, (ps, hap) in phased.items()]
         (out / "phased.json").write_text(json.dumps(rows))
@@ -2069,7 +2077,7 @@ def _phase(
                 "slice3f_phase",
                 SLICE3F_STEP_VERSION,
                 [cram_key, calls_key(gvcf), sha256_file(positions)]
-                + [IMAGES["whatshap"], fasta_sha],
+                + [IMAGES["whatshap"], fasta_sha, "every SNV of the genes"],
                 "phased.json",
                 build,
             )
@@ -2297,7 +2305,10 @@ def build_slice3f(
 def small_variants_versions(lab: Path) -> dict[str, str]:
     """The small-variant table's versions: this machine's pipeline's seven."""
     return calibration_versions(
-        lab, tools=genome_tool_versions(), identities=hg003_dir(lab) / IDENTITIES
+        lab,
+        tools=genome_tool_versions(),
+        identities=hg003_dir(lab) / IDENTITIES,
+        platform=calibrate_package.platform,
     )
 
 
@@ -2310,7 +2321,10 @@ def hg002_cells_versions(lab: Path) -> dict[str, str]:
     truth, v5 = hg002_truth(lab)
     return {
         **calibration_versions(
-            lab, tools=genome_tool_versions(), identities=identities
+            lab,
+            tools=genome_tool_versions(),
+            identities=identities,
+            platform=calibrate_package.platform,
         ),
         "pcrfree": "" if record is None else record.key,
         "par": json.dumps(load_grading().par, sort_keys=True),
@@ -2426,6 +2440,7 @@ READERS: dict[str, Callable[[Path], object]] = {
 
 def _calibrate_command(args: argparse.Namespace) -> int:
     threads = args.threads if args.threads is not None else (os.cpu_count() or 4)
+    calibrate_package.platform = args.platform
     return calibrate(
         load_paths().lab, only=args.only, report=args.report, threads=threads
     )
@@ -2444,6 +2459,12 @@ def register(subparsers: Subparsers) -> None:
         help=f"that table alone, refused while one it needs is stale ({', '.join(TABLES)})",
     )
     g.add_argument("--threads", type=int, help="default: this machine's CPUs")
+    g.add_argument(
+        "--platform",
+        choices=(DNBSEQ, ILLUMINA),
+        default=DNBSEQ,
+        help="whose reads the tables are for; no run reads Illumina's yet (default: %(default)s)",
+    )
     g.add_argument(
         "--report",
         action="store_true",
