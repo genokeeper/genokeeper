@@ -365,8 +365,10 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **A ClinVar record in two overlapping genes is filed under the right one more often.** Fourteen harmful records of *FBXO11* were
   shown as findings of *MSH6*, a Lynch syndrome gene that a doctor would act on. Where none of a record's diseases tells its genes apart, the
   gene in the disease's name now does ("FBXO11-related disorders"), or the listed gene's exons: a change in a protein that lies
-  outside them is the other gene's. In ClinVar's release of 2026-12-08 this moves 379 records, and with one copy 137 of them become a
-  finding or stop being one, because the right gene has another inheritance (BR-204).
+  outside them is the other gene's. In ClinVar's release of 2026-12-08 this moves 381 records, and with one copy 137 of them become a
+  finding or stop being one, because the right gene has another inheritance. A further 531 records of uncertain meaning move too;
+  530 of them leave the watch list, because the gene they belong to is not on it (BR-204).
+- **The dashboard's search finds a result by its reason too**: "gaucher" now finds the *GBA1* carrier row.
 - **The demo's landing page no longer counts or quotes changes of the topic the dashboard keeps closed** (BR-247).
 - **PharmCAT's own doubt about an unphased result is passed on.** For a CYP2C19 \*1/\*2, for example, PharmCAT says that \*2/\*35, a
   poor metabolizer, cannot be ruled out without knowing which changes lie on the same chromosome copy. Genokeeper now says so

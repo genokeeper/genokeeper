@@ -151,7 +151,8 @@ def own_gene(
 ) -> str:
     """The gene of `genes` (the ones a record overlaps, the preferred first) the record is
     about: the first with a positive curation of one of the record's `diseases`, else the
-    first its `names` (CLNDN) hold ("FBXO11-related disorders"), else, where the change lies
+    first its `names` (CLNDN) hold ("FBXO11-related disorders"), of several one with a
+    positive curation (UGT1A1 before UGT1A9, 549829), else, where the change lies
     `outside` the first gene's exons, the next with a positive curation of any disease, else
     the first. ClinVar 192319 is NTHL1's Gln82Ter and lies in TSC2 too: the ACMG list names
     TSC2, the record's diseases NTHL1."""
@@ -159,14 +160,18 @@ def own_gene(
     for gene in genes:
         if _positive(curations.get(gene, []), wanted):
             return gene
-    for gene in genes:
-        if re.search(rf"(?<![A-Za-z0-9-]){re.escape(gene)}-related", names):
-            return gene
-    for gene in genes[1:] if outside else ():
+
+    def curated(gene: str) -> bool:
         known = curations.get(gene, [])
-        if _positive(known, frozenset(c.mondo for c in known)):
-            return gene
-    return genes[0]
+        return _positive(known, frozenset(c.mondo for c in known))
+
+    named = [
+        gene
+        for gene in genes
+        if re.search(rf"(?<![A-Za-z0-9-]){re.escape(gene)}-related", names)
+    ]
+    beside = filter(curated, genes[1:] if outside else ())
+    return next(filter(curated, named), next(iter([*named, *beside, genes[0]])))
 
 
 def two_copy_names(

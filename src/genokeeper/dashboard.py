@@ -559,6 +559,8 @@ def payload(
             call.get("diplotype"),
             call.get("phenotype"),
         ]
+        # A carrier row of the paralog screen names its disease in its reason alone.
+        results.append(finding["validity"]["reason"])
         fields = text_fields(finding) + [str(r) for r in results if r is not None]
         known = names().values()
         terms = [f.lower() for f in (*fields, *diseases(claim))]

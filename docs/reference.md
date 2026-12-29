@@ -1598,7 +1598,7 @@ uv run genokeeper dashboard           # write reports/dashboard.html
 what the filter hides and why, expandable rows), built from the query alone. It loads
 nothing from the network: its Content-Security-Policy allows only its own inlined script and
 style. Its search box narrows the current view to findings whose gene, condition,
-classification, id or drug names (what `genokeeper query --text` searches), or whose cached
+classification, id or drug names (what `genokeeper query --text` searches), or whose reason or cached
 explanation, contain the typed text, ignoring case and reading `_` as a space.
 
 Above the matrix, four groups sort the results of the chosen thresholds by `audience`: a doctor's and
