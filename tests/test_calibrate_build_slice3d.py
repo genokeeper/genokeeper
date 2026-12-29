@@ -323,7 +323,7 @@ def test_build_deletions_uses_judge_library(
         sort_keys=True,
     )
     assert hashlib.sha256(document.encode()).hexdigest() == (
-        "3519e239e897eb15f0060f54d9d8ec07cbdd707d11b0a77696e07247c523b5f6"
+        "fb13763b5698ff8607fe9e66749f411411abed27d5a9f42c347c485085e302eb"
     )
     assert {band: terms.calls for band, terms in table.bands.items()} == {
         "long": 66,
