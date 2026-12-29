@@ -1439,7 +1439,7 @@ step_stellarpgx() {
 # leaves the files it checked in .download; the next keeps those that have today's md5.
 # pgs_fetch_scores STEP WHAT IDS: those scoring files, under their own step in the manifest.
 pgs_fetch_scores() {
-  local step=$1 what=$2 ids=$3 dir id name url new md5 outputs=()
+  local step=$1 what=$2 ids=$3 dir id name url new md5 faults outputs=() fetched=()
   dir=$lab/pgs/scores
   for id in $ids; do outputs+=("$dir/${id}_hmPOS_GRCh38.txt.gz"); done
   step_done "$step" "${outputs[@]}" && return
@@ -1459,13 +1459,27 @@ pgs_fetch_scores() {
     download -o "$new" "$url"
     [ "$(md5of "$new")" = "$md5" ] || { rm -f "$new"; die "md5 mismatch for $url against $url.md5"; }
   done
+  # A file pgsc_calc cannot read is filed only where no readable one is: the run then says so
+  # in that score's row and computes the others.
+  for id in $ids; do fetched+=("$dir/.download/${id}_hmPOS_GRCh38.txt.gz"); done
+  say "checking ${#fetched[@]} $what, which can take minutes"
+  faults=$(genokeeper_python -m genokeeper.prs.scorefile "${fetched[@]}") || [ -n "$faults" ] ||
+    die "the scoring files could not be checked"
   for id in $ids; do
-    mv "$dir/.download/${id}_hmPOS_GRCh38.txt.gz" "$dir/${id}_hmPOS_GRCh38.txt.gz"
+    name=${id}_hmPOS_GRCh38.txt.gz
+    case $faults in
+      *"$name: "*)
+        if [ -f "$dir/$name" ] && genokeeper_python -m genokeeper.prs.scorefile "$dir/$name" >/dev/null; then
+          say "kept the earlier $name, for pgsc_calc cannot read the new one"
+          continue
+        fi ;;
+    esac
+    mv "$dir/.download/$name" "$dir/$name"
   done
   rm -rf "$dir/.download"
-  # A warning, not a refusal: the run says which scores it could not compute.
-  genokeeper_python -m genokeeper.prs.scorefile "${outputs[@]}" >&2 ||
-    say "pgsc_calc cannot read the files above, and one is enough to leave every score of its run unassessed"
+  [ -z "$faults" ] ||
+    say "pgsc_calc cannot read these files; without an earlier one, their scores will be unassessed:
+$faults"
   record "$step" "${outputs[@]}"
   say "${#outputs[@]} $what -> $dir"
 }

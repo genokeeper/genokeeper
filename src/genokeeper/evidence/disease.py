@@ -37,6 +37,15 @@ def _positive(curations: Sequence[Curation], diseases: frozenset[str]) -> bool:
     )
 
 
+def dominant_names(curations: Sequence[Curation]) -> tuple[str, ...]:
+    """The diseases a positive curation among `curations` calls dominant."""
+    return tuple(
+        c.name
+        for c in curations
+        if c.modes & {"AD", "SD"} and _positive([c], frozenset({c.mondo}))
+    )
+
+
 def _subtype(name: str, of: str) -> bool:
     """Whether `name` holds every word of the disease `of` but "genetic", which says nothing
     ("Ciliary dyskinesia, primary, 52" of "primary ciliary dyskinesia"). By name alone: a
@@ -144,11 +153,15 @@ class Dominance:
     """What the diseases a record names say of one copy: `only`, whether each of them that
     ClinGen does not rate badly is curated dominant and nothing else, the `names` of
     those curated dominant or semidominant at all, and, where `only`, ClinGen's ratings of
-    the ones `passed` over."""
+    the ones `passed` over. Beside them, what the caller knows of the gene and the variant:
+    `enough`, the dominant diseases ClinGen names for a gene whose one lost copy it calls
+    enough (None for any other gene), and `loses`, whether the variant loses the copy."""
 
     only: bool = False
     names: tuple[str, ...] = ()
     passed: tuple[str, ...] = ()
+    enough: tuple[str, ...] | None = None
+    loses: bool = False
 
 
 def dominance(

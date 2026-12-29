@@ -99,7 +99,7 @@ StellarPGx at commit `1952a4494f` (GitHub's archive of SBIMB/StellarPGx, sha256-
 `twesigomwedavid/stellarpgx-dev`, pinned by digest), the
 chosen scores' harmonised GRCh38 scoring files and the research scores' (a separate step,
 so that fetching one never re-fetches a chosen file; all md5-checked against the PGS
-Catalog's, and read for what would stop pgsc_calc, which one bad file does for a whole run: `genokeeper.prs.scorefile` warns, naming the file; slice 3g's 34 new files are 677,577,718 bytes, fetched once they were approved), the
+Catalog's, and read for what would stop pgsc_calc (`genokeeper.prs.scorefile`): such a file is named, and never replaces a readable one; slice 3g's 34 new files are 677,577,718 bytes, fetched once they were approved), the
 HGDP+1kGP reference panel (16 GB, md5-checked, moved from `prefetch/1d/pgsc_calc/` when a
 copy with that md5 is there) and the panel's ancestry positions, filtered from it by plink2
 in pgsc_calc's own image. The
@@ -390,8 +390,7 @@ calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where Stell
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
 stored as a gene call under drugs; and PharmGKB's level 1B, 2A and 2B clinical annotations
 on drugs PharmCAT's report does not name (outside PharmCAT's genes, whatever the drug), located at their rsID's ClinVar allele and graded on our call
-there ([how](#clinpgx-direction)). Then the polygenic scores, 50 scores (11 from slice 1d, 34 from slice 3g, 5 added since) beside 10
-further conditions named not covered with the reason: pgsc_calc v2.3.0 (Nextflow, offline;
+there ([how](#clinpgx-direction)). Then the polygenic scores, 50 scores (11 from slice 1d, 34 from slice 3g, 5 added since): pgsc_calc v2.3.0 (Nextflow, offline;
 every process in its pinned image with `--network none`, checked task by task after the run,
 which refuses results it cannot verify) on a VCF of our calls at every chosen score's and the
 panel's ancestry positions (an unknown or low call has no row there), each score a finding with
@@ -400,9 +399,16 @@ unassessed, what pgsc_calc computed kept under `claim.withheld`; one for the oth
 for a woman, is "not applicable", and "sex undetermined" where the X and Y depths do not clearly show one sex,
 contradict the run's or could not be measured, with no percentile kept in either case), and APOE's diplotype from our
 calls at rs429358 and rs7412. A score counts upwards in its trait; where the low end is the
-unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity)
+unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity, FEV1/FVC)
 its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
-percentile. pgsc_calc runs once per batch of scoring files, each batch as many
+percentile. A score is "moderate" in an ancestry group where it has an evaluation with at least 100 cases (1,000
+people for a measured trait), a bound chosen here and not a published threshold; and where the 95% interval
+excludes no effect. An evaluation that fails either rule does not count, and the reason names it with its numbers where the group
+has no other. A weak score that is not for a laboratory test also names the more exact test, or says that there is none. Thirteen scores never have their heaviest variant read (its letters do not say which strand they
+are on, or it is not on chr1-22): the reason says so, with the share of the score's squared weights it holds, and the grade
+stays (BR-268). Before the first score step the run reads every scoring file, once per set of files, which can take minutes: a
+file pgsc_calc could not read leaves its own score unassessed, with what is wrong, and the others are computed.
+pgsc_calc runs once per batch of scoring files, each batch as many
 variants as Docker's memory holds (1 kB for each), up to 16 GB: from there on four batches for these scores and
 four for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
 results are refused. Which scores share a batch moves Z in the fourth decimal and can move a
@@ -712,8 +718,16 @@ of ClinVar's review status (the submitter's own, not an evidence level). A gene 
 is graded once, on its gene row, at the guideline's recommendation strength; where the
 guideline reports none, at CPIC's level for the gene-drug pair (A strong, B moderate, any
 other limited), and the reason says so. A ClinPGx annotation of level 1B to 2B in such a gene has its own
-row when PharmCAT's report names none of its drugs under any gene (nevirapine in CYP2B6, fentanyl in
-CYP3A4; BR-232). A ClinVar drug-response record in such a gene is limited, graded on the gene's call,
+row unless PharmCAT's report names one of its drugs under the same gene (nevirapine in CYP2B6, fentanyl in
+CYP3A4; BR-232). A drug it names only under another gene (tacrolimus in CYP3A4, which PharmCAT names under CYP3A5;
+acenocoumarol in CYP2C9 and CYP4F2, which it names under VKORC1) is that gene's result: ClinPGx's row stays beside it, and its
+reason names PharmCAT's result, its gene and its source. So does a row in a gene PharmCAT does not call (clopidogrel in CES1, allopurinol in HLA-C,
+carbamazepine in SCN1A, atorvastatin in APOE: `test_a_gene_pharmcat_does_not_call_gets_the_note_too`), and a row on a class or an active form
+of a drug PharmCAT names under the same gene (antiepileptics under HLA-B, SN-38 under UGT1A1: a hand-made list). Where ClinPGx's own text links
+the allele to another gene's result (HLA-A and HLA-C with allopurinol, linked to HLA-B\*58:01) the note gives that sentence and does not call
+the result separate. A ClinPGx row is `actionable` only when it is a finding in a CPIC level A or B pair and none of its annotation's texts says
+CPIC or DPWG gives no recommendation ("not clinically actionable"; `says_no_recommendation`): a typical pair (`*1/*1`) or an unassessed one tells the
+prescriber nothing. A ClinVar drug-response record in such a gene is limited, graded on the gene's call,
 unless a ClinPGx annotation has a row at its allele. There, and in any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
 the research layer); the ClinVar record of that variant stays a limited row whose reason names
@@ -760,7 +774,7 @@ of them on chrX).
 <a id="clinpgx-alleles"></a>**ClinPGx annotations keyed by star alleles and HLA types.** ClinPGx writes some annotations for named
 alleles (`NAT2*5`, `CYP2C19*2`, `HLA-B*15:02`) and not for an rsID, and for the genes PharmCAT calls the
 person's diplotype is PharmCAT's own (BR-231). Of the 60 annotations at levels 1B to 2B in those genes (download of 2026-12-05),
-30 are of this kind; PharmCAT names the drug in 15 and keeps them (BR-232). The other 15 each get a gene-level
+30 are of this kind; on the public genome HG002 PharmCAT names the drug for the same gene in 8 and keeps them (BR-232). The other 22 each get a gene-level
 statement, with no marker, whose genotype is PharmCAT's diplotype (`*4/*6`). ClinPGx's texts speak of pairs ("one
 copy of the \*5 allele in combination with any of the \*5, \*6, \*7, \*14, or \*16 allele"), so a text is never looked up
 by one allele, and what a text says about which pairs is not parsed. The texts are a closed set, so all 129
@@ -785,11 +799,14 @@ allele both name it equals the one bundled in PharmCAT 3.5.1 (data of 2026-12-16
 `test_the_function_table_is_what_the_pinned_pharmcat_says` checks against the pinned image where Docker has it, and
 `allele_function_sources.tsv` records each gene's source, version and date. An allele of unknown or uncertain function (and CYP2D6's
 `*68x2`, which PharmCAT names and CPIC's table does not) has no class: where the sentences speak of classes, a pair with such an
-allele is unassessed ("CPIC gives none ... for one of your two alleles"), not read as typical. CYP2D6's and CYP2C9's texts (oxycodone,
+allele is unassessed ("CPIC gives none ... for one of your two alleles"), not read as typical, unless a text names the allele itself
+(CYP2B6 `*22` and bupropion), whose sentence asks a class only of its partner. A row with a direction shows every sentence that
+qualifies it, such as DPWG's "no recommendation" for acenocoumarol, "not clinically actionable"; the same holds for the CYP3A4
+tacrolimus rows, which stand beside PharmCAT's result and say the annotation covers pharmacokinetics only. CYP2D6's and CYP2C9's texts (oxycodone,
 mirtazapine, debrisoquine, dextromethorphan at levels 2A and 1B; acenocoumarol at 2A and 1B) are about how the drug is handled (no
 direction) or, for acenocoumarol, a risk of bleeding or over-anticoagulation; ClinPGx's texts do not say that debrisoquine or
-dextromethorphan are test drugs. Acenocoumarol's two annotations are dropped when PharmCAT's report names the drug (it does, through
-VKORC1's DPWG guideline), so they are reached only where it does not. An increased risk is "less favourable" and
+dextromethorphan are test drugs. Acenocoumarol's two annotations stand beside PharmCAT's DPWG result for the drug, which is VKORC1's,
+and say so. An increased risk is "less favourable" and
 a decreased one "more favourable"; an HLA type the person does not carry is a non-finding, read only where OptiType and T1K agree on it,
 positive or negative (PharmCAT's diplotype is OptiType's alone, and the callers must agree only at `HLA-B*15:02`, `*57:01` and
 `*58:01`); where they differ, or one made no call, it is unassessed and says so (the store's `hla:` rows ask the same of the types they
@@ -1447,7 +1464,21 @@ ClinGen's dosage score calls sufficient (3), or where an expert panel classified
 stars or more; in this release 16 variants, all in PIK3R1): laboratories file recessive losses of function
 under a gene's dominant disease too (SCN4A, COL7A1). In a gene ClinGen scores 3 that no ACMG list holds, a truncating
 variant is that risk whatever its record names: the CGD calls DEPDC5 and HNRNPU recessive, and most of DEPDC5's records
-name no disease curated as dominant alone (BR-254). This is the cautious side, and it misses
+name no disease curated as dominant alone (BR-254). The reason names the disease ClinGen gives for the gene, adds what
+its curators say of carriers who stay well (DEPDC5), and on a variant there that ClinVar does not call truncating, which
+stays no finding, says that this does not rule the disease out. One truncating copy of ABCB4 stays carrier
+status, as ACMG's list has it, with a note that it can itself cause gallstones or cholestasis. These
+texts are chosen after the pairing, which knows how many copies of the gene are hit: in trans, or beside a variant at two
+copies, the reason speaks of both copies; with the phase unknown it says so and what one and both would mean (BR-269). One place counts
+the copies hit (`sources.copies`), from the gene's small variants and the deletions, depth losses, tandem duplications and
+insertions the screens call there; any other gain does not count. A truncating variant with conflicting reports, an unknown genotype, a
+call its table withholds, and a loss called on both copies (that is not calibrated) leave the number not known.
+Two small variants of one recessive gene are placed as possibly on different copies, as their reads show. A screen's loss beside a
+small variant moves neither, because it is not confirmed: each row stays what it is alone and says that both copies would be hit
+only if the loss is real and on the other copy. The variant's row gives the measured chance that such a call is false and what confirms
+it (BR-276). A small variant on one copy inside a deletion or a depth loss speaks against it, so nothing is said there; within 50 bases
+of a deletion's edge, or 1,000 of a depth loss's, it may lie outside, and the sentence stays. A loss of a megabase or more names no gene and is not read here.
+The copy counts of SMN1, STRC and GBA1 are not paired so. This is the cautious side, and it misses
 true risks. In ClinVar's release of 2026-12-08, and before the expert panels' exception, 310 records whose every rated disease a source
 calls dominant are not shown as that risk at one copy: 198
 are no finding and 112 carrier status, as before this rule. Many are real risks: PIK3R1's

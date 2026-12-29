@@ -40,10 +40,15 @@ from genokeeper.deletions.screen import (
     depth_disagrees,
     warnings,
 )
-from genokeeper.evidence.clinvar import X_LINKED_NOTE, placement
+from genokeeper.evidence.clinvar import (
+    X_LINKED_NOTE,
+    LostCopies,
+    lost_copies,
+    placement,
+)
+from genokeeper.evidence.disease import Dominance, dominant_names
 from genokeeper.evidence.predicted import BOTH_COPIES, GENETICIST_NOTE, lof_gene_gate
 from genokeeper.genelists import (
-    ScreenGene,
     carrier_genes,
     gene_mode,
     load_screen_genes,
@@ -75,10 +80,9 @@ CONSEQUENCE_WARNING = (
 # (`Shown.flank`): placed as an exon hit, as the margin holds the splice sites.
 FLANK_ONLY = "touches only the bases beside an exon, not the exon itself"
 
-# Said in a gene where one lost copy is enough for a disease, when the call has both.
-COPIES_NOT_MEASURED = "called on both copies, though the number of copies is not measured well for deletions"
-
-NONE_FOR_BOTH = "for both lost, the sources read here establish no disease of its own"
+# What both lost copies mean (`_lost_copies`).
+NONE_FOR_BOTH = "no source read here names a disease of its own"
+RECESSIVE_FOR_BOTH = "the gene's recessive disease"
 
 type Rate = tuple[float, float, float]
 # Why a class whose band the table did not measure (`p_wrong` None) is withheld.
@@ -291,9 +295,8 @@ class DeletionSource:
     def _place(self, ctx: RunContext, gene: str, shown: Shown) -> Placed:
         """The deletion's kind and topic in `gene`, and the line its reason carries for
         that: why the gene gate stopped it, the gene's override note (A4), which places it as
-        the override's class instead of the gate, why a loss counts that ClinGen has not
-        scored, what one lost copy means for the gene's dominant disease where it is carrier
-        status, or that one X-linked copy can affect a woman; else None."""
+        the override's class instead of the gate, or that one X-linked copy can affect a
+        woman; else None."""
         d = shown.deletion
         # A screen gene's own row says which inheritance it was taken for (CGD names more
         # than one for some).
@@ -334,15 +337,35 @@ class DeletionSource:
             male=ctx.male,
             haploid=ctx.haploid(d.chrom, d.pos + self.wording.pos_offset),
         )
-        if screened is not None and counts:
-            return kind, topic, _dominant_line(screened, _dosage(d.gt))
-        if (
-            screened is not None
-            and screened.placement == "recessive_only"
-            and topic == Topic.CARRIER
-        ):
-            return kind, topic, screened.reason
         return kind, topic, X_LINKED_NOTE if X_LINKED_NOTE in reasons else None
+
+    def _lost_copies(
+        self, ctx: RunContext, gene: str, shown: Shown, topic: Topic | None
+    ) -> LostCopies | None:
+        """What a loss placed under `topic` means by the gene's lost copies: in a gene where
+        one is enough for a disease, that disease, what makes it `milder` where only one is
+        hit, and the disease of two (a gene ClinGen scores so that is listed recessive in its
+        small variants' words); in a recessive gene with a dominant disease, what one lost
+        copy means for that. `sources.promote` says which applies."""
+        screened = load_screen_genes().get(gene)
+        if screened is None or shown.kinds.get(gene, "loss") not in ("loss", "tandem"):
+            return None
+        reason, two = screened.reason, screened.two_copies
+        if screened.placement == "dominant_loss":
+            child = f"a child who gets a lost copy from both parents can have {two}"
+            single = "; ".join(
+                [reason, *filter(None, [screened.milder, two and child])]
+            )
+            return LostCopies(single, reason, two or NONE_FOR_BOTH)
+        if screened.placement == "recessive_only" and topic == Topic.CARRIER:
+            return LostCopies(reason, reason, RECESSIVE_FOR_BOTH)
+        mode = gene_mode(gene, ctx.lists, ctx.inheritance.get(gene))
+        if gene not in self.haploinsufficient or mode != "AR":
+            return None
+        enough = dominant_names(ctx.curations.get(gene, []))
+        return lost_copies(
+            gene, ctx.lists, Kind.FINDING, Dominance(enough=enough, loses=True)
+        )
 
     def _gene_rows(self, ctx: RunContext, shown: Shown, seen: set[str]) -> list[Row]:
         d, c, w = shown.deletion, shown.call_class, self.wording
@@ -428,6 +451,8 @@ class DeletionSource:
                     variant if first else None,
                     self._call(ctx, vid, shown, rate) if first else None,
                     statement,
+                    copies=self._lost_copies(ctx, gene, shown, topic),
+                    truncates=shown.kinds.get(gene) == "tandem",
                 )
             )
         return rows
@@ -502,18 +527,6 @@ class DeletionSource:
             input_rows=len(rows) + sum(self.dropped.values()),
             dropped=dict(self.dropped),
         )
-
-
-def _dominant_line(gene: ScreenGene, dosage: str) -> str:
-    """What a loss does in a gene where one lost copy is enough for a disease: with both
-    copies called lost, the diseases of one and of two, as the count may be wrong, and never
-    what makes one `milder`; with one, that too, and that a child can get two."""
-    two = gene.two_copies
-    if dosage == "2":
-        both = f"both lost can cause {two}" if two else NONE_FOR_BOTH
-        return f"{COPIES_NOT_MEASURED}: {gene.reason}; {both}"
-    child = f"a child who gets a lost copy from both parents can have {two}"
-    return "; ".join([gene.reason, *filter(None, [gene.milder, two and child])])
 
 
 def _recall(recall: Mapping[str, Mapping[str, tuple[int, int]]], nouns: str) -> str:
