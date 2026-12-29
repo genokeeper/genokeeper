@@ -235,7 +235,9 @@ def test_not_covered_names_depth_limits() -> None:
         ),
     )
     for tool in ("deletions", "cnv", "insertions"):
-        assert "outside the screen genes, and in SLC37A4;" in SCREENS[tool][0]
+        assert (
+            "outside the genes this run screened, and in SLC37A4;" in SCREENS[tool][0]
+        )
 
 
 @pytest.mark.parametrize("source", [None, *SCREENS])

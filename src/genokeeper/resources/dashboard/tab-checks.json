@@ -12,7 +12,8 @@
       "unmeasured": "how much of the gene was read is not measured",
       "no_screen": "this run did not look for long deletions and insertions",
       "outside": "long deletions and insertions were not looked for",
-      "near_copy": "a long deletion here can go unseen",
+      "unrecorded": "whether long deletions and insertions were looked for is not known: this run is older than that record",
+      "missed": "a long deletion here can go unseen",
       "part": "part of the gene could not be read"
     },
     "ru": {
@@ -23,7 +24,8 @@
       "unmeasured": "не измерено, какая часть гена прочитана",
       "no_screen": "в этом запуске не искали длинные делеции и вставки",
       "outside": "не искали длинные делеции и вставки",
-      "near_copy": "длинную делецию здесь можно не увидеть",
+      "unrecorded": "неизвестно, искали ли длинные делеции и вставки: этот запуск старше, чем такая запись",
+      "missed": "длинную делецию здесь можно не увидеть",
       "part": "часть гена прочитать не удалось"
     }
   },
@@ -40,8 +42,8 @@
     "ru": "Для каждой строки верно: инверсии и транслокации не видны; поиск длинных делеций и вставок многие из них пропускает; вариант, который ClinVar не считает причиной болезни, может появиться только как предсказание программы. Болезни закрытой темы появятся здесь, когда вы откроете её во вкладке «{tab}»."
   },
   "checks_none": {
-    "en": "“{q}” is not in the list, so it was not checked.",
-    "ru": "«{q}» нет в списке, значит, это не проверялось."
+    "en": "“{q}” is not in this list, so this tab says nothing about it. What was found is in the tab “{tab}”.",
+    "ru": "«{q}» нет в этом списке, поэтому эта вкладка об этом ничего не говорит. Что найдено, смотрите во вкладке «{tab}»."
   },
   "checks_familiar": {
     "en": "Tests people ask about",
@@ -62,6 +64,10 @@
   "check_results": {
     "en": {"one": "{gene}: {n} result", "other": "{gene}: {n} results"},
     "ru": {"one": "{gene}: {n} результат", "few": "{gene}: {n} результата", "many": "{gene}: {n} результатов", "other": "{gene}: {n} результата"}
+  },
+  "check_weaker": {
+    "en": {"one": "{gene}: {n} weaker or doubtful record", "other": "{gene}: {n} weaker or doubtful records"},
+    "ru": {"one": "{gene}: {n} более слабая или сомнительная запись", "few": "{gene}: {n} более слабые или сомнительные записи", "many": "{gene}: {n} более слабых или сомнительных записей", "other": "{gene}: {n} более слабой или сомнительной записи"}
   },
   "check_genes_more": {
     "en": "{genes} and {n} more",

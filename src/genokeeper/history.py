@@ -187,7 +187,15 @@ SOURCE_INPUTS: dict[str, tuple[str, ...]] = {
 # failures), which grade no statement; and the PanelApp panel, which only its own layer
 # reads, so a moved panel is no cause of a source this table does not list.
 _NOT_INPUTS = frozenset(
-    {"steps", "fasta", "identity", "coverage", "dosage", "panelapp"}
+    {
+        "steps",
+        "fasta",
+        "identity",
+        "coverage",
+        "dosage",
+        "panelapp",
+        "screened_genes",
+    }
 )
 # A change the reference moved (the masked GRCh38's md5 in `tools`): new calls, not news.
 REFERENCE_CAUSE = "reference"

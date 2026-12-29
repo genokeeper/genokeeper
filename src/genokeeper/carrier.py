@@ -114,8 +114,8 @@ NOT_COVERED = (
     "variants ClinVar does not classify as pathogenic or likely pathogenic",
 )
 _SCREENED = (
-    "{} outside the screen genes, and in SLC37A4; in the other screen genes they are"
-    " screened, and the screen can miss one"
+    "{} outside the genes this run screened, and in SLC37A4; in the genes it screened,"
+    " the screen can miss one"
 )
 _OWN_STATEMENT = "; a locus this run left unassessed says so in its own statement"
 # Each screen's own line of that list, by its source: when it assessed something in the run,

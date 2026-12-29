@@ -6112,6 +6112,9 @@ def run_genome(
             "table": None if deletion_table is None else deletion_table.versions,
             "reason": deletion_reason,
         },
+        # The genes the screens for long deletions, copy numbers and insertions read, by
+        # name: a later version's list says nothing of this run.
+        "screened_genes": sorted(load_exons()),
         "slice3f": {"table": slice3f_calibrated, "reason": slice3f_reason},
         "haplocheck": haplocheck_input,
         "identity": identity,
