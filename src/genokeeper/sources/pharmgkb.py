@@ -39,7 +39,7 @@ from genokeeper.evidence.pharmgkb import (
     genotype_label,
     validity,
 )
-from genokeeper.evidence.star_alleles import alleles, read_pair, unread
+from genokeeper.evidence.star_alleles import alleles, read_pair, unclassified, unread
 from genokeeper.genotype.gvcf import Allele, Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.pgx.hla import agree_on
@@ -68,6 +68,10 @@ TEXT_NOT_READ = (
     "direction unclear: genokeeper has not read this ClinPGx annotation's texts for pairs"
     " of alleles (or one of them is new, changed or speaks of a dose); read it at the source"
 )
+ALLELE_NO_CLASS = (
+    "direction unclear: ClinPGx's sentences speak of an allele's function, and CPIC gives none"
+    " (unknown or uncertain function) for one of your two alleles"
+)
 PAIR_NO_DIRECTION = (
     "direction unclear: ClinPGx's sentences for your pair do not say the result is better or"
     " worse (they are about how the drug is handled, or give both)"
@@ -83,6 +87,7 @@ NOT_CONCLUDED = (
     NO_DIPLOTYPE,
     NO_PAIR_TEXT,
     TEXT_NOT_READ,
+    ALLELE_NO_CLASS,
     PAIR_NO_DIRECTION,
     HLA_CALLERS_DIFFER,
 )
@@ -152,15 +157,18 @@ def _pair_reading(
     diplotype = result.diplotype or ""
     if unresolved(result, outside) or " or " in diplotype or not result.phenotype:
         return Kind.UNASSESSED, None, None, NO_DIPLOTYPE
+    if unread(annotation):
+        # one reason, whether a dose took one of its texts or all of them
+        return Kind.UNASSESSED, None, None, TEXT_NOT_READ
     if not annotation.texts:
         return Kind.UNASSESSED, None, None, NO_TEXT
-    if unread(annotation):
-        return Kind.UNASSESSED, None, None, TEXT_NOT_READ
     hla = annotation.gene.startswith("HLA-")
     if hla and not (outside and agree_on(outside.callers, alleles(annotation))):
         # OptiType's diplotype alone is not a verdict on a type the callers need not agree on
         return Kind.UNASSESSED, None, None, HLA_CALLERS_DIFFER
     first, second = diplotype.split("/")
+    if unclassified(annotation, (first, second)):
+        return Kind.UNASSESSED, None, None, ALLELE_NO_CLASS
     reading = read_pair(annotation, (first, second))
     if reading is None:
         if hla:
