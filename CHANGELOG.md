@@ -44,7 +44,7 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   refresh has changed, or one of whose annotation's texts is new, missing or speaks of a dose, makes the whole annotation "not read", never "you do not carry" the HLA type. Where the source gives a direction
   for a risk of a harm (isoniazid and liver injury in NAT2; severe skin reactions with HLA-B types, where both HLA callers agree
   on the type), the statement is a finding or not; where ClinPGx speaks of how the drug is handled it shows the sentence for your
-  pair, says "direction unclear" and gives ClinPGx's level of evidence in its own words, with the sentence that the result covers pharmacokinetics only and, where there is one, that CPIC or DPWG gives no recommendation. Where a pair takes two texts these sentences stand once, after both alleles' sentences. ClinVar's drug-response rows follow the same rule as ClinPGx's for "actionable": a finding in a CPIC level A or B pair, so a row that is not a finding, or that stands beside a ClinPGx annotation at its allele, no longer says so (on HG002, 2 of 14 rows). An allele of unknown function leaves the pair "not read", never typical. On the public genome HG002 this adds 15 statements: 1 with a direction (isoniazid in NAT2 *4/*6, more favourable),
+  pair, says "direction unclear" and gives ClinPGx's level of evidence in its own words, with the sentence that the result covers pharmacokinetics only and, where there is one, that CPIC or DPWG gives no recommendation. Where a pair takes two texts these sentences stand once, after both alleles' sentences. ClinVar's drug-response rows follow the same rule as ClinPGx's for "actionable": a finding in a CPIC level A or B pair, so a row that is not a finding, or that stands beside a ClinPGx annotation at its allele, no longer says so (on HG002, 3 of 14 rows). A ClinPGx annotation at a ClinVar drug-response record's allele takes the record over only where it is about the same medicine and gene: one about another medicine (phenytoin beside clopidogrel in CYP2C19) no longer does, so a carried clopidogrel record is a limited finding again; on HG002 this releases 19 records, none in a CPIC level A or B pair, and each names the annotations at its variant, with their genes and drugs, instead of saying there are none. An allele of unknown function leaves the pair "not read", never typical. On the public genome HG002 this adds 15 statements: 1 with a direction (isoniazid in NAT2 *4/*6, more favourable),
   3 HLA types not carried, 3 that show ClinPGx's sentence for the pair without a direction (CYP2C19 *1/*1 for rabeprazole and
   clobazam, UGT1A1 *1/*1 for SN-38) and 8 not assessed, 5 of them because CYP2D6 has no call. (BR-231, BR-258, BR-259)
 - A disease that ClinGen rates below Moderate for the gene no longer keeps one copy of a variant at "no finding"
@@ -72,7 +72,7 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   other names follow after "only with two damaged copies". Where no source names a disease of one copy for the variant, the
   heading is ClinVar's class alone. A name moves only where it says "recessive" itself or ClinGen calls the disease recessive
   alone and nothing speaks against it; in *IFT140* agreeing submissions to GenCC are enough. In that release this changes the
-  heading of 24,552 records in 255 genes, and no result's grade. Where the evidence is thinner the name stays at the head: 13,576
+  heading of 24,552 records in 255 genes, and no result's grade. Where the evidence is thinner the name stays at the head: 13,352
   records still name there a disease that the sources call only recessive (BR-282, BR-291).
 - **One copy in DEPDC5 or HNRNPU now comes with its explanation.** The reason names the disease ClinGen gives for the
   gene (focal epilepsy; complex neurodevelopmental disorder), also where ClinVar's own record names none. For DEPDC5
@@ -313,6 +313,21 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   HG002 wrong answers fell from 154 to 73 of about 135,000 pairs, on HG002's father from 62 to 59 of about 51,000, which
   is no clear gain. About 2 in 100 pairs that had a right answer now read "phase unknown" (BR-274). The table `slice3f` has to be built anew. The alignment and the variant
   calling are not repeated.
+- **One damaged copy of DPYD that PharmCAT does not read is now a finding under drugs.** PharmCAT reads the 83 DPYD variants of CPIC's
+  allele table and calls the gene normal beside any other, so a person with one copy of another variant that ClinVar calls
+  pathogenic or likely pathogenic read "no finding", though one damaged copy can lower the enzyme that breaks down fluorouracil,
+  capecitabine and tegafur. In ClinVar's release of 2026-12-08, 153 such records truncate the gene (nonsense, frameshift, splice
+  donor or acceptor); each is now a finding under drugs at one copy, at most moderate and never marked actionable. It says that one
+  copy is damaged, that before these drugs a DPD test (uracil in blood) or a specialist can settle it, that CPIC's guideline does
+  not name the variant, and that a normal PharmCAT result did not look at it. No source names these variants, so this is read from
+  the kind of variant, and no dose is given. The same text now stands on two copies of such a variant and, as "if the variant is
+  there", on an unknown genotype; their grade and place are as they were, and their claim names the three drugs as one copy's does. Beside a possible
+  deletion the row stays one copy's and says that both copies are hit only if the deletion is real and on the other copy; with the phase of two variants unknown
+  it says what one and what both copies would mean. Where PharmCAT's own DPYD result is below normal, one copy's row adds it: that it is below normal (or "may be",
+  for a score of "1.0 or 2.0"), and that both copies are hit if the allele it reads is on the other copy, or that the reads put it on this variant's own copy; below
+  an activity score of 1 it says that PharmCAT already counts both copies as lowered, and at 0.0 as without function. Six missense or start-codon records stay no finding
+  and say that no source settles their effect. **Run `genokeeper run` or `genokeeper refresh` again** to see it: a stored run keeps
+  the old rows.
 
 ## [0.5.1] — 2026-12-29
 
