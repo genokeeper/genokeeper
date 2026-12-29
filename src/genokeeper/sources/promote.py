@@ -117,11 +117,11 @@ def _loss_beside(loss: Hit, row: Row) -> str:
 
 
 def _about_two(row: Row) -> Row:
-    """`row` headed with what two copies cause, where it was headed with what one does."""
+    """`row` headed first with what two copies cause, where that stood apart."""
     claim = json.loads(str(row.statement["claim"]))
     if (two := claim.pop(TWO_COPIES, None)) is None:
         return row
-    claim["condition"] = two
+    claim["condition"] = "|".join(filter(None, (two, claim["condition"])))
     return replace(row, statement={**row.statement, "claim": json.dumps(claim)})
 
 

@@ -1471,10 +1471,10 @@ The reason names the disease ClinGen gives for the gene, adds what
 its curators say of carriers who stay well (DEPDC5), and on a variant there that ClinVar does not call truncating, which
 stays no finding, says that this does not rule the disease out. One truncating copy of ABCB4 stays carrier
 status, as ACMG's list has it, with a note that it can itself cause gallstones or cholestasis.
-A risk of one copy is headed with what one copy can cause: a name of the record that needs two (it says "recessive", or its curation
-in this gene is recessive alone) moves to `two_copies_condition`, and where one lost copy is enough, the variant loses it, the record names no
+A risk of one copy is headed with what one copy can cause: a name of the record that needs two (it says "recessive", or every undisputed
+curation of its MONDO ID in this gene is recessive alone; never one that says "dominant") moves to `two_copies_condition`, and where one lost copy is enough, the variant loses it, the record names no
 dominant disease and the sources name exactly one, that one leads. Otherwise the row is headed with what is left, or with
-the classification alone (BR-282).
+the classification alone (BR-282; what it does not reach: BR-291).
 The reasons are chosen after the pairing, which knows how many copies of the gene are hit: in trans, or beside a variant at two
 copies, the reason speaks of both copies; with the phase unknown it says so and what one and both would mean (BR-269). One place counts
 the copies hit (`sources.copies`), from the gene's small variants and the deletions, depth losses, tandem duplications and

@@ -21,8 +21,10 @@ from genokeeper.store.db import Level, RowType
 LOST, MISSENSE = "SO:0001587|nonsense", "SO:0001583|missense_variant"
 
 
-def _curation(mondo: int, mode: str, name: str) -> Curation:
-    return Curation(f"MONDO:{mondo}", "Definitive", frozenset({mode}), name)
+def _curation(
+    mondo: int, mode: str, name: str, validity: str = "Definitive"
+) -> Curation:
+    return Curation(f"MONDO:{mondo}", validity, frozenset({mode}), name)
 
 
 ADPKD = "autosomal dominant polycystic kidney disease"
@@ -40,6 +42,20 @@ KNOWN = {
         _curation(7, "AD", "Noonan syndrome"),
         _curation(8, "AD", "schwannomatosis"),
         _curation(9, "AR", "Noonan syndrome 2"),
+    ],
+    # A submitter files the first, dominant by its name, as recessive.
+    "MEFV": [
+        _curation(12, "AR", "familial Mediterranean fever, autosomal dominant"),
+        _curation(13, "SD", "familial Mediterranean fever"),
+    ],
+    "RAD51C": [_curation(14, "AR", "Fanconi anemia group O", "Limited")],
+    "EDN3": [
+        _curation(15, "AR", "Waardenburg syndrome 4B", "Moderate"),
+        _curation(15, "AD", "Waardenburg syndrome 4B", "Limited"),
+    ],
+    "TRIM63": [
+        _curation(16, "AR", "cardiomyopathy", "Moderate"),
+        _curation(16, "AD", "cardiomyopathy", "Disputed"),
     ],
     # Only the loss of its last exons causes it.
     "EPCAM": [_curation(10, "AD", "Lynch syndrome"), _curation(11, "AR", "diarrhea")],
@@ -109,6 +125,20 @@ CILIOPATHY = ("2 2", "Saldino-Mainzer_dysplasia|Retinitis_pigmentosa_80")
         ("SLC12A6", "6", "Andermann_syndrome", None, "Andermann_syndrome"),
         ("LZTR1", "9", "Noonan_syndrome_2", None, "Noonan_syndrome_2"),
         ("EPCAM", "11", "Diarrhea_5", None, "Diarrhea_5"),
+        # A name that says dominant never needs two copies, whoever files it as recessive.
+        ("MEFV", "12", "FMF,_autosomal_dominant", "FMF,_autosomal_dominant", None),
+        (
+            "ATM",
+            "0",
+            "Diabetes,_Dominant/Recessive",
+            "Diabetes,_Dominant/Recessive",
+            None,
+        ),
+        ("ATM", "4", "SMA,_leg-predominant", CANCER, "SMA,_leg-predominant"),
+        # Weak evidence says how a disease is inherited too; disputed evidence does not.
+        ("RAD51C", "14", "Fanconi_anemia_O", None, "Fanconi_anemia_O"),
+        ("EDN3", "15", "Waardenburg_4B", "Waardenburg_4B", None),
+        ("TRIM63", "16", "Cardiomyopathy", None, "Cardiomyopathy"),
         # A name that says so, without an ID anybody rates.
         (
             "ATM",
@@ -145,8 +175,8 @@ def test_any_other_genotype_keeps_the_records_names(
     [
         (Phase.IN_CIS, ADPKD, CILIOPATHY[1]),
         (None, ADPKD, CILIOPATHY[1]),
-        # Both copies are hit: the row is about two.
-        (Phase.IN_TRANS, CILIOPATHY[1], None),
+        # Both copies are hit: what two cause leads, and what one does stays named.
+        (Phase.IN_TRANS, f"{CILIOPATHY[1]}|{ADPKD}", None),
     ],
 )
 def test_a_pair_in_trans_is_headed_with_what_two_copies_cause(

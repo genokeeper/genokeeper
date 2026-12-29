@@ -67,11 +67,11 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   the kidneys usually keep working and that not every carrier falls ill. In that release this changes 230 records: 227
   pathogenic ones, and 3 with conflicting classifications, which stay graded as conflicting. A variant there that stays no
   finding now says that this does not rule the kidney disease out (BR-275).
-- **A risk of one copy is no longer headed with a disease that needs two.** Many ClinVar records name both, or only the
+- **A risk of one copy is headed with what one copy can cause, where the sources tell the two apart.** Many ClinVar records name both, or only the
   second: one copy of a pathogenic *ATM* variant read "Ataxia-telangiectasia". Such a row is now headed with what one copy can cause, and the
   other names follow after "only with two damaged copies". Where no source names a disease of one copy for the variant, the
-  heading is ClinVar's class alone. In that release this changes the heading of 35,656 records in 475 genes, and no result's
-  grade (BR-282).
+  heading is ClinVar's class alone. In that release this changes the heading of 36,032 records in 478 genes, and no result's
+  grade. A few names still stand in the wrong place, for example 217 records of *MPL* and 96 of *F5* (BR-282, BR-291).
 - **One copy in DEPDC5 or HNRNPU now comes with its explanation.** The reason names the disease ClinGen gives for the
   gene (focal epilepsy; complex neurodevelopmental disorder), also where ClinVar's own record names none. For DEPDC5
   it adds that not everyone with such a copy falls ill. A variant there that stays no finding says that this does not

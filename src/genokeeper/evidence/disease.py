@@ -10,10 +10,16 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from genokeeper.evidence import clingen
-from genokeeper.evidence.clingen import POSITIVE_VALIDITY, Curation
+from genokeeper.evidence.clingen import (
+    NEGATIVE_VALIDITY,
+    POSITIVE_VALIDITY,
+    Curation,
+)
 
 _WORD = re.compile(r"[a-z0-9]+")
 _CLINVAR_MONDO = "MONDO:MONDO:"
+# "Lower extremity-predominant" says nothing of the inheritance.
+_SAYS_DOMINANT = re.compile("(?<!pre)dominant")
 
 
 def parse_clndisdb(value: str) -> list[frozenset[str]]:
@@ -148,6 +154,22 @@ def own_gene(
     return genes[0]
 
 
+def _needs_two(name: str, ids: frozenset[str], curations: Sequence[Curation]) -> bool:
+    """Whether the disease a record calls `name` needs two copies in the gene of
+    `curations`: its name says recessive, or each curation of its `ids` does. Never where the
+    name says dominant, whoever files it (MEFV's, "Dominant/Recessive"). A weak curation
+    counts, as it too says how; a disputed or refuted one does not."""
+    said = name.lower()
+    if _SAYS_DOMINANT.search(said):
+        return False
+    own = [
+        c.modes
+        for c in curations
+        if c.mondo in ids and c.classification.lower() not in NEGATIVE_VALIDITY
+    ]
+    return "recessive" in said or bool(own) and all(m == {"AR"} for m in own)
+
+
 @dataclass(frozen=True)
 class Dominance:
     """What the diseases a record names say of one copy: `only`, whether each of them that
@@ -184,11 +206,11 @@ def dominance(
     passed: list[str] = []
     recessive: list[str] = []
     for ids, name in zip(diseases, names.split("|"), strict=False):
-        own = [c for c in supported if c.mondo in ids]
-        if "recessive" in name.lower() or own and all(c.modes == {"AR"} for c in own):
+        if _needs_two(name, ids, [*rated, *known]):
             recessive.append(name)
         if not ids:
             continue
+        own = [c for c in supported if c.mondo in ids]
         if not own and (bad := [c for c in rated if c.mondo in ids]):
             passed += [f"{c.classification} for {c.name}" for c in bad]
             continue

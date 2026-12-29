@@ -408,7 +408,8 @@ def test_a_disease_clingen_rates_badly_does_not_speak_against_a_dominant_one() -
     )
     unrated = [*named, frozenset({"MONDO:0014222"})]
     assert not dominance(unrated, names, known, [AGM7]).only
-    assert dominance(named[1:], names, known, [AGM7]) == Dominance()
+    alone = names.split("|", 1)[1]
+    assert not dominance(named[1:], alone, known, [AGM7]).only
     # Recessive by a source ClinGen does not contradict: a mixed record, as before.
     supported = replace(AGM7, classification="Strong")
     assert not dominance(named, names, [supported, SHORT], [SHORT]).only
