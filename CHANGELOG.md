@@ -133,6 +133,13 @@ calibration tables first (below).
   lower (BR-037). **Run `uv run genokeeper calibrate` again**: the `deletions`, `insertions` and `cnv` tables have to
   be built anew, and until then those three screens are not assessed. The alignment and the variant calling
   are not repeated.
+- **The repeat sizes follow STRchive 2.31.0 (was 2.28.0).** 36 repeats in ATXN7 now read as in-between, no longer as
+  borderline. In-between sizes in ATXN2 and CACNA1A now say that GeneReviews has affected people at sizes this
+  program does not call disease. BIN1 (multiple system atrophy) joins the repeat genes named as not covered. The reason RFC1 is not
+  graded now says what happened: calibration missed a harmless long allele that HG002 is known to carry (BR-038,
+  BR-190, BR-191). Run `uv run genokeeper calibrate` again: the table `stage3` has to be built anew, and until then the
+  repeat genes, SMN1 and the Y haplogroup are not assessed. The next run repeats the typing steps, among them the
+  search for runs of homozygosity (73 to 102 minutes on HG002); the alignment and the variant calling stay.
 
 ## [0.5.1] — 2026-12-29
 

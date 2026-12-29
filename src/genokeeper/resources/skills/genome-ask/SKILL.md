@@ -1529,7 +1529,7 @@ How to answer:
 ## Stage 3e screening: repeats beyond the eleven loci
 
 Slice 3e adds thirteen repeat loci to stage 3a's eleven, RFC1's motif call
-(`expansionhunter:RFC1`), CFTR's poly-T/TG (`expansionhunter:CFTR-polyT-TG`) and 22 loci stated as
+(`expansionhunter:RFC1`), CFTR's poly-T/TG (`expansionhunter:CFTR-polyT-TG`) and 23 loci stated as
 not covered. Every non-normal result stays a "screening result, needs confirmation"; none is
 actionable and none of the new ones is a watch item (TCF4's intermediate and PABPN1's single
 11 stay 3a's).
@@ -1562,8 +1562,7 @@ actionable and none of the new ones is a watch item (TCF4's intermediate and PAB
   motifs tested, AAGGG and ACAGG; STRchive also lists AAAGG and CAGGG as pathogenic, which
   the analysis does not test, so say a normal does not exclude those. "Expanded allele may
   exist but not observed" and "2 expanded alleles (possibly reference)" are unassessed.
-  A `reason` saying "not a clear normal" means the calibration's calls read normal but missed
-  an expanded allele HG002 is known to carry: say a normal here has not been shown to see
+  A `reason` saying that calibration missed HG002's harmless expanded allele: say a normal here has not been shown to see
   an expanded allele, even where the `withheld` value reads normal.
 - **CFTR's poly-T/TG** is a variable-penetrance allele: 5T with TG 12 or more is a
   "possible" finding, 5T with TG 11 or fewer "information" (low penetrance). One 5T alone
@@ -1577,7 +1576,7 @@ actionable and none of the new ones is a watch item (TCF4's intermediate and PAB
   typed apart, so the phase of the two tracts is not determined; say so.
 - **TCF4** (Fuchs endothelial corneal dystrophy) may be a finding at validity limited,
   confirmed by repeat-primed PCR and an eye examination: not a diagnosis.
-- **Not covered**: the 22 loci short reads cannot assess (NOTCH2NLC, ATXN8OS, the
+- **Not covered**: the 23 loci short reads cannot assess (NOTCH2NLC, ATXN8OS, the
   familial adult myoclonic epilepsy loci and the rest) answer "not covered: <reason>" from
   the statement's `reason`: never "normal" and never "none found".
 - A locus the calibration withholds is unassessed with its `reason` (libraries that

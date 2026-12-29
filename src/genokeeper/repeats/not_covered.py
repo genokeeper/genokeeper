@@ -1,4 +1,4 @@
-"""The STRchive v2.28.0 repeat loci this pipeline does not assess (slice 3e), each written
+"""The STRchive v2.31.0 repeat loci this pipeline does not assess (slice 3e), each written
 as an unassessed statement with the reason no validated short-read method covers it.
 
 The 32 loci left out altogether are listed in resources/repeats/SOURCE.md ("Out").
@@ -32,7 +32,7 @@ PROVISIONAL = (
 
 @dataclass(frozen=True)
 class NotCovered:
-    """One locus not assessed: its gene, the condition (STRchive v2.28.0's disease name,
+    """One locus not assessed: its gene, the condition (STRchive v2.31.0's disease name,
     shortened), STRchive's evidence, the dashboard topic and why it is not covered."""
 
     gene: str
@@ -113,5 +113,6 @@ NOT_COVERED: tuple[NotCovered, ...] = (
         PROVISIONAL,
     ),
     _risk("FAM193B", "oculopharyngodistal myopathy", "Provisional", PROVISIONAL),
+    _risk("BIN1", "multiple system atrophy", "Provisional", PROVISIONAL),
     _risk("TBC1D7", "oculopharyngodistal myopathy", "Provisional", PROVISIONAL),
 )
