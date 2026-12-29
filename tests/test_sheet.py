@@ -77,7 +77,7 @@ def test_what_was_not_read_stands_by_its_kind(
     for check in familiar:
         check["state"], check["reasons"] = states[check["genes"][0]]
     text = _text(data, tmp_path)
-    parts = ("bear on medicines", "Genes not read: ", "bear on family planning",
+    parts = ("bear on medicines", "Genes and alleles not read: ", "bear on family planning",
              "not checked at all", "Fragile X syndrome (FMR1). More exact: ",
              "checked in part", "Cystic fibrosis (CFTR)", "ask about: checked Haemochromatosis (HFE)", "Left out")  # fmt: skip
     places = [text.index(part) for part in parts]
@@ -91,23 +91,30 @@ def test_what_was_not_read_stands_by_its_kind(
     assert text.count("this run did not look for") == 1
     # A reason of some genes only names them.
     assert "F8: the commonest cause was not looked at" in text
-    state = data["medicines"][0]["genes"][0]
-    state.update(gene="DPYD", state="partly", id=None)
-    assert "has an unknown effect: DPYD" in _text(data, tmp_path)
-    # A result below the usual thresholds is not printed, so its gene is named.
-    state.update(gene="HLA-C", state="matters")
-    assert "not printed here: HLA-C" in _text(data, tmp_path)
-    state.update(gene="NAT2")
-    assert "not printed here" not in _text(data, tmp_path)
-    # Nor is one named so whose result is printed for a doctor.
-    state.update(gene="G1", id="clinvar:1")
-    assert "not printed here" not in _text(data, tmp_path)
-    # An ordinary result is in the usual view and is not printed, so its gene is named.
-    data["items"]["clinvar:1"]["audience"] = "typical"
-    state.update(gene="CYP2C9", state="ordinary")
-    text = _text(data, tmp_path)
-    assert "Ordinary result for the variants the guideline names: CYP2C9" in text
-    assert "typical" not in text
+
+
+def test_the_medicines_stand_by_their_own_state(
+    data: dict[str, Any], tmp_path: Path
+) -> None:
+    """A gene that was not read is named as a gene; one read answers by the medicine, since
+    its result can matter for one and change nothing for another."""
+
+    def told(state: str, gene: str, sid: str | None = None, line: str = "read") -> str:
+        lines = [{"gene": gene, "id": sid, "state": line, "alleles": None}]
+        data["medicines"] = [{"name": "codeine", "state": state, "guidelines": [], "genes": lines}]  # fmt: skip
+        return _text(data, tmp_path)
+
+    assert "has an unknown effect: HLA-B*15:11" in told("partly", "HLA-B*15:11", line="partly")  # fmt: skip
+    # A result below the usual thresholds is not printed, so its medicine is named.
+    for state in ("matters", "note"):
+        assert "that is not printed here: codeine" in told(state, "HLA-C", "hla:1")
+    printed = told("matters", "G1", "clinvar:1")
+    assert "Medicines: codeine" in printed and "not printed here" not in printed
+    # Printed for another medicine: this one is not among those it matters for.
+    assert "Medicines: " not in told("ordinary", "G1", "clinvar:1")
+    assert "guideline names: codeine" in told("ordinary", "CYP2C9")
+    assert "adds advice: codeine" in told("advice", "MT-RNR1")
+    assert "guideline here covers: codeine" in told("no_guideline", "UGT1A1")
 
 
 def test_what_is_left_out_is_named_by_kind_and_count(

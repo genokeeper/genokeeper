@@ -41,7 +41,7 @@ function sheetResult(f) {
   line.append(accuracy(f));
   const said = clinpgxText(f.claim || {});
   if (said) line.append(said);
-  const medicines = data.medicines.filter((m) => m.genes.some((g) => g.id === f.id)).map((m) => term(m.name));
+  const medicines = data.medicines.filter((m) => m.state === "matters" && m.genes.some((g) => g.id === f.id)).map((m) => term(m.name));
   if (medicines.length) line.append(labelled(t("sheet_medicines"), medicines.join(", ")));
   const notes = cautions(f);
   if (notes.length) line.append(labelled(t("sheet_caution"), notes.join("; ")));
@@ -54,16 +54,15 @@ function sheetPart(title, lines, empty) {
   return [el("h3", "", title), lines.length ? box : el("p", "", empty)];
 }
 
-// The drug genes by what the Medicines tab says of them, under the medicines' results; one whose
-// result is not among those `found` for a prescriber is named too, so that they know to ask.
-function drugGenes(found) {
-  const printed = (g) => found.some((f) => (f.audience === "prescriber" && f.gene === g.gene) || (f.id === g.id && SHEET_GROUPS.includes(f.audience)));
-  const known = data.medicines.flatMap((m) => m.genes).filter((g) => !closed.has(g.id) && !printed(g));
-  const states = { not_read: ["not_read"], partly: ["partly"], weaker: ["matters", "note"], ordinary: ["ordinary"] };
-  return Object.entries(states).flatMap(([name, own]) => {
-    const genes = [...new Set(known.filter((g) => own.includes(g.state)).map((g) => g.gene))].sort();
-    return genes.length ? [labelled(M.sheet_genes[name], genes.join(", "))] : [];
-  });
+// What the Medicines tab says beside the results printed above: the genes not read, and by its
+// state every medicine whose result is not printed, so that a prescriber knows to ask.
+function otherMedicines(found) {
+  const printed = new Set(found.filter((f) => SHEET_GROUPS.includes(f.audience)).map((f) => f.id));
+  const genes = (state) => data.medicines.flatMap((m) => m.genes).filter((g) => g.state === state && !closed.has(g.id) && !printed.has(g.id)).map((g) => g.gene);
+  const named = (...states) => data.medicines.filter((m) => states.includes(m.state) && !(m.state === "matters" && m.genes.some((g) => printed.has(g.id)))).map((m) => term(m.name));
+  const unread = genes("not_read");
+  const lists = { not_read: unread, partly: genes("partly").filter((gene) => !unread.includes(gene)), apart: named("matters", "note"), advice: named("advice"), ordinary: named("ordinary"), no_guideline: named("no_guideline") };
+  return Object.entries(lists).filter(([, own]) => own.length).map(([name, own]) => labelled(M.sheet_medicine_lists[name], [...new Set(own)].sort((a, b) => a.localeCompare(b, lang)).join(", ")));
 }
 
 // The tests people ask about, what was not checked at all first; a reason that holds for every
@@ -125,7 +124,7 @@ function renderSheet() {
   document.getElementById("sheet").replaceChildren(
     ...SHEET_GROUPS.flatMap((name) => [
       ...sheetPart(M.sheet_groups[name], found.filter((f) => f.audience === name).map(sheetResult), t("sheet_empty")),
-      ...(name === "prescriber" ? drugGenes(found) : []),
+      ...(name === "prescriber" ? otherMedicines(found) : []),
     ]),
     ...sheetTests(),
     el("p", "", t("checks_unseen_always")),

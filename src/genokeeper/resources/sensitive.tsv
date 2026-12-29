@@ -66,6 +66,8 @@ condition	neuronal ceroid lipofuscinosis type 11	GRN: one copy of the same varia
 condition	amyotrophic lateral sclerosis	ALS
 condition	^(?!.*(childhood|spinal)).*(?<!lower )motor neuron disease	ALS
 condition	parkinson('s)? disease	Parkinson's disease
+condition	^(idiopathic )?parkinsonism$	Parkinson's disease
+condition	multiple system atrophy	multiple system atrophy
 condition	huntington	Huntington's disease
 condition	creutzfeldt	prion disease
 condition	gerstmann	prion disease

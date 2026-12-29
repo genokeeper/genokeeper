@@ -402,12 +402,14 @@ calls at rs429358 and rs7412. A score counts upwards in its trait; where the low
 unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, physical activity, FEV1/FVC)
 its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
 percentile. A score is "moderate" in an ancestry group where it has an evaluation with at least 100 cases (1,000
-people for a measured trait), a bound chosen here and not a published threshold; and where the 95% interval
-excludes no effect. An evaluation that fails either rule does not count, and the reason names it with its numbers where the group
-has no other. A weak score that is not for a laboratory test also names the more exact test, or says that there is none. Thirteen scores never have their heaviest variant read (its letters do not say which strand they
+people for a measured trait), a bound chosen here and not a published threshold, where the 95% interval
+excludes no effect, and where the people tested took no part in building the score. An evaluation that fails a rule does not count, and the
+reason names it with why where the group has no other. Where the last is not known for any evaluation of the group the grade is "limited" (hypertension in
+Europeans, type 2 diabetes in East Asians: BR-290), and the more exact test is named. A weak score that is not for a laboratory test also names the more exact test, or says that there is none. Thirteen scores never have their heaviest variant read (its letters do not say which strand they
 are on, or it is not on chr1-22): the reason says so, with the share of the score's squared weights it holds, and the grade
 stays (BR-268). Before the first score step the run reads every scoring file, once per set of files, which can take minutes: a
-file pgsc_calc could not read leaves its own score unassessed, with what is wrong, and the others are computed.
+file pgsc_calc could not read leaves its own score unassessed, with what is wrong, and the others are computed. When no chosen score's
+file can be read, the run says so and goes on without these scores and without the ancestry similarity their step gives.
 pgsc_calc runs once per batch of scoring files, each batch as many
 variants as Docker's memory holds (1 kB for each), up to 16 GB: from there on four batches for these scores and
 four for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
@@ -800,9 +802,10 @@ allele both name it equals the one bundled in PharmCAT 3.5.1 (data of 2026-12-16
 `allele_function_sources.tsv` records each gene's source, version and date. An allele of unknown or uncertain function (and CYP2D6's
 `*68x2`, which PharmCAT names and CPIC's table does not) has no class: where the sentences speak of classes, a pair with such an
 allele is unassessed ("CPIC gives none ... for one of your two alleles"), not read as ordinary, unless a text names the allele itself
-(CYP2B6 `*22` and bupropion), whose sentence asks a class only of its partner. A row with a direction shows every sentence that
-qualifies it, such as DPWG's "no recommendation" for acenocoumarol, "not clinically actionable"; the same holds for the CYP3A4
-tacrolimus rows, which stand beside PharmCAT's result and say the annotation covers pharmacokinetics only. CYP2D6's and CYP2C9's texts (oxycodone,
+(CYP2B6 `*22` and bupropion), whose sentence asks a class only of its partner. Every row shows each sentence of
+its text that says the annotation covers pharmacokinetics only, and each that says CPIC or DPWG gives no recommendation ("not clinically
+actionable"), whatever the medicine; `test_a_row_shows_every_sentence_that_qualifies_its_text` fails on one that no row shows. Where a pair takes two texts, those sentences stand after both alleles' sentences, once. A text about
+the donor's allele, not the person's (CYP3A5 and tacrolimus, annotation 1451241780), has rows that show nothing. CYP2D6's and CYP2C9's texts (oxycodone,
 mirtazapine, debrisoquine, dextromethorphan at levels 2A and 1B; acenocoumarol at 2A and 1B) are about how the drug is handled (no
 direction) or, for acenocoumarol, a risk of bleeding or over-anticoagulation; ClinPGx's texts do not say that debrisoquine or
 dextromethorphan are test drugs. Acenocoumarol's two annotations stand beside PharmCAT's DPWG result for the drug, which is VKORC1's,
@@ -1573,32 +1576,44 @@ a prescriber's show their first five rows, family planning and interest a count 
 result is in none, nor is a closed one. Each group's button narrows the list to it (`for=<group>` in
 the link), and a link that carries a filter opens with the groups folded to one line.
 
-The Medicines tab lists every medicine that CPIC pairs, at level A, A/B or B, with a gene PharmCAT
-calls (`src/genokeeper/resources/drugs.tsv`), and any other that a PharmCAT, ClinPGx (level 1A to 2B)
-or HLA result of the run names. A state says what a source found, never that nothing else is in the gene. The
-medicine's is the first that fits:
+The Medicines tab lists every medicine that a CPIC or DPWG guideline in PharmCAT speaks of, those without one that
+CPIC pairs, at level A, A/B or B, with a gene PharmCAT calls (`src/genokeeper/resources/drugs.tsv`), and any other that a
+PharmCAT, ClinPGx (level 1A to 2B) or HLA result of the run, or a carried ClinVar record, names.
 
-- `matters`: a result for whoever prescribes (`audience`), or a pathogenic variant (ClinVar, MITOMAP) in one of its
-  genes at strong or moderate evidence;
-- `note`: a ClinPGx annotation below level 1, a pathogenic variant at weaker evidence, or a carried ClinVar
-  drug-response record with at least one review star that names the medicine;
-- `partly`: a gene not read beside one that was, a call of low reliability, a result whose effect PharmCAT does not
-  know, or a position that defines the gene and was not read (G6PD always, which PharmCAT cannot call whole);
+A medicine's state starts from its guideline. `src/genokeeper/resources/clinpgx/guidelines.tsv` holds, for each guideline in the
+pinned PharmCAT, the genes and alleles it goes by and what it asks for at each result: another dose or medicine, advice
+only, or nothing. `scripts/drug_guidelines.py` writes it from the image, by PharmCAT's own flags. The store cannot
+answer this: it keeps the strength of a recommendation, which is as strong where it is to change nothing, and no medicine
+of a gene that was not read. An FDA text counts where it asks for a change and no guideline on the medicine goes by its
+gene. The first that fits:
+
+- `matters`: the guideline asks for another dose or medicine at this result, a ClinPGx annotation or HLA allele is for
+  whoever prescribes (`audience`), or one of its genes holds a pathogenic variant (ClinVar, MITOMAP) at strong or moderate evidence;
+- `advice`: every gene was read whole, and the guideline keeps the dose and the medicine but adds advice;
+- `partly`: a gene or an HLA allele that the guideline goes by was not read, a call is of low reliability, PharmCAT does not know
+  its effect, or a position that defines the gene was not read (G6PD always, which PharmCAT cannot call whole). The line names it;
 - `not_read`: none of its genes was read;
-- `ordinary`: PharmCAT read each of its genes whole, and the result calls for no change. The page says "ordinary
-  result for the variants the guideline names", because it is about nothing else in the gene.
+- `note`: a ClinPGx annotation below level 1, a carried ClinVar drug-response record that names the medicine, a pathogenic
+  variant at weaker evidence, or one copy of a variant for a recessive disease;
+- `ordinary`: PharmCAT read each of the guideline's genes whole, and the guideline asks for no change. The page says
+  "ordinary result for the variants the guideline names", because it is about nothing else in the gene;
+- `no_guideline`: no CPIC or DPWG guideline covers it; the lines say what was read.
 
-An annotation whose text gives no direction for the genotype says so in its line and changes no state.
+So one gene can matter for one medicine and change nothing for another: a normal CYP3A5 asks for more tacrolimus, and
+HLA-B\*57:01 is about abacavir, not allopurinol. A drug gene's result is `ordinary` in the Results tab only when no guideline asks
+for a change at it, except a CFTR gene with no variant, since ivacaftor is for people with cystic fibrosis. An annotation whose text gives no direction for the genotype, or speaks only of a dose or of
+clearance, says so in its line and changes no state.
 
 Under the genes, "Also on this gene" counts what else the run holds there (`genokeeper.medicines.held`), and each
 count opens its rows: weak or unconfirmed notes about medicines, sites whose genotype was not read, results whose
-effect is not settled, unconfirmed long changes, and other results, a kind added later included. The counts
+effect is not settled, damaging variants read with low reliability, unconfirmed long changes, and other results, a kind added later included. The counts
 change no state. Left out are a variant that is not carried, one that ClinVar calls benign, a run of homozygosity,
 and a GWAS association whose trait is not about a medicine. A result belongs to a gene by its place, the variant's or
 any span its claim names, over the gene's body and 3,000 bases on either side (none in mitochondrial DNA, whose
 genes stand side by side), and by the gene it names: ClinVar files variants of UGT1A1 under UGT1A, and of G6PD
 under IKBKG. That margin takes in the promoter and every position PharmCAT reads outside a gene's body, the
-farthest being IFNL3's at 2.9 kb.
+farthest being IFNL3's at 2.9 kb. A pathogenic variant in the margin under another gene's name is
+that gene's and moves no medicine.
 
 One sentence at the top of the tab names the genes that the run searched for long deletions, by the run's own record;
 a run from a VCF searched none.
@@ -1615,8 +1630,7 @@ one, a medicine's level or its dose. The catalog's mapped trait decides, by thes
 exercise and of a diet too, and those count with the rest; so does an association that names no trait. "Use
 measurement" does not count: who takes a medicine is who has the disease.
 
-The tab follows no threshold. ClinVar's drug records stay in the Results list, and there is no line for a medicine that only they
-name: they are graded on the same sources or have no review. Results of the closed topic are never in this tab.
+The tab follows no threshold. Results of the closed topic are never in this tab.
 
 The tab "What was checked" (`genokeeper.checks`) lists 24 genetic tests people ask about, then more than
 500 conditions by field of medicine, from the packaged `src/genokeeper/resources/checks/`; conditions
@@ -1639,8 +1653,8 @@ The Doctor sheet is one page to print or save as a PDF, two sheets of paper for 
 every result of the groups for a doctor, a prescriber and family planning at the default thresholds, each with
 its accuracy and the cautions stored with it: the reason, the call's warnings, the note on a man's one X. A
 ClinVar result says what its copies usually mean, by the placement it was graded with (`labels.copies_mean`):
-a carrier, a risk, or not known. Under the medicines stand the genes that were not read, read in part, or
-have an ordinary result for the variants the guideline names; then the familiar tests of "What was checked", those not checked at all first. What is left out is
+a carrier, a risk, or not known. Under the results for a prescriber stand the genes not read or read in part, then
+by its state on the Medicines tab every medicine whose result is not printed above; then the familiar tests of "What was checked", those not checked at all first. What is left out is
 named by kind and number, but for the closed topic, of which the page says to everybody only that it is never
 printed. The sheet is the same whatever the reader chose, searched or opened. It names the run, ClinVar's
 release and genokeeper's version, and no person. Its address is `#tab=sheet` alone, and the page's print rule
