@@ -231,6 +231,7 @@ def test_contract_list_matches_the_query_and_show_output(tmp_path: Path) -> None
                     "weak": False,
                     "unfavourable": None,
                     "sex": "male",
+                    "lab_test": True,
                 },
             ),
             Row(
@@ -750,6 +751,8 @@ def test_skill_covers_polygenic_breadth() -> None:
         "`--list-unassessed --text <condition> --min-validity limited`",
         '"not covered: no score meets the criteria"',
         "never with a percentile",
+        "`claim.lab_test`",
+        '"the genetic score for <test>"',
     ):
         assert needed in section, needed
     reasons = _bullet_text(text, "unassessed.by_gene.reasons")
