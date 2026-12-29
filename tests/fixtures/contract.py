@@ -4,13 +4,13 @@ from typing import Any
 
 # Every key path of `query --json` (with `--list-unassessed`) and `show --json`, nested ones
 # included. A finding's keys are rooted at the top, whether it sits in `findings`, in
-# `unassessed_sites` or in `show`'s `finding`. `versions` (tool -> version), `hidden`
+# `unassessed_sites` or in `show`'s `statement`. `versions` (tool -> version), `hidden`
 # (reason -> count), `topics` (topic -> count) and `reasons` (reason -> count) are maps:
 # their keys are data. `by_gene` maps a gene (data) to an object whose keys are the
 # contract's.
 CONTRACT = {
     "format",
-    *("run_id", "versions", "findings", "hidden", "finding"),
+    *("run_id", "versions", "findings", "hidden", "statement"),
     *("unassessed", "unassessed_sites"),
     *("unassessed.total", "unassessed.by_gene"),
     *("unassessed.by_gene.sites", "unassessed.by_gene.topics"),
@@ -217,7 +217,7 @@ _MAPS = frozenset(
 )
 # CFTR's repeat claim keys its `alleles` by tract (`tg`, `t`), each an allele list.
 _KEYED = frozenset({"by_gene", "alleles"})
-_FINDING_ROOTS = frozenset({"findings", "finding", "unassessed_sites", "sites"})
+_FINDING_ROOTS = frozenset({"findings", "statement", "unassessed_sites", "sites"})
 
 
 def key_paths(value: Any, prefix: str = "") -> set[str]:

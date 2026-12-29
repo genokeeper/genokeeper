@@ -145,7 +145,7 @@ Fit the filters to the question:
   findings as lower-confidence.
 - `--list-unassessed` adds `unassessed_sites`: the unassessed claims behind the
   `unassessed` counts, one per site. Use it when the user asks which sites they are.
-- `show <id> --json` prints `run_id` and the one `finding`, in the same shape as an element
+- `show <id> --json` prints `run_id` and the one `statement`, in the same shape as an element
   of `findings`, whatever the filters and whatever its kind (an unassessed claim, a watch
   item, a non-finding such as `show smn:SMN1`); its `kind` says which. Use it for detail on one claim.
 - `genotype --json` needs `--gene`, `--marker` or both. It lists the matching sites over the
@@ -169,7 +169,7 @@ Fit the filters to the question:
 
 Each prints `format` first. `query --json` prints `run_id`, `versions`, `findings`, `hidden` and `unassessed`, and
 `unassessed_sites` with `--list-unassessed`; `show <id> --json` prints `run_id` and
-`finding`; `genotype --json` prints `run_id`, `assessed`, `sites` and `gene`; `changes
+`statement`; `genotype --json` prints `run_id`, `assessed`, `sites` and `gene`; `changes
 --json` prints the keys listed after the finding's (see What changed):
 
 - `format` — the number of this JSON's shape, 1. With another number, say that this skill was written for 1.
@@ -189,7 +189,7 @@ Each prints `format` first. `query --json` prints `run_id`, `versions`, `finding
   `deletions`, `cnv`, `insertions`, `paralogs` and `lpa`, then a predicted finding), and within each: actionable first, then validity, then absolute
   effect, then relative effect, then gene. The list is not ranked by validity across those
   groups: a strong stage-3 finding follows a moderate ClinVar one.
-- `finding` — the one finding or unassessed claim `show` prints.
+- `statement` — the one statement `show` prints, a finding or not: its `kind` says which.
 - `hidden` — a map of reason to count, each hidden finding counted once under the first filter
   it failed, in filter order: `research_association` (a research association, GWAS,
   PharmGKB level 3 or an HLA disease association, when the query has no `--gene`, `--marker` or `--text`), `reliability_below:<threshold>`,

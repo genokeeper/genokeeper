@@ -856,7 +856,7 @@ def _show_command(args: argparse.Namespace) -> int:
         )
         return 1
     if args.json:
-        document = {"format": JSON_FORMAT, "run_id": run, "finding": finding}
+        document = {"format": JSON_FORMAT, "run_id": run, "statement": finding}
         print(json.dumps(document, indent=2, ensure_ascii=False))
     else:
         print(f"run {run}")

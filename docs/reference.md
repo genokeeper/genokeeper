@@ -356,7 +356,7 @@ of 2b's HG003; ENA's trio runs are mislabelled), downsampled to the same 120 bil
 sex is female, and records it not yet accepted; `accept hg004` then scores it against
 HG004's truth and accepts it only when its SNP F1 reaches 0.99.
 
-**Illumina's tables, for the maintainer.** `genokeeper run` refuses Illumina reads until their tables
+**Illumina's tables, for the maintainer (experimental).** `genokeeper run` refuses Illumina reads until their tables
 exist. The calibration can already work on them: `python -m genokeeper.calibrate.hg002 --platform
 illumina fetch pcrfree` (also `pcr`, `hg003`, `hg004`; `align` and `accept` as above) takes Google's
 public NovaSeq 6000 libraries of the trio (353 GB), and `genokeeper calibrate --platform illumina`

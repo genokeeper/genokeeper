@@ -449,7 +449,7 @@ def test_contract_list_matches_the_query_and_show_output(tmp_path: Path) -> None
     day = date(2026, 10, 1)
     dates = {"clinvar:1": Dates(day, day, day, on_or_before=True)}
     run, finding = show(con, None, "clinvar:1", dates=dates)
-    shown = {"run_id": run, "finding": finding}
+    shown = {"run_id": run, "statement": finding}
     listed = query(con, None, Filters(), list_unassessed=True).to_json()
     assert listed["unassessed_sites"] and listed["unassessed"]["by_gene"]
     _, predicted = show(con, None, "predicted:GRCh38:chr17:1008:C:T:ENST00000357654")

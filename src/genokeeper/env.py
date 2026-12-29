@@ -1,6 +1,6 @@
 """The environment variables the analyser reads, `GENOKEEPER_<name>`. The name each had before
 the project was renamed from genomelab, `GENOMELAB_<name>`, is not read: a line says so, and
-`cli.main` stops on a lab named that way, as the default one would be read or filled instead."""
+`config.load_paths` stops on a lab named that way, as the default one would be read or filled instead."""
 
 import os
 import sys

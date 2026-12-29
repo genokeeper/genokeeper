@@ -195,7 +195,8 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
     `calibrate --platform illumina` are now called experimental.
   - **The variables `GENOMELAB_*` are no longer read.** A line names the one to set, for example `GENOKEEPER_LANG`. With only
     `GENOMELAB_HOME` set, every command stops: set `GENOKEEPER_HOME` to the same folder.
-  - The JSON of `query`, `show`, `genotype` and `changes` begins with `"format": 1`.
+  - The JSON of `query`, `show`, `genotype` and `changes` begins with `"format": 1`. In `show --json`, `finding` is now
+    `statement`, because it can also hold a result that is not a finding.
   - Exit codes mean the same everywhere: 0 done, 1 tried and failed, 2 refused, 3 partly done. New: `refresh` while another
     one runs, and `schedule install` without terminal-notifier, give 2 (1 before); `calibrate` gives 3 when it built some tables
     and was refused others (2 before); `explain` gives 3 when some explanations were written and others failed, and

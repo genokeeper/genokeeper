@@ -14,6 +14,7 @@ from fixtures.store_mini import Row, seed, seed_coverage
 
 from genokeeper import check, cli, config, env, refresh, schedule
 from genokeeper.ancestry import build_fine
+from genokeeper.calibrate import hg002
 from genokeeper.carrier import Answer
 from genokeeper.demo import install as demo
 from genokeeper.exits import Exit
@@ -63,7 +64,7 @@ QUERY = {
     *("unassessed_sites", "unassessed.total", "unassessed.by_gene"),
     *(f"unassessed.by_gene.{k}" for k in ("sites", "withheld", "topics", "reasons")),
 }
-SHOW = {"format", "run_id", "finding"}
+SHOW = {"format", "run_id", "statement"}
 ANSWERS = "carrier not_a_carrier probably_not_a_carrier unknown needs_confirmation"
 ANSWERS += " possible_carrier information"
 GENOTYPE = {
@@ -286,7 +287,10 @@ def test_an_old_lab_variable_stops_every_command(
     env.say_old.cache_clear()
     monkeypatch.delenv("GENOKEEPER_HOME")
     monkeypatch.setenv("GENOMELAB_HOME", str(home / "lab"))
-    assert cli.main(["query"]) is Exit.REFUSED
+    for command in (cli.main, hg002.main):  # the second as `python -m` runs it
+        with pytest.raises(SystemExit) as stopped:
+            command(["query"] if command is cli.main else ["layout"])
+        assert stopped.value.code == Exit.REFUSED
     err = capsys.readouterr().err
     assert "GENOMELAB_HOME is no longer read" in err and "GENOKEEPER_HOME" in err
     assert "no findings store" not in err

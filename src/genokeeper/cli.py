@@ -15,7 +15,6 @@ from genokeeper import (
     changes,
     check,
     dashboard,
-    env,
     explain,
     pipeline,
     query,
@@ -72,7 +71,5 @@ def main(argv: list[str] | None = None) -> int:
     handler: Handler | None = getattr(args, "handler", None)
     if handler is None:
         parser.print_usage(sys.stderr)
-        return Exit.REFUSED
-    if env.only_old("HOME"):  # `env.say_old` said so when the parser looked for the lab
         return Exit.REFUSED
     return Exit(handler(args))

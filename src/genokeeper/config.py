@@ -7,7 +7,8 @@ from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any
 
-from genokeeper.env import getenv
+from genokeeper.env import getenv, only_old
+from genokeeper.exits import Exit
 from genokeeper.repeats.loci import RepeatLocus, Rule
 from genokeeper.store.db import Topic, Validity
 
@@ -59,7 +60,9 @@ def load_paths(root: Path | None = None) -> Paths:
         repo = _REPO
     else:
         repo = Path.cwd()
-    home = getenv("HOME")
+    home = getenv("HOME")  # it says so when only the old name is set
+    if only_old("HOME"):
+        raise SystemExit(Exit.REFUSED)
     if (repo / DEMO_MARKER).is_file():
         lab = repo / "lab"
     else:

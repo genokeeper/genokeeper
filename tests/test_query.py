@@ -923,7 +923,7 @@ def test_cli_query_prints_unassessed_counts_and_lists_them_on_request(
     document = json.loads(capsys.readouterr().out)
     assert [s["id"] for s in document["unassessed_sites"]] == ["clinvar:95"]
     assert main(["show", "clinvar:95", "--db", str(path), "--json"]) == 0
-    assert json.loads(capsys.readouterr().out)["finding"]["kind"] == "unassessed"
+    assert json.loads(capsys.readouterr().out)["statement"]["kind"] == "unassessed"
 
 
 @pytest.mark.parametrize(
@@ -1028,8 +1028,8 @@ def test_cli_query_nothing_matches_exits_zero(
 def test_cli_show(db: str, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["show", "clinvar:72", "--json", "--db", db]) == 0
     document = json.loads(capsys.readouterr().out)
-    assert set(document) == {"format", "run_id", "finding"}
-    assert (document["run_id"], document["finding"]["id"]) == (RUN, "clinvar:72")
+    assert set(document) == {"format", "run_id", "statement"}
+    assert (document["run_id"], document["statement"]["id"]) == (RUN, "clinvar:72")
     assert main(["show", "clinvar:72", "--db", db]) == 0
     out = capsys.readouterr().out
     assert out.startswith(f"run {RUN}") and "clinvar:72" in out
@@ -1118,7 +1118,7 @@ def test_query_and_show_json_carry_dates(
     (finding,) = json.loads(capsys.readouterr().out)["findings"]
     assert finding["dates"] == expected
     assert main(["show", "clinvar:1", "--db", db, "--json"]) == 0
-    assert json.loads(capsys.readouterr().out)["finding"]["dates"] == expected
+    assert json.loads(capsys.readouterr().out)["statement"]["dates"] == expected
 
 
 def test_an_older_runs_dates_come_from_the_snapshots_up_to_it(
@@ -1141,7 +1141,7 @@ def test_an_older_runs_dates_come_from_the_snapshots_up_to_it(
     for command in (["query", "--min-validity", "limited"], ["show", "clinvar:1"]):
         assert main([*command, "--db", str(db), "--run", second, "--json"]) == 0
         document = json.loads(capsys.readouterr().out)
-        (finding,) = document.get("findings") or [document["finding"]]
+        (finding,) = document.get("findings") or [document["statement"]]
         assert list(finding["dates"].values()) == on_the_day, command
 
 
