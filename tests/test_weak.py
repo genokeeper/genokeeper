@@ -121,9 +121,13 @@ def test_every_research_score_says_why_it_is_weak() -> None:
         assert set(messages(lang)["weak_groups"]) == reasons
     gone = {**_research(), "id": "pgsc_calc:research:PGS9"}
     assert [x["group"] for x in weak([gone])] == ["not_chosen"]
-    lab = _research()
-    lab["claim"] = lab["claim"] | {"lab_test": True}
-    assert [x["group"] for x in weak([lab])] == ["lab_test"]
+
+
+def test_a_score_for_a_blood_test_says_so_in_an_older_run_too() -> None:
+    """Chosen and read in part or research: by the list, since an older claim has no mark."""
+    urate = {**_research(), "id": "pgsc_calc:research:PGS004161"}
+    ldl = {**_low("score overlap 71%", SCORE), "id": "pgsc_calc:PGS003978"}
+    assert [x["group"] for x in weak([urate, ldl])] == ["lab_test"] * 2
 
 
 def test_every_score_has_its_russian_name() -> None:
