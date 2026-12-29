@@ -802,7 +802,7 @@ allele both name it equals the one bundled in PharmCAT 3.5.1 (data of 2026-12-16
 allele is unassessed ("CPIC gives none ... for one of your two alleles"), not read as typical, unless a text names the allele itself
 (CYP2B6 `*22` and bupropion), whose sentence asks a class only of its partner. Every row shows each sentence of
 its text that says the annotation covers pharmacokinetics only, and each that says CPIC or DPWG gives no recommendation ("not clinically
-actionable"), whatever the medicine; `test_a_row_shows_every_sentence_that_qualifies_its_text` fails on one that no row shows. A text about
+actionable"), whatever the medicine; `test_a_row_shows_every_sentence_that_qualifies_its_text` fails on one that no row shows. Where a pair takes two texts, those sentences stand after both alleles' sentences, once. A text about
 the donor's allele, not the person's (CYP3A5 and tacrolimus, annotation 1451241780), has rows that show nothing. CYP2D6's and CYP2C9's texts (oxycodone,
 mirtazapine, debrisoquine, dextromethorphan at levels 2A and 1B; acenocoumarol at 2A and 1B) are about how the drug is handled (no
 direction) or, for acenocoumarol, a risk of bleeding or over-anticoagulation; ClinPGx's texts do not say that debrisoquine or

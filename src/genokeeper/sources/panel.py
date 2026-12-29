@@ -24,7 +24,7 @@ from genokeeper.evidence.disease import (
     match_curation,
     parse_clndisdb,
 )
-from genokeeper.evidence.pgx import cpic_actionable
+from genokeeper.evidence.pgx import drug_row_actionable
 from genokeeper.genelists import GeneList
 from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import Reliability
@@ -100,8 +100,8 @@ def clinvar_statement(
     (`sf_loss_note`) and what CFTR's 5T means (`CFTR_5T_NOTE`)
     or one copy (`dosage`) of Factor V Leiden (`FACTOR_V_LEIDEN_NOTE`). `actionable` is a finding ACMG SF v3.3 would report
     (`evidence.clinvar.sf_actionable`, from the grade's kind and topic and the claim's
-    molecular `consequence`), or a drug_response claim whose gene a drug its condition names
-    pairs with at CPIC level A or B (`cpic_levels`, `evidence.pgx.cpic_actionable`)."""
+    molecular `consequence`), or a drug_response claim that is a finding and whose gene a drug its condition names
+    pairs with at CPIC level A or B (`cpic_levels`, `evidence.pgx.drug_row_actionable`, the rule of ClinPGx's rows too)."""
     loss = sf_loss_note(
         clnsig=clnsig, gene=gene, kind=grade.kind, consequence=consequence
     )
@@ -125,7 +125,9 @@ def clinvar_statement(
         consequence=consequence,
     ) or (
         clnsig_class(clnsig) == "drug_response"
-        and cpic_actionable(gene, condition, cpic_levels or {})
+        and drug_row_actionable(
+            gene, condition, cpic_levels or {}, finding=grade.kind is Kind.FINDING
+        )
     )
     return {
         "run_id": run_id,
