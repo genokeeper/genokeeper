@@ -236,6 +236,16 @@ def test_what_needs_reads_is_unassessed_and_says_so(
         ), gene
 
 
+def test_a_run_from_a_file_scores_a_man_by_the_sex_it_was_given(
+    genome: Genome,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    """A file has no depths to measure, so nothing can contradict the run's sex (BR-251)."""
+    run_id = _run_calls(genome, _gvcf(genome, tmp_path / "in"), sex="male")
+
+    assert _statements(genome, run_id)["pgsc_calc:PGS005240"]["kind"] == "finding"
+
+
 SURFACES = (
     ("dashboard",),
     ("dashboard", "--lang", "ru"),
@@ -335,13 +345,16 @@ def _said(g: Genome, run_id: str, capsys: pytest.CaptureFixture[str]) -> list[st
             )
     with connect(g.store) as con:
         for lang in ("en", "ru"):
-            page = dashboard.payload(con, run_id, g.store.parent / "none", lang=lang)
+            page = dashboard.payload(con, run_id, g.store.parent / "none")
             said += _claims([page[k] for k in ("not_covered", "excluded", "screened")])
-            lines = page["not_covered"]["all"]
+            lines = page["not_covered"][lang]["all"]
             russian = [bool(re.search("[а-я]{3}", line)) for line in lines]
             assert russian == [lang == "ru"] * len(lines)
             for key in ("none_in_run", "no_exclusions"):
-                assert re.search("assessed|оцен", page["messages"][key]), (key, lang)
+                assert re.search("assessed|оцен", page["messages"][lang][key]), (
+                    key,
+                    lang,
+                )
     return said
 
 

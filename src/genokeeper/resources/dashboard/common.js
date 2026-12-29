@@ -5,17 +5,31 @@
 // the page with createElement and textContent; it never filters by level or topic, because
 // `genokeeper.dashboard` embedded one query result per threshold pair and topic. The search
 // box only narrows a view to the items whose embedded `search` string holds it. Every text is
-// a message of `data.messages`, the catalog's in the page's language.
+// a message of `data.messages`, the catalog's in each language; `speak` picks one.
 
 // Every table here and in the data has no prototype, so no lookup by a data string or a hash
 // value (a topic, a cause, `#constructor=1`) finds an inherited name.
 const bare = (value) => (value && typeof value === "object" && !Array.isArray(value) ? Object.assign(Object.create(null), value) : value);
 const data = JSON.parse(document.getElementById("data").textContent, (key, value) => bare(value));
-const M = data.messages;
-const CARDINAL = new Intl.PluralRules(data.lang);
-const NUMBER = new Intl.NumberFormat(data.lang);
+// The page's language, its messages and its number formats.
+const M = bare({});
+let lang, CARDINAL, ORDINAL, NUMBER, SHARE;
+function speak(chosen) {
+  lang = chosen;
+  Object.assign(M, data.messages[lang]);
+  CARDINAL = new Intl.PluralRules(lang);
+  ORDINAL = new Intl.PluralRules(lang, { type: "ordinal" });
+  NUMBER = new Intl.NumberFormat(lang);
+  SHARE = new Intl.NumberFormat(lang, { style: "percent", maximumSignificantDigits: 2 });
+}
+// The reader's last choice, where the browser keeps one, else the language it was written for.
+const CHOICE = "genokeeper-lang";
+let remembered = null;
+try {
+  remembered = localStorage.getItem(CHOICE);
+} catch {} // no storage: the choice lasts until the page is loaded again
+speak(remembered in data.messages ? remembered : data.lang);
 const number = (n) => NUMBER.format(n);
-const ORDINAL = new Intl.PluralRules(data.lang, { type: "ordinal" });
 
 // The message `key` with its `{name}` placeholders filled from `params`, in one pass. A
 // message with forms takes the one `rules` select for `params.n`, else its `other` (the
@@ -30,11 +44,6 @@ const SCALES = {
   reliability: ["low", "medium", "high"],
   validity: ["conflicting", "limited", "moderate", "strong"],
 };
-// Each level's name and its short form under a bar.
-const LEVELS = M.levels;
-const TOPICS = M.topics;
-// A repeat count's class (`genokeeper.repeats.loci.RepeatClass`).
-const REPEAT_CLASSES = M.repeat_classes;
 
 // The page's one URL: a PubMed link is this prefix and a PMID of digits only, which
 // `genokeeper.history.read_publications` checked.
@@ -58,16 +67,22 @@ function less(counts, share) {
 // `chosen`: a hash or a tier chip set the Changes tab's thresholds or tier.
 const state = { reliability, validity, topic, search: "", tab: "feed", chosen: false };
 
+// A text stored in one language only is shown in it and marked with it (`lang`); the page's
+// two languages are told apart by their letters.
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
+  if (text !== undefined) {
+    node.textContent = text;
+    const own = /[а-яё]/i.test(text) ? "ru" : /[a-z]/i.test(text) ? "en" : lang;
+    if (own !== lang) node.setAttribute("lang", own);
+  }
   return node;
 }
 
 function labelled(label, ...rest) {
   const span = el("span");
-  span.append(el("b", "", `${label}: `), ...rest);
+  span.append(el("b", "", `${label}: `), ...rest.map((x) => (typeof x === "string" ? el("span", "", x) : x)));
   return span;
 }
 
@@ -82,10 +97,6 @@ function percentile(effect) {
   if (score && score.decile !== undefined && score.decile !== null) return t("decile", { n: score.decile }, ORDINAL);
   return score && score.percentile !== null ? t("percentile", { n: score.percentile }, ORDINAL) : t("no_percentile");
 }
-
-// Slice 3f's trait statements (`genokeeper.sources.traits`) and their results.
-const TRAITS = M.traits;
-const TRAIT_RESULTS = M.trait_results;
 
 function percent(share) {
   return `${Math.round(100 * share)}%`;
@@ -165,8 +176,8 @@ function typingHeadline(claim) {
       return typeof claim.share === "number" ? t("neanderthal", { share: (100 * claim.share).toFixed(2) }) : t("no_neanderthal");
     case "trait": {
       const result = claim.result;
-      const shown = TRAIT_RESULTS[result] ?? (typeof result === "number" ? t("effect_copies", { n: result }) : result ?? t("unknown_m"));
-      return `${TRAITS[claim.trait] || claim.trait}: ${shown}`;
+      const shown = M.trait_results[result] ?? (typeof result === "number" ? t("effect_copies", { n: result }) : result ?? t("unknown_m"));
+      return `${M.traits[claim.trait] || claim.trait}: ${shown}`;
     }
     default:
       return undefined;
@@ -187,11 +198,14 @@ function headline(f) {
   }
   if (claim.type === "mito_haplogroup") return t("mito_haplogroup", { haplogroup: claim.haplogroup || t("unknown_f") });
   if (claim.type === "y_haplogroup") return t("y_haplogroup", { haplogroup: claim.haplogroup || t("unknown_f") });
+  // What a laboratory measures in blood: the line says that this is no measurement, and calls
+  // neither end of it good or bad (`LAB_MARK` in `genokeeper.sources.prs`).
+  if (claim.type === "pgs" && claim.lab_test) return t("lab_score", { test: claim.condition, decile: percentile(f.effect) });
   if (claim.type === "pgs") return `${claim.condition}: ${percentile(f.effect)}${claim.weak ? `, ${t("weak_power")}` : ""}${claim.unfavourable === "low" ? `, ${t("low_unfavourable")}` : ""}`;
   if (claim.type === "apoe_diplotype") return t("apoe", { diplotype: claim.diplotype || t("unknown_m") });
   if (claim.type === "predicted_variant") return joined(claim.classification, claim.consequence, claim.hgvsp || claim.hgvsc);
   if (claim.type === "repeat_expansion" && call) {
-    return joined(call.diplotype || t("no_size"), REPEAT_CLASSES[claim.class] || claim.class, call.phenotype);
+    return joined(call.diplotype || t("no_size"), M.repeat_classes[claim.class] || claim.class, call.phenotype);
   }
   if (call) return `${call.diplotype || t("no_diplotype")}, ${call.phenotype || t("no_phenotype")}`;
   return claim.condition || claim.type;
@@ -221,7 +235,7 @@ function bar(label, levels, level, kind) {
   const fill = el("i");
   fill.style.width = `${(100 * (levels.indexOf(level) + 1)) / levels.length}%`;
   track.append(fill);
-  return [el("span", "", label), track, el("span", "", LEVELS[level][1])];
+  return [el("span", "", label), track, el("span", "", M.levels[level][1])];
 }
 
 function genotypeText(f) {
@@ -229,7 +243,7 @@ function genotypeText(f) {
   if (call) {
     const callers = Object.entries(call.callers || {}).map(([name, c]) => `${name} ${c}`);
     return [
-      t("reliability_is", { level: LEVELS[call.level][0] }),
+      t("reliability_is", { level: M.levels[call.level][0] }),
       t("callers", { callers: callers.join("; ") || t("none") }),
       ...call.warnings,
     ].join(", ");
@@ -243,7 +257,7 @@ function genotypeText(f) {
   }
   return [
     f.genotype.gt,
-    t("reliability_is", { level: LEVELS[r.level][0] }),
+    t("reliability_is", { level: M.levels[r.level][0] }),
     t("p_wrong", { p: pWrong }),
     r.gq === null ? null : `GQ ${r.gq}`,
     r.row_type,
@@ -254,7 +268,6 @@ function genotypeText(f) {
 
 // How accurate the row really is: the measured chance that the reading is wrong, a score's
 // own limit, or that nobody measured it.
-const SHARE = new Intl.NumberFormat(data.lang, { style: "percent", maximumSignificantDigits: 2 });
 function accuracyText(f) {
   const p = f.reliability.p_wrong;
   if (p === null) return t((f.claim || {}).type === "pgs" ? "accuracy_score" : "accuracy_unmeasured");
@@ -305,10 +318,13 @@ function clinpgxText(claim) {
   return labelled(t("clinpgx_says"), `${who}${claim.text || t("clinpgx_no_text")} `, page);
 }
 
+// The explanation in the page's language, else in the one it was written in.
+const explained = ({ explanations = {} }) => explanations[lang] ?? Object.values(explanations)[0];
+
 function opened(f) {
   const box = el("div", "open");
   box.append(el("b", "", t("what_it_means")));
-  const e = f.explanation;
+  const e = explained(f);
   if (e) {
     // "claude-opus-5-5" reads "Opus 5.5", "claude-sonnet-4-20250514" "Sonnet 4"; another id stays as stored.
     const id = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(e.model);
@@ -328,8 +344,7 @@ function opened(f) {
   box.append(labelled(t("genotype"), genotypeText(f)));
   const v = f.validity;
   const own = v.source_level ? ` (${readable(v.source_level, f.sources[0].source)})` : "";
-  const reason = v.reason ? `; ${v.reason}` : "";
-  box.append(labelled(t("evidence"), `${LEVELS[v.level][0]}${own}${reason}`));
+  box.append(labelled(t("evidence"), `${M.levels[v.level][0]}${own}`, ...(v.reason ? ["; ", v.reason] : [])));
   const said = clinpgxText(f.claim || {});
   if (said) box.append(said);
   if (f.effect) box.append(labelled(t("effect"), effectText(f.effect)));
@@ -349,7 +364,7 @@ function row(f) {
   const main = el("div");
   // A result with no gene (a score, a haplogroup, ancestry) reads as its own headline.
   const raw = f.gene ? `${f.gene}: ${headline(f)}` : headline(f);
-  const e = f.explanation;
+  const e = explained(f);
   // The model's plain headline leads; the source's own words stay just under it.
   // The model sometimes names the gene in its title already.
   const named = !f.gene || e?.title.toUpperCase().includes(f.gene.toUpperCase());
@@ -358,7 +373,9 @@ function row(f) {
   main.append(el("div", "sub", markerLine(f)));
   // The ordinary test that answers better: by a score's trait, else the one its source names.
   const test = M.better_tests[f.claim?.trait_efo] ?? f.better_test;
-  main.append(el("div", "note", accuracyText(f) + (test ? ` · ${t("better_test", { test })}` : "")));
+  const accuracy = el("div", "note", accuracyText(f));
+  if (test) accuracy.append(` · ${t("better_test")}: `, el("span", "", test));
+  main.append(accuracy);
   if (["chrX", "chrY"].includes(contig(f))) main.append(el("div", "warn", t("haploid_note")));
   const pair = el("div", "pair");
   const level = f.reliability.level || (f.gene_call && f.gene_call.level);
@@ -392,7 +409,7 @@ function count(key) {
 }
 
 function level(name) {
-  return name === null || name === undefined ? "—" : LEVELS[name] ? LEVELS[name][0] : name;
+  return name === null || name === undefined ? "—" : M.levels[name] ? M.levels[name][0] : name;
 }
 
 // A date on the oldest snapshot, for a statement already in it, is "on or before" it.

@@ -410,11 +410,13 @@ goes at the next run that reuses its results. One that cannot be deleted is name
 next run. On a Mac Docker's virtual machine keeps deleted files open, so the run empties them first, and
 their space comes back without a restart of Docker Desktop (measured on DeepVariant's step, not on this one). What
 still needs a restart: [Freeing disk](operations.md#freeing-disk).
-47 more scores outside the chosen set (`[[research_score]]`
+74 more scores outside the chosen set (`[[research_score]]`
 in `src/genokeeper/resources/pgs/scores.toml`, each with `why`) run apart, in pgsc_calc runs of
 their own, so the chosen scores' cache stays as it was, and are stored as research: validity
 limited, topic research, never actionable, returned only to `--gene`, `--marker` or `--text`
-and never on the dashboard's feed. A research score says little about one person, and one
+and never on the dashboard's feed. A score for what a laboratory measures in blood (`lab_test`: 4 chosen,
+29 research) opens its reason with "not a blood test", the dashboard names it "Genetic score for" the test and
+never puts it among what stands out, and nothing says that the blood value is high or low. A research score says little about one person, and one
 below the 0.75 overlap is still shown with its overlap: nothing is hidden, its reliability is
 stated. The target of both runs, the chosen scores' and the research scores', writes each allele on a row of
 its own: a person who carries another ALT of a position has a no-call for this one. A no-call
@@ -1423,7 +1425,9 @@ recessive; carrier status, with a note naming the dominant disease, when it name
 (nonsense, frameshift, splice site) is such a risk only in a gene whose loss of one copy
 ClinGen's dosage score calls sufficient (3), or where an expert panel classified it (three
 stars or more; in this release 16 variants, all in PIK3R1): laboratories file recessive losses of function
-under a gene's dominant disease too (SCN4A, COL7A1). This is the cautious side, and it misses
+under a gene's dominant disease too (SCN4A, COL7A1). In a gene ClinGen scores 3 that no ACMG list holds, a truncating
+variant is that risk whatever its record names: the CGD calls DEPDC5 and HNRNPU recessive, and most of DEPDC5's records
+name no disease curated as dominant alone (BR-254). This is the cautious side, and it misses
 true risks. In ClinVar's release of 2026-12-08, and before the expert panels' exception, 310 records whose every rated disease a source
 calls dominant are not shown as that risk at one copy: 198
 are no finding and 112 carrier status, as before this rule. Many are real risks: PIK3R1's
@@ -1512,6 +1516,12 @@ nothing from the network: its Content-Security-Policy allows only its own inline
 style. Its search box narrows the current view to findings whose gene, condition,
 classification, id or drug names (what `genokeeper query --text` searches), or whose cached
 explanation, contain the typed text, ignoring case and reading `_` as a space.
+
+The page holds English and Russian. The EN / RU switch at its top changes the language in place: the
+tab, the filters, the open rows and the scroll position stay, and the browser remembers the choice
+where it allows a page to store one. `--lang` and `GENOKEEPER_LANG` set only the language of the
+first opening. A text that exists in one language (a source's own words, an explanation written in
+one) is shown in it on both pages and marked with its `lang`; nothing is translated on the page.
 
 The page opens with the `sensitive` results closed: they are in no row, count, search or change,
 and one card, the same whatever was found, opens them until the page is loaded again. This is a

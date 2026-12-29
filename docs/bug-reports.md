@@ -138,12 +138,12 @@ files, not this one. How to file, close and reference an entry:
 | [BR-250](bugs/BR-250.md) | low | checks | Nine Russian names in the condition list are doubtful or name only a part of the condition | 2026-12-28 |
 | [BR-252](bugs/BR-252.md) | low | carrier | genotype --gene does not mention a withheld megabase event that spans the gene | 2026-12-28 |
 | [BR-253](bugs/BR-253.md) | medium | deletions | A megabase deletion only Dysgu called has no depth ratio, so the depth rule never judges it | 2026-12-28 |
-| [BR-254](bugs/BR-254.md) | high | evidence | One pathogenic copy of DEPDC5, and of HNRNPU in part, is no finding | 2026-12-28 |
 | [BR-255](bugs/BR-255.md) | low | deletions | A lost copy in a dominant gene that has a recessive disease too does not say so | 2026-12-28 |
 | [BR-256](bugs/BR-256.md) | low | deletions | 66 recessive screen genes rest on a ClinVar web count no saved file holds | 2026-12-28 |
 | [BR-257](bugs/BR-257.md) | low | calibrate | A calibration library whose first file was cut to another target keeps it, so its two files hold different reads | 2026-12-28 |
 | [BR-260](bugs/BR-260.md) | low | evidence/star_alleles, sources/pharmgkb | The ClinPGx rows for HLA-B*13:01, *38:02 and *59:01 double the hla: rows for the same types | 2026-12-28 |
 | [BR-262](bugs/BR-262.md) | low | ancestry/build_fine | The ancestry_fine table is stale on a machine that holds GIAB's truth sets when it was measured on one that does not, and the other way round | 2026-12-29 |
+| [BR-264](bugs/BR-264.md) | medium | polygenic scores | Seven chosen scores leave out evaluations the PGS Catalog has in other ancestries, so their grade there may be too low | 2026-12-29 |
 | [BR-265](bugs/BR-265.md) | low | calibrate | Read-backed phase is trusted in every drug gene, though 12 of the 22 compared genes give the measure no pair | 2026-12-29 |
 
 ## Partially fixed (13)
@@ -175,7 +175,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (88)
+## Fixed (90)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -263,9 +263,11 @@ files, not this one. How to file, close and reference an entry:
 | [BR-232](bugs/BR-232.md) | ClinPGx results on a drug PharmCAT does not name were lost with its whole gene | `fix/drugs-lost-beside-pharmcat` |
 | [BR-238](bugs/BR-238.md) | A woman was given a percentile for prostate and testicular cancer | `fix/score-sex-rule` |
 | [BR-251](bugs/BR-251.md) | A man with 47,XYY got no prostate cancer score, and one with 47,XXY could be told it is not for him | `fix/score-sex-reasons` |
+| [BR-254](bugs/BR-254.md) | One pathogenic copy of DEPDC5, and of HNRNPU in part, is no finding | `fix/depdc5-one-copy` |
 | [BR-258](bugs/BR-258.md) | An HLA type is called "not carried" whenever no sentence of ClinPGx's text is read, so a carrier's unread text says they do not carry it | `fix/star-allele-texts-table` |
 | [BR-259](bugs/BR-259.md) | "None of ClinPGx's sentences is about your pair" is said where the sentence uses a function class, which the grammar does not read | `fix/star-allele-texts-table` |
 | [BR-261](bugs/BR-261.md) | The slice3f table measured on one machine is stale on every other, because T1K's index comes out in another order at each build | `fix/slice3f-key` |
+| [BR-266](bugs/BR-266.md) | A woman with 47,XXX got no score for women | `fix/score-sex-xxx` |
 | [BR-267](bugs/BR-267.md) | T1K's answer can depend on the order of its index, which is another at each build | `fix/t1k-index-order` |
 
 ## Void identifiers (0)
