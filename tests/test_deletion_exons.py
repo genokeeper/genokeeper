@@ -48,7 +48,7 @@ def _exon_line(
 
 
 def test_resource_covers_lists_and_screen_genes() -> None:
-    """ACMG SF, carrier Tier 3 and the screen genes: 775 genes, 774 in the
+    """ACMG SF, carrier Tier 3 and the screen genes: 806 genes, 805 in the
     resource. DPYD's MANE Select (MANE v1.5: NM_000110.4, ENST00000370192.8) has 23 exons,
     read at the cut; CHEK2's holds exons 9 and 10, the del5395 founder deletion's."""
     lists = load_gene_lists()
@@ -57,7 +57,7 @@ def test_resource_covers_lists_and_screen_genes() -> None:
         | set(lists["carrier_tier3"].genes)
         | set(load_screen_genes())
     )
-    assert len(listed) == 775
+    assert len(listed) == 806
     assert listed_genes() == listed
     exons = load_exons()
     assert len({e.number for e in exons["DPYD"]}) == 23

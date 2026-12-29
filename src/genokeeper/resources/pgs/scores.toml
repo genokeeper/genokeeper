@@ -617,11 +617,6 @@ sex = "female"
 # "Slice 3g", "Not covered"; R8): each is one unassessed statement whose reason says so and
 # why, never a weaker score.
 [[not_covered]]
-condition = "intraocular pressure"
-topic = "wellness"
-why = "no genome-wide score"
-
-[[not_covered]]
 condition = "urate"
 topic = "wellness"
 why = "European evaluations only in UK Biobank, the training cohort"
@@ -632,59 +627,9 @@ topic = "wellness"
 why = "trained and evaluated only in UK Biobank"
 
 [[not_covered]]
-condition = "lipoprotein(a)"
-topic = "wellness"
-why = "no genome-wide score with an independent evaluation; a blood test measures it directly"
-
-[[not_covered]]
-condition = "basal cell carcinoma"
-topic = "risks"
-why = "evaluated for basal cell carcinoma only in its own cohort"
-
-[[not_covered]]
-condition = "psoriasis"
-topic = "risks"
-why = "evaluated only for severity among people with psoriasis"
-
-[[not_covered]]
-condition = "kidney stones"
-topic = "risks"
-why = "evaluated only in its own cohort"
-
-[[not_covered]]
-condition = "benign prostatic hyperplasia"
-topic = "risks"
-why = "evaluated only in its own cohort"
-
-[[not_covered]]
 condition = "migraine"
 topic = "risks"
 why = "evaluated only in its own cohort"
-
-[[not_covered]]
-condition = "MASLD"
-topic = "risks"
-why = "no genome-wide score with a European evaluation"
-
-[[not_covered]]
-condition = "cataract"
-topic = "risks"
-why = "independent evaluations only in East Asian samples"
-
-[[not_covered]]
-condition = "hearing loss"
-topic = "risks"
-why = "no independent evaluation of hearing loss itself"
-
-[[not_covered]]
-condition = "glioma"
-topic = "risks"
-why = "no genome-wide score"
-
-[[not_covered]]
-condition = "coeliac disease"
-topic = "risks"
-why = "no genome-wide score (the largest has 58,231 variants)"
 
 [[not_covered]]
 condition = "anxiety"
@@ -717,34 +662,9 @@ topic = "traits"
 why = "evaluated only for other phenotypes"
 
 [[not_covered]]
-condition = "sleep duration"
-topic = "traits"
-why = "evaluated only in mixed-ancestry samples or for sleep apnoea"
-
-[[not_covered]]
 condition = "educational attainment"
 topic = "traits"
 why = "trained and evaluated only in UK Biobank"
-
-[[not_covered]]
-condition = "hair colour"
-topic = "traits"
-why = "trained and evaluated only in UK Biobank"
-
-[[not_covered]]
-condition = "FEV1"
-topic = "wellness"
-why = "evaluated only in UK Biobank or for COPD"
-
-[[not_covered]]
-condition = "intracranial aneurysm"
-topic = "risks"
-why = "the scores hardly tell who has an aneurysm (odds ratio per SD 1.09 to 1.12), and their authors advise against using them in care"
-
-[[not_covered]]
-condition = "uterine fibroids"
-topic = "risks"
-why = "the best open score for Europeans (PGS002263, AUROC 0.60) can use at most about 76% of its variants, whoever is scored: most of its insertions and deletions do not say which allele is the reference; the others tell less, or were built and tested only in Taiwan"
 
 # --- research scores -----------------------------------------------------------------------
 #
@@ -1539,3 +1459,197 @@ evaluations = [["PPM000721", "EUR"]]
 licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
 why = "on top of age and sex it explains about 5% of the differences between people of European ancestry (4,678 people of the Malmö Diet and Cancer study; Folkersen 2020); a laboratory measures it directly"
 lab_test = true
+
+[[research_score]]
+pgs_id = "PGS000040"  # GRS_CeD, 228 variants, SparSNP
+condition = "coeliac disease"
+trait_efo = "MONDO_0005130"  # celiac disease
+publication = "Abraham G et al., PLoS Genet 2014, doi:10.1371/journal.pgen.1004137"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM000093", "EUR"], ["PPM000094", "EUR"], ["PPM000098", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "in people of European ancestry it tells people with coeliac disease from others well (AUROC 0.83 to 0.90 in several other groups; Abraham 2014 and 2015), but less well among people who all carry the HLA type DQ2.5 (0.67): most of what it reads is HLA; only 228 variants, below the rule's 100,000"
+
+[[research_score]]
+pgs_id = "PGS003416"  # MTAGPRS, 462 variants, Genome-wide significant SNPs
+condition = "basal cell carcinoma"
+trait_efo = "MONDO_0020804"  # basal cell carcinoma
+publication = "Seviiri M et al., Nat Commun 2022, doi:10.1038/s41467-022-35345-8"
+development_ancestry = "GWAS EUR 100%"
+evaluations = [["PPM017069", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "evaluated on basal cell and squamous cell skin cancer taken together, not on basal cell carcinoma alone: odds ratio 1.66 per standard deviation in 18,933 people of European ancestry (CLSA; Seviiri 2022); only 462 variants, below the rule's 100,000"
+
+[[research_score]]
+pgs_id = "PGS003862"  # multiancestry_LF_GRS_FF_weights_EUR, 442 variants, GRS (weights estimated from MR.MEGA)
+condition = "FEV1/FVC ratio (lung function)"
+trait_efo = "EFO_0004713"  # FEV/FVC ratio
+publication = "Shrine N et al., Nat Genet 2023, doi:10.1038/s41588-023-01314-0"
+development_ancestry = "GWAS EUR 100%"
+evaluations = [["PPM018756", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "a low score is the unfavourable one: it goes with a lower ratio of FEV1 to FVC, and with COPD. One standard deviation lower raised the odds of COPD 1.63-fold in people of European ancestry (6,746 with COPD; Shrine 2023); it is not a score for FEV1 itself, and spirometry measures both; only 442 variants, below the rule's 100,000"
+low_unfavourable = true
+
+[[research_score]]
+pgs_id = "PGS001312"  # GBE_HC38, 204 variants, snpnet
+condition = "psoriasis"
+trait_efo = "MONDO_0005083"  # psoriasis
+publication = "Tanigawa Y et al., PLoS Genet 2022, doi:10.1371/journal.pgen.1010105"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM009057", "EUR"], ["PPM009055", "EUR"], ["PPM009056", "CSA"], ["PPM009053", "AFR"], ["PPM009054", "EAS"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it tells less here than where it was evaluated: its heaviest variant by far is the HLA type C*06:02, which the scoring program cannot read. With it, its AUROC by itself was 0.66 to 0.69 in people of European and 0.65 of South Asian ancestry in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); in the African and East Asian samples only 19 and 10 people had psoriasis, too few to tell; only 204 variants, below the rule's 100,000"
+
+[[research_score]]
+pgs_id = "PGS001094"  # GBE_BIN_FC7001747, 4,024 variants, snpnet
+condition = "hair colour, brown"
+trait_efo = "OBA_0002313"  # strand of hair color
+publication = "Tanigawa Y et al., PLoS Genet 2022, doi:10.1371/journal.pgen.1010105"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM008215", "EUR"], ["PPM008213", "EUR"], ["PPM008214", "CSA"], ["PPM008211", "AFR"], ["PPM008212", "EAS"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "its AUROC by itself was 0.62 to 0.70 in people of European ancestry in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); in people of South Asian, African and East Asian ancestry it was no better than chance (0.40 to 0.49); only 4,024 variants, below the rule's 100,000"
+
+[[research_score]]
+pgs_id = "PGS001095"  # GBE_BIN_FC4001747, 5,662 variants, snpnet
+condition = "hair colour, dark brown"
+trait_efo = "OBA_0002313"  # strand of hair color
+publication = "Tanigawa Y et al., PLoS Genet 2022, doi:10.1371/journal.pgen.1010105"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM008220", "EUR"], ["PPM008218", "EUR"], ["PPM008219", "CSA"], ["PPM008216", "AFR"], ["PPM008217", "EAS"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "its AUROC by itself was 0.74 to 0.78 in people of European ancestry in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); in people of South Asian, African and East Asian ancestry it was no better than chance (0.36 to 0.47); only 5,662 variants, below the rule's 100,000"
+
+[[research_score]]
+pgs_id = "PGS001096"  # GBE_BIN_FC3001747, 2,127 variants, snpnet
+condition = "hair colour, light brown"
+trait_efo = "OBA_0002313"  # strand of hair color
+publication = "Tanigawa Y et al., PLoS Genet 2022, doi:10.1371/journal.pgen.1010105"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM008225", "EUR"], ["PPM008223", "EUR"], ["PPM008224", "CSA"], ["PPM008221", "AFR"], ["PPM008222", "EAS"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "its AUROC by itself was 0.63 to 0.65 in people of European and 0.65 of South Asian ancestry in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); in the African and East Asian samples only 41 and 12 people had light brown hair, too few to tell. It tells less here: its heaviest variant (rs16891982 in SLC45A2) is left out, because its alleles C and G do not say which strand they are on; only 2,127 variants, below the rule's 100,000"
+
+[[research_score]]
+pgs_id = "PGS001098"  # GBE_BIN_FC2001747, 1,621 variants, snpnet
+condition = "hair colour, red"
+trait_efo = "OBA_0002313"  # strand of hair color
+publication = "Tanigawa Y et al., PLoS Genet 2022, doi:10.1371/journal.pgen.1010105"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM008233", "EUR"], ["PPM008232", "EUR"], ["PPM008231", "AFR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it tells red hair from other colours very well in people of European ancestry: AUROC by itself 0.95 to 0.96 in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); in the African sample only 5 people had red hair, too few to tell; only 1,621 variants, below the rule's 100,000"
+
+[[research_score]]
+pgs_id = "PGS000689"  # snpnet.Lipoprotein_A, 8,308 variants, snpnet
+condition = "lipoprotein(a)"
+trait_efo = "EFO_0006925"  # lipoprotein A measurement
+publication = "Sinnott-Armstrong N et al., Nat Genet 2021, doi:10.1038/s41588-020-00757-z"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM007374", "EUR"], ["PPM007373", "CSA"], ["PPM007370", "AFR"], ["PPM007371", "EAS"]]
+licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+why = "it explains about 53% of the differences between people of European ancestry, but 14% of South Asian, 0.7% of African and 6% of East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); only 8,308 variants, below the rule's 100,000"
+lab_test = true
+
+[[research_score]]
+pgs_id = "PGS001185"  # GBE_INI5255, 3,584 variants, snpnet
+condition = "intraocular pressure"
+trait_efo = "EFO_0004695"  # intraocular pressure measurement
+publication = "Tanigawa Y et al., PLoS Genet 2022, doi:10.1371/journal.pgen.1010105"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM008608", "EUR"], ["PPM008606", "EUR"], ["PPM008607", "CSA"], ["PPM008604", "AFR"], ["PPM008605", "EAS"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains 3.5% to 4.5% of the differences between people of European ancestry, 3% of South Asian, 1% of African and 0.5% of East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); an eye examination measures the pressure itself; only 3,584 variants, below the rule's 100,000"
+
+[[research_score]]
+pgs_id = "PGS000655"  # NAFLD-10, 10 variants, Genome-wide significant variants
+condition = "MASLD (fatty liver disease)"
+trait_efo = "MONDO_0013209"  # metabolic dysfunction-associated steatotic liver disease
+publication = "Namjou B et al., BMC Med 2019, doi:10.1186/s12916-019-1364-z"
+development_ancestry = "GWAS EUR 100%"
+evaluations = [["PPM001340", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "AUROC 0.60 in the very people it was built from (1,106 of 9,677 with fatty liver disease, European ancestry, eMERGE; Namjou 2019), so it is likely lower in others; the variant best known for this disease (PNPLA3 rs738409) is left out here, because its alleles C and G do not say which strand they are on, and two neighbours of it are read; only 10 variants, below the rule's 100,000"
+
+[[research_score]]
+pgs_id = "PGS000155"  # cGRS_Glioma, 19 variants, Pruning and Thresholding (P+T)
+condition = "glioma"
+trait_efo = "MONDO_0021042"  # glioma
+publication = "Shi Z et al., Cancer Med 2019, doi:10.1002/cam4.2143"
+development_ancestry = "GWAS EUR 100%"
+evaluations = [["PPM000486", "EUR"], ["PPM000475", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "glioma is rare, so the chance stays very low at any score. In people of European ancestry the high-risk group had 1.8 times the odds of the average one (992 with glioma; Shi 2019). That was measured with the variants' weights multiplied; the scoring program adds them, which gives nearly the same order of people by our estimate; only 19 variants, below the rule's 100,000"
+
+[[research_score]]
+pgs_id = "PGS001865"  # portability-PLR_600, 1,712 variants, Penalized regression (bigstatsr)
+condition = "benign prostatic hyperplasia"
+trait_efo = "MONDO_0010811"  # benign prostatic hyperplasia
+publication = "Privé F et al., Am J Hum Genet 2022, doi:10.1016/j.ajhg.2021.11.008"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM009809", "EUR"], ["PPM009811", "EUR"], ["PPM009810", "EUR"], ["PPM009812", "MID"], ["PPM009813", "CSA"], ["PPM038304", "EAS"], ["PPM009814", "EAS"], ["PPM009816", "AFR"], ["PPM009815", "AFR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains about 1% of the differences between men: correlation 0.08 to 0.12 in European, 0.03 in South Asian, 0.05 to 0.11 in African, 0.07 in Middle Eastern and East Asian samples of UK Biobank, the cohort it was built in (Prive 2022). In men in Taiwan the highest quarter had 1.5 times the hazard of the lowest (Hung 2024); only 1,712 variants, below the rule's 100,000"
+sex = "male"
+
+[[research_score]]
+pgs_id = "PGS001250"  # GBE_HC1304, 341 variants, snpnet
+condition = "kidney stones"
+trait_efo = "MONDO_0008171"  # nephrolithiasis
+publication = "Tanigawa Y et al., PLoS Genet 2022, doi:10.1371/journal.pgen.1010105"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM008763", "EUR"], ["PPM008761", "EUR"], ["PPM008762", "CSA"], ["PPM008759", "AFR"], ["PPM008760", "EAS"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "by itself it hardly tells people with kidney stones from others in UK Biobank, the cohort it was built in, on people kept out of the training: AUROC 0.54 to 0.57 in people of European, 0.57 of South Asian and 0.51 of African ancestry (Tanigawa 2022), where 0.5 is chance; in the East Asian sample only 25 people had them, too few to tell. At most 77% of its variants can be read here, whoever is scored, as many are on the X chromosome; only 341 variants, below the rule's 100,000"
+
+[[research_score]]
+pgs_id = "PGS001150"  # GBE_INI1160, 4,106 variants, snpnet
+condition = "sleep duration"
+trait_efo = "OBA_2040171"  # sleep duration trait
+publication = "Tanigawa Y et al., PLoS Genet 2022, doi:10.1371/journal.pgen.1010105"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM008481", "EUR"], ["PPM008479", "EUR"], ["PPM008480", "CSA"], ["PPM008477", "AFR"], ["PPM008478", "EAS"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it explains under 1% of the differences between people of European, South Asian, African and East Asian ancestry, all in UK Biobank, the cohort it was built in, on people kept out of the training (Tanigawa 2022); only 4,106 variants, below the rule's 100,000"
+
+[[research_score]]
+pgs_id = "PGS001252"  # GBE_BIN_FC3002247, 3,731 variants, snpnet
+condition = "hearing loss"
+trait_efo = "MONDO_0005365"  # hearing loss disorder
+publication = "Tanigawa Y et al., PLoS Genet 2022, doi:10.1371/journal.pgen.1010105"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM008773", "EUR"], ["PPM008771", "EUR"], ["PPM008772", "CSA"], ["PPM008769", "AFR"], ["PPM008770", "EAS"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "by itself it hardly tells people with hearing difficulty from others in UK Biobank, the cohort it was built in, on people kept out of the training: AUROC 0.54 in people of European, 0.53 of South Asian, 0.52 of African and 0.54 of East Asian ancestry (Tanigawa 2022), where 0.5 is chance; age tells far more, and a hearing test measures it; only 3,731 variants, below the rule's 100,000"
+
+[[research_score]]
+pgs_id = "PGS001303"  # GBE_HC872, 480 variants, snpnet
+condition = "cataract"
+trait_efo = "MONDO_0005129"  # cataract
+publication = "Tanigawa Y et al., PLoS Genet 2022, doi:10.1371/journal.pgen.1010105"
+development_ancestry = "development EUR 100%"
+evaluations = [["PPM009014", "EUR"], ["PPM009012", "EUR"], ["PPM009013", "CSA"], ["PPM009010", "AFR"], ["PPM009011", "EAS"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "by itself it hardly tells people with cataract from others in UK Biobank, the cohort it was built in, on people kept out of the training: AUROC 0.55 in people of European, 0.53 of South Asian, 0.50 of African and 0.51 of East Asian ancestry (Tanigawa 2022), where 0.5 is chance; age tells far more, and an eye examination shows it; only 480 variants, below the rule's 100,000"
+
+[[research_score]]
+pgs_id = "PGS003406"  # 1_withUKB_sexAll_metaGRS.weights, 6,852,195 variants, elastic net (metaGRS)
+condition = "intracranial aneurysm"
+trait_efo = "MONDO_0005291"  # brain aneurysm
+publication = "Bakker MK et al., Stroke 2023, doi:10.1161/strokeaha.122.040715"
+development_ancestry = "GWAS EUR 100%; development EUR 100%"
+evaluations = [["PPM017054", "EUR"], ["PPM017048", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it hardly tells who has an aneurysm: in 69,396 people in Norway (HUNT2; Bakker 2023) one standard deviation more of the score raised the odds of having one 1.09-fold, and the hazard of a bleed from one 1.34-fold; its authors advise against using it in care"
+
+[[research_score]]
+pgs_id = "PGS002263"  # PRS_UF, 4,457 variants, PRSice
+condition = "uterine fibroids"
+trait_efo = "MONDO_0007886"  # uterine corpus leiomyoma
+publication = "Piekos JA et al., Hum Genet 2022, doi:10.1007/s00439-022-02442-z"
+development_ancestry = "GWAS EUR 100%; development NR 100%"
+evaluations = [["PPM012882", "EUR"]]
+licence = "PGS obtained from the Catalog should be cited appropriately, and used in accordance with any licensing restrictions set by the authors. See EBI Terms of Use (https://www.ebi.ac.uk/about/terms-of-use/) for additional details."
+why = "it reads only about three quarters of its 4,457 variants, whoever is scored, because most of its insertions and deletions do not say which allele is the reference. With all of them it tells women with fibroids from others only weakly: AUROC 0.60 with age and body mass index, odds ratio 1.35 per standard deviation, in 26,637 women of European ancestry (eMERGE; Piekos 2022), some of whom it was built from; 4,457 variants are below the rule's 100,000"
+sex = "female"

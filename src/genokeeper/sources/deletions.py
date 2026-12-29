@@ -80,7 +80,12 @@ NOT_MEASURED = "not calibrated: no {} calls measured"
 # Why a call of `depth_decides_from` or more whose depth ratio does not drop is withheld.
 DEPTH_DISAGREES = (
     "not graded: a deletion this long, in every cell, would halve the read depth along it,"
-    " and DELLY's depth ratio does not drop"
+    " and the depth ratio does not drop"
+)
+# Said of a call that long whose depth nothing can be compared with.
+DEPTH_UNREAD = (
+    "its read depth could not be compared with the sequence beside it, so the depth neither"
+    " supports nor contradicts a deletion this long"
 )
 
 
@@ -265,7 +270,11 @@ class DeletionSource:
             "row_type": str(RowType.PASS),
             "flags": [],
             "warnings": [
-                *warnings(shown.call_class, self.wording.callers),
+                *warnings(
+                    shown.call_class,
+                    self.wording.callers,
+                    measured=d.depth_ratio is not None,
+                ),
                 *self.cautions(shown),
                 *([ZYGOSITY_WARNING] if _dosage(d.gt) == "2" else []),
                 CONSEQUENCE_WARNING,
@@ -329,6 +338,11 @@ class DeletionSource:
         likely = rate is not None and rate[0] < t.likely_below
         why = NOT_MEASURED.format(c.band) if rate is None else None
         depth = self.depth_support.get((d.chrom, d.pos, d.end))
+        unread = (
+            "delly" in w.callers
+            and d.depth_ratio is None
+            and d.length >= ctx.grading.deletions.depth_decides_from
+        )
         place = self.place or self._place
         rows: list[Row] = []
         for gene, exons in shown.exons.items():
@@ -339,6 +353,7 @@ class DeletionSource:
                     *([] if line is None else [line]),
                     *([FLANK_ONLY] if gene in shown.flank else []),
                     *([NEAR_COPY[gene]] if gene in NEAR_COPY else []),
+                    *([DEPTH_UNREAD] if unread else []),
                     *(
                         []
                         if depth is None
