@@ -443,7 +443,7 @@ def score_batches(scores: Sequence[Path], memory: int) -> list[list[Path]]:
                 f"genokeeper run: the scoring file {path.name} has {variants} variants, and"
                 f" pgsc_calc needs about {variants * BYTES_PER_VARIANT / 2**30:.1f} GiB of"
                 f" memory for it; its containers get {memory / 2**30:.1f} GiB:"
-                f" {more_memory()}",
+                f" {more_memory(memory)}",
                 file=sys.stderr,
             )
         if not batches or held + variants > limit:
@@ -476,7 +476,7 @@ def run_pgsc_calc(
     if memory < MIN_DOCKER_MEMORY:
         print(
             f"genokeeper run: pgsc_calc's containers get {memory / 2**30:.1f} GiB of"
-            f" memory, below the 16 GB it needs: {more_memory()}",
+            f" memory, below the 16 GB it needs, so scores may fail: {more_memory(memory)}",
             file=sys.stderr,
         )
     (out_dir / "tmp").mkdir()  # NXF_TEMP: Java's tmpdir, which Nextflow does not create

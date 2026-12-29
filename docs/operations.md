@@ -115,10 +115,11 @@ The message also names a lower `--threads` when one needs clearly less memory. O
 fewer may not: the sort takes over what they leave
 ([BR-096](bugs/BR-096.md)).
 
-**Container memory on Linux.** The variant caller and the score steps plan for what `docker info` says, or for less where a
-limit lies on the run itself (systemd, a container): that limit less 5 GiB, which the run's own processes hold beside
-the containers, and at least half of it. pgsc_calc asks for 16 GB, so give such a run about 21 GiB
-([BR-181](bugs/BR-181.md)).
+**Container memory on Linux.** The variant caller and the score steps plan for what `docker info` says. With rootless Docker
+a limit on the run itself (systemd, a container) holds its containers too: they then plan for that limit less 5 GiB, which the
+run's own processes hold beside them, and at least half of it. pgsc_calc asks for 16 GB, so give such a run 21 GiB or more;
+with less the run says that scores may fail. Only limits of cgroup v2 are read, here and for the alignment: under cgroup v1 a run
+plans for the whole machine ([BR-181](bugs/BR-181.md)).
 
 **"… holds fewer reads than …"** One file of the FASTQ pair ended before the other, for example because a lane was left
 out when its files were joined. It is known only at the end of the alignment, whose result is not kept. Join the files of
