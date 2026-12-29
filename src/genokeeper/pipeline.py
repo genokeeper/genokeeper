@@ -3214,14 +3214,7 @@ def _recorded[T](failed: dict[str, str], tool: str, make: Callable[[], T]) -> T 
         raise RunRefused(_one_line(e)) from e
     except RunRefused:
         raise
-    except (
-        ToolFailed,
-        ToolMissing,
-        ValueError,
-        LookupError,
-        OSError,
-        RuntimeError,
-    ) as e:
+    except (ToolFailed, ToolMissing, ValueError, KeyError, OSError, RuntimeError) as e:
         failed[tool] = _failure(e)
         return None
 

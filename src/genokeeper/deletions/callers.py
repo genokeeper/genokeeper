@@ -337,7 +337,9 @@ def _read_depth(
             ["samtools", "bedcov", "-Q", str(DELLY_MIN_MAPQ)]
             + ["--reference", str(fasta), str(bed), str(cram)]
         )
-    inside, left, right = (int(line.split("\t")[3]) for line in out.splitlines())
+    # A line of another shape is a `ValueError`: samtools' result, not a fault of ours.
+    rows = (line.split("\t") for line in out.splitlines())
+    inside, left, right = (int(depth) for _, _, _, depth in rows)
     return inside, left, right
 
 

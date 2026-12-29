@@ -289,6 +289,20 @@ def test_a_megabase_only_dysgu_called_is_read_from_the_alignment(
     assert len(seen) == 1
 
 
+@pytest.mark.parametrize("printed", ["", "chr1\t100\t200\n" * 3])
+def test_a_depth_samtools_did_not_print_is_its_fault_not_ours(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, printed: str
+) -> None:
+    """It ended with 0. A `ValueError` leaves the screen unassessed and the run going on; an
+    `IndexError`, a fault in the reader, would stop it."""
+    monkeypatch.setattr(callers, "run_tool", lambda *_a, **_k: printed)
+    fasta = tmp_path / "ref.fa"
+    fasta.write_text(">chr1\n" + "A" * 320 + "\n")
+    d = Deletion("chr1", 100, 200, "A", "0/1", {"dysgu": "1 QUAL 9"}, None)
+    with pytest.raises(ValueError, match="values to unpack"):
+        over_readable([d], CRAM, fasta, MEGABASE)
+
+
 def test_a_megabase_at_a_chromosomes_start_is_read_within_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
