@@ -499,17 +499,21 @@ def test_the_index_names_each_medicine_once_and_only_genes_that_are_called() -> 
     assert covered() <= index.keys()
 
 
-def test_the_tab_says_no_word_that_clears_a_reader() -> None:
+@pytest.mark.parametrize("tab", ["meds", "checks"])
+def test_the_tab_says_no_word_that_clears_a_reader(tab: str) -> None:
     """Of a person it says neither "normal", "typical" nor "negative", names no dose and gives no
     instruction."""
     told = re.compile(r"\bnormal|typical|типичн|negative|healthy|you do not have|\btake\b|avoid|норм|отрицат|здоров|принимайте|избегайте", re.IGNORECASE)  # fmt: skip
+    folder = files("genokeeper").joinpath("resources")
+    said = folder.joinpath("dashboard", f"tab-{tab}.json").read_text("utf-8")
+    if tab == "checks":
+        said += folder.joinpath("checks", "checks.tsv").read_text("utf-8")
+    assert said and told.findall(said) == []
     for lang in LANGUAGES:
         texts = messages(lang)
         assert texts["beside_kinds"].keys() == set(Beside)
         assert list(texts["medicine_states"]) == list(State)
         assert texts["medicine_notes"].keys() == {"ivacaftor"}
-        said = [*texts["medicine_states"].values(), *texts["medicine_notes"].values(), texts["meds_about"], texts["meds_none"], *texts["beside_kinds"].values()]  # fmt: skip
-        assert not [text for text in said if told.search(text)]
 
 
 def test_every_fixed_term_has_its_russian_name() -> None:

@@ -179,6 +179,12 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   (tacrolimus), a normal CYP2C19 (omeprazole and three like it).
 - On the Russian page, scores, medicines, drug-response phenotypes ("Intermediate Metabolizer") and the names of tests now read
   in Russian, and the search finds them in either language. Genes and alleles stay as the source writes them.
+- **The dashboard has a new tab, What was checked.** Type a disease in English or Russian, or a gene, and it says
+  whether this run looked for it: checked, checked in part (with what was missed) or not checked. It holds 24
+  genetic tests people ask about, each with its limit and the test that answers better, and 564 conditions by field
+  of medicine. It says what was read, never that a disease is ruled out. A run now keeps the names of
+  the genes in which it looked for long deletions and insertions. An older run did not, so on it no disease reads
+  "checked" but those of a measured repeat: each row says that this is not known, until the next `genokeeper run`.
 - **The dashboard has a closed section, "Weak or unchecked", under the list.** It holds the research scores, the scores
   read only in part, and values that no test sample could confirm: some repeat sizes, some blood groups, AMY1 copies,
   a mobile element seen by one tool, and a mitochondrial variant in 60% or more of the DNA. They stand under the

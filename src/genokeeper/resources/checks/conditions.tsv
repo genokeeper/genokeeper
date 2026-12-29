@@ -37,6 +37,7 @@ blood	HPS1	MONDO:0008748	Hermansky-Pudlak syndrome 1	Синдром Герман
 blood	HPS3	MONDO:0013555	Hermansky-Pudlak syndrome 3	Синдром Германски — Пудлака 3 типа	ClinGen
 blood	PALB2	MONDO:0012565	Fanconi anemia complementation group N	Анемия Фанкони, группа N	ClinGen
 blood	PKLR	MONDO:0009950	pyruvate kinase deficiency of red cells	Недостаточность пируваткиназы эритроцитов	ClinGen
+blood	RAD51C	MONDO:0013248	Fanconi anemia complementation group O	Анемия Фанкони, группа комплементации O	named
 blood	RUNX1	MONDO:0011071	hereditary thrombocytopenia and hematologic cancer predisposition syndrome	Наследственная тромбоцитопения с предрасположенностью к опухолям крови	ClinGen
 blood	SBDS	MONDO:0009833	Shwachman-Diamond syndrome	Синдром Швахмана — Даймонда	ClinGen
 blood	SLX4	MONDO:0013499	Fanconi anemia complementation group P	Анемия Фанкони, группа P	ClinGen
@@ -52,12 +53,15 @@ bones_skin	COL17A1	MONDO:0030750	epidermolysis bullosa, junctional 4, intermedia
 bones_skin	COL17A1 LAMB3	MONDO:0009180	junctional epidermolysis bullosa, non-Herlitz type	Пограничный буллёзный эпидермолиз, не-Херлитц	GenCC
 bones_skin	COL3A1	MONDO:0017314	Ehlers-Danlos syndrome, vascular type	Синдром Элерса — Данло, сосудистый тип	ClinGen
 bones_skin	COL5A1 COL5A2	MONDO:0007522	Ehlers-Danlos syndrome, classic type	Синдром Элерса — Данло, классический тип	ClinGen
+bones_skin	COL7A1	MONDO:0007549	generalized dominant dystrophic epidermolysis bullosa	Доминантный дистрофический буллёзный эпидермолиз, генерализованный	named
 bones_skin	COL7A1	MONDO:0009179	recessive dystrophic epidermolysis bullosa	Дистрофический буллёзный эпидермолиз, рецессивный	ClinGen
 bones_skin	COMP	MONDO:0100593	COMP-related skeletal dysplasia	Скелетная дисплазия, связанная с COMP (псевдоахондроплазия)	ClinGen
 bones_skin	CTSK	MONDO:0009940	pycnodysostosis	Пикнодизостоз	ClinGen
 bones_skin	CWC27	MONDO:0009598	metaphyseal chondrodysplasia-retinitis pigmentosa syndrome	Метафизарная хондродисплазия с пигментным ретинитом	ClinGen
 bones_skin	DDB2	MONDO:0010213	xeroderma pigmentosum group E	Пигментная ксеродерма, группа E	ClinGen
 bones_skin	DYNC2H1	MONDO:0013127	asphyxiating thoracic dystrophy 3	Асфиктическая торакальная дистрофия 3 типа (синдром Жёна)	ClinGen
+bones_skin	EBP	MONDO:0020603	X-linked chondrodysplasia punctata 2	Точечная хондродисплазия 2, X-сцепленная	named
+bones_skin	ERCC2	MONDO:0011125	trichothiodystrophy 1, photosensitive	Трихотиодистрофия 1, фоточувствительная	named
 bones_skin	ERCC2	MONDO:0010212	xeroderma pigmentosum group D	Пигментная ксеродерма, группа D	ClinGen
 bones_skin	ERCC3	MONDO:0012531	xeroderma pigmentosum group B	Пигментная ксеродерма, группа B	ClinGen
 bones_skin	ERCC4	MONDO:0010215	xeroderma pigmentosum group F	Пигментная ксеродерма, группа F	ClinGen
@@ -66,15 +70,20 @@ bones_skin	EVC EVC2	MONDO:0009162	Ellis-van Creveld syndrome	Синдром Эл
 bones_skin	EVC2	MONDO:0008673	acrofacial dysostosis, Weyers type	Акрофациальный дизостоз Вейерса	ClinGen
 bones_skin	EXT1	MONDO:0007585	exostoses, multiple, type 1	Множественные экзостозы 1 типа	ClinGen
 bones_skin	EXT2	MONDO:0007586	exostoses, multiple, type 2	Множественные экзостозы 2 типа	ClinGen
+bones_skin	KIT	MONDO:0008244	piebaldism	Пиебалдизм	named
 bones_skin	LAMA3	MONDO:0009513	laryngo-onycho-cutaneous syndrome	Ларинго-онихо-кожный синдром	GenCC
 bones_skin	LAMA3 LAMB3 LAMC2	MONDO:0009182	junctional epidermolysis bullosa Herlitz type	Пограничный буллёзный эпидермолиз, тип Херлитца	GenCC
 bones_skin	LAMB3	MONDO:0007094	amelogenesis imperfecta type 1A	Несовершенный амелогенез, тип 1A	GenCC
 bones_skin	MATN3	MONDO:0011765	multiple epiphyseal dysplasia type 5	Множественная эпифизарная дисплазия 5 типа	GenCC
 bones_skin	OCA2	MONDO:0008746	oculocutaneous albinism type 2	Глазокожный альбинизм 2 типа	ClinGen
+bones_skin	PEX7	MONDO:0008972	rhizomelic chondrodysplasia punctata type 1	Ризомелическая точечная хондродисплазия 1 типа	named
 bones_skin	POLH	MONDO:0010214	xeroderma pigmentosum variant type	Пигментная ксеродерма, вариантный тип	ClinGen
+bones_skin	PRKAR1A	MONDO:0007044	Acrodysostosis 1 with or without hormone resistance	Акродизостоз 1 с устойчивостью к гормонам или без неё	named
+bones_skin	PTPN11	MONDO:0007979	metachondromatosis	Метахондроматоз	named
 bones_skin	RECQL4	MONDO:0010002	Rothmund-Thomson syndrome	Синдром Ротмунда — Томсона	ClinGen
 bones_skin	SLC26A2	MONDO:0100592	SLC26A2-related skeletal dysplasia	Скелетная дисплазия, связанная с SLC26A2 (диастрофическая дисплазия)	ClinGen
 bones_skin	SLC45A2	MONDO:0011683	oculocutaneous albinism type 4	Глазокожный альбинизм 4 типа	GenCC
+bones_skin	TBX4	MONDO:0007841	coxopodopatellar syndrome	Синдром малого надколенника (коксоподопателлярный)	named
 bones_skin	TNXB	MONDO:0011670	Ehlers-Danlos syndrome due to tenascin-X deficiency	Синдром Элерса — Данло из-за дефицита тенасцина X	GenCC
 bones_skin	TYR	MONDO:0018135	oculocutaneous albinism type 1	Глазокожный альбинизм 1 типа	ClinGen
 bones_skin	TYRP1	MONDO:0008747	oculocutaneous albinism type 3	Глазокожный альбинизм 3 типа	GenCC
@@ -102,7 +111,7 @@ cancer	CYLD	MONDO:0011512	Brooke-Spiegler syndrome	Синдром Брука —
 cancer	DDX41	MONDO:0014809	DDX41-related hematologic malignancy predisposition syndrome	Предрасположенность к опухолям крови, связанная с DDX41	ClinGen
 cancer	DICER1	MONDO:0100216	DICER1-related tumor predisposition	Предрасположенность к опухолям, связанная с DICER1	ClinGen
 cancer	EGFR	MONDO:0005233	non-small cell lung carcinoma	Немелкоклеточный рак лёгкого, наследственная предрасположенность	ClinGen
-cancer	ELP1 SUFU	MONDO:0007959	medulloblastoma	Медуллобластома, наследственная предрасположенность	ClinGen
+cancer	ELP1 SUFU	MONDO:0007959	medulloblastoma	Медуллобластома, наследственная предрасположенность	ClinGen, GenCC
 cancer	EPCAM MLH1 MSH2 MSH6 PMS2	MONDO:0005835	Lynch syndrome	Синдром Линча	ClinGen
 cancer	FH	MONDO:0007888	hereditary leiomyomatosis and renal cell cancer	Наследственный лейомиоматоз и рак почки	ClinGen
 cancer	FLCN	MONDO:0007607	Birt-Hogg-Dube syndrome	Синдром Бёрта — Хогга — Дьюба	ClinGen
@@ -141,6 +150,7 @@ cancer	VHL	MONDO:0008667	von Hippel-Lindau disease	Болезнь Гиппеля
 cancer	WT1	MONDO:0008682	Denys-Drash syndrome	Синдром Дениса — Драша	ClinGen
 cancer	WT1	MONDO:0008679	Wilms tumor 1	Опухоль Вильмса 1 типа	ClinGen
 development	ACSL4 AFF2 DLG3 HUWE1	MONDO:0019181	non-syndromic X-linked intellectual disability	Несиндромальная X-сцепленная умственная отсталость	ClinGen
+development	ACTG1	MONDO:0013812	Baraitser-winter syndrome 2	Синдром Барайтсера — Винтера 2	named
 development	AHI1	MONDO:0012078	Joubert syndrome 3	Синдром Жубера 3 типа	ClinGen
 development	ALMS1	MONDO:0008763	Alstrom syndrome	Синдром Альстрёма	ClinGen
 development	ARHGEF9 ARX CLCN4 CNKSR2 FRMPD4 FTSJ1 GRIA3 HNRNPH2 IL1RAPL1 IQSEC2 KDM5C NEXMIF NLGN4X PAK3 PCDH19 PTCHD1 SLC35A2 SMC1A SYN1 THOC2 UPF3B WDR45 ZNF711	MONDO:0100148	X-linked complex neurodevelopmental disorder	X-сцепленное нарушение развития нервной системы	ClinGen
@@ -150,6 +160,7 @@ development	BBS1	MONDO:1040043	BBS1-related ciliopathy	Цилиопатия, с�
 development	BBS2	MONDO:1040048	BBS2-related ciliopathy	Цилиопатия, связанная с BBS2 (синдром Барде — Бидля)	ClinGen
 development	BUB1B	MONDO:0009759	mosaic variegated aneuploidy syndrome 1	Мозаичная вариегатная анеуплоидия 1 типа	ClinGen
 development	CC2D2A	MONDO:0012849	Joubert syndrome 9	Синдром Жубера 9 типа	GenCC
+development	CDH1	MONDO:0054740	blepharocheilodontic syndrome 1	Блефарохейлодонтический синдром 1	named
 development	CDKN1C	MONDO:0016476	Beckwith-Wiedemann syndrome due to CDKN1C mutation	Синдром Беквита — Видемана, связанный с CDKN1C	ClinGen
 development	CEP290	MONDO:0100451	CEP290-related ciliopathy	Цилиопатия, связанная с CEP290	ClinGen
 development	CEP57	MONDO:0013582	mosaic variegated aneuploidy syndrome 2	Мозаичная вариегатная анеуплоидия 2 типа	ClinGen
@@ -159,15 +170,20 @@ development	ERCC6	MONDO:0100506	Cockayne spectrum with or without cerebrooculofa
 development	ERCC8	MONDO:0019569	Cockayne syndrome type 1	Синдром Коккейна 1 типа (связанный с ERCC8)	ClinGen
 development	FMR1	MONDO:0010383	fragile X syndrome	Синдром ломкой X-хромосомы	ClinGen
 development	GRIP1	MONDO:0054739	Fraser syndrome 3	Синдром Фрейзера 3 типа	ClinGen
+development	KRAS	MONDO:0014112	cardiofaciocutaneous syndrome 2	Кардиофациокожный синдром 2	named
 development	KRAS LZTR1 NRAS PTPN11 RAF1 RIT1 RRAS2 SOS1 SOS2	MONDO:0018997	Noonan syndrome	Синдром Нунан	ClinGen
 development	L1CAM	MONDO:0017140	L1 syndrome	Синдром L1 (X-сцепленная гидроцефалия, синдром MASA)	ClinGen
+development	LMNA	MONDO:0008310	Hutchinson-Gilford progeria syndrome	Прогерия Хатчинсона — Гилфорда	named
 development	LRP2	MONDO:0009104	Donnai-Barrow syndrome	Синдром Доннаи — Барроу	GenCC
 development	MCPH1	MONDO:0100200	microcephaly with intellectual disability	Микроцефалия с умственной отсталостью	ClinGen
 development	MECP2	MONDO:0010726	Rett syndrome	Синдром Ретта	ClinGen
 development	MID1	MONDO:0010222	X-linked Opitz G/BBB syndrome	X-сцепленный синдром Опица G/BBB	ClinGen
 development	POLD1	MONDO:0014157	mandibular hypoplasia-deafness-progeroid syndrome	Синдром нижнечелюстной гипоплазии, глухоты и прогероидных черт	ClinGen
+development	PTPN11	MONDO:0100082	LEOPARD syndrome 1	Синдром LEOPARD 1	named
 development	RPS6KA3	MONDO:0010561	Coffin-Lowry syndrome	Синдром Коффина — Лоури	ClinGen
 development	SMAD4	MONDO:0007688	Myhre syndrome	Синдром Майре	ClinGen
+development	SMC1A	MONDO:0010370	Cornelia de Lange syndrome 2	Синдром Корнелии де Ланге 2	named
+development	SUFU	MONDO:0033309	Joubert syndrome 32	Синдром Жубера 32	named
 development	TCF4	MONDO:0012589	Pitt-Hopkins syndrome	Синдром Питта — Хопкинса	ClinGen
 development	TMEM216	MONDO:0011963	Joubert syndrome 2	Синдром Жубера 2 типа	GenCC
 development	WRN	MONDO:0010196	Werner syndrome	Синдром Вернера (прогерия взрослых)	ClinGen
@@ -197,6 +213,7 @@ eyes	TRPM1	MONDO:0800402	TRPM1-related retinopathy	Ретинопатия, св�
 hearing	ACTG1 CABP2 CDC14A CDH23 CEACAM16 CIB2 CLDN14 COCH COL11A2 ESPN ESRRB EYA4 GIPC3 GJB2 GRHL2 GRXCR1 GSDME ILDR1 KCNQ4 LHFPL5 LOXHD1 MARVELD2 MPZL2 MSRB3 MYO15A MYO3A MYO6 MYO7A OTOA OTOF OTOG OTOGL PJVK POU3F4 POU4F3 RDX RIPOR2 S1PR2 SLC17A8 SMPX STRC TECTA TMC1 TMIE TMPRSS3 TPRN WFS1	MONDO:0019497	nonsyndromic genetic hearing loss	Несиндромальная наследственная тугоухость	ClinGen
 hearing	ADGRV1 USH2A	MONDO:0016484	Usher syndrome type 2	Синдром Ушера 2 типа	ClinGen
 hearing	BCS1L	MONDO:0009872	Bjornstad syndrome	Синдром Бьёрнстада	ClinGen
+hearing	CDH23	MONDO:0010984	Usher syndrome type 1D	Синдром Ушера, тип 1D	named
 hearing	CLRN1	MONDO:0016485	Usher syndrome type 3	Синдром Ушера 3 типа	ClinGen
 hearing	GJB2	MONDO:0005365	hearing loss disorder	Тугоухость	ClinGen
 hearing	HSD17B4 LARS2	MONDO:0017312	Perrault syndrome	Синдром Перро	ClinGen
@@ -224,10 +241,14 @@ heart	KCNQ1	MONDO:0002441	Jervell and Lange-Nielsen syndrome	Синдром Дж
 heart	LMNA	MONDO:0007269	dilated cardiomyopathy 1A	Дилатационная кардиомиопатия, тип 1A	ClinGen
 heart	MYH7	MONDO:0013262	dilated cardiomyopathy 1S	Дилатационная кардиомиопатия, тип 1S	ClinGen
 heart	PLN	MONDO:0000591	intrinsic cardiomyopathy	Кардиомиопатия, связанная с PLN	ClinGen
+heart	PPA2	MONDO:0014973	sudden cardiac failure, infantile	Внезапная сердечная недостаточность младенцев	named
 heart	PRKAG2	MONDO:0800484	PRKAG2-related cardiomyopathy	Кардиомиопатия, связанная с PRKAG2	ClinGen
+heart	SCN5A	MONDO:0011001	Brugada syndrome 1	Синдром Бругада 1	named
 heart	SCN5A	MONDO:0011003	dilated cardiomyopathy 1E	Дилатационная кардиомиопатия, тип 1E	ClinGen
+heart	SCN5A	MONDO:0011377	long QT syndrome 3	Синдром удлинённого интервала QT 3	named
 heart	SCN5A	MONDO:1010181	SCN5A-related cardiac rhythm disorder	Нарушения сердечного ритма, связанные с SCN5A (синдром Бругада и другие)	ClinGen
 heart	SMAD3	MONDO:0013426	aneurysm-osteoarthritis syndrome	Синдром аневризм и остеоартрита (синдром Лойса — Дитца 3 типа)	GenCC
+heart	TBX20	MONDO:0012654	atrial septal defect 4	Дефект межпредсердной перегородки 4	named
 heart	TBX5	MONDO:0007732	Holt-Oram syndrome	Синдром Холта — Орама	ClinGen
 heart	TGFBR1	MONDO:0018954	Loeys-Dietz syndrome	Синдром Лойса — Дитца	ClinGen
 heart	TGFBR2	MONDO:0012427	Loeys-Dietz syndrome 2	Синдром Лойса — Дитца 2 типа	ClinGen
@@ -236,6 +257,7 @@ heart	TNNC1	MONDO:0012745	dilated cardiomyopathy 1Z	Дилатационная �
 heart	TNNI3	MONDO:0013211	dilated cardiomyopathy 1FF	Дилатационная кардиомиопатия, тип 1FF	ClinGen
 heart	TNNI3	MONDO:0012746	dilated cardiomyopathy 2A	Дилатационная кардиомиопатия, тип 2A	ClinGen
 heart	TNNT2	MONDO:0011095	dilated cardiomyopathy 1D	Дилатационная кардиомиопатия, тип 1D	ClinGen
+heart	TNNT2	MONDO:0007266	hypertrophic cardiomyopathy 2	Гипертрофическая кардиомиопатия 2	named
 heart	TTN	MONDO:0011400	dilated cardiomyopathy 1G	Дилатационная кардиомиопатия, тип 1G	ClinGen
 hormones	ABCC8	MONDO:0009734	hyperinsulinemic hypoglycemia, familial, 1	Семейная гиперинсулинемическая гипогликемия 1 типа	ClinGen
 hormones	ABCC8	MONDO:0002177	hyperinsulinism	Врождённый гиперинсулинизм	ClinGen
@@ -243,14 +265,17 @@ hormones	ABCC8 GCK HNF1A HNF4A INS KCNJ11 RFX6	MONDO:0015967	monogenic diabetes	
 hormones	AGPAT2 BSCL2 CAVIN1 LMNA PPARG	MONDO:0006573	lipodystrophy	Липодистрофия	ClinGen
 hormones	AIRE	MONDO:0009411	autoimmune polyendocrine syndrome type 1	Аутоиммунный полиэндокринный синдром 1 типа	ClinGen
 hormones	AKT2	MONDO:0009416	hypoinsulinemic hypoglycemia and body hemihypertrophy	Гипоинсулинемическая гипогликемия с гемигипертрофией	ClinGen
+hormones	AR	MONDO:0019154	androgen insensitivity syndrome	Синдром нечувствительности к андрогенам	named
 hormones	CAV1	MONDO:0012923	congenital generalized lipodystrophy type 3	Врождённая генерализованная липодистрофия 3 типа	ClinGen
 hormones	CDC73	MONDO:0007768	hyperparathyroidism 2 with jaw tumors	Гиперпаратиреоз с опухолью челюсти	ClinGen
 hormones	CDKN1B	MONDO:0012552	multiple endocrine neoplasia type 4	Множественная эндокринная неоплазия 4 типа	ClinGen
 hormones	CYP11A1	MONDO:0013400	Congenital adrenal insufficiency with 46, XY sex reversal OR 46,XY disorder of sex development-adrenal insufficiency due to CYP11A1 deficiency	Врождённая надпочечниковая недостаточность из-за дефицита CYP11A1	GenCC
 hormones	CYP21A2	MONDO:0008728	classic congenital adrenal hyperplasia due to 21-hydroxylase deficiency	Врождённая дисфункция коры надпочечников, дефицит 21-гидроксилазы	GenCC
+hormones	FMR1	MONDO:0010706	premature ovarian failure 1	Преждевременная недостаточность яичников 1	named
 hormones	GCK	MONDO:0011236	hyperinsulinism due to glucokinase deficiency	Гиперинсулинизм, связанный с глюкокиназой	ClinGen
 hormones	INSR	MONDO:0009517	Donohue syndrome	Лепречаунизм (синдром Донохью)	ClinGen
 hormones	INSR	MONDO:0012520	insulin-resistance syndrome type A	Синдром инсулинорезистентности, тип A	ClinGen
+hormones	INSR	MONDO:0009874	Rabson-Mendenhall syndrome	Синдром Рабсона — Менденхолла	named
 hormones	KCNJ11	MONDO:0011153	hyperinsulinemic hypoglycemia, familial, 2	Семейная гиперинсулинемическая гипогликемия 2 типа	ClinGen
 hormones	LIPE	MONDO:0014431	LIPE-related familial partial lipodystrophy	Семейная парциальная липодистрофия, связанная с LIPE	ClinGen
 hormones	MEN1	MONDO:0007540	multiple endocrine neoplasia type 1	Множественная эндокринная неоплазия 1 типа	ClinGen
@@ -260,6 +285,8 @@ hormones	PDX1	MONDO:0024547	pancreatic agenesis 1	Агенезия поджел�
 hormones	PLIN1	MONDO:0013478	PLIN1-related familial partial lipodystrophy	Семейная парциальная липодистрофия, связанная с PLIN1	ClinGen
 hormones	RET	MONDO:0008234	multiple endocrine neoplasia type 2A	Множественная эндокринная неоплазия 2A типа	ClinGen
 hormones	RET	MONDO:0008082	multiple endocrine neoplasia type 2B	Множественная эндокринная неоплазия 2B типа	ClinGen
+hormones	WFS1	MONDO:0009101	Wolfram syndrome 1	Синдром Вольфрама 1	named
+hormones	WFS1	MONDO:0013673	Wolfram-like syndrome	Вольфрамоподобный синдром	named
 immunity	ATM	MONDO:0008840	ataxia telangiectasia	Атаксия-телеангиэктазия (синдром Луи-Бар)	ClinGen
 immunity	ELANE	MONDO:0001475	neutropenia	Врождённая нейтропения	ClinGen
 immunity	GATA2	MONDO:0042982	GATA2 deficiency with susceptibility to MDS/AML	Дефицит GATA2 с предрасположенностью к миелодисплазии и лейкозу	ClinGen
@@ -284,6 +311,7 @@ kidneys	CYP27B1	MONDO:0020723	vitamin D-dependent rickets, type 1A	Витами�
 kidneys	DZIP1L PKD1 PKHD1	MONDO:0009889	autosomal recessive polycystic kidney disease	Аутосомно-рецессивная поликистозная болезнь почек	ClinGen
 kidneys	GRHPR	MONDO:0009824	primary hyperoxaluria type 2	Первичная гипероксалурия 2 типа	GenCC
 kidneys	HNF1B	MONDO:0007669	renal cysts and diabetes syndrome	Синдром кист почек и диабета (MODY5)	ClinGen
+kidneys	HNF4A	MONDO:0014458	Fanconi renotubular syndrome 4 with maturity-onset diabetes of the young	Почечный синдром Фанкони 4 с диабетом MODY	named
 kidneys	HOGA1	MONDO:0013327	primary hyperoxaluria type 3	Первичная гипероксалурия 3 типа	ClinGen
 kidneys	NPHS1	MONDO:0009732	congenital nephrotic syndrome, Finnish type	Врождённый нефротический синдром финского типа	ClinGen
 kidneys	NPHS2	MONDO:0010974	nephrotic syndrome, type 2	Нефротический синдром 2 типа	GenCC
@@ -297,6 +325,7 @@ lungs	ABCA3	MONDO:0012582	interstitial lung disease due to ABCA3 deficiency	Ин
 lungs	ATP13A3 BMPR2 CAV1 GDF2 KCNK3 KDR SMAD9 SOX17 TBX4	MONDO:0015924	pulmonary arterial hypertension	Лёгочная артериальная гипертензия	ClinGen
 lungs	CFTR	MONDO:0009061	cystic fibrosis	Муковисцидоз	ClinGen
 lungs	SERPINA1	MONDO:0013282	alpha 1-antitrypsin deficiency	Дефицит альфа-1-антитрипсина	GenCC
+lungs	TERT	MONDO:0013878	pulmonary fibrosis and/or bone marrow failure, Telomere-related, 1	Лёгочный фиброз и (или) недостаточность костного мозга, связанные с теломерами, 1	named
 metabolism	ABCD1	MONDO:0018544	adrenoleukodystrophy	X-сцепленная адренолейкодистрофия	ClinGen
 metabolism	ABCD4	MONDO:0013925	methylmalonic acidemia with homocystinuria, type cblJ	Метилмалоновая ацидурия с гомоцистинурией, тип cblJ	GenCC
 metabolism	ABCG5 ABCG8	MONDO:0008863	sitosterolemia	Ситостеролемия	ClinGen
@@ -312,8 +341,8 @@ metabolism	AHCY	MONDO:0013404	hypermethioninemia with deficiency of S-adenosylho
 metabolism	ALDOB	MONDO:0009249	hereditary fructose intolerance	Наследственная непереносимость фруктозы	ClinGen
 metabolism	ALG1	MONDO:0012052	ALG1-congenital disorder of glycosylation	Врождённое нарушение гликозилирования, тип Ik (ALG1)	ClinGen
 metabolism	ALG6	MONDO:0011291	ALG6-congenital disorder of glycosylation 1C	Врождённое нарушение гликозилирования, тип Ic (ALG6)	ClinGen
-metabolism	APOA1	MONDO:0007099	familial visceral amyloidosis	Семейный висцеральный амилоидоз	GenCC
 metabolism	APOA1	MONDO:0032766	hypoalphalipoproteinemia, primary, 2	Первичная гипоальфалипопротеинемия 2 типа	GenCC
+metabolism	APOA1 FGA LYZ	MONDO:0007099	familial visceral amyloidosis	Семейный висцеральный амилоидоз	named
 metabolism	APOB	MONDO:0014252	familial hypobetalipoproteinemia 1	Семейная гипобеталипопротеинемия 1 типа	ClinGen
 metabolism	APOB	MONDO:0007751	hypercholesterolemia, autosomal dominant, type B	Семейная гиперхолестеринемия, тип B (APOB)	ClinGen
 metabolism	ARSA	MONDO:0018868	metachromatic leukodystrophy	Метахроматическая лейкодистрофия	ClinGen
@@ -323,6 +352,8 @@ metabolism	ASPA	MONDO:0010079	Canavan disease	Болезнь Канавана	Cl
 metabolism	ASS1	MONDO:0008988	citrullinemia type I	Цитруллинемия I типа	ClinGen
 metabolism	ATP7B	MONDO:0010200	Wilson disease	Болезнь Вильсона (Вильсона — Коновалова)	ClinGen
 metabolism	BCKDHB	MONDO:0023692	maple syrup urine disease type 1B	Болезнь «кленового сиропа», тип 1B	ClinGen
+metabolism	BCS1L	MONDO:0011308	GRACILE syndrome	Синдром GRACILE	named
+metabolism	BCS1L	MONDO:0007415	mitochondrial complex III deficiency nuclear type 1	Недостаточность митохондриального комплекса III, ядерный тип 1	named
 metabolism	BTD	MONDO:0009665	biotinidase deficiency	Недостаточность биотинидазы	ClinGen
 metabolism	CBS	MONDO:0009352	classic homocystinuria	Классическая гомоцистинурия	ClinGen
 metabolism	CPOX	MONDO:0800180	CPOX-related hereditary coproporphyria	Наследственная копропорфирия	ClinGen
@@ -333,9 +364,11 @@ metabolism	CYP27A1	MONDO:0008948	cerebrotendinous xanthomatosis	Цереброт
 metabolism	DHCR7	MONDO:0010035	Smith-Lemli-Opitz syndrome	Синдром Смита — Лемли — Опица	ClinGen
 metabolism	DHDDS	MONDO:1040054	DHDDS-CDG	Врождённое нарушение гликозилирования, связанное с DHDDS	ClinGen
 metabolism	DLD	MONDO:0009529	pyruvate dehydrogenase E3 deficiency	Недостаточность дигидролипоамиддегидрогеназы (E3)	ClinGen
+metabolism	EPCAM	MONDO:0013184	congenital diarrhea 5 with tufting enteropathy	Врождённая диарея 5 с пучковой энтеропатией	named
 metabolism	ETFA ETFB ETFDH	MONDO:0009282	multiple acyl-CoA dehydrogenase deficiency	Множественная недостаточность ацил-КоА-дегидрогеназ (глутаровая ацидурия II типа)	ClinGen
 metabolism	FAH	MONDO:0010161	tyrosinemia type I	Тирозинемия I типа	ClinGen
 metabolism	FBP1	MONDO:0009251	fructose-1,6-bisphosphatase deficiency	Недостаточность фруктозо-1,6-бисфосфатазы	ClinGen
+metabolism	FH	MONDO:0011730	fumaric aciduria	Фумаровая ацидурия	named
 metabolism	FMO3	MONDO:0011182	trimethylaminuria	Триметиламинурия	ClinGen
 metabolism	FUCA1	MONDO:0009254	fucosidosis	Фукозидоз	ClinGen
 metabolism	G6PC1	MONDO:0002413	glycogen storage disease I	Гликогеноз I типа (болезнь Гирке)	ClinGen
@@ -411,10 +444,12 @@ metabolism	PPOX	MONDO:0008297	variegate porphyria	Вариегатная пор�
 metabolism	PYGL	MONDO:0009294	glycogen storage disease VI	Гликогеноз VI типа (болезнь Герса)	ClinGen
 metabolism	PYGM	MONDO:0009293	glycogen storage disease V	Гликогеноз V типа (болезнь Мак-Ардла)	ClinGen
 metabolism	SCO2	MONDO:0011451	cardioencephalomyopathy, fatal infantile, due to cytochrome c oxidase deficiency 1	Фатальная младенческая кардиоэнцефаломиопатия из-за дефицита цитохром-c-оксидазы	GenCC
+metabolism	SDHA	MONDO:0100294	mitochondrial complex II deficiency, nuclear type 1	Недостаточность митохондриального комплекса II, ядерный тип 1	named
 metabolism	SGSH	MONDO:0009655	mucopolysaccharidosis type 3A	Мукополисахаридоз IIIA типа (синдром Санфилиппо A)	ClinGen
 metabolism	SLC17A5	MONDO:0019366	free sialic acid storage disease	Болезнь накопления свободной сиаловой кислоты (болезнь Салла)	ClinGen
 metabolism	SLC22A5	MONDO:0008919	systemic primary carnitine deficiency disease	Первичная системная недостаточность карнитина	ClinGen
 metabolism	SLC25A13	MONDO:0016602	citrin deficiency	Недостаточность цитрина	ClinGen
+metabolism	SLC35A2	MONDO:0010478	SLC35A2-congenital disorder of glycosylation	Врождённое нарушение гликозилирования, связанное с SLC35A2	named
 metabolism	SLC37A4	MONDO:0030437	congenital disorder of glycosylation, type IIw	Врождённое нарушение гликозилирования, тип IIw	GenCC
 metabolism	SLC37A4	MONDO:0009288	glycogen storage disease Ib	Гликогеноз Ib типа	GenCC
 metabolism	SLC40A1	MONDO:0011631	hemochromatosis type 4	Гемохроматоз 4 типа (болезнь ферропортина)	ClinGen
@@ -439,10 +474,12 @@ muscles	CHRNE	MONDO:0012157	congenital myasthenic syndrome 4C	Врождённы
 muscles	CLCN1	MONDO:0008055	myotonia congenita, autosomal dominant	Врождённая миотония Томсена (аутосомно-доминантная)	GenCC
 muscles	CLCN1	MONDO:0009715	myotonia congenita, autosomal recessive	Врождённая миотония Беккера (аутосомно-рецессивная)	GenCC
 muscles	CNBP	MONDO:0011266	myotonic dystrophy type 2	Миотоническая дистрофия 2 типа	GenCC
+muscles	DES	MONDO:0011076	myofibrillar myopathy 1	Миофибриллярная миопатия 1	named
 muscles	DMD	MONDO:0016106	progressive muscular dystrophy	Прогрессирующая мышечная дистрофия (Дюшенна и Беккера)	ClinGen
 muscles	DMPK	MONDO:0008056	myotonic dystrophy type 1	Миотоническая дистрофия 1 типа	GenCC
 muscles	FKRP	MONDO:0700066	myopathy caused by variation in FKRP	Миопатия, связанная с FKRP	ClinGen
 muscles	FKTN	MONDO:0700067	myopathy caused by variation in FKTN	Миопатия, связанная с FKTN	ClinGen
+muscles	LMNA	MONDO:0021569	Emery-Dreifuss muscular dystrophy 2, autosomal dominant	Мышечная дистрофия Эмери — Дрейфуса 2, аутосомно-доминантная	named
 muscles	MYH7	MONDO:0008050	MYH7-related skeletal myopathy	Миопатия, связанная с MYH7	ClinGen
 muscles	NEB	MONDO:0009725	nemaline myopathy 2	Немалиновая миопатия 2 типа	ClinGen
 muscles	PABPN1	MONDO:0008116	oculopharyngeal muscular dystrophy	Окулофарингеальная мышечная дистрофия	GenCC
@@ -453,6 +490,9 @@ muscles	RAPSN	MONDO:0014588	congenital myasthenic syndrome 11	Врождённы
 muscles	RAPSN	MONDO:0100102	fetal akinesia deformation sequence 2	Последовательность деформаций при акинезии плода 2 типа	GenCC
 muscles	RYR1	MONDO:0007783	malignant hyperthermia, susceptibility to, 1	Предрасположенность к злокачественной гипертермии 1 типа	ClinGen
 muscles	RYR1	MONDO:0100150	RYR1-related myopathy	Миопатия, связанная с RYR1	ClinGen
+muscles	SCN4A	MONDO:0008224	hyperkalemic periodic paralysis	Гиперкалиемический периодический паралич	named
+muscles	SCN4A	MONDO:0013234	hypokalemic periodic paralysis, type 2	Гипокалиемический периодический паралич 2 типа	named
+muscles	SCN4A	MONDO:0008195	paramyotonia congenita of Von Eulenburg	Врождённая парамиотония Эйленбурга	named
 muscles	SCN4A	MONDO:0100121	SCN4A-related myopathy, autosomal recessive	Аутосомно-рецессивная миопатия, связанная с SCN4A	ClinGen
 muscles	TTN	MONDO:0011362	myopathy, myofibrillar, 9, with early respiratory failure	Миофибриллярная миопатия 9 типа с ранней дыхательной недостаточностью	ClinGen
 muscles	TTN	MONDO:0100175	TTN-related myopathy	Миопатия, связанная с TTN	ClinGen
@@ -460,6 +500,8 @@ nerves	ALDH7A1 PLPBP	MONDO:0009945	pyridoxine-dependent epilepsy	Пиридок�
 nerves	AMPD2	MONDO:0014351	pontocerebellar hypoplasia type 9	Понтоцеребеллярная гипоплазия 9 типа	GenCC
 nerves	ANO10	MONDO:0013392	autosomal recessive spinocerebellar ataxia 10	Аутосомно-рецессивная спиноцеребеллярная атаксия 10 типа	ClinGen
 nerves	AR	MONDO:0010735	Kennedy disease	Спинально-бульбарная мышечная атрофия (болезнь Кеннеди)	ClinGen
+nerves	ARHGEF9	MONDO:0010375	developmental and epileptic encephalopathy, 8	Энцефалопатия развития и эпилептическая 8 типа	named
+nerves	ATL1	MONDO:0008437	hereditary spastic paraplegia 3A	Наследственная спастическая параплегия 3A	named
 nerves	ATL1	MONDO:0013381	neuropathy, hereditary sensory, type 1D	Наследственная сенсорная нейропатия, тип 1D	ClinGen
 nerves	ATN1	MONDO:0007435	dentatorubral-pallidoluysian atrophy	Дентаторубро-паллидолюисова атрофия	ClinGen
 nerves	ATXN1	MONDO:0008119	spinocerebellar ataxia type 1	Спиноцеребеллярная атаксия 1 типа	named
@@ -487,6 +529,7 @@ nerves	ELP1	MONDO:0021809	primary dysautonomia	Первичная дизавто
 nerves	ELP1	MONDO:0009131	Riley-Day syndrome	Семейная дизавтономия (синдром Райли — Дея)	GenCC
 nerves	EXOSC3	MONDO:0013853	pontocerebellar hypoplasia type 1B	Понтоцеребеллярная гипоплазия, тип 1B	GenCC
 nerves	FGF14	MONDO:0859340	spinocerebellar ataxia 27B, late-onset	Спиноцеребеллярная атаксия 27B типа с поздним началом	named
+nerves	FMR1	MONDO:0010382	fragile X-associated tremor/ataxia syndrome	Синдром тремора и атаксии, связанный с ломкой X-хромосомой	named
 nerves	FXN	MONDO:0100339	Friedreich ataxia	Атаксия Фридрейха	ClinGen
 nerves	GBA1 LRRK2 PARK7 PINK1 PRKN SNCA VPS35	MONDO:0005180	Parkinson disease	Болезнь Паркинсона	ClinGen
 nerves	GRN	MONDO:0030923	frontotemporal dementia and/or amyotrophic lateral sclerosis	Лобно-височная деменция и (или) боковой амиотрофический склероз	ClinGen
@@ -495,6 +538,7 @@ nerves	JPH3	MONDO:0011671	Huntington disease-like 2	Болезнь, подобн
 nerves	MFN2	MONDO:0012231	Charcot-Marie-Tooth disease type 2A2	Болезнь Шарко — Мари — Тута, тип 2A2	ClinGen
 nerves	MLC1	MONDO:0024555	megalencephalic leukoencephalopathy with subcortical cysts 1	Мегалэнцефалическая лейкоэнцефалопатия с субкортикальными кистами 1 типа	ClinGen
 nerves	NOP56	MONDO:0013594	spinocerebellar ataxia type 36	Спиноцеребеллярная атаксия 36 типа	GenCC
+nerves	PCDH19	MONDO:0010246	developmental and epileptic encephalopathy, 9	Энцефалопатия развития и эпилептическая 9 типа	named
 nerves	PHOX2B	MONDO:0800026	central hypoventilation syndrome, congenital, 1, with or without Hirschsprung disease	Врождённый центральный гиповентиляционный синдром (синдром Ундины)	ClinGen
 nerves	PHOX2B	MONDO:0020493	Haddad syndrome	Синдром Хаддада	ClinGen
 nerves	PLP1	MONDO:0010714	Pelizaeus-Merzbacher spectrum disorder	Болезнь Пелицеуса — Мерцбахера	ClinGen
@@ -507,6 +551,8 @@ nerves	SLC12A6	MONDO:0000902	agenesis of the corpus callosum with peripheral neu
 nerves	SLC12A6	MONDO:0031068	Charcot-Marie-Tooth disease, axonal, IIa 2II	Болезнь Шарко — Мари — Тута, тип 2II	GenCC
 nerves	SLC19A3	MONDO:0011841	biotin-responsive basal ganglia disease	Биотин-зависимая болезнь базальных ганглиев	GenCC
 nerves	SMN1	MONDO:0009669	spinal muscular atrophy, type 1	Спинальная мышечная атрофия 1 типа	GenCC
+nerves	SMN1	MONDO:0009673	spinal muscular atrophy, type II	Спинальная мышечная атрофия 2 типа	named
+nerves	SMN1	MONDO:0009672	spinal muscular atrophy, type III	Спинальная мышечная атрофия 3 типа	named
 nerves	SMN1	MONDO:0010056	spinal muscular atrophy, type IV	Спинальная мышечная атрофия 4 типа	GenCC
 nerves	SPAST	MONDO:0008438	hereditary spastic paraplegia 4	Наследственная спастическая параплегия 4 типа	GenCC
 nerves	TBC1D23	MONDO:0054669	pontocerebellar hypoplasia, type 11	Понтоцеребеллярная гипоплазия 11 типа	GenCC
@@ -518,4 +564,5 @@ nerves	TSEN54	MONDO:0010190	pontocerebellar hypoplasia type 2A	Понтоцер�
 nerves	TSEN54	MONDO:0009166	pontocerebellar hypoplasia type 4	Понтоцеребеллярная гипоплазия 4 типа	named
 nerves	TSEN54	MONDO:0012438	pontocerebellar hypoplasia type 5	Понтоцеребеллярная гипоплазия 5 типа	named
 nerves	VRK1	MONDO:0011866	pontocerebellar hypoplasia type 1A	Понтоцеребеллярная гипоплазия, тип 1A	GenCC
+nerves	WDR45	MONDO:0010476	neurodegeneration with brain iron accumulation 5	Нейродегенерация с накоплением железа в мозге 5	named
 nerves	ZFHX3	MONDO:0010847	spinocerebellar ataxia type 4	Спиноцеребеллярная атаксия 4 типа	named

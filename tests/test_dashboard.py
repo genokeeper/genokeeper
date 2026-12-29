@@ -1653,7 +1653,7 @@ def test_a_closed_statement_leaves_every_tab(tmp_path: Path) -> None:
     _history(reports)
     with open_store(reports / "genomelab.duckdb") as con:
         data = payload(con, None, NO_CACHE, reports=reports, lab=lab)
-    assert data["closed"] == []
+    assert _closed_results(data) == []
     data["default"] = "low|conflicting|"
     data["excluded"] = [{"id": "x:1", "gene": "ATXN10", "wording": "w", "confirm": "c"}]
     data["screened"]["normal"] = [{"id": "x:2", "label": "HTT 17/24", "wording": None}]
@@ -1693,6 +1693,11 @@ SENSITIVE_ROWS = [
 ]  # fmt: skip
 
 
+def _closed_results(data: dict[str, Any]) -> list[str]:
+    """The closed ids less the listed diseases', which are the same for every run."""
+    return [sid for sid in data["closed"] if not sid.startswith("check:")]
+
+
 def test_a_closed_topic_shows_no_sign_of_what_it_holds(tmp_path: Path) -> None:
     """The page of a run with results on the closed topic reads, while it is closed, as the
     page of the same run without them, in every tab and view; opened, the card holds them
@@ -1703,11 +1708,12 @@ def test_a_closed_topic_shows_no_sign_of_what_it_holds(tmp_path: Path) -> None:
         seed(con, rows)
         pages.append(payload(con, None, NO_CACHE))
     without, held = pages
-    assert (without["closed"], held["closed"]) == (
+    assert (_closed_results(without), _closed_results(held)) == (
         [],
         ["apoe:APOE", "clinvar:50"],
     )
-    for url_hash in ("", "#rel=0&ev=0", "#rel=2&ev=3", "#q=huntington", "#topic=risks"):
+    hashes = ("", "#rel=0&ev=0", "#rel=2&ev=3", "#q=huntington", "#topic=risks")
+    for url_hash in (*hashes, "#tab=checks", "#tab=checks&q=huntington"):
         assert _rendered(held, tmp_path, url_hash) == {
             **_rendered(without, tmp_path, url_hash),
             "data": ANY,
@@ -1767,7 +1773,7 @@ def test_an_older_claim_on_the_topic_closes_nothing(tmp_path: Path) -> None:
         calls = [sm.call(_vid(p)) for p in (1002, 1003)]
         _snapshot(con, reports / "snapshots", rid, rid[:8], rows, calls, [])
     data = payload(con, None, NO_CACHE, reports=reports)
-    assert data["closed"] == ["clinvar:3"]
+    assert _closed_results(data) == ["clinvar:3"]
     shown = _rendered(data, tmp_path)
     assert "GBA1" in shown["feed"]["text"] and "of 1 result" in shown["count"]["text"]
 

@@ -1057,6 +1057,8 @@ def test_run_genome_end_to_end(genome: Genome) -> None:
     assert inputs["qc"]["metrics"]["mean_depth"] > 0
     assert inputs["sex"] == {"value": "male", "decided_by": "given"}
     assert inputs["grading"] == {"given": True}
+    # By name, so that a later version's page can say which genes this run searched.
+    assert {"BRCA1", "LDLR"} <= set(inputs["screened_genes"])
     assert inputs["gene_validity"] == {
         "path": str(genome.lab.gene_validity),
         "sha256": sha256_file(genome.lab.gene_validity),
