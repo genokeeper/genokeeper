@@ -151,6 +151,8 @@ def test_evidence_classes() -> None:
         "found by one caller (Dysgu)",
         "read depth not measured",
     ]
+    # A megabase's depth is read whoever called it (BR-253).
+    assert warnings(got["dysgu"], measured=True) == ["found by one caller (Dysgu)"]
     every = [
         CallClass(band, evidence, repeat, masked)
         for band in ("short", "long")

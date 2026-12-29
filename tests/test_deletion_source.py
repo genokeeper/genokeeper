@@ -31,6 +31,7 @@ from genokeeper.sources.deletions import (
     DELETION_WORDING,
     DELETIONS_TOOL,
     DEPTH_DISAGREES,
+    DEPTH_UNREAD,
     FLANK_ONLY,
     LIKELY_REASON,
     POSSIBLE_REASON,
@@ -255,22 +256,43 @@ def test_unmeasured_band_withheld(tmp_path: Path) -> None:
         (43044000 + 10**6, 1.0, True),  # a megabase the depth does not see
         (43044000 + 10**6, 0.5, False),  # one whose depth halves
         (43044000 + 10**6 - 1, 1.0, False),  # under a megabase depth does not decide
-        (43044000 + 10**6, None, False),  # no depth ratio (Dysgu's alone)
+        (
+            43044000 + 10**6,
+            None,
+            False,
+        ),  # nothing to compare it with: shown, and says so
+        (43044000 + 10**6 - 1, None, False),
     ],
 )
 def test_a_megabase_the_depth_does_not_see_is_withheld(
     tmp_path: Path, end: int, ratio: float | None, withheld: bool
 ) -> None:
-    """A deletion of a megabase or more halves the read depth along it: one whose DELLY
+    """A deletion of a megabase or more halves the read depth along it: one whose
     depth ratio does not drop is withheld, its value kept, whatever its class's rate."""
     shown = _shown(end=end, call_class=CallClass("long", "delly", False, False))
     shown = replace(shown, deletion=replace(shown.deletion, depth_ratio=ratio))
     (statement,) = _gene_rows(_collect(tmp_path, [shown]))
     assert (statement["kind"] == str(Kind.UNASSESSED)) == withheld
     assert (statement["reason"] == DEPTH_DISAGREES) == withheld
+    unread = end == 43044000 + 10**6 and ratio is None
+    assert (DEPTH_UNREAD in str(statement["reason"])) == unread
     if withheld:
         (entry,) = json.loads(str(statement["claim"]))[WITHHELD]
         assert entry["value"]["depth_ratio"] == ratio
+
+
+@pytest.mark.parametrize("ratio", [0.5, None])
+def test_a_long_call_only_dysgu_made_says_whether_its_depth_was_read(
+    tmp_path: Path, ratio: float | None
+) -> None:
+    """BR-253: its depth is read from the alignment, so "not measured" would be wrong."""
+    shown = _shown(
+        end=43044000 + 10**6, call_class=CallClass("long", "dysgu", False, False)
+    )
+    shown = replace(shown, deletion=replace(shown.deletion, depth_ratio=ratio))
+    (call,) = [r.call for r in _collect(tmp_path, [shown]).rows if r.call is not None]
+    unread = "read depth not measured" in str(call["warnings"])
+    assert unread == (ratio is None)
 
 
 def test_a_withheld_megabase_is_one_statement_naming_its_genes(tmp_path: Path) -> None:

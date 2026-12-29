@@ -97,32 +97,16 @@ WEAK = {
 
 # Closing design, "Slice 3g", "Not covered", in its order.
 NOT_COVERED = (
-    ("intraocular pressure", Topic.WELLNESS),
     ("urate", Topic.WELLNESS),
     ("apolipoprotein B", Topic.WELLNESS),
-    ("lipoprotein(a)", Topic.WELLNESS),
-    ("basal cell carcinoma", Topic.RISKS),
-    ("psoriasis", Topic.RISKS),
-    ("kidney stones", Topic.RISKS),
-    ("benign prostatic hyperplasia", Topic.RISKS),
     ("migraine", Topic.RISKS),
-    ("MASLD", Topic.RISKS),
-    ("cataract", Topic.RISKS),
-    ("hearing loss", Topic.RISKS),
-    ("glioma", Topic.RISKS),
-    ("coeliac disease", Topic.RISKS),
     ("anxiety", Topic.RISKS),
     ("insomnia", Topic.RISKS),
     ("bipolar disorder", Topic.RISKS),
     ("chronotype", Topic.TRAITS),
     ("neuroticism", Topic.TRAITS),
     ("risk tolerance", Topic.TRAITS),
-    ("sleep duration", Topic.TRAITS),
     ("educational attainment", Topic.TRAITS),
-    ("hair colour", Topic.TRAITS),
-    ("FEV1", Topic.WELLNESS),
-    ("intracranial aneurysm", Topic.RISKS),
-    ("uterine fibroids", Topic.RISKS),
 )
 
 _SCORE = (
@@ -199,6 +183,8 @@ def test_a_score_names_the_one_sex_it_is_for() -> None:
         "endometriosis": "female",
         "endometrial cancer": "female",
         "prostate-specific antigen (PSA)": "male",
+        "benign prostatic hyperplasia": "male",
+        "uterine fibroids": "female",
     }
     with pytest.raises(ValueError, match="PGS000001: sex 'men'"):
         parse_scores(_SCORE + 'sex = "men"\n')
@@ -233,7 +219,7 @@ RESEARCH_LAB_TESTS = {
     *("prostate-specific antigen (PSA)", "red blood cell count"),
     *("white blood cell count", "lymphocyte count", "monocyte count"),
     *("neutrophil count", "eosinophil count", "omega-3 fatty acids"),
-    *("resistin", "cathepsin D", "galectin-3"),
+    *("resistin", "cathepsin D", "galectin-3", "lipoprotein(a)"),
 }
 
 
@@ -313,7 +299,7 @@ def test_not_covered_ids_are_unique_slugs() -> None:
     assert NotCovered("lipoprotein(a)", Topic.WELLNESS, "w").slug == "lipoprotein-a"
     assert NotCovered("Crohn's disease", Topic.RISKS, "w").slug == "crohn-s-disease"
     slugs = [e.slug for e in load_not_covered()]
-    assert len(set(slugs)) == len(slugs) == 26
+    assert len(set(slugs)) == len(slugs) == 10
     assert all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug) for slug in slugs)
     with pytest.raises(ValueError, match="duplicate"):
         parse_not_covered(_not_covered("Hair colour") + _not_covered("hair-colour"))
@@ -392,7 +378,7 @@ def test_the_shipped_research_scores() -> None:
     """Every `[[research_score]]` of the packaged list parses (`why` included) and none
     repeats a chosen score."""
     research = load_research_scores()
-    assert len(research) == 74
+    assert len(research) == 93
     chosen = {s.pgs_id for s in load_scores()}
     assert not {s.pgs_id for s in research} & chosen
     assert all(s.why.strip() and s.evaluations for s in research)

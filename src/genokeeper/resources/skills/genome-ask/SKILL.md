@@ -1090,7 +1090,7 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
 - A score whose `validity.reason` holds "weak predictive power" (`claim.weak` true): say
   so, in those words, before the percentile or decile.
 - A score for what a laboratory measures in blood (`claim.lab_test`; LDL and HDL cholesterol,
-  triglycerides, vitamin D, and 29 research scores such as urate, ALT, blood counts, TSH and PSA;
+  triglycerides, vitamin D, and 30 research scores such as urate, lipoprotein(a), ALT, blood counts, TSH and PSA;
   a run before the key has six of them without it) is **not a blood test**. Say that first, as
   its reason does: nobody has measured this in the user's blood, it is a guess from DNA. Call it
   "the genetic score for <test>" and give its decile. Never say "high", "low", "raised" or
@@ -1102,7 +1102,7 @@ polygenic scores); most are `limited`, so add `--min-validity limited`:
   answer "not covered: no score meets the criteria" with its reason, never with a
   percentile or a guess.
 - A score for one sex only (`claim.sex`: prostate and testicular cancer, pelvic organ
-  prolapse, and four research scores) is unassessed for the other, its reason starting `not applicable:`: say that the score is not for this
+  prolapse, and six research scores) is unassessed for the other, its reason starting `not applicable:`: say that the score is not for this
   person, never "unknown" and never a percentile. Where the reason starts `sex undetermined:`
   the sex chromosomes do not clearly show one sex, or were not measured: say that the score was not given for that
   reason, and that the sex-chromosome dosage (`dosage:sex-chromosomes`) says what was seen. A
@@ -1144,7 +1144,7 @@ two SNPs), never a number for the user's risk of dementia. An unphased double he
 ## Research polygenic scores
 
 Scores outside the chosen set, not reviewed under the selection rule or not passing it
-(74 of them, `claim.why` says which, `pgsc_calc:research:<PGS ID>`, from
+(93 of them, `claim.why` says which, `pgsc_calc:research:<PGS ID>`, from
 `[[research_score]]` in `src/genokeeper/resources/pgs/scores.toml`) are computed in a second
 pgsc_calc run and stored as research: `limited`, topic `research`, never actionable, hidden
 from every query that names no gene, marker or text and from the dashboard's feed. Find one
