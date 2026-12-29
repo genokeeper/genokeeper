@@ -50,7 +50,7 @@ from genokeeper.bloodgroups import SystemCall
 from genokeeper.calibrate import BENCH_BED, TRUTH_VCF, hg004_truth, layout, tables
 from genokeeper.calibrate.records import caller_mark, hg002_dir, read_record
 from genokeeper.calibrate.stage3 import hg002_truth
-from genokeeper.calibrate.tables import RUN, Current, open_table
+from genokeeper.calibrate.tables import DAMAGE, RUN, Current, open_table
 from genokeeper.checksum import (
     bgzf_text_sha256_cached,
     fasta_records_sha256,
@@ -618,7 +618,7 @@ def open_slice3f(
             Slice3fTable.from_json((found.folder / TABLE).read_text()),
             None,
         )
-    except (OSError, ValueError, KeyError, TypeError) as e:
+    except (OSError, *DAMAGE) as e:
         return (
             None,
             None,

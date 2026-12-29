@@ -16,6 +16,7 @@ from genokeeper.demo import STORE_FILE, demo_paths
 from genokeeper.demo import build as demo_build
 from genokeeper.demo.build import BASE_CLINVAR, BuildRefused, build
 from genokeeper.pipeline import RunRefused
+from genokeeper.store.db import OLD_STORE_NAME
 
 BODY = b"##fileDate=2026-05-03\nbase clinvar bytes\n"
 
@@ -128,8 +129,9 @@ def test_build_refuses_missing_pair(lab: Path, calls: Calls) -> None:
     _refused_before_anything(lab, calls, "pair is missing")
 
 
-def test_build_refuses_existing_store(lab: Path, calls: Calls) -> None:
-    store = demo_paths(lab).reports / STORE_FILE
+@pytest.mark.parametrize("name", [STORE_FILE, OLD_STORE_NAME])
+def test_build_refuses_existing_store(lab: Path, calls: Calls, name: str) -> None:
+    store = demo_paths(lab).reports / name
     store.parent.mkdir(parents=True)
     store.write_bytes(b"runs 1 and 2")
     _refused_before_anything(lab, calls, "exists: to build again, delete it")

@@ -220,6 +220,7 @@ from genokeeper.calibrate.stage3 import (
 )
 from genokeeper.calibrate.table import MANIFEST, PLATFORM_KEY, CalibrationTable
 from genokeeper.calibrate.tables import (
+    DAMAGE,
     NOT_CALIBRATED,
     SAME_MEASURE,
     Current,
@@ -1279,7 +1280,7 @@ def open_calibration(lab: Path, versions: Mapping[str, str]) -> Calibration | No
             f"missing input: no calibration table at {folder} ({_one_line(e)});"
             " run `genokeeper calibrate`"
         ) from e
-    except (ValueError, KeyError) as e:
+    except (OSError, *DAMAGE) as e:
         raise RunRefused(
             f"unreadable calibration table at {folder} ({_one_line(e)});"
             " run `genokeeper calibrate` again"

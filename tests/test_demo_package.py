@@ -393,6 +393,18 @@ def test_landing_numbers(tmp_path: Path) -> None:
     assert html.escape(QUESTIONS[0]) in index
 
 
+def test_the_drug_guides_pharmcat_version_comes_from_the_releases_pin() -> None:
+    """The guide's text holds the name alone; the Pages workflow fills it from the newest
+    release's `pharmcat.py`, whose line it reads as it stands."""
+    root = Path(__file__).parents[1]
+    guide = (root / "docs/demo/site/drug-response-from-genome.html").read_text()
+    assert "We run PharmCAT PHARMCAT_VERSION." in guide
+    workflow = (root / ".github/workflows/pages.yml").read_text()
+    assert "s/PHARMCAT_VERSION/$pin/" in workflow
+    source = (root / "src/genokeeper/pgx/pharmcat.py").read_text()
+    assert re.search(r'^PHARMCAT_VERSION = "[0-9.]+"$', source, re.MULTILINE)
+
+
 def test_landing_links_every_guide() -> None:
     root = Path(__file__).parents[1]
     page = (root / "src/genokeeper/resources/demo/index.html").read_text("utf-8")

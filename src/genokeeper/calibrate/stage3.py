@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Any
 
 import pysam
 
-from genokeeper.calibrate.tables import RUN, Current, folder, open_table
+from genokeeper.calibrate.tables import DAMAGE, RUN, Current, folder, open_table
 from genokeeper.config import Grading
 from genokeeper.containers import IMAGES
 from genokeeper.repeats.expansionhunter import catalog_sha256
@@ -361,7 +361,7 @@ def open_stage3(
         return None, found.reason
     try:
         table = read_table(found.folder)
-    except (OSError, ValueError, KeyError) as e:
+    except (OSError, *DAMAGE) as e:
         return None, f"stage 3 table unreadable ({' '.join(str(e).split())}); {RUN}"
     return table, None
 

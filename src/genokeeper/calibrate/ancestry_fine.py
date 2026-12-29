@@ -439,7 +439,7 @@ def open_ancestry_fine(lab: Path) -> tuple[AncestryFineTable | None, str | None]
         return None, found.reason
     try:
         return AncestryFineTable.from_json((found.folder / TABLE).read_text()), None
-    except (OSError, ValueError, KeyError, TypeError) as e:
+    except (OSError, *tables.DAMAGE) as e:
         return (
             None,
             f"ancestry_fine table unreadable ({' '.join(str(e).split())}); {tables.RUN}",

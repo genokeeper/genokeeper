@@ -14,6 +14,7 @@ cohort's added part.
 import hashlib
 import json
 import math
+import os
 import shutil
 import statistics
 import tempfile
@@ -123,20 +124,31 @@ def _assert_held_out(ref: Path) -> None:
 
 
 def build(lab: Path, *, opener: panel_fine.Opener = panel_fine.open_url) -> Path:
-    """Build the second reference beside the finished main one; the path of its manifest,
-    written last. Any failure removes the folder whole."""
-    out = reference_dir(lab)
-    (out / MANIFEST).unlink(missing_ok=True)
-    try:
-        return _build(lab, out, opener)
-    except BaseException:
-        shutil.rmtree(out.resolve(), ignore_errors=True)
-        raise
+    """Build the second reference beside the finished main one; the path of its manifest.
+    It is built in a hidden folder inside the reference's own and moved in when finished, its
+    manifest last: a failure leaves the downloads and an earlier reference as they were. What a
+    killed build left is removed first."""
+    ref = reference_dir(lab)
+    ref.mkdir(parents=True, exist_ok=True)
+    for left in (*ref.glob(".build-*"), *ref.glob(".measure-*")):
+        shutil.rmtree(left, ignore_errors=True)
+    source = gse23636.fetch_cohort(ref / "source", opener=opener)
+    with tempfile.TemporaryDirectory(dir=ref, prefix=".build-") as tmp:
+        built = _build(lab, Path(tmp), source, opener)
+        (ref / MANIFEST).unlink(missing_ok=True)
+        for part in built.parent.iterdir():
+            if part != built:
+                if part.is_dir():
+                    shutil.rmtree(ref / part.name, ignore_errors=True)
+                os.replace(part, ref / part.name)
+        os.replace(built, ref / MANIFEST)
+    return ref / MANIFEST
 
 
-def _build(lab: Path, out: Path, opener: panel_fine.Opener) -> Path:
+def _build(
+    lab: Path, out: Path, source: dict[str, Path], opener: panel_fine.Opener
+) -> Path:
     main_manifest = sha256_file(build_fine.reference_dir(lab) / build_fine.MANIFEST)
-    source = gse23636.fetch_cohort(out / "source", opener=opener)
     with tempfile.TemporaryDirectory(dir=out, prefix=".build-") as tmp:
         work = Path(tmp)
         counts = gse23636.shared_sites(lab, source, work)

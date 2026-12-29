@@ -119,7 +119,7 @@ def check_link(store: Path) -> None:
     store calls this before anything else, and `connect` calls it again."""
     if store.is_symlink() and not store.exists():
         raise StoreUnreachable(
-            f"the findings store {store} is a link to {store.readlink()}, which is not there:"
+            f"the findings store {store} is a link to {os.path.realpath(store)}, which is not there:"
             " the disk that holds it may not be connected; nothing was written to the store"
         )
 

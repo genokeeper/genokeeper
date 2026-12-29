@@ -26,7 +26,14 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from genokeeper.calibrate.table import jeffreys
-from genokeeper.calibrate.tables import REPORT, RUN, Current, open_table, write_table
+from genokeeper.calibrate.tables import (
+    DAMAGE,
+    REPORT,
+    RUN,
+    Current,
+    open_table,
+    write_table,
+)
 from genokeeper.deletions.exons import Target
 from genokeeper.deletions.screen import CallClass, Deletion, key
 from genokeeper.regions import Interval, merge, subtract
@@ -412,7 +419,7 @@ def open_read[T](
         return None, found.reason
     try:
         return read(found.folder), None
-    except (OSError, ValueError, KeyError, TypeError) as e:
+    except (OSError, *DAMAGE) as e:
         return None, f"{name} table unreadable ({' '.join(str(e).split())}); {RUN}"
 
 

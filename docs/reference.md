@@ -319,7 +319,9 @@ command: it rebuilds every stale table (one whose recorded versions differ from 
 pipeline's) in dependency order, each swapped in whole, and says "current" for the rest. A table no run can
 read (a damaged or missing file, a format this version does not know) is built again too: one line
 says why, that it can take hours, and where a copy of the old table is kept
-(`calibration/<name>.unreadable-…`, yours to delete); a disk error stops the command instead. A
+(`calibration/<name>.unreadable-…`, yours to delete). A table with a file the disk
+refuses (no permission, a folder that is a file, a link to nothing) is left as it is: one line names the file, that table and
+those that need it are skipped, and the others are built. A
 table whose inputs are missing is skipped with one line naming them and the command that
 supplies them (exit 3 when another table was built, else 2). `--only NAME` builds that table alone (`small_variants`,
 `hg002_cells`, `stage3`, `deletions`, `cnv`, `insertions`, `paralogs`, `foundation`,
@@ -1265,7 +1267,8 @@ of the cohort is held out: its people are in no file of the reference, but they 
 two filters that choose the cohort's sites before the split (a site not variable in the whole
 cohort, or missing in more than 5% of it, is dropped). The held-out part is min(200, 45% of the cohort) people drawn
 with a fixed seed (20261223), and each part must hold at least 100. The cohort's two files and
-UCSC's hg18 to hg38 chain are downloaded once (222 MB), each pinned by sha256; nothing derived
+UCSC's hg18 to hg38 chain are downloaded once (222 MB), each pinned by sha256; a failed or stopped build keeps them and the
+reference built before; nothing derived
 from them ships. A second build that fails removes its folder and leaves the first reference as
 it was.
 

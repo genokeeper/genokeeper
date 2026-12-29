@@ -205,7 +205,7 @@ def open_cells(
         try:
             table = CalibrationTable.read(folder / part)
             regions = StrataIndex.from_beds({part: folder / part / REGIONS})
-        except (OSError, ValueError, KeyError) as e:
+        except (OSError, *registry.DAMAGE) as e:
             return (), f"HG002 cells unreadable ({' '.join(str(e).split())})"
         differ.update(registry.differing(table.versions, versions))
         extra.append(ExtraCells(table=table, regions=regions, haploid=haploid))
