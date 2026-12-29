@@ -339,6 +339,76 @@ def test_a_kept_annotation_names_the_result_beside_it(tmp_path: Path) -> None:
     assert [a.annotation_id for a in left] == ["1", "2", "3", "4"]
 
 
+LINK = (
+    "This allele has been shown to be in linkage disequilibrium with the HLA-B*58:01 allele"
+    " in some populations, which has a strong association with allopurinol-induced SCARs."
+)
+
+
+def test_a_note_does_not_call_a_linked_result_separate(tmp_path: Path) -> None:
+    """HLA-A and allopurinol: ClinPGx's own text says the allele is linked to HLA-B*58:01,
+    PharmCAT's result, so the note gives that sentence and not "a separate result"."""
+    texts = tuple(
+        f"Patients with the {g} genotype may have an increased risk. {LINK}"
+        for g in ("CC", "CT", "TT")
+    )
+    row = Ann("1", "rs1", "HLA-A", "2A", drugs="allopurinol", texts=texts)
+    (read,) = read_clinical_annotations(_download(tmp_path, [row])).annotations
+    note = beside(read, {("HLA-B", "allopurinol", "CPIC")})
+    assert note is not None
+    assert "also gives allopurinol under HLA-B (CPIC)" in note
+    assert "separate" not in note and LINK in note
+
+
+@pytest.mark.parametrize(
+    ("gene", "drug", "reported", "note"),
+    [
+        (
+            "HLA-B",
+            "antiepileptics",
+            {
+                ("HLA-B", "carbamazepine", "CPIC"),
+                ("HLA-B", "phenytoin", "CPIC"),
+                ("HLA-B", "abacavir", "CPIC"),
+            },
+            (
+                "PharmCAT's report for this run also gives carbamazepine, phenytoin under HLA-B"
+                " (CPIC): ClinPGx's antiepileptics is a class that holds carbamazepine, phenytoin, so"
+                " the two answer one question"
+            ),
+        ),
+        (
+            "UGT1A1",
+            "SN-38",
+            {("UGT1A1", "irinotecan", "CPIC"), ("UGT1A1", "atazanavir", "CPIC")},
+            (
+                "PharmCAT's report for this run also gives irinotecan under UGT1A1 (CPIC):"
+                " ClinPGx's SN-38 is the active form of irinotecan, so the two answer one question"
+            ),
+        ),
+    ],
+)
+def test_a_class_or_a_metabolite_stands_beside_pharmcats_result_for_the_same_gene(
+    tmp_path: Path, gene: str, drug: str, reported: set[tuple[str, str, str]], note: str
+) -> None:
+    row = Ann("1", "rs1", gene, "2A", drugs=drug)
+    (read,) = read_clinical_annotations(_download(tmp_path, [row])).annotations
+    assert beside(read, reported) == note
+    assert (
+        beside(read, {(gene, "somedrug", "CPIC")}) is None
+    )  # another drug of the gene
+
+
+def test_a_gene_pharmcat_does_not_call_gets_the_note_too(tmp_path: Path) -> None:
+    """CES1 and clopidogrel (and APOE, HLA-C, SCN1A): such an annotation is always left, and
+    stands beside PharmCAT's result on the drug under its own gene, so it says so."""
+    row = Ann("1", "rs1", "CES1", "2B", drugs="clopidogrel")
+    (read,) = read_clinical_annotations(_download(tmp_path, [row])).annotations
+    assert "CES1" not in PHARMCAT_GENES
+    note = beside(read, {("CYP2C19", "clopidogrel", "CPIC")})
+    assert note is not None and "clopidogrel under CYP2C19 (CPIC)" in note
+
+
 def test_a_located_statement_beside_pharmcats_names_both_sources(
     tmp_path: Path,
 ) -> None:

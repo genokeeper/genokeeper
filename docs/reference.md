@@ -715,7 +715,13 @@ other limited), and the reason says so. A ClinPGx annotation of level 1B to 2B i
 row unless PharmCAT's report names one of its drugs under the same gene (nevirapine in CYP2B6, fentanyl in
 CYP3A4; BR-232). A drug it names only under another gene (tacrolimus in CYP3A4, which PharmCAT names under CYP3A5;
 acenocoumarol in CYP2C9 and CYP4F2, which it names under VKORC1) is that gene's result: ClinPGx's row stays beside it, and its
-reason names PharmCAT's result, its gene and its source. A ClinVar drug-response record in such a gene is limited, graded on the gene's call,
+reason names PharmCAT's result, its gene and its source. So does a row in a gene PharmCAT does not call (clopidogrel in CES1, allopurinol in HLA-C,
+carbamazepine in SCN1A, atorvastatin in APOE: `test_a_gene_pharmcat_does_not_call_gets_the_note_too`), and a row on a class or an active form
+of a drug PharmCAT names under the same gene (antiepileptics under HLA-B, SN-38 under UGT1A1: a hand-made list). Where ClinPGx's own text links
+the allele to another gene's result (HLA-A and HLA-C with allopurinol, linked to HLA-B\*58:01) the note gives that sentence and does not call
+the result separate. A ClinPGx row is `actionable` only when it is a finding in a CPIC level A or B pair and none of its annotation's texts says
+CPIC or DPWG gives no recommendation ("not clinically actionable"; `says_no_recommendation`): a typical pair (`*1/*1`) or an unassessed one tells the
+prescriber nothing. A ClinVar drug-response record in such a gene is limited, graded on the gene's call,
 unless a ClinPGx annotation has a row at its allele. There, and in any other gene, ClinPGx's level of the same variant
 (located at the record's own allele) grades it on ClinPGx's own words (1B strong, 2A and 2B moderate, 3 limited in
 the research layer); the ClinVar record of that variant stays a limited row whose reason names

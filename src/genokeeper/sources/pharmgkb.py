@@ -6,8 +6,9 @@ The genotype the source's own text calls less favourable is a finding, the refer
 homozygote's too, and a more favourable one a non-finding (`evidence.pharmgkb.directions`);
 where the text is not read by that rule or not kept, or the call is not two copies of the
 annotation's alleles, the claim is unassessed and says which (`not_concluded`), as it is at an unknown genotype; validity is strong for level 1B and moderate for 2A
-and 2B (ClinPGx's own words; A3s); `actionable` when one of the annotation's drugs is a CPIC level A or B pair with its
-gene (`evidence.pgx.cpic_actionable`).
+and 2B (ClinPGx's own words; A3s); `actionable` only for a finding in a gene and drug that are a CPIC level A or B pair
+(`evidence.pgx.cpic_actionable`), and never where one of the annotation's own texts says CPIC or DPWG gives no
+recommendation (`evidence.pharmgkb.says_no_recommendation`): a typical pair or an unassessed one tells the prescriber nothing.
 
 Built with `tool=PHARMGKB_RESEARCH_TOOL` over the level-3 annotations
 (`ClinicalAnnotations.research`; slice 3f, "Research layers, one predicate"), it writes
@@ -37,6 +38,7 @@ from genokeeper.evidence.pharmgkb import (
     LEVEL_WORDS,
     Annotation,
     genotype_label,
+    says_no_recommendation,
     validity,
 )
 from genokeeper.evidence.star_alleles import alleles, read_pair, unclassified, unread
@@ -220,6 +222,8 @@ class PharmGkbSource:
             "reason": "; ".join(reasons) or None,
             "effect": None,
             "actionable": not research
+            and kind is Kind.FINDING
+            and not says_no_recommendation(annotation)
             and cpic_actionable(
                 annotation.gene, "; ".join(annotation.drugs), ctx.cpic_levels
             ),
