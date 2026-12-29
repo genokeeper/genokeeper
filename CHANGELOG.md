@@ -120,9 +120,14 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **Thirteen polygenic scores say that their heaviest variant is not read, and how much of the score's weight it holds.** It is
   most for SHBG (75%), psoriasis (68%), gallstones (60%), chronic lymphocytic leukaemia and light brown hair (40%). The grade
   does not change (BR-268).
+- **An evaluation of a polygenic score counts only when the people tested took no part in building the score, and each one now has a
+  record of how that is known.** One did not pass and is gone (prostate cancer, the MCCS cohort; another cohort keeps the grade). Two
+  grades fall from "moderate" to "limited", because it is not known whether the people tested took part: hypertension (European) and
+  type 2 diabetes (East Asian). The reason says so, and both scores name the more exact test (BR-290).
+- **A run goes on when no chosen polygenic score's file can be read.** It stopped; now it says so and leaves these scores unassessed.
 - **Every weak polygenic score names the more exact test, or says that there is none**, such as an ultrasound for fibroids or
-  antibodies in blood for coeliac disease. A score for a blood value sends you to the laboratory, as before. The coeliac text says that your HLA-DQ result can say the opposite, and that it is then the one to go
-  by. The texts for fibroids, fatty liver, glioma and five others say more exactly what was measured, and the FEV1/FVC score now
+  antibodies in blood for coeliac disease. A score for a blood value sends you to the laboratory, as before. A score whose file cannot be
+  read names it too. The coeliac text gives your HLA-DQ result first and says that most people with HLA-DQ2 or -DQ8 never get the disease. The texts for fibroids, fatty liver, glioma and five others say more exactly what was measured, and the FEV1/FVC score now
   tells the assistant that its low end is the unfavourable one.
 - **One broken scoring file no longer leaves a whole set of polygenic scores unassessed.** Only its own score is not assessed, with
   what is wrong with the file, and the bootstrap keeps an earlier readable file. The next run reads all scoring files
