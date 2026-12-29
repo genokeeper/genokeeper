@@ -28,7 +28,6 @@ HGDP+1kGP panel (null where the panel has none). No dosing text reaches the stor
 """
 
 import json
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -40,7 +39,7 @@ from genokeeper.evidence.pharmgkb import (
     genotype_label,
     validity,
 )
-from genokeeper.evidence.star_alleles import read_pair
+from genokeeper.evidence.star_alleles import alleles, read_pair, unread
 from genokeeper.genotype.gvcf import Allele, Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.pgx.hla import agree_on
@@ -64,15 +63,14 @@ NO_TEXT = (
 )
 # Why an annotation keyed by alleles is unassessed on a diplotype, or not a finding.
 NO_DIPLOTYPE = "direction unclear: PharmCAT gives no single diplotype with a phenotype for this gene"
-NO_PAIR_TEXT = (
-    "direction unclear: none of ClinPGx's sentences is about your pair of alleles"
-)
-PAIR_NOT_READ = (
-    "direction unclear: ClinPGx's text for this drug is about pairs of alleles, and is not"
-    " about a risk; it is not matched to your diplotype here, read it at the source"
+NO_PAIR_TEXT = "direction unclear: none of the ClinPGx sentences read is about your pair of alleles"
+TEXT_NOT_READ = (
+    "direction unclear: this ClinPGx text is not among those read for pairs of alleles (a"
+    " newer release may have changed it); read it at the source"
 )
 PAIR_NO_DIRECTION = (
-    "direction unclear: ClinPGx's sentences for your pair give no single direction"
+    "direction unclear: ClinPGx's sentences for your pair do not say the result is better or"
+    " worse (they are about how the drug is handled, or give both)"
 )
 HLA_CALLERS_DIFFER = "direction unclear: the two HLA callers do not agree on the type ClinPGx's text is about"
 NOT_CARRIED = (
@@ -84,7 +82,7 @@ NOT_CONCLUDED = (
     NO_TEXT,
     NO_DIPLOTYPE,
     NO_PAIR_TEXT,
-    PAIR_NOT_READ,
+    TEXT_NOT_READ,
     PAIR_NO_DIRECTION,
     HLA_CALLERS_DIFFER,
 )
@@ -154,20 +152,16 @@ def _pair_reading(
     diplotype = result.diplotype or ""
     if unresolved(result, outside) or " or " in diplotype or not result.phenotype:
         return Kind.UNASSESSED, None, None, NO_DIPLOTYPE
-    if annotation.categories != ("Toxicity",):  # a direction is read for a risk only
-        return Kind.UNASSESSED, None, None, PAIR_NOT_READ
+    if not annotation.texts:
+        return Kind.UNASSESSED, None, None, NO_TEXT
+    if unread(annotation):
+        return Kind.UNASSESSED, None, None, TEXT_NOT_READ
     hla = annotation.gene.startswith("HLA-")
-    if (
-        hla
-        and not (
-            outside is not None
-            and agree_on(
-                outside.callers, re.findall(r"\*\d+(?::\d+[A-Z]?)?", annotation.variant)
-            )
-        )
-    ):  # OptiType's diplotype alone is not a verdict on a type the callers need not agree on
+    if hla and not (outside and agree_on(outside.callers, alleles(annotation))):
+        # OptiType's diplotype alone is not a verdict on a type the callers need not agree on
         return Kind.UNASSESSED, None, None, HLA_CALLERS_DIFFER
-    reading = read_pair(annotation, diplotype.split("/"))
+    first, second = diplotype.split("/")
+    reading = read_pair(annotation, (first, second))
     if reading is None:
         if hla:
             return Kind.NON_FINDING, None, None, NOT_CARRIED
