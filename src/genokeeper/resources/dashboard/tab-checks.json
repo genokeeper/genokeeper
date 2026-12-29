@@ -1,0 +1,70 @@
+{
+  "check_states": {
+    "en": {"checked": "checked", "partly": "checked in part", "not_checked": "not checked"},
+    "ru": {"checked": "проверено", "partly": "проверено частично", "not_checked": "не проверено"}
+  },
+  "check_reasons": {
+    "en": {
+      "mechanism": "the commonest cause was not looked at",
+      "unread": "nothing was read",
+      "sites": "too few of the known variants could be read",
+      "coverage": "part of the gene was read poorly",
+      "unmeasured": "how much of the gene was read is not measured",
+      "no_screen": "this run did not look for long deletions and insertions",
+      "outside": "long deletions and insertions were not looked for",
+      "near_copy": "a long deletion here can go unseen",
+      "part": "part of the gene could not be read"
+    },
+    "ru": {
+      "mechanism": "не смотрели самую частую причину болезни",
+      "unread": "ничего не прочитано",
+      "sites": "прочитано слишком мало известных вариантов",
+      "coverage": "часть гена прочитана плохо",
+      "unmeasured": "не измерено, какая часть гена прочитана",
+      "no_screen": "в этом запуске не искали длинные делеции и вставки",
+      "outside": "не искали длинные делеции и вставки",
+      "near_copy": "длинную делецию здесь можно не увидеть",
+      "part": "часть гена прочитать не удалось"
+    }
+  },
+  "check_areas": {
+    "en": {"blood": "Blood", "bones_skin": "Bones, skin and connective tissue", "cancer": "Inherited risk of cancer", "development": "Development", "eyes": "Eyes", "hearing": "Hearing", "heart": "Heart and vessels", "hormones": "Hormones and diabetes", "immunity": "Immunity", "kidneys": "Kidneys", "liver": "Liver", "lungs": "Lungs", "metabolism": "Metabolism", "muscles": "Muscles", "nerves": "Brain and nerves"},
+    "ru": {"blood": "Кровь", "bones_skin": "Кости, кожа и соединительная ткань", "cancer": "Наследственный риск рака", "development": "Развитие", "eyes": "Глаза", "hearing": "Слух", "heart": "Сердце и сосуды", "hormones": "Гормоны и диабет", "immunity": "Иммунитет", "kidneys": "Почки", "liver": "Печень", "lungs": "Лёгкие", "metabolism": "Обмен веществ", "muscles": "Мышцы", "nerves": "Мозг и нервы"}
+  },
+  "checks_about": {
+    "en": "This tab says what was read, not what was found. “Checked” means that the known variants of every gene of the line, and long deletions and insertions in it, were looked for; for a disease of a repeated stretch of DNA, that the stretch was measured. No line rules a disease out. What was found is in the tab “{tab}”.",
+    "ru": "Здесь сказано, что прочитано, а не что найдено. «Проверено» значит, что во всех генах строки искали известные варианты, а также длинные делеции и вставки; для болезни повторов ДНК — что длину повтора измерили. Ни одна строка не исключает болезнь. Что найдено, смотрите во вкладке «{tab}»."
+  },
+  "checks_unseen": {
+    "en": "True of every line: inversions and translocations are not seen. The search for long deletions and insertions misses many of them. A variant that ClinVar does not list as disease-causing can appear only as a computer’s prediction. Conditions of the closed topic are listed only after you open it in the tab “{tab}”.",
+    "ru": "Для каждой строки верно: инверсии и транслокации не видны; поиск длинных делеций и вставок многие из них пропускает; вариант, который ClinVar не считает причиной болезни, может появиться только как предсказание программы. Болезни закрытой темы появятся здесь, когда вы откроете её во вкладке «{tab}»."
+  },
+  "checks_none": {
+    "en": "“{q}” is not in the list, so it was not checked.",
+    "ru": "«{q}» нет в списке, значит, это не проверялось."
+  },
+  "checks_familiar": {
+    "en": "Tests people ask about",
+    "ru": "О чём спрашивают чаще всего"
+  },
+  "checks_all": {
+    "en": "All conditions in the list",
+    "ru": "Все болезни списка"
+  },
+  "check_blind": {
+    "en": "Limit",
+    "ru": "Ограничение"
+  },
+  "check_better": {
+    "en": "More exact",
+    "ru": "Точнее"
+  },
+  "check_results": {
+    "en": {"one": "{gene}: {n} result", "other": "{gene}: {n} results"},
+    "ru": {"one": "{gene}: {n} результат", "few": "{gene}: {n} результата", "many": "{gene}: {n} результатов", "other": "{gene}: {n} результата"}
+  },
+  "check_genes_more": {
+    "en": "{genes} and {n} more",
+    "ru": "{genes} и ещё {n}"
+  }
+}

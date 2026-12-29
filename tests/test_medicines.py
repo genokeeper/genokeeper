@@ -6,10 +6,9 @@ from typing import Any
 
 import pytest
 
-from genokeeper.dashboard import messages, names
+from genokeeper.dashboard import names
 from genokeeper.insertions import INSERTION_WORDING
 from genokeeper.labels import labels
-from genokeeper.lang import LANGUAGES
 from genokeeper.medicines import _index, medicines
 from genokeeper.pgx.pharmcat import PHARMCAT_GENES
 from genokeeper.sources.cnv import LARGE_CONFIRM
@@ -121,14 +120,16 @@ def test_the_index_names_each_medicine_once_and_only_genes_that_are_called() -> 
     assert index["codeine"] == ("кодеин", ("CYP2D6",))
 
 
-def test_the_tab_says_no_word_that_clears_a_reader() -> None:
+@pytest.mark.parametrize("tab", ["meds", "checks"])
+def test_the_tab_says_no_word_that_clears_a_reader(tab: str) -> None:
     """Of a person it says neither "normal" nor "negative", names no dose and gives no
     instruction."""
     told = re.compile(r"\bnormal|negative|healthy|you do not have|\btake\b|avoid|норм|отрицат|здоров|принимайте|избегайте", re.IGNORECASE)  # fmt: skip
-    for lang in LANGUAGES:
-        texts = messages(lang)
-        said = [*texts["medicine_states"].values(), texts["meds_about"], texts["meds_none"]]  # fmt: skip
-        assert not [text for text in said if told.search(text)]
+    folder = files("genokeeper").joinpath("resources")
+    said = folder.joinpath("dashboard", f"tab-{tab}.json").read_text("utf-8")
+    if tab == "checks":
+        said += folder.joinpath("checks", "checks.tsv").read_text("utf-8")
+    assert said and told.findall(said) == []
 
 
 def test_every_fixed_term_has_its_russian_name() -> None:

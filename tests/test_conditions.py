@@ -73,6 +73,11 @@ def test_gencc_needs_two_submitters_and_no_dispute(
     assert _built([], gencc, {"A"}) == ({"M:1": ("A", "GenCC")} if kept else {})
 
 
+def test_a_gencc_gene_that_joins_clingens_condition_is_said_to_come_from_both() -> None:
+    clingen, gencc = [_clingen("A", "M:1")], [_gencc("B", "M:1", s) for s in "xy"]
+    assert _built(clingen, gencc, {"A", "B"}) == {"M:1": ("A B", "ClinGen, GenCC")}
+
+
 def test_a_label_over_a_whole_field_is_replaced_but_hearing_loss_stays() -> None:
     many = [f"G{n}" for n in range(26)]
     clingen = [_clingen(g, m) for g in many for m in ("M:wide", HEARING)]
@@ -109,7 +114,12 @@ def test_the_packaged_list() -> None:
     # A condition the generator found and nobody has named yet reads `?`.
     assert [r["mondo"] for r in rows if not re.search("[а-яё]", r["name_ru"])] == []
     assert {r["area"] for r in rows} == c.AREAS
-    assert {r["source"] for r in rows} == {"ClinGen", "GenCC", "named"}
+    assert {r["source"] for r in rows} == {
+        "ClinGen",
+        "ClinGen, GenCC",
+        "GenCC",
+        "named",
+    }
     order = [(r["area"], r["genes"], r["name"].lower()) for r in rows]
     assert order == sorted(order)
 

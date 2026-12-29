@@ -7,7 +7,8 @@ The rule. Genes: ACMG SF, ACMG carrier Tier 3 and the repeat loci; those ClinGen
 Cancer and Monogenic Diabetes panels rate Definitive or Strong; the familiar tests' (`checks.tsv`);
 and `genes.tsv` beside it, each line with its reason. Conditions: every one ClinGen rates
 Definitive or Strong for such a gene, with all the genes it rates so; for a gene with none, those
-two or more GenCC submitters rate so and none disputes. A label over more than `WIDE` genes names
+two or more GenCC submitters rate so and none disputes (a gene that joins ClinGen's condition so
+makes its source "ClinGen, GenCC"). A label over more than `WIDE` genes names
 a field of medicine, not a condition, and counts as none; hearing loss stays, as people ask for it.
 
 The Russian name and the area are written by hand in the packaged file, and carried over by
@@ -106,6 +107,8 @@ def conditions(
         if len(who) > 1 and (gene, mondo) not in disputed:
             own = found.setdefault(mondo, Condition(names[mondo], "GenCC"))
             own.genes.add(gene)
+            if own.source == "ClinGen":  # which does not rate this gene for it
+                own.source = "ClinGen, GenCC"
     return found
 
 

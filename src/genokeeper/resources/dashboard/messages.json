@@ -19,6 +19,7 @@
   },
   "tab_feed": {"en": "Feed", "ru": "Лента"},
   "tab_meds": {"en": "Medicines", "ru": "Лекарства"},
+  "tab_checks": {"en": "What was checked", "ru": "Что проверено"},
   "tab_changes": {"en": "Changes", "ru": "Изменения"},
   "search_label": {"en": "Search", "ru": "Поиск"},
   "search_placeholder": {

@@ -1522,6 +1522,22 @@ that was, a call of low reliability, an effect not known, G6PD's known gap, a po
 threshold. ClinVar's drug records stay in the Results list: they are graded on the same sources or have no
 review. Results of the closed topic are never in this tab.
 
+The tab "What was checked" (`genokeeper.checks`) lists 24 genetic tests people ask about, then more than
+500 conditions by field of medicine, from the packaged `src/genokeeper/resources/checks/`; conditions
+of one field with the same genes share a line. What a run read of a line is computed from the run:
+
+| State | When |
+|---|---|
+| checked | for every gene, 95% or more of its coding sequence and of ClinVar's disease-causing sites were read, the screens for long deletions, depth changes and insertions ran and cover it, and nothing hides a deletion or part of it |
+| checked in part | any other line; each reason is written with its genes |
+| not checked | in every gene the commonest cause was not looked at (`mechanism_not_assessed.tsv`, or an unassessed repeat), or nothing was read |
+
+A disease that a repeat's length alone causes goes by its repeat, and another disease of the same gene by the
+rule above. No state says anything about the person, and a disease the list does not hold was not
+checked. The familiar tests name what the program cannot see and the test that answers better. The
+closed topic's diseases are absent, whatever was read, until it is opened. A gene's button opens its
+results in the Results tab.
+
 Under the list, the section "Weak or unchecked" is closed until it is opened. It holds the research
 scores, the scores read below the overlap, and the withheld values that `genokeeper.weak` names: the
 repeat sizes of ZFHX3, THAP11, PPP2R2B, NOP56, TBP, CACNA1A and ATXN2, AMY1's copies, a mobile element

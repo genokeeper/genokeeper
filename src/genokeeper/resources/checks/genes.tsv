@@ -1,6 +1,6 @@
 # What `scripts/conditions.py` adds to the genes its rule finds, each line with its reason.
 # Without a MONDO ID: genes whose conditions ClinGen or GenCC rate well, wanted in the list because the condition is familiar, treatable or completes a group the lists hold in part.
-# With one: a condition named by hand, for a gene the rule finds none for. Sources: GenCC (2026-12-13), STRchive v2.28.0 (config/grading.toml), MONDO IDs as GenCC and ClinVar give them.
+# With one: a condition named by hand, for a gene the rule finds none for, or finds only a lesser one. Sources: GenCC (2026-12-13), STRchive v2.28.0 (config/grading.toml), MONDO IDs as GenCC and ClinVar give them.
 genes	mondo	name	reason
 ABCD4 LMBRD1 MCEE MMAA MMAB MMADHC MTHFR			disorders of vitamin B12 and folate handling: a vitamin or a diet treats several, and MMUT and MMACHC are carrier genes already
 ACADS ACAD9 ETFA ETFB ETFDH HADHA HADHB SLC22A5			fatty-acid oxidation disorders newborn screening looks for; ACADM and ACADVL are carrier genes already
@@ -14,7 +14,7 @@ CLN3 CLN5 CLN6 CLN8 CTSD CTSF GRN MFSD8 PPT1 TPP1			neuronal ceroid lipofuscinos
 AGPS GNPAT HSD17B4 PEX1 PEX2 PEX6 PEX7 PEX10 PEX12 PEX26 PHYH			peroxisomal disorders, Refsum disease (treated by diet) and Zellweger spectrum among them
 ALG1 ALG6 B3GLCT			congenital disorders of glycosylation beside PMM2
 BCS1L LRPPRC PDHA1 TAFAZZIN			disorders of the mitochondria's energy chain with one known gene each
-APOA1 FGA GSN			hereditary amyloidosis beside TTR
+APOA1 FGA GSN			hereditary amyloidosis beside TTR, FGA's named below
 ABCG5 ABCG8 HPRT1			sitosterolaemia, taken for familial hypercholesterolaemia, and Lesch-Nyhan syndrome
 ABCB4 ABCB11 ABCC2 ATP8B1 JAG1			inherited cholestasis and Alagille syndrome
 BSND CLCNKB COL4A3 COL4A4 COL4A5 GRHPR HOGA1 NPHS2 PKD2			inherited kidney disease: Alport, polycystic, oxaluria, Bartter and nephrotic
@@ -41,3 +41,51 @@ PPP2R2B	MONDO:0011439	spinocerebellar ataxia type 12	a repeat locus: STRchive ra
 THAP11	MONDO:0975800	spinocerebellar ataxia 51	a repeat locus: STRchive rates it Definitive; no GenCC submitter names it
 ZFHX3	MONDO:0010847	spinocerebellar ataxia type 4	a repeat locus: STRchive rates it Definitive, GenCC has one strong submitter
 MT-RNR1	MONDO:0010799	aminoglycoside-induced deafness	ClinGen rates the gene for "mitochondrial disease", a label over a whole field; ClinVar's expert panel names this condition
+AR	MONDO:0019154	androgen insensitivity syndrome	ClinGen rates the gene for another condition (Kennedy disease), so GenCC is not read; 5 of its submitters rate this one Definitive or Strong
+ATL1	MONDO:0008437	hereditary spastic paraplegia 3A	ClinGen rates the gene for another condition (neuropathy, hereditary sensory, type 1D), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+SCN4A	MONDO:0008195	paramyotonia congenita of Von Eulenburg	ClinGen rates the gene for another condition (SCN4A-related myopathy, autosomal recessive), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+SCN4A	MONDO:0008224	hyperkalemic periodic paralysis	ClinGen rates the gene for another condition (SCN4A-related myopathy, autosomal recessive), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+SCN4A	MONDO:0013234	hypokalemic periodic paralysis, type 2	ClinGen rates the gene for another condition (SCN4A-related myopathy, autosomal recessive), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+FMR1	MONDO:0010382	fragile X-associated tremor/ataxia syndrome	ClinGen rates the gene for another condition (fragile X syndrome), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+FMR1	MONDO:0010706	premature ovarian failure 1	ClinGen rates the gene for another condition (fragile X syndrome), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+LMNA	MONDO:0021569	Emery-Dreifuss muscular dystrophy 2, autosomal dominant	ClinGen rates the gene for another condition (dilated cardiomyopathy 1A), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+LMNA	MONDO:0008310	Hutchinson-Gilford progeria syndrome	ClinGen rates the gene for another condition (dilated cardiomyopathy 1A), so GenCC is not read; 2 of its submitters rate this one Definitive or Strong
+COL7A1	MONDO:0007549	generalized dominant dystrophic epidermolysis bullosa	ClinGen rates the gene for another condition (recessive dystrophic epidermolysis bullosa), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+BCS1L	MONDO:0007415	mitochondrial complex III deficiency nuclear type 1	ClinGen rates the gene for another condition (Bjornstad syndrome), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+BCS1L	MONDO:0011308	GRACILE syndrome	ClinGen rates the gene for another condition (Bjornstad syndrome), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+DES	MONDO:0011076	myofibrillar myopathy 1	ClinGen rates the gene for another condition (dilated cardiomyopathy 1I), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+ERCC2	MONDO:0011125	trichothiodystrophy 1, photosensitive	ClinGen rates the gene for another condition (xeroderma pigmentosum group D), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+EBP	MONDO:0020603	X-linked chondrodysplasia punctata 2	ClinGen rates the gene for another condition (MEND syndrome), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+PEX7	MONDO:0008972	rhizomelic chondrodysplasia punctata type 1	ClinGen rates the gene for another condition (peroxisome biogenesis disorder), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+WFS1	MONDO:0009101	Wolfram syndrome 1	ClinGen rates the gene for another condition (nonsyndromic genetic hearing loss), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+WFS1	MONDO:0013673	Wolfram-like syndrome	ClinGen rates the gene for another condition (nonsyndromic genetic hearing loss), so GenCC is not read; 6 of its submitters rate this one Definitive or Strong
+SCN5A	MONDO:0011001	Brugada syndrome 1	ClinGen rates the gene for another condition (dilated cardiomyopathy 1E), so GenCC is not read; 5 of its submitters rate this one Definitive or Strong
+SCN5A	MONDO:0011377	long QT syndrome 3	ClinGen rates the gene for another condition (dilated cardiomyopathy 1E), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+TNNT2	MONDO:0007266	hypertrophic cardiomyopathy 2	ClinGen rates the gene for another condition (dilated cardiomyopathy 1D), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+TBX20	MONDO:0012654	atrial septal defect 4	ClinGen rates the gene for another condition (dilated cardiomyopathy), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+PPA2	MONDO:0014973	sudden cardiac failure, infantile	ClinGen rates the gene for another condition (dilated cardiomyopathy), so GenCC is not read; 5 of its submitters rate this one Definitive or Strong
+FH	MONDO:0011730	fumaric aciduria	ClinGen rates the gene for another condition (hereditary leiomyomatosis and renal cell cancer), so GenCC is not read; 5 of its submitters rate this one Definitive or Strong
+SDHA	MONDO:0100294	mitochondrial complex II deficiency, nuclear type 1	ClinGen rates the gene for another condition (hereditary pheochromocytoma-paraganglioma), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+SLC35A2	MONDO:0010478	SLC35A2-congenital disorder of glycosylation	ClinGen rates the gene for another condition (X-linked complex neurodevelopmental disorder), so GenCC is not read; 5 of its submitters rate this one Definitive or Strong
+EPCAM	MONDO:0013184	congenital diarrhea 5 with tufting enteropathy	ClinGen rates the gene for another condition (Lynch syndrome), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+INSR	MONDO:0009874	Rabson-Mendenhall syndrome	ClinGen rates the gene for another condition (Donohue syndrome), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+HNF4A	MONDO:0014458	Fanconi renotubular syndrome 4 with maturity-onset diabetes of the young	ClinGen rates the gene for another condition (monogenic diabetes), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+KIT	MONDO:0008244	piebaldism	ClinGen rates the gene for another condition (gastrointestinal stromal tumor), so GenCC is not read; 5 of its submitters rate this one Definitive or Strong
+PRKAR1A	MONDO:0007044	Acrodysostosis 1 with or without hormone resistance	ClinGen rates the gene for another condition (Carney complex, type 1), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+TBX4	MONDO:0007841	coxopodopatellar syndrome	ClinGen rates the gene for another condition (pulmonary arterial hypertension), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+PTPN11	MONDO:0007979	metachondromatosis	ClinGen rates the gene for another condition (Noonan syndrome), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+PTPN11	MONDO:0100082	LEOPARD syndrome 1	ClinGen rates the gene for another condition (Noonan syndrome), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+KRAS	MONDO:0014112	cardiofaciocutaneous syndrome 2	ClinGen rates the gene for another condition (Noonan syndrome), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+ACTG1	MONDO:0013812	Baraitser-winter syndrome 2	ClinGen rates the gene for another condition (nonsyndromic genetic hearing loss), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+SMC1A	MONDO:0010370	Cornelia de Lange syndrome 2	ClinGen rates the gene for another condition (X-linked complex neurodevelopmental disorder), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+SUFU	MONDO:0033309	Joubert syndrome 32	ClinGen rates the gene for another condition (medulloblastoma), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+CDH1	MONDO:0054740	blepharocheilodontic syndrome 1	ClinGen rates the gene for another condition (CDH1-related diffuse gastric and lobular breast cancer syndrome), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+PCDH19	MONDO:0010246	developmental and epileptic encephalopathy, 9	ClinGen rates the gene for another condition (X-linked complex neurodevelopmental disorder), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+ARHGEF9	MONDO:0010375	developmental and epileptic encephalopathy, 8	ClinGen rates the gene for another condition (X-linked complex neurodevelopmental disorder), so GenCC is not read; 4 of its submitters rate this one Definitive or Strong
+WDR45	MONDO:0010476	neurodegeneration with brain iron accumulation 5	ClinGen rates the gene for another condition (X-linked complex neurodevelopmental disorder), so GenCC is not read; 5 of its submitters rate this one Definitive or Strong
+RAD51C	MONDO:0013248	Fanconi anemia complementation group O	ClinGen rates the gene for another condition (RAD51C-related cancer predisposition), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+CDH23	MONDO:0010984	Usher syndrome type 1D	ClinGen rates the gene for another condition (nonsyndromic genetic hearing loss), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+TERT	MONDO:0013878	pulmonary fibrosis and/or bone marrow failure, Telomere-related, 1	ClinGen rates the gene for another condition (dyskeratosis congenita, autosomal dominant 2), so GenCC is not read; 3 of its submitters rate this one Definitive or Strong
+SMN1	MONDO:0009673	spinal muscular atrophy, type II	GenCC's submitters split the disease over its types: one strong rating here, two each for types 1 and 4
+SMN1	MONDO:0009672	spinal muscular atrophy, type III	GenCC's submitters split the disease over its types: one strong rating here, two each for types 1 and 4
+APOA1 FGA LYZ	MONDO:0007099	familial visceral amyloidosis	the rule adds a gene to a condition only when it has no ClinGen one, so it found APOA1 alone; two or more GenCC submitters rate each gene Strong

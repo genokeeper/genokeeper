@@ -73,7 +73,7 @@ h1 { font-size: 18px; margin: 0; }
 .open ul { margin: 0; padding-left: 18px; }
 .gist { font-weight: 600; }
 [hidden] { display: none !important; }
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--rule); }
 .tab { font: inherit; padding: 6px 14px; border: 1px solid transparent; border-bottom: none;
   border-radius: 8px 8px 0 0; background: none; color: var(--muted); cursor: pointer;
   margin-bottom: -1px; }
@@ -112,6 +112,8 @@ table.meds td { border-top: 1px solid var(--rule); padding: 8px 12px 8px 0; vert
   overflow-wrap: anywhere; }
 table.meds td:first-child { width: 22%; }
 table.meds td:nth-child(2) { width: 24%; }
+#checks-view h2 { font-size: 15px; margin: 8px 0 0; }
+#checks-view h2:empty { display: none; }
 select { font: inherit; }
 #weak > b { display: block; margin-top: 12px; }
 @media print { #weak { display: none; } }

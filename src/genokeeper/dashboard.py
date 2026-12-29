@@ -70,6 +70,7 @@ from genokeeper.carrier import (
     load_mechanisms,
     not_covered,
 )
+from genokeeper.checks import checks
 from genokeeper.config import Paths, demo_lab, load_paths
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE, MedlinePlus
 from genokeeper.explain import (
@@ -112,7 +113,7 @@ _DEFAULT = Filters()
 BASES = 12
 # The page's tabs, in order. Each has three files of its own, `tab-<name>.js`,
 # `tab-<name>.html` (its view) and `tab-<name>.json` (its messages), and a `tab_<name>` message.
-TABS = ("feed", "meds", "changes")
+TABS = ("feed", "meds", "checks", "changes")
 _PAIRS = [Filters(min_reliability=r, min_validity=v) for r in Level for v in Validity]
 # The claim's and gene call's result fields a row shows, which its search string holds too.
 _RESULTS = ("haplogroup", "class", "consequence", "hgvsc", "hgvsp")
@@ -473,8 +474,8 @@ def payload(
     and `changes`, the Changes tab's, from `reports/snapshots` and the refresh log in
     `lab` (without `reports`, no comparison); `excluded`, the run's exclusions; `screened`,
     its other stage-3 watch items, each with its explanations, and non-findings; `medicines`,
-    the Medicines tab's lines; `weak`, those of the section "Weak or unchecked"; `names`,
-    the sources' terms in Russian."""
+    the Medicines tab's lines; `weak`, those of the section "Weak or unchecked"; `checks`,
+    the lines of the tab "What was checked"; `names`, the sources' terms in Russian."""
     dates = history.dates(reports / "snapshots", run_id) if reports is not None else {}
     # The run read once; every view filters it.
     loaded = load(con, run_id, dates if reports is not None else None)
@@ -559,6 +560,8 @@ def payload(
     closed |= {x["id"] for x in statements if x["sensitive"]} & {
         x["id"] for x in unchecked
     }
+    checked = checks(con, loosest.run_id)
+    closed |= {x["id"] for lines in checked.values() for x in lines if x["sensitive"]}
     changed = _changes(con, closed, reports, lab, loosest.run_id, dates)
     return {
         "lang": lang,
@@ -570,6 +573,7 @@ def payload(
         "views": views,
         "medicines": medicines(statements),
         "weak": unchecked,
+        "checks": checked,
         "default": _key(_DEFAULT),
         "changes": changed,
         "demo": demo_lab(lab),
