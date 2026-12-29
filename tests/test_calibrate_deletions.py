@@ -660,6 +660,31 @@ def test_deletion_steps_failure_leaves_the_screen_unassessed(
     assert said in results.failed[tool]
 
 
+def test_a_failed_depth_count_leaves_the_screen_unassessed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The depth of a long call is read with samtools after the callers' steps: samtools
+    failing there is the screen's reason too, not an aborted run. The run's sex and the
+    regions chrX shares with chrY reach the count."""
+    asked: list[object] = []
+
+    def fail(*_: object, two_copies: object) -> list[Deletion]:
+        asked.append(two_copies)
+        raise ToolMissing("samtools")
+
+    for male in (True, False):
+        with monkeypatch.context() as m:
+            m.setitem(globals(), "dellys_ratio", fail)
+            results, steps = _steps(tmp_path, m, FakeDeletions(), male=male)
+        assert results.called is None
+        assert "samtools is not on PATH" in results.failed["samtools"]
+        assert "samtools" not in steps
+    assert asked == [
+        [("chrX", 10000, 2781479), ("chrX", 155701382, 156030895)],
+        [],
+    ]
+
+
 def test_calibration_judges_what_the_run_does_not_drop_as_common(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

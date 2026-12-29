@@ -36,6 +36,7 @@ from genokeeper.config import DeletionThresholds
 from genokeeper.containers import run_container
 from genokeeper.deletions.screen import Deletion
 from genokeeper.parallel import map_until_failure
+from genokeeper.regions import Interval
 from genokeeper.textfile import open_text
 from genokeeper.tools import run_tool
 
@@ -341,7 +342,12 @@ def _read_depth(
 
 
 def over_readable(
-    calls: Sequence[Deletion], cram: Path, fasta: Path, t: DeletionThresholds
+    calls: Sequence[Deletion],
+    cram: Path,
+    fasta: Path,
+    t: DeletionThresholds,
+    *,
+    two_copies: Sequence[Interval] = (),
 ) -> list[Deletion]:
     """`calls`, the `depth_ratio` of those of `depth_decides_from` or more taken over the
     bases a read can cover (BR-044). DELLY counts reads over the whole call and over half its
@@ -354,12 +360,21 @@ def over_readable(
     ratio below `max_depth_ratio` (a call that reaches a chromosome's end), the flank with
     more of them is compared alone. A call with nothing readable to compare stays DELLY's.
 
+    A base in `two_copies` counts twice: where a man's chrX is shared with chrY
+    (`pipeline.shared_x`), he has two copies beside the one of the rest, so twice the reads.
+
     A call only Dysgu made has no DELLY counts: they are read from `cram` (`_read_depth`)."""
     with pysam.FastaFile(str(fasta)) as reference:
 
         def readable(chrom: str, start: int, end: int) -> int:
-            bases = reference.fetch(chrom, max(start, 0), end)
-            return len(bases) - bases.count("N") - bases.count("n")
+            total = 0
+            again = (
+                (max(start, s), min(end, e)) for c, s, e in two_copies if c == chrom
+            )
+            for s, e in ((max(start, 0), end), *again):
+                bases = reference.fetch(chrom, s, e) if s < e else ""
+                total += len(bases) - bases.count("N") - bases.count("n")
+            return total
 
         def corrected(d: Deletion) -> Deletion:
             if d.length < t.depth_decides_from:

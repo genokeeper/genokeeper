@@ -285,7 +285,8 @@ class DeletionSource:
         """The deletion's kind and topic in `gene`, and the line its reason carries for
         that: why the gene gate stopped it, the gene's override note (A4), which places it as
         the override's class instead of the gate, why a loss counts that ClinGen has not
-        scored, or that one X-linked copy can affect a woman; else None."""
+        scored, what one lost copy means for the gene's dominant disease where it is carrier
+        status, or that one X-linked copy can affect a woman; else None."""
         d = shown.deletion
         # A screen gene's own row says which inheritance it was taken for (CGD names more
         # than one for some).
@@ -326,7 +327,10 @@ class DeletionSource:
             male=ctx.male,
             haploid=ctx.haploid(d.chrom, d.pos + self.wording.pos_offset),
         )
-        if screened is not None and counts:
+        if screened is not None and (
+            counts
+            or (screened.placement == "recessive_only" and topic == Topic.CARRIER)
+        ):
             return kind, topic, screened.reason
         return kind, topic, X_LINKED_NOTE if X_LINKED_NOTE in reasons else None
 

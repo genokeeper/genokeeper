@@ -653,6 +653,26 @@ def test_a_dominant_gene_clingen_has_not_scored_is_a_risk_that_says_why(
     assert load_screen_genes()["PAX6"].reason in str(row["reason"])
 
 
+def test_one_lost_copy_speaks_of_the_genes_dominant_disease_too(
+    tmp_path: Path,
+) -> None:
+    """A recessive gene with a dominant disease that comes from an altered protein (ACOX1):
+    one lost copy is carrier status, and the row names that disease; two are a risk, and it
+    does not. Where one lost copy is enough for the dominant one (IFT140), it is a risk."""
+    for gene, gt, topic, said in (
+        ("ACOX1", "0/1", "carrier", True),
+        ("ACOX1", "1/1", "risks", False),
+        ("IFT140", "0/1", "risks", True),
+    ):
+        (row,) = _gene_rows(
+            _collect(tmp_path, [_shown(gene, gt=gt)], haploinsufficient=frozenset())
+        )
+        assert (row["kind"], row["topic"]) == ("finding", topic), (gene, gt)
+        reason = load_screen_genes()[gene].reason
+        assert (reason in str(row["reason"])) == said, (gene, gt)
+    assert "Mitchell syndrome" in load_screen_genes()["ACOX1"].reason
+
+
 def test_a_near_copy_is_named_in_the_row(tmp_path: Path) -> None:
     pkd1, nf1, atm = (
         _gene_rows(_collect(tmp_path, [_shown(g)]))[0] for g in ("PKD1", "NF1", "ATM")

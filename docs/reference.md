@@ -161,15 +161,16 @@ deletion screen unassessed with the reason and goes on; the run's tools name DEL
 and Truvari only when the screen ran.
 
 The genes these screens read are ACMG's SF v3.3 and carrier Tier 3 lists and
-`resources/genelists/screen_genes.tsv`, 805 genes with exons to screen in all: DPYD, CHEK2, every gene ClinGen gives
-haploinsufficiency score 3, 14 dominant genes it has no such score for though a lost copy is known to cause their
-disease (PAX6, EHMT1, EPCAM, SERPING1 and others; the result says why), and every recessive gene with two or more pathogenic or likely pathogenic single-gene
-deletions of 50 bp or more in ClinVar (a gene's reason is in its row, and its ClinVar records are in
-`screen_genes_evidence.tsv`; NPHP1, RUNX2 and CCM2 are added by name). STRC, SDHA and SBDS
+`resources/genelists/screen_genes.tsv`, 811 genes with exons to screen in all: DPYD, CHEK2, every gene ClinGen gives
+haploinsufficiency score 3, 25 genes it has no such score for though a lost copy is known to cause a dominant
+disease (PAX6, EHMT1, EPCAM, OPA1, SERPINC1, PROS1 and others; the result says why), and every recessive gene with two or more pathogenic or likely pathogenic single-gene
+deletions of 50 bp or more on its exons in ClinVar (a gene's reason is in its row, and its ClinVar records are in
+`screen_genes_evidence.tsv`, with what is known of one lost copy and the genes left out for it; NPHP1, RUNX2 and CCM2 are added by name). STRC, SDHA and SBDS
 are left out because every exon has a near copy, SLC37A4 and SHANK3 because MANE has no exon of theirs on a primary
 chromosome. Where 20% or more of a gene's exon sequence has a near copy elsewhere (PMS2, PKD1, CHEK2, NF1 and some 50
 others), its results and `genotype --gene` say so. One lost
-copy of a recessive gene of that file is carrier status; one lost X-linked copy in a woman is placed as a small variant of
+copy of a recessive gene of that file is carrier status, and for the 21 that also have a dominant disease the result
+says what a lost copy means for it; one lost X-linked copy in a woman is placed as a small variant of
 that gene is, and says that it can affect her too. On public HG002 (PCR-free) the 568 genes added on 2026-12-27
 bring 2 deletion findings (both false: GIAB's benchmark covers them and has no such deletion), 3 depth findings,
 no insertion finding, and 25 more statements on withheld events of 1 Mb or more.

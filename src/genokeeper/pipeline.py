@@ -2791,7 +2791,7 @@ SV_MISSING = "gnomAD-SV missing: run scripts/bootstrap.sh --with-sv"
 @dataclass(frozen=True)
 class DeletionResults:
     """The two callers' union (`read_union`), or None when a step failed; each failed step
-    (`delly`, `dysgu`, `truvari`) -> one line."""
+    (`delly`, `dysgu`, `truvari`, `samtools` for the long calls' depth) -> one line."""
 
     called: list[Deletion] | None
     failed: dict[str, str]
@@ -2799,6 +2799,12 @@ class DeletionResults:
 
 # In a female sample's caller keys: its shards leave chrY out (`deletion_steps`).
 NO_CHRY = "shards without chrY"
+
+
+def shared_x(grading: Grading) -> list[Interval]:
+    """The regions chrX shares with chrY ([par], as 0-based intervals), where a man has
+    two copies."""
+    return [("chrX", start - 1, end) for start, end in grading.par["chrX"]]
 
 
 def deletion_steps(
@@ -2827,6 +2833,8 @@ def deletion_steps(
     sample: on a female one's chrY DELLY finds too few reads to estimate its library and
     fails the step. A female sample's caller keys also hold `NO_CHRY`, as the sex may be
     given rather than read from the CRAM; a male one's keys are as before.
+
+    Then each long call's depth is read (`over_readable`; samtools, not cached).
 
     A step that fails is in the results' `failed` and nothing after it runs; nothing of it
     is cached. Docker not running or an image missing refuses (`RunRefused`)."""
@@ -2890,8 +2898,17 @@ def deletion_steps(
     )
     if union is None:
         return DeletionResults(None, failed), steps
-    called = read_union(union.path.parent)
-    called = over_readable(called, cram, fasta, t)
+    called = _recorded(
+        failed,
+        "samtools",
+        lambda: over_readable(
+            read_union(union.path.parent),
+            cram,
+            fasta,
+            t,
+            two_copies=shared_x(grading) if male else [],
+        ),
+    )
     return DeletionResults(called, failed), steps
 
 
@@ -3134,6 +3151,23 @@ REGIONS_MISSING = (
 SLICE3D_PARTS = ("cnv", "insertions", PARALOGS)
 
 
+def _recorded[T](failed: dict[str, str], tool: str, make: Callable[[], T]) -> T | None:
+    """What `make()` gives; a failure of the deletion steps' class (a tool exiting non-zero
+    or missing, a reader refusing its output, a missing or unwritable file, `_cached`'s
+    "wrote no" `RuntimeError`) is recorded in `failed` (`tool` -> one line) instead, so its
+    part is unassessed and the run goes on. Docker not running or an image missing refuses
+    the run (`RunRefused`), as every container step does."""
+    try:
+        return make()
+    except DockerUnavailable as e:
+        raise RunRefused(_one_line(e)) from e
+    except RunRefused:
+        raise
+    except (ToolFailed, ToolMissing, ValueError, KeyError, OSError, RuntimeError) as e:
+        failed[tool] = _failure(e)
+        return None
+
+
 def _attempt(
     steps: dict[str, _Step],
     failed: dict[str, str],
@@ -3141,23 +3175,13 @@ def _attempt(
     make: Callable[[], _Step],
     tool: str | None = None,
 ) -> _Step | None:
-    """The step `make()` builds or reuses, recorded in `steps` under `name`; a failure of
-    the deletion steps' class (a tool exiting non-zero or missing, a reader refusing its output, a
-    missing or unwritable file, `_cached`'s "wrote no" `RuntimeError`) is recorded in
-    `failed` (`tool`, default the step -> one line) instead and nothing of it is cached, so
-    its part is unassessed and the run goes on. Docker not running or an image missing
-    refuses the run (`RunRefused`), as every container step does. Every stage-3 part runs
-    its steps through here."""
-    try:
-        steps[name] = make()
-    except DockerUnavailable as e:
-        raise RunRefused(_one_line(e)) from e
-    except RunRefused:
-        raise
-    except (ToolFailed, ToolMissing, ValueError, KeyError, OSError, RuntimeError) as e:
-        failed[tool or name] = _failure(e)
-        return None
-    return steps[name]
+    """The step `make()` builds or reuses, recorded in `steps` under `name`; a failure is in
+    `failed` (`_recorded`, under `tool`, default the step) and nothing of it is cached.
+    Every stage-3 part runs its steps through here."""
+    step = _recorded(failed, tool or name, make)
+    if step is not None:
+        steps[name] = step
+    return step
 
 
 def _cached_step(

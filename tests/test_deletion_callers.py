@@ -166,6 +166,31 @@ def test_a_megabase_beside_a_chromosomes_end_is_read_from_its_other_side(
 
 
 @pytest.mark.parametrize(
+    ("pos", "end", "counts", "ratio"),
+    [
+        # Bases 0-150 are shared with chrY, where a man has two copies and twice the reads.
+        (150, 250, (100, 100, 50), 1.0),  # nothing lost, one whole side shared
+        (175, 275, (100, 75, 50), 1.0),  # nothing lost, half of that side shared
+        (150, 250, (0, 100, 50), 0.0),  # his only copy lost
+        (50, 150, (100, 100, 50), 2 / 3),  # one of two lost inside it: still a loss
+    ],
+)
+def test_a_mans_megabase_beside_the_part_x_shares_with_y(
+    tmp_path: Path, pos: int, end: int, counts: tuple[int, int, int], ratio: float
+) -> None:
+    """A man has one X, but two copies of the regions it shares with Y: reads there count
+    half, or a call beside them with nothing lost reads as a loss (0.67, under 0.7)."""
+    fasta = tmp_path / "ref.fa"
+    fasta.write_text(">chrX\n" + "A" * 400 + "\n")
+    d = replace(_counted(pos, end, *counts), chrom="chrX")
+    shared = [("chrX", 0, 150)]
+    (fixed,) = over_readable([d], CRAM, fasta, MEGABASE, two_copies=shared)
+    assert fixed.depth_ratio == pytest.approx(ratio)
+    (woman,) = over_readable([d], CRAM, fasta, MEGABASE)
+    assert woman.depth_ratio == d.depth_ratio
+
+
+@pytest.mark.parametrize(
     ("bases", "ratio"),
     [
         ((50, 50, 50), 0.5),  # one copy lost

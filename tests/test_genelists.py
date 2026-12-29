@@ -47,10 +47,12 @@ def test_screen_genes_loaded() -> None:
         lists["carrier_tier3"].genes
     )
     assert not {"STRC", "SDHA", "SBDS", "SHANK3"} & set(screen)
-    # Dominant genes ClinGen's dosage file has no score 3 for, and the recessive GNE.
+    # Dominant genes ClinGen's dosage file has no score 3 for.
     lost = {g.gene for g in screen.values() if g.placement == "dominant_loss"}
     assert {"PAX6", "EHMT1", "RUNX2", "EPCAM", "SERPING1"} <= lost
-    assert screen["GNE"].inheritance == "AR"
+    # ClinGen's "semidominant": one lost copy is enough, or two are needed.
+    assert {"OPA1", "SERPINC1", "PROS1", "COL4A3", "COL4A4"} <= lost
+    assert screen["ABCC6"].inheritance == "AR"
     assert (screen["DPYD"].inheritance, screen["DPYD"].placement) == (
         "AR",
         "drug_response",
@@ -69,30 +71,47 @@ def test_screen_genes_loaded() -> None:
     assert out.stdout.strip() == "[]"
 
 
-def test_each_recessive_screen_gene_names_its_clinvar_records() -> None:
-    """BR-256: a recessive gene is screened for two or more deletions, each a ClinVar record
-    that `screen_genes_evidence.tsv` names with the count it rests on: the VCF, else the web
-    search, else one of each. A gene there with fewer is not screened."""
+def test_each_counted_screen_gene_names_its_clinvar_records() -> None:
+    """BR-256: a recessive gene, or a dominant one ClinGen gives no dosage score 3, is
+    screened for two or more deletions on its exons, each a ClinVar record that
+    `screen_genes_evidence.tsv` names with the count it rests on: the VCF, else the web
+    search, else one of each. A gene there with fewer is not screened, nor is a dominant one
+    without a source that one lost copy is enough; RUNX2 and CCM2 are taken by name."""
     folder = files("genokeeper").joinpath("resources", "genelists")
     lines = folder.joinpath("screen_genes_evidence.tsv").read_text().splitlines()
     head, *rows = [line.split("\t") for line in lines if not line.startswith("#")]
-    assert head == ["gene", "rests_on", "vcf", "web"]
+    assert head == ["gene", "rests_on", "vcf", "web", "lost_copy"]
     counts: dict[str, int] = {}
-    for gene, rests_on, vcf, web in rows:
-        in_vcf, in_web = set(vcf.split()), set(web.split())
+    lost_copy: dict[str, set[str]] = {}
+    for gene, rests_on, vcf, web, verdict in rows:
+        in_vcf, in_web = set(vcf.split()) - {"-"}, set(web.split()) - {"-"}
         counts[gene] = len(in_vcf | in_web)
+        lost_copy.setdefault(verdict.partition(";")[0], set()).add(gene)
         assert rests_on == (
             "vcf" if len(in_vcf) > 1
             else "web" if len(in_web) > 1
             else "both" if counts[gene] > 1
             else "too few"
         ), gene  # fmt: skip
-    screened = {
-        g.gene: int(g.reason.split()[1])
-        for g in load_screen_genes().values()
-        if g.reason.startswith("recessive; ") and g.gene != "NPHP1"
+    by_name = {"RUNX2", "CCM2"}
+    screen = {
+        g.gene: g for g in load_screen_genes().values() if "score 3" not in g.reason
     }
-    assert screened == {g: n for g, n in counts.items() if n > 1}
+    counted = {g for g, n in counts.items() if n > 1} | by_name
+    assert set(screen) - counted == {"DPYD", "CHEK2", "NPHP1"}
+    not_screened = counted - set(screen)
+    assert not_screened <= lost_copy["altered protein"] | lost_copy["unclear"]
+    placed: dict[str, set[str]] = {}
+    for gene in counted & set(screen):
+        placed.setdefault(screen[gene].placement, set()).add(gene)
+    assert placed["dominant_loss"] == lost_copy["one lost copy"]
+    assert placed["recessive_only"] == lost_copy["two lost copies"] | (
+        lost_copy["unclear"] - not_screened
+    )
+    for gene in placed["lof"]:
+        assert int(screen[gene].reason.split()[1]) == counts[gene], gene
+    # Their second record lies in an intron, where the exon screen cannot find it.
+    assert not {"GNE", "PTS"} & set(screen)
 
 
 def test_screen_genes_refuse_an_unknown_placement() -> None:

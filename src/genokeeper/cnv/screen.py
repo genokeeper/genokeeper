@@ -190,8 +190,8 @@ def merge_depth(
 ) -> list[Deletion]:
     """One event per DELLY event and CNVpytor event of its type at reciprocal overlap
     `min_overlap` or more: DELLY's coordinates and genotype, both callers. Each event joins
-    one at most, the pairs of most overlap first (a tie by position; by the lists' order only
-    between DELLY events of one span and type, BR-212); the rest alone, DELLY's first. With `cnvpytor` None (CNVpytor
+    one at most, the pairs of most overlap first (a tie by position, then by DELLY's
+    genotype, 0/1 before 1/1: BR-212); the rest alone, DELLY's first. With `cnvpytor` None (CNVpytor
     dropped by the calibration), DELLY's alone."""
     if cnvpytor is None:
         return list(dellycnv)
@@ -202,7 +202,9 @@ def merge_depth(
             e = cnvpytor[i]
             overlap = reciprocal((d.chrom, d.pos, d.end), (e.chrom, e.pos, e.end))
             if e.svtype == d.svtype and overlap >= min_overlap:
-                pairs.append((-overlap, d.chrom, d.pos, d.end, e.pos, e.end, n, i))
+                pairs.append(
+                    (-overlap, d.chrom, d.pos, d.end, e.pos, e.end, d.gt, n, i)
+                )
     partner: dict[int, int] = {}
     for *_, n, i in sorted(pairs):
         if n not in partner and i not in partner.values():

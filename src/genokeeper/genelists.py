@@ -38,8 +38,10 @@ _FILES = {
 SCREEN_GENES = "screen_genes.tsv"
 SCREEN_COLUMNS = ("gene", "inheritance", "placement", "reason")
 # How a loss in a screen gene is placed: through the gene gate, as any listed gene's
-# (`lof`), or as a drug-response finding instead (`drug_response`, A4).
-PLACEMENTS = frozenset({"lof", "dominant_loss", "drug_response"})
+# (`lof`), the same with the row's reason beside one lost copy, on the gene's dominant
+# disease (`recessive_only`), as a loss that counts whatever ClinGen's score
+# (`dominant_loss`), or as a drug-response finding instead (`drug_response`, A4).
+PLACEMENTS = frozenset({"lof", "recessive_only", "dominant_loss", "drug_response"})
 DPYD_NOTE = (
     "may reduce DPD activity: the EMA recommends a DPD test before systemic"
     " fluoropyrimidines and DPWG a DPYD test before any, and CPIC's guideline is for a"
@@ -202,7 +204,7 @@ def screen_lists(
     recessive = {
         g.gene: g.inheritance
         for g in load_screen_genes().values()
-        if g.placement == "lof"
+        if g.placement in ("lof", "recessive_only")
         and (
             g.inheritance == "AR"
             or (g.inheritance == "XL" and g.gene not in haploinsufficient)
