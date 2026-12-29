@@ -392,9 +392,9 @@ def test_the_index_names_each_medicine_once_and_only_genes_that_are_called() -> 
 
 
 def test_the_tab_says_no_word_that_clears_a_reader() -> None:
-    """Of a person it says neither "normal" nor "negative", names no dose and gives no
+    """Of a person it says neither "normal", "typical" nor "negative", names no dose and gives no
     instruction."""
-    told = re.compile(r"\bnormal|negative|healthy|you do not have|\btake\b|avoid|норм|отрицат|здоров|принимайте|избегайте", re.IGNORECASE)  # fmt: skip
+    told = re.compile(r"\bnormal|typical|типичн|negative|healthy|you do not have|\btake\b|avoid|норм|отрицат|здоров|принимайте|избегайте", re.IGNORECASE)  # fmt: skip
     for lang in LANGUAGES:
         texts = messages(lang)
         assert texts["beside_kinds"].keys() == set(Beside)
