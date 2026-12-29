@@ -20,11 +20,11 @@ motif analysis turned on, and entries for ZFHX3, THAP11, FGF14 and CFTR added
 (src/genokeeper/resources/repeats/SOURCE.md).
 
 
-STRchive v2.28.0
-----------------
+STRchive v2.31.0 and v2.28.0
+----------------------------
 The repeat thresholds in config/grading.toml ([repeat_loci]: the normal, intermediate,
 reduced-penetrance and pathogenic bounds and the evidence level) are taken from STRchive
-v2.28.0's STRchive-loci.json, with the changes stated there (HTT's pathogenic minimum,
+v2.31.0's STRchive-loci.json, with the changes stated there (HTT's pathogenic minimum,
 ATXN10's intermediate maximum). The regions of PABPN1, ZFHX3, THAP11 and FGF14 in
 src/genokeeper/resources/repeats/added.GRCh38.json are taken from STRchive v2.28.0's
 ExpansionHunter catalog (STRchive-disease-loci-v2.28.0.hg38.expansionhunter.json), modified:

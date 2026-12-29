@@ -1121,7 +1121,9 @@ def test_phase_compares_every_snv_of_the_genes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """BR-036: PharmCAT's own positions gave one pair on HG002. Every heterozygous SNV of
-    its genes is compared, but CYP2D6's, which PharmCAT takes from outside alone."""
+    its genes is compared, but CYP2D6's, which PharmCAT takes from outside alone, and with the
+    truth's own phase: here ours alternates, and the truth differs at the last SNV and does
+    not phase the one before it."""
     gvcf = tmp_path / "sample.g.vcf.gz"
     gvcf.write_bytes(b"calls")
     positions = positions_path(tmp_path)
@@ -1129,7 +1131,7 @@ def test_phase_compares_every_snv_of_the_genes(
     with gzip.open(positions, "wt") as out:
         for chrom, pos, gene in (("chr1", 5000, "DPYD"), ("chr22", 9000, "CYP2D6")):
             out.write(f"{chrom}\t{pos}\t.\tA\tG\t.\tPASS\tPX={gene}\tGT\t0/0\n")
-    snvs: list[Allele] = [("chr1", 5000 + n, "A", "G") for n in range(21)]
+    snvs: list[Allele] = [("chr1", 5000 + n, "A", "G") for n in range(22)]
 
     def het(_vcf: Path, regions: list[tuple[str, int, int]]) -> set[Allele]:
         assert regions == [("chr1", 4000, 6000)]
@@ -1137,18 +1139,32 @@ def test_phase_compares_every_snv_of_the_genes(
 
     def phase(*args: Any) -> dict[Allele, tuple[int, int]]:
         assert args[3] == snvs
-        return dict.fromkeys(snvs, (1, 0))
+        return {site: (1, n % 2) for n, site in enumerate(snvs)}
 
     monkeypatch.setattr(build, "het_snvs", het)
     monkeypatch.setattr(build, "phase_sites", phase)
-    monkeypatch.setattr(build, "truth_haplotypes", lambda *_: dict.fromkeys(snvs, 1))
+    genotypes = ["0|1" if n % 2 else "1|0" for n in range(22)]
+    genotypes[20], genotypes[21] = "0/1", "1|0"
+    truth = tmp_path / "t.vcf"
+    truth.write_text(
+        "##fileformat=VCFv4.2\n##contig=<ID=chr1>\n"
+        '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tHG002\n"
+        + "".join(
+            f"chr1\t{pos}\t.\tA\tG\t.\tPASS\t.\tGT\t{gt}\n"
+            for (_, pos, _, _), gt in zip(snvs, genotypes, strict=True)
+        )
+    )
+    vcf = Path(pysam.tabix_index(str(truth), preset="vcf", force=True))
+    bench = tmp_path / "t.bed"
+    bench.write_text("chr1\t0\t10000\n")
     found = build._phase(
         tmp_path,
         (tmp_path / "s.cram", "key", {}, gvcf),
-        (tmp_path / "t.vcf.gz", tmp_path / "t.bed"),
+        (vcf, bench),
         fasta_sha="f",
     )
-    assert found == (20, 0)
+    assert found == (19, 1)
 
 
 def test_a_damaged_frequency_file_refuses_the_calibration(

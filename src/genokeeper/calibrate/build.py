@@ -2238,7 +2238,7 @@ def build_slice3f(
     outside the benchmark, so not measured there), `bcftools roh` on our sites, the truth's
     and our sites spiked with `SPIKE`, all restricted to the benchmark (on the EUR AF file,
     `TRIO_POPULATION`), mutserve and haplocheck on each library and on HG003's chrM reads
-    mixed into HG002 PCR-free's (`_mixtures`), and WhatsHap at PharmCAT's positions on HG002
+    mixed into HG002 PCR-free's (`_mixtures`), and WhatsHap at the drug genes' SNVs on HG002
     PCR-free against its phased truth (`_phase`). Every step is cached. `grading` defaults
     to config/grading.toml, `threads` to this machine's CPUs.
 
