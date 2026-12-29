@@ -265,7 +265,6 @@ def _told(
     *variants: str,
     phase: Phase | None = None,
     dosages: str = "",
-    clnsigs: tuple[str, ...] = (),
 ) -> list[tuple[str, str]]:
     """(topic, reason) of each of a woman's `variants` in `gene` as the run stores them:
     graded one by one, then placed by their pairs, all in `phase` (None: unphased)."""
@@ -276,7 +275,6 @@ def _told(
             variation_id=n,
             pos=n,
             vid=f"GRCh38:chr17:{n}:A:G",
-            clnsig=(clnsigs or ("Pathogenic",) * len(variants))[n - 1],
         )
         for n, consequence in enumerate(variants, 1)
     ]
@@ -374,16 +372,6 @@ def test_two_variants_on_one_copy_read_as_one_lost_copy(
     ((topic, _),) = _told(tmp_path, gene, LOST)
     assert (told[0][0], told[0][1].endswith(_single(gene))) == (topic, True)
     assert "if both" not in told[0][1]
-
-
-def test_a_second_lost_copy_with_conflicting_reports_is_not_passed_over(
-    tmp_path: Path,
-) -> None:
-    """It is in no pair, so nothing is known of its phase; it is no reason to say that
-    this is one copy."""
-    clnsigs = ("Pathogenic", "Conflicting_classifications_of_pathogenicity")
-    for topic, reason in _told(tmp_path, "ABCB4", LOST, LOST, clnsigs=clnsigs):
-        assert (topic, "not known whether one or both" in reason) == ("carrier", True)
 
 
 def test_clingens_bad_rating_reaches_the_claims_dominance(tmp_path: Path) -> None:

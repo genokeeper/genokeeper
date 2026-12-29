@@ -1449,14 +1449,11 @@ track's; a deletion common in gnomAD-SV is not shown.
   deletions the screen found, per band; validity `limited`); without
   them say "deletions were not screened in this run", and give the reason of the unassessed
   `deletions:screen` statement (`show deletions:screen --json`). Never "no deletion".
-- A deletion, a copy-number loss or an insertion beside a small variant in one recessive
-  gene: both are findings, the small one under risks, with `… and a small variant in this
-  gene; phase unknown: if they are on different copies, both copies are hit, …`. Name both
-  together, never as two carrier results: on different copies they can mean the gene's
-  disease, on one copy carrier status, and the reads cannot tell. Testing the parents or long
-  reads can. The loss itself is often a false call: say that it needs confirmation first.
-  `a … called in this gene was not graded: if it is real and on the other copy, both copies
-  are hit`: say so beside the carrier result; its own row is unassessed.
+- `a possible … was called in this gene as well; it is not confirmed, and …; only if it is real
+  and on the other copy would both copies be hit; …`, on a small variant: the result stays what it
+  is alone, so a carrier is a carrier. Say that a possible deletion (or other loss) was called too,
+  with its chance of being false and what confirms it, and never that both copies are hit. The
+  loss's own row says `a small variant was found in this gene as well; …`.
 
 ## Stage 3c: identity, coverage, sex chromosomes, allele fraction
 

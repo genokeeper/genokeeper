@@ -61,11 +61,11 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   variant, a deletion, a copy-number loss or an insertion in one of these genes, the reason speaks of both copies when both are hit, and
   when the data cannot tell, it says so and what each would mean. For DEPDC5 both copies are linked to a childhood
   epilepsy that also affects development (BR-269).
-- **A deletion and a small variant in one recessive gene are now shown as a possible pair.** Before, they were two separate
-  carrier results, or none in the default view (DPYD), and nothing said that they may lie on different copies, which would mean the
-  disease and not carrier status. Both are now findings, the small variant under risks, and the reason says that testing
-  the parents or long reads can settle it, as two small variants of unknown phase already were. The same holds for a copy-number loss and
-  an insertion. Many of these losses are false calls, so confirm the loss first (BR-276).
+- **A small variant now says when a possible deletion was called in the same recessive gene.** Before, nothing said that the two
+  may lie on different copies, which would mean the disease and not carrier status. The variant stays what it is alone, a
+  carrier result for example, because the deletion is not confirmed. Its reason now gives the measured chance that such a call is
+  false, what can confirm it, and that testing the parents or long reads can settle the phase. The same holds for a copy-number loss, a
+  tandem duplication that may break the gene, and an insertion. In DPYD the reason also gives the advice on a DPD test (BR-276).
 - Two different pathogenic ClinVar variants in one gene are now read as a possible pair, "two heterozygous
   variants; phase unknown", when one of them was graded on a recessive disease its record names, also in a gene
   no list calls recessive. Before, that one stayed "no finding". In that release this concerns RAD50, ROBO1,

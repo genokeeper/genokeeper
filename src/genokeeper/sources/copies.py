@@ -5,7 +5,9 @@ depth losses and insertions the structural screens call in it. A gain is none. E
 or not: a truncating variant with conflicting reports, an unknown genotype and a call its
 table withholds are not. `copies_hit` says one, two or not known (None). The screens measure
 no zygosity, so a loss they call on both copies is "not known", as is any loss beside one, whose phase
-no read shows. The copies of genes with a near copy (SMN1, STRC, GBA1) are not read here.
+no read shows. A small variant on one copy inside a deletion speaks against it (`_against`). Not
+read here: the copies of genes with a near copy (SMN1, STRC, GBA1), and a megabase loss, which
+names no gene and would hold every variant of one.
 """
 
 import json
@@ -20,32 +22,37 @@ from genokeeper.phasing import Pair, Phase
 from genokeeper.sources import Collected, Fields, Row
 from genokeeper.sources.cnv import CNV_TOOL, GAIN_WORDING, LOSS_WORDING
 from genokeeper.sources.deletions import DELETION_WORDING, DELETIONS_TOOL
-from genokeeper.sources.panel import WITHHELD
 from genokeeper.sources.predicted import PREDICTED_TOOL
 from genokeeper.store.db import Kind
 
 SMALL = "small variant"
 _SMALL_TOOLS = frozenset({"clinvar", PREDICTED_TOOL})
 _SCREENS = frozenset({DELETIONS_TOOL, CNV_TOOL, INSERTION_WORDING.tool})
-# Claim type -> what a reason calls it.
+# Claim type -> what a reason calls it. A gain is one only as a tandem duplication that may
+# break the gene (`Row.truncates`), as its own row is graded.
 _LOSSES = {
     **{
         w.claim_type: w.noun
-        for w in (DELETION_WORDING, LOSS_WORDING, GAIN_WORDING, INSERTION_WORDING)
+        for w in (DELETION_WORDING, LOSS_WORDING, INSERTION_WORDING)
     },
+    GAIN_WORDING.claim_type: "tandem duplication",
     "named_copy_number": DELETION_WORDING.noun,
 }
 # From this length on, a small variant and a screen's call within as many bases of each other
 # are one event told twice: the screens start here, and their breakpoints are not exact.
 _SAME_EVENT = 50
+# How far inside a deletion's called span a variant must lie to be in it: the edges of a call
+# from split reads are near exact, a depth caller's off by a bin or two of 500. Nearer the edge it
+# may be outside, so the pair, which is told with an "if", is still told.
+_EDGE = {DELETION_WORDING.noun: _SAME_EVENT, LOSS_WORDING.noun: 1_000}
 
 
 @dataclass(frozen=True)
 class Hit:
     """A loss in a gene: the row it is `at` (source, row), its `noun`, its `key` (a small
     variant's vid, else its span), its GRCh38 span, the `copies` it hits (None: not known),
-    whether it is `sure`, and whether it `counts` beside another: a gain and a conflicting
-    variant that does not truncate are read for their own row alone."""
+    whether it is `sure`, and whether it `counts` beside another: a conflicting variant that
+    does not truncate is read for its own row alone."""
 
     at: tuple[int, int]
     noun: str
@@ -62,15 +69,13 @@ def gene_hits(
     collected: Sequence[Collected], haploid: Callable[[str, int], bool]
 ) -> dict[str, list[Hit]]:
     """Every gene's hits, those on a haploid locus left out (one copy is all there is). Each
-    is read on the call the store keeps at its vid, the first one written. An event that names
-    no gene (`cnv:large`) is an unsure hit of each gene with another hit in its span."""
+    is read on the call the store keeps at its vid, the first one written."""
     calls: dict[object, Fields] = {}
     for c in collected:
         for row in c.rows:
             if row.call is not None:
                 calls.setdefault(row.call["vid"], row.call)
     found: dict[str, list[Hit]] = {}
-    unnamed: list[Hit] = []
     for i, c in enumerate(collected):
         for j, row in enumerate(c.rows):
             source = row.statement.get("source")
@@ -81,21 +86,8 @@ def gene_hits(
             else:
                 continue
             for gene, hit in hits:
-                if haploid(hit.chrom, hit.start):
-                    continue
-                if gene:
+                if not haploid(hit.chrom, hit.start):
                     found.setdefault(gene, []).append(hit)
-                else:
-                    unnamed.append(hit)
-    for hits in found.values():
-        hits += [
-            event
-            for event in unnamed
-            if any(
-                h.chrom == event.chrom and event.start <= h.start <= event.end
-                for h in hits
-            )
-        ]
     return found
 
 
@@ -130,34 +122,19 @@ def _small(
 
 def _structural(
     row: Row, calls: Mapping[object, Fields], at: tuple[int, int]
-) -> Iterator[tuple[str | None, Hit]]:
+) -> Iterator[tuple[str, Hit]]:
     s = row.statement
     claim = json.loads(str(s.get("claim")))
-    noun = _LOSSES.get(claim.get("type"))
-    if noun is not None:
-        call = calls.get(s.get("vid"), {})
-        copies = 1 if call.get("dosage") == "1" else None
-        sure = s.get("kind") != Kind.UNASSESSED
-        for gene in claim.get("genes_hit") or [s.get("gene")]:
-            counts = noun != GAIN_WORDING.noun
-            yield str(gene), _event(at, noun, claim, copies, sure, counts)
-    for event in [claim, *(e["value"] for e in claim.get(WITHHELD, []))]:
-        if event.get("direction") == "DEL":
-            yield None, _event(at, LOSS_WORDING.noun, event, None, False)
-
-
-def _event(
-    at: tuple[int, int],
-    noun: str,
-    event: Mapping[str, object],
-    copies: int | None,
-    sure: bool,
-    counts: bool = True,
-) -> Hit:
-    chrom, start, end = str(event["chrom"]), event["start"], event["end"]
-    assert isinstance(start, int) and isinstance(end, int)
+    kind = claim.get("type")
+    noun = _LOSSES.get(kind)
+    if noun is None or (kind == GAIN_WORDING.claim_type and not row.truncates):
+        return
+    copies = 1 if calls.get(s.get("vid"), {}).get("dosage") == "1" else None
+    sure = s.get("kind") != Kind.UNASSESSED
+    chrom, start, end = claim["chrom"], claim["start"], claim["end"]
     key = f"{chrom}:{start}-{end}"
-    return Hit(at, noun, key, chrom, start, end, copies, sure, counts)
+    for gene in claim.get("genes_hit") or [s.get("gene")]:
+        yield str(gene), Hit(at, noun, key, chrom, start, end, copies, sure)
 
 
 def _one_event(a: Hit, b: Hit) -> bool:
@@ -177,9 +154,26 @@ def _long(hit: Hit) -> bool:
     return abs(len(ref) - len(alt)) >= _SAME_EVENT
 
 
+def _against(a: Hit, b: Hit) -> bool:
+    """Whether `a` is a small variant on one copy inside the deletion `b`, so that both
+    cannot be: on the other copy it would be the only allele left, on the same one gone."""
+    edge = _EDGE.get(b.noun)
+    if a.noun != SMALL or a.copies != 1 or edge is None or a.chrom != b.chrom:
+        return False
+    return b.start + edge <= a.start and a.end <= b.end - edge
+
+
 def others(hit: Hit, hits: Sequence[Hit]) -> list[Hit]:
-    """The `hits` that are another event than `hit`."""
-    return [h for h in hits if not _one_event(hit, h)]
+    """The `hits` that count beside `hit`: another event, neither it nor any small variant
+    speaking against a deletion among them."""
+    return [
+        h
+        for h in hits
+        if h.counts
+        and not _one_event(hit, h)
+        and not _against(h, hit)
+        and not any(_against(a, h) for a in hits)
+    ]
 
 
 def pair(a: Hit, b: Hit) -> Pair:
@@ -195,20 +189,25 @@ def phase(a: Hit, b: Hit, phases: Mapping[Pair, Phase]) -> Phase:
     return phases.get(pair(a, b), Phase.UNPHASED)
 
 
-def copies_hit(hits: Sequence[Hit], phases: Mapping[Pair, Phase]) -> int | None:
-    """How many copies of their gene `hits` leave damaged: two with a sure one on both or a
-    sure pair in trans; one where some hit is on one copy and every other is in cis with it;
-    None where that is not known."""
-    sure = [h for h in hits if h.sure]
-    if any(h.copies == 2 for h in sure) or any(
-        phase(a, b, phases) is Phase.IN_TRANS for a in sure for b in others(a, sure)
+def copies_hit(
+    hit: Hit, hits: Sequence[Hit], phases: Mapping[Pair, Phase]
+) -> int | None:
+    """How many copies of their gene `hit` and the `others` of its `hits` leave damaged: two
+    with a sure one on both or a sure pair in trans; one where some hit is on one copy and
+    every other is in cis with it; None where that is not known."""
+    group = [hit, *others(hit, hits)]
+    beside = [(h, [o for o in group if not _one_event(h, o)]) for h in group]
+    if any(
+        h.sure
+        and (
+            h.copies == 2
+            or any(o.sure and phase(h, o, phases) is Phase.IN_TRANS for o in found)
+        )
+        for h, found in beside
     ):
         return 2
-    if any(h.copies is None for h in hits):
+    told_twice = [h for h in hits if _one_event(hit, h)]
+    if any(h.copies is None for h in [*group, *told_twice]):
         return None
-    alone = any(
-        h.copies == 1
-        and all(phase(h, o, phases) is Phase.IN_CIS for o in others(h, hits))
-        for h in hits
-    )
+    alone = any(all(phase(h, o, phases) is Phase.IN_CIS for o in f) for h, f in beside)
     return 1 if alone else None

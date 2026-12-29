@@ -43,8 +43,8 @@ class Row:
     grade (`present`; None: nothing), which only `sources.withheld` reads: never stored.
     Nor is the `inheritance` a ClinVar statement was graded with, its own disease's or its
     gene's, which `sources.promote` pairs it by, nor what its gene's lost `copies` mean,
-    which that step puts into the reason, nor whether its variant `truncates` (a conflicting
-    ClinVar record says nothing else of a loss)."""
+    which that step puts into the reason, nor whether what it states `truncates` the gene (a
+    conflicting ClinVar record and a duplication say nothing else of a loss)."""
 
     variant: Fields | None
     call: Fields | None

@@ -10,22 +10,22 @@ from typing import NamedTuple
 import pytest
 from fixtures.run_context import run_context
 
-from genokeeper.cnv.screen import LargeEvent
 from genokeeper.deletions.screen import CallClass, Deletion, Shown
 from genokeeper.evidence.clinvar import BOTH_COPIES_NOTES, ONE_LOST_COPY_NOTES
-from genokeeper.genelists import load_screen_genes, screen_overrides
+from genokeeper.genelists import DPYD_NOTE, load_screen_genes, screen_overrides
 from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.insertions import INSERTION_WORDING
 from genokeeper.panel.build import Claim, ClaimSet
 from genokeeper.phasing import Phase
 from genokeeper.sources import Collected
-from genokeeper.sources.cnv import GAIN_WORDING, LOSS_WORDING, CnvSource
+from genokeeper.sources.cnv import GAIN_WORDING, LOSS_WORDING
 from genokeeper.sources.deletions import DELETION_WORDING, DeletionSource, Wording
 from genokeeper.sources.panel import WITHHELD, ClaimsSource
 from genokeeper.sources.promote import (
-    COMPOUND_HET_REASON,
-    UNGRADED_BESIDE_NOTE,
+    CHANCE_UNKNOWN,
+    LOSS_BESIDE_NOTE,
+    SMALL_BESIDE_NOTE,
     candidate_pairs,
     promote_compound_hets,
 )
@@ -50,6 +50,7 @@ class Event(NamedTuple):
     wording: Wording = DELETION_WORDING
     graded: bool = True
     start: int = 5_000
+    end: int = 5_900
     kind: str | None = None
 
 
@@ -61,19 +62,15 @@ UNGRADED = Event(graded=False)
 CONFLICTING = "Conflicting_classifications_of_pathogenicity"
 
 
-class Large(NamedTuple):
-    """A megabase loss over the small variants, which names no gene; `held`: withheld."""
-
-    held: bool = False
-
-
 class Told(NamedTuple):
     kind: str
     topic: str
+    validity: str
+    actionable: str
     reason: str
 
 
-type Seen = Small | Event | Large
+type Seen = Small | Event
 
 
 def _told(
@@ -112,14 +109,11 @@ def _told(
     for event in seen:
         if isinstance(event, Event):
             collected.append(_screen(gene, event).collect(ctx))
-        elif isinstance(event, Large):
-            collected.append(_large(event).collect(ctx))
     given = (ctx.lists, ctx.inheritance, ctx.haploid)
     phases = dict.fromkeys(candidate_pairs(collected, *given), phase) if phase else {}
     out = promote_compound_hets(collected, *given, phases)
     return [
-        Told(*(str(s[key]) for key in ("kind", "topic", "reason")))
-        for s in _statements(out, gene)
+        Told(*(str(s[key]) for key in Told._fields)) for s in _statements(out, gene)
     ]
 
 
@@ -129,38 +123,18 @@ def _statements(out: Sequence[Collected], gene: str) -> list[dict[str, object]]:
 
 def _screen(gene: str, event: Event) -> DeletionSource:
     band = CallClass("long", "both", False, False)
-    end = event.start + 900
-    d = Deletion("chr7", event.start, end, "N", event.gt, {}, 0.5)
+    d = Deletion("chr7", event.start, event.end, "N", event.gt, {}, 0.5)
     kinds = {gene: event.kind} if event.kind else {}
     return DeletionSource(
         shown=[Shown(d, band, {gene: (2, 3)}, None, kinds=kinds)],
         called=1,
         dropped={},
         not_run=None,
-        p_wrong=lambda _: (0.05, 0.02, 0.1) if event.graded else None,
+        p_wrong=lambda _: (0.998, 0.99, 1.0) if event.graded else None,
         haploinsufficient=SCORED,
         recall={},
         wording=event.wording,
         placement_overrides=screen_overrides(),
-    )
-
-
-def _large(event: Large) -> CnvSource:
-    band = CallClass("loss_large", "both", False, False)
-    d = Deletion("chr7", 0, 3_000_000, "N", "0/1", {}, None)
-    return CnvSource(
-        shown=[],
-        large=[LargeEvent(d, band, ())],
-        named=[],
-        called=1,
-        dropped={},
-        not_run=None,
-        p_wrong=lambda _: None,
-        haploinsufficient=SCORED,
-        triplosensitive=frozenset(),
-        deletion_cautions=lambda _: [],
-        cautions=lambda _: [],
-        large_withheld={"loss_large": "not measured"} if event.held else {},
     )
 
 
@@ -172,20 +146,6 @@ def _copies(reason: str) -> str:
     both = BOTH_COPIES_NOTES["ABCB4"] in reason
     assert one != both, reason
     return "one" if one else "both"
-
-
-@pytest.mark.parametrize("gene", sorted(SCORED))
-@pytest.mark.parametrize(
-    "event", [Event(), Event("1/1"), UNGRADED, Event("1/1", graded=False)]
-)
-def test_beside_a_deletion_no_one_is_told_that_one_copy_is_lost(
-    tmp_path: Path, gene: str, event: Event
-) -> None:
-    """ClinVar 4846553 in ABCB4 with a deletion of exons 2 and 3: the two may be on different
-    copies, so what one lost copy means is said only beside what two do."""
-    reason = _told(tmp_path, gene, Small(), event)[0].reason
-    assert "it is not known whether one or both copies are hit; if one: " in reason
-    assert "; if both: " in reason
 
 
 # Everything that can stand beside one truncating copy, and the number then hit.
@@ -203,18 +163,15 @@ BESIDE: list[tuple[Seen | None, str]] = [
     (Small(clnsig="Benign"), "one"),
     *[
         (e._replace(gt=gt, graded=graded), "not known")
-        for e in (Event(), LOSS, INSERTION)
+        for e in (Event(), LOSS, INSERTION, TANDEM)
         for gt in ("0/1", "1/1")
         for graded in (True, False)
     ],
     *[
-        (e._replace(gt=gt, graded=graded), "one")
-        for e in (GAIN, TANDEM)
+        (GAIN._replace(gt=gt, graded=graded), "one")
         for gt in ("0/1", "1/1")
         for graded in (True, False)
     ],
-    (Large(), "not known"),
-    (Large(held=True), "not known"),
 ]
 
 
@@ -249,8 +206,8 @@ def test_two_phased_variants_and_a_third_hit(
     ("one", "other", "copies"),
     [
         # One event told by two screens, their edges not alike, and two events.
-        (Event(), LOSS._replace(start=5_940), "one"),
-        (Event(), Event(start=9_000), "not known"),
+        (Event(), LOSS._replace(start=5_940, end=6_900), "one"),
+        (Event(), Event(start=9_000, end=9_900), "not known"),
         (Event("1/1"), LOSS, "not known"),
     ],
 )
@@ -281,57 +238,95 @@ def test_a_withheld_deletion_keeps_what_it_would_say(tmp_path: Path) -> None:
     assert "Noonan" not in str(statement["reason"])
 
 
-@pytest.mark.parametrize("gene", ["CFTR", "ALDH3A2", "DPYD", "ABCB4", "IFT140"])
-@pytest.mark.parametrize(
-    ("event", "noun"),
-    [
-        (Event(), "a deletion"),
-        (Event("1/1"), "a deletion"),
-        (LOSS, "a copy-number loss"),
-        (INSERTION, "an insertion"),
-    ],
-)
-def test_a_loss_beside_a_small_variant_may_be_the_other_copy(
-    tmp_path: Path, gene: str, event: Event, noun: str
-) -> None:
-    """BR-276: as two small variants of unknown phase are, both a finding, the small one a
-    risk at its own level, so the default view shows the pair."""
-    small, loss = _told(tmp_path, gene, Small(), event)
-    assert small[:2] == ("finding", "risks")
-    # What a DPYD loss says is of drugs, and stays there.
-    assert loss[:2] == ("finding", "drugs" if gene == "DPYD" else "risks")
-    for told in (small, loss):
-        assert f"{noun} and a small variant in this gene; phase unknown" in told.reason
-        assert "testing the parents or long reads can settle it" in told.reason
-        assert COMPOUND_HET_REASON not in told.reason
-
-
-@pytest.mark.parametrize("beside", [GAIN, TANDEM, UNGRADED, Large()])
-def test_what_is_no_sure_loss_makes_no_pair(tmp_path: Path, beside: Seen) -> None:
-    small = _told(tmp_path, "CFTR", Small(), beside)[0]
-    assert small[:2] == ("finding", "carrier")
-    noun = {UNGRADED: "a deletion", Large(): "a copy-number loss"}.get(beside)
-    note = UNGRADED_BESIDE_NOTE.format(noun)
-    assert (note in small.reason) == (noun is not None)
+MLPA = "MLPA, a microarray, qPCR or long reads"
+NOTES = [
+    (Event(), "deletion", MLPA),
+    (Event("1/1"), "deletion", MLPA),
+    (UNGRADED, "deletion", MLPA),
+    (LOSS, "copy-number loss", MLPA),
+    (TANDEM, "tandem duplication", MLPA),
+    (INSERTION, "insertion", "long reads or PCR across the insertion"),
+]
 
 
 @pytest.mark.parametrize(
-    ("other", "said"),
+    "gene", ["CFTR", "MUTYH", "HFE", "GJB2", "ALDH3A2", "DPYD", "ABCB4", "IFT140"]
+)
+@pytest.mark.parametrize(("loss", "noun", "confirm"), NOTES)
+def test_a_loss_beside_a_small_variant_moves_neither_row(
+    tmp_path: Path, gene: str, loss: Event, noun: str, confirm: str
+) -> None:
+    """BR-276: the loss is not confirmed, so each row stays what it is alone, and says what
+    the other would mean if the loss is real."""
+    small, lost = _told(tmp_path, gene, Small(), loss)
+    assert small[:4] == _told(tmp_path, gene, Small())[0][:4]
+    assert lost[:4] == _told(tmp_path, gene, loss)[0][:4]
+    chance = "the measured chance that such a call is false is 99.8%"
+    note = LOSS_BESIDE_NOTE.format(
+        noun=noun, chance=chance if loss.graded else CHANCE_UNKNOWN, confirm=confirm
+    )
+    assert note in small.reason
+    assert (DPYD_NOTE in small.reason) == (gene == "DPYD")
+    assert (SMALL_BESIDE_NOTE.format(noun=noun) in lost.reason) == loss.graded
+
+
+@pytest.mark.parametrize(
+    ("loss", "start", "end", "told"),
     [
-        (Event(start=9_000), "two deletions in this gene"),
-        (LOSS._replace(start=9_000), "a copy-number loss and a deletion in this gene"),
+        # The variant is at 100, on one copy: inside a loss it speaks against it.
+        (Event(), 60, 1_000, True),  # within a breakpoint's error of the edge
+        (Event(), -900, 140, True),
+        (Event(), 40, 1_000, False),
+        (Event()._replace(graded=False), -2_000, 2_000, False),
+        (Event(), -2_000, 2_000, False),
+        (LOSS, -2_000, 2_000, False),
+        (LOSS, -500, 5_000, True),  # within a depth caller's bins of the edge
+        (Event(), 200, 900, True),
+        # Neither of these takes the place away.
+        (INSERTION, 100, 101, True),
+        (TANDEM, -2_000, 2_000, True),
     ],
 )
-def test_two_losses_may_be_on_different_copies_too(
-    tmp_path: Path, other: Event, said: str
+def test_a_variant_on_one_copy_inside_a_deletion_speaks_against_it(
+    tmp_path: Path, loss: Event, start: int, end: int, told: bool
 ) -> None:
-    for told in _told(tmp_path, "CFTR", Event(), other):
-        assert told[:2] == ("finding", "risks") and said in told.reason
+    for gene in ("CFTR", "ABCB4"):
+        placed = loss._replace(start=start, end=end)
+        small, lost = _told(tmp_path, gene, Small(), placed)
+        assert ("was called in this gene as well" in small.reason) == told
+        assert ("a small variant was found" in lost.reason) == (told and loss.graded)
+    assert _copies(small.reason) == ("not known" if told else "one")
 
 
-def test_a_dominant_gene_makes_no_pair(tmp_path: Path) -> None:
-    for told in _told(tmp_path, "BRCA1", Small(), Event()):
-        assert "phase unknown" not in told.reason
+@pytest.mark.parametrize("gt", ["0/1", "1/1"])
+def test_what_makes_no_pair_says_nothing(tmp_path: Path, gt: str) -> None:
+    alone = _told(tmp_path, "CFTR", Small())[0]
+    assert _told(tmp_path, "CFTR", Small(), GAIN._replace(gt=gt))[0] == alone
+    # Two losses the screens call, each mostly false, and a dominant gene.
+    events = (Event(gt), Event(gt, start=9_000, end=9_900))
+    assert _told(tmp_path, "CFTR", *events) == _told(tmp_path, "CFTR", Event(gt)) * 2
+    for told in _told(tmp_path, "BRCA1", Small(), Event(gt)):
+        assert "in this gene as well" not in told.reason
+
+
+def test_two_variants_in_trans_need_no_loss(tmp_path: Path) -> None:
+    pair = (Small(), Small())
+    told = _told(tmp_path, "CFTR", *pair, Event(), phase=Phase.IN_TRANS)
+    assert told[:2] == _told(tmp_path, "CFTR", *pair, phase=Phase.IN_TRANS)
+    assert "in this gene as well" not in told[2].reason
+    for one in _told(tmp_path, "CFTR", *pair, Event(), phase=Phase.IN_CIS)[:2]:
+        assert one.topic == "carrier" and "in this gene as well" in one.reason
+
+
+def test_every_row_of_a_gene_counts_a_tandem_duplication_alike(tmp_path: Path) -> None:
+    for told in _told(tmp_path, "LZTR1", TANDEM, Event(start=9_000, end=9_900)):
+        assert "if both: Noonan syndrome" in told.reason
+
+
+@pytest.mark.parametrize("gene", sorted(SCORED))
+def test_a_deletion_says_what_the_small_variant_does(tmp_path: Path, gene: str) -> None:
+    (small,), (lost,) = (_told(tmp_path, gene, s) for s in (Small(), Event()))
+    assert small.reason.partition("; ")[2] in lost.reason
 
 
 def test_a_large_small_variant_and_its_deletion_are_one_event(tmp_path: Path) -> None:
