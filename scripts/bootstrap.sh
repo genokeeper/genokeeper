@@ -344,7 +344,11 @@ PGS000816 PGS000673 PGS000815 PGS000817 PGS000697 PGS000669
 PGS000698 PGS000675 PGS000678 PGS000684 PGS000685 PGS000671
 PGS000676 PGS000692 PGS000694 PGS012585 PGS005101 PGS000110
 PGS000113 PGS000097 PGS000102 PGS000105 PGS000090 PGS012571
-PGS000281 PGS000227 PGS000242"
+PGS000281 PGS000227 PGS000242
+PGS000040 PGS003416 PGS003862 PGS001312 PGS001094 PGS001095
+PGS001096 PGS001098 PGS000689 PGS001185 PGS000655 PGS000155
+PGS001865 PGS001250 PGS001150 PGS001252 PGS001303 PGS003406
+PGS002263"
 # The HGDP+1kGP reference panel (15,953,388,718 B, 2023-10-05), md5 as the PGS Catalog's
 # resources/md5s.txt publishes it (read 2026-10-21).
 pgs_panel_name='pgsc_HGDP+1kGP_v1.tar.zst'
@@ -1459,6 +1463,9 @@ pgs_fetch_scores() {
     mv "$dir/.download/${id}_hmPOS_GRCh38.txt.gz" "$dir/${id}_hmPOS_GRCh38.txt.gz"
   done
   rm -rf "$dir/.download"
+  # A warning, not a refusal: the run says which scores it could not compute.
+  genokeeper_python -m genokeeper.prs.scorefile "${outputs[@]}" >&2 ||
+    say "pgsc_calc cannot read the files above, and one is enough to leave every score of its run unassessed"
   record "$step" "${outputs[@]}"
   say "${#outputs[@]} $what -> $dir"
 }

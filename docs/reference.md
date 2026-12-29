@@ -99,7 +99,7 @@ StellarPGx at commit `1952a4494f` (GitHub's archive of SBIMB/StellarPGx, sha256-
 `twesigomwedavid/stellarpgx-dev`, pinned by digest), the
 chosen scores' harmonised GRCh38 scoring files and the research scores' (a separate step,
 so that fetching one never re-fetches a chosen file; all md5-checked against the PGS
-Catalog's; slice 3g's 34 new files are 677,577,718 bytes, fetched once they were approved), the
+Catalog's, and read for what would stop pgsc_calc, which one bad file does for a whole run: `genokeeper.prs.scorefile` warns, naming the file; slice 3g's 34 new files are 677,577,718 bytes, fetched once they were approved), the
 HGDP+1kGP reference panel (16 GB, md5-checked, moved from `prefetch/1d/pgsc_calc/` when a
 copy with that md5 is there) and the panel's ancestry positions, filtered from it by plink2
 in pgsc_calc's own image. The
@@ -385,7 +385,7 @@ calls (CYP2D6 where BCyrius and Aldy agree on the activity score, or where Stell
 HLA-B where OptiType and T1K agree on the drug alleles, MT-RNR1 from mutserve), each gene
 stored as a gene call under drugs; and PharmGKB's level 1B, 2A and 2B clinical annotations
 on drugs PharmCAT's report does not name (outside PharmCAT's genes, whatever the drug), located at their rsID's ClinVar allele and graded on our call
-there ([how](#clinpgx-direction)). Then the polygenic scores, 50 scores (11 from slice 1d, 34 from slice 3g, 5 added since) beside 26
+there ([how](#clinpgx-direction)). Then the polygenic scores, 50 scores (11 from slice 1d, 34 from slice 3g, 5 added since) beside 10
 further conditions named not covered with the reason: pgsc_calc v2.3.0 (Nextflow, offline;
 every process in its pinned image with `--network none`, checked task by task after the run,
 which refuses results it cannot verify) on a VCF of our calls at every chosen score's and the
@@ -399,23 +399,23 @@ unfavourable one (HDL cholesterol, vitamin D, grip strength, fat-free mass, phys
 its claim says so (`unfavourable`: `low`, else none) and the dashboard writes it beside the
 percentile. pgsc_calc runs once per batch of scoring files, each batch as many
 variants as Docker's memory holds (1 kB for each), up to 16 GB: from there on four batches for these scores and
-three for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
+four for the research ones, and more with less memory. Every batch must place you at the same ancestry similarity, or their
 results are refused. Which scores share a batch moves Z in the fourth decimal and can move a
 percentile by a fraction of a point (pgsc_calc adds rounded sums), so a score that moved by no more
 than 0.001 in Z and one percentile point is not listed as changed, even when its decile did.
 Once a score step's results are in place and have been read, the run deletes Nextflow's work folder beside them
 (`reports/work/pgsc/<key>/work`, and `pgsc_research` for the research scores): about 23.5 and 24.7 GB on public
-HG002, of 24.5 and 27.0 that the steps held, with 45 and 27 scores; not measured with today's 50 and 48. While a step runs it needs that room. A folder an earlier version left
+HG002, of 24.5 and 27.0 that the steps held, with 45 and 27 scores; not measured with today's 50 and 93. While a step runs it needs that room. A folder an earlier version left
 goes at the next run that reuses its results. One that cannot be deleted is named in one line and tried again at the
 next run. On a Mac Docker's virtual machine keeps deleted files open, so the run empties them first, and
 their space comes back without a restart of Docker Desktop (measured on DeepVariant's step, not on this one). What
 still needs a restart: [Freeing disk](operations.md#freeing-disk).
-74 more scores outside the chosen set (`[[research_score]]`
+93 more scores outside the chosen set (`[[research_score]]`
 in `src/genokeeper/resources/pgs/scores.toml`, each with `why`) run apart, in pgsc_calc runs of
 their own, so the chosen scores' cache stays as it was, and are stored as research: validity
 limited, topic research, never actionable, returned only to `--gene`, `--marker` or `--text`
 and never on the dashboard's feed. A score for what a laboratory measures in blood (`lab_test`: 4 chosen,
-29 research) opens its reason with "not a blood test", the dashboard names it "Genetic score for" the test and
+30 research) opens its reason with "not a blood test", the dashboard names it "Genetic score for" the test and
 never puts it among what stands out, and nothing says that the blood value is high or low. A research score says little about one person, and one
 below the 0.75 overlap is still shown with its overlap: nothing is hidden, its reliability is
 stated. The target of both runs, the chosen scores' and the research scores', writes each allele on a row of

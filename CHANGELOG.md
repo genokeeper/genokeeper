@@ -61,8 +61,9 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   `trait:ALDH2` says how well the body clears acetaldehyde after alcohol; no result of it means that alcohol is safe.
   `trait:Gilbert` reads the genotype behind Gilbert syndrome from PharmCAT's UGT1A1 result; it is neither a diagnosis
   nor a bilirubin level. The research scores, such as Graves' disease, varicose veins and endometriosis, come back only
-  when you ask for one. Intracranial aneurysm and uterine fibroids are named as not covered, with the reason. **Run `scripts/bootstrap.sh`
-  first**: it downloads all 124 scoring files again, about 2.2 GB, of which 52 (658 MB) are new. The score steps run again and take longer, and the slice 3f
+  when you ask for one. **Run `scripts/bootstrap.sh`
+  first**: it downloads all 143 scoring files again, about 2.4 GB, of which 71 (797 MB) are new, and names a file that
+  the scoring program could not read. The score steps run again and take longer, and the slice 3f
   calibration table must be built again (`genokeeper calibrate --only slice3f`): until then what it gates, such as HLA
   and blood groups, is not assessed.
 - **A genetic score for a blood test now says that it is not one.** The scores for LDL and HDL cholesterol,
@@ -76,6 +77,13 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   has one that our list left out. The reason now says where the listed evaluations were made and that the score is likely
   less accurate elsewhere. Sixteen more research scores now list those evaluations or give the accuracy measured in
   other groups (BR-264 for the chosen ones).
+- **Sixteen conditions that had no score now have a research score, each with how weak it is.** They are coeliac disease,
+  basal cell carcinoma, psoriasis, the FEV1/FVC ratio, hair colour (four scores), lipoprotein(a), intraocular pressure,
+  fatty liver disease, glioma, enlarged prostate (for men), kidney stones, sleep duration, hearing loss, cataract,
+  intracranial aneurysm and uterine fibroids (for women). They were "not covered" before. The strong ones are few: coeliac
+  disease, red hair and, in Europeans, lipoprotein(a). The fibroid score reads only about three quarters of its variants. The
+  aneurysm score hardly tells who has one, and its authors advise against using it in care. The psoriasis, light brown hair
+  and fatty liver scores lose their most telling variant, and say so (BR-268).
 - **Prostate and testicular cancer scores are now given to men only.** A woman got a percentile for both. For her they
   now read "not applicable", with no percentile. When the X and Y depths do not clearly show one sex, or contradict
   `--sex`, or could not be measured, both are not assessed and the reason says so (BR-238, BR-251). A man with an
