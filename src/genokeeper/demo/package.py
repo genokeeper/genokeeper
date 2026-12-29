@@ -68,6 +68,7 @@ from genokeeper.demo.frame import (
 from genokeeper.demo.install import FOLDER, QUESTIONS
 from genokeeper.evidence.medlineplus import MEDLINEPLUS_FILE
 from genokeeper.explain import LOOSEST, Explanation, Tone, lookup, newest_medlineplus
+from genokeeper.labels import aside, value_aside
 from genokeeper.pipeline import _newest_dated
 from genokeeper.query import (
     RESEARCH_ASSOCIATION,
@@ -438,6 +439,13 @@ def _checkpoint(tools: Mapping[str, Any]) -> tuple[str, str | None]:
     return CHECKPOINTS.get(found[0], (found[0], None))
 
 
+def _closed(page: str) -> frozenset[str]:
+    """The ids the dashboard `page` keeps closed until its reader opens their topic."""
+    data = re.search(r'<script [^>]*id="data">(.*?)</script>', page, re.DOTALL)
+    assert data is not None, "the dashboard's data moved"
+    return frozenset(json.loads(data[1])["closed"])
+
+
 def _day(release: str | None) -> str:
     """A release `YYYYMMDD` as `YYYY-MM-DD`; anything else as it is."""
     text = release or "unknown"
@@ -707,7 +715,7 @@ def _landing(
     kept = {f: [x for x in shown if hidden_by(x, f) is None] for f in grid}
     counts = {f: len(found) for f, found in kept.items()}
     research = every.hidden.get(RESEARCH_ASSOCIATION, 0)
-    hero = _hero(kept[LOOSEST], explained)
+    hero = _hero([x for x in kept[LOOSEST] if aside(x) == x], explained)
     tools = _tools(con, run["run_id"])
     loosest, default = counts[LOOSEST], counts[Filters()]
     said = sum(explained(f) is not None for f in kept[LOOSEST])
@@ -935,6 +943,7 @@ def package(
         )
         # The site's header in the dashboard's banner slot, which escapes what it is given.
         page = (work / "dashboard.html").read_text(encoding="utf-8")
+        closed = _closed(page)
         slot = '<main class="frame"><details class="frame-note" lang="en">'
         assert page.count(slot) == 1, "the dashboard's banner slot moved"
         page = page.replace(slot, slot.replace("<details", f"{header()}<details"))
@@ -955,6 +964,10 @@ def package(
             )
             for f, every in ((LOOSEST, True), (LOOSEST, False), (Filters(), False))
         ]
+        # The landing says of a change what the Changes tab says before its topic is opened.
+        for r in reports:
+            rows = [x for x in r["changes"] if x["id"] not in closed]
+            r["changes"] = [value_aside(x) for x in rows]
         medlineplus = newest_medlineplus(scratch.lab)
 
         def explained(finding: dict[str, Any]) -> Explanation | None:
