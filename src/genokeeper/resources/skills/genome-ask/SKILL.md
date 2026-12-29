@@ -391,7 +391,11 @@ Each finding has these keys:
     enough to cause …`: name that disease, also where ClinVar's condition is "not provided".
     `not everyone with one lost copy of DEPDC5 falls ill …`: always say so beside the risk.
     `one lost copy of ABCB4 can itself cause …`: the user is not only a carrier; say what it
-    can cause and how rarely. `one lost copy of this gene is enough to cause …, and ClinVar
+    can cause and that most people with one never fall ill, with no number: the sources give
+    none. `it is not known whether one or both copies are hit; if one: …; if both: …`: give
+    both cases and pick neither; testing a parent can settle it. `two damaged copies of ABCB4
+    are linked to …` and `no source used here says what losing both copies changes`: both
+    copies are hit, so never speak of one lost copy. `one lost copy of this gene is enough to cause …, and ClinVar
     does not say whether this variant loses the copy`, on one copy that is no finding: never
     read it as "no risk"; a geneticist can judge the variant.
 - `effect` — null when the source gives none (ClinVar findings); any part may

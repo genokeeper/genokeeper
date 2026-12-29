@@ -284,6 +284,7 @@ class ClaimsSource:
                     call_row(ctx.run_id, claim.vid, called, reliability),
                     statement,
                     inheritance=grade.inheritance,
+                    copies=grade.copies,
                 )
             )
         return Collected(

@@ -58,7 +58,9 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   gene (focal epilepsy; complex neurodevelopmental disorder), also where ClinVar's own record names none. For DEPDC5
   it adds that not everyone with such a copy falls ill. A variant there that stays no finding says that this does not
   rule the disease out. And one lost copy of ABCB4, still carrier status, says that it can itself cause gallstones, or
-  cholestasis in pregnancy, though most people with one never fall ill. No result moves to another place (BR-269).
+  cholestasis, for example in pregnancy, though most people with one never fall ill. With two variants in one of these
+  genes the reason speaks of both copies when both are hit, and when the reads cannot tell, it says so and what each
+  would mean. No result moves to another place (BR-269).
 - Two different pathogenic ClinVar variants in one gene are now read as a possible pair, "two heterozygous
   variants; phase unknown", when one of them was graded on a recessive disease its record names, also in a gene
   no list calls recessive. Before, that one stayed "no finding". In that release this concerns RAD50, ROBO1,
@@ -147,8 +149,8 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   for this version, as said above for the new versions of the tools (BR-261, BR-263).
 - T1K now always reads its HLA index in the same order. Before, between two alleles that fit the reads equally well, its
   answer depended on the order in which your index happened to be built. You need not build or download anything: **your
-  next run types HLA with T1K once more**, from the reads it has already picked out. The drug report runs again only if
-  T1K's answer changed. The alignment, the calls and OptiType are not repeated (BR-267).
+  next run types HLA with T1K once more**, from the reads it has already picked out. The drug report is made again too,
+  because PharmCAT is new in this version. The alignment, the calls and OptiType are not repeated (BR-267).
 - Illumina reads are still refused, now by name: the message gives the instrument and the issue to follow
   ([#75](https://github.com/genokeeper/genokeeper/issues/75)). The calibration commands take `--platform illumina`, to
   measure the error rates those reads need. Nothing changes for a DNBSEQ-T7 genome.

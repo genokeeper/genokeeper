@@ -1435,8 +1435,9 @@ variant is that risk whatever its record names: the CGD calls DEPDC5 and HNRNPU 
 name no disease curated as dominant alone (BR-254). The reason names the disease ClinGen gives for the gene, adds what
 its curators say of carriers who stay well (DEPDC5), and on a variant there that ClinVar does not call truncating, which
 stays no finding, says that this does not rule the disease out. One truncating copy of ABCB4 stays carrier
-status, as ACMG's list has it, with a note that it can itself cause gallstones or cholestasis in pregnancy
-(BR-269). This is the cautious side, and it misses
+status, as ACMG's list has it, with a note that it can itself cause gallstones or cholestasis. These
+texts are chosen after the pairing, which knows how many copies of the gene are hit: in trans, or beside a variant at two
+copies, the reason speaks of both copies; with the phase unknown it says so and what one and both would mean (BR-269). This is the cautious side, and it misses
 true risks. In ClinVar's release of 2026-12-08, and before the expert panels' exception, 310 records whose every rated disease a source
 calls dominant are not shown as that risk at one copy: 198
 are no finding and 112 carrier status, as before this rule. Many are real risks: PIK3R1's

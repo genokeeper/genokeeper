@@ -29,6 +29,8 @@ from genokeeper.carrier import genotype
 from genokeeper.changes import report
 from genokeeper.config import load_grading
 from genokeeper.evidence.clinvar import (
+    BOTH_COPIES_NOTE,
+    BOTH_COPIES_NOTES,
     DOMINANT_NOTE,
     ENOUGH_NOTE,
     NOT_RULED_OUT_NOTE,
@@ -65,6 +67,7 @@ from genokeeper.sources.hhv6 import Hhv6Source
 from genokeeper.sources.hla import HlaSource
 from genokeeper.sources.mitomap import MitomapSource
 from genokeeper.sources.panel import withheld_entry
+from genokeeper.sources.promote import COPIES_UNKNOWN_NOTE
 from genokeeper.sources.repeats import RepeatSource
 from genokeeper.sources.roh import RohSource
 from genokeeper.sources.smn import SmnSource
@@ -1306,8 +1309,10 @@ def test_skill_explains_the_notes_on_one_lost_copy() -> None:
     text = " ".join(SKILL.read_text().split())
     for note in (ENOUGH_NOTE, NOT_RULED_OUT_NOTE):
         assert "`" + note.split("{")[0].strip() in text
-    for note in ONE_LOST_COPY_NOTES.values():
+    for note in (*ONE_LOST_COPY_NOTES.values(), *BOTH_COPIES_NOTES.values()):
         assert "`" + " ".join(note.split()[:6]) in text
+    assert "`" + BOTH_COPIES_NOTE.partition("; ")[2] + "`" in text
+    assert "`" + COPIES_UNKNOWN_NOTE.replace("{}", "…") + "`" in text
 
 
 def test_commands_block_names_real_subcommands_and_flags() -> None:
