@@ -1581,7 +1581,8 @@ actionable and none of the new ones is a watch item (TCF4's intermediate and PAB
   motifs tested, AAGGG and ACAGG; STRchive also lists AAAGG and CAGGG as pathogenic, which
   the analysis does not test, so say a normal does not exclude those. "Expanded allele may
   exist but not observed" and "2 expanded alleles (possibly reference)" are unassessed.
-  A `reason` saying that calibration missed HG002's harmless expanded allele: say a normal here has not been shown to see
+  A `reason` saying that calibration did not see (or missed) HG002's harmless expanded allele, or in an older run that
+  its motif call was "not a clear normal": say a normal here has not been shown to see
   an expanded allele, even where the `withheld` value reads normal.
 - **CFTR's poly-T/TG** is a variable-penetrance allele: 5T with TG 12 or more is a
   "possible" finding, 5T with TG 11 or fewer "information" (low penetrance). One 5T alone

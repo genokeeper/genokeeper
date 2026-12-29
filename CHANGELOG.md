@@ -9,8 +9,9 @@ Factor V Leiden and 15 more variants that ClinVar's file lists only under a drug
 names for them, and a few ClinVar records that name a disease ClinGen rates badly are now read by their other
 diseases. Three ClinPGx drug results that were lost are back, and ClinPGx's results for named alleles show. **Run `genokeeper run` or `genokeeper refresh` again**
 to see these changes: ClinVar's claims are built and looked up in your stored calls again; the alignment and the
-variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, and the new versions need the bootstrap and four
-calibration tables first (below).
+variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so run `bash scripts/bootstrap.sh` first.
+**Then run `uv run genokeeper calibrate`, without `--only`: five calibration tables have to be built again**, `deletions`,
+`cnv`, `insertions`, `stage3` and `slice3f`. Until then what rests on them is not assessed. The other tables stay valid.
 
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one

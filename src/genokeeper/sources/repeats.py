@@ -229,7 +229,8 @@ def _worst(locus: RepeatLocus, alleles: tuple[Allele, ...]) -> Allele:
 
 def graded_normal(locus: RepeatLocus, alleles: tuple[Allele, ...]) -> bool:
     """Whether the run grades `alleles` normal (a non-finding): every interval's upper bound
-    within the normal range. The stage-3 calibration withholds a locus HG002 fails it at."""
+    within the normal range. The stage-3 calibration withholds a locus HG002 fails it at,
+    but for a true allele above that range (`calibrate.stage3`)."""
     return all(a.ci[1] <= locus.normal_max for a in alleles)
 
 
