@@ -16,7 +16,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
 from genokeeper.annotate.vep import locus
-from genokeeper.evidence.clinvar import parse_clnsig
+from genokeeper.evidence.clinvar import UNREVIEWED_DISEASE, parse_clnsig
 from genokeeper.evidence.predicted import FAILED_GATE
 from genokeeper.insertions import INSERTION_WORDING
 from genokeeper.phasing import Pair, Phase
@@ -109,7 +109,8 @@ def _small(
         cls = parse_clnsig(
             json.loads(str(s.get("claim"))).get("classification", "")
         ).cls
-        if cls not in ("pathogenic", "conflicting"):
+        weak = str(s.get("reason")).startswith(UNREVIEWED_DISEASE)
+        if weak or cls not in ("pathogenic", "conflicting"):
             return
         sure = cls == "pathogenic"
         counts = sure or row.truncates

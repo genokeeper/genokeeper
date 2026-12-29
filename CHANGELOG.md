@@ -379,6 +379,14 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **A carrier result whose ClinVar record also names a dominant disease says more where it can**: that the variant cuts the gene's product
   short, and that no source used here calls one lost copy of the gene enough for a disease. The commonest deafness variant,
   *GJB2* 35delG, is one; 2,970 ClinVar records get the sentence, and nothing else about them changes (BR-216).
+- **A harmful record that names a refuted disease beside a general one is shown.** 52 records of *BRIP1* name breast cancer, which ClinGen
+  refutes for the gene, and otherwise only "Hereditary cancer-predisposing syndrome" or a similar name, though the gene is well supported for ovarian
+  cancer. They were hidden as conflicting. They are now graded one step below a record that names the supported disease, and say why;
+  so are 33 in eleven other genes, five of them *ABCA4*'s (BR-215).
+- **A ClinVar record on a medicine that nobody reviewed is no longer a finding.** One with no star, no ClinPGx annotation and no gene call
+  stands in the closed section "Weak or unchecked" with its reason; about 1,470 records are of this kind, most of them on tramadol.
+  Where such a variant's record names a disease with one star or none (*KCNJ11*, *EGFR*, *MT-RNR1* and others, 14 classes), the disease stands
+  there too, marked as what it is (BR-217).
 
 ## [0.5.1] — 2026-12-29
 

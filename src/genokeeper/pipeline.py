@@ -322,7 +322,7 @@ from genokeeper.evidence.clingen import (
     regions_date,
 )
 from genokeeper.evidence.clingen import FILE_NAME as GENE_VALIDITY_FILE
-from genokeeper.evidence.clinvar import NO_CONCLUSION, clnsig_class
+from genokeeper.evidence.clinvar import NO_VERDICT, clnsig_class
 from genokeeper.evidence.frequency import (
     FafMissing,
     FafTable,
@@ -1020,7 +1020,7 @@ def check_calls(con: duckdb.DuckDBPyConnection, run_id: str) -> None:
     less favourable, a reference one too: its claim's `genotype_label` must be the one the call
     stored at its vid gives (`genotype_label`), and its kind the one its `direction` gives.
     A ClinVar drug_response record beside such an annotation is unassessed on a known call
-    too (`clinvar.NO_CONCLUSION`).
+    too (`clinvar.NO_VERDICT`).
 
     Every statement is graded on the call stored beside it, so this never fires on a
     correct run."""
@@ -1040,7 +1040,7 @@ def check_calls(con: duckdb.DuckDBPyConnection, run_id: str) -> None:
             GWAS_TOOL,
             PHARMGKB_TOOL,
             PHARMGKB_RESEARCH_TOOL,
-            NO_CONCLUSION,
+            NO_VERDICT,
         ],
     ).fetchone()
     findings, unassessed = row if row is not None else (0, 0)

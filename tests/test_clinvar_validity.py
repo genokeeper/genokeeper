@@ -19,6 +19,7 @@ from genokeeper.evidence.clinvar import (
     NO_CONCLUSION,
     NO_DIRECTION,
     NOT_MATCHED_REASON,
+    UNREVIEWED_DRUG,
     X_LINKED_NOTE,
     ValidityGrade,
     clnsig_class,
@@ -1254,6 +1255,21 @@ def test_drug_response_one_authority(
             reason,
         )
         assert grade.source_level == f"drug_response ({stars(clnrevstat)}★)"
+
+
+def test_a_drug_record_with_no_star_and_no_other_row_draws_no_conclusion() -> None:
+    """BR-217: only a carried one, and only where nothing else states the variant."""
+
+    def graded(**said: Any) -> tuple[Any, Any]:
+        row = {"clnsig": "drug_response", "clnrevstat": NO_STARS, "gene": "ABCB1"}
+        grade = _grade(vid="GRCh38:chr7:1:G:A", **{**row, **said})
+        return grade.kind, grade.reason
+
+    for dosage in ("1", "2"):
+        assert graded(dosage=dosage) == (Kind.UNASSESSED, UNREVIEWED_DRUG)
+    assert graded(dosage="0") == (Kind.NON_FINDING, NO_CLINPGX_REASON)
+    assert graded(clnrevstat=ONE_STAR) == (Kind.FINDING, NO_CLINPGX_REASON)
+    assert graded(gene_calls={"ABCB1"})[0] == Kind.FINDING
 
 
 def test_drug_response_dosage_zero_non_finding() -> None:

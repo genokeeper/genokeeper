@@ -187,32 +187,31 @@ class DiseaseClass:
     condition: str
 
 
-def parse_disease_classes(text: str) -> dict[int, DiseaseClass]:
+def parse_disease_classes(text: str) -> dict[int, list[DiseaseClass]]:
     """`DISEASE_CLASSES_FILE` by variation ID. Refuses a row of another shape, a duplicate,
-    and a class that is not pathogenic at two stars or more."""
+    a class that is not pathogenic, and one of two stars or more beside another."""
     rows = [x.split("\t") for x in text.splitlines() if x and not x.startswith("#")]
     if not rows or rows[0] != _CLASS_COLUMNS:
         raise ValueError(f"expected the header {_CLASS_COLUMNS}")
-    found: dict[int, DiseaseClass] = {}
+    found: dict[int, list[DiseaseClass]] = {}
     for row in rows[1:]:
         if len(row) != len(_CLASS_COLUMNS):
             raise ValueError(f"{row}: expected {len(_CLASS_COLUMNS)} columns")
         number, _gene, rcv, clnsig, status, mondo, condition, _vcv = row
+        beside = found.setdefault(int(number), [])
         if (
-            int(number) in found
+            (beside and max(map(stars, (status, beside[0].clnrevstat))) > 1)
+            or rcv in {c.rcv for c in beside}
             or not re.fullmatch(r"RCV\d{9}", rcv)
             or not re.fullmatch(r"MONDO:\d{7}", mondo)
             or clnsig_class(clnsig) != "pathogenic"
-            or stars(status) < 2
         ):
-            raise ValueError(f"{row}: a duplicate, or not a reviewed pathogenic class")
-        found[int(number)] = DiseaseClass(
-            rcv, clnsig, status, f"MONDO:{mondo}", condition
-        )
+            raise ValueError(f"{row}: a duplicate, or not a pathogenic class")
+        beside.append(DiseaseClass(rcv, clnsig, status, f"MONDO:{mondo}", condition))
     return found
 
 
-def load_disease_classes() -> dict[int, DiseaseClass]:
+def load_disease_classes() -> dict[int, list[DiseaseClass]]:
     path = files("genokeeper").joinpath("resources", DISEASE_CLASSES_FILE)
     return parse_disease_classes(path.read_text(encoding="utf-8"))
 
@@ -364,10 +363,10 @@ def build_claims(
                 genes=symbols,
             )
         )
-        disease = classes.get(record.variation_id)
-        if disease is not None and record.info["CLNSIG"] == "drug_response":
-            claims.append(replace(claims[-1], **vars(disease)))
-            input_rows += 1
+        if record.info["CLNSIG"] == "drug_response":
+            named = classes.get(record.variation_id, [])
+            claims += [replace(claims[-1], **vars(disease)) for disease in named]
+            input_rows += len(named)
     order = {name: i for i, name in enumerate(contigs)}
     claims.sort(
         key=lambda c: (order[c.chrom], c.pos, c.ref, c.alt, c.variation_id, c.rcv)

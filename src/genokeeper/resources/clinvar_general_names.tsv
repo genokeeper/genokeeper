@@ -1,0 +1,26 @@
+# General names on ClinVar's records that cover a disease ClinGen or GenCC supports for the gene, though neither rates the name itself. Read only where the record also names a disease ClinGen rates below Limited for the gene (BR-215)
+# covers: the supported diseases by MONDO ID; one that is no longer supported for the gene covers nothing
+# source: MONDO <ID> = the general disease is an ancestor of the covered one in MONDO's release of 2026-12-01 (https://www.ebi.ac.uk/ols4/ontologies/mondo, CC BY 4.0); name = the record's own words name the gene or the covered disease; definitions = MONDO's definitions of the two, for its hierarchy does not join them
+gene	name	covers	source
+ABCA4	ABCA4-related_disorder	MONDO:0800406	name
+ABCA4	Cone-rod_dystrophy	MONDO:0011395	MONDO MONDO:0015993
+ABCA4	Degenerative_disorder_of_macula	MONDO:0009549	MONDO MONDO:0003004
+ABCA4	Retinal_disorder	MONDO:0800406	MONDO MONDO:0005283
+ABCA4	Retinal_dystrophy	MONDO:0800406	MONDO MONDO:0019118
+ABCA4	Stargardt_disease	MONDO:0009549	MONDO MONDO:0019353
+BRIP1	BRIP1-related_disorder	MONDO:0016248,MONDO:0012187	name
+BRIP1	Hereditary_breast_and_ovarian_cancer_syndrome	MONDO:0016248	name
+BRIP1	Hereditary_cancer-predisposing_syndrome	MONDO:0016248	definitions: "the inherited predisposition toward getting a tumor" and "ovarian cancer that is caused by an inherited modification of the individual's genome"
+BRIP1	Neoplasm_of_ovary	MONDO:0016248	MONDO MONDO:0021068
+BTK	BTK-related_disorder	MONDO:0010421	name
+DNAH8	DNAH8-related_disorder	MONDO:0033673	name
+DNAH8	DNAH8-related_disorders	MONDO:0033673	name
+EPCAM	EPCAM-related_disorder	MONDO:0005835	name
+FANCM	FANCM-related_disorder	MONDO:0100578	name
+MSH6	Hereditary_cancer-predisposing_syndrome	MONDO:0005835	MONDO MONDO:0015356
+MSH6	Hereditary_nonpolyposis_colorectal_neoplasms	MONDO:0005835	name
+MSX1	MSX1-related_disorder	MONDO:0007129	name
+PIK3CA	PIK3CA_related_overgrowth_syndrome	MONDO:0011240	MONDO MONDO:1040002
+RAD50	RAD50-related_disorder	MONDO:0013118	name
+STK11	Hereditary_cancer-predisposing_syndrome	MONDO:0008280	MONDO MONDO:0015356
+TCAP	TCAP-related_disorder	MONDO:0015152	name
