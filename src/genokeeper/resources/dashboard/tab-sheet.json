@@ -54,12 +54,14 @@
   "sheet_genes": {
     "en": {
       "not_read": "Genes not read",
-      "partly": "Genes read in part, or holding a result that is weak or of unknown effect",
+      "partly": "Genes read in part, or with an unconfirmed result or one of unknown effect",
+      "weaker": "Genes with a result of weak evidence, not printed here",
       "typical": "Genes with a typical result"
     },
     "ru": {
       "not_read": "Гены не прочитаны",
-      "partly": "Гены прочитаны не полностью, либо результат слабый или его влияние неизвестно",
+      "partly": "Гены прочитаны не полностью, либо результат не подтверждён или его влияние неизвестно",
+      "weaker": "Гены, где есть результат со слабыми данными, здесь он не напечатан",
       "typical": "Гены с типичным результатом"
     }
   },

@@ -53,11 +53,14 @@ function sheetPart(title, lines, empty) {
   return [el("h3", "", title), lines.length ? box : el("p", "", empty)];
 }
 
-// The drug genes by what the Medicines tab says of them, under the medicines' results.
-function drugGenes() {
-  return ["not_read", "partly", "typical"].flatMap((state) => {
-    const genes = [...new Set(data.medicines.flatMap((m) => m.genes.filter((g) => g.state === state && !closed.has(g.id)).map((g) => g.gene)))].sort();
-    return genes.length ? [labelled(M.sheet_genes[state], genes.join(", "))] : [];
+// The drug genes by what the Medicines tab says of them, under the medicines' results; one whose
+// result is not among the `printed` is named too, so that a prescriber knows to ask.
+function drugGenes(printed) {
+  const known = data.medicines.flatMap((m) => m.genes).filter((g) => !closed.has(g.id) && !printed.includes(g.gene));
+  const states = { not_read: ["not_read"], partly: ["partly"], weaker: ["matters", "note"], typical: ["typical"] };
+  return Object.entries(states).flatMap(([name, own]) => {
+    const genes = [...new Set(known.filter((g) => own.includes(g.state)).map((g) => g.gene))].sort();
+    return genes.length ? [labelled(M.sheet_genes[name], genes.join(", "))] : [];
   });
 }
 
@@ -120,7 +123,7 @@ function renderSheet() {
   document.getElementById("sheet").replaceChildren(
     ...SHEET_GROUPS.flatMap((name) => [
       ...sheetPart(M.sheet_groups[name], found.filter((f) => f.audience === name).map(sheetResult), t("sheet_empty")),
-      ...(name === "prescriber" ? drugGenes() : []),
+      ...(name === "prescriber" ? drugGenes(found.filter((f) => f.audience === name).map((f) => f.gene)) : []),
     ]),
     ...sheetTests(),
     el("p", "", t("checks_unseen_always")),
