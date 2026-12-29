@@ -40,7 +40,7 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   refresh has changed, or one of whose annotation's texts is new, missing or speaks of a dose, makes the whole annotation "not read", never "you do not carry" the HLA type. Where the source gives a direction
   for a risk of a harm (isoniazid and liver injury in NAT2; severe skin reactions with HLA-B types, where both HLA callers agree
   on the type), the statement is a finding or not; where ClinPGx speaks of how the drug is handled it shows the sentence for your
-  pair, says "direction unclear" and gives ClinPGx's level of evidence in its own words. An allele of unknown function leaves the pair "not read", never typical. On the public genome HG002 this adds 15 statements: 1 with a direction (isoniazid in NAT2 *4/*6, more favourable),
+  pair, says "direction unclear" and gives ClinPGx's level of evidence in its own words, with the sentence that the result covers pharmacokinetics only and, where there is one, that CPIC or DPWG gives no recommendation. An allele of unknown function leaves the pair "not read", never typical. On the public genome HG002 this adds 15 statements: 1 with a direction (isoniazid in NAT2 *4/*6, more favourable),
   3 HLA types not carried, 3 that show ClinPGx's sentence for the pair without a direction (CYP2C19 *1/*1 for rabeprazole and
   clobazam, UGT1A1 *1/*1 for SN-38) and 8 not assessed, 5 of them because CYP2D6 has no call. (BR-231, BR-258, BR-259)
 - A disease that ClinGen rates below Moderate for the gene no longer keeps one copy of a variant at "no finding"

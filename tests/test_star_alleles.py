@@ -881,21 +881,6 @@ def test_the_table_reads_the_release_it_was_made_from(
     bupropion = by_id["1445421156"]
     assert not star_alleles.unclassified(bupropion, ("*1", "*22"))
     assert read_pair(bupropion, ("*1", "*22")) is not None
-    # a row with a direction shows every sentence that qualifies it ("no recommendation" by
-    # DPWG, "not clinically actionable"), and the medicines that appear beside PharmCAT's
-    # result show the pharmacokinetic caveat too
-    qualifying = re.compile(r"actionable|no recommendation", re.IGNORECASE)
-    for a in annotations:
-        for key, text in a.texts.items():
-            for row in star_alleles._tsv("allele_texts.tsv"):  # pyright: ignore[reportPrivateUsage]
-                if (row["annotation"], row["key"]) != (a.annotation_id, key):
-                    continue
-                shown = {int(i) for i in row["sentences"].split(",") if i}
-                for i, sentence in enumerate(star_alleles.split_sentences(text)):
-                    if row["direction"] != "none" and qualifying.search(sentence):
-                        assert i in shown, (a.annotation_id, key, sentence)
-                    if a.annotation_id == "1183689931" and "only covers" in sentence:
-                        assert i in shown, (a.annotation_id, key)
     # CYP2D6 and oxycodone: *1xN covers *1x2; a normal and a no function allele is no pair
     oxycodone = by_id["1183617979"]
     copies = read_pair(oxycodone, ("*1x2", "*1"))
@@ -910,3 +895,33 @@ def test_the_table_reads_the_release_it_was_made_from(
         for t in by_id[a].texts.values()
         for r in readings()[digest(t)]
     )
+
+
+@pytest.mark.skipif(
+    not LAB.exists(), reason="the ClinPGx download is not on this machine"
+)
+def test_a_row_shows_every_sentence_that_qualifies_its_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A text that says it covers pharmacokinetics only, or that CPIC or DPWG gives no
+    recommendation, says so on every row made from it: a sentence of that kind that no row
+    shows fails, whatever the medicine."""
+    monkeypatch.undo()
+    qualifying = re.compile(
+        r"only covers the pharmacokinetic|no recommendation|not clinically actionable",
+        re.IGNORECASE,
+    )
+    annotations = {
+        a.annotation_id: a for a in read_clinical_annotations(LAB).annotations
+    }
+    rows = star_alleles._tsv("allele_texts.tsv")  # pyright: ignore[reportPrivateUsage]
+    assert rows
+    for row in rows:
+        text = annotations[row["annotation"]].texts[row["key"]]
+        shown = {int(i) for i in row["sentences"].split(",") if i}
+        if not row["about"]:
+            assert not shown  # a row that speaks of no pair shows no text at all
+            continue
+        for i, sentence in enumerate(star_alleles.split_sentences(text)):
+            if qualifying.search(sentence):
+                assert i in shown, (row["annotation"], row["key"], sentence)
