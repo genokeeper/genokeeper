@@ -4032,6 +4032,8 @@ def test_run_exports_its_snapshot_and_query_carries_the_contract(
     expected -= SLICE3F_FINDING_CONTRACT - similarity
     # The panel layer's claim keys appear only on its statements, which this run has none of.
     expected -= PANELAPP_CONTRACT
+    # No record here names a disease of one copy and one of two.
+    expected -= {"claim.two_copies_condition"}
     expected -= finding_only | (smn_keys - {"claim.callers"})
     assert key_paths(keyed) == expected
     assert PGX_CONTRACT <= key_paths(result)
