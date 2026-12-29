@@ -2,8 +2,8 @@
 stage-3 steps, into the table every run grades stage 3 with (spec, slice 3a "Calibration").
 
 HG002 is healthy, so a repeat call on either library the run would not grade normal (an
-interval reaching past the normal range, `sources.repeats.graded_normal`) is a false call and
-withholds its locus, as does a call the run would leave unassessed for low depth; an allele shorter than the read whose size is off GIAB's HG002
+interval reaching past the normal range, `sources.repeats.graded_normal`; past its true
+allele's range where that is not the normal one, `_as_expected`) is a false call and withholds its locus, as does a call the run would leave unassessed for low depth; an allele shorter than the read whose size is off GIAB's HG002
 v5.0q truth (`truth_repeats`) by more than `MAX_SIZE_ERROR` repeats caps its locus at low; SMN
 is withheld unless both callers give SMN1 = 2 and SMN2 = 2 on both libraries, and the Y
 haplogroup unless both libraries derive L816 with the same predicted haplogroup (`measure`). Each library's C9orf72 flank ratio

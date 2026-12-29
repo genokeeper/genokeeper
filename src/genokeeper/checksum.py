@@ -1,11 +1,17 @@
 """File checksums for run inputs and artifact caches."""
 
+import gzip
 import hashlib
 import json
 import os
+from collections.abc import Callable
 from pathlib import Path
 
+from genokeeper.textfile import DAMAGED
+
 _CHUNK = 1 << 20
+# The empty block every whole BGZF file ends with (the SAM specification, 4.1.2).
+_BGZF_END = bytes.fromhex("1f8b08040000000000ff0600424302001b0003000000000000000000")
 
 
 def sha256_file(path: Path) -> str:
@@ -15,6 +21,22 @@ def sha256_file(path: Path) -> str:
         while chunk := f.read(_CHUNK):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _sorted_records(path: Path) -> bytes:
+    records = (b"\n" + path.read_bytes().removesuffix(b"\n")).split(b"\n>")
+    return b"\n>".join(sorted(records))
+
+
+def fasta_records_sha256(path: Path) -> str:
+    """The hex sha256 of the FASTA at `path` with its records sorted, read whole: the same
+    for the same records in any order, another for one changed, missing, repeated or cut."""
+    return hashlib.sha256(_sorted_records(path)).hexdigest()
+
+
+def write_sorted_fasta(path: Path, dest: Path) -> None:
+    """The FASTA at `path` with its records sorted by their bytes, as `dest`."""
+    dest.write_bytes(_sorted_records(path).removeprefix(b"\n") + b"\n")
 
 
 def md5_file(path: Path) -> str:
@@ -28,10 +50,30 @@ def md5_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def bgzf_text_sha256(path: Path) -> str:
+    """The hex sha256 of what the BGZF file `path` holds, which another zlib compresses to
+    other bytes. `ValueError` for one damaged (each block's checksum) or cut short (no end
+    block)."""
+    try:
+        with path.open("rb") as raw, gzip.open(raw) as f:
+            digest = hashlib.file_digest(f, "sha256").hexdigest()
+            raw.seek(-min(len(_BGZF_END), path.stat().st_size), os.SEEK_END)
+            if raw.read() != _BGZF_END:
+                raise EOFError
+    except DAMAGED as e:
+        raise ValueError(f"{path} is damaged or cut short; delete it") from e
+    return digest
+
+
+def bgzf_text_sha256_cached(path: Path, cache: Path) -> str:
+    """`bgzf_text_sha256(path)`, kept in `cache` as `sha256_cached` keeps the file's."""
+    return _cached_digest(path, cache, "bgzf_text_sha256", bgzf_text_sha256)
+
+
 def md5_cached(path: Path, cache: Path) -> str:
     """`md5_file(path)`, kept in `cache` beside the file's sha256 as `sha256_cached` keeps
     that (and on the same anchor)."""
-    return _cached_digest(path, cache, "md5")
+    return _cached_digest(path, cache, "md5", md5_file)
 
 
 def sha256_cached(path: Path, cache: Path) -> str:
@@ -47,11 +89,13 @@ def sha256_cached(path: Path, cache: Path) -> str:
     delivery copied over, re-downloaded or rewritten cannot leave all unchanged, because a
     new file takes a new inode and a write sets the mtime; only a deliberate reset of the
     mtime on an in-place rewrite of equal size defeats it, which no step of this lab does."""
-    return _cached_digest(path, cache, "sha256")
+    return _cached_digest(path, cache, "sha256", sha256_file)
 
 
-def _cached_digest(path: Path, cache: Path, algorithm: str) -> str:
-    """The `algorithm` ("sha256" or "md5") digest of `path` through `cache`: an entry whose
+def _cached_digest(
+    path: Path, cache: Path, algorithm: str, compute: Callable[[Path], str]
+) -> str:
+    """The digest `compute` gives of `path`, kept as `algorithm` in `cache`: an entry whose
     size, mtime and inode still match keeps its digests, and gains one it lacks; any other
     entry is replaced."""
     stat = path.stat()
@@ -69,7 +113,7 @@ def _cached_digest(path: Path, cache: Path, algorithm: str) -> str:
         if algorithm in found:
             return str(found[algorithm])
         entry = found
-    digest = sha256_file(path) if algorithm == "sha256" else md5_file(path)
+    digest = compute(path)
     known[key] = {**entry, algorithm: digest}
     cache.parent.mkdir(parents=True, exist_ok=True)
     tmp = cache.with_name(f".{cache.name}.{os.getpid()}")

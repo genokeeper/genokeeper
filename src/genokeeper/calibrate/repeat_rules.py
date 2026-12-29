@@ -65,7 +65,7 @@ _CFTR = ((CFTR_TG, "TG"), (CFTR_T, "T"))
 _CFTR_CHROM = "chr7"
 
 RFC1_MISSED = (
-    "not covered: calibration missed the harmless expanded RFC1 allele HG002 carries, so a"
+    "not covered: calibration did not see the harmless expanded RFC1 allele HG002 carries, so a"
     " normal here is not shown to see an expanded allele"
 )
 RFC1_PARENT = (
