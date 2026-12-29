@@ -572,3 +572,6 @@ no chrM mixture called within its level in calibration	при проверке �
 possible {}, needs confirmation by {}	возможное изменение ({}), его нужно подтвердить: {}
 not stated by the panel	в панели не указано
 possible {} (screening)	возможно: {} (предварительно)
+the two changes were not phased, so {} cannot be ruled out	на каких копиях лежат изменения, не определено, поэтому нельзя исключить {}
+the other variant is {} (evidence: {})	другое изменение: {} (сила данных: {})
+this variant cuts the gene's product short, and no source used here says that one lost copy of this gene is enough to cause a disease	это изменение обрывает продукт гена, и ни один из использованных источников не говорит, что для болезни достаточно потери одной копии этого гена

@@ -631,7 +631,7 @@ from genokeeper.sources.deletions import (
     Rate,
 )
 from genokeeper.sources.dosage import DosageSource
-from genokeeper.sources.gwas import GWAS_TOOL, GwasSource
+from genokeeper.sources.gwas import GWAS_TOOL, GwasSource, lower_odds
 from genokeeper.sources.gwas import graded as graded_gwas
 from genokeeper.sources.hhv6 import Hhv6Source
 from genokeeper.sources.hla import HlaSource
@@ -1046,14 +1046,16 @@ def check_calls(con: duckdb.DuckDBPyConnection, run_id: str) -> None:
     findings, unassessed = row if row is not None else (0, 0)
     associations = con.execute(
         "SELECT s.vid, s.claim->>'risk_allele',"
-        " CAST(s.claim->>'risk_allele_copies' AS INTEGER), s.kind, c.gt, c.dosage"
+        " CAST(s.claim->>'risk_allele_copies' AS INTEGER), s.kind, c.gt, c.dosage,"
+        " s.effect->'relative'->>'measure', s.claim->>'effect_direction'"
         " FROM statement s LEFT JOIN call c ON c.run_id = s.run_id AND c.vid = s.vid"
         " WHERE s.run_id = ? AND s.source = ?",
         [run_id, GWAS_TOOL],
     ).fetchall()
     gwas = sum(
-        graded_gwas(vid, risk, gt, dosage) != (claimed, kind)
-        for vid, risk, claimed, kind, gt, dosage in associations
+        graded_gwas(vid, risk, gt, dosage, lower=lower_odds(measure, way))
+        != (claimed, kind)
+        for vid, risk, claimed, kind, gt, dosage, measure, way in associations
     )
     annotated = con.execute(
         "SELECT s.vid, s.claim->>'genotype_label', s.claim->>'direction', s.kind, c.gt, c.dosage"

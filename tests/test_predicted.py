@@ -19,6 +19,7 @@ from fixtures.gvcf_mini import (
     write_fasta,
     write_gvcf,
 )
+from fixtures.pairs import unnamed
 from fixtures.store_mini import Row as StoreRow
 from fixtures.store_mini import seed
 
@@ -813,11 +814,11 @@ def test_research_hets_in_cgd_recessive_genes_pair(tmp_path: Path) -> None:
     found = {r.statement["vid"]: r.statement for c in out for r in c.rows}
     for at in (vid, genez.vid):
         assert (found[at]["kind"], found[at]["topic"]) == ("finding", "risks")
-        assert str(found[at]["reason"]).endswith(IN_TRANS_REASON)
+        assert str(unnamed(found[at]["reason"])).endswith(IN_TRANS_REASON)
     for record in geney:
         statement = found[record.vid]
         assert (statement["kind"], statement["topic"]) == ("finding", "research")
-        assert str(statement["reason"]).endswith(IN_CIS_REASON)
+        assert str(unnamed(statement["reason"])).endswith(IN_CIS_REASON)
     assert found[cftr[1].vid]["reason"] == predicted.rows[4].statement["reason"]
 
 

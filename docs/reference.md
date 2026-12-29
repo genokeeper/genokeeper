@@ -452,7 +452,9 @@ when it is the reference, is a finding, at validity limited, with the study's od
 or beta and never an absolute risk. The catalog calls that allele the "risk allele", but
 since 2021 it keeps an odds ratio under 1 as reported, so the allele can be the one with
 lower odds; the claim says which way (`effect_direction`: `higher`, `lower`, or none where
-no effect is given or the odds ratio is exactly 1), and a tie at the smallest p-value goes to the study accession that
+no effect is given or the odds ratio is exactly 1). Under 1, a copy of the other allele is the finding, and two
+copies of the reported one are not; a beta is graded by the reported allele, for the store does not hold which
+way is unfavourable. A tie at the smallest p-value goes to the study accession that
 sorts first. Then the variants ClinVar has not classified: VEP 116
 (offline, in Ensembl's image) on every PASS allele of ours that no ClinVar record
 classifies germline, whatever its shape, SpliceAI on those in the listed genes; a predicted

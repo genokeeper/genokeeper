@@ -141,6 +141,13 @@ ONE_COPY_NOTE = (
     "ClinVar's record names a dominant condition ({}), for which one copy can be enough"
     f"{_WHICH}"
 )
+# Beside DOMINANT_NOTE, of a variant that truncates in a gene whose one lost copy no source
+# calls enough (GJB2 35delG): such a dominant disease mostly comes of an altered protein. A
+# bound, not a ruling: a shortened protein that is still made can act too (HBB's last exon).
+NOT_BY_LOSS_NOTE = (
+    "this variant cuts the gene's product short, and no source used here says that one lost"
+    " copy of this gene is enough to cause a disease"
+)
 PASSED_NOTE = (
     "ClinGen rates the gene {}; one copy is read by the other diseases the record names, all"
     " dominant"
@@ -538,6 +545,8 @@ def _claim_placement(
     if mode == "AR":
         names = _first_two(dominance.names)
         named = [DOMINANT_NOTE.format(names)] if names else []
+        if named and dominance.loses and dominance.enough is None:
+            named.append(NOT_BY_LOSS_NOTE)
         # Outside the carrier lists a single het in a recessive gene is no finding.
         if carrier:
             return Kind.FINDING, Topic.CARRIER, named

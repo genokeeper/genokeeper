@@ -3,7 +3,8 @@
 
 Each located association (`evidence.gwas`) is one statement at its panel allele's vid,
 graded on the user's call there by its risk allele's copies (`graded`, from
-`genotype.sites.risk_copies`): one or two a finding, none a non-finding, unknown (only on
+`genotype.sites.risk_copies`): one or two a finding, none a non-finding (for an odds ratio
+under 1 the other way round: none or one a finding, two a non-finding), unknown (only on
 an unknown genotype) unassessed; not countable on a known call (another allele beside a
 reference risk allele; ruling R26) no statement, counted as `other_allele_at_site`. The
 claim names that allele, its copies and which way the study's effect goes
@@ -37,16 +38,29 @@ OTHER_ALLELE = "other_allele_at_site"  # the drop reason of an uncountable assoc
 
 
 def graded(
-    vid: str, risk_allele: str, gt: str | None, dosage: str | None
+    vid: str, risk_allele: str, gt: str | None, dosage: str | None, *, lower: bool
 ) -> tuple[int | None, Kind] | None:
     """An association's risk-allele copies on the call at `vid` (`risk_copies`) and the
-    kind they give; None when they are not countable."""
+    kind they give; None when they are not countable. Of an allele with `lower` odds, the
+    copies of the vid's other allele make the finding (BR-189), and must be countable too."""
     copies = risk_copies(vid, risk_allele, gt, dosage)
     if copies == NOT_COUNTABLE:
         return None
     if copies is None:
         return None, Kind.UNASSESSED
-    return copies, Kind.FINDING if copies else Kind.NON_FINDING
+    higher = copies
+    if lower:
+        other = next(a for a in vid.split(":")[-2:] if a != risk_allele)
+        higher = risk_copies(vid, other, gt, dosage)
+        if higher == NOT_COUNTABLE:
+            return None
+    return copies, Kind.FINDING if higher else Kind.NON_FINDING
+
+
+def lower_odds(measure: object, way: object) -> bool:
+    """Whether the reported allele has the lower odds. Of a beta the store does not hold
+    whether a higher value is unfavourable, so it is graded by the allele's own copies."""
+    return measure == "OR" and way == "lower"
 
 
 @dataclass(frozen=True)
@@ -69,7 +83,9 @@ class GwasSource:
         dropped = dict(self.dropped)
         for a, allele, called, reliability in self.located:
             vid = make_vid(*allele)
-            grade = graded(vid, a.risk_allele, called.gt, called.dosage)
+            way = direction(a.measure, a.value)
+            lower = lower_odds(a.measure, way)
+            grade = graded(vid, a.risk_allele, called.gt, called.dosage, lower=lower)
             if grade is None:
                 dropped[OTHER_ALLELE] = dropped.get(OTHER_ALLELE, 0) + 1
                 continue
@@ -96,7 +112,7 @@ class GwasSource:
                 "trait_efo": ", ".join(a.efo_ids),
                 "risk_allele": a.risk_allele,
                 "risk_allele_copies": copies,
-                "effect_direction": direction(a.measure, a.value),
+                "effect_direction": way,
                 "p_value": a.p_value,
                 "pubmed_id": a.pubmed_id,
                 "study_accession": a.study,
