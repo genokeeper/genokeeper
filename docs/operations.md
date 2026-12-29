@@ -123,7 +123,7 @@ plans for the whole machine ([BR-181](bugs/BR-181.md)).
 
 **"… holds fewer reads than …"** One file of the FASTQ pair ended before the other, for example because a lane was left
 out when its files were joined. It is known only at the end of the alignment, whose result is not kept. Join the files of
-that side again, in the same order as the other's. A lane missing in the middle ends it with bwa's "paired reads have different names".
+that side again, in the same order as the other's. A first or a middle lane missing ends it with bwa's "paired reads have different names".
 
 **"Docker damages files its containers append to"** (Mac only). Before its first container that
 writes, a run appends to test files in a shared folder and reads them back; the bytes differed.
