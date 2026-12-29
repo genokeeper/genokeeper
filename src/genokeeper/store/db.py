@@ -77,6 +77,19 @@ class AccountingError(ValueError):
     """A tool's row accounting does not add up to its input rows."""
 
 
+STORE_NAME = "genokeeper.duckdb"
+OLD_STORE_NAME = "genomelab.duckdb"  # before the project was renamed
+
+
+def store_path(reports: Path) -> Path:
+    """The findings store of the folder `reports`: `STORE_NAME`, or the file under its old
+    name where only that one is there. Nothing is renamed; with both, the new name is the
+    store and `query.open_store` names the other."""
+    old = reports / OLD_STORE_NAME
+    new = reports / STORE_NAME
+    return old if old.is_file() and not new.is_file() else new
+
+
 class StoreTooNew(RuntimeError):
     """The store was written by a newer genokeeper, whose schema this code does not know."""
 

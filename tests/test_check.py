@@ -984,7 +984,7 @@ def test_a_failure_is_announced_at_the_next_check_that_can(tmp_path: Path) -> No
     for d in range(3):
         days.check(d, "cpic", notify=False)
     days.notifier_code = 1
-    assert days.check(3, "cpic") == 1
+    assert days.check(3, "cpic") == 3
     days.notifier_code = 0
     assert days.check(4, "cpic") == 0
     assert days.check(5, "cpic") == 0
@@ -1096,7 +1096,7 @@ def test_command_notifies_once_and_retries_a_failed_notifier(
         return code[0]
 
     monkeypatch.setattr(schedule, "notify", notifier)
-    assert cli.main(["check-updates", "--notify"]) == 1  # the notifier failed
+    assert cli.main(["check-updates", "--notify"]) == 3  # the notifier failed
     assert len(sent) == 1 and "ClinVar" in sent[0]
     assert check.read_state(lab)["notified"] == {}  # type: ignore[index]
     code[0] = 0

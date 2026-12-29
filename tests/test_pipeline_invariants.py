@@ -207,7 +207,7 @@ from genokeeper.pgx.hla import t1k_index
 from genokeeper.pgx.hla_typing import CONFIRM_DQ
 from genokeeper.pgx.pharmcat import PHARMCAT_VERSION, GeneResult, positions_path
 from genokeeper.phasing import IN_TRANS_REASON
-from genokeeper.pipeline import STORE_NAME, RunRefused
+from genokeeper.pipeline import RunRefused
 from genokeeper.pipeline import pgx_inputs as read_pgx_inputs
 from genokeeper.prs import pgsc
 from genokeeper.prs.scores import (
@@ -246,7 +246,7 @@ from genokeeper.sources.repeats import (
 )
 from genokeeper.sources.smn import TWO_COPIES_REASON
 from genokeeper.sources.traits import TRAIT_ALLELES
-from genokeeper.store.db import TABLES, Level, RowType, Validity, connect
+from genokeeper.store.db import STORE_NAME, TABLES, Level, RowType, Validity, connect
 from genokeeper.yhaplogroup import YLEAF_VERSION
 
 pytestmark = pytest.mark.tools

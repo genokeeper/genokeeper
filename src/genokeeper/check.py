@@ -34,6 +34,7 @@ from genokeeper import net, refresh_log
 from genokeeper.config import load_paths
 from genokeeper.evidence.clingen import DOSAGE_FILE, FILE_NAME
 from genokeeper.evidence.gencc import GENCC_FILE
+from genokeeper.exits import Exit
 from genokeeper.lang import Language, language
 from genokeeper.refresh_log import SourceStatus
 
@@ -886,7 +887,7 @@ def run(
     lang: Language = "en",
 ) -> tuple[dict[str, Any], int]:
     """`check`, then (with a `notifier`) announce what is news once, in `lang`: exit code 0,
-    or 1 when the notifier failed (the same text is then tried again at the next check)."""
+    or `Exit.PARTLY` when the notifier failed (the same text is then tried again at the next check)."""
     code = 0
     with _one_check(lab):
         state = check(lab, fetch, now)
@@ -900,7 +901,7 @@ def run(
                     print(
                         "genokeeper check-updates: the notifier failed", file=sys.stderr
                     )
-                    code = 1
+                    code = Exit.PARTLY
     return state, code
 
 

@@ -56,7 +56,7 @@ def ugt1a1_read(
 
 
 def pgx_claim(result: GeneResult) -> str:
-    """The claim JSON of a gene result (schema `genomelab.claim/1`, type
+    """The claim JSON of a gene result (schema `CLAIM_SCHEMA`, type
     `pharmcat_gene`)."""
     return json.dumps(
         {

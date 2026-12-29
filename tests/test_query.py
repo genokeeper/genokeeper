@@ -548,7 +548,8 @@ def test_json_has_exact_keys(con: duckdb.DuckDBPyConnection) -> None:
     )
     result = query(con, None, Filters())
     document = json.loads(json.dumps(result.to_json()))
-    assert set(document) == {"run_id", "versions", "findings", "hidden", "unassessed"}
+    keys = {"format", "run_id", "versions", "findings", "hidden", "unassessed"}
+    assert set(document) == keys
     assert document["unassessed"] == {"total": 0, "by_gene": {}}
     assert document["run_id"] == RUN
     assert document["versions"] == TOOLS
@@ -1027,7 +1028,7 @@ def test_cli_query_nothing_matches_exits_zero(
 def test_cli_show(db: str, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["show", "clinvar:72", "--json", "--db", db]) == 0
     document = json.loads(capsys.readouterr().out)
-    assert set(document) == {"run_id", "finding"}
+    assert set(document) == {"format", "run_id", "finding"}
     assert (document["run_id"], document["finding"]["id"]) == (RUN, "clinvar:72")
     assert main(["show", "clinvar:72", "--db", db]) == 0
     out = capsys.readouterr().out

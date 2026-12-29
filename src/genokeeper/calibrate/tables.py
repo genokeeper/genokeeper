@@ -36,6 +36,7 @@ from genokeeper import containers
 from genokeeper.align import DNBSEQ
 from genokeeper.calibrate import calibration_dir
 from genokeeper.calibrate.table import PLATFORM_KEY
+from genokeeper.exits import Exit
 
 VERSIONS = "versions.json"
 REPORT = "report.txt"
@@ -369,7 +370,8 @@ def calibrate(lab: Path, *, only: str | None, report: bool, threads: int) -> int
     table alone, refused while a table it needs is stale); a table whose builder refuses
     is skipped with one line, and so is every table that needs it. A current table prints
     "<name>: current". With `report`, each built table's report is printed (with `only`,
-    a current one's too). Returns 2 when any table was skipped or refused, else 0."""
+    a current one's too). Returns `Exit.REFUSED` when a table was refused, `PARTLY`
+    where another was built."""
     from genokeeper.pipeline import RunRefused  # the pipeline imports this module
 
     stale = stale_tables(lab)
@@ -398,7 +400,7 @@ def calibrate(lab: Path, *, only: str | None, report: bool, threads: int) -> int
     else:
         names = list(_ordered(set(wanted_tables(lab))))
     skipped: set[str] = set()
-    code = 0
+    refused = built = False
     for name in names:
         if name in skipped:
             continue
@@ -427,8 +429,11 @@ def calibrate(lab: Path, *, only: str | None, report: bool, threads: int) -> int
             print(
                 f"genokeeper calibrate: {name}: {_one_line(e)}{said}", file=sys.stderr
             )
-            code = 2
+            refused = True
             continue
+        built = True
         if report:
             _report(lab, name)
-    return code
+    if refused:
+        return Exit.PARTLY if built else Exit.REFUSED
+    return Exit.DONE

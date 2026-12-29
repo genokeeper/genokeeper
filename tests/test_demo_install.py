@@ -21,7 +21,7 @@ from genokeeper.demo import MANIFEST, REFRESH_LOG_FILE, STORE_FILE
 from genokeeper.demo import install as inst
 from genokeeper.demo.frame import FRAME, FRAME_SUMMARY, TERMS
 from genokeeper.demo.install import QUESTIONS, DemoRefused, install
-from genokeeper.store.db import SCHEMA_VERSION
+from genokeeper.store.db import OLD_STORE_NAME, SCHEMA_VERSION
 
 
 @pytest.fixture(scope="module")
@@ -71,6 +71,23 @@ def test_the_package_pins_a_release_and_its_manifest() -> None:
         "https://github.com/genokeeper/hg002-demo/releases/download/"
     )
     assert base.endswith("/") and re.fullmatch(r"[0-9a-f]{64}", sha256)
+
+
+def test_a_demo_packaged_before_1_0_installs(site: Path, tmp_path: Path) -> None:
+    """Its store is published under the old name (the pinned release's is), and a folder
+    that holds one keeps that name."""
+    served = _copy(site, tmp_path)
+    (served / STORE_FILE).rename(served / OLD_STORE_NAME)
+    manifest = json.loads((served / MANIFEST).read_text())
+    manifest["files"][OLD_STORE_NAME] = manifest["files"].pop(STORE_FILE)
+    (served / MANIFEST).write_text(json.dumps(manifest))
+    reports = tmp_path / "d" / "reports"
+    with serve(served) as base:
+        install(tmp_path / "d", base=base)
+        assert (reports / STORE_FILE).is_file()
+        (reports / STORE_FILE).rename(reports / OLD_STORE_NAME)
+        install(tmp_path / "d", base=base)
+    assert (reports / OLD_STORE_NAME).is_file() and not (reports / STORE_FILE).exists()
 
 
 def test_a_manifest_the_package_does_not_pin_is_refused(

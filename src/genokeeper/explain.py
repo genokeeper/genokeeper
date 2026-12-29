@@ -52,11 +52,13 @@ from genokeeper.evidence.medlineplus import (
     MedlinePlus,
     load_medlineplus,
 )
+from genokeeper.exits import Exit
 from genokeeper.labels import named_conditions
 from genokeeper.lang import LANGUAGES, Language, language
 from genokeeper.parallel import map_until_failure
 from genokeeper.pipeline import _newest_dated
 from genokeeper.query import (
+    DB_HELP,
     HAPLOID_DOSAGE_NOTE,
     Filters,
     RunNotFound,
@@ -66,7 +68,7 @@ from genokeeper.query import (
     query,
 )
 from genokeeper.sources.panel import WITHHELD
-from genokeeper.store.db import Kind, Level, Validity
+from genokeeper.store.db import Kind, Level, Validity, store_path
 
 if TYPE_CHECKING:
     from genokeeper.cli import Subparsers
@@ -742,7 +744,9 @@ def _explain_command(args: argparse.Namespace) -> int:
                 "the dashboard and refresh --explain use these only with"
                 f" GENOKEEPER_MODEL={model} GENOKEEPER_TONE={tone} set"
             )
-        return 1 if counts["failed"] else 0
+        if counts["failed"]:
+            return Exit.PARTLY if counts["written"] else Exit.FAILED
+        return Exit.DONE
     calls = 0
     for finding in findings:
         _, text, path = _planned(finding, medlineplus, args.cache, lang, model, tone)
@@ -771,8 +775,8 @@ def register(subparsers: Subparsers) -> None:
     e.add_argument(
         "--db",
         type=Path,
-        default=reports / "genomelab.duckdb",
-        help="the findings store (default: reports/genomelab.duckdb)",
+        default=store_path(reports),
+        help=DB_HELP,
     )
     e.add_argument("--run", metavar="RUN_ID", help="a run id (default: the latest run)")
     e.add_argument(
@@ -807,7 +811,7 @@ def register(subparsers: Subparsers) -> None:
     )
     e.add_argument(
         "--model",
-        help="the model, a gpt- one through Codex (default: $GENOKEEPER_MODEL, else"
+        help="the model, a gpt- one through Codex (experimental; default: $GENOKEEPER_MODEL, else"
         f" {MODEL})",
     )
     e.add_argument(

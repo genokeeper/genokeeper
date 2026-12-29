@@ -9,6 +9,7 @@ from typing import Any
 # their keys are data. `by_gene` maps a gene (data) to an object whose keys are the
 # contract's.
 CONTRACT = {
+    "format",
     *("run_id", "versions", "findings", "hidden", "finding"),
     *("unassessed", "unassessed_sites"),
     *("unassessed.total", "unassessed.by_gene"),
@@ -181,6 +182,7 @@ _SIDE = (
     *("dosage", "level", "result", "source_version"),
 )
 CHANGES_CONTRACT = {
+    "format",
     *("base", "run", "refresh", "failed", "check", "changes", "research", "note"),
     *("refresh.started", "refresh.ended", "refresh.outcome", "refresh.sources"),
     *("refresh.base_run", "refresh.pre_run", "refresh.run", "refresh.error"),

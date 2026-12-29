@@ -1030,6 +1030,11 @@ def test_explain_exits_1_when_a_call_failed(
     def fail(_: str, **__: Any) -> str:
         raise ExplainError("claude exited 1: Failed to authenticate")
 
+    counts = {"cached": 0, "written": 1, "failed": 2}
+    with monkeypatch.context() as partly:
+        partly.setattr(explainer, "explain", lambda *_a, **_k: counts)
+        assert main(["explain", "--db", str(store)]) == 3
+    capsys.readouterr()
     monkeypatch.setattr(explainer, "ask_model", fail)
     cache = tmp_path / "explanations"
     assert main(["explain", "--db", str(store), "--cache", str(cache)]) == 1

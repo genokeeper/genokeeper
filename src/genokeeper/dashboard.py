@@ -93,6 +93,7 @@ from genokeeper.labels import (
 from genokeeper.lang import LANGUAGES, Language, language
 from genokeeper.medicines import held, medicines, russian_names, searched
 from genokeeper.query import (
+    DB_HELP,
     HAPLOID_DOSAGE_NOTE,
     OWNS_GENE_CALL,
     Filters,
@@ -107,7 +108,7 @@ from genokeeper.query import (
 from genokeeper.schedule import STALE_DAYS
 from genokeeper.sources.research import is_research_layer
 from genokeeper.sources.withheld import CONFIRM_TYPE
-from genokeeper.store.db import Kind, Level, Topic, Validity
+from genokeeper.store.db import Kind, Level, Topic, Validity, store_path
 from genokeeper.weak import blood_tests, weak
 
 if TYPE_CHECKING:
@@ -749,13 +750,13 @@ def write_dashboard(
     banner: Sequence[str] | None = None,
     style: tuple[str, Tone] | None = None,
 ) -> Path:
-    """Write the page for `run_id` (None: the latest run) of `reports/genomelab.duckdb`,
+    """Write the page for `run_id` (None: the latest run) of the store in `reports/`,
     with both tabs and `banner` (`render`'s), to `out` (default `reports/dashboard.html`)
     in `lang` (default `language()`'s), its explanations by `style`'s model in its tone
     (default `explain.style()`'s); return its path. Raises `RunNotFound`."""
     reports = paths.reports
     return _write(
-        reports / "genomelab.duckdb",
+        store_path(reports),
         run_id,
         reports / "explanations",
         out if out is not None else reports / "dashboard.html",
@@ -793,8 +794,8 @@ def register(subparsers: Subparsers) -> None:
     d.add_argument(
         "--db",
         type=Path,
-        default=reports / "genomelab.duckdb",
-        help="the findings store (default: reports/genomelab.duckdb)",
+        default=store_path(reports),
+        help=DB_HELP,
     )
     d.add_argument("--run", metavar="RUN_ID", help="a run id (default: the latest run)")
     d.add_argument(

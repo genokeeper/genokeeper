@@ -56,6 +56,8 @@ from genokeeper.sources.research import is_research_layer
 from genokeeper.sources.smn import SMN_TOOL
 from genokeeper.sources.yleaf import YLEAF_TOOL
 from genokeeper.store.db import (
+    OLD_STORE_NAME,
+    STORE_NAME,
     Kind,
     Level,
     StoreTooNew,
@@ -63,6 +65,7 @@ from genokeeper.store.db import (
     Topic,
     Validity,
     check_schema_version,
+    store_path,
 )
 
 if TYPE_CHECKING:
@@ -97,6 +100,9 @@ _REASONS = (
     "text",
 )
 RESEARCH_ASSOCIATION = "research_association"
+# The number of the JSON's shape in `query`, `show`, `genotype` and `changes`, their first
+# key: a promised field that goes or changes meaning (docs/stable-interface.md) makes it 2.
+JSON_FORMAT = 1
 UNASSESSED_PREFIX = "unassessed:"
 # Why an unassessed claim's genotype is unknown: its call's first warning that starts with
 # this, else `NO_CALL_REASON` when it has no call row.
@@ -176,7 +182,8 @@ class QueryResult:
     coverage: dict[str, Any] | None = None
 
     def to_json(self) -> dict[str, Any]:
-        document = {
+        document: dict[str, Any] = {
+            "format": JSON_FORMAT,
             "run_id": self.run_id,
             "versions": self.versions,
             "findings": self.findings,
@@ -741,6 +748,12 @@ def open_store(path: Path, *, files: bool = False) -> duckdb.DuckDBPyConnection:
     except (StoreTooNew, StoreTooOld) as e:
         con.close()
         raise RunNotFound(str(e)) from e
+    if path.name == STORE_NAME and (old := path.with_name(OLD_STORE_NAME)).is_file():
+        print(
+            f"genokeeper: reading {path}, not {old} beside it, a store under its name"
+            f" before 1.0; --db {old} reads that one",
+            file=sys.stderr,
+        )
     return con
 
 
@@ -843,7 +856,7 @@ def _show_command(args: argparse.Namespace) -> int:
         )
         return 1
     if args.json:
-        document = {"run_id": run, "finding": finding}
+        document = {"format": JSON_FORMAT, "run_id": run, "finding": finding}
         print(json.dumps(document, indent=2, ensure_ascii=False))
     else:
         print(f"run {run}")
@@ -851,12 +864,15 @@ def _show_command(args: argparse.Namespace) -> int:
     return 0
 
 
+DB_HELP = f"the findings store (default: reports/{STORE_NAME})"
+
+
 def _common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--db",
         type=Path,
-        default=load_paths().reports / "genomelab.duckdb",
-        help="the findings store (default: reports/genomelab.duckdb)",
+        default=store_path(load_paths().reports),
+        help=DB_HELP,
     )
     parser.add_argument(
         "--run", metavar="RUN_ID", help="a run id (default: the latest run)"

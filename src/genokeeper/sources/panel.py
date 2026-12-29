@@ -39,7 +39,7 @@ from genokeeper.store.db import Kind, Level, Topic
 CLAIMS_TOOL = "clinvar"
 # Written into every stored claim since before the rename to genokeeper; a new name would be
 # a new schema, read beside this one.
-CLAIM_SCHEMA = "genomelab.claim/1"
+CLAIM_SCHEMA = "genokeeper.claim/1"
 # The claim key of what a calibration table withheld (`withheld_entry`, `sources.withheld`).
 WITHHELD = "withheld"
 # The claim key of the record's diseases that need two copies, on a row about one.
@@ -76,7 +76,7 @@ def clinvar_claim(
     two_copies: str | None = None,
     drugs: Sequence[str] = (),
 ) -> str:
-    """The claim JSON of a ClinVar germline statement (schema `genomelab.claim/1`);
+    """The claim JSON of a ClinVar germline statement (schema `CLAIM_SCHEMA`);
     `two_copies` are the diseases that need two on a row about one (`Heading`), and `drugs`
     those it is about, as a gene result of PharmCAT's has them."""
     return json.dumps(
