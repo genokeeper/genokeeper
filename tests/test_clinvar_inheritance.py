@@ -18,6 +18,7 @@ from genokeeper.evidence.clinvar import (
     GENOTYPE_REASON,
     INHERITANCE_REASON,
     MATERNAL_REASON,
+    NOT_BY_LOSS_NOTE,
     NOT_RULED_OUT_NOTE,
     ONE_COPY_NOTE,
     ONE_LOST_COPY_NOTES,
@@ -125,6 +126,13 @@ def test_a_mixed_record_stays_carrier_and_names_the_dominant_disease() -> None:
         " Palmoplantar keratoderma with deafness syndrome"
     )
     assert grade.reason == DOMINANT_NOTE.format(names)
+    # 35delG truncates, and ClinGen does not call one lost copy of GJB2 enough (BR-216).
+    cut = replace(_of("GJB2", MIXED_IDS, MIXED_NAMES), loses=True)
+    short = _grade("GJB2", dominance=cut)
+    assert replace(short, reason=grade.reason) == grade
+    assert short.reason == f"{grade.reason}; {NOT_BY_LOSS_NOTE}"
+    scored = _grade("GJB2", dominance=replace(cut, enough=("deafness",)))
+    assert NOT_BY_LOSS_NOTE not in str(scored.reason)
     assert (
         _grade("GJB2", "2", dominance=_of("GJB2", MIXED_IDS, MIXED_NAMES)).reason
         is None

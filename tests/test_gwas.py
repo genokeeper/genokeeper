@@ -337,6 +337,39 @@ def test_kinds_and_copies_from_the_call(tmp_path: Path) -> None:
     assert json.loads(accounting[4]) == {"not_in_panel": 1, "other_allele_at_site": 7}
 
 
+@pytest.mark.parametrize(
+    ("risk", "called", "expected"),
+    [
+        ("A", _called("0/0", "0"), ("finding", 0)),
+        ("A", _called("0/1", "1"), ("finding", 1)),
+        ("A", _called("1/1", "2"), ("non_finding", 2)),
+        ("C", _called("0/0", "0"), ("non_finding", 2)),
+        ("C", _called("1", "1"), ("finding", 0)),
+        ("A", _called(None, "unknown", NOCALL_REASON), ("unassessed", None)),
+        ("A", _called("0/2", "0", OTHER), None),  # neither odds are the study's
+    ],
+)
+def test_a_lower_odds_allele_is_a_finding_by_the_other_ones_copies(
+    tmp_path: Path, risk: str, called: Called, expected: tuple[str, Any] | None
+) -> None:
+    """BR-189, with `check_calls` on the stored run."""
+    lower = replace(_association(102, risk), measure="OR", value=0.79)
+    con, run_id = _store(tmp_path, [(lower, C_A, called)])
+    found = [
+        (s["kind"], json.loads(s["claim"])["risk_allele_copies"])
+        for s in _statements(con, run_id).values()
+    ]
+    assert found == ([] if expected is None else [expected])
+
+
+def test_a_beta_stays_graded_by_the_reported_allele(tmp_path: Path) -> None:
+    """The store does not hold whether a higher value is unfavourable."""
+    fall = replace(_association(102, "A"), measure="beta", value=-0.2)
+    con, run_id = _store(tmp_path, [(fall, C_A, _called("0/0", "0"))])
+    (statement,) = _statements(con, run_id).values()
+    assert statement["kind"] == "non_finding"
+
+
 def test_query_reads_every_topic_of_the_run(tmp_path: Path) -> None:
     """The regression of Task 34: no unassessed claim on a known call reaches a query."""
     con, run_id = _store(tmp_path, LOCATED)

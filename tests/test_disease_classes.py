@@ -14,7 +14,12 @@ from fixtures.faf_mini import write_faf_table
 
 from genokeeper.config import load_grading
 from genokeeper.evidence.clingen import Curation
-from genokeeper.evidence.clinvar import ABOVE_BS1_NOTE, FACTOR_V_LEIDEN_NOTE
+from genokeeper.evidence.clinvar import (
+    ABOVE_BS1_NOTE,
+    FACTOR_V_LEIDEN_NOTE,
+    UNREVIEWED_DISEASE,
+    stars,
+)
 from genokeeper.evidence.frequency import FafTable
 from genokeeper.genelists import load_gene_lists
 from genokeeper.genotype.gvcf import Called
@@ -33,6 +38,7 @@ from genokeeper.store.db import Level, RowType
 
 LISTS = load_gene_lists()
 PANEL = "reviewed_by_expert_panel"
+ONE = "criteria_provided,_single_submitter"
 TWO = "criteria_provided,_multiple_submitters,_no_conflicts"
 GENES = {17626: "CACNA1S", 53365: "CFTR", 432: "DPYD", 642: "F5", 12984: "RYR1"}
 # The curation of each disease the list names, in the files of 2026-12-13: ClinGen's, and
@@ -100,8 +106,10 @@ def test_the_packaged_list() -> None:
     genes = Counter(
         x.split("\t")[1] for x in text.splitlines() if x[0] not in "#v" and x
     )
-    assert genes == {"DPYD": 6, "CFTR": 5, "CACNA1S": 2, "RYR1": 2, "F5": 1}
-    assert len(classes) == 16 and set(GENES) <= set(classes)
+    reviewed = {n: c for n, [c, *_] in classes.items() if stars(c.clnrevstat) > 1}
+    assert genes == {"DPYD": 8, "CFTR": 5, "CACNA1S": 2, "RYR1": 2, "F5": 1, "EGFR": 5,
+                     "MT-RNR1": 3, "KCNJ11": 1, "ALDH2": 1, "SLCO1B1": 1, "SLC19A1": 1}  # fmt: skip
+    assert len(reviewed) == 16 and set(GENES) <= set(reviewed)
     # Conflicting for cystic fibrosis itself, though two stars for a CFTR-related disorder.
     assert not {53688, 35866} & set(classes)
 
@@ -225,12 +233,33 @@ def test_a_listed_cftr_variant_pairs_with_another(
     assert rows["clinvar:53365"] == before["clinvar:53365"]
 
 
+def test_a_class_of_few_stars_is_stated_and_draws_no_conclusion(tmp_path: Path) -> None:
+    """BR-217: DPYD 435, no star, beside an ordinary pathogenic record of the gene: it is
+    unassessed when carried, and is no half of a pair."""
+    found = _claims(tmp_path, (435, "DPYD", "drug_response"), (7, "DPYD", "Pathogenic"))
+    for dosage, kind in (
+        ("0", "non_finding"),
+        ("1", "unassessed"),
+        ("2", "unassessed"),
+    ):
+        row = _rows(_collect(tmp_path, found, dosage))["clinvar:435:RCV000000464"]
+        assert row["kind"] == kind and row["actionable"] is False
+        assert str(row["reason"]).startswith(UNREVIEWED_DISEASE) is (dosage != "0")
+    collected = [_collect(tmp_path, found, "1")]
+    assert candidate_pairs(collected, LISTS, {"DPYD": "AR"}, lambda *_: False) == []
+    after = promote_compound_hets(collected, LISTS, {"DPYD": "AR"}, lambda *_: False)
+    alone = [_collect(tmp_path, _claims(tmp_path, (7, "DPYD", "Pathogenic")), "1")]
+    (apart,) = promote_compound_hets(alone, LISTS, {"DPYD": "AR"}, lambda *_: False)
+    both, one = (_rows(c)["clinvar:7"] for c in (after[0], apart))
+    assert (both["kind"], both["reason"]) == (one["kind"], one["reason"])
+
+
 HEADER = "variation_id\tgene\trcv\tclnsig\tclnrevstat\tmondo\tcondition\tvcv\n"
 GOOD = f"1\tA\tRCV000000001\tPathogenic\t{TWO}\tMONDO:0000001\tX\tVCV000000001.1\n"
 
 
 def test_a_well_formed_list_is_read() -> None:
-    (only,) = parse_disease_classes(HEADER + GOOD).values()
+    ((only,),) = parse_disease_classes(HEADER + GOOD).values()
     assert only.disease_ids == "MONDO:MONDO:0000001"
 
 
@@ -241,10 +270,17 @@ def test_a_well_formed_list_is_read() -> None:
         HEADER + GOOD + GOOD,
         HEADER + GOOD.replace("\tVCV000000001.1", ""),
         HEADER + GOOD.replace("Pathogenic", "drug_response"),
-        HEADER + GOOD.replace(TWO, "criteria_provided,_single_submitter"),
+        HEADER + GOOD + GOOD.replace("RCV000000001", "RCV000000002").replace(TWO, ONE),
         HEADER + GOOD.replace("MONDO:0000001", "OMIM:1"),
     ],
-    ids=["no header", "duplicate", "short", "class", "one star", "no MONDO ID"],
+    ids=[
+        "no header",
+        "duplicate",
+        "short",
+        "class",
+        "one star beside two",
+        "no MONDO ID",
+    ],
 )
 def test_a_malformed_list_is_refused(text: str) -> None:
     with pytest.raises(ValueError):

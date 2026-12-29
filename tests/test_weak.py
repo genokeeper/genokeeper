@@ -5,9 +5,14 @@ from typing import Any
 import pytest
 
 from genokeeper.dashboard import messages, names
+from genokeeper.evidence.clinvar import (
+    NO_CONCLUSION,
+    UNREVIEWED_DISEASE,
+    UNREVIEWED_DRUG,
+)
 from genokeeper.lang import LANGUAGES
 from genokeeper.prs.scores import load_research_scores, load_scores
-from genokeeper.weak import REPEATS, _reasons, weak
+from genokeeper.weak import REPEATS, TESTS, _reasons, weak
 
 NOT_COVERED = "not covered: false call in calibration"
 SCORE = {"decile": 3, "percentile": 22.0, "match_rate": 0.99}
@@ -103,6 +108,26 @@ def test_anything_not_listed_stays_hidden(row: dict[str, Any]) -> None:
     assert weak([row]) == []
 
 
+def _clinvar(reason: str | None, condition: str, level: str, kind: str = "unassessed") -> dict[str, Any]:  # fmt: skip
+    claim = {"type": "clinvar_germline", "condition": condition}
+    return {"id": "clinvar:1", "kind": kind, "gene": "GENE1", "claim": claim, "effect": None,
+            "marker": {"rsid": "rs1", "grch38": "GRCh38:chr1:5:A:G"}, "sources": [{"source": "clinvar"}],
+            "validity": {"reason": reason, "source_level": level}}  # fmt: skip
+
+
+def test_clinvars_unreviewed_classes_have_their_line() -> None:
+    """BR-217: a medicine's record without a star, and a disease's class of few; one beside
+    ClinPGx's annotations, or a reviewed one, has a row of its own and no line here."""
+    drug = _clinvar(UNREVIEWED_DRUG, "Tramadol_response_-_Efficacy|tramadol_response|not_provided", "drug_response (0★)")  # fmt: skip
+    gilbert = _clinvar(f"{UNREVIEWED_DISEASE}; no assertion criteria", "Gilbert_syndrome", "Pathogenic (0★)")  # fmt: skip
+    assert weak([drug]) == [{"id": "clinvar:1", "group": "drug_unreviewed", "name": "GENE1 rs1", "drugs": ["tramadol"]}]  # fmt: skip
+    [line] = weak([gilbert])
+    assert line["class"] == {"condition": "Gilbert_syndrome", "level": "Pathogenic (0★)"}  # fmt: skip
+    assert (line["group"], line["test"]) == ("disease_unreviewed", TESTS["Gilbert_syndrome"])  # fmt: skip
+    for reason, kind in ((f"{NO_CONCLUSION}1 (level 3: x)", "unassessed"), (UNREVIEWED_DRUG, "finding"), (None, "unassessed")):  # fmt: skip
+        assert weak([_clinvar(reason, "x_response", "drug_response (0★)", kind)]) == []  # fmt: skip
+
+
 def test_every_research_score_says_why_it_is_weak() -> None:
     """Each has its one reason, and every reason a line can carry is a heading in each
     language; a score this version no longer lists reads as not chosen."""
@@ -116,6 +141,8 @@ def test_every_research_score_says_why_it_is_weak() -> None:
         "insertion",
         "mito",
         "repeat_same_length",
+        "drug_unreviewed",
+        "disease_unreviewed",
     }
     for lang in LANGUAGES:
         assert set(messages(lang)["weak_groups"]) == reasons

@@ -282,6 +282,12 @@ def test_a_claim_is_filed_under_the_gene_of_its_own_disease(tmp_path: Path) -> N
         (9000004, 47809153, ("MSH6", "FBXO11"), "not_provided",
          "SO:0001627|intron_variant", "MSH6"),
         (9000005, 47808144, ("MSH6", "LOC129933706"), "not_provided", NONSENSE, "MSH6"),
+        # Up to 20 bases past the last exon, which ends at 47806953; none packaged for the gene.
+        (9000006, 47806973, ("MSH6", "FBXO11"), "not_provided", NONSENSE, "MSH6"),
+        (9000007, 47806974, ("MSH6", "FBXO11"), "not_provided", NONSENSE, "FBXO11"),
+        (9000008, 47808144, ("NOEXONS", "FBXO11"), "not_provided", NONSENSE, "NOEXONS"),
+        # Another gene's name that ends in this one's.
+        (9000009, 47806300, ("MSH6", "FBXO11"), "LFBXO11-related_disorder", NONSENSE, "MSH6"),
     ],
 )  # fmt: skip
 def test_a_record_of_no_curated_disease_goes_by_its_name_or_its_exon(

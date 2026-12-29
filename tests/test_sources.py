@@ -10,6 +10,7 @@ import duckdb
 import pytest
 from fixtures.clingen_mini import write_gene_validity
 from fixtures.faf_mini import write_faf_table
+from fixtures.pairs import unnamed
 from fixtures.promotion_mini import INHERITANCE, haploid, promotion_rows
 
 from genokeeper import pipeline
@@ -122,7 +123,7 @@ def test_promotion_is_pure() -> None:
         row.statement["statement_id"]: (
             row.statement["kind"],
             row.statement["topic"],
-            row.statement["reason"],
+            unnamed(row.statement["reason"]),
         )
         for c in out
         for row in c.rows
@@ -235,10 +236,13 @@ def test_third_source_needs_no_run_change(tmp_path: Path) -> None:
     assert _accounting(con, run_id) == {
         tool: (2, 1, 0, 0, 0, {"skipped": 1}) for tool in ("first", "second", "third")
     }
-    assert con.execute(
+    stored = con.execute(
         "SELECT statement_id, kind, reason FROM statement WHERE run_id = ? ORDER BY 1",
         [run_id],
-    ).fetchall() == [(f"clinvar:{n}", "finding", REASON) for n in (1, 2, 3)]
+    ).fetchall()
+    assert [(sid, kind, unnamed(why)) for sid, kind, why in stored] == [
+        (f"clinvar:{n}", "finding", REASON) for n in (1, 2, 3)
+    ]
     assert con.execute(
         "SELECT count(*) FROM variant WHERE run_id = ?", [run_id]
     ).fetchone() == (3,)
@@ -355,6 +359,10 @@ def test_one_copy_of_a_lifted_claim_follows_the_disease_that_lifted_it(
     called.append(replace(called[0], gt="1/1", dosage="2"))
     one, two = (grade_claim(claim, c, ctx, None) for c in called)
     assert (one.kind, two.kind, two.level) == ("non_finding", "finding", "strong")
+    # By a general name alone (BR-215): one step lower than by the disease itself.
+    general = replace(claim, disease_ids="MONDO:MONDO:0016419|.",
+                      condition="Familial_cancer_of_breast|RAD50-related_disorder")  # fmt: skip
+    assert grade_claim(general, called[1], ctx, None).level == "moderate"
 
 
 LONG_QT, JERVELL = "MONDO:0013372", "MONDO:0012871"
@@ -416,8 +424,8 @@ def _paired(
         (
             *(s[k] for k in keys),
             REASON
-            if str(s["reason"]).endswith(REASON)
-            else str(s["reason"]).split("; ")[-1],
+            if str(unnamed(s["reason"])).endswith(REASON)
+            else str(unnamed(s["reason"])).split("; ")[-1],
         )
         for s in found
     ]

@@ -41,7 +41,7 @@ import duckdb
 
 from genokeeper.calls import NEEDS_READS, OLDER_SCALE_NOTE, built_from, depth_said
 from genokeeper.config import repo_folder
-from genokeeper.evidence.clinvar import NO_CONCLUSION
+from genokeeper.evidence.clinvar import NO_VERDICT
 from genokeeper.evidence.pgx import GENE_UNRESOLVED
 from genokeeper.insertions import INSERTIONS_TOOL
 from genokeeper.labels import labels
@@ -510,7 +510,7 @@ def unassessed_reason(site: dict[str, Any]) -> str:
                 f" {GENE_UNRESOLVED!r} warning: the store is inconsistent"
             )
         return unresolved
-    if NO_CONCLUSION in stored:
+    if NO_VERDICT in stored:
         return stored
     warnings = site["reliability"]["warnings"]
     if warnings is None:

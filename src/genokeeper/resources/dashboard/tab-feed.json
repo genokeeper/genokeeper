@@ -76,7 +76,9 @@
       "blood": "Blood groups read from DNA, never checked against a known answer; not for transfusion, a blood bank decides",
       "amy1": "Gene copies: right on both libraries of one person, no answer on another",
       "insertion": "Insertions never measured; others here are false more than 99 times in 100",
-      "mito": "Unconfirmed variants in only a part of the mitochondrial DNA"
+      "mito": "Unconfirmed variants in only a part of the mitochondrial DNA",
+      "drug_unreviewed": "ClinVar's records on a medicine that no reviewer gave a star: they do not say which genotype they mean or in which direction",
+      "disease_unreviewed": "ClinVar's classes for a disease with one review star or none, on variants it lists under a medicine"
     },
     "ru": {
       "lab_test": "Оценки того, что измеряет анализ крови. Это не анализ крови: ваше значение покажет только лаборатория",
@@ -96,7 +98,9 @@
       "blood": "Группы крови прочитаны по ДНК и ни разу не сверены с известным ответом; не для переливания, решает станция переливания крови",
       "amy1": "Число копий гена: верно в обеих библиотеках одного человека, у другого ответа не было",
       "insertion": "Вставки, точность которых не измерена; другие вставки здесь ложны чаще чем в 99 случаях из 100",
-      "mito": "Неподтверждённые варианты, которые есть только в части митохондриальной ДНК"
+      "mito": "Неподтверждённые варианты, которые есть только в части митохондриальной ДНК",
+      "drug_unreviewed": "Записи ClinVar о препарате без единой звезды проверки: в них не сказано, о каком генотипе речь и в какую сторону он влияет",
+      "disease_unreviewed": "Оценки ClinVar для болезни с одной звездой проверки или без неё, у вариантов, которые записаны там под препаратом"
     }
   },
   "weak_part": {"en": "{share} of the score read", "ru": "прочитано {share} оценки"},
