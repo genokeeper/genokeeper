@@ -85,6 +85,8 @@ calibration tables first (below).
   your run knows: a result that matters for it, a research note, read only in part, gene not read, or a typical result.
   A gene that was not read is never called typical: for codeine, no answer on CYP2D6 reads "gene not read". A medicine
   that is not in the list was not checked, and the page says so. It gives no dose and no advice.
+- On the Russian page, medicines, drug-response phenotypes ("Intermediate Metabolizer") and the names of tests now read
+  in Russian, and the search finds them in either language. Genes and alleles stay as the source writes them.
 - **Each row on the dashboard says how accurate it is and which ordinary test answers better**: the measured chance
   that the reading is wrong, or that nobody measured it, and, for example, a cholesterol blood test beside the
   cholesterol score or MLPA beside a deletion.

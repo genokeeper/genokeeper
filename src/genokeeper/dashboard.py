@@ -51,6 +51,7 @@ import re
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, replace
+from functools import cache
 from importlib.resources import files
 from importlib.resources.abc import Traversable
 from itertools import product
@@ -83,7 +84,7 @@ from genokeeper.explain import style as explain_style
 from genokeeper.history import Change, ChangeKind, Dates, Snapshot
 from genokeeper.labels import PLACEHOLDERS, sensitive
 from genokeeper.lang import LANGUAGES, Language, language
-from genokeeper.medicines import medicines
+from genokeeper.medicines import medicines, russian_names
 from genokeeper.query import (
     HAPLOID_DOSAGE_NOTE,
     OWNS_GENE_CALL,
@@ -168,6 +169,16 @@ def messages(lang: Language) -> dict[str, Any]:
         key: own[key] if entry[lang] is None else entry[lang]
         for key, entry in catalog().items()
     }
+
+
+@cache
+def names() -> dict[Language, dict[str, str]]:
+    """The sources' English terms, in lower case, in each other language: the lines of
+    `resources/names_ru.tsv` and the medicines' names."""
+    text = files("genokeeper").joinpath("resources", "names_ru.tsv").read_text("utf-8")
+    lines = [line for line in text.splitlines() if not line.startswith("#")][1:]
+    terms = [line.split("\t") for line in lines]
+    return {"ru": {name.lower(): ru for name, ru in terms} | russian_names()}
 
 
 def _key(f: Filters) -> str:
@@ -461,7 +472,8 @@ def payload(
     and `changes`, the Changes tab's, from `reports/snapshots` and the refresh log in
     `lab` (without `reports`, no comparison); `excluded`, the run's exclusions; `screened`,
     its other stage-3 watch items, each with its explanations, and non-findings; `medicines`,
-    the Medicines tab's lines."""
+    the Medicines tab's lines; `names`, the sources' terms in
+    Russian."""
     dates = history.dates(reports / "snapshots", run_id) if reports is not None else {}
     # The run read once; every view filters it.
     loaded = load(con, run_id, dates if reports is not None else None)
@@ -488,6 +500,8 @@ def payload(
             call.get("phenotype"),
         ]
         fields = text_fields(finding) + [str(r) for r in results if r is not None]
+        known = names().values()
+        fields += [n[f.lower()] for n in known for f in fields if f.lower() in n]
         fields += [e[k] for e in found.values() for k in ("title", "text")]
         # One field per line, so that a search never matches across two of them; the
         # page reads the typed text as `searchable` does.
@@ -543,6 +557,7 @@ def payload(
     return {
         "lang": lang,
         "messages": texts,
+        "names": names(),
         "run_id": loosest.run_id,
         "versions": loosest.versions,
         "items": {finding["id"]: _item(finding) for finding in loosest.findings},
