@@ -60,10 +60,10 @@ from genokeeper.sources.prs import (
     RESEARCH_SOURCE_LEVEL,
     SEX_UNDETERMINED,
     WEAK_REASON,
-    _unreadable,  # pyright: ignore[reportPrivateUsage]
     WITHHELD_SIGNIFICANCE,
     PrsSource,
     ResearchScoreSource,
+    _unreadable,  # pyright: ignore[reportPrivateUsage]
     decile,
     prs_validity,
 )
