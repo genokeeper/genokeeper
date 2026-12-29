@@ -1044,11 +1044,15 @@ clopidogrel?", "what is my CYP2D6?") is answered with `--topic drugs` (add `--ge
   its antiepileptics) is a gene-level statement with no marker: its `genotype_label` is
   PharmCAT's diplotype (`*4/*6`), never a genotype of two bases. Its text speaks of pairs, so
   `text` is only the sentence that is about this pair, with ClinPGx's caveat after it
-  ("However, conflicting evidence has been reported."); say the caveat. The direction is read
-  only for a risk of a toxic reaction (a non-finding for an HLA type the person does not carry, with no
-  text), and only where OptiType and T1K agree on the type (else unassessed, "the two HLA callers do not agree"); for any other the reason says "direction unclear", with no sentence and the page: say
-  that it is unclear and why, and never read a direction into how a drug is handled. The reason also
-  gives ClinPGx's level in its own words ("a moderate level of evidence"): say it.
+  ("However, conflicting evidence has been reported."); say the caveat. Which sentence is about
+  the pair was read by hand into a table keyed by the text's hash; an annotation any of whose texts is not in it is
+  unassessed ("genokeeper has not read this ClinPGx annotation's texts"), never "you do not carry the HLA type". The direction is the sentence's
+  own, for a risk of a harm: "less favourable" (a finding) or "more favourable"; an HLA type the
+  person does not carry is a non-finding with no text, read only where OptiType and T1K agree on
+  the type (else unassessed, "the two HLA callers do not agree"). Where the sentence is about how a
+  drug is handled the reason says "direction unclear" and `text` is the sentence for the pair: show
+  it, say that it is unclear and why, and never read a direction into how a drug is handled. The
+  reason also gives ClinPGx's level in its own words ("a moderate level of evidence"): say it.
   Where PharmCAT gives no single diplotype with a phenotype for the gene, none of this is
   matched. For F2 and F5, PharmCAT's
   `pharmcat:<gene>` holds the gene call with no drugs (`claim.drugs` empty): name the call,
