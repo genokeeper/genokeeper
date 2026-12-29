@@ -9,6 +9,8 @@ release (2026-12-05) and says which of its texts the table has no entry for.
 
 import csv
 import json
+import shutil
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 
@@ -38,6 +40,7 @@ from genokeeper.pipeline import check_calls
 from genokeeper.query import Filters, query, unassessed_reason
 from genokeeper.sources import Collected, write_collected
 from genokeeper.sources.pharmgkb import (
+    ALLELE_NO_CLASS,
     HLA_CALLERS_DIFFER,
     NO_DIPLOTYPE,
     NO_PAIR_TEXT,
@@ -76,6 +79,12 @@ HANDLING = _text(
     " alleles.",
     CAVEAT,
 )
+# A text for every copy number from two up of an allele, as ClinPGx writes CYP2D6's.
+COPIES = _text(
+    "Patients with the CYP2D6*1xN allele in combination with a normal function allele may"
+    " have increased clearance of the drug as compared to patients with two normal function"
+    " alleles."
+)
 LOWER = _text("Patients with the NAT2*5 allele may have a decreased risk of rash.")
 # One annotation of three HLA types, as ClinPGx writes sulfamethoxazole/trimethoprim.
 TYPES = {
@@ -86,7 +95,7 @@ TYPES = {
     for t in "123"
 }
 # The annotation each invented text belongs to, in the invented table.
-IDS = {PAIR: "7", CARRIER: "8", HANDLING: "9", LOWER: "11"}
+IDS = {PAIR: "7", CARRIER: "8", HANDLING: "9", LOWER: "11", COPIES: "13"}
 
 
 def _ann(
@@ -123,24 +132,32 @@ def table(monkeypatch: pytest.MonkeyPatch) -> None:
         digest(PAIR): [parse_row("*5+*6;*5+*5", "less", "0,1")],
         digest(HANDLING): [parse_row("*1+normal", "none", "0,1")],
         digest(LOWER): [parse_row("*5+*6", "more", "0")],
+        digest(COPIES): [parse_row("*1xN+normal", "none", "0")],
     }
     found |= {
         digest(t): [parse_row(f"*99:0{k}+*", "less", "0")] for k, t in TYPES.items()
     }
     members = {
-        "7": {digest(PAIR)},
-        "8": {digest(CARRIER)},
-        "9": {digest(HANDLING)},
-        "10": {digest(PAIR), digest(LOWER)},
-        "11": {digest(LOWER)},
-        "12": {digest(t) for t in TYPES.values()},
+        "7": {("*5", digest(PAIR))},
+        "8": {("*99:01", digest(CARRIER))},
+        "9": {("*1", digest(HANDLING))},
+        "10": {("*5", digest(PAIR)), ("*4", digest(LOWER))},
+        "11": {("*5", digest(LOWER))},
+        "13": {("*1xN", digest(COPIES))},
+        "12": {(f"*99:0{k}", digest(t)) for k, t in TYPES.items()},
     }
     monkeypatch.setattr(star_alleles, "readings", lambda: found)
     monkeypatch.setattr(star_alleles, "members", lambda: members)
     monkeypatch.setattr(
         star_alleles,
         "functions",
-        lambda: {("CYP2C19", "*1"): "normal", ("CYP2C19", "*2"): "no"},
+        lambda: {
+            ("CYP2C19", "*1"): "normal",
+            ("CYP2C19", "*2"): "no",
+            ("CYP2D6", "*1"): "normal",
+            ("CYP2D6", "*1x2"): "increased",
+            ("CYP2D6", "*1x≥3"): "increased",
+        },
     )
 
 
@@ -214,6 +231,38 @@ def test_a_text_that_is_not_in_the_table_is_unread(tmp_path: Path) -> None:
     changed = CARRIER.replace("increased", "greatly increased")
     assert unread(_read(_ann("HLA-B", "*99:01", changed, id="8"), tmp_path))
     assert not unread(_read(_ann("HLA-B", "*99:01", CARRIER), tmp_path))
+
+
+def test_a_known_text_under_a_new_key_or_a_type_with_no_row_is_unread(
+    tmp_path: Path,
+) -> None:
+    """L1 of the delta review of PR 214: the keys and the variant are held to the table
+    too, so a carrier of a type the table has no row for is never 'not carried'."""
+    rows = [(f"*99:0{k}", t) for k, t in TYPES.items()]
+    assert not unread(_read(_types(*rows), tmp_path))
+    first = TYPES["1"]
+    assert unread(_read(_types(*rows[:2], ("*99:04", first)), tmp_path))  # a new key
+    named = replace(_types(*rows), variant="HLA-B*99:01, HLA-B*99:02, HLA-B*99:04")
+    assert unread(_read(named, tmp_path))  # a type named, no row
+
+
+def test_a_dose_gives_the_same_reason_whether_it_takes_one_text_or_all(
+    tmp_path: Path,
+) -> None:
+    """L3: the reason of an annotation whose only text, or one of three, speaks of a dose."""
+    dose = (
+        "Patients given a dose of 5 mg per kg of the drug may have an increased risk."
+    )
+    one = _types(("*99:01", dose))
+    some = _types(("*99:01", TYPES["1"]), ("*99:02", TYPES["2"]), ("*99:03", dose))
+    for ann in (one, some):
+        s = _statement(
+            tmp_path,
+            ann,
+            _result("HLA-B", "*38:01/*07:02", "*15:02 negative"),
+            _hla("*38:01/*07:02", "*38:01/*07:02"),
+        )
+        assert TEXT_NOT_READ in str(s["reason"]) and NO_TEXT not in str(s["reason"])
 
 
 def test_keys_of_star_alleles_are_kept_as_written(tmp_path: Path) -> None:
@@ -401,6 +450,41 @@ def test_a_sentence_on_how_a_drug_is_handled_is_shown_with_no_direction(
 
 
 @pytest.mark.parametrize(
+    ("diplotype", "matched"),
+    [
+        ("*1x2/*1", True),  # two copies of *1, with a normal function allele
+        ("*1/*1x≥3", True),  # three or more
+        ("*1/*1", False),  # one copy each: the text is about *1xN
+        ("*1x2/*1x2", False),  # no normal function allele in the pair
+    ],
+)
+def test_a_text_for_xn_is_about_every_copy_number_of_two_or_more(
+    tmp_path: Path, diplotype: str, matched: bool
+) -> None:
+    read = _read(_ann("CYP2D6", "*1xN", COPIES, "Metabolism/PK"), tmp_path)
+    first, second = diplotype.split("/")
+    assert (read_pair(read, (first, second)) is not None) is matched
+
+
+def test_an_allele_with_no_function_class_leaves_the_pair_undecided(
+    tmp_path: Path,
+) -> None:
+    """An allele of unknown or uncertain function is not 'typical': where the sentences speak
+    of classes the pair is not read, which is not 'no sentence is about your pair'."""
+    ann = _ann("CYP2D6", "*1xN", COPIES, "Metabolism/PK")
+    unknown = _statement(tmp_path, ann, _result("CYP2D6", "*1/*12"))
+    assert unknown["kind"] == "unassessed"
+    assert (
+        ALLELE_NO_CLASS in str(unknown["reason"]) and ALLELE_NO_CLASS in NOT_CONCLUDED
+    )
+    known = _statement(tmp_path, ann, _result("CYP2D6", "*1/*1"))
+    assert NO_PAIR_TEXT in str(known["reason"])
+    # an annotation whose rows name alleles, not classes, has nothing to leave undecided
+    named = _statement(tmp_path, _ann("NAT2", "*5", PAIR), _result("NAT2", "*7/*7"))
+    assert NO_PAIR_TEXT in str(named["reason"])
+
+
+@pytest.mark.parametrize(
     ("text", "kind", "direction"),
     [(PAIR, "finding", "less favourable"), (LOWER, "non_finding", "more favourable")],
 )
@@ -420,7 +504,11 @@ def test_the_verdict_comes_from_the_rows_direction(
         (_result("NAT2", "*5/*6", None), _ann("NAT2", "*5", PAIR), NO_DIPLOTYPE),
         (_result("NAT2", "*7/*7"), _ann("NAT2", "*5", PAIR), NO_PAIR_TEXT),
         (_result("NAT2", "*5/*6"), _ann("NAT2", "*5", _text("New.")), TEXT_NOT_READ),
-        (_result("NAT2", "*5/*6"), Ann("7", "NAT2*5", "NAT2", "2A", ("*5",)), NO_TEXT),
+        (
+            _result("NAT2", "*5/*6"),
+            Ann("7", "NAT2*5", "NAT2", "2A", ("*5",)),
+            TEXT_NOT_READ,
+        ),
     ],
 )
 def test_where_no_pair_is_matched_it_says_why(
@@ -552,15 +640,6 @@ def test_the_store_and_the_runs_check_take_a_gene_level_statement(
 # --- the table and the pinned release -----------------------------------------------------
 
 PINNED = Path(__file__).parent / "fixtures" / "clinpgx_star_texts.tsv"
-# The annotations of the pinned release whose texts the table has no entry for, and why.
-UNREAD = {
-    "1183617979": "CYP2D6 oxycodone",
-    "1183619154": "CYP2D6 mirtazapine",
-    "1184756979": "CYP2D6 debrisoquine",
-    "1184757151": "CYP2D6 dextromethorphan",  # CYP2D6's function classes follow its activity values
-    "1449269868": "CYP2C9 acenocoumarol (bleeding)",
-    "1449188570": "CYP2C9 acenocoumarol (over-anticoagulation)",  # CYP2C9's, too
-}
 
 
 def _pinned() -> list[dict[str, str]]:
@@ -571,33 +650,26 @@ def _pinned() -> list[dict[str, str]]:
 def test_the_pinned_release_has_an_entry_for_every_text_but_the_unread(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The texts of the release of 2026-12-05 that are keyed by alleles and have no entry
-    in the table, by annotation: a text a refresh adds shows here as unread, not as 'not
-    carried'."""
+    """The texts of the release of 2026-12-05 that are keyed by alleles all have an entry
+    in the table: a text a refresh adds is unread, not 'not carried'."""
     monkeypatch.undo()  # the table itself, not the invented one
     pinned = _pinned()
     assert len({p["text"] for p in pinned}) == len(pinned) == 129
-    without = {p["id"] for p in pinned if p["text"] not in readings()}
-    assert without == set(UNREAD)
-    assert set(readings()) <= {
-        p["text"] for p in pinned
-    }  # no row for a text that is gone
-    assert len(readings()) == 58
+    assert {p["text"] for p in pinned} == set(readings())
+    assert len(readings()) == 129
 
 
 def test_the_table_holds_each_annotation_as_the_pinned_release_does(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An annotation is read only where the table holds every one of its texts: the
-    manifest's texts of each covered annotation are exactly the table's, and those of the
-    unread annotations are in no part of it."""
+    manifest's keys and texts of each annotation are exactly the table's."""
     monkeypatch.undo()
-    by_id: dict[str, set[str]] = {}
+    by_id: dict[str, set[tuple[str, str]]] = {}
     for p in _pinned():
-        by_id.setdefault(p["id"], set()).add(p["text"])
-    covered = {k: v for k, v in by_id.items() if k not in UNREAD}
-    assert {k: set(v) for k, v in star_alleles.members().items()} == covered
-    assert not set(star_alleles.members()) & set(UNREAD)
+        by_id.setdefault(p["id"], set()).add((p["key"], p["text"]))
+    assert {k: set(v) for k, v in star_alleles.members().items()} == by_id
+    assert len(by_id) == 24
 
 
 def test_the_function_table_is_of_the_pharmcat_this_build_runs() -> None:
@@ -605,6 +677,67 @@ def test_the_function_table_is_of_the_pharmcat_this_build_runs() -> None:
 
     rows = star_alleles._tsv("allele_function.tsv")  # pyright: ignore[reportPrivateUsage]
     assert rows and {r["pharmcat"] for r in rows} == {PHARMCAT_VERSION}
+
+
+def test_every_gene_of_the_function_table_names_its_source_and_version() -> None:
+    rows = star_alleles._tsv("allele_function.tsv")  # pyright: ignore[reportPrivateUsage]
+    sources = {
+        r["gene"]: r
+        for r in star_alleles._tsv("allele_function_sources.tsv")  # pyright: ignore[reportPrivateUsage]
+    }
+    assert set(sources) == {r["gene"] for r in rows}
+    assert {r["function"] for r in rows} <= set(star_alleles.CLASSES)
+    for gene in ("CYP2C9", "CYP2D6"):  # read from CPIC's own table
+        assert "CPIC" in sources[gene]["source"] and sources[gene]["retrieved"]
+        assert "PharmCAT 3.5.1" in sources[gene]["version"]
+
+
+def _pinned_pharmcat_alleles(gene: str) -> dict[str, str] | None:
+    """PharmCAT's named alleles and their function values, from the jar of the pinned
+    image; None where Docker or the image is not here."""
+    from genokeeper.containers import IMAGES
+
+    image = IMAGES["pharmcat"]
+    if (
+        shutil.which("docker") is None
+        or subprocess.run(
+            ["docker", "image", "inspect", image], capture_output=True, check=False
+        ).returncode
+    ):
+        return None
+    jar = subprocess.run(
+        ["docker", "run", "--rm", "--entrypoint", "unzip", image, "-p"]
+        + ["/pharmcat/pharmcat.jar", f"org/pharmgkb/pharmcat/phenotype/{gene}.json"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return {a["name"]: a["functionValue"] for a in json.loads(jar)["namedAlleles"]}
+
+
+@pytest.mark.parametrize(
+    "gene", ["CYP2B6", "CYP2C19", "CYP2C9", "CYP2D6", "CYP3A5", "UGT1A1"]
+)
+def test_the_function_table_is_what_the_pinned_pharmcat_says(gene: str) -> None:
+    """Locally, where the pinned image is: every allele PharmCAT 3.5.1 names has the class
+    it gives it in the table, and one of unknown or uncertain function is not in it."""
+    named = _pinned_pharmcat_alleles(gene)
+    if named is None:
+        pytest.skip("the pinned PharmCAT image is not here")
+    classes = {
+        "Normal function": "normal",
+        "Decreased function": "decreased",
+        "No function": "no",
+        "Increased function": "increased",
+    }
+    ours = {
+        r["allele"]: r["function"]
+        for r in star_alleles._tsv("allele_function.tsv")  # pyright: ignore[reportPrivateUsage]
+        if r["gene"] == gene
+    }
+    theirs = {n: classes[f] for n, f in named.items() if f in classes}
+    # CPIC's table, which the CYP2D6 rows are read from, has no allele *68x2
+    assert ours == {n: c for n, c in theirs.items() if (gene, n) != ("CYP2D6", "*68x2")}
 
 
 def test_the_two_odd_rows_are_as_the_source_has_them(
@@ -686,3 +819,30 @@ def test_the_table_reads_the_release_it_was_made_from(
     )
     carrier = read("1451809140", ("*15:02", "*38:01"))
     assert carrier is not None and carrier.direction == LESS
+    # CYP2C9 and acenocoumarol (CPIC's classes: *1 normal, *2 decreased, *3 no function)
+    bleeding = by_id["1449269868"]
+    for pair, direction in (
+        (("*1", "*1"), MORE),
+        (("*1", "*2"), LESS),
+        (("*2", "*3"), LESS),
+        (("*3", "*3"), LESS),
+    ):
+        reading = read_pair(bleeding, pair)
+        assert reading is not None and reading.direction == direction
+        assert "However, conflicting evidence has been reported." in reading.text
+    assert star_alleles.unclassified(bleeding, ("*1", "*7"))  # *7: function not known
+    assert not star_alleles.unclassified(bleeding, ("*1", "*3"))
+    # CYP2D6 and oxycodone: *1xN covers *1x2; a normal and a no function allele is no pair
+    oxycodone = by_id["1183617979"]
+    copies = read_pair(oxycodone, ("*1x2", "*1"))
+    assert copies is not None and copies.direction is None
+    assert copies.text.startswith("Patients carrying the CYP2D6*1xN allele")
+    assert read_pair(oxycodone, ("*1", "*4")) is None
+    assert read_pair(oxycodone, ("*4", "*5")) is not None
+    # the pharmacokinetic texts give no direction, whatever the evidence level
+    assert all(
+        r.direction is None
+        for a in ("1183617979", "1183619154", "1184756979", "1184757151")
+        for t in by_id[a].texts.values()
+        for r in readings()[digest(t)]
+    )

@@ -763,12 +763,13 @@ person's diplotype is PharmCAT's own (BR-231). Of the 60 annotations at levels 1
 30 are of this kind; PharmCAT names the drug in 15 and keeps them (BR-232). The other 15 each get a gene-level
 statement, with no marker, whose genotype is PharmCAT's diplotype (`*4/*6`). ClinPGx's texts speak of pairs ("one
 copy of the \*5 allele in combination with any of the \*5, \*6, \*7, \*14, or \*16 allele"), so a text is never looked up
-by one allele, and what a text says about which pairs is not parsed. The texts are a closed set, so 58 of the 129
-texts of these annotations (those of 22 of the 24 that have a text) were read by hand into `resources/clinpgx/allele_texts.tsv`,
-twice, the second time by a reader who saw the source text only (60 rows, 58 texts; the two readings differed on two rows,
-both omissions of "two copies of", and were reconciled). A row is `text` (the first 16 hex digits of the text's SHA-256), `annotation` (the annotation's id), `gene`, `key`,
+by one allele, and what a text says about which pairs is not parsed. The texts are a closed set, so all 129
+texts of these annotations (24 annotations that have a text) were read by hand into `resources/clinpgx/allele_texts.tsv`,
+twice, the second time by a reader who saw the source text only (131 rows, 129 texts; 58 texts were read first, and the two
+readings differed on two rows, both omissions of "two copies of", and were reconciled; the other 71, CYP2D6's and CYP2C9's, were read
+later and the two readings agreed on every row). A row is `text` (the first 16 hex digits of the text's SHA-256), `annotation` (the annotation's id), `gene`, `key`,
 `about` (the pairs the sentence is about, `;`-joined, each `KEY+PARTNER`: an allele name, `*` for any partner, or a function class
-`normal`, `decreased`, `no`, `increased` from `allele_function.tsv`, PharmCAT 3.5.1's own function of the allele; empty where the
+`normal`, `decreased`, `no`, `increased` from `allele_function.tsv`, CPIC's function of the allele under the name PharmCAT 3.5.1 gives it; empty where the
 sentence is about someone else, such as a donor), `direction` (`less` or `more` favourable where the sentence says the group has an
 increased or a decreased risk of a harm than its comparison group, `none` where it is about how a drug is handled, gives two
 outcomes in opposite directions or compares no harm) and `sentences` (the numbers of the sentences shown: the statement and the
@@ -776,16 +777,25 @@ caveat after it). No ClinPGx text is stored: the sentences are cut from the pers
 An annotation is read only where the table holds every one of its texts, counted as the file holds them (a column `annotation` names whose
 text a row is): one text unknown, changed, missing, doubled or dropped for a dose makes the whole annotation unassessed (a reason saying genokeeper
 has not read it), and for an HLA type never "not carried", whatever the callers saw. The `note` column says where a row follows the source's own
-slip (NAT2 `*39`). The texts without a row are those of CYP2D6 (oxycodone, mirtazapine, debrisoquine, dextromethorphan) and CYP2C9
-(acenocoumarol), whose function classes follow activity values in 3.5.1; tramadol's texts all speak of a dose and are not kept
-(`tests/test_star_alleles.py` lists them and checks the release against the table). An increased risk is "less favourable" and
+slip (NAT2 `*39`); a key `*1xN` is about every copy number from two up (`*1x2`, `*1x≥3`). The annotation's keys and the types its
+variant names must be the table's too, so a known text under a new key, or a type named with no row, also makes it unread. Tramadol's
+texts all speak of a dose and are not kept, so its annotations are unread. The function classes are CPIC's own allele table
+(`api.cpicpgx.org/v1/allele`, `clinicalfunctionalstatus`, read 2026-12-29, rows up to version 419 for CYP2C9 and 418 for CYP2D6); for every
+allele both name it equals the one bundled in PharmCAT 3.5.1 (data of 2026-12-16), which the test
+`test_the_function_table_is_what_the_pinned_pharmcat_says` checks against the pinned image where Docker has it, and
+`allele_function_sources.tsv` records each gene's source, version and date. An allele of unknown or uncertain function (and CYP2D6's
+`*68x2`, which PharmCAT names and CPIC's table does not) has no class: where the sentences speak of classes, a pair with such an
+allele is unassessed ("CPIC gives none ... for one of your two alleles"), not read as typical. CYP2D6's and CYP2C9's texts (oxycodone,
+mirtazapine, debrisoquine, dextromethorphan at levels 2A and 1B; acenocoumarol at 2A and 1B) are about how the drug is handled (no
+direction) or, for acenocoumarol, a risk of bleeding or over-anticoagulation; ClinPGx's texts do not say that debrisoquine or
+dextromethorphan are test drugs. Acenocoumarol's two annotations are dropped when PharmCAT's report names the drug (it does, through
+VKORC1's DPWG guideline), so they are reached only where it does not. An increased risk is "less favourable" and
 a decreased one "more favourable"; an HLA type the person does not carry is a non-finding, read only where OptiType and T1K agree on it,
 positive or negative (PharmCAT's diplotype is OptiType's alone, and the callers must agree only at `HLA-B*15:02`, `*57:01` and
 `*58:01`); where they differ, or one made no call, it is unassessed and says so (the store's `hla:` rows ask the same of the types they
 hold). A sentence about how a drug is handled is shown with the reason "direction unclear" and ClinPGx's level in its own words ("a
 moderate level of evidence"), with no more said of it. A statement is also unassessed where PharmCAT gives no single diplotype with a
-phenotype (CYP2D6 on HG002) or where no sentence read is about the pair. The names are compared as written: where the sources spell an
-allele differently (CYP2D6 `*1x2` against ClinPGx's `*1xN`) no sentence is found and the statement says so. How common the diplotype is is
+phenotype (CYP2D6 on HG002) or where no sentence read is about the pair. The names are compared as written, except that ClinPGx's `*1xN` is every copy number from two up. How common the diplotype is is
 not given. The 7 annotations of genes PharmCAT does not call (HLA-C, HLA-DRB1, HLA-DPB1, CYP2A6) and the 280 of level 3 are not matched.
 
 ### What has been run on Linux x86_64
