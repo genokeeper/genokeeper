@@ -415,6 +415,10 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **A refresh that cannot find your reads now says what to do.** If your files are not in `data/raw/`, or your run needed `--sex`,
   `genokeeper refresh` stopped and named options it does not have. It now says to give them to `genokeeper run`, which grades on the
   releases the refresh has just fetched (BR-184).
+- **Reads from an Element AVITI, or from a machine Genokeeper does not know, are no longer called Illumina reads.** They
+  were refused before and still are; the message now names the instrument.
+- **`genokeeper run --reads` checks the working folder before it converts a BAM.** A folder that holds runs of another
+  kind is refused in seconds, not after hours (BR-184).
 
 ## [0.5.1] — 2026-12-29
 

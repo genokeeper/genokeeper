@@ -52,6 +52,10 @@ X_DOSAGE = (
 )
 # What a bound of `[illumina]` that is not set yet decides, on Illumina's reads.
 BOUND_UNSET = "not calibrated: a bound it needs is not measured on Illumina reads yet"
+BOUND_NOT_THE_TABLES = (
+    "not calibrated: the fewest reads set for Illumina are not those its table was"
+    " measured with"
+)
 X_NOT_CALIBRATED = (
     "not assessed: the X dosage is not calibrated; run `genokeeper calibrate`"
 )

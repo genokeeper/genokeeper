@@ -19,8 +19,8 @@ WRITERS = (
     *("genelists.py", "mito.py", "sex.py", "insertions.py", "pgx/hla_typing.py"),
     "deletions/screen.py",
 )
-# Of a calibration's texts only what it withholds a result with is a note.
-WITHHOLD = ("not covered: ", "not assessed: ")
+# Of a calibration's texts only what it withholds a result with is a note, and the command.
+WITHHOLD = ("not covered: ", "not assessed: ", "run `genokeeper calibrate --platform")
 # A call whose text is no note: a log line, a query, a pattern, a file's own wording.
 ASIDE = {
     *("debug", "info", "warning", "error", "exception", "print", "execute", "compile"),
