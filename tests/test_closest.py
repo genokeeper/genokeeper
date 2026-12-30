@@ -695,6 +695,24 @@ def test_the_calibration_row_refuses_without_the_reference(tmp_path: Path) -> No
         build._ancestry_fine(tmp_path, 1)  # pyright: ignore[reportPrivateUsage]
 
 
+@pytest.mark.parametrize("platform", ["dnbseq", "illumina"])
+def test_a_run_opens_the_table_the_row_wrote(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, platform: str
+) -> None:
+    from genokeeper import calibrate
+    from genokeeper.calibrate import build
+
+    monkeypatch.setattr(calibrate, "platform", platform)
+    table = _table()
+    monkeypatch.setattr(build, "has_fine_reference", lambda _lab: True)
+    monkeypatch.setattr(build, "build_fine_table", lambda _ref: table)
+    manifest = build_fine.reference_dir(tmp_path) / build_fine.MANIFEST
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text("a reference")
+    build._ancestry_fine(tmp_path, 1)  # pyright: ignore[reportPrivateUsage]
+    assert ancestry_fine.open_ancestry_fine(tmp_path) == (table, None)
+
+
 def test_to_bed_can_name_contigs_as_the_reference_does(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -630,7 +630,8 @@ def _paralog_lines(table: ParalogTable) -> list[str]:
         copies = ", ".join(f"{locus} {cn}" for locus, cn in found["copies"].items())
         lines.append(
             f"  {library}: {copies}; KIV-2 {found['kiv2']};"
-            f" GBA1 wild type {found['gba1_wild_type']}"
+            f" GBA1 wild type {found['gba1_wild_type']};"
+            f" STRC's unique depth ratio {found.get('strc_unique_ratio')}"
         )
     lines += [
         f"  {locus}: {reason}" for locus, reason in sorted(table.withheld.items())

@@ -23,12 +23,14 @@ it was never measured with.
 
 import json
 from collections.abc import Callable, Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pysam
 
+from genokeeper import calibrate as calibrate_package
+from genokeeper.align import ILLUMINA
 from genokeeper.calibrate.tables import (
     DAMAGE,
     Current,
@@ -36,7 +38,7 @@ from genokeeper.calibrate.tables import (
     open_table,
     run_calibrate,
 )
-from genokeeper.config import Grading
+from genokeeper.config import Grading, RepeatThresholds
 from genokeeper.containers import IMAGES
 from genokeeper.repeats.expansionhunter import catalog_sha256
 from genokeeper.repeats.loci import (
@@ -120,6 +122,15 @@ class Stage3Table:
     measured: dict[str, Any]
 
 
+def repeat_thresholds(grading: Grading) -> RepeatThresholds:
+    """`[repeats]` for the platform this process works on: with Illumina's own fewest reads
+    once `[illumina]` names them. The table is measured and a run graded with the same."""
+    own = grading.illumina.min_allele_reads
+    if calibrate_package.platform != ILLUMINA or own is None:
+        return grading.repeats
+    return replace(grading.repeats, min_allele_reads=own)
+
+
 def stage3_versions(lab: Path, fasta_sha: str, grading: Grading) -> dict[str, str]:
     """The versions a stage-3 table is measured under: the five images, the catalog's sha256,
     the Parascopy data's md5s (`FileNotFoundError` naming the bootstrap when absent), the
@@ -129,7 +140,7 @@ def stage3_versions(lab: Path, fasta_sha: str, grading: Grading) -> dict[str, st
     # Imported here: `repeat_rules` imports this module.
     from genokeeper.calibrate import repeat_rules
 
-    repeats = asdict(grading.repeats)
+    repeats = asdict(repeat_thresholds(grading))
     for row in repeats["loci"].values():
         for name in UNMEASURED:
             del row[name]

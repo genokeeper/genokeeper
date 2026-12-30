@@ -11,6 +11,7 @@ import platform
 import sys
 from collections.abc import Sequence
 from dataclasses import asdict, replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +30,9 @@ from fixtures.genome_mini import (
 )
 from test_calibrate_deletions import _gnomad, _hg002_lab, _strata
 
+from genokeeper import calibrate as calibrate_package
 from genokeeper import insertions, paralogs, pipeline, smn, tools
+from genokeeper.align import DNBSEQ, ILLUMINA
 from genokeeper.calibrate import build, calibration_dir, tables
 from genokeeper.calibrate.build import (
     ROWS,
@@ -44,6 +47,7 @@ from genokeeper.calibrate.classes import (
     geometry,
     open_class_table,
 )
+from genokeeper.calibrate.deletions import deletion_versions, open_deletions
 from genokeeper.calibrate.records import (
     RECORDED,
     Record,
@@ -256,6 +260,34 @@ def test_build_only_paralogs(lab: Lab, capsys: pytest.CaptureFixture[str]) -> No
     assert {k for k, n in ran if n in ("gauchian", "kilda")} == {"pcr", "pcrfree"}
     # Each library's CRAM read (Parascopy mounts its own elsewhere: empty).
     assert {key for key, _ in ran} - {""} == set(TRIO)
+
+
+@pytest.mark.parametrize("kind", [DNBSEQ, ILLUMINA])
+def test_a_run_opens_what_each_builder_wrote(
+    lab: Lab, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    """The deletion table and slice 3d's three, under each sequencer's own versions."""
+    monkeypatch.setattr(calibrate_package, "platform", kind)
+    for key in TRIO:
+        lab.record(key)
+    grading, sha = load_grading(), lab.fasta_sha()
+    openers: dict[str, Any] = {
+        "deletions": (open_deletions, deletion_versions),
+        "cnv": (partial(open_class_table, name="cnv"), cnv_versions),
+        "insertions": (
+            partial(open_class_table, name="insertions"),
+            insertion_versions,
+        ),
+        "paralogs": (open_paralog_table, paralog_versions),
+    }
+    for name, (opener, versions) in openers.items():
+        TABLES[name].build(lab.lab, 2)
+        assert isinstance(tables.judge(lab.lab, name), tables.Current), name
+        table, reason = opener(lab.lab, versions=versions(lab.lab, sha, grading))
+        assert table is not None and reason is None, name
+    said = (folder(lab.lab, "paralogs") / REPORT).read_text()
+    assert said.count("STRC's unique depth ratio ") == len(TRIO)
+    assert "ratio None" not in said
 
 
 @pytest.mark.parametrize(
