@@ -403,6 +403,12 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   stands in the closed section "Weak or unchecked" with its reason; about 1,470 records are of this kind, most of them on tramadol.
   Where such a variant's record names a disease with one star or none (*KCNJ11*, *EGFR*, *MT-RNR1* and others, 14 classes), the disease stands
   there too, marked as what it is (BR-217).
+- **"What was checked" no longer says "checked" of two wide names on the strength of one gene.** "Congenital myopathy" stood for
+  *CACNA1S* alone and "hearing loss disorder" for *GJB2* alone. Both lines are gone; the genes' other diseases and the line of 47 genes for
+  inherited hearing loss stay (BR-249).
+- **A refresh that cannot find your reads now says what to do.** If your files are not in `data/raw/`, or your run needed `--sex`,
+  `genokeeper refresh` stopped and named options it does not have. It now says to give them to `genokeeper run`, which grades on the
+  releases the refresh has just fetched (BR-184).
 
 ## [0.5.1] — 2026-12-29
 

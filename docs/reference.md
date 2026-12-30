@@ -1831,6 +1831,10 @@ asked every explanation again. The refreshes after it reuse VEP's cache. `SPLICE
 `src/genokeeper/annotate/vep.py` records the measurement the shards are sized by: on 1,757 of
 HG003's sites (2026-10-29), one SpliceAI process took 1,224 s and four took 597 s.
 
+A refresh reads the files in `data/raw/` alone and takes no `--fastq1`, `--reads`, `--gvcf` or `--sex`. If your last run needed one, a
+refresh that has something to grade fetches the releases, fails and says so; `genokeeper run` with the same options then
+grades on them (BR-184).
+
 `genokeeper refresh` holds `reports/work/.refresh.lock` (a second refresh is refused) and runs
 under umask 077. When the analyser (a hash of the package's code, its resources and
 `config/grading.toml`) differs from the latest snapshot's, it first runs `genokeeper run` on the
