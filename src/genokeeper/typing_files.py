@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pysam
 
+from genokeeper.calibrate.tables import is_ready
 from genokeeper.config import load_paths
 from genokeeper.containers import PLATFORMS, empty, run_container, shared_folder
 from genokeeper.prs.pgsc import extract_panel_members, panel_path
@@ -177,10 +178,15 @@ def build_panel_reference(panel: Path, out: Path, *, threads: int) -> Path:
         labels.append(groups.get(pops[iid], 0))
     (out / "labels.txt").write_text("".join(f"{label}\n" for label in labels))
     k = len(groups)
+    p_file = out / f"reference.K{k}.s{SEED}.P"
     (out / "groups.json").write_text(
         json.dumps({"K": k, "groups": groups, "unlabelled": [UNLABELLED]}, indent=2)
         + "\n"
     )
+    for scratch in (*out.glob("prune.*"), *out.glob("pruned.log")):
+        scratch.unlink()
+    if is_ready(out.parent, p_file):  # the ready-made tables name their own
+        return p_file
     run_container(
         "fastmixture",
         [
@@ -192,9 +198,6 @@ def build_panel_reference(panel: Path, out: Path, *, threads: int) -> Path:
         platform=PLATFORMS["fastmixture"],
         label=LABEL,
     )  # fmt: skip
-    for scratch in (*out.glob("prune.*"), *out.glob("pruned.log")):
-        scratch.unlink()
-    p_file = out / f"reference.K{k}.s{SEED}.P"
     if not p_file.is_file():
         raise ValueError(f"fastmixture wrote no {p_file.name}")
     return p_file

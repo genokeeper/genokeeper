@@ -21,11 +21,13 @@ from typing import TypedDict
 from genokeeper import calibrate
 from genokeeper.align import DNBSEQ
 from genokeeper.calibrate import calibration_dir, hg003_dir
+from genokeeper.calibrate.tables import run_calibrate
 from genokeeper.checksum import sha256_cached
 from genokeeper.config import grch38_fasta
 from genokeeper.pipeline import IDENTITIES, RunRefused
 
 ALIGNED = "aligned.json"
+NOT_SHIPPED = "not shipped"  # a ready-made record's CRAM; bootstrap.sh's `aligned` too
 MARGIN_BYTES = 20 * 10**9  # free disk kept beyond what a file needs
 # Every key with a record, in the order `hg002 layout` lists them.
 RECORDED = ("pcrfree", "pcr", "hg003", "hg004")
@@ -128,6 +130,12 @@ def read_record(lab: Path, key: str) -> Record | None:
     )
 
 
+def own_record(lab: Path, key: str) -> Record | None:
+    """`key`'s record of an alignment made here: a ready-made table's stands for none."""
+    record = read_record(lab, key)
+    return None if record is None or record.cram == NOT_SHIPPED else record
+
+
 def reference_sha256(lab: Path) -> str:
     """The sha256 of the lab's GRCh38 FASTA (`grch38_fasta`), the digest a current record
     carries; `RunRefused` naming the bootstrap when the FASTA is not there."""
@@ -147,14 +155,17 @@ def on_this_reference(lab: Path, record: Record) -> bool:
     )
 
 
-def _first(key: str) -> str:
-    """The command that makes `key`'s first record: HG003's is re-aligned from its CRAM."""
+def _first(lab: Path, key: str) -> str:
+    """The command that makes `key`'s first record: HG003's is re-aligned from its CRAM, or
+    aligned for `small_variants`, once a ready-made one is out of the way."""
+    if key == "hg003" and read_record(lab, key) != own_record(lab, key):
+        return f"{run_calibrate()[4:]} with the ready-made small_variants folder moved away"
     return f"`{cli()} realign hg003`" if key == "hg003" else f"`{cli()} align {key}`"
 
 
 def aside(lab: Path, key: str) -> str:
     """Remake `key`'s record from scratch: `align` and `realign` keep a current one."""
-    return f"move {library_dir(lab, key) / ALIGNED} aside, then run {_first(key)}"
+    return f"move {library_dir(lab, key) / ALIGNED} aside, then run {_first(lab, key)}"
 
 
 def realign_hint(lab: Path, key: str) -> str:
@@ -166,9 +177,9 @@ def realign_hint(lab: Path, key: str) -> str:
 def _current(lab: Path, key: str) -> Record:
     """`key`'s record when a calibration may read it: aligned, on this reference and
     accepted; `RunRefused` naming the command that makes it so."""
-    record = read_record(lab, key)
+    record = own_record(lab, key)
     if record is None:
-        raise RunRefused(f"{label(key)} is not aligned; run {_first(key)}")
+        raise RunRefused(f"{label(key)} is not aligned; run {_first(lab, key)}")
     if not on_this_reference(lab, record):
         raise RunRefused(
             f"{label(key)} is aligned on another reference; {realign_hint(lab, key)}"

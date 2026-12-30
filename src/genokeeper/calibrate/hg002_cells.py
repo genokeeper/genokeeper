@@ -170,8 +170,7 @@ def _regions_changed(lab: Path) -> set[str]:
     """What `genokeeper calibrate` would call changed beyond the pipeline's versions and a
     run can compute: `[par]`, HG003's benchmark and HG002's alignment, where its record is
     here. v5.0q's files are left to `calibrate`: a run needs neither (BR-143). Cells made on
-    Linux are refused on a Mac until `LINUX_TABLES_ON_A_MAC` holds them, and are then not held
-    to this Mac's own alignment, which they were not cut from."""
+    Linux are not held to a Mac's own alignment, which they were not cut from."""
     from genokeeper.calibrate.records import read_record  # it imports the pipeline
 
     path = cells_dir(lab) / registry.VERSIONS
@@ -180,12 +179,8 @@ def _regions_changed(lab: Path) -> set[str]:
     ours = {"par": json.dumps(load_grading().par, sort_keys=True)}
     if bench.is_file():
         ours["hg003_benchmark"] = sha256_file(bench)
-    foreign = registry.made_elsewhere(recorded)
-    refused = foreign and "hg002_cells" not in registry.LINUX_TABLES_ON_A_MAC
-    if pcrfree is not None and (refused or not foreign):
+    if pcrfree is not None and not registry.made_elsewhere(recorded):
         ours["pcrfree"] = pcrfree.key
-    if refused:
-        ours[registry.MACHINE] = "this one"
     return {k for k, v in ours.items() if k in recorded and recorded[k] != v}
 
 

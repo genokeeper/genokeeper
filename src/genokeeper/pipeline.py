@@ -226,6 +226,7 @@ from genokeeper.calibrate.tables import (
     SAME_MEASURE,
     Current,
     Stale,
+    from_linux,
     library_bases,
     open_table,
     run_calibrate,
@@ -6383,6 +6384,13 @@ def run_genome(
     }
     if cram is not None and (far := other_depth(metrics["total_bases"], measured_on)):
         tools["other_depth"] = far
+    opened = [name for name, table in graded_with.items() if table is not None]
+    if cram is not None and isinstance(dosage_table, Current):
+        opened.append("foundation")
+    if fine_table is not None:
+        opened.append("ancestry_fine")
+    if linux := from_linux(lab, opened):
+        tools["rates_from_linux"] = ", ".join(linux)
     if foreign is not None:
         # The file's caller, not this pipeline's DeepVariant.
         tools["calls_from"] = calls_from
@@ -6893,6 +6901,8 @@ def _genome(args: argparse.Namespace) -> int:
     print(table)
     if "other_depth" in tools:
         print(calls.depth_said(tools["other_depth"]))
+    if "rates_from_linux" in tools:
+        print(calls.RATES_FROM_LINUX)
     if tools.get(PLATFORM_KEY) == ILLUMINA:
         print(f"error rates measured on {MEASURED_ON[ILLUMINA]} reads of GIAB samples")
     print("QC: " + ", ".join(f"{k} {v:.4g}" for k, v in sorted(metrics.items())))

@@ -1117,6 +1117,9 @@ def test_calibration_needs_flag(calibration: Calibration) -> None:
 def test_check_lists_calibration_inputs(calibration: Calibration) -> None:
     c = calibration
     where = _hg003_paths(c.home)
+    # The ready-made tables' record stands for no alignment here.
+    where["fastq"].parent.mkdir(parents=True)
+    (where["fastq"].parent / "aligned.json").write_text('{"cram": "not shipped"}')
     for flags in ("check=1", "check=1; with_calibration=1"):
         listed = _run(c.env, f"{c.pins}; {flags}; step_hg003")
         assert listed.returncode == 0, listed.stderr
@@ -1157,6 +1160,28 @@ def test_hg003_not_wanted_once_recorded(calibration: Calibration, held: str) -> 
     assert sorted(call.split()[-1] for call in c.curl_calls()) == sorted(
         f"{HG003_TRUTH_BASE}/{n}" for n in c.truth
     )
+
+
+def test_the_ready_made_tables_are_fetched_once_by_their_pin(
+    calibration: Calibration, tmp_path: Path
+) -> None:
+    """Unpinned, as today, the step does nothing."""
+    c = calibration
+    unpinned = _run(c.env, "step_tables; check=1; step_tables")
+    assert (unpinned.returncode, unpinned.stdout, unpinned.stderr) == (0, "", "")
+    with tarfile.open(c.serve / "dnbseq.tar.gz", "w:gz") as tar:
+        tar.add(SCRIPT, "calibration/cnv/versions.json")
+    digest = hashlib.sha256((c.serve / "dnbseq.tar.gz").read_bytes()).hexdigest()
+    pin = tmp_path / "release.pin"
+    step = f"tables_pin='{pin}'; step_tables"
+    pin.write_text(f"# a comment\ndnbseq https://x/dnbseq.tar.gz {digest}\n")
+    assert "missing: ready-made" in _run(c.env, f"check=1; {step}").stdout
+    done = _run(c.env, step)
+    assert done.returncode == 0, done.stderr
+    assert (c.home / "calibration" / "cnv" / "versions.json").is_file()
+    calls = c.curl_calls()
+    assert _run(c.env, f"{step}; check=1; step_tables").stdout == ""
+    assert c.curl_calls() == calls
 
 
 def test_hg003_cut_transfer_resumes_and_md5_refuses(calibration: Calibration) -> None:

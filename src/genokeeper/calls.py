@@ -174,6 +174,8 @@ def depth_said(other_depth: str) -> str:
     )
 
 
+# Said once of a run whose `tools` name tables under `rates_from_linux` (`tables.from_linux`).
+RATES_FROM_LINUX = "Error rates: measured on Linux, not compared with a Mac."
 # The run's `tools` hold this under `calls_scale` for a file with `Accepted.older_scale`.
 OLDER_SCALE = "without machine learning"
 OLDER_SCALE_NOTE = (

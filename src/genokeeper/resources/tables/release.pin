@@ -1,0 +1,2 @@
+# The ready-made calibration tables, one line a sequencer: `dnbseq` or `illumina`, the archive's
+# address, its sha256. None is published yet, so the bootstrap fetches none.

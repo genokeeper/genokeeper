@@ -57,6 +57,8 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   `90 vs 120`), this run has 90 billion bases and the samples its error rates were measured on
   120. Say it once in the answer, not beside each number: the rates stand as measured, and with
   fewer bases here the true ones may be higher.
+- **Rates measured on another system say so once.** When `versions` holds `rates_from_linux`,
+  say once in the answer: "Error rates: measured on Linux, not compared with a Mac."
 - **A withheld value is never a result.** Where a calibration table withheld what a tool
   measured, the statement stays unassessed and its claim keeps the value under `withheld`.
   Report it with its reliability, the reason and its significance, never as the user's

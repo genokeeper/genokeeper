@@ -40,7 +40,13 @@ from typing import TYPE_CHECKING, Any
 import duckdb
 
 from genokeeper.align import DNBSEQ, MEASURED_ON
-from genokeeper.calls import NEEDS_READS, OLDER_SCALE_NOTE, built_from, depth_said
+from genokeeper.calls import (
+    NEEDS_READS,
+    OLDER_SCALE_NOTE,
+    RATES_FROM_LINUX,
+    built_from,
+    depth_said,
+)
 from genokeeper.config import repo_folder
 from genokeeper.evidence.clinvar import NO_VERDICT
 from genokeeper.evidence.pgx import GENE_UNRESOLVED
@@ -808,6 +814,8 @@ def _query_command(args: argparse.Namespace) -> int:
         print(OLDER_SCALE_NOTE)
     if "other_depth" in result.versions:
         print(depth_said(result.versions["other_depth"]))
+    if "rates_from_linux" in result.versions:
+        print(RATES_FROM_LINUX)
     machine = measured_on(result.versions)
     for finding in result.findings:
         print()

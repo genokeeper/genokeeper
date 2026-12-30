@@ -139,6 +139,9 @@
 #               when the copy there has the pin, else downloaded through a resumed .part, and
 #               then only with --with-sv (without it the step says what is missing, and --check
 #               lists it). After images.
+#   tables      the ready-made calibration tables (genokeeper.calibrate.pack), sha256-pinned in
+#               resources/tables/release.pin (no line there: nothing is fetched); the user's
+#               own tables and alignment records stay;
 #   typing      slice 3f (genokeeper.typing_files names each path): NCBI's HHV-6A (NC_001664.4)
 #               and HHV-6B (NC_000898.1) FASTA files, concatenated into hhv6/hhv6.fa and
 #               bwa-indexed; hmmix 0.9.2's four hg38 files (Zenodo 11212339) and 22 archaic
@@ -206,6 +209,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 lab=${GENOKEEPER_HOME:-$HOME/genome-lab}
 manifest=$lab/bootstrap-manifest.tsv
+tables_pin=$repo/src/genokeeper/resources/tables/release.pin
 host=$(uname -s)-$(uname -m)
 # Linux x86_64's host tools (step_linux_tools): micromamba, the release asset's sha256 as
 # GitHub's release API gives it (published 2026-06-09, read 2026-12-22), installs the lock.
@@ -1595,6 +1599,30 @@ fasta_recorded() {
   awk -F'\t' -v p="$1" '$2 == p { print $3; exit }' "$manifest"
 }
 
+# aligned FILE: a library's record that is not the ready-made tables', which has no alignment.
+aligned() { [ -f "$1" ] && ! grep -q '"cram": "not shipped"' "$1"; }
+
+# The ready-made calibration tables (genokeeper.calibrate.pack), from $tables_pin's lines of
+# `name address sha256`. Before typing, whose ancestry reference comes with them.
+step_tables() {
+  local name url pin archive
+  [ -f "$tables_pin" ] || return 0
+  while read -r name url pin <&3; do
+    case $name in "" | "#"*) continue ;; esac
+    grep -qsF "\"$pin\"" "$lab/calibration/ready-$name.json" && continue
+    if [ "$check" = 1 ]; then
+      missing "ready-made calibration tables for $name ($url)"
+      continue
+    fi
+    archive=$lab/calibration/.ready-$name.tar.gz
+    mkdir -p "$lab/calibration"
+    obtain "" "$name tables" 0 "$pin" "$url" "$archive"
+    genokeeper_python -m genokeeper.calibrate.pack install "$lab" "$name" "$archive" >&2 ||
+      die "unpacking the ready-made $name tables failed"
+    rm -f "$archive"
+  done 3< "$tables_pin"
+}
+
 # Stage 2b's calibration inputs (see the header); only with --with-calibration.
 step_hg003() {
   local layout fastq_dir ds_dir truth_dir entry name md5 size pin url
@@ -1618,7 +1646,7 @@ step_hg003() {
   # nor once HG003 has a record (its aligned.json beside the FASTQ folder) or a CRAM under
   # align/, which `python -m genokeeper.calibrate.hg002 realign hg003` re-aligns from.
   local crams=("${fastq_dir%/*}"/align/*/sample.cram)
-  if [ ! -f "${fastq_dir%/*}/aligned.json" ] && [ ! -f "${crams[0]}" ]; then
+  if ! aligned "${fastq_dir%/*}/aligned.json" && [ ! -f "${crams[0]}" ]; then
     for entry in $hg003_fastq_files; do
       [ -f "$ds_dir/${entry%%:*}" ] || { ds_dir=; break; }
     done
@@ -1734,7 +1762,7 @@ step_hg002() {
   fi
   while IFS=$'\t' read -r lib sample aligned first second; do
     [ "$sample" = HG002 ] || continue
-    [ -f "$aligned" ] || { [ -f "$first" ] && [ -f "$second" ]; } && continue
+    aligned "$aligned" || { [ -f "$first" ] && [ -f "$second" ]; } && continue
     libs+=("$lib")
     wanted+="HG002 library $lib: downsampled pair $first and $second (downloaded from ENA)"$'\n'
   done <<< "$layout"
@@ -2267,7 +2295,7 @@ step_hg004() {
         wanted+="GIAB HG004 v4.2.1 truth file $name ($url)"$'\n'
     done <<< "$hg004_truth_downloads"
   fi
-  if ! [ -f "$aligned" ] && ! { [ -f "$first" ] && [ -f "$second" ]; }; then
+  if ! aligned "$aligned" && ! { [ -f "$first" ] && [ -f "$second" ]; }; then
     pair_ok=0
     wanted+="HG004 library $lib: downsampled pair $first and $second (downloaded from ENA)"$'\n'
   fi
@@ -2455,6 +2483,7 @@ main() {
   step_images
   step_t1k
   step_pgs
+  step_tables
   step_typing
   step_vep
   step_sv

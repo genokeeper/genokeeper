@@ -1,0 +1,23 @@
+Genokeeper's ready-made calibration tables
+==========================================
+
+Error rates and other counts that Genokeeper measured, on Linux x86_64, on public reference
+genomes. No read, call file or truth VCF is in this archive, and nothing of the user's.
+
+- Genome in a Bottle (NIST), benchmark regions of HG002 (v5.0q) and HG003 (v4.2.1): public domain;
+  the two BED files are unmodified.
+- DNBSEQ-T7 reads of HG003 and HG004: CNGBdb, accession CNP0008319,
+  https://doi.org/10.26036/CNP0008319
+- DNBSEQ-T7 reads of HG002: European Nucleotide Archive, accession PRJNA1465120, South African
+  Medical Research Council.
+- Illumina NovaSeq 6000 reads: Baid et al. 2020, https://doi.org/10.1101/2020.12.11.422022, CC0.
+- The ancestry reference (reference.K5.s1.P) holds group frequencies and no person. It includes data
+  from gnomAD v3.1 (HGDP and 1000 Genomes), CC0 1.0: Koenig et al., PMC9900804; packed by the PGS
+  Catalog.
+- IPD-IMGT/HLA (EMBL-EBI): allele names, unchanged. Genokeeper's NOTICE names the version.
+- Parascopy's data (Zenodo 15019940) and hmmix's archaic files (Zenodo 11212339, 13368126),
+  CC BY 4.0: only results measured with them are here.
+- Scramble 1.0.2, CC BY-NC-SA 4.0: counts of its calls are here, nothing of Scramble's.
+
+Each table's versions.json names the tools and versions it was measured with. HG002's Y haplogroup
+name is left out ("not shipped").

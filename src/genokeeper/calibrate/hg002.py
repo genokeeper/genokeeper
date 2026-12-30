@@ -60,6 +60,7 @@ from genokeeper.calibrate.records import (
     library_dir,
     need_space,
     on_this_reference,
+    own_record,
     read_aligned,
     read_called,
     read_record,
@@ -612,7 +613,7 @@ def fetch(
     raw files deleted once the pair has landed."""
     folder = library_dir(lab, library.name)
     outs = downsampled_pair(lab, library.name)
-    if read_record(lab, library.name) is not None:
+    if own_record(lab, library.name) is not None:
         return outs
     if library.bases is None:
         if not all(out.exists() for out in outs):
@@ -659,7 +660,7 @@ def check_first_reads(library: Library) -> None:
 
 def _fetch_command(args: argparse.Namespace) -> int:
     paths = load_paths()
-    record = read_record(paths.lab, args.library)
+    record = own_record(paths.lab, args.library)
     if record is not None:
         path = library_dir(paths.lab, args.library) / ALIGNED
         if on_this_reference(paths.lab, record):
@@ -707,7 +708,7 @@ def _recall_command(args: argparse.Namespace) -> int:
         sex=library_sex(key),
         threads=args.threads,
     )
-    record = read_record(paths.lab, key)
+    record = own_record(paths.lab, key)
     assert record is not None  # read_aligned found it
     cleared = {"accepted": False, "snp_f1": None} if key == "hg004" else {}
     write_record(
@@ -771,7 +772,7 @@ def _align(
 def _align_command(args: argparse.Namespace) -> int:
     paths = load_paths()
     key = args.library
-    old = read_record(paths.lab, key)
+    old = own_record(paths.lab, key)
     if old is not None and on_this_reference(paths.lab, old):
         path = library_dir(paths.lab, key) / ALIGNED
         print(f"{label(key)}: aligned on this reference ({path}); nothing aligned")
@@ -849,7 +850,7 @@ def _clean_command(args: argparse.Namespace) -> int:
     the GB freed printed. Refuses a record on another reference, and a record whose
     `replaced` holds its own CRAM."""
     lab, key = load_paths().lab, args.library
-    record = read_record(lab, key)
+    record = own_record(lab, key)
     if record is None or not on_this_reference(lab, record):
         fix = "align" if key == "hg004" else "realign"
         raise RunRefused(
@@ -921,7 +922,7 @@ def _accept_command(args: argparse.Namespace) -> int:
     """HG004's record rewritten with its SNP F1 and `accepted` (at least
     `HG004_MIN_SNP_F1`); exit 2 when not accepted. Run again, it scores again."""
     lab = load_paths().lab
-    record = read_record(lab, args.library)
+    record = own_record(lab, args.library)
     if record is None or record.gvcf is None or not Path(record.gvcf).is_file():
         raise RunRefused(
             f"{label(args.library)} is not called; run `{cli()} align {args.library}`"

@@ -55,12 +55,13 @@ On Linux x86_64 the images are native linux/amd64 builds of the same tool versio
 (`AMD64_IMAGES` in `src/genokeeper/containers.py`, their locks in `docker/amd64/`). Parascopy
 1.19.0 runs on htslib 1.24 there and on 1.21 on a Mac: bioconda's builds differ. An image's name
 is in its steps' cache keys and in the versions of the tables measured with it, so a table that
-names an image with two builds is stale on the other platform. Every table made on Linux x86_64 also
-records that (`machine` in its `versions.json`), and a Mac calls it stale until the results of both
-machines have been compared (`LINUX_TABLES_ON_A_MAC` in `src/genokeeper/calibrate/tables.py`, empty
-today). A Mac's table, and any that an earlier release made, holds no such mark, so nothing marks a
-copied one as stale where it names no image with two builds: `small_variants`, `hg002_cells` and
-`foundation`. Calibrate on each platform.
+names an image with two builds, made on a Mac, is stale on Linux. A Mac takes a table made on Linux
+x86_64: the two builds of one image count as equal there, and everything else is compared as usual.
+Nobody has compared the two machines' rates. Such a table records its origin (`machine` in its
+`versions.json`), and a run graded with one on a Mac says once, in its record, on the dashboard and in
+`query`: "Error rates: measured on Linux, not compared with a Mac." A Mac's table, and any that an
+earlier release made, holds no such mark, so nothing marks a copied one as stale where it names no
+image with two builds: `small_variants`, `hg002_cells` and `foundation`.
 
 A table copied to another machine needs its whole folder, `versions.json` and `bases.json` with it.
 Two tables are also compared with the records of the libraries they were measured on, and read as
@@ -75,7 +76,14 @@ Illumina's records lie under `calibration/illumina/` in the same folders. No CRA
 on a machine with alignments of its own, keep a copy of its four records first, because `calibrate`
 needs them back before it can measure from those alignments. A run needs no record for the other
 tables; `hg002_cells` is refused only where the machine's own record of `pcrfree` is of another
-alignment, and a Linux table that a Mac may read is not held to the Mac's record at all.
+alignment, and a Linux table on a Mac is not held to the Mac's record at all.
+
+The bootstrap can also fetch ready-made tables, one archive a sequencer, by the address and sha256 in
+`src/genokeeper/resources/tables/release.pin`. None is published yet, so it fetches none. When one is, it
+replaces only files an earlier archive wrote. A table or an alignment record of your own stays, and beside
+records of your own `foundation` and `slice3f` are left out, because they name the alignments they were
+measured on. `python -m genokeeper.calibrate.pack build LAB SEQUENCER ARCHIVE` prepares an archive from a
+lab calibrated on Linux x86_64 and prints its sha256; it publishes nothing.
 
 [What has been run there](#what-has-been-run-on-linux-x86_64) is listed below.
 
