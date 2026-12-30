@@ -632,13 +632,12 @@ def payload(
     statements = [row for rows in loaded.rows.values() for row in rows]
     apart = {x["id"]: x for x in [*statements, *loaded.disputed]}
     unchecked = weak(apart.values())
-    # A line that names the topic beside something else waits whole.
-    closed |= {
-        x["id"]
-        for x in unchecked
-        if apart[x["id"]]["sensitive"]
-        or x.get("disputed") != value_aside(x.get("disputed"))
-    }
+    closed |= {x["id"] for x in unchecked if apart[x["id"]]["sensitive"]}
+    for line in unchecked:
+        told = line.get("disputed")
+        # As in `_item`: another disease's line keeps back what it says of the topic.
+        if line["id"] not in closed and (shown := value_aside(told)) != told:
+            line |= {"disputed": shown, "behind": {"names": [], "disputed": told}}
     checked = checks(con, loosest.run_id)
     closed |= {x["id"] for lines in checked.values() for x in lines if x["sensitive"]}
     changed = _changes(con, closed, reports, lab, loosest.run_id, dates)

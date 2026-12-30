@@ -171,13 +171,14 @@ function weakLine(x) {
     why.append(el("summary", "", t("weak_why")), el("div", "", said(x.why)));
     line.append(why);
   }
+  line.append(...heldBack(x));
   return line;
 }
 
 // The lines the search and the closed topic leave, each with its record.
 function weakLines() {
   const q = state.search.trim().toLowerCase();
-  return data.weak.filter((x) => shows(x.id)).map((x) => [x, weakLine(x)])
+  return data.weak.filter((x) => shows(x.id)).map(whole).map((x) => [x, weakLine(x)])
     .filter(([x, line]) => `${x.name}\n${line.textContent}`.toLowerCase().includes(q));
 }
 

@@ -314,3 +314,26 @@ def test_the_disputed_results_are_counted_and_open_with_their_topic(
     assert said["topic_empty"] not in opened["topic"]["text"]
     russian = _rendered({**pages["both"], "lang": "ru"}, tmp_path)["weak"]["text"]
     assert "Спорно, нужно проверить" in russian and "Одна копия. ClinVar называет" in russian  # fmt: skip
+
+
+def test_a_disputed_line_keeps_back_only_what_it_says_of_the_topic(
+    tmp_path: Path,
+) -> None:
+    """GLE1: the record is on a childhood disease, ClinGen's bad rating on ALS. At the lowest
+    thresholds the row in the list has the label too."""
+    con = connect(tmp_path / "gle1.duckdb")
+    seed(con, [Row("clinvar:1", gene="GLE1", validity="conflicting", condition="Lethal_contracture")])  # fmt: skip
+    note = DISPUTED_NOTE.format("contracture", "amyotrophic lateral sclerosis", "Disputed")  # fmt: skip
+    con.execute(
+        "UPDATE statement SET claim = json_merge_patch(claim, json_object('disputed', ?))",
+        [note],
+    )
+    data, said = payload(con, None, NO_CACHE), dashboard.messages("en")
+    shown = _rendered(data, tmp_path, "#rel=0&ev=0")
+    assert shown["disputed"]["text"].startswith("1 disputed")
+    for block in ("weak", "feed"):
+        text = shown[block]["text"]
+        assert "GLE1" in text and said["held_back"] in text and not on_topic(text)
+    assert said["disputed_label"] in shown["feed"]["text"]
+    opened = _rendered(data, tmp_path, actions=OPEN_TOPIC)["weak"]["text"]
+    assert "amyotrophic" in opened and said["held_back"] not in opened

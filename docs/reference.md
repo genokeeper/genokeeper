@@ -1736,7 +1736,8 @@ only Scramble called, the eight unmeasured blood groups, a MITOMAP variant at a 
 drug-response records and disease classes that too little review stands behind (BR-217). Its first group is "Disputed, needs
 checking" (BR-203); a line above the list says how many there are and opens the section. While the closed topic is closed, that line counts
 none of the topic's and says so on every page alike, and with no other disputed result there is no line; once the topic
-is open, its card and the section hold them.
+is open, its card and the section hold them. A line on another disease keeps back only what it says of the topic. At the lowest evidence
+thresholds a disputed finding also stands in the list and its counts, with the label.
 The lines stand under the one reason they are weak: for a research score the one that
 `resources/pgs/weak_reasons.tsv` names, read by hand from its `why`, which is folded under the line; a score for what a blood test measures stands
 under a heading that says it is no blood test. Each has the
@@ -1757,7 +1758,7 @@ explanation written in one) is shown in it on both pages and marked with its `la
 The page opens with the `sensitive` results closed: they are in no row, count, search or change,
 and one card, the same whatever was found, opens them until the page is loaded again. This is a
 convenience and no protection: the file holds them, and `query`, `show`, `genotype` and `changes`
-print them. A record that names a disease of the topic beside another one (`labels.aside`) keeps its row,
+print them, `query` also those under `disputed`. A record that names a disease of the topic beside another one (`labels.aside`) keeps its row,
 without that name in any of its texts (the stored note, a warning, an explanation, ClinPGx's words), and one line, "This record says more, which not everyone
 wants to read", opens the rest for that row; opening the topic opens it for all. A line under "To watch" or "Excluded by screening" does the same. A search for the disease does not
 find such a row until then, and the Doctor sheet never prints the name; it says that the record says more only where no disease of one copy is left in it. Each row also says how accurate it is (the measured chance that the reading is wrong, a
