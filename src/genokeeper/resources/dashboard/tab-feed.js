@@ -154,7 +154,8 @@ function renderScreened() {
 function weakLine(x) {
   const line = el("li");
   const id = x.score ? ` (${x.id.split(":").pop()})` : "";
-  const value = x.score ? joined(percentile(x), x.part && t("weak_part", { share: percent(x.part) }))
+  const value = x.disputed ? `${M.sheet_copies[x.dosage]}. ${said(x.disputed)}`
+    : x.score ? joined(percentile(x), x.part && t("weak_part", { share: percent(x.part) }))
     : x.sizes ? t("weak_repeats", { sizes: x.sizes.map(({ repeats, ci: [low, high] }) => (low === high ? repeats : `${repeats} (${low}–${high})`)).join(", ") })
     : x.copies ? t("weak_copies", { n: x.copies.join(", ") })
     : x.family ? t("weak_insertion", x)
@@ -173,10 +174,31 @@ function weakLine(x) {
   return line;
 }
 
-function renderWeak() {
+// The lines the search and the closed topic leave, each with its record.
+function weakLines() {
   const q = state.search.trim().toLowerCase();
-  const lines = data.weak.filter((x) => shows(x.id)).map((x) => [x, weakLine(x)])
+  return data.weak.filter((x) => shows(x.id)).map((x) => [x, weakLine(x)])
     .filter(([x, line]) => `${x.name}\n${line.textContent}`.toLowerCase().includes(q));
+}
+
+// The list's one line on the disputed results, which opens the section that holds them. While
+// the topic is closed it neither counts the topic's nor hints at them: its aside is the same
+// on every page, and with nothing else to count there is no line.
+function renderDisputed(lines) {
+  const n = lines.filter(([x]) => x.disputed).length;
+  const open = el("button", "link", n ? t("disputed", { n, aside: topicOpen ? "" : t("topic_aside") }) : "");
+  open.type = "button";
+  open.addEventListener("click", () => {
+    const section = document.getElementById("weak");
+    section.open = true;
+    section.scrollIntoView();
+  });
+  document.getElementById("disputed").replaceChildren(...(n ? [open] : []));
+}
+
+function renderWeak() {
+  const lines = weakLines();
+  renderDisputed(lines);
   const parts = Object.entries(M.weak_groups).map(([name, heading]) => [heading, lines.filter(([x]) => x.group === name).map(([, line]) => line)]);
   document.getElementById("weak").replaceChildren(
     el("summary", "", t("weak", { n: number(lines.length), aside: topicOpen ? "" : t("topic_aside") })),
@@ -220,7 +242,10 @@ function renderFeed() {
   // Typical results (`typical`) fold into one line per topic, open while a search runs.
   const rows = new Map(shown.map((id) => [id, row(item(id))]));
   const standing = shown.filter((id) => !data.items[id].typical);
-  renderTopic(shown.filter((id) => closed.has(id)).map((id) => rows.get(id)));
+  const apart = topicOpen ? weakLines().filter(([x]) => x.disputed && closed.has(x.id)).map(([, line]) => line) : [];
+  const disputed = el("ul");
+  disputed.append(...apart);
+  renderTopic([...shown.filter((id) => closed.has(id)).map((id) => rows.get(id)), ...(apart.length ? [el("b", "", M.weak_groups.disputed), disputed] : [])]);
   const folds = byTopic(shown.filter((id) => data.items[id].typical && !closed.has(id))).map(([name, ids]) => {
     const fold = el("details", "fold");
     fold.open = Boolean(state.search);

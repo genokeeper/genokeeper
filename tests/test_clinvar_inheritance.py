@@ -28,6 +28,8 @@ from genokeeper.evidence.clinvar import (
     grade_clinvar,
 )
 from genokeeper.evidence.disease import (
+    DISPUTED_NOTE,
+    DISPUTED_ONE_COPY,
     Dominance,
     dominance,
     dominant_names,
@@ -638,6 +640,37 @@ def test_only_a_carrier_gene_passes_over_a_rating_of_another_disease(
     )
     two_copies = replace(HET, gt="1/1", dosage="2")
     assert str(grade_claim(claim, two_copies, ctx, None).level) == level
+
+
+@pytest.mark.parametrize("mode", ["AR", "AD"])
+def test_a_claim_held_back_by_another_diseases_rating_alone_is_disputed(
+    tmp_path: Path, mode: str
+) -> None:
+    """RASA1: ClinGen disputes Noonan syndrome there and rates nothing else. Its grade, and
+    that of one copy in a recessive gene, no finding, stay."""
+    noonan = Curation("MONDO:0018997", "Disputed", frozenset({"AD"}), "Noonan")
+    own = Curation("MONDO:0008224", "Definitive", frozenset({mode}), "own disease")
+    ctx = _context(tmp_path, "RASA1", [noonan], [noonan, own])
+    ctx = replace(ctx, gene_level={"RASA1": "Disputed"}, inheritance={"RASA1": mode})
+    claim = _claim("RASA1", "SO:0001583|missense_variant")
+    note = DISPUTED_NOTE.format("own disease", "Disputed", "Noonan")
+    two = replace(HET, gt="1/1", dosage="2")
+    one, both = (grade_claim(claim, call, ctx, None) for call in (HET, two))
+    recessive = mode == "AR"
+    assert one.disputed == (f"{note}; {DISPUTED_ONE_COPY}" if recessive else note)
+    assert both.disputed == note
+    assert str(one.kind) == ("non_finding" if recessive else "finding")
+    assert str(both.level) == "conflicting"
+    # Not where something else holds it back too, nor at a copy nobody carries or read.
+    unlike = [
+        (replace(claim, clnsig="Conflicting_classifications_of_pathogenicity"), two, None),
+        (replace(claim, clnrevstat="no_assertion_criteria_provided"), two, None),
+        (claim, two, 0.2),
+        (claim, replace(HET, gt="0/0", dosage="0"), None),
+        (claim, replace(HET, gt="./.", dosage="unknown"), None),
+    ]  # fmt: skip
+    for other, call, faf in unlike:
+        assert grade_claim(other, call, ctx, faf).disputed is None
 
 
 def test_a_single_copy_that_is_no_finding_carries_the_note_too() -> None:

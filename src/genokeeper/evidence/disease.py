@@ -94,6 +94,28 @@ def _supported(rated: Sequence[Curation], known: Sequence[Curation]) -> list[Cur
     ]
 
 
+DISPUTED_NOTE = (
+    "ClinVar calls this variant pathogenic for {}, but ClinGen has not rated the gene for it"
+    " and rates it {} for another disease, {}. How far to trust the result is not settled:"
+    " a geneticist can judge it, and a second test can confirm the variant"
+)
+DISPUTED_ONE_COPY = (
+    "the record names a disease that needs two damaged copies, so one copy may matter only"
+    " together with a second one"
+)
+
+
+@dataclass(frozen=True)
+class Disputed:
+    """A record that names a supported disease and keeps, by the gene's other disease, a bad
+    rating (`match_curation`): what `level` its own disease would grade it by, the `note`
+    that says so, and whether a disease it names is `recessive`."""
+
+    level: str
+    note: str
+    recessive: bool
+
+
 @dataclass(frozen=True)
 class CurationMatch:
     """The classification that grades a claim, and whether a curation of one of its own
@@ -109,6 +131,7 @@ class CurationMatch:
     note: str | None = None
     recessive: bool = False
     general: bool = False
+    disputed: Disputed | None = None
 
 
 @cache
@@ -118,6 +141,17 @@ def general_names() -> dict[tuple[str, str], frozenset[str]]:
     lines = path.read_text("utf-8").splitlines()
     rows = [line.split("\t") for line in lines if not line.startswith("#")][1:]
     return {(gene, name): frozenset(ids.split(",")) for gene, name, ids, _ in rows}
+
+
+# Between equals the MONDO ID decides, never a file's order.
+def _worst(rated: Sequence[Curation], found: str) -> Curation:
+    return min((c for c in rated if c.classification == found), key=lambda c: c.mondo)
+
+
+def _best(lifting: Sequence[Curation]) -> Curation:
+    return min(
+        lifting, key=lambda c: (-clingen.validity_rank(c.classification), c.mondo)
+    )
 
 
 def match_curation(
@@ -143,7 +177,7 @@ def match_curation(
     is Definitive or Strong: ClinGen's Limited for POLG is of Leigh syndrome and says nothing
     of Alpers syndrome. A Moderate one can be one old submission (LRP2, Stickler syndrome).
     Elsewhere it stands, because one copy would be placed by a dominant disease whatever
-    the variant does to the protein (CLCN2, SCN9A; BR-203).
+    the variant does to the protein (CLCN2, SCN9A; BR-203), and the match is `disputed`.
     """
     wanted = frozenset().union(*diseases)
     rated = curations.get(gene, [])
@@ -156,21 +190,20 @@ def match_curation(
         not matched
         and (not carrier or not strong or found.lower() in POSITIVE_VALIDITY)
     ):
-        return CurationMatch(found, matched=False)
+        if found is None or found.lower() in POSITIVE_VALIDITY or not lifting:
+            return CurationMatch(found, matched=False)
+        best, bad = _best(lifting), _worst(rated, found)
+        note = DISPUTED_NOTE.format(best.name, found, bad.name)
+        recessive = any("AR" in c.modes for c in lifting)
+        disputed = Disputed(best.classification, note, recessive)
+        return CurationMatch(found, matched=False, disputed=disputed)
     listed = general_names()
     general = [n for n in names.split("|") if not lifting and (gene, n) in listed]
     covered = frozenset[str]().union(*(listed[gene, n] for n in general))
     lifting = lifting or [c for c in supported if c.mondo in covered]
     if found.lower() in POSITIVE_VALIDITY or not lifting:
         return CurationMatch(found, matched=True)
-    # Between equals the MONDO ID decides, never a file's order.
-    bad = min(
-        (c for c in matched or rated if c.classification == found),
-        key=lambda c: c.mondo,
-    )
-    best = min(
-        lifting, key=lambda c: (-clingen.validity_rank(c.classification), c.mondo)
-    )
+    bad, best = _worst(matched or rated, found), _best(lifting)
     note = (
         f"ClinGen rates the gene {found} for {bad.name}; graded by another disease the"
         f" record names, {best.name} ({best.classification}, GenCC)"

@@ -24,6 +24,7 @@ from genokeeper.evidence.clinvar import (
     ONE_COPY_NOTE,
     PASSED_NOTE,
 )
+from genokeeper.evidence.disease import DISPUTED_NOTE
 from genokeeper.explain import Explanation
 from genokeeper.labels import _listed, on_topic, text_aside, value_aside
 from genokeeper.sources.paralogs import GBA_REASON
@@ -285,3 +286,31 @@ def test_a_line_to_watch_says_that_something_waits(
             opened = _rendered(data, tmp_path, actions=[click])[block]["text"]
             assert late in opened and held not in opened, click
     assert "Kept back too." in _rendered(data, tmp_path, actions=OPEN_TOPIC)["screened"]["text"]  # fmt: skip
+
+
+def test_the_disputed_results_are_counted_and_open_with_their_topic(
+    tmp_path: Path,
+) -> None:
+    """The page of a disputed PSEN1 result alone is, while its topic is closed, the page of
+    none; opened, its card holds the result."""
+    pages = {}
+    for name, genes in {"both": ("RASA1", "PSEN1"), "late": ("PSEN1",), "none": ()}.items():  # fmt: skip
+        con = connect(tmp_path / f"{name}.duckdb")
+        seed(con, [Row(f"clinvar:{n}", gene=gene, pos=n, validity="conflicting", condition="Alzheimer_disease" if gene == "PSEN1" else "CM-AVM") for n, gene in enumerate(genes, 1)])  # fmt: skip
+        con.execute(
+            "UPDATE statement SET claim = json_merge_patch(claim, json_object('disputed', ?))",
+            [DISPUTED_NOTE.format("a disease", "Disputed", "another")],
+        )
+        pages[name] = payload(con, None, NO_CACHE) if genes else None
+    said = dashboard.messages("en")
+    shown = _rendered(pages["both"], tmp_path)
+    assert shown["disputed"]["text"].startswith("1 disputed result needs checking")
+    assert "RASA1" in shown["weak"]["text"] and "PSEN1" not in shown["weak"]["text"]
+    closed = _rendered(pages["late"], tmp_path)
+    assert closed["disputed"]["text"] == "" and "PSEN1" not in closed["feed-view"]["text"]  # fmt: skip
+    opened = _rendered(pages["late"], tmp_path, actions=OPEN_TOPIC)
+    assert opened["disputed"]["text"].startswith("1 disputed")
+    assert "PSEN1" in opened["topic"]["text"] and "PSEN1" in opened["weak"]["text"]
+    assert said["topic_empty"] not in opened["topic"]["text"]
+    russian = _rendered({**pages["both"], "lang": "ru"}, tmp_path)["weak"]["text"]
+    assert "Спорно, нужно проверить" in russian and "Одна копия. ClinVar называет" in russian  # fmt: skip

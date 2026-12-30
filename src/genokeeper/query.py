@@ -32,8 +32,8 @@ chromosome.
 import argparse
 import json
 import sys
-from collections.abc import Collection, Mapping
-from dataclasses import dataclass
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -184,6 +184,7 @@ class QueryResult:
     findings: list[dict[str, Any]]
     hidden: dict[str, int]
     unassessed: dict[str, Any]
+    disputed: Sequence[dict[str, Any]] = ()
     unassessed_sites: list[dict[str, Any]] | None = None
     coverage: dict[str, Any] | None = None
 
@@ -195,6 +196,7 @@ class QueryResult:
             "findings": self.findings,
             "hidden": self.hidden,
             "unassessed": self.unassessed,
+            "disputed": list(self.disputed),
         }
         if self.unassessed_sites is not None:
             document["unassessed_sites"] = self.unassessed_sites
@@ -579,6 +581,7 @@ class Loaded:
     run_id: str
     versions: dict[str, str]
     rows: dict[Kind, list[dict[str, Any]]]
+    disputed: Sequence[dict[str, Any]] = ()
 
 
 def load(
@@ -598,7 +601,22 @@ def load(
         ]
         for kind in (Kind.FINDING, Kind.UNASSESSED)
     }
-    return Loaded(run, versions, rows)
+    # Of any kind: one copy in a recessive gene is no finding.
+    disputed = con.execute(
+        f"{_select(list(Kind))} WHERE f.run_id = ? AND (f.claim->>'disputed') IS NOT NULL",
+        [run],
+    ).fetchall()
+    return Loaded(run, versions, rows, [_finding(r, dates) for r in disputed])
+
+
+def _disputed(loaded: Loaded, f: Filters) -> list[dict[str, Any]]:
+    """The disputed claims under `f`'s gene, marker and text, whatever its thresholds: they
+    are no findings. A topic that is not about disease has none."""
+    if f.topic not in (None, Topic.RISKS, Topic.CARRIER):
+        return []
+    at = replace(f, topic=None, min_validity=Validity.CONFLICTING)
+    kept = [x for x in loaded.disputed if hidden_by(x, at, reliability=False) is None]
+    return sorted(kept, key=lambda x: (x["gene"], x["id"]))
 
 
 def query(
@@ -633,6 +651,7 @@ def query(
         findings=sorted(kept[Kind.FINDING], key=_order),
         hidden=dict(sorted(hidden.items(), key=lambda kv: _hidden_order(kv[0]))),
         unassessed=_unassessed_summary(sites),
+        disputed=_disputed(loaded, f),
         unassessed_sites=sites if list_unassessed else None,
         coverage=None if f.gene is None else gene_coverage(con, run, f.gene),
     )
@@ -731,6 +750,8 @@ def _text_block(finding: dict[str, Any], machine: str) -> str:
             lines.append(f"  warnings: {', '.join(r['warnings'])}")
     reason = f"; {v['reason']}" if v["reason"] else ""
     lines.append(f"  validity: {v['level']} (source: {v['source_level']}){reason}")
+    if disputed := (finding["claim"] or {}).get("disputed"):
+        lines.append(f"  disputed, needs checking: {disputed}")
     if finding["effect"] is not None:
         lines.append(f"  effect: {json.dumps(finding['effect'])}")
     lines.append(f"  actionable: {'yes' if finding['actionable'] else 'no'}")
@@ -823,6 +844,10 @@ def _query_command(args: argparse.Namespace) -> int:
     print()
     if result.coverage is not None:
         print(f"coverage of {args.gene}: {_coverage_text(result.coverage)}")
+    if result.disputed:
+        print(f"disputed, needs checking (not findings): {len(result.disputed)}")
+        for row in result.disputed:
+            print(_text_block(row, machine) + "\n")
     summary = result.unassessed
     print(
         "unassessed (genotype unknown or not covered, not a result):"

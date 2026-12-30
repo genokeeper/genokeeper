@@ -63,6 +63,12 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   measured, the statement stays unassessed and its claim keeps the value under `withheld`.
   Report it with its reliability, the reason and its significance, never as the user's
   result, a normal or an exclusion (see Withheld values).
+- **A disputed result is told as disputed, never left out.** An element of `disputed` is a variant the
+  user carries that ClinVar calls pathogenic while ClinGen rates the gene badly, for another disease. It is no
+  finding, whatever its `kind`, and counts among none. Never answer "nothing found" beside one: say "disputed, needs checking"
+  («спорно, нужно проверить»), the copies, the reason in `claim.disputed` in plain words, and that a geneticist or a second
+  test can help. For a carrier or "do I have" question run `query --gene` too, because `genotype` has no such list. One
+  with `sensitive` true follows the rule for `sensitive`.
 - **Never drop the hidden counts.** Every answer says how many findings and unassessed
   claims the filters hid and why (the `hidden` map), and offers to show them.
 - **No finding is not a normal result.** An empty `findings` list means the store holds no
@@ -169,7 +175,7 @@ Fit the filters to the question:
 
 ## The JSON contract
 
-Each prints `format` first. `query --json` prints `run_id`, `versions`, `findings`, `hidden` and `unassessed`, and
+Each prints `format` first. `query --json` prints `run_id`, `versions`, `findings`, `hidden`, `unassessed` and `disputed`, and
 `unassessed_sites` with `--list-unassessed`; `show <id> --json` prints `run_id` and
 `statement`; `genotype --json` prints `run_id`, `assessed`, `sites` and `gene`; `changes
 --json` prints the keys listed after the finding's (see What changed):
@@ -191,6 +197,9 @@ Each prints `format` first. `query --json` prints `run_id`, `versions`, `finding
   `deletions`, `cnv`, `insertions`, `paralogs` and `lpa`, then a predicted finding), and within each: actionable first, then validity, then absolute
   effect, then relative effect, then gene. The list is not ranked by validity across those
   groups: a strong stage-3 finding follows a moderate ClinVar one.
+- `disputed` — the disputed results of the asked gene, marker or text, in a finding's shape, at every
+  threshold (see the ground rule); empty for a topic other than risks and carrier. One of them can stand in `findings` too
+  at low thresholds: count it once, as disputed.
 - `statement` — the one statement `show` prints, a finding or not: its `kind` says which.
 - `hidden` — a map of reason to count, each hidden finding counted once under the first filter
   it failed, in filter order: `research_association` (a research association, GWAS,

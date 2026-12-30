@@ -9,8 +9,10 @@ import pytest
 from genokeeper.evidence.clingen import Curation
 from genokeeper.evidence.clingen import gene_level as clingen_level
 from genokeeper.evidence.disease import (
+    DISPUTED_NOTE,
     GENERAL_NOTE,
     CurationMatch,
+    Disputed,
     general_names,
     match_curation,
     parse_clndisdb,
@@ -277,11 +279,16 @@ def test_a_bad_rating_of_a_disease_the_record_does_not_name_decides_nothing() ->
     )
     # GenCC's Moderate alone does not outweigh it: LRP2 4072186, Stickler syndrome.
     weak = [*rated, _cur(alpers, "Moderate", "Alpers syndrome")]
-    assert match_curation(
+    kept = match_curation(
         "POLG", _diseases(alpers), {"POLG": rated}, "Limited", weak, carrier=True
-    ) == CurationMatch("Limited", matched=False)
+    )
+    assert (kept.classification, kept.matched) == ("Limited", False)
+    assert kept.disputed and kept.disputed.level == "Moderate"
     # Outside the carrier lists the gene's own value stands (CLCN2, SCN9A).
-    assert found(alpers, carrier=False) == CurationMatch("Limited", matched=False)
+    note = DISPUTED_NOTE.format("Alpers syndrome", "Limited", "Leigh syndrome")
+    assert found(alpers, carrier=False) == CurationMatch(
+        "Limited", matched=False, disputed=Disputed("Definitive", note, recessive=True)
+    )
     # So it does for a disease nobody supports, or none with an ID.
     for named in ("MONDO:0000009", ""):
         assert found(named) == CurationMatch("Limited", matched=False)

@@ -157,7 +157,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-312](bugs/BR-312.md) | low | repeats | A measured min_allele_reads other than 5 leaves every catalog repeat locus unassessed on Illumina reads | 2026-12-30 |
 | [BR-313](bugs/BR-313.md) | low | calibrate | show, genotype and refresh --plan do not say that a table is ready-made | 2026-12-30 |
 
-## Partially fixed (15)
+## Partially fixed (14)
 
 | ID | Sev | Area | Title | Found |
 |---|---|---|---|---|
@@ -169,7 +169,6 @@ files, not this one. How to file, close and reference an entry:
 | [BR-120](bugs/BR-120.md) | medium | containers | On a Mac, the space of files deleted in a folder shared with a container stays taken until Docker is restarted | 2026-12-24 |
 | [BR-145](bugs/BR-145.md) | low | dashboard | A dashboard row whose claim has no condition shows the claim type's code name, as in 'LPA: lpa_kiv2' | 2026-12-24 |
 | [BR-184](bugs/BR-184.md) | low | pipeline | The kind of a working folder is checked after a BAM is converted, and refresh cannot repeat every run that --vcf can make | 2026-12-25 |
-| [BR-203](bugs/BR-203.md) | medium | evidence | POLG claims grade limited because ClinGen curates only one of the gene's diseases | 2026-12-25 |
 | [BR-212](bugs/BR-212.md) | low | sources | Two small gaps beside the predicted and depth rules, in the report limit of HFE and in equal DELLY events | 2026-12-25 |
 | [BR-231](bugs/BR-231.md) | medium | evidence | ClinPGx's star-allele and HLA annotations are never matched to the diplotype, so isoniazid and clobazam give no result | 2026-12-27 |
 | [BR-249](bugs/BR-249.md) | medium | checks | Some rows of the condition list cover fewer genes than their name says, and the 25-gene limit drops Leigh syndrome | 2026-12-28 |
@@ -188,7 +187,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-020](bugs/BR-020.md) | low | calibrate | An INSurVeyor insertion of unknown length might take the short band's chance of being false, though the insertion calibration never measures such a call | 2026-11-02 |
 | [BR-028](bugs/BR-028.md) | low | annotate | SpliceAI's annotation lacks PCDH15's last coding exon and TNNT2's intron 1, so a splice change there gets no score | 2026-11-02 |
 
-## Fixed (122)
+## Fixed (123)
 
 | ID | Title | Fixed in |
 |---|---|---|
@@ -273,6 +272,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-200](bugs/BR-200.md) | A ClinVar record in two overlapping genes is filed under the ACMG-listed one, not its own | `fix/findings-before-1.0` |
 | [BR-201](bugs/BR-201.md) | Prothrombin G20210A and other pathogenic records beside a risk allele are unmapped and hidden | `fix/clinvar-record-disease` |
 | [BR-202](bugs/BR-202.md) | Factor V Leiden is shown as a limited drug item only, and hidden by default | `fix/clinvar-drug-response-disease` |
+| [BR-203](bugs/BR-203.md) | POLG claims grade limited because ClinGen curates only one of the gene's diseases | `fix/hidden-carrier-results`, `fix/disputed-shown-apart` |
 | [BR-204](bugs/BR-204.md) | 14 pathogenic FBXO11 records are still shown as actionable MSH6 findings | `fix/findings-before-1.0` |
 | [BR-207](bugs/BR-207.md) | A GWAS beta whose text goes on after "increase" or "decrease" is read as an odds ratio | `fix/outside-truth-texts` |
 | [BR-211](bugs/BR-211.md) | The cnv calibration table was measured with the old pairing of the two depth callers | `feature/deletion-event-rule` |

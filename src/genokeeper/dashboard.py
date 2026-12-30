@@ -630,9 +630,14 @@ def payload(
         behind = {k: held for k, held in item.items() if held != shown[k]}
         item |= {**shown, "behind": {"names": [], **behind}}
     statements = [row for rows in loaded.rows.values() for row in rows]
-    unchecked = weak(statements)
-    closed |= {x["id"] for x in statements if x["sensitive"]} & {
-        x["id"] for x in unchecked
+    apart = {x["id"]: x for x in [*statements, *loaded.disputed]}
+    unchecked = weak(apart.values())
+    # A line that names the topic beside something else waits whole.
+    closed |= {
+        x["id"]
+        for x in unchecked
+        if apart[x["id"]]["sensitive"]
+        or x.get("disputed") != value_aside(x.get("disputed"))
     }
     checked = checks(con, loosest.run_id)
     closed |= {x["id"] for lines in checked.values() for x in lines if x["sensitive"]}

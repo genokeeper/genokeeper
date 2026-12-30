@@ -277,6 +277,12 @@ def grounding(finding: dict[str, Any], medlineplus: MedlinePlus | None) -> list[
     return sources
 
 
+DISPUTED_NOTE = """\
+- This one is not a finding: it is disputed and needs checking ("disputed" says why). Say so
+  in the title and the text, with that reason, and never word it as settled.
+"""
+
+
 def prompt(
     finding: dict[str, Any],
     sources: list[Source],
@@ -287,7 +293,8 @@ def prompt(
     """The instructions in `lang` and `tone`, then the finding's facts and the sources (each
     its id and text, not its version) as JSON. The facts keep the call's or gene call's warnings and
     what dosage means on chrX, chrY and chrM, not `p_wrong`; a watch item's add its `kind`,
-    and its instructions `WATCH_NOTE`; a score for a blood test's, `LAB_NOTE`."""
+    and its instructions `WATCH_NOTE`; a score for a blood test's, `LAB_NOTE`;
+    a disputed claim's, `DISPUTED_NOTE`."""
     facts = {
         key: finding[key]
         for key in (
@@ -325,6 +332,9 @@ def prompt(
         # Only a watch item's facts name its kind, so a finding's prompt keeps its bytes.
         facts["kind"] = finding["kind"]
         instructions = instructions.replace(_FACTS_HEAD, WATCH_NOTE + _FACTS_HEAD)
+    if disputed := (finding["claim"] or {}).get("disputed"):
+        facts["disputed"] = disputed
+        instructions = instructions.replace(_FACTS_HEAD, DISPUTED_NOTE + _FACTS_HEAD)
     if (finding["claim"] or {}).get("lab_test"):
         instructions = instructions.replace(_FACTS_HEAD, LAB_NOTE + _FACTS_HEAD)
     document = {

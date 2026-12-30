@@ -1,6 +1,7 @@
 """The dashboard's closed section "Weak or unchecked": the research scores and the values a
 calibration table withheld that may be shown with a mark (how accurate, or why unchecked), and
-ClinVar's classes that too little review stands behind.
+ClinVar's classes that too little review stands behind, and its pathogenic claims whose gene
+ClinGen rates badly for another disease ("disputed").
 
 `_line` is the whole list of what may be shown, and anything it does not name stays hidden: a
 value known to mislead (FMR1, AFF2 and RFC1, a long deletion the read depth contradicts, a
@@ -74,14 +75,18 @@ def _score(
     }
 
 
+def _named(row: dict[str, Any]) -> str:
+    marker = row["marker"]["rsid"] or str(row["marker"]["grch38"]).removeprefix("GRCh38:")  # fmt: skip
+    return f"{row['gene']} {marker}"
+
+
 def _unreviewed(row: dict[str, Any], claim: dict[str, Any]) -> dict[str, Any] | None:
     """A drug-response record no reviewer gave a star and nothing else states, by the medicines
     it names; or ClinVar's class for a disease that few laboratories stand behind (BR-217)."""
     if row["kind"] != Kind.UNASSESSED:
         return None
     reason = str(row["validity"]["reason"])
-    marker = row["marker"]["rsid"] or str(row["marker"]["grch38"]).removeprefix("GRCh38:")  # fmt: skip
-    name, condition = f"{row['gene']} {marker}", str(claim.get("condition"))
+    name, condition = _named(row), str(claim.get("condition"))
     said = {"condition": condition, "level": row["validity"]["source_level"]}
     if reason.startswith(UNREVIEWED_DISEASE):
         test = TESTS.get(condition)
@@ -98,6 +103,9 @@ def _line(row: dict[str, Any]) -> dict[str, Any] | None:
     """What the section says of a statement, or None: it stays hidden."""
     claim = row["claim"] or {}
     source, kind = row["sources"][0]["source"], claim.get("type")
+    if disputed := claim.get("disputed"):
+        copies = row["genotype"]["dosage"]
+        return {"group": "disputed", "name": _named(row), "disputed": disputed, "dosage": copies}  # fmt: skip
     if row["id"].startswith("clinvar:"):
         return _unreviewed(row, claim)
     pgs_id = row["id"].split(":")[-1]
