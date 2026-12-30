@@ -622,6 +622,24 @@ def _one_copy(
     return grade_claim(claim, HET, ctx, None)
 
 
+@pytest.mark.parametrize(("gene", "level"), [("POLG", "strong"), ("CLCN2", "limited")])
+def test_only_a_carrier_gene_passes_over_a_rating_of_another_disease(
+    tmp_path: Path, gene: str, level: str
+) -> None:
+    """BR-203: ClinGen's one Limited rating is of a disease the record does not name. CLCN2,
+    on no carrier list, keeps it."""
+    leigh = Curation("MONDO:0009723", "Limited", frozenset({"AR"}), "Leigh syndrome")
+    alpers = Curation("MONDO:0008758", "Definitive", frozenset({"AR"}), "Alpers")
+    ctx = _context(tmp_path, gene, [leigh], [leigh, alpers])
+    ctx = replace(ctx, gene_level={gene: "Limited"})
+    claim = replace(
+        _claim(gene, "SO:0001583|missense_variant"),
+        disease_ids=f"MONDO:{alpers.mondo}",
+    )
+    two_copies = replace(HET, gt="1/1", dosage="2")
+    assert str(grade_claim(claim, two_copies, ctx, None).level) == level
+
+
 def test_a_single_copy_that_is_no_finding_carries_the_note_too() -> None:
     """ALG9, on no carrier list: the skill explains the note there as well."""
     grade = _grade("ALG9", inheritance="AR", dominance=Dominance(names=("cysts",)))
