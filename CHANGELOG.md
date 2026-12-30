@@ -406,15 +406,15 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **"What was checked" no longer says "checked" of two wide names on the strength of one gene.** "Congenital myopathy" stood for
   *CACNA1S* alone and "hearing loss disorder" for *GJB2* alone. Both lines are gone; the genes' other diseases and the line of 47 genes for
   inherited hearing loss stay (BR-249).
-- **A refresh that cannot find your reads now says what to do.** If your files are not in `data/raw/`, or your run needed `--sex`,
-  `genokeeper refresh` stopped and named options it does not have. It now says to give them to `genokeeper run`, which grades on the
-  releases the refresh has just fetched (BR-184).
 - **A Mac now takes calibration tables made on Linux x86_64.** If you copy them over, results are graded with them
   and every run says once: "Error rates: measured on Linux, not compared with a Mac." Before, a Mac called each of
   them stale.
 - **`genokeeper calibrate` and `genokeeper refresh --plan` no longer call two tables stale because GIAB's truth files
   are gone.** `hg002_cells` and `slice3f` are current without them, as they already were for a run. A truth file that
   is there is still compared.
+- **A refresh that cannot find your reads now says what to do.** If your files are not in `data/raw/`, or your run needed `--sex`,
+  `genokeeper refresh` stopped and named options it does not have. It now says to give them to `genokeeper run`, which grades on the
+  releases the refresh has just fetched (BR-184).
 
 ## [0.5.1] — 2026-12-29
 
