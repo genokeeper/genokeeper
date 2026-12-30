@@ -30,7 +30,7 @@ from genokeeper.evidence.disease import (
 from genokeeper.evidence.dpyd import dpyd_grade
 from genokeeper.evidence.pgx import drug_row_actionable
 from genokeeper.evidence.pharmgkb import in_words, on_the_medicine
-from genokeeper.genelists import GeneList, gene_mode, load_screen_genes
+from genokeeper.genelists import GeneList, carrier_genes, gene_mode, load_screen_genes
 from genokeeper.genotype.gvcf import Called
 from genokeeper.genotype.reliability import Reliability
 from genokeeper.panel.build import Claim, ClaimSet
@@ -257,6 +257,7 @@ def grade_claim(
         ctx.gene_level.get(claim.gene),
         known,
         claim.condition,
+        carrier=claim.gene in carrier_genes(ctx.lists),
     )
     if curation.note:  # it names the badly rated disease already
         dominant = replace(dominant, passed=())

@@ -127,6 +127,7 @@ def match_curation(
     gene_level: str | None,
     known: Sequence[Curation] = (),
     names: str = "",
+    carrier: bool = False,
 ) -> CurationMatch:
     """The curation of `gene` that grades a claim about `diseases` (`parse_clndisdb`): the
     best supported disease the claim names itself.
@@ -138,15 +139,22 @@ def match_curation(
     gene's diseases by every source (`gencc.gene_diseases`). So GenCC lifts a claim and never
     hides one: its bad ratings, read here too, would hide 1,224 of BRCA2's. With none, a
     general name among the claim's `names` (CLNDN) lifts it by the diseases it covers.
+    In a gene of the `carrier` lists an unmatched gene-level value yields the same way:
+    ClinGen's Limited for POLG is of Leigh syndrome and says nothing of Alpers syndrome.
+    Elsewhere it stands, because one copy would be placed by a dominant disease whatever
+    the variant does to the protein (CLCN2, SCN9A; BR-203).
     """
     wanted = frozenset().union(*diseases)
     rated = curations.get(gene, [])
     matched = [c for c in rated if c.mondo and c.mondo in wanted]
-    if not matched:
-        return CurationMatch(gene_level, matched=False)
-    found = clingen.gene_level(matched)
+    found = clingen.gene_level(matched) if matched else gene_level
     supported = _supported(rated, known)
     lifting = [c for c in supported if c.mondo in wanted]
+    if found is None or (
+        not matched
+        and (not carrier or not lifting or found.lower() in POSITIVE_VALIDITY)
+    ):
+        return CurationMatch(found, matched=False)
     listed = general_names()
     general = [n for n in names.split("|") if not lifting and (gene, n) in listed]
     covered = frozenset[str]().union(*(listed[gene, n] for n in general))
@@ -154,13 +162,17 @@ def match_curation(
     if found.lower() in POSITIVE_VALIDITY or not lifting:
         return CurationMatch(found, matched=True)
     # Between equals the MONDO ID decides, never a file's order.
-    bad = min((c for c in matched if c.classification == found), key=lambda c: c.mondo)
+    bad = min(
+        (c for c in matched or rated if c.classification == found),
+        key=lambda c: c.mondo,
+    )
+    other = "another" if matched else "the"
     best = min(
         lifting, key=lambda c: (-clingen.validity_rank(c.classification), c.mondo)
     )
     note = (
-        f"ClinGen rates the gene {found} for {bad.name}; graded by another disease the"
-        f" record names, {best.name} ({best.classification}, GenCC)"
+        f"ClinGen rates the gene {found} for {bad.name}; graded by {other} disease"
+        f" the record names, {best.name} ({best.classification}, GenCC)"
     )
     if general:
         words = " / ".join(n.replace("_", " ") for n in general)

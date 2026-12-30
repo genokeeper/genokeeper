@@ -47,6 +47,13 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   pair, says "direction unclear" and gives ClinPGx's level of evidence in its own words, with the sentence that the result covers pharmacokinetics only and, where there is one, that CPIC or DPWG gives no recommendation. Where a pair takes two texts these sentences stand once, after both alleles' sentences. ClinVar's drug-response rows follow the same rule as ClinPGx's for "actionable": a finding in a CPIC level A or B pair, so a row that is not a finding, or that stands beside a ClinPGx annotation at its allele, no longer says so (on HG002, 3 of 14 rows). A ClinPGx annotation at a ClinVar drug-response record's allele takes the record over only where it is about the same medicine and gene: one about another medicine (phenytoin beside clopidogrel in CYP2C19) no longer does, so a carried clopidogrel record is a limited finding again; on HG002 this releases 19 records, none in a CPIC level A or B pair, and each names the annotations at its variant, with their genes and drugs, instead of saying there are none. An allele of unknown function leaves the pair "not read", never typical. On the public genome HG002 this adds 15 statements: 1 with a direction (isoniazid in NAT2 *4/*6, more favourable),
   3 HLA types not carried, 3 that show ClinPGx's sentence for the pair without a direction (CYP2C19 *1/*1 for rabeprazole and
   clobazam, UGT1A1 *1/*1 for SN-38) and 8 not assessed, 5 of them because CYP2D6 has no call. (BR-231, BR-258, BR-259)
+- **Pathogenic variants in POLG, PCDH15 and LRP2 are no longer hidden from the default view.** ClinGen has rated each of
+  these genes for one disease only, and poorly, and Genokeeper applied that rating to every ClinVar record of the gene. A record
+  that names another disease, one that GenCC's sources support, is now graded by that disease: Alpers syndrome and other
+  mitochondrial diseases (POLG), Usher syndrome (PCDH15), Donnai-Barrow syndrome (LRP2). In ClinVar's release of 2026-12-08 this
+  shows 687 more pathogenic records. One copy of 684 of them is carrier status; of the other 3 it is a risk, because the
+  record names a dominant disease only. For one of those three, LRP2 4072186 (Stickler syndrome), the evidence is thin. Other
+  genes in the same position, such as RASA1, are as before: lower the evidence threshold to see their records (BR-203).
 - A disease that ClinGen rates below Moderate for the gene no longer keeps one copy of a variant at "no finding"
   when every other disease its ClinVar record names is dominant: the copy is now a risk, and the reason names the
   disease left out. The limits on such a risk stay: none for a truncating variant unless ClinGen says that

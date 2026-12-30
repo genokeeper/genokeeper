@@ -251,6 +251,56 @@ def test_a_gene_clingen_supports_as_dominant_is_not_placed_as_recessive() -> Non
     assert (found.classification, found.recessive) == ("Definitive", False)
 
 
+def test_a_bad_rating_of_a_disease_the_record_does_not_name_decides_nothing() -> None:
+    """BR-203. 13496, POLG A467T: ClinGen rates POLG for Leigh syndrome alone, Limited, and
+    the record names Alpers syndrome, which GenCC holds Definitive submissions for."""
+    leigh, alpers = "MONDO:0009723", "MONDO:0008758"
+    rated = [_cur(leigh, "Limited", "Leigh syndrome")]
+    known = [*rated, _cur(alpers, "Definitive", "Alpers syndrome")]
+
+    def found(*named: str, carrier: bool = True) -> CurationMatch:
+        return match_curation(
+            "POLG",
+            _diseases(*named),
+            {"POLG": rated},
+            "Limited",
+            known,
+            carrier=carrier,
+        )
+
+    assert found(alpers) == CurationMatch(
+        "Definitive",
+        matched=True,
+        note="ClinGen rates the gene Limited for Leigh syndrome; graded by the disease the"
+        " record names, Alpers syndrome (Definitive, GenCC)",
+        recessive=True,
+    )
+    # Outside the carrier lists the gene's own value stands (CLCN2, SCN9A).
+    assert found(alpers, carrier=False) == CurationMatch("Limited", matched=False)
+    # So it does for a disease nobody supports, or none with an ID.
+    for named in ("MONDO:0000009", ""):
+        assert found(named) == CurationMatch("Limited", matched=False)
+
+
+def test_a_form_of_the_badly_rated_disease_is_not_lifted_alone() -> None:
+    """PCDH15: ClinGen rates nonsyndromic hearing loss Limited; GenCC's deafness 23 is a form
+    of it, its Usher syndrome 1F is not."""
+    rated = [_cur("MONDO:0019497", "Limited", "nonsyndromic genetic hearing loss")]
+    form = _cur("MONDO:0012293", "Definitive", "autosomal recessive nonsyndromic hearing loss 23")  # fmt: skip
+    usher = _cur("MONDO:0011186", "Definitive", "Usher syndrome type 1F")
+    known = [*rated, form, usher]
+    for disease, word in ((form, "Limited"), (usher, "Definitive")):
+        found = match_curation(
+            "PCDH15",
+            _diseases(disease.mondo),
+            {"PCDH15": rated},
+            "Limited",
+            known,
+            carrier=True,
+        )
+        assert found.classification == word
+
+
 HCM, HCM14, HCM25 = "MONDO:0005045", "MONDO:0013197", "MONDO:0011843"
 
 

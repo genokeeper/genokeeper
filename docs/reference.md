@@ -1545,6 +1545,10 @@ truncating and held back by the rule above. The reason names the disease passed 
 Where the record names, beside the badly rated disease, only a general name that nobody rates ("Hereditary cancer-predisposing
 syndrome"), a list in the package (`clinvar_general_names.tsv`: 22 names in 12 genes, each with its source) says which diseases of
 the gene that name covers. If one is well supported, it grades the record one step lower than a record that names it, and the reason says so (BR-215).
+Where ClinGen rates none of the diseases a record names, its rating of the gene's other disease stands for the record. In a gene
+of the ACMG carrier lists (Tiers 3 and 4) it does not, if it is below Moderate and GenCC supports a disease the record names: POLG,
+PCDH15 and LRP2 (BR-203). In other genes such a record stays limited or conflicting, below the default view: one copy
+would otherwise be read as the gene's dominant disease also where the variant acts in another way (truncating variants in CLCN2 and SCN9A).
 ClinGen's word outranks GenCC's on the same disease, a subtype of the badly rated disease (by
 its name) is no other disease, and GenCC's bad ratings hide nothing. Two such genes, PIK3CA and
 AKT1, cause overgrowth conditions that are usually mosaic, arising after conception, so an
