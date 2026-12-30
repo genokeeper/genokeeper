@@ -898,6 +898,12 @@ def test_cli_query_says_once_that_the_rates_are_of_another_depth(
     assert out.splitlines()[1] == depth_said("90 vs 120")
     assert out.count("another depth") == out.count(RATES_FROM_LINUX) == 1
     assert "90 billion bases here, 120 in the calibration samples" in out
+    for command in (["show", "clinvar:96"], ["genotype", "--gene", "BRCA1"]):
+        assert main([*command, "--db", str(path)]) == 0
+        assert capsys.readouterr().out.count(RATES_FROM_LINUX) == 1
+        assert main([*command, "--db", str(path), "--json"]) == 0
+        versions = json.loads(capsys.readouterr().out)["versions"]
+        assert versions["rates_from_linux"] == "cnv"
 
 
 def test_cli_query_prints_unassessed_counts_and_lists_them_on_request(
@@ -1045,7 +1051,7 @@ def test_cli_query_nothing_matches_exits_zero(
 def test_cli_show(db: str, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["show", "clinvar:72", "--json", "--db", db]) == 0
     document = json.loads(capsys.readouterr().out)
-    assert set(document) == {"format", "run_id", "statement"}
+    assert set(document) == {"format", "run_id", "versions", "statement"}
     assert (document["run_id"], document["statement"]["id"]) == (RUN, "clinvar:72")
     assert main(["show", "clinvar:72", "--db", db]) == 0
     out = capsys.readouterr().out

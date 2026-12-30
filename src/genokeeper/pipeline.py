@@ -6901,8 +6901,7 @@ def _genome(args: argparse.Namespace) -> int:
     print(table)
     if "other_depth" in tools:
         print(calls.depth_said(tools["other_depth"]))
-    if "rates_from_linux" in tools:
-        print(calls.RATES_FROM_LINUX)
+    calls.print_linux_mark(tools)
     if tools.get(PLATFORM_KEY) == ILLUMINA:
         print(f"error rates measured on {MEASURED_ON[ILLUMINA]} reads of GIAB samples")
     print("QC: " + ", ".join(f"{k} {v:.4g}" for k, v in sorted(metrics.items())))

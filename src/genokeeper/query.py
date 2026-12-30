@@ -43,9 +43,9 @@ from genokeeper.align import DNBSEQ, MEASURED_ON
 from genokeeper.calls import (
     NEEDS_READS,
     OLDER_SCALE_NOTE,
-    RATES_FROM_LINUX,
     built_from,
     depth_said,
+    print_linux_mark,
 )
 from genokeeper.config import repo_folder
 from genokeeper.evidence.clinvar import NO_VERDICT
@@ -814,8 +814,7 @@ def _query_command(args: argparse.Namespace) -> int:
         print(OLDER_SCALE_NOTE)
     if "other_depth" in result.versions:
         print(depth_said(result.versions["other_depth"]))
-    if "rates_from_linux" in result.versions:
-        print(RATES_FROM_LINUX)
+    print_linux_mark(result.versions)
     machine = measured_on(result.versions)
     for finding in result.findings:
         print()
@@ -854,7 +853,7 @@ def _show_command(args: argparse.Namespace) -> int:
                 args.statement_id,
                 dates=_snapshot_dates(args.db, args.run),
             )
-            machine = measured_on(_run(con, run)[1])
+            versions = _run(con, run)[1]
     except RunNotFound as e:
         print(f"genokeeper show: {e}", file=sys.stderr)
         return 2
@@ -865,11 +864,13 @@ def _show_command(args: argparse.Namespace) -> int:
         )
         return 1
     if args.json:
-        document = {"format": JSON_FORMAT, "run_id": run, "statement": finding}
+        document = {"format": JSON_FORMAT, "run_id": run, "versions": versions}
+        document["statement"] = finding
         print(json.dumps(document, indent=2, ensure_ascii=False))
     else:
         print(f"run {run}")
-        print(_text_block(finding, machine))
+        print_linux_mark(versions)
+        print(_text_block(finding, measured_on(versions)))
     return 0
 
 
