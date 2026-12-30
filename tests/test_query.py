@@ -995,6 +995,22 @@ def test_cli_query_text_shows_findings_and_hidden_counts(
     assert "reliability_below:medium: 1" in out
 
 
+def test_each_command_names_the_sequencer_the_rates_were_measured_on(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "genomelab.duckdb"
+    con = connect(path)
+    seed(con, [Row("clinvar:96", pos=1096)])
+    tools = json.dumps({**TOOLS, "platform": "illumina"})
+    con.execute("UPDATE run SET tools = ?", [tools])
+    con.close()
+    for argv in (["query"], ["show", "clinvar:96"], ["genotype", "--gene", "BRCA1"]):
+        assert main([*argv, "--db", str(path)]) == 0
+        out = capsys.readouterr().out
+        assert "(measured on GIAB reference samples, Illumina NovaSeq 6000)" in out
+        assert "T7" not in out
+
+
 def test_cli_query_prints_hidden_counts_in_filter_order(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -6,6 +6,7 @@ import gzip
 import random
 import shutil
 from collections.abc import Iterator, Sequence
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -21,11 +22,12 @@ from fixtures.grch38_mini import (
     write_reference,
 )
 
-from genokeeper import pipeline, reads
+from genokeeper import calibrate, pipeline, reads
 from genokeeper.align import align
+from genokeeper.calibrate import tables
 from genokeeper.calibrate.tables import SAME_MEASURE
 from genokeeper.cli import main
-from genokeeper.config import Paths
+from genokeeper.config import IlluminaBounds, Paths, load_grading
 from genokeeper.pipeline import RunRefused
 from genokeeper.reads import ReadsRefused, check_reads, counts, fastq_counts, to_fastq
 
@@ -829,6 +831,32 @@ def test_the_run_command_refuses_another_platforms_bam_on_an_empty_lab(
     err = capsys.readouterr().err
     assert "Illumina reads" in err
     assert len(err.strip().splitlines()) == 1
+
+
+@pytest.mark.tools
+def test_an_illumina_bam_is_taken_once_its_bounds_and_table_are_there(
+    tmp_path: Path, fasta: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without Illumina's small-variant table it is refused before the conversion, which
+    takes hours, whatever table of the T7's the lab holds."""
+    made = Reads()
+    for i in range(8):
+        made.pair(i, name=ILLUMINA.format(i=i))
+    bam = made.write(tmp_path / "reads.bam", fasta)
+    paths = _paths(tmp_path)
+    measured = replace(load_grading(), illumina=IlluminaBounds(min_het_vaf=0.3))
+    monkeypatch.setattr(pipeline, "load_grading", lambda: measured)
+    tables.write_table(paths.lab, "small_variants", lambda _s: None, {})
+    with pytest.raises(RunRefused, match="genokeeper calibrate --platform illumina"):
+        pipeline.checked_reads(paths, bam, None)
+    with calibrate.using("illumina"):
+        tables.write_table(paths.lab, "small_variants", lambda _s: None, {})
+    assert pipeline.checked_reads(paths, bam, None) == "illumina"
+    # A working folder that holds a run of the T7's reads: refused here too, not after.
+    held = [SimpleNamespace(inputs={})]
+    monkeypatch.setattr(pipeline.history, "snapshots", lambda _folder: held)
+    with pytest.raises(RunRefused, match="runs built from DNBSEQ-T7 reads"):
+        pipeline.checked_reads(paths, bam, None)
 
 
 @pytest.mark.tools

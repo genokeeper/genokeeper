@@ -45,7 +45,7 @@ from fixtures.gvcf_mini import HEADER
 from fixtures.panelapp_mini import write_lab_panel
 from fixtures.pgsc_mini import PINNED, write_results, write_task
 from fixtures.pharmgkb_mini import Ann, write_annotations
-from genokeeper import pipeline
+from genokeeper import calibrate, pipeline
 from genokeeper.annotate.vep import (
     CACHE_INFO,
     FIELDS,
@@ -513,6 +513,7 @@ def write_calibration(lab: GenomeLab, scratch: Path) -> CalibrationTable:
         lab.paths.lab,
         tools=pipeline.genome_tool_versions(),
         identities=scratch / "identities.json",
+        platform=calibrate.platform,
     )
     table = CalibrationTable.from_counts(counts, versions)
     tables.write_table(lab.paths.lab, "small_variants", table.write, versions)

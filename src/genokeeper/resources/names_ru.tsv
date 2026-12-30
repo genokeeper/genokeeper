@@ -281,3 +281,5 @@ female	женский
 male	мужской
 medium	средняя
 low	низкая
+# ClinVar's general name for a disease of many genes, so no line of "What was checked"
+Congenital myopathy	Врождённая миопатия

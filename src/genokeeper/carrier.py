@@ -68,6 +68,7 @@ from genokeeper.query import (
     _select,
     _text_block,
     gene_coverage,
+    measured_on,
     open_store,
     unassessed_reason,
 )
@@ -576,8 +577,8 @@ def _gene_lines(gene: str, summary: dict[str, Any]) -> list[str]:
     return lines
 
 
-def _site_block(site: dict[str, Any]) -> str:
-    lines = [_text_block(site)]
+def _site_block(site: dict[str, Any], machine: str) -> str:
+    lines = [_text_block(site, machine)]
     if site["id"] == CFTR_REPEAT_ID:
         return "\n".join([*lines, f"  {CFTR_REPEAT_LINE}"])
     two = (site["claim"] or {}).get("two_copies_condition")
@@ -600,6 +601,7 @@ def _genotype_command(args: argparse.Namespace) -> int:
     try:
         with open_store(args.db) as con:
             result = genotype(con, args.run, gene=args.gene, marker=args.marker)
+            machine = measured_on(_run(con, result.run_id)[1])
     except RunNotFound as e:
         print(f"genokeeper genotype: {e}", file=sys.stderr)
         return 2
@@ -614,7 +616,7 @@ def _genotype_command(args: argparse.Namespace) -> int:
         print(f"{asked}: not assessed - the store holds no site for it in this run")
     for site in result.sites:
         print()
-        print(_site_block(site))
+        print(_site_block(site, machine))
     return 0
 
 

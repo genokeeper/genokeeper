@@ -5,7 +5,7 @@ The platform gate stops reads the T7 checkpoint was not trained on: a DNBSEQ-G40
 (flowcell `V...`) or a DNBSEQ-T7+ run (flowcell `ML...`, base qualities binned to four
 levels), and any read whose name is not in DNBSEQ's shape (flowcell, lane, column, row).
 Illumina's reads are told by their own names (a HiSeq X instrument ID also starts with E) and
-refused too, except where a calibration library is Illumina's. Its anchor comes from the
+refused too, except where the caller takes them (`wanted`). Its anchor comes from the
 FASTQ itself, the flowcell ID the sequencer writes into every read name and the quality
 characters of every base, which a mislabelled delivery or a file mix-up cannot move because
 no one downstream of the instrument rewrites them. A sequence archive (SRA, ENA, DDBJ) puts
@@ -39,6 +39,14 @@ _FLOWCELL = re.compile(r"^@([A-Z]+)\d")
 _DNBSEQ = re.compile(r"^@([A-Z]+)\d+L\d+C\d+R\d+")
 # Illumina's: instrument:run:flowcell:lane:tile:x:y, and an eighth field when it holds a UMI.
 _ILLUMINA = re.compile(r"^@([^\s:]+)(?::[^\s:]+){6,7}(?:\s|$)")
+# The whole instrument IDs Illumina's machines write: other makers' reads (Element's AVITI,
+# AV...) have names of the same shape, and a T7 flowcell's ID starts as a HiSeq X's does. The
+# lengths of C, D, E, J, K, M, MN, NB and NS are 10x Genomics' (supernova, tenkit's
+# illumina_instrument.py); the others' are from read names seen, with no published list.
+_ILLUMINA_ID = re.compile(
+    r"HWI-[A-Z]{1,3}\d{3,7}|HWUSI-[A-Z]+\d+[A-Z]?|SN\d{3,7}|FS\d{8}|(?:NB|NDX|NS)\d{6}"
+    r"|(?:A|C|D|(?:ST-)?E|J|K|LH|M|MN|SH|VH|VL)\d{5}"
+)
 _ARCHIVED = re.compile(r"^@[SED]RR\d+\.\d+\s+(?=[A-Z]+\d|[^\s:]+(?::[^\s:]+){6})")
 DNBSEQ = "dnbseq"
 ILLUMINA = "illumina"
@@ -50,6 +58,8 @@ _INSTRUMENTS = {
     "VH": "a NextSeq",
     "E": "a HiSeq X",
 }
+# The machine each platform's calibration libraries were sequenced on.
+MEASURED_ON = {DNBSEQ: "DNBSEQ-T7", ILLUMINA: "Illumina NovaSeq 6000"}
 _KNOWN = {"E": "DNBSEQ-T7", "V": "DNBSEQ-G400", "ML": "DNBSEQ-T7+"}
 
 
@@ -150,7 +160,11 @@ def refuse_non_fastq(fastq: Path) -> None:
 
 
 def check_platform(
-    fastq1: Path, *, reads: int = 100_000, names: bool = True, wanted: str = DNBSEQ
+    fastq1: Path,
+    *,
+    reads: int = 100_000,
+    names: bool = True,
+    wanted: str | None = DNBSEQ,
 ) -> Platform:
     """The platform of the first `reads` records of `fastq1`; raises `PlatformRefused` unless
     every read name is in DNBSEQ's shape (`_DNBSEQ`: flowcell, lane, column, row) with an E...
@@ -159,7 +173,8 @@ def check_platform(
     neither shape starts with. Only aggregates leave this function.
 
     `wanted=ILLUMINA`, for a calibration library alone, takes Illumina's names and no
-    others; its qualities are not tested, since binning is normal there.
+    others; `wanted=None`, for a run once Illumina's bounds are measured, takes either
+    sequencer's. Illumina's qualities are not tested, since binning is normal there.
 
     `names=False` skips the flowcell tests and reports the first alignment's `E`: a FASTQ
     written back from a calibration CRAM carries ENA's accession alone (bwa kept the
@@ -181,12 +196,13 @@ def judge_platform(
     *,
     reads: int = 100_000,
     names: bool = True,
-    wanted: str = DNBSEQ,
+    wanted: str | None = DNBSEQ,
 ) -> Platform:
     """`check_platform`'s test on the first `reads` of `records`, each a FASTQ name line
     (with its `@`) and a quality line; `fastq1` is the file a refusal names."""
     flowcells: set[str] = set()  # the DNBSEQ names' flowcell prefixes
     instruments: set[str] = set()  # the Illumina names' instrument IDs
+    strangers: set[str] = set()  # the IDs of that shape that no Illumina machine writes
     others: set[str] = set()  # the letters a name in neither shape starts with
     qualities: set[str] = set()
     seen = 0
@@ -195,7 +211,8 @@ def judge_platform(
         if match := _DNBSEQ.match(name):
             flowcells.add(match.group(1))
         elif match := _ILLUMINA.match(name):
-            instruments.add(match.group(1))
+            illumina = _ILLUMINA_ID.fullmatch(match.group(1))
+            (instruments if illumina else strangers).add(match.group(1))
         else:
             match = _FLOWCELL.match(name)
             others.add(match.group(1) if match else "?")
@@ -206,19 +223,31 @@ def judge_platform(
     if not seen:
         raise PlatformRefused(f"{fastq1}: no reads")
     if wanted == ILLUMINA:
-        if flowcells or others or not instruments:
+        if flowcells or strangers or others or not instruments:
             raise PlatformRefused(f"{fastq1}: not Illumina reads by their names")
         return Platform(_letters(min(instruments)), len(qualities), ILLUMINA)
     if not names:
-        flowcells, instruments, others = {T7_FLOWCELL}, set(), set()
-    if bool(flowcells) + bool(instruments) + len(others) > 1:
+        flowcells = {T7_FLOWCELL}
+        instruments, strangers, others = set(), set(), set()
+    kinds_seen = bool(flowcells) + bool(instruments) + bool(strangers) + len(others)
+    if kinds_seen > 1:
         kinds = [f"DNBSEQ flowcell {p}" for p in sorted(flowcells)]
         kinds += ["Illumina"] if instruments else []
+        kinds += [f"instrument {s}" for s in sorted(strangers)]
         kinds += [f"names starting {o}" for o in sorted(others)]
         raise PlatformRefused(
             f"{fastq1}: reads of {' and '.join(kinds)}; one run's FASTQ comes from one"
             " sequencer"
         )
+    if strangers:
+        name = min(strangers)
+        maker = " (an Element AVITI)" if re.match(r"AV\d", name) else ""
+        raise PlatformRefused(
+            f"{fastq1}: instrument {name}{maker} is no Illumina machine genokeeper knows by"
+            " its read names; reads of other sequencers are not supported"
+        )
+    if instruments and wanted is None:
+        return Platform(_letters(min(instruments)), len(qualities), ILLUMINA)
     if instruments:
         machine = _INSTRUMENTS.get(_letters(min(instruments)))
         named = ", ".join([min(instruments), *([machine] if machine else [])])

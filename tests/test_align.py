@@ -9,6 +9,7 @@ from fixtures.grch38_mini import bwa_index, write_fastq_pair, write_reference
 from genokeeper import align as align_module
 from genokeeper import pipeline, tools
 from genokeeper.align import (
+    DNBSEQ,
     ILLUMINA,
     AlignmentStopped,
     Platform,
@@ -210,6 +211,37 @@ def test_illumina_is_told_by_its_names_and_not_by_its_qualities(
     )
     found = check_platform(renamed, wanted=ILLUMINA)
     assert (found.kind, found.quality_levels) == (ILLUMINA, 4)
+    assert check_platform(renamed, wanted=None) == found  # either sequencer's
+
+
+@pytest.mark.parametrize(
+    ("instrument", "said"),
+    [
+        ("AV240503", "AV240503 (an Element AVITI)"),
+        ("ZZTOP9", "ZZTOP9"),
+        # An Illumina prefix with another length: a T7 flowcell's ID, and invented ones.
+        *((name, name) for name in ("E150012345", "E200012345", "M2100", "FS2000")),
+        ("A00123X", "A00123X"),
+    ],
+)
+def test_another_maker_s_reads_are_no_illumina_reads(
+    tmp_path: Path, instrument: str, said: str
+) -> None:
+    """Their names have Illumina's shape; alone, or mixed with Illumina's."""
+    fasta = write_reference(tmp_path / "ref.fa")
+    fq1, _ = write_fastq_pair(tmp_path, fasta)
+    renamed = _renamed(fq1, tmp_path, instrument + ":8:ABCDEF:1:1101:{n}:1000 1:N:0:1")
+    for wanted in (DNBSEQ, None):
+        with pytest.raises(PlatformRefused) as refused:
+            check_platform(renamed, wanted=wanted)
+        assert f"instrument {said} is no Illumina machine" in str(refused.value)
+    with pytest.raises(PlatformRefused, match="not Illumina reads"):
+        check_platform(renamed, wanted=ILLUMINA)
+    lines = renamed.read_text().splitlines()
+    lines[0] = "@A00123:8:HABCDXX:1:1101:1:1000 1:N:0:1"
+    renamed.write_text("\n".join(lines) + "\n")
+    with pytest.raises(PlatformRefused, match=f"Illumina and instrument {instrument}"):
+        check_platform(renamed, wanted=None)
 
 
 def test_t7_reads_refused_where_illumina_s_are_asked_for(tmp_path: Path) -> None:
@@ -248,8 +280,9 @@ def test_t7_and_illumina_reads_in_one_file_refused(tmp_path: Path) -> None:
     lines[0] = "@E00123:8:HABCDCCXY:1:1101:1:1000 1:N:0:ACGTACGT"
     mixed = tmp_path / "mixed.fq"
     mixed.write_text("\n".join(lines) + "\n")
-    with pytest.raises(PlatformRefused, match="DNBSEQ flowcell E and Illumina"):
-        check_platform(mixed)
+    for wanted in (DNBSEQ, None):
+        with pytest.raises(PlatformRefused, match="DNBSEQ flowcell E and Illumina"):
+            check_platform(mixed, wanted=wanted)
 
 
 def test_e_prefix_without_the_dnbseq_shape_refused(tmp_path: Path) -> None:

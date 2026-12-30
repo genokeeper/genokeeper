@@ -40,7 +40,8 @@ from typing import TYPE_CHECKING, Any
 
 import duckdb
 
-from genokeeper import history, refresh_log
+from genokeeper import calibrate, history, refresh_log
+from genokeeper.align import DNBSEQ
 from genokeeper.calibrate.tables import table_files
 from genokeeper.checksum import sha256_file
 from genokeeper.config import Paths, load_paths
@@ -142,7 +143,8 @@ FETCH_TIMEOUT = 3 * 3600
 RUN_OPTIONS = ("--fastq1", "--reads", "--reference", "--gvcf", "--sex")
 RUN_BY_HAND = (
     "genokeeper refresh: it takes none of these options. When it has ended, give them to"
-    " `uv run genokeeper run`, which grades on the releases this refresh fetched"
+    " `uv run genokeeper run`, which grades on the releases this refresh fetched,"
+    " and then run `uv run genokeeper dashboard`"
 )
 
 type Fetch = Callable[[str], subprocess.CompletedProcess[str]]
@@ -328,16 +330,23 @@ def _recorded(inputs: Mapping[str, Any], name: str) -> dict[str, str] | None:
     }
 
 
+def platform_of(latest: Snapshot | None) -> str:
+    """The sequencer whose tables graded the snapshot; DNBSEQ for a run that names none."""
+    inputs = {} if latest is None else latest.inputs
+    return inputs.get("platform", {}).get("kind", DNBSEQ)
+
+
 def run_needed(lab: Path, latest: Snapshot | None, identity: str) -> bool:
     """Whether a run on the newest releases is due: no snapshot yet, an analyser other than
     the latest snapshot's, or a grading input or lab table whose newest file on disk has
     another sha256 than the one that snapshot recorded (a missing one included)."""
     if latest is None or latest.tools.get("analyser") != identity:
         return True
-    return any(
-        _on_disk(lab, name) != _recorded(latest.inputs, name)
-        for name in GRADING_INPUTS + LAB_TABLES
-    )
+    with calibrate.using(platform_of(latest)):
+        return any(
+            _on_disk(lab, name) != _recorded(latest.inputs, name)
+            for name in GRADING_INPUTS + LAB_TABLES
+        )
 
 
 # --- publications ---------------------------------------------------------------------------

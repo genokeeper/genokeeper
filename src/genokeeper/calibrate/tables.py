@@ -43,9 +43,19 @@ REPORT = "report.txt"
 BASES = "bases.json"  # each library's bases, beside the versions and in none of them
 RUN = "run `genokeeper calibrate`"
 NOT_CALIBRATED = f"not calibrated: {RUN}"
+# Measured on no reads: one table, beside DNBSEQ's, serves every platform.
+SHARED = frozenset({"ancestry_fine"})
 # The mark of the machine in `versions.json`, which only a table made on Linux x86_64 carries:
 # a Mac's, and every table of an earlier release, has none and stays valid.
 MACHINE = "machine"
+
+
+def run_calibrate(name: str = "") -> str:
+    """`RUN` for the platform this process works on, and its table `name`."""
+    platform = calibrate_package.platform
+    if platform == DNBSEQ or name in SHARED:
+        return RUN
+    return f"run `genokeeper calibrate --platform {platform}`"
 
 
 @dataclass(frozen=True)
@@ -113,7 +123,7 @@ def _row(
 def _has_fine_reference(lab: Path) -> bool:
     from genokeeper.ancestry.build_fine import has_reference
 
-    # It uses no reads: the table beside DNBSEQ's is every platform's.
+    # `SHARED`: measured beside DNBSEQ's tables, not again for another platform.
     return calibrate_package.platform == DNBSEQ and has_reference(lab)
 
 
@@ -138,7 +148,7 @@ TABLES: dict[str, Table] = {
 
 def folder(lab: Path, name: str) -> Path:
     """Where the table `name` lives."""
-    return calibration_dir(lab) / name
+    return (lab / "calibration" if name in SHARED else calibration_dir(lab)) / name
 
 
 def table_files(lab: Path) -> dict[str, Path]:
@@ -146,7 +156,7 @@ def table_files(lab: Path) -> dict[str, Path]:
     `.DS_Store`), by its path under `calibration/`. A run records their sha256s
     (`run.inputs["tables"]`) and a refresh runs again when one differs on disk: a table built
     again under the same versions can hold something else."""
-    root = calibration_dir(lab)
+    root = lab / "calibration"
     return {
         path.relative_to(root).as_posix(): path
         for name in TABLES
@@ -177,15 +187,15 @@ def _recorded_bases(lab: Path, name: str) -> dict[str, int]:
     }
 
 
-def _platform_mark() -> dict[str, str]:
+def _platform_mark(name: str) -> dict[str, str]:
     """The sequencer in the versions of every table of another platform than DNBSEQ."""
     platform = calibrate_package.platform
-    return {} if platform == DNBSEQ else {PLATFORM_KEY: platform}
+    return {} if platform == DNBSEQ or name in SHARED else {PLATFORM_KEY: platform}
 
 
-def _marks() -> dict[str, str]:
-    """What `write_table` adds to the versions of every table made here."""
-    return _platform_mark() | (
+def _marks(name: str) -> dict[str, str]:
+    """What `write_table` adds to the versions of the table `name` made here."""
+    return _platform_mark(name) | (
         {MACHINE: containers.PLATFORM} if containers.AMD64 else {}
     )
 
@@ -210,7 +220,7 @@ def write_table(
         if bases := _recorded_bases(lab, name):
             (staging / BASES).write_text(json.dumps(bases, indent=1, sort_keys=True))
         (staging / VERSIONS).write_text(
-            json.dumps({**versions, **_marks()}, indent=1, sort_keys=True)
+            json.dumps({**versions, **_marks(name)}, indent=1, sort_keys=True)
         )
         old = target.with_name(f".{name}.old-{secrets.token_hex(4)}")
         if target.exists():
@@ -286,28 +296,33 @@ def open_table(
             raise TypeError("not a JSON object")
     except FileNotFoundError as e:
         if target.is_symlink() or (target / VERSIONS).is_symlink():  # to nothing
-            return Refused(f"unreadable {VERSIONS} ({_one_line(e)}); {RUN}")
-        return Stale(NOT_CALIBRATED)
+            return Refused(
+                f"unreadable {VERSIONS} ({_one_line(e)}); {run_calibrate(name)}"
+            )
+        return Stale(f"not calibrated: {run_calibrate(name)}")
     except OSError as e:
-        return Refused(f"unreadable {VERSIONS} ({_one_line(e)}); {RUN}")
+        return Refused(f"unreadable {VERSIONS} ({_one_line(e)}); {run_calibrate(name)}")
     except DAMAGE as e:
-        return Damaged(f"unreadable {VERSIONS} ({_one_line(e)}); {RUN}")
+        return Damaged(f"unreadable {VERSIONS} ({_one_line(e)}); {run_calibrate(name)}")
     if versions is None:
         try:
             versions = TABLES[name].versions(lab)
         except (RuntimeError, OSError, ValueError) as e:  # RuntimeError: RunRefused
-            return Stale(f"versions not computed ({_one_line(e)}); {RUN}")
-    versions = {**versions, **_platform_mark()}
+            return Stale(
+                f"versions not computed ({_one_line(e)}); {run_calibrate(name)}"
+            )
+    versions = {**versions, **_platform_mark(name)}
     differ = [
         key
         for key in differing(recorded, versions)
         if key != MACHINE
+        and not (key == PLATFORM_KEY and name in SHARED)
         and not _linux_build(name, recorded.get(key, ""), versions.get(key, ""))
     ]
     if made_elsewhere(recorded) and name not in LINUX_TABLES_ON_A_MAC:
         differ.append(MACHINE)
     if differ:
-        return Stale(f"stale: {', '.join(differ)} changed; {RUN}")
+        return Stale(f"stale: {', '.join(differ)} changed; {run_calibrate(name)}")
     return Current(target, {k: v for k, v in recorded.items() if k != MACHINE})
 
 
@@ -415,7 +430,7 @@ def calibrate(lab: Path, *, only: str | None, report: bool, threads: int) -> int
         if behind:
             print(
                 f"genokeeper calibrate: {only} needs {', '.join(behind)}, which is not"
-                f" current; {RUN}",
+                f" current; {run_calibrate()}",
                 file=sys.stderr,
             )
             return 2
@@ -434,7 +449,7 @@ def calibrate(lab: Path, *, only: str | None, report: bool, threads: int) -> int
             if report and only is not None:
                 _report(lab, name)
             continue
-        why = found.reason.removesuffix(f"; {RUN}")
+        why = found.reason.removesuffix(f"; {run_calibrate(name)}")
         try:
             if isinstance(found, Refused):
                 raise RunRefused(
