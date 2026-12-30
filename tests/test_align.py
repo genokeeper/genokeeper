@@ -216,7 +216,13 @@ def test_illumina_is_told_by_its_names_and_not_by_its_qualities(
 
 @pytest.mark.parametrize(
     ("instrument", "said"),
-    [("AV240503", "AV240503 (an Element AVITI)"), ("ZZTOP9", "ZZTOP9")],
+    [
+        ("AV240503", "AV240503 (an Element AVITI)"),
+        ("ZZTOP9", "ZZTOP9"),
+        # An Illumina prefix with another length: a T7 flowcell's ID, and invented ones.
+        *((name, name) for name in ("E150012345", "E200012345", "M2100", "FS2000")),
+        ("A00123X", "A00123X"),
+    ],
 )
 def test_another_maker_s_reads_are_no_illumina_reads(
     tmp_path: Path, instrument: str, said: str

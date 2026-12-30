@@ -39,10 +39,13 @@ _FLOWCELL = re.compile(r"^@([A-Z]+)\d")
 _DNBSEQ = re.compile(r"^@([A-Z]+)\d+L\d+C\d+R\d+")
 # Illumina's: instrument:run:flowcell:lane:tile:x:y, and an eighth field when it holds a UMI.
 _ILLUMINA = re.compile(r"^@([^\s:]+)(?::[^\s:]+){6,7}(?:\s|$)")
-# The instrument IDs Illumina's machines write, HiSeq 2000 to NovaSeq X: other makers' reads
-# (Element's AVITI, AV...) have names of the same shape.
+# The whole instrument IDs Illumina's machines write: other makers' reads (Element's AVITI,
+# AV...) have names of the same shape, and a T7 flowcell's ID starts as a HiSeq X's does. The
+# lengths of C, D, E, J, K, M, MN, NB and NS are 10x Genomics' (supernova, tenkit's
+# illumina_instrument.py); the others' are from read names seen, with no published list.
 _ILLUMINA_ID = re.compile(
-    r"(?:HWI-|HWUSI-|(?:ST-)?(?:A|C|D|E|FS|J|K|LH|M|MN|NB|NDX|NS|SH|SN|VH|VL)\d{3})"
+    r"HWI-[A-Z]{1,3}\d{3,7}|HWUSI-[A-Z]+\d+[A-Z]?|SN\d{3,7}|FS\d{8}|(?:NB|NDX|NS)\d{6}"
+    r"|(?:A|C|D|(?:ST-)?E|J|K|LH|M|MN|SH|VH|VL)\d{5}"
 )
 _ARCHIVED = re.compile(r"^@[SED]RR\d+\.\d+\s+(?=[A-Z]+\d|[^\s:]+(?::[^\s:]+){6})")
 DNBSEQ = "dnbseq"
@@ -208,7 +211,7 @@ def judge_platform(
         if match := _DNBSEQ.match(name):
             flowcells.add(match.group(1))
         elif match := _ILLUMINA.match(name):
-            illumina = _ILLUMINA_ID.match(match.group(1))
+            illumina = _ILLUMINA_ID.fullmatch(match.group(1))
             (instruments if illumina else strangers).add(match.group(1))
         else:
             match = _FLOWCELL.match(name)
