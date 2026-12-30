@@ -137,21 +137,10 @@ def _linux_table(lab: Path, **extra: str) -> dict[str, str]:
     return {n: containers.ARM64_IMAGES[n] for n in names} | {"fasta": "f"}
 
 
-def test_a_mac_refuses_a_linux_table_until_the_comparison_passed(
+def test_a_mac_reads_a_linux_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(containers, "AMD64", False)
-    assert tables.LINUX_TABLES_ON_A_MAC == frozenset()
-    mac = _linux_table(tmp_path)
-    found = open_table(tmp_path, "stage3", versions=mac)
-    assert isinstance(found, Stale) and "reviewer, yleaf changed" in found.reason
-
-
-def test_a_mac_reads_a_linux_table_once_it_is_named(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(containers, "AMD64", False)
-    monkeypatch.setattr(tables, "LINUX_TABLES_ON_A_MAC", frozenset({"stage3"}))
     mac = _linux_table(tmp_path)
     assert isinstance(open_table(tmp_path, "stage3", versions=mac), Current)
     # Only the two builds of one pin pair up: another version, another file, or a Linux
@@ -160,17 +149,9 @@ def test_a_mac_reads_a_linux_table_once_it_is_named(
         assert isinstance(open_table(tmp_path, "stage3", versions=other), Stale)
     monkeypatch.setattr(containers, "AMD64", True)
     assert isinstance(open_table(tmp_path, "stage3", versions=mac), Stale)
-    monkeypatch.setattr(containers, "AMD64", False)
-    write_table(
-        tmp_path, "cnv", lambda _s: None, {"x": containers.AMD64_IMAGES["delly"]}
-    )
-    found = open_table(
-        tmp_path, "cnv", versions={"x": containers.ARM64_IMAGES["delly"]}
-    )
-    assert isinstance(found, Stale)  # a table nobody named
 
 
-def test_every_table_made_on_linux_says_so_and_a_mac_refuses_it(
+def test_every_table_made_on_linux_says_so_and_a_mac_takes_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """`small_variants` names one image, the same on both machines: only the mark tells."""
@@ -182,11 +163,8 @@ def test_every_table_made_on_linux_says_so_and_a_mac_refuses_it(
         assert recorded == {**v, "machine": "linux/amd64"}
         assert isinstance(open_table(tmp_path, name, versions=v), Current)
         monkeypatch.setattr(containers, "AMD64", False)
-        found = open_table(tmp_path, name, versions=v)
-        assert found == Stale(f"stale: machine changed; {tables.RUN}")
-        with monkeypatch.context() as m:
-            m.setattr(tables, "LINUX_TABLES_ON_A_MAC", frozenset({name}))
-            assert isinstance(open_table(tmp_path, name, versions=v), Current)
+        assert isinstance(open_table(tmp_path, name, versions=v), Current)
+        assert tables.from_linux(tmp_path, [name]) == [name]
 
 
 def test_a_table_without_a_mark_stays_current_everywhere(

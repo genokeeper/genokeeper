@@ -13,6 +13,7 @@ from genokeeper.calls import (
     NEEDS_READS,
     OLDER_SCALE,
     OLDER_SCALE_NOTE,
+    RATES_FROM_LINUX,
     UNMASKED_REASON,
     built_from,
     depth_said,
@@ -889,13 +890,13 @@ def test_cli_query_says_once_that_the_rates_are_of_another_depth(
     path = tmp_path / "genomelab.duckdb"
     con = connect(path)
     seed(con, [Row("clinvar:96", pos=1096), Row("clinvar:97", pos=1097)])
-    tools = json.dumps({**TOOLS, "other_depth": "90 vs 120"})
+    tools = json.dumps({**TOOLS, "other_depth": "90 vs 120", "rates_from_linux": "cnv"})
     con.execute("UPDATE run SET tools = ?", [tools])
     con.close()
     assert main(["query", "--db", str(path)]) == 0
     out = capsys.readouterr().out
     assert out.splitlines()[1] == depth_said("90 vs 120")
-    assert out.count("another depth") == 1
+    assert out.count("another depth") == out.count(RATES_FROM_LINUX) == 1
     assert "90 billion bases here, 120 in the calibration samples" in out
 
 

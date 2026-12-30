@@ -17,6 +17,10 @@
     "en": "Error rates were measured at another depth: {ours} billion bases in this run, {measured} in the calibration samples. With fewer bases the true rates may be higher.",
     "ru": "Вероятности ошибки измерены при другой глубине: {ours} млрд оснований в этом запуске, {measured} в калибровочных образцах. Если оснований меньше, ошибок на деле может быть больше."
   },
+  "linux_rates_note": {
+    "en": "Error rates: measured on Linux, not compared with a Mac.",
+    "ru": "Вероятности ошибки измерены на Linux и с Mac не сравнивались."
+  },
   "tab_feed": {"en": "Feed", "ru": "Лента"},
   "tab_meds": {"en": "Medicines", "ru": "Лекарства"},
   "tab_checks": {"en": "What was checked", "ru": "Что проверено"},

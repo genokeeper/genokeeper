@@ -27,7 +27,7 @@ import os
 import secrets
 import shutil
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,6 +36,7 @@ from genokeeper import containers
 from genokeeper.align import DNBSEQ
 from genokeeper.calibrate import calibration_dir
 from genokeeper.calibrate.table import PLATFORM_KEY
+from genokeeper.checksum import sha256_file
 from genokeeper.exits import Exit
 
 VERSIONS = "versions.json"
@@ -48,6 +49,7 @@ SHARED = frozenset({"ancestry_fine"})
 # The mark of the machine in `versions.json`, which only a table made on Linux x86_64 carries:
 # a Mac's, and every table of an earlier release, has none and stays valid.
 MACHINE = "machine"
+FROM_LINUX = "measured on Linux, not compared with a Mac"
 
 
 def run_calibrate(name: str = "") -> str:
@@ -97,6 +99,10 @@ class Refused(Stale):
     """One with a file the disk does not give; it says nothing of the table, which stays."""
 
 
+class Outdated(Stale):
+    """A ready-made one measured with another version of a tool than this machine's."""
+
+
 # What reading a file that is no table of ours raises: cut, another format, another shape.
 DAMAGE = (LookupError, ValueError, TypeError, AttributeError)
 
@@ -108,9 +114,15 @@ def _row(
     wanted: Callable[[Path], bool] = lambda lab: True,
 ) -> Table:
     def versions(lab: Path) -> dict[str, str]:
-        from genokeeper.calibrate.build import ROWS  # build imports the pipeline
+        from genokeeper.calibrate import build  # it imports the pipeline
 
-        return ROWS[name][0](lab)
+        path = folder(lab, name) / VERSIONS
+        try:
+            return build.ROWS[name][0](lab)
+        except FileNotFoundError:
+            if name not in build.WITHOUT_TRUTHS or not path.is_file():
+                raise
+            return build.WITHOUT_TRUTHS[name](lab, json.loads(path.read_text()))
 
     def build(lab: Path, threads: int) -> None:
         from genokeeper.calibrate.build import ROWS
@@ -205,6 +217,28 @@ def made_elsewhere(recorded: Mapping[str, str]) -> bool:
     return MACHINE in recorded and not containers.AMD64
 
 
+def from_linux(lab: Path, names: Iterable[str]) -> list[str]:
+    """Those of the tables `names` that were `made_elsewhere`."""
+    paths = {n: p for n in names if (p := folder(lab, n) / VERSIONS).is_file()}
+    return [n for n, p in paths.items() if made_elsewhere(json.loads(p.read_text()))]
+
+
+def ready_list(lab: Path) -> Path:
+    """What `genokeeper.calibrate.pack` wrote: its archive's sha256 and each file's, by path."""
+    return lab / "calibration" / f"ready-{calibrate_package.platform}.json"
+
+
+def ready_files(lab: Path) -> dict[str, str]:
+    path = ready_list(lab)
+    return json.loads(path.read_text())["files"] if path.is_file() else {}
+
+
+def is_ready(lab: Path, path: Path) -> bool:
+    """Whether the file at `path` is the one the ready-made tables' pack wrote."""
+    shipped = ready_files(lab).get(path.relative_to(lab).as_posix())
+    return shipped is not None and shipped == sha256_file(path)
+
+
 def write_table(
     lab: Path, name: str, write: Callable[[Path], None], versions: Mapping[str, str]
 ) -> Path:
@@ -236,23 +270,12 @@ def _one_line(error: BaseException) -> str:
     return " ".join(str(error).split())
 
 
-# The tables measured on Linux x86_64 that a Mac takes as its own: none until the two
-# machines' results have been compared on the same reads and found equal. `MACHINE` tells them
-# apart. In a named table the pairs of pins in the code (`containers.AMD64_IMAGES` and
-# `ARM64_IMAGES`) count as equal; everything else in the versions is compared as before.
-LINUX_TABLES_ON_A_MAC: frozenset[str] = frozenset()
-
-
-def _linux_build(name: str, recorded: str, ours: str) -> bool:
-    """Whether `recorded` is the Linux x86_64 build of the image this machine runs as `ours`,
-    in a table (`name`) that may be read across."""
-    return (
-        name in LINUX_TABLES_ON_A_MAC
-        and not containers.AMD64
-        and any(
-            (recorded, ours) == (linux, containers.ARM64_IMAGES[image])
-            for image, linux in containers.AMD64_IMAGES.items()
-        )
+def _linux_build(recorded: str, ours: str) -> bool:
+    """Whether `recorded` is the Linux x86_64 build of the image this machine runs as `ours`:
+    they count as equal, and a run on such a table is marked (`from_linux`)."""
+    return not containers.AMD64 and any(
+        (recorded, ours) == (linux, containers.ARM64_IMAGES[image])
+        for image, linux in containers.AMD64_IMAGES.items()
     )
 
 
@@ -317,10 +340,14 @@ def open_table(
         for key in differing(recorded, versions)
         if key != MACHINE
         and not (key == PLATFORM_KEY and name in SHARED)
-        and not _linux_build(name, recorded.get(key, ""), versions.get(key, ""))
+        and not _linux_build(recorded.get(key, ""), versions.get(key, ""))
     ]
-    if made_elsewhere(recorded) and name not in LINUX_TABLES_ON_A_MAC:
-        differ.append(MACHINE)
+    brewed = {"bwa", "samtools", "mosdepth"}  # Homebrew updates them on its own
+    if differ and brewed.issuperset(differ) and is_ready(lab, target / VERSIONS):
+        had = " and ".join(f"{key} {recorded.get(key)}" for key in differ)
+        return Outdated(
+            f"stale: {', '.join(differ)} changed; update Genokeeper or install {had}"
+        )
     if differ:
         return Stale(f"stale: {', '.join(differ)} changed; {run_calibrate(name)}")
     return Current(target, {k: v for k, v in recorded.items() if k != MACHINE})
@@ -445,7 +472,10 @@ def calibrate(lab: Path, *, only: str | None, report: bool, threads: int) -> int
             continue
         found = judged[name]
         if isinstance(found, Current):
-            print(f"{name}: current")
+            mark = ""
+            if from_linux(lab, [name]):
+                mark = f" ({FROM_LINUX}); to measure your own, move {found.folder} away"
+            print(f"{name}: current{mark}")
             if report and only is not None:
                 _report(lab, name)
             continue
@@ -456,6 +486,8 @@ def calibrate(lab: Path, *, only: str | None, report: bool, threads: int) -> int
                     f"{why}; the disk refuses it, so it is neither built again nor removed: make"
                     " the file readable, connect its disk, or move the table away"
                 )
+            if isinstance(found, Outdated):
+                raise RunRefused(why)
             if isinstance(found, Damaged):
                 kept = _set_aside(lab, name)
                 print(

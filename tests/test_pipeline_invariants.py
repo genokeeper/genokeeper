@@ -115,6 +115,7 @@ from genokeeper.calibrate import (
     ancestry_fine,
     hg003_dir,
     layout,
+    pack,
     rtg_path,
     table_dir,
     tables,
@@ -142,6 +143,7 @@ from genokeeper.calibrate.stage3 import (
     FALSE_CALL,
     YLEAF_KEY,
     YLEAF_WITHHELD,
+    hg002_truth,
     stage3_dir,
     two_x_key,
 )
@@ -4286,8 +4288,7 @@ def test_a_run_does_not_use_cells_cut_by_other_regions(
         else:
             assert extra == ()
             assert reason == f"HG002 cells measured under other versions: {other}"
-    # Made on Linux: refused by name until the list holds it, and then not held to this
-    # Mac's own alignment of HG002, which it was not cut from.
+    # Made on Linux: not held to this Mac's own alignment of HG002, which it was not cut from.
     monkeypatch.setattr(containers, "AMD64", True)
     write_calibration_table(
         lab,
@@ -4296,10 +4297,6 @@ def test_a_run_does_not_use_cells_cut_by_other_regions(
         {**genome.table.versions, **current, "pcrfree": "Linux's"},
     )
     monkeypatch.setattr(containers, "AMD64", False)
-    extra, reason = open_cells(lab, genome.table.versions)
-    assert extra == ()
-    assert reason == "HG002 cells measured under other versions: machine, pcrfree"
-    monkeypatch.setattr(tables, "LINUX_TABLES_ON_A_MAC", frozenset({"hg002_cells"}))
     extra, reason = open_cells(lab, genome.table.versions)
     assert reason is None and len(extra) == 2
 
@@ -6269,3 +6266,59 @@ def test_a_working_folder_holds_one_sequencer_s_runs(
     genome.store.rename(tmp_path / "aside.duckdb")
     with pytest.raises(RunRefused, match=said):
         _illumina_run(genome)
+
+
+# --- the ready-made tables ------------------------------------------------------------------
+
+
+def _machine(monkeypatch: pytest.MonkeyPatch, *, amd64: bool) -> None:
+    monkeypatch.setattr(containers, "AMD64", amd64)
+    for name, image in containers.tables(amd64=amd64)[0].items():
+        monkeypatch.setitem(containers.IMAGES, name, image)
+
+
+def test_a_mac_runs_on_the_ready_made_tables_and_says_so(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Every table measured on Linux and packed; on a Mac without records, truth VCFs or tables
+    of its own the pack is enough: each is current, for `calibrate` too, and the run is marked."""
+    lab = genome.lab.paths.lab
+    home = lab / "calibration"
+    with monkeypatch.context() as linux:
+        linux.setattr(containers, "AMD64", False)
+        with pytest.raises(
+            ValueError, match="small_variants was not measured on Linux"
+        ):
+            pack.build(lab, tmp_path / "mac.tar.gz")
+        _machine(linux, amd64=True)
+        write_calibration(genome.lab, tmp_path / "scratch")
+        write_stage3(genome.lab)
+        write_deletions(genome.lab)
+        (bench := hg002_truth(lab)[1]).parent.mkdir(parents=True)
+        bench.write_text("chr1\t0\t1000\n")
+        write_slice3f(genome.lab)
+        shutil.copytree(home / "hg002" / "pcrfree", home / "hg002" / "pcr")
+        regions = {part: [("chr1", 0, 1000)] for part in (HAPLOID, ONLY, SHARED)}
+        versions = calibrate_build.hg002_cells_versions(lab)
+        write_calibration_table(
+            lab,
+            "hg002_cells",
+            lambda s: write_cells(s, dict.fromkeys(regions, genome.table), regions),
+            versions,
+        )
+        write_slice3d(genome.lab)
+        versions = calibrate_foundation.foundation_versions(lab)
+        write_calibration_table(lab, "foundation", lambda _: None, versions)
+        archive = tmp_path / "dnbseq.tar.gz"
+        pack.build(lab, archive)
+    _machine(monkeypatch, amd64=False)
+    shutil.rmtree(home)
+    home.mkdir()
+    for folder in ("HG002-v5.0q", "HG003-v4.2.1", "HG004-v4.2.1"):
+        shutil.rmtree(lab / "giab" / f"{folder}-GRCh38")
+    pack.install(lab, archive)
+    assert tables.stale_tables(lab) == []
+    monkeypatch.setattr(pipeline, "measure_ratios", lambda *_a, **_k: ONE_X)
+    run_id = _run_genome(genome)
+    marked = _tools(genome, run_id)["rates_from_linux"].split(", ")
+    assert set(marked) == set(pack.SHIPPED)

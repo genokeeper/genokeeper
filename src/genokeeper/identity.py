@@ -30,7 +30,8 @@ def _files() -> list[tuple[str, Path]]:
         # The skill is documentation for the reader, and the demo site's pages and recorded
         # answer present the findings: editing either is not a new analyser.
         and path.relative_to(PACKAGE_ROOT).parts[:2]
-        not in {("resources", "skills"), ("resources", "demo")}
+        # The pin of the ready-made tables is no table: a run records the tables themselves.
+        not in {("resources", x) for x in ("skills", "demo", "tables")}
     )
     return [*package, (f"config/{GRADING_FILE.name}", GRADING_FILE)]
 

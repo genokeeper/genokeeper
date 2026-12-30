@@ -325,12 +325,14 @@ def test_a_store_built_from_a_vcf_says_so_above_the_heading(
 def test_a_run_of_another_depth_says_so_once(
     con: duckdb.DuckDBPyConnection, tmp_path: Path, lang: Language
 ) -> None:
-    tools = json.dumps({**TOOLS, "other_depth": "90 vs 85-120"})
+    noted = {"other_depth": "90 vs 85-120", "rates_from_linux": "cnv"}
+    tools = json.dumps({**TOOLS, **noted})
     con.execute("UPDATE run SET tools = ?", [tools])
     data = payload(con, None, NO_CACHE, lang=lang)
     text = dashboard.messages(lang)["other_depth_note"]
     said = str(text).replace("{ours}", "90").replace("{measured}", "85-120")
     assert "{" not in said
+    said += f" {dashboard.messages(lang)['linux_rates_note']}"
     assert _rendered(data, tmp_path)["calls-note"]["text"] == said
 
 

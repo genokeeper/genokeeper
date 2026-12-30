@@ -2386,13 +2386,22 @@ def small_variants_versions(lab: Path) -> dict[str, str]:
     )
 
 
-def hg002_cells_versions(lab: Path) -> dict[str, str]:
+def hg002_cells_versions(
+    lab: Path, recorded: Mapping[str, str] | None = None
+) -> dict[str, str]:
     """HG002's cells' versions: this machine's pipeline's seven, the key of HG002
     PCR-free's alignment (the gVCF they score), and what cuts and scores their regions
-    (`lab_regions`): `[par]`, HG003's benchmark BED and v5.0q's truth VCF and BED."""
+    (`lab_regions`): `[par]`, HG003's benchmark BED and v5.0q's truth VCF and BED, each of
+    the three as `recorded` where it is given and the lab has no such file."""
     record = read_record(lab, "pcrfree")
     identities = library_dir(lab, "pcrfree") / IDENTITIES
     truth, v5 = hg002_truth(lab)
+
+    def sha(key: str, path: Path) -> str:
+        if recorded is not None and not path.is_file():
+            return recorded.get(key, "")
+        return sha256_cached(path, identities)
+
     return {
         **calibration_versions(
             lab,
@@ -2402,9 +2411,9 @@ def hg002_cells_versions(lab: Path) -> dict[str, str]:
         ),
         "pcrfree": "" if record is None else record.key,
         "par": json.dumps(load_grading().par, sort_keys=True),
-        "hg003_benchmark": sha256_file(layout(lab)["truth"] / BENCH_BED),
-        "v5_truth": sha256_cached(truth, identities),
-        "v5_benchmark": sha256_file(v5),
+        "hg003_benchmark": sha("hg003_benchmark", layout(lab)["truth"] / BENCH_BED),
+        "v5_truth": sha("v5_truth", truth),
+        "v5_benchmark": sha("v5_benchmark", v5),
     }
 
 
@@ -2488,6 +2497,12 @@ ROWS: dict[str, tuple[Versions, Builder]] = {
     ),
     "slice3f": (slice3f_versions, _slice3f),
     "ancestry_fine": (fine_versions, _ancestry_fine),
+}
+# The two whose versions hold truth sets, on a lab that lacks one: what the table recorded
+# stands for it, as it does in a run.
+WITHOUT_TRUTHS: dict[str, Callable[[Path, dict[str, str]], dict[str, str]]] = {
+    "hg002_cells": hg002_cells_versions,
+    "slice3f": lambda lab, recorded: slice3f_versions(lab, recorded=recorded),
 }
 # What a run reads each table's folder with; it reads the foundation table's versions alone.
 READERS: dict[str, Callable[[Path], object]] = {

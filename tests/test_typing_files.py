@@ -16,6 +16,7 @@ import pysam
 import pytest
 
 from genokeeper import typing_files
+from genokeeper.calibrate import tables
 from genokeeper.containers import IMAGES, PLATFORMS
 from genokeeper.prs.pgsc import PANEL_NAME, panel_path
 from genokeeper.typing_files import (
@@ -445,6 +446,12 @@ def test_panel_reference_commands(
         ]
     )
     assert [os.fstat(fd).st_size for fd in held] == [0] * 4  # the panel's files
+    # The ready-made tables' own P file is kept: their versions name it.
+    listed = {"ancestry/reference.K5.s1.P": tables.sha256_file(p_file)}
+    tables.ready_list(tmp_path).parent.mkdir()
+    tables.ready_list(tmp_path).write_text(json.dumps({"files": listed}))
+    assert build_panel_reference(panel, out_dir, threads=3) == p_file
+    assert [c["name"] for c in calls[3:]] == ["pgsc_plink2", "pgsc_plink2"]
 
 
 def test_panel_reference_refuses_other_groups(

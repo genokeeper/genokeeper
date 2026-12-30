@@ -467,8 +467,8 @@ def test_versions_cover_every_resource_file(
 
 def test_run_reads_no_calibration_file(tmp_path: Path) -> None:
     """Ruling R22: once the table is written, a library's CRAM and gVCF and a truth file
-    removed leave the run's table current (record keys, recorded truth digests); the
-    calibration's own check still finds it stale."""
+    removed leave the run's table current (record keys, recorded truth digests), and
+    `calibrate` agrees; a truth file that is there is still compared."""
     lab = make_lab(tmp_path / "lab")
     grading = load_grading()
     table = Slice3fTable({}, True, True, 0.05, 0.03)
@@ -477,8 +477,11 @@ def test_run_reads_no_calibration_file(tmp_path: Path) -> None:
     for path in library_dir(lab, "hg003").rglob("*"):
         if path.suffix in (".cram", ".gz"):
             path.unlink()
-    slice3f.truths(lab)["hg004"][0].unlink()
+    truth = slice3f.truths(lab)["hg004"][0]
+    truth.unlink()
     assert open_slice3f(lab, grading) == (versions, table, None)
+    assert isinstance(open_table(lab, "slice3f"), Current)
+    truth.write_text("another")
     assert not isinstance(open_table(lab, "slice3f"), Current)
 
 
@@ -493,7 +496,7 @@ def test_another_build_of_the_t1k_index_keeps_the_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """BR-261: T1K writes the same alleles in another order at every build. A table measured
-    on Linux stays current on a Mac that built its own index, once the Mac may read it."""
+    on Linux stays current on a Mac that built its own index."""
     lab = make_lab(tmp_path / "lab")
     grading = load_grading()
     table = Slice3fTable({}, True, True, 0.05, 0.03)
@@ -512,8 +515,6 @@ def test_another_build_of_the_t1k_index_keeps_the_table(
     assert open_slice3f(lab, grading) == (versions, table, None)
     assert "slice3f" not in stale_tables(lab)
     machine(amd64=False)
-    assert open_slice3f(lab, grading)[1] is None
-    monkeypatch.setattr(tables, "LINUX_TABLES_ON_A_MAC", frozenset({"slice3f"}))
     assert open_slice3f(lab, grading)[1:] == (table, None)
 
 
