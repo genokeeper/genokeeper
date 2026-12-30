@@ -4,6 +4,7 @@
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 
 from genokeeper.evidence.clinvar import (
     CFTR_5T,
@@ -76,10 +77,11 @@ def clinvar_claim(
     condition: str | None,
     two_copies: str | None = None,
     drugs: Sequence[str] = (),
+    disputed: str | None = None,
 ) -> str:
     """The claim JSON of a ClinVar germline statement (schema `CLAIM_SCHEMA`);
     `two_copies` are the diseases that need two on a row about one (`Heading`), and `drugs`
-    those it is about, as a gene result of PharmCAT's has them."""
+    those it is about, as a gene result of PharmCAT's has them; `disputed` is the grade's."""
     return json.dumps(
         {
             "schema": CLAIM_SCHEMA,
@@ -90,6 +92,7 @@ def clinvar_claim(
             "variation_id": variation_id,
             **({TWO_COPIES: two_copies} if two_copies else {}),
             **({"drugs": [{"drug": d} for d in drugs]} if drugs else {}),
+            **({"disputed": disputed} if disputed else {}),
         }
     )
 
@@ -160,6 +163,7 @@ def clinvar_statement(
             condition=heading.one,
             two_copies=heading.two,
             drugs=grade.drugs,
+            disputed=grade.disputed,
         ),
         "validity": None if grade.level is None else str(grade.level),
         "source_level": grade.source_level,
@@ -200,6 +204,7 @@ def call_row(run_id: str, vid: str, called: Called, reliability: Reliability) ->
     }
 
 
+_SHOWN = {Validity.STRONG, Validity.MODERATE}  # what the default view shows
 _WEAKER = {Validity.STRONG: Validity.MODERATE, Validity.MODERATE: Validity.LIMITED}
 
 
@@ -261,12 +266,11 @@ def grade_claim(
     )
     if curation.note:  # it names the badly rated disease already
         dominant = replace(dominant, passed=())
-    grade = grade_clinvar(
+    graded = partial(
+        grade_clinvar,
         clnsig=claim.clnsig,
         clnrevstat=claim.clnrevstat,
         gene=claim.gene,
-        gene_validity=curation.classification,
-        validity_matched=curation.matched,
         validity_source=ctx.validity_source.get(claim.gene),
         validity_note=curation.note,
         lists=dict(ctx.lists),
@@ -284,6 +288,21 @@ def grade_claim(
         dominance=dominant,
         condition=claim.condition,
     )
+    grade = graded(
+        gene_validity=curation.classification, validity_matched=curation.matched
+    )
+    held = curation.disputed
+    carried = called.dosage in ("1", "2") and clnsig_class(claim.clnsig) == "pathogenic"
+    # Only the gene's rating holds it back: not its frequency, nor too little review.
+    if (
+        held
+        and carried
+        and grade.level not in _SHOWN
+        and graded(gene_validity=held.level, validity_matched=True).level in _SHOWN
+    ):
+        one = called.dosage == "1" and not ctx.haploid(claim.chrom, claim.pos)
+        notes = [held.note, held.one_copy] if one and held.one_copy else [held.note]
+        grade = replace(grade, disputed="; ".join(notes))
     if curation.general and grade.level:
         grade = replace(grade, level=_WEAKER.get(grade.level, grade.level))
     if claim.gene == "DPYD":

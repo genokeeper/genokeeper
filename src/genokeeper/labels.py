@@ -275,6 +275,10 @@ def labels(statement: dict[str, Any]) -> dict[str, Any]:
     """The labels of a statement in `genokeeper.query`'s shape."""
     claim = statement["claim"] if isinstance(statement["claim"], dict) else {}
     typical = _typical(statement, claim)
+    # Only on a disputed claim whose reason names the topic, also where the record's own
+    # diseases do not (GLE1: ClinGen's bad rating there is of ALS).
+    told = claim.get("disputed") or ""
+    named = {"disputed_sensitive": True} if text_aside(told) != told and told else {}
     return {
         "audience": _audience(statement, claim, typical),
         "typical": typical,
@@ -284,4 +288,5 @@ def labels(statement: dict[str, Any]) -> dict[str, Any]:
             claim,
             statement["marker"]["rsid"],
         ),
+        **named,
     }

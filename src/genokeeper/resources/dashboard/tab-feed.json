@@ -53,12 +53,17 @@
   "screened_normal": {"en": "Screened, not a finding", "ru": "Скрининг: не находка"},
   "none_in_run": {"en": "none among what this run assessed", "ru": "нет среди того, что этот запуск оценил"},
   "weak": {"en": "Weak or unchecked: {n}. None of it is a finding{aside}", "ru": "Слабое или непроверенное: {n}. Это не находки{aside}"},
+  "disputed": {
+    "en": {"one": "{n} disputed result needs checking. It is not a finding{aside}", "other": "{n} disputed results need checking. They are not findings{aside}"},
+    "ru": {"one": "{n} спорный результат нужно проверить. Это не находка{aside}", "few": "{n} спорных результата нужно проверить. Это не находки{aside}", "many": "{n} спорных результатов нужно проверить. Это не находки{aside}", "other": "{n} спорных результата нужно проверить. Это не находки{aside}"}
+  },
   "weak_about": {
-    "en": "Values this run has but does not vouch for. They stand under the reason: how accurate they are, or why nobody could check them. Decide nothing by them: they are in no group and no count above, and they do not print.",
-    "ru": "Значения, которые запуск получил, но за которые не ручается. Они собраны по причинам: насколько они точны или почему их не смогли проверить. Ничего по ним не решайте: их нет ни в группах, ни в числах выше, и они не печатаются."
+    "en": "Values this run has but does not vouch for. They stand under the reason: how accurate they are, or why nobody could check them. Decide nothing by them alone: they are in no group and no count above, and they do not print. Only a disputed result can also stand in the list, with its label, at the lowest evidence thresholds.",
+    "ru": "Значения, которые запуск получил, но за которые не ручается. Они собраны по причинам: насколько они точны или почему их не смогли проверить. Ничего не решайте только по ним: их нет ни в группах, ни в числах выше, и они не печатаются. Лишь спорный результат может стоять и в списке, со своей пометкой, при самых низких порогах доказательств."
   },
   "weak_groups": {
     "en": {
+      "disputed": "Disputed, needs checking: ClinVar calls the variant pathogenic or likely so, but the gene is in doubt",
       "lab_test": "Scores for what a blood test measures. Not a blood test: only a laboratory can tell your own value",
       "same_study": "Scores checked on their trait only in the study they were made from",
       "mixed_ancestry": "Scores checked only in a group of mixed ancestry",
@@ -81,6 +86,7 @@
       "disease_unreviewed": "ClinVar's classes for a disease with one review star or none, on variants it lists under a medicine"
     },
     "ru": {
+      "disputed": "Спорно, нужно проверить: ClinVar называет вариант патогенным или вероятно патогенным, но по гену есть сомнения",
       "lab_test": "Оценки того, что измеряет анализ крови. Это не анализ крови: ваше значение покажет только лаборатория",
       "same_study": "Оценки, которые на своём признаке проверены только в том же исследовании, где созданы",
       "mixed_ancestry": "Оценки, которые проверены только на людях разного происхождения вместе",

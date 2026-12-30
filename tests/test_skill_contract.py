@@ -131,6 +131,11 @@ def test_contract_list_matches_the_query_and_show_output(tmp_path: Path) -> None
         [
             Row("clinvar:1", effect=effect),
             Row(
+                "disputed:1",
+                pos=1900,
+                claim={"type": "clinvar_germline", "disputed": "It bears on ALS."},
+            ),
+            Row(
                 "clinvar:2",
                 kind="unassessed",
                 dosage="unknown",

@@ -143,6 +143,7 @@ def test_every_research_score_says_why_it_is_weak() -> None:
         "repeat_same_length",
         "drug_unreviewed",
         "disease_unreviewed",
+        "disputed",
     }
     for lang in LANGUAGES:
         assert set(messages(lang)["weak_groups"]) == reasons

@@ -22,7 +22,14 @@ from genokeeper.carrier import genotype
 from genokeeper.cli import main
 from genokeeper.genotype import gvcf
 from genokeeper.insertions import INSERTIONS_TOOL
-from genokeeper.query import HAPLOID_DOSAGE_NOTE, Filters, RunNotFound, query, show
+from genokeeper.query import (
+    HAPLOID_DOSAGE_NOTE,
+    Filters,
+    RunNotFound,
+    _text_block,
+    query,
+    show,
+)
 from genokeeper.sources.cnv import CNV_TOOL
 from genokeeper.sources.deletions import DELETIONS_TOOL
 from genokeeper.sources.paralogs import LPA_TOOL, PARALOGS_TOOL
@@ -539,6 +546,27 @@ def test_ordering_actionable_first(con: duckdb.DuckDBPyConnection) -> None:
     ]
 
 
+def test_a_disputed_claim_is_listed_apart_whatever_its_kind_and_the_thresholds(
+    con: duckdb.DuckDBPyConnection,
+) -> None:
+    one = Row("clinvar:1", gene="RAD50", kind="non_finding", validity="conflicting")
+    rows = [Row(f"clinvar:{n}", gene="RASA1", pos=n, validity="limited") for n in (2, 3)]  # fmt: skip
+    seed(con, [one, *rows])
+    con.execute(
+        'UPDATE statement SET claim = json_merge_patch(claim, \'{"disputed": "why"}\')'
+        " WHERE source_id <> '3'"
+    )
+    found = {
+        f: [x["id"] for x in query(con, None, f).disputed]
+        for f in (Filters(), Filters(topic=Topic.RISKS), Filters(gene="rasa1"), Filters(topic=Topic.DRUGS))
+    }  # fmt: skip
+    both = ["clinvar:1", "clinvar:2"]
+    assert list(found.values()) == [both, both, ["clinvar:2"], []]
+    assert query(con, None, Filters()).findings == []
+    _, statement = show(con, None, "clinvar:1")
+    assert statement and "disputed, needs checking: why" in _text_block(statement, "x")
+
+
 def test_json_has_exact_keys(con: duckdb.DuckDBPyConnection) -> None:
     effect = {
         "relative": {"measure": "OR", "value": 2.0, "ci": [1.5, 2.5]},
@@ -550,7 +578,7 @@ def test_json_has_exact_keys(con: duckdb.DuckDBPyConnection) -> None:
     result = query(con, None, Filters())
     document = json.loads(json.dumps(result.to_json()))
     keys = {"format", "run_id", "versions", "findings", "hidden", "unassessed"}
-    assert set(document) == keys
+    assert set(document) == keys | {"disputed"}
     assert document["unassessed"] == {"total": 0, "by_gene": {}}
     assert document["run_id"] == RUN
     assert document["versions"] == TOOLS

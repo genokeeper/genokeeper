@@ -97,7 +97,7 @@ function leftOut() {
     misread: misread.length,
     doubtful: weaker.length - misread.length,
     unread: own(loosest.unassessed.total, loosest.closed.unassessed.total),
-    unchecked: apart(data.weak),
+    unchecked: apart(data.weak.filter((x) => !(x.id in data.items))),
     watched: apart(data.screened.watch),
     folded: all.filter((f) => f.audience === "typical").length + apart(data.screened.normal) + apart(data.excluded),
     scores: scores.length,

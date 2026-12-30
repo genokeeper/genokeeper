@@ -1189,6 +1189,16 @@ def test_explain_asks_for_a_stage3_watch_item_as_a_watch_item(
             assert "kind" not in _document(text)["finding"]
 
 
+def test_a_disputed_claim_is_explained_as_disputed(tmp_path: Path) -> None:
+    with connect(tmp_path / "x.duckdb") as con:
+        seed(con, [Row("clinvar:1", validity="limited")])
+        (finding,) = explainer.to_explain(con, RUN)
+    assert explainer.DISPUTED_NOTE not in prompt(finding, [])
+    finding["claim"]["disputed"] = "ClinGen disputes it"
+    asked = prompt(finding, [])
+    assert explainer.DISPUTED_NOTE in asked and "ClinGen disputes it" in asked
+
+
 def test_a_score_for_a_blood_test_is_explained_as_none(tmp_path: Path) -> None:
     """Its prompt forbids a verdict on the blood value and does not hold which end is
     unfavourable, which would invite one ("you tend to run low")."""

@@ -64,6 +64,13 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   measured, the statement stays unassessed and its claim keeps the value under `withheld`.
   Report it with its reliability, the reason and its significance, never as the user's
   result, a normal or an exclusion (see Withheld values).
+- **A disputed result is told as disputed, never left out.** An element of `disputed` is a variant the
+  user carries that ClinVar calls pathogenic or likely pathogenic while ClinGen rates the gene badly, for the disease named there. It is no
+  finding, whatever its `kind`, and counts among none. Never answer "nothing found" beside one: say "disputed, needs checking"
+  («спорно, нужно проверить»), the copies, the reason in `claim.disputed` in plain words, and that a geneticist or a second
+  test can help. For a carrier or "do I have" question run `query --gene` too, because `genotype` has no such list. One
+  with `sensitive` true follows the rule for `sensitive`. With `disputed_sensitive` true and `sensitive` false, tell it, but leave out
+  every disease of that topic, in the reason and in the condition: say that the record says more on a topic that is closed, and ask whether to open it.
 - **Never drop the hidden counts.** Every answer says how many findings and unassessed
   claims the filters hid and why (the `hidden` map), and offers to show them.
 - **No finding is not a normal result.** An empty `findings` list means the store holds no
@@ -170,7 +177,7 @@ Fit the filters to the question:
 
 ## The JSON contract
 
-Each prints `format` first. `query --json` prints `run_id`, `versions`, `findings`, `hidden` and `unassessed`, and
+Each prints `format` first. `query --json` prints `run_id`, `versions`, `findings`, `hidden`, `unassessed` and `disputed`, and
 `unassessed_sites` with `--list-unassessed`; `show <id> --json` prints `run_id`, `versions` and
 `statement`; `genotype --json` prints `run_id`, `versions`, `assessed`, `sites` and `gene`; `changes
 --json` prints the keys listed after the finding's (see What changed):
@@ -192,6 +199,9 @@ Each prints `format` first. `query --json` prints `run_id`, `versions`, `finding
   `deletions`, `cnv`, `insertions`, `paralogs` and `lpa`, then a predicted finding), and within each: actionable first, then validity, then absolute
   effect, then relative effect, then gene. The list is not ranked by validity across those
   groups: a strong stage-3 finding follows a moderate ClinVar one.
+- `disputed` — the disputed results of the asked gene, marker or text, in a finding's shape, at every
+  threshold (see the ground rule); empty for a topic other than risks and carrier. One of them can stand in `findings` too
+  at low thresholds: count it once, as disputed.
 - `statement` — the one statement `show` prints, a finding or not: its `kind` says which.
 - `hidden` — a map of reason to count, each hidden finding counted once under the first filter
   it failed, in filter order: `research_association` (a research association, GWAS,
@@ -455,6 +465,7 @@ Each finding has these keys:
   - `type`: the kind of claim, e.g. `clinvar_germline`;
   - `classification`: ClinVar's CLNSIG;
   - `review_status`: ClinVar's CLNREVSTAT;
+  - `disputed`: on a disputed result alone, why it is disputed and what one copy may mean;
   - `condition`: ClinVar's CLNDN; for a PharmGKB annotation, its phenotypes (the
     conditions it was studied in), or null. On a risk of one copy, without the
     diseases known to need two; one that stays can still need two where the sources are thin,
@@ -911,6 +922,8 @@ Each finding has these keys:
 
   Never say that the gene or the response to a drug is typical or normal: the rest of the gene and a drug's
   safety are not covered.
+- `disputed_sensitive` — true on a disputed result whose reason names a disease of the `sensitive` topic; absent elsewhere (see the
+  ground rule on disputed results).
 - `sensitive` — whether it is about dementia or another brain disease that starts late in life
   and that no treatment stops (APOE, HTT, C9orf72, the late ataxias' repeats, the Alzheimer's
   and Parkinson's scores). It says nothing about what was found, and it is a hint: a result on

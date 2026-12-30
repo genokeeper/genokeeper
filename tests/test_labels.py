@@ -12,6 +12,7 @@ from genokeeper.evidence.clinvar import (
     ONE_COPY_NOTE,
     X_LINKED_NOTE,
 )
+from genokeeper.evidence.disease import DISPUTED_NOTE
 from genokeeper.labels import aside, copies_mean, diseases, labels
 from genokeeper.phasing import IN_CIS_REASON, IN_TRANS_REASON
 from genokeeper.sources.promote import COMPOUND_HET_REASON
@@ -253,3 +254,21 @@ def test_a_stored_note_leaves_out_the_topics_names_while_it_is_closed(
     assert aside(finding)["validity"]["reason"] == shown
     noted = shown is not None and "dominant condition" in shown
     assert copies_mean(aside(finding)) == ("carrier_or_ill" if noted else "carrier")
+
+
+@pytest.mark.parametrize(
+    ("gene", "condition", "own", "rated", "marked"),
+    [
+        ("GLE1", "Lethal_congenital_contracture_syndrome_1", "lethal congenital contracture syndrome 1", "amyotrophic lateral sclerosis", True),
+        ("KCND3", "Spinocerebellar_ataxia_type_19/22|Brugada_syndrome_9", "spinocerebellar ataxia type 19/22", "Brugada syndrome", True),
+        ("RASA1", "Capillary_malformation-arteriovenous_malformation_1", "CM-AVM 1", "Noonan syndrome", None),
+    ],
+)  # fmt: skip
+def test_a_disputed_reason_that_names_the_topic_is_marked_beside_sensitive(
+    gene: str, condition: str, own: str, rated: str, marked: bool | None
+) -> None:
+    note = DISPUTED_NOTE.format(own, rated, "Disputed")
+    claim = {"type": "clinvar_germline", "condition": condition, "disputed": note}
+    found = _statement("risks", gene=gene, claim=claim)
+    assert labels(found)["sensitive"] is False
+    assert labels(found).get("disputed_sensitive") is marked

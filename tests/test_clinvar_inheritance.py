@@ -28,7 +28,12 @@ from genokeeper.evidence.clinvar import (
     grade_clinvar,
 )
 from genokeeper.evidence.disease import (
+    DISPUTED_EITHER,
+    DISPUTED_NOTE,
+    DISPUTED_ONE_COPY,
+    DISPUTED_UNKNOWN,
     Dominance,
+    _disputed_copy,
     dominance,
     dominant_names,
     parse_clndisdb,
@@ -638,6 +643,58 @@ def test_only_a_carrier_gene_passes_over_a_rating_of_another_disease(
     )
     two_copies = replace(HET, gt="1/1", dosage="2")
     assert str(grade_claim(claim, two_copies, ctx, None).level) == level
+
+
+ONE_COPY = {
+    ("AR",): DISPUTED_ONE_COPY,
+    ("AD",): "",
+    ("AD", "AR"): DISPUTED_EITHER,  # GJA1 2628335, one disease in both forms
+    ("AD SD AR",): DISPUTED_EITHER,
+    ("AR", ""): DISPUTED_UNKNOWN,  # CLCN2: its dominant disease has no mode in GenCC
+    ("AD", ""): "",
+}
+
+
+@pytest.mark.parametrize(("modes", "told"), ONE_COPY.items())
+def test_one_disputed_copy_needs_a_second_only_where_every_disease_is_recessive(
+    modes: tuple[str, ...], told: str
+) -> None:
+    ids = [f"MONDO:{n}" for n in range(len(modes))]
+    known = [Curation(i, "Definitive", frozenset(m.split()), i) for i, m in zip(ids, modes, strict=True)]  # fmt: skip
+    assert _disputed_copy(known, frozenset(ids)) == told
+    other = Curation("MONDO:9", "Definitive", frozenset({"AD"}), "not named")
+    assert _disputed_copy([*known, other], frozenset(ids)) == told
+
+
+@pytest.mark.parametrize("mode", ["AR", "AD"])
+def test_a_claim_held_back_by_another_diseases_rating_alone_is_disputed(
+    tmp_path: Path, mode: str
+) -> None:
+    """RASA1: ClinGen disputes Noonan syndrome there and rates nothing else. Its grade, and
+    that of one copy in a recessive gene, no finding, stay."""
+    noonan = Curation("MONDO:0018997", "Disputed", frozenset({"AD"}), "Noonan")
+    own = Curation("MONDO:0008224", "Definitive", frozenset({mode}), "own disease")
+    ctx = _context(tmp_path, "RASA1", [noonan], [noonan, own])
+    ctx = replace(ctx, gene_level={"RASA1": "Disputed"}, inheritance={"RASA1": mode})
+    claim = _claim("RASA1", "SO:0001583|missense_variant")
+    note = DISPUTED_NOTE.format("own disease", "Noonan", "Disputed")
+    two = replace(HET, gt="1/1", dosage="2")
+    one, both = (grade_claim(claim, call, ctx, None) for call in (HET, two))
+    recessive = mode == "AR"
+    assert one.disputed == (f"{note}; {DISPUTED_ONE_COPY}" if recessive else note)
+    assert both.disputed == note
+    assert str(one.kind) == ("non_finding" if recessive else "finding")
+    assert str(both.level) == "conflicting"
+    # Not where something else holds it back too, nor at a copy nobody carries or read.
+    unlike = [
+        (replace(claim, clnsig="Conflicting_classifications_of_pathogenicity"), two, None),
+        (replace(claim, clnrevstat="no_assertion_criteria_provided"), two, None),
+        (claim, two, 0.2),
+        (claim, replace(HET, gt="0/0", dosage="0"), None),
+        (claim, replace(HET, gt="./.", dosage="unknown"), None),
+    ]  # fmt: skip
+    for other, call, faf in unlike:
+        assert grade_claim(other, call, ctx, faf).disputed is None
 
 
 def test_a_single_copy_that_is_no_finding_carries_the_note_too() -> None:

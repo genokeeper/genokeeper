@@ -34,7 +34,7 @@ field or word below goes or changes meaning. New fields and new words can appear
 `null` means not measured or not applicable.
 
 - `query`: `run_id`, `versions`, `findings`, `hidden`, `unassessed` (`total` and `by_gene`, with `sites`, `withheld`,
-  `topics` and `reasons`), `unassessed_sites` with `--list-unassessed`, `coverage` with `--gene`.
+  `topics` and `reasons`), `disputed`, `unassessed_sites` with `--list-unassessed`, `coverage` with `--gene`.
 - `show`: `run_id`, `versions`, `statement` (a finding or not: its `kind` says which).
 - `genotype`: `run_id`, `versions`, `assessed`, `gene`, `sites`. A site is a result with four fields more: `answer`,
   `classification`, `condition`, `not_a_finding_because`.

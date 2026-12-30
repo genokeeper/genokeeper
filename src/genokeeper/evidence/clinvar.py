@@ -301,6 +301,9 @@ class ValidityGrade:
     copies: LostCopies | None = None
     drugs: tuple[str, ...] = ()
     heading: Heading | None = None
+    disputed: str | None = (
+        None  # why its level is unsettled (`evidence.disease.Disputed`)
+    )
 
 
 def stars(clnrevstat: str) -> int:

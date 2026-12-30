@@ -12,6 +12,10 @@ gene validity {} ({})	связь гена с болезнью: {} ({})
 gene validity {}	связь гена с болезнью: {}
 unmapped CLNSIG: {}	программа не знает такого класса ClinVar: {}
 ClinGen rates the gene {} for {}; graded by another disease the record names, {} ({}, GenCC)	ClinGen оценивает связь гена как «{}» для болезни {}; оценено по другой болезни из записи: {} ({}, GenCC)
+ClinVar calls this variant pathogenic or likely pathogenic for {}, but ClinGen's rating of the gene, given for {}, is {}. How far to trust the result is not settled: a geneticist can judge it, and a second test can confirm the variant	ClinVar называет вариант патогенным или вероятно патогенным для болезни «{}», но связь гена с болезнью ClinGen оценил иначе: {} — «{}». Насколько верить этому результату, пока не решено: оценить его может генетик, а подтвердить сам вариант — повторный анализ
+the sources know what the record names in both forms, one that a single damaged copy causes and one that needs two, so one copy may be enough	по источникам, у названного в записи есть обе формы: для одной хватает одной повреждённой копии, для другой нужны две, поэтому одной копии может быть достаточно
+for a disease the record names no source says how many damaged copies it needs, so one copy may be enough	для одной из болезней в записи источники не говорят, сколько нужно повреждённых копий, поэтому одной копии может быть достаточно
+the record names a disease that needs two damaged copies, so one copy may matter only together with a second one	в записи есть болезнь, для которой нужны две повреждённые копии, поэтому одна копия может иметь значение только вместе со второй
 ClinGen rates the gene {}; one copy is read by the other diseases the record names, all dominant	ClinGen оценивает связь гена с болезнью так: {}; одна копия оценена по другим болезням из записи, все они доминантные
 # What one copy and two copies mean (evidence/clinvar.py, sources/promote.py)
 X-linked: one copy can affect a woman too; how often and how badly depends on the disease	сцеплено с X: одна копия может повлиять и на женщину; насколько часто и сильно, зависит от болезни

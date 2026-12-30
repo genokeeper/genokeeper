@@ -468,6 +468,7 @@ function opened(f) {
   const v = f.validity;
   const own = v.source_level ? ` (${graded(v.source_level, f.sources[0].source)})` : "";
   box.append(labelled(t("evidence"), `${M.levels[v.level][0]}${own}`, ...(v.reason ? ["; ", said(v.reason)] : [])));
+  if (f.claim?.disputed) box.append(labelled(t("disputed_label"), said(f.claim.disputed)));
   const clinpgx = clinpgxText(f.claim || {});
   if (clinpgx) box.append(clinpgx);
   if (f.effect) box.append(labelled(t("effect"), effectText(f.effect)));
@@ -494,6 +495,7 @@ function row(f) {
   if (e) main.append(el("b", "", named ? e.title : `${f.gene}: ${e.title}`), el("div", "note", raw));
   else main.append(el("b", "", raw));
   main.append(el("div", "sub", markerLine(f)));
+  if (f.claim?.disputed) main.append(el("div", "warn", t("disputed_label")));
   main.append(accuracy(f), ...heldBack(f));
   if (["chrX", "chrY"].includes(contig(f))) main.append(el("div", "warn", t("haploid_note")));
   const pair = el("div", "pair");
