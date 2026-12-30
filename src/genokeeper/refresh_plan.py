@@ -118,7 +118,7 @@ def plan(paths: Paths) -> list[str]:
     lines.append("How complete the lab is:")
     with calibrate.using(platform_of(latest)):
         stale, wanted, command = stale_tables(lab), wanted_tables(lab), run_calibrate()
-        linux = from_linux(lab, wanted)
+        linux = from_linux(lab, [name for name in wanted if name not in stale])
         found = {name: open_table(lab, name) for name in stale}
     lines.append(
         f"  calibration tables current: {len(wanted) - len(stale)} of {len(wanted)}"
