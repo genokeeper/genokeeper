@@ -11,7 +11,7 @@ from typing import Any
 CONTRACT = {
     "format",
     *("run_id", "versions", "findings", "hidden", "statement"),
-    *("unassessed", "unassessed_sites"),
+    *("unassessed", "unassessed_sites", "disputed"),
     *("unassessed.total", "unassessed.by_gene"),
     *("unassessed.by_gene.sites", "unassessed.by_gene.topics"),
     *("unassessed.by_gene.reasons", "unassessed.by_gene.withheld"),
