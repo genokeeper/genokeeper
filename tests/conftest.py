@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from genokeeper import containers, env, explain, tools
+from genokeeper import align, containers, env, explain, tools
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
@@ -41,6 +41,15 @@ def ample_free_disk(monkeypatch: pytest.MonkeyPatch) -> None:
     low value itself."""
     usage = SimpleNamespace(total=2 * 10**12, used=10**12, free=10**12)
     monkeypatch.setattr(shutil, "disk_usage", lambda _path: usage)
+
+
+@pytest.fixture(autouse=True)
+def ample_memory(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test's alignment sees a machine with 64 GiB: `align` refuses one below about
+    11 GiB, and a test that aligns a tiny invented genome must not pass or fail with the RAM
+    of the machine running it (the macOS runner has 7 GiB). A test of the refusal stubs
+    `memory_limit` itself."""
+    monkeypatch.setattr(align, "machine_memory", lambda: 64 * 2**30)
 
 
 @pytest.fixture(autouse=True)
