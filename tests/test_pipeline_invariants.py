@@ -113,6 +113,7 @@ from genokeeper.calibrate import (
     TARGET_BASES,
     TRUTH_VCF,
     ancestry_fine,
+    hg002_cells,
     hg003_dir,
     layout,
     pack,
@@ -126,6 +127,7 @@ from genokeeper.calibrate import records as calibrate_records
 from genokeeper.calibrate.ancestry_fine import AncestryFineTable
 from genokeeper.calibrate.classes import ClassTable
 from genokeeper.calibrate.deletions import DeletionTable, deletions_dir
+from genokeeper.calibrate.hg002 import library_sex
 from genokeeper.calibrate.hg002_cells import (
     HAPLOID,
     NOT_MEASURED,
@@ -145,6 +147,7 @@ from genokeeper.calibrate.stage3 import (
     YLEAF_WITHHELD,
     hg002_truth,
     stage3_dir,
+    stage3_versions,
     two_x_key,
 )
 from genokeeper.calibrate.table import (
@@ -210,7 +213,7 @@ from genokeeper.genotype.reliability import (
 )
 from genokeeper.history import dates, snapshots
 from genokeeper.identity import analyser_identity
-from genokeeper.masking import CORRECT_COPY_RESOURCE
+from genokeeper.masking import CORRECT_COPY_RESOURCE, masked_bed
 from genokeeper.paralogs import LOCI
 from genokeeper.pgx import cyp2d6, hla, pharmcat
 from genokeeper.pgx.hla import t1k_index
@@ -249,7 +252,6 @@ from genokeeper.sources.paralogs import GBA1_CONTRADICTED
 from genokeeper.sources.paralogs import NOT_COVERED as PARALOG_NOT_COVERED
 from genokeeper.sources.promote import COMPOUND_HET_REASON
 from genokeeper.sources.repeats import (
-    BOUND_NOT_THE_TABLES,
     BOUND_UNSET,
     CFTR_UNREAD,
     NORMAL_TWO_X,
@@ -6226,28 +6228,149 @@ def test_each_unset_illumina_bound_withholds_what_it_decides(
     assert rows["expansionhunter:AFF2"]["kind"] == "non_finding"
 
 
-def test_a_read_number_the_repeat_table_was_not_measured_with_withholds_the_loci(
+def test_illumina_s_own_read_number_moves_its_repeat_table_alone(
     novaseq: Genome, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Under it the table measured with `[repeats]`'s is stale, one measured with it is
+    current, and the loci are graded by it; the T7's versions hold `[repeats]`'s own."""
     _illumina_dosage(novaseq, monkeypatch)
-    run_id = _illumina_run(novaseq, replace(ILLUMINA_BOUNDS, min_allele_reads=6))
-    rows = _statements(novaseq, run_id)
-    loci = [f"expansionhunter:{gene}" for gene in load_grading().repeats.loci]
-    assert {(rows[i]["kind"], rows[i]["reason"]) for i in loci} == {
-        ("unassessed", BOUND_NOT_THE_TABLES)
-    }
+    sixes = replace(_grading(), illumina=replace(ILLUMINA_BOUNDS, min_allele_reads=6))
+    rows = _statements(novaseq, _run_genome(novaseq, grading=sixes))
+    stale = f"stale: repeats changed; {ASK_ILLUMINA.removeprefix('not calibrated: ')}"
+    assert rows["expansionhunter:HTT"]["reason"] == stale
+    with calibrate.using(ILLUMINA):
+        write_stage3(novaseq.lab, {}, grading=sixes)
+    source = _spy(monkeypatch, "RepeatSource")
+    rows = _statements(novaseq, _run_genome(novaseq, grading=sixes))
+    assert rows["expansionhunter:HTT"]["kind"] == "non_finding"
+    assert source[0][1]["min_allele_reads"] == 6
+    lab, sha = novaseq.lab.paths.lab, "f" * 64
+    assert stage3_versions(lab, sha, sixes) == stage3_versions(lab, sha, _grading())
 
 
-def _spy(monkeypatch: pytest.MonkeyPatch, name: str) -> list[tuple[Any, Any]]:
-    """The arguments of each call of the pipeline's `name`, which still runs."""
+def _calibration_lab(genome: Genome, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Every library aligned and called as this platform's pipeline would, the truths and
+    the tools there, and what scores the calls replaced by invented counts."""
+    lab = genome.lab.paths.lab
+    where = layout(lab)
+    beds = [hg002_truth(lab)[1], where["truth"] / BENCH_BED, masked_bed(lab)]
+    truths = [hg002_truth(lab)[0], where["truth"] / TRUTH_VCF, rtg_path(lab)]
+    for path in (*beds, *truths, Path(f"{truths[0]}.tbi")):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("chr1\t0\t1000\n")
+    where["sdf"].mkdir(exist_ok=True)
+    fasta, checkpoint = pipeline.calling_inputs(lab, calibrate.platform)
+    for key in calibrate_records.RECORDED:
+        folder = calibrate_records.library_dir(lab, key)
+        folder.mkdir(parents=True, exist_ok=True)
+        ids = folder / pipeline.IDENTITIES
+        sex = library_sex(key)
+        sha = sha256_cached(fasta, ids)
+        called = pipeline.call_key("k", sha, checkpoint, ids, sex, load_grading())
+        cram = folder / "align" / "k" / "sample.cram"
+        gvcf = folder / "call" / called / "sample.g.vcf.gz"
+        for path in (cram, gvcf):
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"")
+        metrics = {"total_bases": 8e4, "mean_depth": 30.0}
+        reference = reference_sha256(lab)
+        record = Record(
+            str(cram), "k", metrics, str(gvcf), reference, True, 0.995, None
+        )
+        write_record(lab, key, record)
+    counts = {("genotype", CellKey("variant", "snv", "easy", 50)): Counts(2, 1000, 3e4)}
+    monkeypatch.setattr(
+        calibrate_build,
+        "count_cells",
+        lambda *_a, **_k: ({"chr1": counts}, {"snp": 0.9971}),
+    )
+    monkeypatch.setattr(
+        hg002_cells,
+        "measure",
+        lambda *_a, versions, **_k: CalibrationTable.from_counts(counts, versions),
+    )
+    ratios = {"pcrfree": 0.0, "hg003": 0.0, "hg004": 0.6}
+    f = calibrate_foundation
+    monkeypatch.setattr(f, "true_het_vafs", lambda *_a, **_k: [0.5])
+    monkeypatch.setattr(
+        f,
+        "x_het_share",
+        lambda vcf, **_k: next(
+            (r, 9)
+            for k, r in ratios.items()
+            if vcf.is_relative_to(calibrate_records.library_dir(lab, k))
+        ),
+    )
+    monkeypatch.setattr(
+        f,
+        "measure_ratios",
+        lambda cram, *_a, **_k: (1.0, 0.0) if "hg004" in str(cram) else ONE_X,
+    )
+    monkeypatch.setattr(calibrate_build, "truth_repeats", lambda *_a, **_k: None)
+    monkeypatch.setattr(calibrate_build, "load_paths", lambda: genome.lab.paths)
+    return lab
+
+
+@pytest.mark.parametrize("platform", [DNBSEQ, ILLUMINA])
+def test_a_run_takes_the_tables_the_builders_wrote(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch, platform: str
+) -> None:
+    """By the real builders and the run's own openers; the other tables' round trips are in
+    test_calibrate_build_slice3d, test_calibrate_slice3f and test_closest."""
+    if platform == ILLUMINA:
+        _as_illumina(genome)
+    with calibrate.using(platform):
+        lab = _calibration_lab(genome, monkeypatch)
+        for name in ("small_variants", "hg002_cells", "stage3", "foundation"):
+            shutil.rmtree(tables.folder(lab, name), ignore_errors=True)
+            tables.TABLES[name].build(lab, 1)
+            assert isinstance(tables.judge(lab, name), tables.Current), name
+        part = CalibrationTable.read(tables.folder(lab, "hg002_cells") / HAPLOID)
+    # The T7's as they always were: a table made before this one stays current.
+    named = {"platform"} if platform == ILLUMINA else set[str]()
+    assert part.versions.keys() == {*VERSION_KEYS} | named
+    monkeypatch.setattr(pipeline, "measure_ratios", lambda *_a, **_k: ONE_X)
+    run_id = _illumina_run(genome)
+    with connect(genome.store) as con:
+        inputs = _inputs_json(con, run_id)
+    assert "reason" not in inputs["calibration"]["hg002_cells"]
+    assert inputs["stage3"]["table"] is not None
+    dosage = _statements(genome, run_id)[DOSAGE_STATEMENT]
+    assert dosage["kind"] == "non_finding"
+
+
+def test_illumina_s_repeat_table_is_measured_again_from_the_kept_steps(
+    genome: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Under another number of its own: no caller runs, whatever the CRAMs hold by then."""
+    sixes = replace(_grading(), illumina=replace(ILLUMINA_BOUNDS, min_allele_reads=6))
+    with calibrate.using(ILLUMINA):
+        lab = _calibration_lab(genome, monkeypatch)
+        build = tables.TABLES["stage3"].build
+        build(lab, 1)
+        monkeypatch.setattr(calibrate_build, "load_grading", lambda: sixes)
+        assert isinstance(tables.judge(lab, "stage3"), tables.Stale)
+        for tool in ("run_expansionhunter", "run_smn_caller", "run_yleaf"):
+            monkeypatch.setattr(pipeline, tool, lambda *_a, **_k: pytest.fail("ran"))
+        monkeypatch.setattr(pipeline, "parascopy_cn", lambda *_a, **_k: pytest.fail())
+        measured = _spy(monkeypatch, "measure_repeat_rules", calibrate_build)
+        build(lab, 1)
+        assert measured[0][1]["min_allele_reads"] == 6
+        assert isinstance(tables.judge(lab, "stage3"), tables.Current)
+
+
+def _spy(
+    monkeypatch: pytest.MonkeyPatch, name: str, module: Any = pipeline
+) -> list[tuple[Any, Any]]:
+    """The arguments of each call of `module`'s `name`, which still runs."""
     seen: list[tuple[Any, Any]] = []
-    real = getattr(pipeline, name)
+    real = getattr(module, name)
 
     def spy(*args: Any, **kw: Any) -> Any:
         seen.append((args, kw))
         return real(*args, **kw)
 
-    monkeypatch.setattr(pipeline, name, spy)
+    monkeypatch.setattr(module, name, spy)
     return seen
 
 

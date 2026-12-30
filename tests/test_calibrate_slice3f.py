@@ -15,7 +15,8 @@ import pysam
 import pytest
 from fixtures.genome_mini import write_placeholder
 
-from genokeeper import cli, containers, masking, pipeline
+from genokeeper import calibrate, cli, containers, masking, pipeline
+from genokeeper.align import DNBSEQ, ILLUMINA
 from genokeeper.ancestry.archaic import ArchaicShare
 from genokeeper.bloodgroups import Rbceq2Positions, SystemCall
 from genokeeper.calibrate import (
@@ -1022,12 +1023,14 @@ def _fake_build(
     return read
 
 
+@pytest.mark.parametrize("platform", [DNBSEQ, ILLUMINA])
 def test_build_measures_three_libraries(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, platform: str
 ) -> None:
     """With the tools faked, `build_slice3f` reads HG002 PCR-free, HG003 and HG004 (never
     HG002's PCR library), runs the typing steps on each, and writes a table the run's own
     versions open."""
+    monkeypatch.setattr(calibrate, "platform", platform)
     monkeypatch.setattr(records, "called_here", lambda *_a: True)  # tools faked
     lab = make_lab(tmp_path / "lab")
     for vcf, bench in slice3f.truths(lab).values():

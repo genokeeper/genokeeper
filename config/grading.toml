@@ -433,8 +433,9 @@ calibrated_on = "2026-11-05 HG002 pcrfree"
 # - min_het_vaf (as in af_guard), x_het_min and y_absent_max (dosage): from `genokeeper calibrate
 #   --platform illumina --only foundation --report`;
 # - min_allele_reads (repeats): the same command with `--only stage3`, its line "fewest reads
-#   behind an allele". The stage 3 table is measured under the number in repeats: with another
-#   number here the repeat loci are not assessed.
+#   behind an allele". Until it is here that table is measured under the number in repeats. With
+#   another number here Illumina's table alone reads stale: run the same command again. It
+#   aligns nothing, and calls nothing again while the libraries' folders are kept.
 # Until min_het_vaf is here, `genokeeper run` refuses Illumina reads; until the others are,
 # the results they decide are not assessed. calibrated_on: the reports' dates and libraries.
 calibrated_on = ""

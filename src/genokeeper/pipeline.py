@@ -216,6 +216,7 @@ from genokeeper.calibrate.stage3 import (
     YLEAF_KEY,
     hg002_truth,
     open_stage3,
+    repeat_thresholds,
     stage3_versions,
     two_x_key,
 )
@@ -666,7 +667,6 @@ from genokeeper.sources.pharmgkb import (
 from genokeeper.sources.predicted import PredictedSource, clinvar_truncations
 from genokeeper.sources.prs import PrsSource, ResearchScoreSource
 from genokeeper.sources.repeats import (
-    BOUND_NOT_THE_TABLES,
     BOUND_UNSET,
     CFTR_GENE,
     REPEATS_TOOL,
@@ -5835,9 +5835,6 @@ def run_genome(
         for gene, row in loci.items():
             if own.min_allele_reads is None:
                 repeat_withheld.setdefault(gene, BOUND_UNSET)
-            # The table's own number: a current table was measured under `[repeats]`'s.
-            elif own.min_allele_reads != grading.repeats.min_allele_reads:
-                repeat_withheld.setdefault(gene, BOUND_NOT_THE_TABLES)
             elif row.rule is Rule.X_LINKED and dosage_source.not_run is not None:
                 repeat_withheld.setdefault(gene, dosage_source.not_run)
     # The user's library looks PCR-amplified when its flank ratio is nearer HG002's PCR one.
@@ -5855,7 +5852,7 @@ def run_genome(
         pcr_like=pcr_like,
         insert=metrics.get("median_insert", math.nan),
         male=male,
-        min_allele_reads=grading.repeats.min_allele_reads,
+        min_allele_reads=repeat_thresholds(grading).min_allele_reads,
         min_spanning=grading.exclusion.min_spanning,
         x_dosage=x_dosage,
         rfc1=stage3.rfc1,

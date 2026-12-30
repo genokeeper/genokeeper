@@ -213,6 +213,7 @@ from genokeeper.calibrate.stage3 import (
     Stage3Table,
     hg002_truth,
     measure,
+    repeat_thresholds,
     stage3_dir,
     stage3_versions,
     truth_repeats,
@@ -223,6 +224,7 @@ from genokeeper.calibrate.stage3 import write_table as write_stage3
 from genokeeper.calibrate.table import (
     GENOTYPE,
     KINDS,
+    PLATFORM_KEY,
     VERSION_KEYS,
     CalibrationTable,
     CellKey,
@@ -640,7 +642,10 @@ def build_hg002_cells(lab: Path, threads: int) -> None:
         gvcf=gvcf,
         sdf=where["sdf"],
         strata=strata,
-        versions={key: versions[key] for key in VERSION_KEYS},
+        # What a run compares with its own (`open_cells`): the platform too, where named.
+        versions={
+            k: v for k, v in versions.items() if k in (*VERSION_KEYS, PLATFORM_KEY)
+        },
         rtg=rtg_path(lab),
         threads=threads,
     )
@@ -755,7 +760,7 @@ def build_stage3(
         samples,
         loci,
         min_spanning=grading.exclusion.min_spanning,
-        min_allele_reads=grading.repeats.min_allele_reads,
+        min_allele_reads=repeat_thresholds(grading).min_allele_reads,
     )
     table = Stage3Table(
         versions=versions,
@@ -1527,6 +1532,7 @@ def build_paralogs(lab: Path, threads: int) -> None:
     copies: dict[str, dict[str, int | None]] = {}
     gauchian: dict[str, GauchianCall | None] = {}
     kiv2: dict[str, float | None] = {}
+    unique: dict[str, float | None] = {}
     for key, (cram, cram_key, metrics) in aligned.items():
         work = library_dir(lab, key)
         with run_lock(work):
@@ -1568,10 +1574,13 @@ def build_paralogs(lab: Path, threads: int) -> None:
         for name in LOCI:
             usable = _usable(results.calls.get(name), name, grading.paralogs)
             copies[key][name] = usable if isinstance(usable, int) else None
+        unique[key] = results.unique_ratio
         gauchian[key], kiv2[key] = results.gauchian, results.kiv2
     withheld, measured = paralog_measure(
         copies, load_truth(), gauchian, kiv2, load_kiv2_truth().total, grading.lpa
     )
+    for key, ratio in unique.items():
+        measured[key]["strc_unique_ratio"] = ratio
     table = ParalogTable(versions=versions, withheld=withheld, measured=measured)
     path = write_paralog_table(lab, table, report=slice3d_report(None, None, table))
     print(f"paralogs calibration table: {path}, {len(withheld)} withheld")
