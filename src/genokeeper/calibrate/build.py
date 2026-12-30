@@ -121,6 +121,7 @@ from genokeeper.calibrate.hg002 import (
     hg002_dir,
     library_dir,
     library_sex,
+    own_record,
     read_aligned,
     read_called,
     read_record,
@@ -495,7 +496,7 @@ def build_table(
         if not path.exists():
             raise _bootstrap_missing(f"{what} at {path}")
     _need_mask(lab)
-    record = read_record(lab, "hg003")
+    record = own_record(lab, "hg003")
     pair: tuple[Path, Path] | None
     if record is not None and not on_this_reference(lab, record):
         raise RunRefused(

@@ -32,7 +32,7 @@ from genokeeper.calibrate.records import (
     library_dir,
     need_space,
     on_this_reference,
-    read_record,
+    own_record,
     write_record,
 )
 from genokeeper.checksum import sha256_cached
@@ -130,7 +130,7 @@ def old_record(lab: Path, key: str) -> Record:
     record (`metrics` its bases from `cram_counts`, on the unmasked FASTA) is written
     first. `RunRefused` for anything else, naming what is missing or what was found."""
     work = calibration_dir(lab) / work_name(key)
-    record = read_record(lab, key)
+    record = own_record(lab, key)
     if record is not None:
         if on_this_reference(lab, record):
             return record

@@ -410,8 +410,8 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   and every run says once: "Error rates: measured on Linux, not compared with a Mac." Before, a Mac called each of
   them stale.
 - **`genokeeper calibrate` and `genokeeper refresh --plan` no longer call two tables stale because GIAB's truth files
-  are gone.** `hg002_cells` and `slice3f` are current without them, as they already were for a run. A truth file that
-  is there is still compared.
+  are gone.** `hg002_cells` and `slice3f` are current without them, as they already were for a run. While
+  `slice3f` has all six files it is still compared with them.
 - **A refresh that cannot find your reads now says what to do.** If your files are not in `data/raw/`, or your run needed `--sex`,
   `genokeeper refresh` stopped and named options it does not have. It now says to give them to `genokeeper run`, which grades on the
   releases the refresh has just fetched (BR-184).

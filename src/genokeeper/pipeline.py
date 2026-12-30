@@ -6387,6 +6387,8 @@ def run_genome(
     opened = [name for name, table in graded_with.items() if table is not None]
     if cram is not None and isinstance(dosage_table, Current):
         opened.append("foundation")
+    if fine_table is not None:
+        opened.append("ancestry_fine")
     if linux := from_linux(lab, opened):
         tools["rates_from_linux"] = ", ".join(linux)
     if foreign is not None:

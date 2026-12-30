@@ -16,16 +16,31 @@ from dataclasses import asdict, replace
 from importlib import resources
 from pathlib import Path
 
-from genokeeper import calibrate
-from genokeeper.align import DNBSEQ
+from genokeeper import calibrate, containers
+from genokeeper.align import DNBSEQ, ILLUMINA
 from genokeeper.calibrate import BENCH_BED, stage3, tables
-from genokeeper.calibrate.records import ALIGNED, RECORDED, library_dir, read_record
+from genokeeper.calibrate.hg002_cells import PARTS, REGIONS
+from genokeeper.calibrate.records import (
+    ALIGNED,
+    NOT_SHIPPED,
+    RECORDED,
+    library_dir,
+    read_record,
+)
+from genokeeper.calibrate.table import CELLS, MANIFEST
 from genokeeper.checksum import sha256_file
 from genokeeper.typing_files import typing_files
 
 NOTICE = "ready-tables-NOTICE.txt"
-NOT_SHIPPED = "not shipped"  # bootstrap.sh's `aligned` looks for it in a record
 SHIPPED = tuple(name for name in tables.TABLES if name not in tables.SHARED)
+# Every file a table's folder may hold in a pack.
+_COMMON = {tables.VERSIONS, tables.BASES, tables.REPORT}
+_OWN = {
+    "small_variants": {CELLS, MANIFEST},
+    "hg002_cells": {f"{p}/{n}" for p in PARTS for n in (CELLS, MANIFEST, REGIONS)},
+    "foundation": {"report.json"},
+}
+FILES = {name: _COMMON | _OWN.get(name, {"table.json"}) for name in SHIPPED}
 
 
 def _records(lab: Path) -> list[Path]:
@@ -53,36 +68,63 @@ def _sums(lab: Path, path: Path) -> dict[str, str]:
     }
 
 
+def _users(lab: Path, path: Path, ours: set[tuple[str, str]]) -> bool:
+    """Whether `path` holds anything but `ours`. A link is the user's, one to nothing too: its
+    disk may not be connected."""
+    gone = (p for p in path.parents if not p.exists())
+    links = any(p.is_symlink() for p in (path, *path.rglob("*"), *gone))
+    return links or not _sums(lab, path).items() <= ours
+
+
+def _reference_stays(lab: Path, own: bool) -> bool:
+    """Whether the ancestry file there is a link, or one a `slice3f` of the user's may name,
+    this sequencer's (`own`) or the other's. Else DNBSEQ's archive replaces it."""
+    reference = typing_files(lab).reference_p()
+    if calibrate.platform == ILLUMINA:
+        with calibrate.using(DNBSEQ):
+            return reference.exists() and not tables.is_ready(lab, reference)
+    with calibrate.using(ILLUMINA):
+        ready = {*tables.ready_files(lab).items()}
+        own |= _users(lab, tables.folder(lab, "slice3f"), ready)
+    return reference.is_symlink() or (own and reference.exists())
+
+
+def _write_list(lab: Path, archive: str, files: dict[str, str]) -> None:
+    tmp = lab / "calibration" / ".ready.json"
+    tmp.write_text(json.dumps({"archive": archive, "files": files}, indent=1))
+    tmp.replace(tables.ready_list(lab))
+
+
 def install(lab: Path, archive: Path) -> None:
     """Unpack `archive` into `lab` over what an earlier pack wrote and nothing else: a table or
     record that is not byte for byte a pack's is the user's, and stays."""
-    old = tables.ready_files(lab)
-    placed: dict[str, str] = {}
     with tempfile.TemporaryDirectory(dir=lab / "calibration", prefix=".ready-") as tmp:
         new = Path(tmp)
         with tarfile.open(archive) as tar:
             tar.extractall(new, filter="data")
         sources = {path: new / path.relative_to(lab) for path in _contents(lab)}
-        ours = old.items() | _sums(new, new).items()
-        kept = {path for path in sources if not _sums(lab, path).items() <= ours}
+        ours = tables.ready_files(lab).items() | _sums(new, new).items()
+        kept = {path for path in sources if _users(lab, path, ours)}
         slice3f = tables.folder(lab, "slice3f")
-        if kept & {*_records(lab)}:  # these two name the alignments by their keys
+        if kept & {*_records(lab)}:  # these name the alignments by their keys
             kept |= {*_records(lab), tables.folder(lab, "foundation"), slice3f}
-        # The ancestry file is the bootstrap's, and in that table's versions: they go together.
+            if containers.AMD64:
+                kept.add(tables.folder(lab, "hg002_cells"))
         reference = typing_files(lab).reference_p()
         kept.discard(reference)
-        if slice3f in kept and reference.is_file():
-            kept.add(reference)
-        for path, source in sources.items():
-            if path in kept or not source.exists():
-                continue
-            placed |= _sums(new, source)
-            path.parent.mkdir(parents=True, exist_ok=True)
+        if _reference_stays(lab, slice3f in kept):
+            kept |= {reference, slice3f}
+        free = {p: s for p, s in sources.items() if p not in kept and s.exists()}
+        placed: dict[str, str] = {}
+        for path, source in free.items():
             shutil.rmtree(path) if path.is_dir() else path.unlink(missing_ok=True)
+            placed |= _sums(new, source)
+        # Listed before they are there: cut short here, the next install knows them for ours.
+        _write_list(lab, "", placed)
+        for path, source in free.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(source, path)
-    tables.ready_list(lab).write_text(
-        json.dumps({"archive": sha256_file(archive), "files": placed}, indent=1)
-    )
+    _write_list(lab, sha256_file(archive), placed)
     print(f"ready-made {calibrate.platform} tables -> {calibrate.calibration_dir(lab)}")
     if left := [name for name in SHIPPED if tables.folder(lab, name) in kept]:
         print(f"left out, for tables or alignments of your own: {', '.join(left)}")
@@ -108,30 +150,32 @@ def _write_bare(lab: Path, new: Path) -> None:
 
 
 def build(lab: Path, archive: Path) -> None:
-    """Write the pack of `lab`'s tables; `ValueError` for a table not made on Linux x86_64 or a
-    file that names a folder of this machine."""
+    """Write the pack of `lab`'s tables; `ValueError` for a table not made on Linux x86_64, a
+    file that is a link or not in `FILES`, or one that names a folder of a machine."""
     for name in SHIPPED:
         versions = tables.folder(lab, name) / tables.VERSIONS
         if tables.MACHINE not in json.loads(versions.read_text()):
             raise ValueError(f"{name} was not measured on Linux x86_64")
+    tops = _contents(lab)
+    every = (p for top in tops for p in (top, *top.rglob("*")))
+    found = [p for p in every if p.is_symlink() or not p.is_dir()]
+    known = {*tops, *(tables.folder(lab, n) / f for n in SHIPPED for f in FILES[n])}
+    if odd := [p for p in found if p.is_symlink() or p not in known]:
+        raise ValueError(f"links, or files no pack holds: {', '.join(map(str, odd))}")
     with tempfile.TemporaryDirectory() as tmp:
         new = Path(tmp)
         notice = resources.files("genokeeper") / "resources" / "tables" / NOTICE
-        for path in _contents(lab):
+        for path in found:
             target = new / path.relative_to(lab)
             target.parent.mkdir(parents=True, exist_ok=True)
-            if path.is_dir():
-                shutil.copytree(path, target)
-            else:
-                target.write_bytes(
-                    (notice if path.name == NOTICE else path).read_bytes()
-                )
+            target.write_bytes((notice if path.name == NOTICE else path).read_bytes())
         _write_bare(lab, new)
+        homes = (str(lab), str(Path.home()), "/root/", "/home/", "/Users/")
         with tarfile.open(archive, "w:gz") as tar:
             for name in _sums(new, new):
                 data = (new / name).read_bytes()
-                if str(lab).encode() in data or str(Path.home()).encode() in data:
-                    raise ValueError(f"{name} names a folder of this machine")
+                if any(home.encode() in data for home in homes):
+                    raise ValueError(f"{name} names a folder of its maker's machine")
                 info = tarfile.TarInfo(name)  # and no user's name
                 info.size = len(data)
                 tar.addfile(info, io.BytesIO(data))

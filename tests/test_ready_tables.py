@@ -3,6 +3,7 @@ a user's lab, and what the commands say of its tables. No file here holds a meas
 
 import io
 import json
+import shutil
 import tarfile
 from pathlib import Path
 
@@ -84,6 +85,98 @@ def test_a_lab_with_records_of_its_own_keeps_them(
     assert (held.pop("pcrfree"), held.pop("P")) == ("own", "own")
     assert held.keys() == {*pack.SHIPPED} - {"foundation", "slice3f"}
     assert "alignments of your own: foundation, slice3f" in capsys.readouterr().out
+
+
+def test_a_link_of_the_user_s_is_never_replaced(lab: Path, tmp_path: Path) -> None:
+    """One to a disk that is not connected too, in place of a table, a record or a folder."""
+    links = (tables.folder(lab, "stage3"), pack._records(lab)[2])
+    for link in links:
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(tmp_path / "gone" / link.name)
+    live = tables.folder(lab, "cnv")
+    (tmp_path / "live").mkdir()
+    live.symlink_to(tmp_path / "live")
+    pack.install(lab, _archive(lab, tmp_path / "1", "1"))
+    assert all(link.is_symlink() for link in (*links, live))
+    gone = {"stage3", "cnv", "foundation", "slice3f"}
+    assert _holds(lab).keys() == {*pack.SHIPPED, "P"} - gone
+
+
+def test_the_ancestry_file_of_a_user_s_other_table_stays(
+    lab: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The file serves both sequencers; a table that names another would be stale."""
+    _own(typing_files(lab).reference_p())
+    with calibrate.using(ILLUMINA):
+        _own(tables.folder(lab, "slice3f") / tables.VERSIONS)
+    pack.install(lab, _archive(lab, tmp_path / "1", "1"))
+    held = _holds(lab)
+    assert held["P"] == "own" and "slice3f" not in held
+    with calibrate.using(ILLUMINA):
+        (tables.folder(lab, "slice3f") / tables.VERSIONS).unlink()
+        pack.install(lab, _archive(lab, tmp_path / "2", "2"))
+        assert "slice3f" not in _holds(lab) and "cnv" in _holds(lab)
+
+
+def test_an_install_cut_short_leaves_no_table_taken_for_the_user_s(
+    lab: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pack.install(lab, _archive(lab, tmp_path / "1", "1"))
+    move, moved = shutil.move, list[object]()
+
+    def cut(source: Path, path: Path) -> None:
+        if len(moved) == 5:
+            raise KeyboardInterrupt
+        moved.append(move(source, path))
+
+    with monkeypatch.context() as m, pytest.raises(KeyboardInterrupt):
+        m.setattr(shutil, "move", cut)
+        pack.install(lab, _archive(lab, tmp_path / "2", "2"))
+    pack.install(lab, _archive(lab, tmp_path / "3", "3"))
+    held = _holds(lab)
+    assert set(held.values()) == {"3"} and {*pack.SHIPPED} < held.keys()
+
+
+@pytest.mark.parametrize("linux", [True, False])
+def test_beside_own_records_hg002_cells_comes_to_a_mac_alone(
+    lab: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, linux: bool
+) -> None:
+    """On Linux its versions are held to the user's own alignment, and would be stale."""
+    monkeypatch.setattr(containers, "AMD64", linux)
+    _own(pack._records(lab)[0])
+    pack.install(lab, _archive(lab, tmp_path / "1", "1"))
+    assert ("hg002_cells" in _holds(lab)) is not linux
+
+
+def test_a_pack_holds_the_files_it_knows_and_nothing_else(
+    lab: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stray file or a link in a table's folder stops the build by its name."""
+    monkeypatch.setattr(pack, "_write_bare", lambda *_: None)
+    tops = pack._contents(lab)
+    files = {p for p in tops if p.name not in pack.SHIPPED}
+    files |= {tables.folder(lab, n) / f for n in pack.SHIPPED for f in pack.FILES[n]}
+    for path in files:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('{"machine": "linux/amd64"}')
+    out = tmp_path / "out"
+    pack.build(lab, out)
+    with tarfile.open(out) as tar:
+        assert {lab / name for name in tar.getnames()} == files
+    stray = tables.folder(lab, "cnv") / "my_genome.g.vcf"
+    stray.write_text("invented")
+    with pytest.raises(ValueError, match=stray.name):
+        pack.build(lab, out)
+    stray.unlink()
+    table = tables.folder(lab, "cnv") / "table.json"
+    table.rename(tmp_path / "elsewhere")
+    table.symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(ValueError, match=str(table)):
+        pack.build(lab, out)
+    table.unlink()
+    table.write_text("/root/genome-lab")
+    with pytest.raises(ValueError, match="names a folder"):
+        pack.build(lab, out)
 
 
 def test_calibrate_builds_nothing_over_a_ready_made_table(

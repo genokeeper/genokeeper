@@ -11,7 +11,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -913,6 +913,38 @@ def test_fetch_skips_a_recorded_library(
     assert first.parent.parent == library_dir(lab, "hg004")
     assert second.parent == first.parent
     assert not first.exists() and not second.exists()
+
+
+@pytest.mark.parametrize("key", ["pcrfree", "pcr", "hg004"])
+def test_a_ready_made_record_stops_neither_fetch_nor_align(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key: str
+) -> None:
+    lab = tmp_path / "lab"
+    monkeypatch.setenv("GENOKEEPER_HOME", str(lab))
+    _current(lab, key, cram="not shipped")
+    fetched: list[str] = []
+    monkeypatch.setattr(hg002, "check_first_reads", lambda _: None)
+    monkeypatch.setattr(hg002, "check_sampler", lambda: None)
+    monkeypatch.setattr(hg002, "download", lambda *a, **_: fetched.append(a[0]))
+    monkeypatch.setattr(hg002, "fetch_one", lambda *a, **_: fetched.append(a[0]))
+    monkeypatch.setattr(hg002, "downsample", lambda *_a, **_k: None)
+    with suppress(FileNotFoundError):  # nothing was really downloaded
+        hg002.main(["fetch", key])
+    assert fetched
+    for path in downsampled_pair(lab, key):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("reads")
+    aligned = replace(_current(lab, key, cram="not shipped"), cram="own.cram")
+    monkeypatch.setattr(hg002, "_align", lambda *_a, **_k: aligned)
+    assert hg002.main(["align", key]) == 0
+    assert read_record(lab, key) == aligned
+
+
+def test_a_ready_made_hg003_names_a_command_that_aligns_it(tmp_path: Path) -> None:
+    _current(tmp_path, "hg003", cram="not shipped")
+    said = "`genokeeper calibrate` with the ready-made small_variants folder moved away"
+    with pytest.raises(RunRefused, match=said):
+        read_aligned(tmp_path, "hg003")
 
 
 class _Stop(Exception):
