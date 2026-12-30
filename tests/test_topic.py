@@ -299,7 +299,7 @@ def test_the_disputed_results_are_counted_and_open_with_their_topic(
         seed(con, [Row(f"clinvar:{n}", gene=gene, pos=n, validity="conflicting", condition="Alzheimer_disease" if gene == "PSEN1" else "CM-AVM") for n, gene in enumerate(genes, 1)])  # fmt: skip
         con.execute(
             "UPDATE statement SET claim = json_merge_patch(claim, json_object('disputed', ?))",
-            [DISPUTED_NOTE.format("a disease", "Disputed", "another")],
+            [DISPUTED_NOTE.format("a disease", "another", "Disputed")],
         )
         pages[name] = payload(con, None, NO_CACHE) if genes else None
     said = dashboard.messages("en")

@@ -22,7 +22,6 @@ from genokeeper.evidence.clinvar import (
     truncates,
 )
 from genokeeper.evidence.disease import (
-    DISPUTED_ONE_COPY,
     dominance,
     dominant_names,
     match_curation,
@@ -302,9 +301,7 @@ def grade_claim(
         and graded(gene_validity=held.level, validity_matched=True).level in _SHOWN
     ):
         one = called.dosage == "1" and not ctx.haploid(claim.chrom, claim.pos)
-        notes = (
-            [held.note, DISPUTED_ONE_COPY] if one and held.recessive else [held.note]
-        )
+        notes = [held.note, held.one_copy] if one and held.one_copy else [held.note]
         grade = replace(grade, disputed="; ".join(notes))
     if curation.general and grade.level:
         grade = replace(grade, level=_WEAKER.get(grade.level, grade.level))

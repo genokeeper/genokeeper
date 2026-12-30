@@ -65,7 +65,7 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   Report it with its reliability, the reason and its significance, never as the user's
   result, a normal or an exclusion (see Withheld values).
 - **A disputed result is told as disputed, never left out.** An element of `disputed` is a variant the
-  user carries that ClinVar calls pathogenic while ClinGen rates the gene badly, for another disease. It is no
+  user carries that ClinVar calls pathogenic or likely pathogenic while ClinGen rates the gene badly, for the disease named there. It is no
   finding, whatever its `kind`, and counts among none. Never answer "nothing found" beside one: say "disputed, needs checking"
   («спорно, нужно проверить»), the copies, the reason in `claim.disputed` in plain words, and that a geneticist or a second
   test can help. For a carrier or "do I have" question run `query --gene` too, because `genotype` has no such list. One

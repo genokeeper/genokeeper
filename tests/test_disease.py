@@ -10,6 +10,7 @@ from genokeeper.evidence.clingen import Curation
 from genokeeper.evidence.clingen import gene_level as clingen_level
 from genokeeper.evidence.disease import (
     DISPUTED_NOTE,
+    DISPUTED_ONE_COPY,
     GENERAL_NOTE,
     CurationMatch,
     Disputed,
@@ -285,9 +286,11 @@ def test_a_bad_rating_of_a_disease_the_record_does_not_name_decides_nothing() ->
     assert (kept.classification, kept.matched) == ("Limited", False)
     assert kept.disputed and kept.disputed.level == "Moderate"
     # Outside the carrier lists the gene's own value stands (CLCN2, SCN9A).
-    note = DISPUTED_NOTE.format("Alpers syndrome", "Limited", "Leigh syndrome")
+    note = DISPUTED_NOTE.format("Alpers syndrome", "Leigh syndrome", "Limited")
     assert found(alpers, carrier=False) == CurationMatch(
-        "Limited", matched=False, disputed=Disputed("Definitive", note, recessive=True)
+        "Limited",
+        matched=False,
+        disputed=Disputed("Definitive", note, DISPUTED_ONE_COPY),
     )
     # So it does for a disease nobody supports, or none with an ID.
     for named in ("MONDO:0000009", ""):

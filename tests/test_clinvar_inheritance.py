@@ -28,9 +28,12 @@ from genokeeper.evidence.clinvar import (
     grade_clinvar,
 )
 from genokeeper.evidence.disease import (
+    DISPUTED_EITHER,
     DISPUTED_NOTE,
     DISPUTED_ONE_COPY,
+    DISPUTED_UNKNOWN,
     Dominance,
+    _disputed_copy,
     dominance,
     dominant_names,
     parse_clndisdb,
@@ -642,6 +645,27 @@ def test_only_a_carrier_gene_passes_over_a_rating_of_another_disease(
     assert str(grade_claim(claim, two_copies, ctx, None).level) == level
 
 
+ONE_COPY = {
+    ("AR",): DISPUTED_ONE_COPY,
+    ("AD",): "",
+    ("AD", "AR"): DISPUTED_EITHER,  # GJA1 2628335, one disease in both forms
+    ("AD SD AR",): DISPUTED_EITHER,
+    ("AR", ""): DISPUTED_UNKNOWN,  # CLCN2: its dominant disease has no mode in GenCC
+    ("AD", ""): "",
+}
+
+
+@pytest.mark.parametrize(("modes", "told"), ONE_COPY.items())
+def test_one_disputed_copy_needs_a_second_only_where_every_disease_is_recessive(
+    modes: tuple[str, ...], told: str
+) -> None:
+    ids = [f"MONDO:{n}" for n in range(len(modes))]
+    known = [Curation(i, "Definitive", frozenset(m.split()), i) for i, m in zip(ids, modes, strict=True)]  # fmt: skip
+    assert _disputed_copy(known, frozenset(ids)) == told
+    other = Curation("MONDO:9", "Definitive", frozenset({"AD"}), "not named")
+    assert _disputed_copy([*known, other], frozenset(ids)) == told
+
+
 @pytest.mark.parametrize("mode", ["AR", "AD"])
 def test_a_claim_held_back_by_another_diseases_rating_alone_is_disputed(
     tmp_path: Path, mode: str
@@ -653,7 +677,7 @@ def test_a_claim_held_back_by_another_diseases_rating_alone_is_disputed(
     ctx = _context(tmp_path, "RASA1", [noonan], [noonan, own])
     ctx = replace(ctx, gene_level={"RASA1": "Disputed"}, inheritance={"RASA1": mode})
     claim = _claim("RASA1", "SO:0001583|missense_variant")
-    note = DISPUTED_NOTE.format("own disease", "Disputed", "Noonan")
+    note = DISPUTED_NOTE.format("own disease", "Noonan", "Disputed")
     two = replace(HET, gt="1/1", dosage="2")
     one, both = (grade_claim(claim, call, ctx, None) for call in (HET, two))
     recessive = mode == "AR"

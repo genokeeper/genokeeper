@@ -54,7 +54,7 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   shows 686 more pathogenic records. One copy of 684 of them is carrier status; of the other 2, in POLG, it is a risk, because
   the record names a dominant disease only (BR-203).
 - **Disputed results are shown apart, marked "disputed, needs checking".** ClinVar calls some variants pathogenic for one disease
-  while ClinGen rates their gene badly for another one, as in RASA1, and nobody has settled how far to trust them. They were
+  while ClinGen's rating of their gene, mostly for another disease, is bad, as in RASA1, and nobody has settled how far to trust them. They were
   hidden without a word. If you carry one, a line above the list now says so and opens the section "Weak or unchecked", which gives
   the reason and what can help: a geneticist, a second test. It is no finding, and no grade changes. Results on dementia and
   late brain disease stay out of the line and the section until you open that topic. `query` lists them under `disputed`, and `show`,
