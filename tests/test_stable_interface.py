@@ -68,11 +68,11 @@ QUERY = {
     *("unassessed_sites", "unassessed.total", "unassessed.by_gene"),
     *(f"unassessed.by_gene.{k}" for k in ("sites", "withheld", "topics", "reasons")),
 }
-SHOW = {"format", "run_id", "statement"}
+SHOW = {"format", "run_id", "versions", "statement"}
 ANSWERS = "carrier not_a_carrier probably_not_a_carrier unknown needs_confirmation"
 ANSWERS += " possible_carrier information"
 GENOTYPE = {
-    *("format", "run_id", "assessed", "sites", "gene"),
+    *("format", "run_id", "versions", "assessed", "sites", "gene"),
     *("answer", "classification", "condition", "not_a_finding_because"),
 }
 CHANGES = {

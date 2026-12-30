@@ -35,8 +35,8 @@ field or word below goes or changes meaning. New fields and new words can appear
 
 - `query`: `run_id`, `versions`, `findings`, `hidden`, `unassessed` (`total` and `by_gene`, with `sites`, `withheld`,
   `topics` and `reasons`), `disputed`, `unassessed_sites` with `--list-unassessed`, `coverage` with `--gene`.
-- `show`: `run_id`, `statement` (a finding or not: its `kind` says which).
-- `genotype`: `run_id`, `assessed`, `gene`, `sites`. A site is a result with four fields more: `answer`,
+- `show`: `run_id`, `versions`, `statement` (a finding or not: its `kind` says which).
+- `genotype`: `run_id`, `versions`, `assessed`, `gene`, `sites`. A site is a result with four fields more: `answer`,
   `classification`, `condition`, `not_a_finding_because`.
 - `changes`: `base`, `run`, `refresh`, `failed`, `check` (not in the demo), `changes`, `research`, `note`.
 

@@ -414,6 +414,8 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 - **A Mac now takes calibration tables made on Linux x86_64.** If you copy them over, results are graded with them
   and every run says once: "Error rates: measured on Linux, not compared with a Mac." Before, a Mac called each of
   them stale.
+- **`genokeeper show`, `genokeeper genotype` and `genokeeper refresh --plan` also say when error rates were measured on Linux.**
+  The JSON of `show` and `genotype` now has the run's `versions`, as `query`'s has.
 - **`genokeeper calibrate` and `genokeeper refresh --plan` no longer call two tables stale because GIAB's truth files
   are gone.** `hg002_cells` and `slice3f` are current without them, as they already were for a run. While
   `slice3f` has all six files it is still compared with them.

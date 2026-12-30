@@ -528,7 +528,6 @@ not assessed: the X dosage is not calibrated	не оценено: число X-�
 run `genokeeper calibrate`	запустите `genokeeper calibrate`
 run `genokeeper calibrate --platform {}`	запустите `genokeeper calibrate --platform {}`
 not calibrated: a bound it needs is not measured on Illumina reads yet	точность не измерена: нужная для этого граница ещё не измерена на прочтениях Illumina
-not calibrated: the fewest reads set for Illumina are not those its table was measured with	точность не измерена: наименьшее число прочтений для Illumina не то, с которым измерена её таблица
 not assessed: the exclusion rule's read threshold was not given	не оценено: не задано, сколько прочтений нужно, чтобы исключить удлинение
 not assessed: the run's X dosage ({}) does not match the call	не оценено: число X-хромосом ({}) не согласуется с результатом
 needs a targeted PCR test	нужна прицельная ПЦР

@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from genokeeper import refresh_log, refresh_plan, timings
+from genokeeper import containers, refresh_log, refresh_plan, timings
+from genokeeper.calibrate import tables
 from genokeeper.config import Paths
 from genokeeper.history import Snapshot
 from genokeeper.refresh_log import RefreshRecord
@@ -49,6 +50,39 @@ def test_plan_counts_the_tables_of_the_last_run_s_sequencer(
     monkeypatch.setattr(refresh_plan, "_latest", lambda _root: run)
     (said,) = [x for x in refresh_plan.plan(_paths(tmp_path)) if "not current:" in x]
     assert said.endswith("(`genokeeper calibrate --platform illumina`)")
+
+
+def test_plan_says_of_a_ready_made_table_what_calibrate_would(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`calibrate` builds nothing over an outdated one, so the plan does not name it there."""
+    monkeypatch.setattr(refresh_plan, "_missing", lambda _paths: [])
+    monkeypatch.setattr(refresh_plan, "stale_tables", lambda _lab: ["cnv", "stage3"])
+    monkeypatch.setattr(containers, "AMD64", False)
+    for name in ("cnv", "deletions"):
+        folder = tmp_path / "lab" / "calibration" / name
+        folder.mkdir(parents=True)
+        (folder / "versions.json").write_text('{"machine": "linux/amd64"}')
+    why = "stale: bwa changed; update Genokeeper or install bwa 1"
+    found = {"cnv": tables.Outdated(why), "stage3": tables.Stale("stale")}
+    monkeypatch.setattr(refresh_plan, "open_table", lambda _lab, name: found[name])
+    lines = refresh_plan.plan(_paths(tmp_path))
+    at = lines.index("    measured on Linux, not compared with a Mac: deletions")
+    assert lines[at + 1 : at + 3] == [
+        f"    not current: cnv: {why}",
+        "    not current: stage3 (`genokeeper calibrate`)",
+    ]
+
+
+def test_plan_lists_a_damaged_table_as_not_current(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(refresh_plan, "_missing", lambda _paths: [])
+    folder = tmp_path / "lab" / "calibration" / "cnv"
+    folder.mkdir(parents=True)
+    (folder / "versions.json").write_text('{"machine": "linux/am')
+    (said,) = [x for x in refresh_plan.plan(_paths(tmp_path)) if "not current:" in x]
+    assert "cnv" in said
 
 
 def test_plan_forecasts_from_past_refreshes_and_runs(

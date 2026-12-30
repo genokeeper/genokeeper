@@ -52,6 +52,7 @@ from typing import TYPE_CHECKING, Any
 
 import duckdb
 
+from genokeeper.calls import print_linux_mark
 from genokeeper.deletions.screen import DELETION_SCREEN_LIMITS
 from genokeeper.evidence.clinvar import CFTR_5T, parse_clnsig
 from genokeeper.evidence.predicted import NOT_HAPLOINSUFFICIENT
@@ -469,6 +470,7 @@ class GenotypeResult:
     """The selected run, the matching sites in order and, for a gene, its summary."""
 
     run_id: str
+    versions: dict[str, str]
     sites: list[dict[str, Any]]
     gene: dict[str, Any] | None
 
@@ -480,6 +482,7 @@ class GenotypeResult:
         return {
             "format": JSON_FORMAT,
             "run_id": self.run_id,
+            "versions": self.versions,
             "assessed": self.assessed,
             "sites": self.sites,
             "gene": self.gene,
@@ -499,7 +502,7 @@ def genotype(
     statement first, and the gene's summary over all its sites."""
     if gene is None and marker is None:
         raise ValueError("give a gene or a marker")
-    run, _versions = _run(con, run_id)
+    run, versions = _run(con, run_id)
     rows = con.execute(
         f"{_select(list(Kind))} WHERE f.run_id = ? AND f.vid IS NOT NULL", [run]
     ).fetchall()
@@ -526,7 +529,7 @@ def genotype(
         sites = level + sites
     if marker is not None:
         sites = [s for s in sites if _marker_matches(s, marker)]
-    return GenotypeResult(run_id=run, sites=sites, gene=summary)
+    return GenotypeResult(run, versions, sites, summary)
 
 
 # --- command line ---------------------------------------------------------------------------
@@ -601,7 +604,6 @@ def _genotype_command(args: argparse.Namespace) -> int:
     try:
         with open_store(args.db) as con:
             result = genotype(con, args.run, gene=args.gene, marker=args.marker)
-            machine = measured_on(_run(con, result.run_id)[1])
     except RunNotFound as e:
         print(f"genokeeper genotype: {e}", file=sys.stderr)
         return 2
@@ -609,6 +611,8 @@ def _genotype_command(args: argparse.Namespace) -> int:
         print(json.dumps(result.to_json(), indent=2, ensure_ascii=False))
         return 0
     print(f"run {result.run_id}")
+    print_linux_mark(result.versions)
+    machine = measured_on(result.versions)
     if args.gene is not None and result.gene is not None:
         print("\n".join(_gene_lines(args.gene, result.gene)))
     if not result.assessed:

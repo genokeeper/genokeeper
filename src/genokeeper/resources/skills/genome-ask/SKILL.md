@@ -58,7 +58,8 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   120. Say it once in the answer, not beside each number: the rates stand as measured, and with
   fewer bases here the true ones may be higher.
 - **Rates measured on another system say so once.** When `versions` holds `rates_from_linux`,
-  say once in the answer: "Error rates: measured on Linux, not compared with a Mac."
+  say once in the answer: "Error rates: measured on Linux, not compared with a Mac." In Russian:
+  «Вероятности ошибки измерены на Linux и с Mac не сравнивались.»
 - **A withheld value is never a result.** Where a calibration table withheld what a tool
   measured, the statement stays unassessed and its claim keeps the value under `withheld`.
   Report it with its reliability, the reason and its significance, never as the user's
@@ -176,8 +177,8 @@ Fit the filters to the question:
 ## The JSON contract
 
 Each prints `format` first. `query --json` prints `run_id`, `versions`, `findings`, `hidden`, `unassessed` and `disputed`, and
-`unassessed_sites` with `--list-unassessed`; `show <id> --json` prints `run_id` and
-`statement`; `genotype --json` prints `run_id`, `assessed`, `sites` and `gene`; `changes
+`unassessed_sites` with `--list-unassessed`; `show <id> --json` prints `run_id`, `versions` and
+`statement`; `genotype --json` prints `run_id`, `versions`, `assessed`, `sites` and `gene`; `changes
 --json` prints the keys listed after the finding's (see What changed):
 
 - `format` — the number of this JSON's shape, 1. With another number, say that this skill was written for 1.

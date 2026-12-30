@@ -9,7 +9,7 @@ from typing import Any
 import duckdb
 import pytest
 from fixtures.run_context import run_context
-from fixtures.store_mini import RUN, Row, seed, seed_coverage
+from fixtures.store_mini import RUN, TOOLS, Row, seed, seed_coverage
 
 from genokeeper.carrier import (
     NOT_COVERED,
@@ -645,6 +645,7 @@ def test_marker_without_site_is_not_assessed(
     assert result.to_json() == {
         "format": 1,
         "run_id": RUN,
+        "versions": TOOLS,
         "assessed": False,
         "sites": [],
         "gene": None,
