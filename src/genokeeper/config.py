@@ -1,7 +1,7 @@
 """Where things live on this machine, and the grading thresholds from config/grading.toml."""
 
 import tomllib
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from importlib import resources
 from importlib.resources.abc import Traversable
 from pathlib import Path
@@ -295,6 +295,32 @@ class AfGuardThresholds:
 
 
 @dataclass(frozen=True, kw_only=True)
+class IlluminaBounds:
+    """[illumina]: the bounds that are measured on each sequencer's own libraries, for a run
+    on Illumina's reads; None is not measured, never the T7's value. Without `min_het_vaf`
+    (`[af_guard]`'s) such a run is refused; without the two of `[dosage]`, or
+    `[repeats] min_allele_reads`, what each decides is unassessed. They stand apart from
+    those sections because the calibration tables' versions hold them."""
+
+    x_het_min: float | None = None
+    y_absent_max: float | None = None
+    min_het_vaf: float | None = None
+    min_allele_reads: int | None = None
+    calibrated_on: str = ""
+
+    def dosage(self, t7: DosageThresholds) -> DosageThresholds | None:
+        """[dosage] with Illumina's two bounds in place of the T7's; None while unset."""
+        if self.x_het_min is None or self.y_absent_max is None:
+            return None
+        return replace(
+            t7,
+            x_het_min=self.x_het_min,
+            y_absent_max=self.y_absent_max,
+            calibrated_on=self.calibrated_on,
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
 class InsertionThresholds(DeletionThresholds):
     """Slice 3d's insertion screen ([insertions]): `[deletions]`'s values, and the distance
     within which a gnomAD-SV insertion is the same one (Truvari's `--refdist` default)."""
@@ -365,6 +391,7 @@ class Grading:
     coverage: CoverageThresholds = field(default_factory=CoverageThresholds)
     dosage: DosageThresholds = field(default_factory=DosageThresholds)
     af_guard: AfGuardThresholds = field(default_factory=AfGuardThresholds)
+    illumina: IlluminaBounds = field(default_factory=IlluminaBounds)
     insertions: InsertionThresholds = field(default_factory=InsertionThresholds)
     cnv: CnvThresholds = field(default_factory=CnvThresholds)
     paralogs: ParalogThresholds
@@ -477,6 +504,13 @@ _AF_GUARD = {
     "clonal_genes": _strings,
     "calibrated_on": _string,
 }
+_ILLUMINA = {
+    "x_het_min": _number,
+    "y_absent_max": _number,
+    "min_het_vaf": _number,
+    "min_allele_reads": _integer,
+    "calibrated_on": _string,
+}
 _INSERTIONS = {"max_distance": _integer}
 _CNV = {
     "min_length": _integer,
@@ -536,6 +570,7 @@ _SECTIONS: dict[str, frozenset[str] | None] = {
     "coverage": frozenset(_COVERAGE),
     "dosage": frozenset(_DOSAGE),
     "af_guard": frozenset(_AF_GUARD),
+    "illumina": frozenset(_ILLUMINA),
     "insertions": frozenset(_INSERTIONS),
     "cnv": frozenset(_CNV),
     "paralogs": frozenset(_PARALOGS),
@@ -607,6 +642,7 @@ def load_grading(path: Path | None = None) -> Grading:
         af_guard=AfGuardThresholds(
             **_typed(path, "af_guard", sections["af_guard"], _AF_GUARD)
         ),
+        illumina=_illumina(path, sections["illumina"]),
         cnv=CnvThresholds(**_typed(path, "cnv", sections["cnv"], _CNV)),
         paralogs=ParalogThresholds(
             **_typed(path, "paralogs", sections["paralogs"], _PARALOGS)
@@ -703,6 +739,8 @@ def load_grading(path: Path | None = None) -> Grading:
     if not 0 < c.min_callable <= 1:
         raise ValueError(f"{path}: [coverage] min_callable: need a fraction in (0, 1]")
     _check_dosage(path, grading.dosage)
+    if (measured := grading.illumina.dosage(grading.dosage)) is not None:
+        _check_dosage(path, measured)
     a = grading.af_guard
     # A bound of one half or more would warn every balanced heterozygote.
     if not 0 < a.min_het_vaf < 0.5:
@@ -847,6 +885,21 @@ def _check_gates(path: Path, qc: QcThresholds) -> None:
         raise ValueError(f"{path}: [qc] need 0 < min_titv < max_titv")
 
 
+def _illumina(path: Path, table: dict[str, Any]) -> IlluminaBounds:
+    # No key is required but `calibrated_on`: one left out is a bound not yet measured.
+    given = {k: v for k, v in _ILLUMINA.items() if k in table or k == "calibrated_on"}
+    found = IlluminaBounds(**_typed(path, "illumina", table, given))
+    if len(given) > 1 and not found.calibrated_on:
+        raise ValueError(f"{path}: [illumina] a bound needs its calibrated_on")
+    if (found.x_het_min is None) != (found.y_absent_max is None):
+        raise ValueError(f"{path}: [illumina] x_het_min and y_absent_max go together")
+    if found.min_het_vaf is not None and not 0 < found.min_het_vaf < 0.5:
+        raise ValueError(f"{path}: [illumina] min_het_vaf: need 0 < min_het_vaf < 0.5")
+    if found.min_allele_reads is not None and found.min_allele_reads < 1:
+        raise ValueError(f"{path}: [illumina] min_allele_reads: need at least 1")
+    return found
+
+
 def _check_dosage(path: Path, d: DosageThresholds) -> None:
     # A tolerance of a quarter or more would let one ratio be two copy counts.
     if not 0 < d.tolerance < 0.25:
@@ -885,6 +938,7 @@ def _sections(path: Path, data: dict[str, Any]) -> dict[str, dict[str, Any]]:
         "coverage",
         "dosage",
         "af_guard",
+        "illumina",
         "insertions",
         "cnv",
         "paralogs",

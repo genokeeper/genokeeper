@@ -33,7 +33,15 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from genokeeper.align import VCF_FLAG, VCF_START, PlatformRefused, head, judge_platform
+from genokeeper.align import (
+    DNBSEQ,
+    VCF_FLAG,
+    VCF_START,
+    Platform,
+    PlatformRefused,
+    head,
+    judge_platform,
+)
 from genokeeper.tools import ToolFailed, as_argument, gated, require, run_tool
 
 BAM, CRAM = "BAM", "CRAM"
@@ -211,14 +219,18 @@ def _refuse_recalibrated(
 
 
 def check_reads(
-    path: Path, reference: Path | None = None, *, records: int = SAMPLE
-) -> None:
-    """Refuse (`ReadsRefused`), before any read is converted, a file `to_fastq` would not
+    path: Path,
+    reference: Path | None = None,
+    *,
+    records: int = SAMPLE,
+    wanted: str | None = DNBSEQ,
+) -> Platform | None:
+    """The reads' platform (None: not read, below); refuse (`ReadsRefused`), before any read is converted, a file `to_fastq` would not
     give one whole paired DNBSEQ-T7 run from: one that is neither BAM nor CRAM by its first
     bytes; one cut short (`samtools quickcheck`); read groups of more than one sample; a
     CRAM whose contigs `reference` does not hold (`_check_reference`); and, among its first
-    `records` records, reads the platform gate refuses (`judge_platform`, on the `OQ`
-    qualities where a read has them), a read that is not paired, a primary record with a
+    `records` records, reads the platform gate refuses (`judge_platform`, given
+    `wanted`, on the `OQ` qualities where a read has them), a read that is not paired, a primary record with a
     hard clip (its bases are gone), or qualities the header says were recalibrated with no
     `OQ` kept.
 
@@ -292,7 +304,7 @@ def check_reads(
     if any(quality == "*" for _name, quality in gate):
         raise ReadsRefused(f"{path}: reads without base qualities")
     try:
-        judge_platform(gate, path, reads=records)
+        return judge_platform(gate, path, reads=records, wanted=wanted)
     except PlatformRefused as e:
         raise ReadsRefused(str(e)) from e
 

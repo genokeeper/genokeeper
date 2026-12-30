@@ -15,6 +15,8 @@ benchmark into a `genokeeper.calibrate.table.CalibrationTable`. `genokeeper cali
 """
 
 import argparse
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from genokeeper.align import DNBSEQ
@@ -33,8 +35,19 @@ RTG_VERSION = "3.13"
 # its table's says so (`pipeline.depth_note`).
 TARGET_BASES = 120_000_000_000
 # Whose libraries and tables this process works on: the calibration commands' `--platform`
-# sets it, and nothing in a run does.
+# sets it, and a run its reads' for as long as it lasts.
 platform = DNBSEQ
+
+
+@contextmanager
+def using(name: str) -> Iterator[None]:
+    """`platform` set to `name` for the block, and as it was after it."""
+    global platform
+    before, platform = platform, name
+    try:
+        yield
+    finally:
+        platform = before
 
 
 def calibration_dir(lab: Path) -> Path:

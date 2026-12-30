@@ -24,6 +24,7 @@ from fixtures.medlineplus_mini import condition, gene, write_medlineplus
 from fixtures.store_mini import RUN, TOOLS, Row, seed
 
 from genokeeper import dashboard, refresh_log
+from genokeeper.align import MEASURED_ON
 from genokeeper.calls import OLDER_SCALE, OLDER_SCALE_NOTE
 from genokeeper.carrier import (
     NOT_COVERED,
@@ -331,6 +332,19 @@ def test_a_run_of_another_depth_says_so_once(
     said = str(text).replace("{ours}", "90").replace("{measured}", "85-120")
     assert "{" not in said
     assert _rendered(data, tmp_path)["calls-note"]["text"] == said
+
+
+def test_an_illumina_run_s_rates_name_its_sequencer(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    seed(con, RESULT_ROWS)
+    for platform, machine in MEASURED_ON.items():
+        tools = json.dumps({**TOOLS, "platform": platform})
+        con.execute("UPDATE run SET tools = ?", [tools])
+        data = {**payload(con, None, NO_CACHE), "default": "low|conflicting|"}
+        shown = _rendered(data, tmp_path, actions=OPEN_TOPIC)
+        text = shown["topic"]["text"] + shown["feed"]["text"]
+        assert f"(measured on GIAB reference samples, {machine})" in text
 
 
 def test_written_dashboard_states_its_intended_use(

@@ -4,6 +4,8 @@ arguments, keys and folders stay as they were."""
 import hashlib
 import json
 import shutil
+from dataclasses import asdict, replace
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 
@@ -11,17 +13,22 @@ import pytest
 from fixtures.genome_mini import GenomeLab, write_calibration, write_lab
 
 from genokeeper import align as align_module
-from genokeeper import calibrate, containers, pipeline
+from genokeeper import calibrate, containers, pipeline, refresh
 from genokeeper.align import DNBSEQ, ILLUMINA
 from genokeeper.calibrate import build, hg002, records, tables
 from genokeeper.calibrate import sample as calibrate_sample
 from genokeeper.call.deepvariant import CHECKPOINT_FILES, deepvariant_args
-from genokeeper.config import load_grading
+from genokeeper.checksum import sha256_file
+from genokeeper.config import GRADING_FILE, IlluminaBounds, load_grading
 from genokeeper.containers import IMAGES
+from genokeeper.history import Snapshot
 from genokeeper.pipeline import RunRefused
 
 FASTQ_SHAS: dict[str, str] = dict.fromkeys(("fastq1", "fastq2", "fasta"), "0" * 64)
 WGS = "the DeepVariant image's WGS model"
+# Every table but the one that uses no reads, which both platforms share.
+MEASURED_ON_READS = [name for name in tables.TABLES if name != "ancestry_fine"]
+ASK = "run `genokeeper calibrate --platform illumina`"
 
 
 @pytest.fixture
@@ -160,7 +167,7 @@ def test_each_platform_s_samples_and_tables_lie_apart(
     def places() -> list[Path]:
         return [
             *(records.library_dir(tmp_path, key) for key in records.RECORDED),
-            *(tables.folder(tmp_path, name) for name in tables.TABLES),
+            *(tables.folder(tmp_path, name) for name in MEASURED_ON_READS),
         ]
 
     dnbseq = places()
@@ -168,6 +175,7 @@ def test_each_platform_s_samples_and_tables_lie_apart(
     assert dnbseq[0] == root / "hg002" / "pcrfree"
     monkeypatch.setattr(calibrate, "platform", ILLUMINA)
     assert places() == [root / ILLUMINA / p.relative_to(root) for p in dnbseq]
+    assert tables.folder(tmp_path, "ancestry_fine") == root / "ancestry_fine"
 
 
 # --- the libraries -------------------------------------------------------------------------
@@ -288,7 +296,7 @@ def test_calibrate_takes_the_platform(
 # --- the tables ----------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("name", tables.TABLES)
+@pytest.mark.parametrize("name", MEASURED_ON_READS)
 @pytest.mark.parametrize(("made", "read"), [(DNBSEQ, ILLUMINA), (ILLUMINA, DNBSEQ)])
 def test_a_table_in_the_other_platform_s_folder_is_stale(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, made: str, read: str
@@ -305,7 +313,8 @@ def test_a_table_in_the_other_platform_s_folder_is_stale(
     monkeypatch.setattr(calibrate, "platform", read)
     shutil.copytree(table, tables.folder(tmp_path, name))
     found = tables.open_table(tmp_path, name, versions={"v": "1"})
-    assert found == tables.Stale(f"stale: platform changed; {tables.RUN}")
+    command = ASK if read == ILLUMINA else tables.RUN
+    assert found == tables.Stale(f"stale: platform changed; {command}")
 
 
 def test_illumina_does_not_measure_the_ancestry_table_again(
@@ -317,3 +326,127 @@ def test_illumina_does_not_measure_the_ancestry_table_again(
     monkeypatch.setattr(calibrate, "platform", ILLUMINA)
     assert "ancestry_fine" not in tables.wanted_tables(tmp_path)
     assert len(tables.wanted_tables(tmp_path)) == len(tables.TABLES) - 1
+
+
+def test_both_platforms_read_the_one_ancestry_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for made, read in ((DNBSEQ, ILLUMINA), (ILLUMINA, DNBSEQ)):
+        monkeypatch.setattr(calibrate, "platform", made)
+        tables.write_table(tmp_path, "ancestry_fine", lambda _s: None, {"v": made})
+        monkeypatch.setattr(calibrate, "platform", read)
+        found = tables.open_table(tmp_path, "ancestry_fine", versions={"v": made})
+        assert isinstance(found, tables.Current)
+    # One an earlier version made for Illumina names it.
+    path = tables.folder(tmp_path, "ancestry_fine") / tables.VERSIONS
+    path.write_text(json.dumps({"v": "1", "platform": ILLUMINA}))
+    found = tables.open_table(tmp_path, "ancestry_fine", versions={"v": "1"})
+    assert isinstance(found, tables.Current)
+
+
+def test_the_files_a_run_records_are_its_platform_s(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for platform in (DNBSEQ, ILLUMINA):
+        monkeypatch.setattr(calibrate, "platform", platform)
+        for name in ("stage3", "ancestry_fine"):
+            tables.write_table(tmp_path, name, lambda _s: None, {"v": "1"})
+    shared = "ancestry_fine/versions.json"
+    assert set(tables.table_files(tmp_path)) == {
+        shared,
+        "illumina/stage3/versions.json",
+    }
+    monkeypatch.setattr(calibrate, "platform", DNBSEQ)
+    assert set(tables.table_files(tmp_path)) == {shared, "stage3/versions.json"}
+
+
+def test_a_missing_table_names_the_platform_s_command(
+    illumina: None, tmp_path: Path
+) -> None:
+    found = tables.open_table(tmp_path, "stage3")
+    assert found == tables.Stale(f"not calibrated: {ASK}")
+
+
+# --- the bounds ----------------------------------------------------------------------------
+
+
+def test_illumina_s_bounds_are_unset_and_never_the_t7_s() -> None:
+    grading = load_grading()
+    assert grading.illumina == IlluminaBounds()
+    assert set(asdict(grading.illumina).values()) == {None, ""}
+    assert grading.illumina.dosage(grading.dosage) is None
+
+
+def _grading_file(tmp_path: Path, bounds: str) -> Path:
+    text = GRADING_FILE.read_text()
+    unset = 'calibrated_on = ""\n'
+    assert text.count(unset) == 1
+    path = tmp_path / "grading.toml"
+    path.write_text(text.replace(unset, f"{bounds}\n"))
+    return path
+
+
+def test_illumina_s_bounds_are_read_once_measured(tmp_path: Path) -> None:
+    grading = load_grading(
+        _grading_file(
+            tmp_path,
+            'x_het_min = 0.4\ny_absent_max = 0.02\nmin_het_vaf = 0.3\ncalibrated_on = "a day"',
+        )
+    )
+    bounds = grading.illumina
+    assert (bounds.min_het_vaf, bounds.min_allele_reads) == (0.3, None)
+    dosage = bounds.dosage(grading.dosage)
+    assert dosage == replace(
+        grading.dosage, x_het_min=0.4, y_absent_max=0.02, calibrated_on="a day"
+    )
+    assert grading.dosage == load_grading().dosage
+
+
+@pytest.mark.parametrize(
+    ("bounds", "said"),
+    [
+        ("min_het_vaf = 0.3", "calibrated_on"),
+        ('min_het_vaf = 0.6\ncalibrated_on = "d"', "min_het_vaf"),
+        ('min_allele_reads = 0\ncalibrated_on = "d"', "min_allele_reads"),
+        ('x_het_min = 0.4\ncalibrated_on = "d"', "y_absent_max"),
+        (
+            'x_het_min = 0.4\ny_absent_max = 0.4\ncalibrated_on = "d"',
+            "y_absent_max",
+        ),
+        ("tolerance = 0.1", "unknown keys"),
+    ],
+)
+def test_a_wrong_illumina_bound_is_an_error(
+    tmp_path: Path, bounds: str, said: str
+) -> None:
+    with pytest.raises(ValueError, match=said):
+        load_grading(_grading_file(tmp_path, bounds))
+
+
+# --- the refresh ---------------------------------------------------------------------------
+
+
+def test_a_refresh_compares_the_tables_of_the_run_s_platform(tmp_path: Path) -> None:
+    """A table of the other sequencer, built or changed, makes no run due."""
+
+    def snapshot(kind: str) -> Snapshot:
+        with calibrate.using(kind):
+            files = {
+                name: {"path": str(path), "sha256": sha256_file(path)}
+                for name, path in tables.table_files(tmp_path).items()
+            }
+        inputs = {"platform": {"kind": kind}, "tables": files}
+        return Snapshot("r", datetime.now(UTC), {"analyser": "a"}, inputs)
+
+    def write(kind: str, version: str) -> None:
+        with calibrate.using(kind):
+            tables.write_table(tmp_path, "stage3", lambda _s: None, {"v": version})
+
+    write(DNBSEQ, "1")
+    write(ILLUMINA, "1")
+    runs = {kind: snapshot(kind) for kind in (DNBSEQ, ILLUMINA)}
+    assert not any(refresh.run_needed(tmp_path, run, "a") for run in runs.values())
+    write(ILLUMINA, "2")
+    assert not refresh.run_needed(tmp_path, runs[DNBSEQ], "a")
+    assert refresh.run_needed(tmp_path, runs[ILLUMINA], "a")
+    assert calibrate.platform == DNBSEQ

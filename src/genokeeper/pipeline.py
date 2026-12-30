@@ -125,11 +125,12 @@ from typing import TYPE_CHECKING, Any, Concatenate, cast
 import duckdb
 import pysam
 
-from genokeeper import __version__, calls, history, reads, timings
+from genokeeper import __version__, calibrate, calls, history, reads, timings
 from genokeeper import coverage as gene_coverage
 from genokeeper.align import (
     DNBSEQ,
     ILLUMINA,
+    MEASURED_ON,
     AlignmentStopped,
     Platform,
     PlatformRefused,
@@ -227,6 +228,7 @@ from genokeeper.calibrate.tables import (
     Stale,
     library_bases,
     open_table,
+    run_calibrate,
     table_files,
 )
 from genokeeper.calibrate.tables import folder as table_folder
@@ -576,7 +578,7 @@ from genokeeper.repeats.expansionhunter import (
 )
 from genokeeper.repeats.expansionhunter import read_calls as read_repeat_calls
 from genokeeper.repeats.expansionhunter import region as repeat_region
-from genokeeper.repeats.loci import RepeatCall, Rfc1Call
+from genokeeper.repeats.loci import RepeatCall, Rfc1Call, Rule
 from genokeeper.repeats.rfc1 import RFC1_LOCUS, read_rfc1
 from genokeeper.roh import Run, read_runs, run_roh, sites_vcf, summarise
 from genokeeper.sample_identity import (
@@ -662,7 +664,13 @@ from genokeeper.sources.pharmgkb import (
 )
 from genokeeper.sources.predicted import PredictedSource, clinvar_truncations
 from genokeeper.sources.prs import PrsSource, ResearchScoreSource
-from genokeeper.sources.repeats import CFTR_GENE, REPEATS_TOOL, RepeatSource, XDosage
+from genokeeper.sources.repeats import (
+    BOUND_UNSET,
+    CFTR_GENE,
+    REPEATS_TOOL,
+    RepeatSource,
+    XDosage,
+)
 from genokeeper.sources.roh import RohSource
 from genokeeper.sources.smn import SMN_TOOL, SmnSource
 from genokeeper.sources.traits import TRAIT_ALLELES, TraitSource
@@ -893,7 +901,8 @@ def _single_writer[**P, R](
     @functools.wraps(run)
     def locked(paths: Paths, *args: P.args, **kwargs: P.kwargs) -> R:
         work = paths.reports / "work"
-        with run_lock(work):
+        # A run on another platform sets it once its reads are known.
+        with run_lock(work), calibrate.using(DNBSEQ):
             # A killed run's row files hold the user's rows; no other run is writing now.
             for failure in sweep_rows(work):
                 print(
@@ -908,14 +917,23 @@ def _single_writer[**P, R](
 # --- checks -------------------------------------------------------------------------------
 
 
-def _platform(fastq1: Path, fastq2: Path, *, names: bool = True) -> Platform:
+def _wanted(grading: Grading) -> str | None:
+    """The sequencer whose reads a run takes, as `check_platform` asks: DNBSEQ's alone until
+    the bound that guards every heterozygous call is measured on Illumina's, then either's."""
+    return DNBSEQ if grading.illumina.min_het_vaf is None else None
+
+
+def _platform(
+    fastq1: Path, fastq2: Path, *, names: bool = True, grading: Grading | None = None
+) -> Platform:
     """The reads' platform; refuse (`RunRefused`) reads from another one, and a second file
     that is not FASTQ, before any table or download is looked for. `names=False` as
-    `check_platform`'s."""
+    `check_platform`'s; `grading` (default: config/grading.toml) decides `_wanted`."""
     _check_files({"FASTQ 1": fastq1, "FASTQ 2": fastq2})
     try:
         refuse_non_fastq(fastq2)
-        return check_platform(fastq1, names=names)
+        wanted = _wanted(grading if grading is not None else load_grading())
+        return check_platform(fastq1, names=names, wanted=wanted)
     except PlatformRefused as e:
         raise RunRefused(_one_line(e)) from e
 
@@ -954,18 +972,25 @@ def _check_store(store: Path) -> None:
         con.close()
 
 
+def _built_from(inputs: Mapping[str, Any]) -> str:
+    """What a recorded run was built from: "calls", `ILLUMINA`'s reads, or "reads", which
+    are DNBSEQ's: a run recorded without a kind or a sequencer is one of those."""
+    if inputs.get("platform", {}).get("kind") == ILLUMINA:
+        return ILLUMINA
+    return inputs.get("kind", "reads")
+
+
 def _check_kind(reports: Path, kind: str) -> None:
-    """Refuse (`RunRefused`), before any step runs, a run of another `kind` ("reads" or
-    "calls") than a run this working folder keeps: a run built from a VCF and one built
-    from reads are never compared, so one working folder holds runs of one kind. A run's
+    """Refuse (`RunRefused`), before any step runs, a run of another `kind` (`_built_from`)
+    than a run this working folder keeps: a run built from a VCF and one built
+    from reads, or from two sequencers' reads, are never compared, so one working folder
+    holds runs of one kind. A run's
     record is kept twice, in the store and in its snapshot, and both are read: the
     snapshots are what `changes`, the dashboard and a refresh compare, and they stay
     when the store is moved aside (what `StoreTooOld` asks for); a run of the store with
-    no snapshot gets one at the next run's end (`export_snapshots`). A run recorded
-    without a kind was built from reads; a folder with no run takes either."""
-    held = {
-        s.inputs.get("kind", "reads") for s in history.snapshots(reports / "snapshots")
-    }
+    no snapshot gets one at the next run's end (`export_snapshots`). A folder with
+    no run takes any."""
+    held = {_built_from(s.inputs) for s in history.snapshots(reports / "snapshots")}
     store = store_path(reports)
     if store.is_file():
         try:
@@ -978,10 +1003,20 @@ def _check_kind(reports: Path, kind: str) -> None:
             rows = []  # a store file with no table yet: `connect` gives it its schema
         finally:
             con.close()
-        held |= {json.loads(inputs).get("kind", "reads") for (inputs,) in rows}
+        held |= {_built_from(json.loads(inputs)) for (inputs,) in rows}
     if other := held - {kind}:
-        built_from = {"reads": "reads", "calls": "a VCF"}
-        asked = {"reads": "the reads", "calls": "a VCF"}
+        # Two sequencers' reads: each is named.
+        t7 = f"{MEASURED_ON[DNBSEQ]} " if ILLUMINA in {kind, min(other)} else ""
+        built_from = {
+            "reads": f"{t7}reads",
+            "calls": "a VCF",
+            ILLUMINA: "Illumina reads",
+        }
+        asked = {
+            "reads": f"the {t7}reads",
+            "calls": "a VCF",
+            ILLUMINA: "the Illumina reads",
+        }
         raise RunRefused(
             f"this working folder holds runs built from {built_from[min(other)]}; run"
             f" {asked[kind]} from another working folder, which may share the lab"
@@ -4542,14 +4577,16 @@ PHASE_UNTRUSTED = "not trusted: the slice 3f calibration did not earn read-backe
 
 
 def _grading_key(grading: Grading) -> str:
-    """The grading as one deterministic string: a sha256 over its every value."""
+    """The grading as one deterministic string: a sha256 over its every value but
+    `[illumina]`'s, which a run on DNBSEQ's reads does not use."""
 
     def plain(value: object) -> object:
         if isinstance(value, set | frozenset):
             return sorted(str(v) for v in cast(Iterable[object], value))
         return str(value)
 
-    return _key(json.dumps(asdict(grading), sort_keys=True, default=plain))
+    values = {k: v for k, v in asdict(grading).items() if k != "illumina"}
+    return _key(json.dumps(values, sort_keys=True, default=plain))
 
 
 @_single_writer
@@ -4661,6 +4698,7 @@ def run_genome(
             "present": True,
         }
     )
+    grading = grading if grading is not None else load_grading()
     given: dict[str, Path]
     if foreign is not None:
         given, platform = {"gvcf": foreign.path}, None
@@ -4672,13 +4710,19 @@ def run_genome(
         given = {"fastq1": fastq1, "fastq2": fastq2}
         # Before any table opens: reads from another platform are refused at once, not
         # after the bootstrap's downloads and hours of alignment.
-        platform = _platform(fastq1, fastq2, names=not skip_read_names)
+        platform = _platform(fastq1, fastq2, names=not skip_read_names, grading=grading)
+    kind = DNBSEQ if platform is None else platform.kind
+    calibrate.platform = kind  # `_single_writer` puts back what it was
+    # Illumina's bounds, for its reads alone: one that is None is not measured.
+    own = grading.illumina if kind == ILLUMINA else None
     store = store_path(paths.reports)
     _check_store(store)
-    _check_kind(paths.reports, "reads" if foreign is None else "calls")
+    _check_kind(
+        paths.reports,
+        "calls" if foreign is not None else ILLUMINA if kind == ILLUMINA else "reads",
+    )
     faf = faf if faf is not None else open_faf_table(paths.lab)
     ba1_exceptions = load_ba1_exceptions()
-    grading = grading if grading is not None else load_grading()
     # Its anchor comes from the grading's BS1 values, which a table built under an older
     # config cannot move, because its manifest records the floor and tiers it was built on.
     if (gap := faf.uncovered(grading)) is not None:
@@ -4700,7 +4744,6 @@ def run_genome(
         clonal = ClonalIndex.load(grading.af_guard.clonal_genes)
     except ValueError as e:
         raise RunRefused(_one_line(e)) from e
-    kind = DNBSEQ if platform is None else platform.kind
     fasta, checkpoint = calling_inputs(lab, kind)
     giab = giab38_dir(lab)
     beds = {flag: giab / name for flag, name in grading.strata.items()}
@@ -5261,8 +5304,13 @@ def run_genome(
             reliability,
             clonal=clonal.at(chrom, pos),
             haploid=haploid(chrom, pos),
-            bound=grading.af_guard.min_het_vaf,
+            bound=min_het_vaf,
         )
+
+    min_het_vaf = grading.af_guard.min_het_vaf
+    if own is not None:
+        assert own.min_het_vaf is not None  # `_wanted` refused the reads without it
+        min_het_vaf = own.min_het_vaf
 
     graded: list[tuple[Claim, Called, Reliability]] = []
     for claim, data in zip(claims.claims, from_gvcf, strict=True):
@@ -5732,6 +5780,7 @@ def run_genome(
     # The [dosage] bounds come from the foundation table: not current, not graded.
     dosage_failed = foundation.failed.get("dosage")
     dosage_table = open_table(lab, "foundation")
+    dosage_bounds = grading.dosage if own is None else own.dosage(grading.dosage)
     dosage_source = DosageSource(
         dosage=foundation.dosage,
         not_run=(
@@ -5741,9 +5790,11 @@ def run_genome(
             if dosage_failed is not None
             else dosage_table.reason
             if isinstance(dosage_table, Stale)
+            else BOUND_UNSET
+            if dosage_bounds is None
             else None
         ),
-        thresholds=grading.dosage,
+        thresholds=dosage_bounds or replace(grading.dosage, calibrated_on=""),
     )
 
     # The repeat source after 3c's dosage: the X-linked loci follow the run's X dosage, read
@@ -5761,10 +5812,11 @@ def run_genome(
         XDosage(
             copies(ratios.x_ratio, grading.dosage.tolerance),
             ratios.x_ratio,
-            ratios.y_ratio > grading.dosage.y_absent_max,
+            ratios.y_ratio > dosage_bounds.y_absent_max,
         )
         if ratios is not None
-        and grading.dosage.calibrated_on
+        and dosage_bounds is not None
+        and dosage_bounds.calibrated_on
         and isinstance(dosage_table, Current)
         else None
     )
@@ -5777,6 +5829,12 @@ def run_genome(
             branch = withheld.get(two_x_key(gene))
             if branch is not None:
                 repeat_withheld.setdefault(gene, branch)
+    if own is not None:
+        for gene, row in loci.items():
+            if own.min_allele_reads is None:
+                repeat_withheld.setdefault(gene, BOUND_UNSET)
+            elif row.rule is Rule.X_LINKED and dosage_source.not_run is not None:
+                repeat_withheld.setdefault(gene, dosage_source.not_run)
     # The user's library looks PCR-amplified when its flank ratio is nearer HG002's PCR one.
     pcr_like = stage3_table is not None and abs(
         stage3.flank - stage3_table.flank["pcr"]
@@ -5792,7 +5850,8 @@ def run_genome(
         pcr_like=pcr_like,
         insert=metrics.get("median_insert", math.nan),
         male=male,
-        min_allele_reads=grading.repeats.min_allele_reads,
+        min_allele_reads=(own and own.min_allele_reads)
+        or grading.repeats.min_allele_reads,
         min_spanning=grading.exclusion.min_spanning,
         x_dosage=x_dosage,
         rfc1=stage3.rfc1,
@@ -5886,6 +5945,7 @@ def run_genome(
                 steps["call"].key,
                 record_key(calibration_record),
                 _grading_key(grading),
+                *([] if own is None else [repr(own)]),
                 # A file made without machine learning is graded by a bound of its own.
                 *([f"hard GQ {calls.DRAGEN_HARD_GQ}"] if older_scale else []),
             ),
@@ -6075,8 +6135,8 @@ def run_genome(
     # On reads whose dosage step failed, two X are not known to be a woman's (BR-251).
     one_sex = (
         None
-        if cram is not None and foundation.dosage is None
-        else score_sex(sex, foundation.dosage, grading.dosage)
+        if (cram is not None and foundation.dosage is None) or dosage_bounds is None
+        else score_sex(sex, foundation.dosage, dosage_bounds)
     )
     prs_source = PrsSource(
         scores=prs.scores,
@@ -6506,23 +6566,35 @@ def _cram_needs_reference(source: Path) -> RunRefused:
     )
 
 
-def checked_reads(paths: Paths, source: Path, reference: Path | None) -> None:
-    """Refuse (`RunRefused`), in seconds and before any table is looked for, a BAM or CRAM
+def checked_reads(paths: Paths, source: Path, reference: Path | None) -> str:
+    """The sequencer of the BAM's or CRAM's reads (DNBSEQ for a CRAM whose reads are not read
+    yet: the run judges its pair again); refuse (`RunRefused`), in seconds and before any
+    other table than the last one here is looked for, a BAM or CRAM
     the run cannot read back into its FASTQ pair: one `reads.check_reads` refuses; a run
     without samtools or seqtk, which counts the pair once the conversion is over; and a
     CRAM given no `reference` while the lab holds no converted pair at all, whose reads
     cannot be judged and whose conversion would be refused after hashing the file. With a
-    pair in the lab the CRAM may be the one it came from, which `reads_step` settles."""
+    pair in the lab the CRAM may be the one it came from, which `reads_step` settles; and
+    Illumina reads with no small-variant table of theirs, before a conversion of hours."""
     _check_files({"reads": source})
     try:
         require("samtools", "seqtk")
-        reads.check_reads(source, reference)
+        platform = reads.check_reads(source, reference, wanted=_wanted(load_grading()))
         cram = reads.file_kind(source) == reads.CRAM
     except (reads.ReadsRefused, PlatformRefused, ToolMissing) as e:
         raise RunRefused(_one_line(e)) from e
     converted = (paths.reports / "work" / "reads").glob("*/reads_1.fq.gz")
     if cram and reference is None and next(converted, None) is None:
         raise _cram_needs_reference(source)
+    kind = DNBSEQ if platform is None else platform.kind
+    if kind != DNBSEQ:
+        with calibrate.using(kind):
+            if (folder := table_dir(paths.lab)).is_dir():
+                return kind
+            raise RunRefused(
+                f"the calibration table at {folder} is not calibrated: {run_calibrate()}"
+            )
+    return kind
 
 
 def checked_calls(paths: Paths, source: Path) -> calls.Accepted:
@@ -6738,11 +6810,12 @@ def _genome(args: argparse.Namespace) -> int:
             raise RunRefused(
                 f"{_one_line(e)}; name the one to compare with --genotypes"
             ) from e
+        kind = DNBSEQ
         # Before the FAF table and ClinVar are looked for.
         if isinstance(found, tuple):
             _platform(*found)
         elif found is not None:
-            checked_reads(paths, found, args.reference)
+            kind = checked_reads(paths, found, args.reference)
         faf = open_faf_table(paths.lab)
         clinvar38 = args.clinvar38 or newest_clinvar38(paths.lab)
         pair: tuple[Path, Path] | None = None
@@ -6751,7 +6824,7 @@ def _genome(args: argparse.Namespace) -> int:
         elif found is not None:
             # The lab's own inputs first: the conversion takes hours.
             genome_tool_versions()
-            calling_inputs(paths.lab)
+            calling_inputs(paths.lab, kind)
             pair = reads_step(paths, found, args.reference, threads=args.threads)
         run_id = run_genome(
             paths,
@@ -6814,6 +6887,8 @@ def _genome(args: argparse.Namespace) -> int:
     print(table)
     if "other_depth" in tools:
         print(calls.depth_said(tools["other_depth"]))
+    if tools.get(PLATFORM_KEY) == ILLUMINA:
+        print(f"error rates measured on {MEASURED_ON[ILLUMINA]} reads of GIAB samples")
     print("QC: " + ", ".join(f"{k} {v:.4g}" for k, v in sorted(metrics.items())))
     print(f"population frequency: {faf.describe()}")
     print(f"identity: {tools.get('identity')}")

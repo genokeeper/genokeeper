@@ -39,6 +39,7 @@ from typing import TYPE_CHECKING, Any
 
 import duckdb
 
+from genokeeper.align import DNBSEQ, MEASURED_ON
 from genokeeper.calls import NEEDS_READS, OLDER_SCALE_NOTE, built_from, depth_said
 from genokeeper.config import repo_folder
 from genokeeper.evidence.clinvar import NO_VERDICT
@@ -654,7 +655,12 @@ def show(
 # --- command line ---------------------------------------------------------------------------
 
 
-def _text_block(finding: dict[str, Any]) -> str:
+def measured_on(tools: Mapping[str, str]) -> str:
+    """The machine a run's error rates were measured on, by its `tools` (`versions`)."""
+    return MEASURED_ON[tools.get("platform", DNBSEQ)]
+
+
+def _text_block(finding: dict[str, Any], machine: str) -> str:
     m, g, r, v = (
         finding["marker"],
         finding["genotype"],
@@ -707,7 +713,7 @@ def _text_block(finding: dict[str, Any]) -> str:
             interval = f" [{ci[0]:.1e}, {ci[1]:.1e}]" if ci is not None else ""
             p_wrong = (
                 f"{r['p_wrong']:.1e}{interval}"
-                " (measured on GIAB reference samples, DNBSEQ-T7)"
+                f" (measured on GIAB reference samples, {machine})"
             )
         gq = f", GQ {r['gq']}" if r["gq"] is not None else ""
         flags = ", ".join(r["flags"]) or "none"
@@ -802,9 +808,10 @@ def _query_command(args: argparse.Namespace) -> int:
         print(OLDER_SCALE_NOTE)
     if "other_depth" in result.versions:
         print(depth_said(result.versions["other_depth"]))
+    machine = measured_on(result.versions)
     for finding in result.findings:
         print()
-        print(_text_block(finding))
+        print(_text_block(finding, machine))
     print()
     if result.coverage is not None:
         print(f"coverage of {args.gene}: {_coverage_text(result.coverage)}")
@@ -819,7 +826,7 @@ def _query_command(args: argparse.Namespace) -> int:
         print(f"  {gene or '(no gene)'}: {entry['sites']} ({topics}) - {reasons}")
     for site in result.unassessed_sites or []:
         print()
-        print(_text_block(site))
+        print(_text_block(site, machine))
     print()
     if result.hidden:
         print("hidden by the filters:")
@@ -839,6 +846,7 @@ def _show_command(args: argparse.Namespace) -> int:
                 args.statement_id,
                 dates=_snapshot_dates(args.db, args.run),
             )
+            machine = measured_on(_run(con, run)[1])
     except RunNotFound as e:
         print(f"genokeeper show: {e}", file=sys.stderr)
         return 2
@@ -853,7 +861,7 @@ def _show_command(args: argparse.Namespace) -> int:
         print(json.dumps(document, indent=2, ensure_ascii=False))
     else:
         print(f"run {run}")
-        print(_text_block(finding))
+        print(_text_block(finding, machine))
     return 0
 
 

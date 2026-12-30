@@ -85,6 +85,7 @@ from fixtures.pgsc_mini import PINNED, REVERSED, write_pairing
 from fixtures.pharmgkb_mini import Ann, write_annotations
 
 from genokeeper import (
+    calibrate,
     checksum,
     cli,
     containers,
@@ -103,6 +104,7 @@ from genokeeper import (
     yhaplogroup,
 )
 from genokeeper import coverage as gene_coverage
+from genokeeper.align import DNBSEQ, ILLUMINA
 from genokeeper.ancestry import extended
 from genokeeper.ancestry.build_fine import reference_dir as fine_reference_dir
 from genokeeper.annotate import vep
@@ -165,7 +167,13 @@ from genokeeper.changes import report as changes_report
 from genokeeper.checksum import sha256_cached, sha256_file
 from genokeeper.cnv import callers as cnv_callers
 from genokeeper.cnv.screen import LARGE_FILTERED
-from genokeeper.config import MASKED_REFERENCE, Grading, QcThresholds, load_grading
+from genokeeper.config import (
+    MASKED_REFERENCE,
+    Grading,
+    IlluminaBounds,
+    QcThresholds,
+    load_grading,
+)
 from genokeeper.containers import IMAGES, DockerUnavailable
 from genokeeper.deletions import callers as deletion_callers
 from genokeeper.deletions import truvari as deletion_truvari
@@ -239,6 +247,7 @@ from genokeeper.sources.paralogs import GBA1_CONTRADICTED
 from genokeeper.sources.paralogs import NOT_COVERED as PARALOG_NOT_COVERED
 from genokeeper.sources.promote import COMPOUND_HET_REASON
 from genokeeper.sources.repeats import (
+    BOUND_UNSET,
     CFTR_UNREAD,
     NORMAL_TWO_X,
     X_DOSAGE,
@@ -6099,3 +6108,164 @@ def test_a_confirmed_person_gets_the_second_references_sentence_through_the_run(
     assert (kind, claim) == (mains_kind, mains_claim | {"independent_check": check})
     sentence = S1.format(group=extended.GROUP, **FINE_GATE)
     assert reason.replace(sentence + "; ", "") == mains_reason
+
+
+# --- Illumina's reads -----------------------------------------------------------------------
+
+ILLUMINA_BOUNDS = IlluminaBounds(
+    x_het_min=0.4,
+    y_absent_max=0.05,
+    min_het_vaf=0.3,
+    min_allele_reads=5,
+    calibrated_on="a test",
+)
+ASK_ILLUMINA = "not calibrated: run `genokeeper calibrate --platform illumina`"
+T7_NAME = re.compile(rb"@E\w+?L1C(\d+)R(\d+)/")
+
+
+def _as_illumina(genome: Genome) -> None:
+    """The lab's FASTQ under a NovaSeq's read names."""
+    for path in (genome.lab.fastq1, genome.lab.fastq2):
+        text = gzip.decompress(path.read_bytes())
+        named = T7_NAME.sub(rb"@A00123:8:HABCDXX:1:\1:\2:1000/", text)
+        assert named != text
+        path.write_bytes(gzip.compress(named))
+
+
+@pytest.fixture
+def novaseq(genome: Genome, tmp_path: Path) -> Genome:
+    """The mini lab, its T7 tables current, with Illumina's reads and small-variant table."""
+    _as_illumina(genome)
+    with calibrate.using(ILLUMINA):
+        write_calibration(genome.lab, tmp_path / "illumina-scratch")
+    return genome
+
+
+def _illumina_run(genome: Genome, bounds: IlluminaBounds = ILLUMINA_BOUNDS) -> str:
+    return _run_genome(genome, grading=replace(_grading(), illumina=bounds))
+
+
+def test_illumina_s_reads_are_refused_while_their_bounds_are_unset(
+    novaseq: Genome,
+) -> None:
+    """As before this support, whatever tables the lab holds; no step starts."""
+    said = (
+        r"Illumina reads \(instrument A00123, a NovaSeq\): not supported yet, see #75"
+    )
+    for grading in (_grading(), None):
+        with pytest.raises(RunRefused, match=said):
+            _run_genome(novaseq, grading=grading)
+    others = replace(ILLUMINA_BOUNDS, min_het_vaf=None)
+    with pytest.raises(RunRefused, match=said):
+        _illumina_run(novaseq, others)
+    assert not (novaseq.lab.paths.reports / "work" / "align").exists()
+
+
+def test_illumina_s_reads_are_refused_before_aligning_without_their_table(
+    genome: Genome,
+) -> None:
+    """The T7's current table beside it is not taken."""
+    _as_illumina(genome)
+    with pytest.raises(RunRefused, match=re.escape(ASK_ILLUMINA)):
+        _illumina_run(genome)
+    assert not (genome.lab.paths.reports / "work" / "align").exists()
+    assert calibrate.platform == DNBSEQ
+
+
+def test_an_illumina_run_grades_with_illumina_s_tables_alone(novaseq: Genome) -> None:
+    """Called with the image's own model and graded by Illumina's one table; what the T7's
+    other tables would grade is unassessed, naming Illumina's command."""
+    run_id = _illumina_run(novaseq)
+    assert calibrate.platform == DNBSEQ
+    (args,) = [a for a in novaseq.deepvariant.args if "--model_type=WGS" in a]
+    assert not any("customized_model" in a for a in args)
+    with connect(novaseq.store) as con:
+        inputs = _inputs_json(con, run_id)
+        measured = con.execute(
+            "SELECT count(*) FROM call WHERE run_id = ? AND p_wrong IS NOT NULL",
+            [run_id],
+        ).fetchone()
+    assert measured is not None and measured[0] > 0
+    assert inputs["platform"]["kind"] == ILLUMINA
+    home = novaseq.lab.paths.lab / "calibration" / ILLUMINA
+    assert inputs["calibration"]["path"] == str(home / "small_variants")
+    assert {name.split("/")[0] for name in inputs["tables"]} == {ILLUMINA}
+    for part in (inputs["stage3"], inputs["deletions"], inputs["slice3f"]):
+        assert part == {"table": None, "reason": ASK_ILLUMINA}
+    for part in ("cnv", "insertions", "paralogs"):
+        assert inputs["slice3d"][part]["reason"] == ASK_ILLUMINA
+    assert _statements(novaseq, run_id)[DOSAGE_STATEMENT]["reason"] == ASK_ILLUMINA
+    assert _tools(novaseq, run_id)["platform"] == ILLUMINA
+
+
+def _illumina_dosage(genome: Genome, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Illumina's stage 3 and foundation tables, and one X copy measured in the run."""
+    with calibrate.using(ILLUMINA):
+        write_stage3(genome.lab, {})
+        _dosage_at(genome, monkeypatch, ONE_X)
+
+
+def test_each_unset_illumina_bound_withholds_what_it_decides(
+    novaseq: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The T7's bounds are in the grading and never stand in for them."""
+    _illumina_dosage(novaseq, monkeypatch)
+    only = IlluminaBounds(min_het_vaf=0.3, calibrated_on="a test")
+    run_id = _illumina_run(novaseq, only)
+    rows = _statements(novaseq, run_id)
+    dosage = rows[DOSAGE_STATEMENT]
+    assert (dosage["kind"], dosage["reason"]) == ("unassessed", BOUND_UNSET)
+    loci = [f"expansionhunter:{gene}" for gene in load_grading().repeats.loci]
+    assert {(rows[i]["kind"], rows[i]["reason"]) for i in loci} == {
+        ("unassessed", BOUND_UNSET)
+    }
+    run_id = _illumina_run(novaseq, replace(only, min_allele_reads=5))
+    rows = _statements(novaseq, run_id)
+    assert rows["expansionhunter:HTT"]["kind"] == "non_finding"
+    assert {rows[i]["reason"] for i in X_LINKED} == {BOUND_UNSET}
+    rows = _statements(novaseq, _illumina_run(novaseq))
+    assert rows[DOSAGE_STATEMENT]["kind"] == "non_finding"
+    assert rows["expansionhunter:AFF2"]["kind"] == "non_finding"
+
+
+def test_illumina_s_own_bound_guards_the_heterozygotes(
+    novaseq: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: set[float] = set()
+    guard = pipeline.guard_allele_fraction
+
+    def spy(*args: Any, bound: float, **kw: Any) -> Any:
+        seen.add(bound)
+        return guard(*args, bound=bound, **kw)
+
+    monkeypatch.setattr(pipeline, "guard_allele_fraction", spy)
+    _illumina_run(novaseq)
+    assert seen == {0.3}
+
+
+@pytest.mark.parametrize("first", [DNBSEQ, ILLUMINA])
+def test_a_working_folder_holds_one_sequencer_s_runs(
+    genome: Genome, tmp_path: Path, first: str
+) -> None:
+    """By the store and by the snapshots alone; nothing of the first run is lost."""
+    with calibrate.using(ILLUMINA):
+        write_calibration(genome.lab, tmp_path / "illumina-scratch")
+    kept = [p.read_bytes() for p in (genome.lab.fastq1, genome.lab.fastq2)]
+    if first == ILLUMINA:
+        _as_illumina(genome)
+    _illumina_run(genome)
+    if first == ILLUMINA:
+        for path, text in zip(
+            (genome.lab.fastq1, genome.lab.fastq2), kept, strict=True
+        ):
+            path.write_bytes(text)
+    else:
+        _as_illumina(genome)
+    names = {DNBSEQ: "DNBSEQ-T7 reads", ILLUMINA: "Illumina reads"}
+    second = ILLUMINA if first == DNBSEQ else DNBSEQ
+    said = f"runs built from {names[first]}; run the {names[second]} from another"
+    with pytest.raises(RunRefused, match=said):
+        _illumina_run(genome)
+    genome.store.rename(tmp_path / "aside.duckdb")
+    with pytest.raises(RunRefused, match=said):
+        _illumina_run(genome)

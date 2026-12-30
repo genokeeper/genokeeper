@@ -7,6 +7,7 @@ import pytest
 
 from genokeeper import refresh_log, refresh_plan, timings
 from genokeeper.config import Paths
+from genokeeper.history import Snapshot
 from genokeeper.refresh_log import RefreshRecord
 
 
@@ -37,6 +38,17 @@ def test_plan_without_measurements_says_so(
     assert "  a run that rebuilds no step: not measured yet" in lines
     assert "  calibration tables current: 0 of 9" in lines
     assert "  bootstrap: 1 items missing (`bash scripts/bootstrap.sh --check`)" in lines
+
+
+def test_plan_counts_the_tables_of_the_last_run_s_sequencer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(refresh_plan, "_missing", lambda _paths: [])
+    inputs = {"platform": {"kind": "illumina"}}
+    run = Snapshot("r", datetime.now(UTC), {}, inputs)
+    monkeypatch.setattr(refresh_plan, "_latest", lambda _root: run)
+    (said,) = [x for x in refresh_plan.plan(_paths(tmp_path)) if "not current:" in x]
+    assert said.endswith("(`genokeeper calibrate --platform illumina`)")
 
 
 def test_plan_forecasts_from_past_refreshes_and_runs(
