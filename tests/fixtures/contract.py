@@ -11,7 +11,8 @@ from typing import Any
 CONTRACT = {
     "format",
     *("run_id", "versions", "findings", "hidden", "statement"),
-    *("unassessed", "unassessed_sites", "disputed"),
+    *("unassessed", "unassessed_sites", "disputed", "disputed_sensitive"),
+    "claim.disputed",
     *("unassessed.total", "unassessed.by_gene"),
     *("unassessed.by_gene.sites", "unassessed.by_gene.topics"),
     *("unassessed.by_gene.reasons", "unassessed.by_gene.withheld"),
@@ -217,7 +218,9 @@ _MAPS = frozenset(
 )
 # CFTR's repeat claim keys its `alleles` by tract (`tg`, `t`), each an allele list.
 _KEYED = frozenset({"by_gene", "alleles"})
-_FINDING_ROOTS = frozenset({"findings", "statement", "unassessed_sites", "sites"})
+_FINDING_ROOTS = frozenset(
+    {"findings", "statement", "unassessed_sites", "sites", "disputed"}
+)
 
 
 def key_paths(value: Any, prefix: str = "") -> set[str]:
