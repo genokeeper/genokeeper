@@ -111,14 +111,15 @@ def test_a_decision_that_fails_says_nothing(repo: Path) -> None:
     assert output == ""
 
 
-def test_only_a_plain_no_skips_the_checks() -> None:
+@pytest.mark.parametrize("name", ["checks", "macos"])
+def test_only_a_plain_no_skips_the_checks(name: str) -> None:
     """Without `!cancelled()` GitHub skips `checks` when `changes` fails or is skipped, and a
     skipped job satisfies a required check."""
     job = re.search(
-        r"\n  checks:\n    needs: changes\n(?:    #.*\n)*    if: >-\n((?: {6}.*\n)+)",
+        rf"\n  {name}:\n    needs: changes\n(?:    #.*\n)*    if: >-\n((?: {{6}}.*\n)+)",
         WORKFLOW.read_text(),
     )
-    assert job, "ci.yml has no `checks` with `needs: changes` and a condition"
+    assert job, f"ci.yml has no `{name}` with `needs: changes` and a condition"
     condition = " ".join(job[1].split())
     assert condition.startswith(
         "${{ !cancelled() && needs.changes.outputs.code != 'false' && ("

@@ -13,6 +13,18 @@ import pytest
 from genokeeper import containers, env, explain, tools
 
 
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Where `GENOKEEPER_TESTS_NO_DOCKER=1` says there is no Docker (ci.yml's `macos` job),
+    the tests marked `docker` are skipped. Anywhere else they run, and fail without it."""
+    if os.environ.get("GENOKEEPER_TESTS_NO_DOCKER") != "1":
+        return
+    for item in items:
+        if item.get_closest_marker("docker"):
+            item.add_marker(
+                pytest.mark.skip(reason="needs Docker, and there is none here")
+            )
+
+
 @pytest.fixture(autouse=True)
 def no_old_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     """A shell that still sets a variable under its name before the rename

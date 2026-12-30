@@ -73,7 +73,7 @@ dev = [
 testpaths = ["tests"]
 pythonpath = ["scripts"]
 strict_markers = true
-markers = ["tools: needs bcftools, samtools, bwa, mosdepth and seqtk on PATH, the lab's rtg-tools, and Docker with the bootstrap's pinned whatshap image"]
+markers = ["tools: needs bcftools, samtools, bwa, mosdepth and seqtk on PATH, the lab's rtg-tools, and Docker with the bootstrap's pinned whatshap image", "docker: runs a real container"]
 
 [tool.basedpyright]
 include = ["src", "tests"]
