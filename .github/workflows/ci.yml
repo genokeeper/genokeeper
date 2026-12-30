@@ -1,4 +1,5 @@
 # The package's checks, on GitHub-hosted ubuntu-24.04: type check, lint, format check and tests.
+# The tests run again on Apple-silicon macOS (the `macos` job, below).
 # The tests run the tools the bootstrap installs, at the versions a user's Mac has: its own
 # Linux steps install them here (bcftools, samtools, htslib, seqtk, bwa, mosdepth, Java and
 # rtg-tools), and the WhatsHap and plink2 pinned images are pulled. The genome-data guard runs apart, on every change, in guard.yml.
@@ -8,9 +9,9 @@
 # (`paths-ignore`). A pull request always starts one, so that `checks` can be a required check:
 # a run that never starts leaves a required check pending and blocks the merge, while a job
 # skipped by its `if` counts as passed. There the `changes` job applies the same list, and only
-# its plain "no" skips `checks`: if `changes` fails, `checks` runs.
+# its plain "no" skips `checks` and `macos`: if `changes` fails, both run.
 #
-# The repository variable `DNA_CI` set to `0` skips `checks` on pushes and pull requests, and a
+# The repository variable `DNA_CI` set to `0` skips `checks` and `macos` on pushes and pull requests, and a
 # required `checks` then lets the merge through; a dispatch still runs it. It is a switch, not a control. The job was seen skipped on a fork's pull
 # request while the variable was `1`: read as absent there, it is converted to the number 0
 # when compared with `'0'` directly, and equals it. The condition turns the variable into a
@@ -143,3 +144,59 @@ jobs:
       - name: Tests
         # Spread over the runner's cores (pytest-xdist): serial, the suite takes minutes.
         run: uv run pytest -q -n auto
+
+  # Full genome runs happen on Linux; work on a Mac is checked by this job's tests (3 M1 cores,
+  # 7 GB). It proves that the bootstrap's own Homebrew steps install the host tools on an Apple
+  # silicon Mac, under its /bin/bash, and that the test suite passes there with them.
+  # It does not prove anything that needs a container, a whole genome or a memory limit: the
+  # runner has no Docker (GitHub: no nested virtualization on arm64 macOS), so the tests marked
+  # `docker` and those that look for a pinned image are skipped, and the last step names each.
+  # Homebrew's formulae are not pinned, as they are not for a user.
+  macos:
+    needs: changes
+    if: >-
+      ${{ !cancelled() && needs.changes.outputs.code != 'false' &&
+      (format('{0}', vars.DNA_CI) != '0' || github.event_name == 'workflow_dispatch') }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+      - name: Install the host tools as the bootstrap does
+        run: /bin/bash -c 'source scripts/bootstrap.sh; step_tools; step_tools38'
+      - name: The bootstrap finds nothing missing among them
+        run: |
+          missing=$(/bin/bash -c 'source scripts/bootstrap.sh; check=1; step_tools; step_tools38')
+          if [ -n "$missing" ]; then echo "$missing"; exit 1; fi
+          for tool in bcftools samtools tabix mosdepth; do "$tool" --version | sed -n 1p; done
+          { bwa 2>&1 || true; } | grep '^Version'
+      - name: Install the locked environment
+        run: uv sync --locked
+      - name: Tests
+        env:
+          GENOKEEPER_TESTS_NO_DOCKER: "1"
+        run: uv run pytest -q -n auto --junitxml="$RUNNER_TEMP/tests.xml"
+      # pytest's own summary counts skips by line; this names every test that did not run.
+      - name: Name the tests that did not run
+        if: ${{ !cancelled() }}
+        run: |
+          [ -f "$RUNNER_TEMP/tests.xml" ] || exit 0
+          python3 - "$RUNNER_TEMP/tests.xml" <<'PY'
+          import collections, sys, xml.etree.ElementTree as ET
+
+          cases = list(ET.parse(sys.argv[1]).iter("testcase"))
+          skipped = collections.defaultdict(list)
+          for case in cases:
+              for skip in case.findall("skipped"):
+                  skipped[skip.get("message")].append(f"{case.get('classname')}::{case.get('name')}")
+          total = sum(map(len, skipped.values()))
+          print(f"{len(cases)} tests, {total} skipped")
+          for reason, names in sorted(skipped.items()):
+              print(f"\n{len(names)} skipped: {reason}")
+              print(*sorted(names), sep="\n")
+          PY
