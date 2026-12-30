@@ -6369,6 +6369,7 @@ def test_a_mac_runs_on_the_ready_made_tables_and_says_so(
         archive = tmp_path / "dnbseq.tar.gz"
         pack.build(lab, archive)
     _machine(monkeypatch, amd64=False)
+    genome.nextflow.image = containers.IMAGES["pgsc_plink2"]
     shutil.rmtree(home)
     home.mkdir()
     for folder in ("HG002-v5.0q", "HG003-v4.2.1", "HG004-v4.2.1"):
