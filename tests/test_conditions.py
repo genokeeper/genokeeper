@@ -87,6 +87,15 @@ def test_a_label_over_a_whole_field_is_replaced_but_hearing_loss_stays() -> None
     assert _built(alone, gencc, {"G0"}) == {"M:own": ("G0", "GenCC")}
 
 
+def test_a_fields_name_rated_for_one_gene_is_no_condition() -> None:
+    """BR-249: "congenital myopathy: checked" on CACNA1S alone, one of its many genes."""
+    field = "MONDO:0019952"
+    gencc = [_gencc("CACNA1S", m, s) for m in (field, "M:own") for s in ("one", "two")]
+    assert set(_built([], gencc, {"CACNA1S"})) == {"M:own"}
+    rows = c.table(c.CONDITIONS, c.COLUMNS)
+    assert not c.FIELDS & {r["mondo"] for r in rows}
+
+
 def test_two_panels_genes_are_wanted_beside_the_lists() -> None:
     clingen = [
         _clingen("A", "M:1", panel="Hereditary Cancer Gene Curation Expert Panel"),

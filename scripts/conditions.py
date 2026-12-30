@@ -9,7 +9,8 @@ and `genes.tsv` beside it, each line with its reason. Conditions: every one Clin
 Definitive or Strong for such a gene, with all the genes it rates so; for a gene with none, those
 two or more GenCC submitters rate so and none disputes (a gene that joins ClinGen's condition so
 makes its source "ClinGen, GenCC"). A label over more than `WIDE` genes names
-a field of medicine, not a condition, and counts as none; hearing loss stays, as people ask for it.
+a field of medicine, not a condition, and counts as none, and so does one of `FIELDS`; hearing
+loss stays, as people ask for it.
 
 The Russian name and the area are written by hand in the packaged file, and carried over by
 MONDO ID; a new condition prints `?` for both, which the tests refuse.
@@ -40,6 +41,9 @@ AREAS |= {"nerves"}
 PANELS = ("Hereditary Cancer ", "Monogenic Diabetes ")
 WIDE = 25
 HEARING_LOSS = "MONDO:0019497"  # nonsyndromic genetic hearing loss
+# Names of a field that the sources rate one listed gene for: "checked" would speak of that
+# gene alone. "Hearing loss disorder" (GJB2) and "congenital myopathy" (CACNA1S).
+FIELDS = frozenset({"MONDO:0005365", "MONDO:0019952"})
 RATED = frozenset({"Definitive", "Strong"})
 AGAINST = frozenset({"Disputed Evidence", "Refuted Evidence"})
 
@@ -85,6 +89,7 @@ def conditions(
             own = rated.setdefault(r["DISEASE ID (MONDO)"], Condition(name, "ClinGen"))
             own.genes.add(r["GENE SYMBOL"])
     wide = {m for m, x in rated.items() if len(x.genes) > WIDE} - {HEARING_LOSS}
+    wide |= FIELDS
     found = {m: x for m, x in rated.items() if m not in wide and x.genes & genes}
     without = genes - {g for x in found.values() for g in x.genes}
     names: dict[str, str] = {}

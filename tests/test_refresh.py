@@ -981,6 +981,34 @@ def test_the_run_is_given_the_file_the_default_input_accepts(
     assert (ran["fastq1"], ran["fastq2"]) == (None, None)
 
 
+@pytest.mark.parametrize("helped", [True, False])
+def test_a_refusal_that_names_the_runs_options_says_which_command_takes_them(
+    lab: Lab,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    helped: bool,
+) -> None:
+    """BR-184: the reads lie outside `data/raw/`, and a refresh has no `--fastq1`."""
+
+    def fake(paths: Paths, **kw: Callable[..., Any]) -> RefreshRecord:
+        with pytest.raises(RunRefused):
+            kw["run"]()
+        at = datetime(2026, 10, 1, tzinfo=UTC)
+        return RefreshRecord(at, at, "failed", (), None, None, None)
+
+    def docker_off(_: Paths) -> RunInput:
+        raise RunRefused("Docker is not running")
+
+    monkeypatch.setattr(refresh, "refresh", fake)
+    monkeypatch.setattr(refresh, "load_paths", lambda: lab.paths)
+    if not helped:
+        monkeypatch.setattr(refresh, "default_input", docker_off)
+    assert cli.main(["refresh"]) == 1
+    said = capsys.readouterr().err
+    assert ("--fastq1" in said) is helped
+    assert (refresh.RUN_BY_HAND in said) is helped
+
+
 def test_a_stalled_fetch_is_killed_after_the_timeout(
     lab: Lab, monkeypatch: pytest.MonkeyPatch
 ) -> None:
