@@ -174,16 +174,17 @@ jobs:
           missing=$(/bin/bash -c 'source scripts/bootstrap.sh; check=1; step_tools; step_tools38')
           if [ -n "$missing" ]; then echo "$missing"; exit 1; fi
           for tool in bcftools samtools tabix mosdepth; do "$tool" --version | sed -n 1p; done
-          bwa 2>&1 | grep '^Version'
+          { bwa 2>&1 || true; } | grep '^Version'
       - name: Install the locked environment
         run: uv sync --locked
       - name: Tests
+        id: tests
         env:
           GENOKEEPER_TESTS_NO_DOCKER: "1"
         run: uv run pytest -q -n auto --junitxml="$RUNNER_TEMP/tests.xml"
       # pytest's own summary counts skips by line; this names every test that did not run.
       - name: Name the tests that did not run
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
         run: |
           python3 - "$RUNNER_TEMP/tests.xml" <<'PY'
           import collections, sys, xml.etree.ElementTree as ET
