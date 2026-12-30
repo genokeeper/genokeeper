@@ -271,7 +271,7 @@ def test_a_bad_rating_of_a_disease_the_record_does_not_name_decides_nothing() ->
     assert found(alpers) == CurationMatch(
         "Definitive",
         matched=True,
-        note="ClinGen rates the gene Limited for Leigh syndrome; graded by the disease the"
+        note="ClinGen rates the gene Limited for Leigh syndrome; graded by another disease the"
         " record names, Alpers syndrome (Definitive, GenCC)",
         recessive=True,
     )

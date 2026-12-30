@@ -166,13 +166,12 @@ def match_curation(
         (c for c in matched or rated if c.classification == found),
         key=lambda c: c.mondo,
     )
-    other = "another" if matched else "the"
     best = min(
         lifting, key=lambda c: (-clingen.validity_rank(c.classification), c.mondo)
     )
     note = (
-        f"ClinGen rates the gene {found} for {bad.name}; graded by {other} disease"
-        f" the record names, {best.name} ({best.classification}, GenCC)"
+        f"ClinGen rates the gene {found} for {bad.name}; graded by another disease the"
+        f" record names, {best.name} ({best.classification}, GenCC)"
     )
     if general:
         words = " / ".join(n.replace("_", " ") for n in general)
