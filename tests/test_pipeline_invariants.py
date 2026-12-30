@@ -247,6 +247,7 @@ from genokeeper.sources.paralogs import GBA1_CONTRADICTED
 from genokeeper.sources.paralogs import NOT_COVERED as PARALOG_NOT_COVERED
 from genokeeper.sources.promote import COMPOUND_HET_REASON
 from genokeeper.sources.repeats import (
+    BOUND_NOT_THE_TABLES,
     BOUND_UNSET,
     CFTR_UNREAD,
     NORMAL_TWO_X,
@@ -6226,6 +6227,61 @@ def test_each_unset_illumina_bound_withholds_what_it_decides(
     rows = _statements(novaseq, _illumina_run(novaseq))
     assert rows[DOSAGE_STATEMENT]["kind"] == "non_finding"
     assert rows["expansionhunter:AFF2"]["kind"] == "non_finding"
+
+
+def test_a_read_number_the_repeat_table_was_not_measured_with_withholds_the_loci(
+    novaseq: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _illumina_dosage(novaseq, monkeypatch)
+    run_id = _illumina_run(novaseq, replace(ILLUMINA_BOUNDS, min_allele_reads=6))
+    rows = _statements(novaseq, run_id)
+    loci = [f"expansionhunter:{gene}" for gene in load_grading().repeats.loci]
+    assert {(rows[i]["kind"], rows[i]["reason"]) for i in loci} == {
+        ("unassessed", BOUND_NOT_THE_TABLES)
+    }
+
+
+def _spy(monkeypatch: pytest.MonkeyPatch, name: str) -> list[tuple[Any, Any]]:
+    """The arguments of each call of the pipeline's `name`, which still runs."""
+    seen: list[tuple[Any, Any]] = []
+    real = getattr(pipeline, name)
+
+    def spy(*args: Any, **kw: Any) -> Any:
+        seen.append((args, kw))
+        return real(*args, **kw)
+
+    monkeypatch.setattr(pipeline, name, spy)
+    return seen
+
+
+def test_illumina_s_dosage_bounds_decide_alone(
+    novaseq: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The dosage statement, the X-linked loci's Y and the sex of one-sex scores."""
+    _illumina_dosage(novaseq, monkeypatch)
+    sources = _spy(monkeypatch, "DosageSource")
+    x_dosage = _spy(monkeypatch, "XDosage")
+    sexes = _spy(monkeypatch, "score_sex")
+    # The run's Y ratio, 0.5, is above the T7's bound and below this one.
+    own = replace(ILLUMINA_BOUNDS, x_het_min=0.41, y_absent_max=0.6)
+    _illumina_run(novaseq, own)
+    bounds = [sources[0][1]["thresholds"], sexes[0][0][2]]
+    assert [(t.x_het_min, t.y_absent_max) for t in bounds] == [(0.41, 0.6)] * 2
+    assert x_dosage[0][0][2] is False
+    _illumina_run(novaseq, replace(own, x_het_min=None, y_absent_max=None))
+    assert (len(x_dosage), len(sexes)) == (1, 1)  # unset: neither is decided
+
+
+def test_the_typing_steps_follow_illumina_s_bounds(
+    novaseq: Genome, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with calibrate.using(ILLUMINA):
+        write_slice3f(novaseq.lab)
+    seen = _spy(monkeypatch, "typing_steps")
+    for bound in (0.3, 0.3, 0.31):
+        _illumina_run(novaseq, replace(ILLUMINA_BOUNDS, min_het_vaf=bound))
+    first, again, other = [kw["calls_key"] for _, kw in seen]
+    assert first == again != other
 
 
 def test_illumina_s_own_bound_guards_the_heterozygotes(

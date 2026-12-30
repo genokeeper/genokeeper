@@ -852,6 +852,11 @@ def test_an_illumina_bam_is_taken_once_its_bounds_and_table_are_there(
     with calibrate.using("illumina"):
         tables.write_table(paths.lab, "small_variants", lambda _s: None, {})
     assert pipeline.checked_reads(paths, bam, None) == "illumina"
+    # A working folder that holds a run of the T7's reads: refused here too, not after.
+    held = [SimpleNamespace(inputs={})]
+    monkeypatch.setattr(pipeline.history, "snapshots", lambda _folder: held)
+    with pytest.raises(RunRefused, match="runs built from DNBSEQ-T7 reads"):
+        pipeline.checked_reads(paths, bam, None)
 
 
 @pytest.mark.tools

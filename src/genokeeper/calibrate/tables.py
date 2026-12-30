@@ -55,7 +55,7 @@ def run_calibrate(name: str = "") -> str:
     platform = calibrate_package.platform
     if platform == DNBSEQ or name in SHARED:
         return RUN
-    return f"{RUN[:-1]} --platform {platform}`"
+    return f"run `genokeeper calibrate --platform {platform}`"
 
 
 @dataclass(frozen=True)

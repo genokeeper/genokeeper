@@ -665,6 +665,7 @@ from genokeeper.sources.pharmgkb import (
 from genokeeper.sources.predicted import PredictedSource, clinvar_truncations
 from genokeeper.sources.prs import PrsSource, ResearchScoreSource
 from genokeeper.sources.repeats import (
+    BOUND_NOT_THE_TABLES,
     BOUND_UNSET,
     CFTR_GENE,
     REPEATS_TOOL,
@@ -1315,12 +1316,12 @@ def open_calibration(lab: Path, versions: Mapping[str, str]) -> Calibration | No
     except FileNotFoundError as e:
         raise RunRefused(
             f"missing input: no calibration table at {folder} ({_one_line(e)});"
-            " run `genokeeper calibrate`"
+            f" {run_calibrate()}"
         ) from e
     except (OSError, *DAMAGE) as e:
         raise RunRefused(
             f"unreadable calibration table at {folder} ({_one_line(e)});"
-            " run `genokeeper calibrate` again"
+            f" {run_calibrate()} again"
         ) from e
     extra, reason = open_cells(lab, versions)
     cells: dict[str, object] = (
@@ -5833,6 +5834,9 @@ def run_genome(
         for gene, row in loci.items():
             if own.min_allele_reads is None:
                 repeat_withheld.setdefault(gene, BOUND_UNSET)
+            # The table's own number: a current table was measured under `[repeats]`'s.
+            elif own.min_allele_reads != grading.repeats.min_allele_reads:
+                repeat_withheld.setdefault(gene, BOUND_NOT_THE_TABLES)
             elif row.rule is Rule.X_LINKED and dosage_source.not_run is not None:
                 repeat_withheld.setdefault(gene, dosage_source.not_run)
     # The user's library looks PCR-amplified when its flank ratio is nearer HG002's PCR one.
@@ -5850,8 +5854,7 @@ def run_genome(
         pcr_like=pcr_like,
         insert=metrics.get("median_insert", math.nan),
         male=male,
-        min_allele_reads=(own and own.min_allele_reads)
-        or grading.repeats.min_allele_reads,
+        min_allele_reads=grading.repeats.min_allele_reads,
         min_spanning=grading.exclusion.min_spanning,
         x_dosage=x_dosage,
         rfc1=stage3.rfc1,
@@ -6575,7 +6578,8 @@ def checked_reads(paths: Paths, source: Path, reference: Path | None) -> str:
     CRAM given no `reference` while the lab holds no converted pair at all, whose reads
     cannot be judged and whose conversion would be refused after hashing the file. With a
     pair in the lab the CRAM may be the one it came from, which `reads_step` settles; and
-    Illumina reads with no small-variant table of theirs, before a conversion of hours."""
+    Illumina reads with no small-variant table of theirs, or reads this working folder does
+    not hold runs of (`_check_kind`), before a conversion of hours."""
     _check_files({"reads": source})
     try:
         require("samtools", "seqtk")
@@ -6587,6 +6591,8 @@ def checked_reads(paths: Paths, source: Path, reference: Path | None) -> str:
     if cram and reference is None and next(converted, None) is None:
         raise _cram_needs_reference(source)
     kind = DNBSEQ if platform is None else platform.kind
+    if platform is not None:
+        _check_kind(paths.reports, ILLUMINA if kind == ILLUMINA else "reads")
     if kind != DNBSEQ:
         with calibrate.using(kind):
             if (folder := table_dir(paths.lab)).is_dir():
