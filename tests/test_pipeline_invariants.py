@@ -6286,6 +6286,7 @@ def test_a_mac_runs_on_the_ready_made_tables_and_says_so(
     home = lab / "calibration"
     with monkeypatch.context() as linux:
         linux.setattr(containers, "AMD64", False)
+        write_calibration(genome.lab, tmp_path / "scratch")
         with pytest.raises(
             ValueError, match="small_variants was not measured on Linux"
         ):
