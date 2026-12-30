@@ -16,7 +16,15 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from genokeeper import calibrate, refresh_log, timings
-from genokeeper.calibrate.tables import run_calibrate, stale_tables, wanted_tables
+from genokeeper.calibrate.tables import (
+    FROM_LINUX,
+    Outdated,
+    from_linux,
+    open_table,
+    run_calibrate,
+    stale_tables,
+    wanted_tables,
+)
 from genokeeper.check import read_state, summary
 from genokeeper.config import Paths
 from genokeeper.identity import analyser_identity
@@ -110,12 +118,19 @@ def plan(paths: Paths) -> list[str]:
     lines.append("How complete the lab is:")
     with calibrate.using(platform_of(latest)):
         stale, wanted, command = stale_tables(lab), wanted_tables(lab), run_calibrate()
+        linux = from_linux(lab, wanted)
+        found = {name: open_table(lab, name) for name in stale}
     lines.append(
         f"  calibration tables current: {len(wanted) - len(stale)} of {len(wanted)}"
     )
-    if stale:
+    if linux:
+        lines.append(f"    {FROM_LINUX}: {', '.join(linux)}")
+    # `calibrate` builds nothing over these: each says what to do instead.
+    outdated = {n: t.reason for n, t in found.items() if isinstance(t, Outdated)}
+    lines += [f"    not current: {name}: {why}" for name, why in outdated.items()]
+    if others := [name for name in stale if name not in outdated]:
         lines.append(
-            f"    not current: {', '.join(stale)} ({command.removeprefix('run ')})"
+            f"    not current: {', '.join(others)} ({command.removeprefix('run ')})"
         )
     missing = _missing(paths)
     lines.append(

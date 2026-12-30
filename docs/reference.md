@@ -83,7 +83,9 @@ The bootstrap can also fetch ready-made tables, one archive a sequencer, by the 
 replaces only files an earlier archive wrote. A table or an alignment record of your own stays, and beside
 records of your own `foundation` and `slice3f` are left out, because they name the alignments they were
 measured on. `python -m genokeeper.calibrate.pack build LAB SEQUENCER ARCHIVE` prepares an archive from a
-lab calibrated on Linux x86_64 and prints its sha256; it publishes nothing.
+lab calibrated on Linux x86_64 and prints its sha256; it publishes nothing. It refuses a file it does not
+know, a link and an absolute path. It cannot tell a sample's name or lines of a VCF inside a table: a person
+reads the archive's texts before its sha256 is pinned.
 
 [What has been run there](#what-has-been-run-on-linux-x86_64) is listed below.
 

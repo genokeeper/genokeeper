@@ -176,6 +176,14 @@ def depth_said(other_depth: str) -> str:
 
 # Said once of a run whose `tools` name tables under `rates_from_linux` (`tables.from_linux`).
 RATES_FROM_LINUX = "Error rates: measured on Linux, not compared with a Mac."
+
+
+def print_linux_mark(tools: Mapping[str, str]) -> None:
+    """The mark, on every text surface that shows a run's rates."""
+    if "rates_from_linux" in tools:
+        print(RATES_FROM_LINUX)
+
+
 # The run's `tools` hold this under `calls_scale` for a file with `Accepted.older_scale`.
 OLDER_SCALE = "without machine learning"
 OLDER_SCALE_NOTE = (

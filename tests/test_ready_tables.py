@@ -176,9 +176,14 @@ def test_a_pack_holds_the_files_it_knows_and_nothing_else(
     with pytest.raises(ValueError, match=str(table)):
         pack.build(lab, out)
     table.unlink()
-    table.write_text("/root/genome-lab")
-    with pytest.raises(ValueError, match="names a folder"):
-        pack.build(lab, out)
+    table.write_text(
+        '"https://a.b/c/d", "ghcr.io/x/y@sha256:0", "not shipped/K/s.gz", 1/2/3'
+    )
+    pack.build(lab, out)
+    for text in ('"/mnt/disk/lab"', "in /data/x/lab", "--a=/srv/x/y", "file:///root/x"):
+        table.write_text(text)
+        with pytest.raises(ValueError, match="names a folder"):
+            pack.build(lab, out)
 
 
 def test_calibrate_builds_nothing_over_a_ready_made_table(

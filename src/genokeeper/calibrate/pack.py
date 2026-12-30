@@ -8,6 +8,7 @@ cannot move, and `install` unpacks it. `build` prepares an archive and publishes
 
 import io
 import json
+import re
 import shutil
 import sys
 import tarfile
@@ -41,6 +42,9 @@ _OWN = {
     "foundation": {"report.json"},
 }
 FILES = {name: _COMMON | _OWN.get(name, {"table.json"}) for name in SHIPPED}
+
+# An absolute path of any machine, not an address or an image's name.
+_PATH = re.compile(rb"(?<![\w./>])/[\w.-]+/|/(root|home|Users)/")
 
 
 def _records(lab: Path) -> list[Path]:
@@ -170,11 +174,10 @@ def build(lab: Path, archive: Path) -> None:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes((notice if path.name == NOTICE else path).read_bytes())
         _write_bare(lab, new)
-        homes = (str(lab), str(Path.home()), "/root/", "/home/", "/Users/")
         with tarfile.open(archive, "w:gz") as tar:
             for name in _sums(new, new):
                 data = (new / name).read_bytes()
-                if any(home.encode() in data for home in homes):
+                if _PATH.search(data):
                     raise ValueError(f"{name} names a folder of its maker's machine")
                 info = tarfile.TarInfo(name)  # and no user's name
                 info.size = len(data)
