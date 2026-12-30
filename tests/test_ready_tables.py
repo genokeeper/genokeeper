@@ -29,7 +29,9 @@ def _archive(lab: Path, archive: Path, text: str) -> Path:
 
 
 @pytest.fixture
-def lab(tmp_path: Path) -> Path:
+def lab(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A Mac's, whatever machine runs the test."""
+    monkeypatch.setattr(containers, "AMD64", False)
     (tmp_path / "lab" / "calibration").mkdir(parents=True)
     return tmp_path / "lab"
 
@@ -186,7 +188,6 @@ def test_calibrate_builds_nothing_over_a_ready_made_table(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Current, it says where it was measured; after a tool's update, what to do instead."""
-    monkeypatch.setattr(containers, "AMD64", False)
     now = {"v": "1", "bwa": "0.7.19"}
 
     row = tables.Table("cnv", (), lambda _lab: now, lambda *_: pytest.fail("built"))
