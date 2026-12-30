@@ -497,6 +497,7 @@ def _calls(path: Path, fasta: Path, rows: Sequence[tuple[Allele, str, str]]) -> 
 
 
 @pytest.mark.tools
+@pytest.mark.docker
 def test_whatshap_phases_pairs_farther_apart_than_a_fragment(tmp_path: Path) -> None:
     fasta, cram, site = _synthetic(tmp_path)
     calls = _calls(tmp_path / "sample.vcf", fasta, [(s, "PASS", "0/1") for s in site])

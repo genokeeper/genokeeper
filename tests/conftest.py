@@ -10,7 +10,19 @@ from types import SimpleNamespace
 
 import pytest
 
-from genokeeper import containers, env, explain, tools
+from genokeeper import align, containers, env, explain, tools
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Where `GENOKEEPER_TESTS_NO_DOCKER=1` says there is no Docker (ci.yml's `macos` job),
+    the tests marked `docker` are skipped. Anywhere else they run, and fail without it."""
+    if os.environ.get("GENOKEEPER_TESTS_NO_DOCKER") != "1":
+        return
+    for item in items:
+        if item.get_closest_marker("docker"):
+            item.add_marker(
+                pytest.mark.skip(reason="needs Docker, and there is none here")
+            )
 
 
 @pytest.fixture(autouse=True)
@@ -29,6 +41,15 @@ def ample_free_disk(monkeypatch: pytest.MonkeyPatch) -> None:
     low value itself."""
     usage = SimpleNamespace(total=2 * 10**12, used=10**12, free=10**12)
     monkeypatch.setattr(shutil, "disk_usage", lambda _path: usage)
+
+
+@pytest.fixture(autouse=True)
+def ample_memory(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test's alignment sees a machine with 64 GiB: `align` refuses one below about
+    11 GiB, and a test that aligns a tiny invented genome must not pass or fail with the RAM
+    of the machine running it (the macOS runner has 7 GiB). A test of the refusal stubs
+    `memory_limit` itself; a test of the real reading puts `machine_memory` back."""
+    monkeypatch.setattr(align, "machine_memory", lambda: 64 * 2**30)
 
 
 @pytest.fixture(autouse=True)

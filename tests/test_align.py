@@ -16,6 +16,7 @@ from genokeeper.align import (
     PlatformRefused,
     align,
     check_platform,
+    machine_memory,
     memory_limit,
     sort_memory,
 )
@@ -511,12 +512,16 @@ def test_an_alignment_that_cannot_fit_is_refused_before_it_starts(
     assert list(tmp_path.iterdir()) == []
 
 
-def test_the_lowest_limit_above_the_process_counts(tmp_path: Path) -> None:
+def test_the_lowest_limit_above_the_process_counts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """systemd bounds a unit by its slice, a folder above the unit's own."""
     unit = tmp_path / "user.slice" / "jobs.slice" / "run.service"
     unit.mkdir(parents=True)
     own = tmp_path / "cgroup"
     own.write_text("0::/user.slice/jobs.slice/run.service\n")
+    # This machine's own reading, not `ample_memory`'s: the name imported above is the real one.
+    monkeypatch.setattr(align_module, "machine_memory", machine_memory)
     host = memory_limit(tmp_path / "absent", tmp_path)
     assert host > 2**30
     (unit / "memory.max").write_text("max\n")
