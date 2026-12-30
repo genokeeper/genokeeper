@@ -6,6 +6,8 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24134245.svg)](https://doi.org/10.5281/zenodo.24134245)
 [![runs on: macOS (Apple silicon)](https://img.shields.io/badge/runs%20on-macOS%20(Apple%20silicon)-lightgrey.svg)](#what-hardware-time-and-disk-space-does-it-need)
 
+The current version is at [github.com/genokeeper/genokeeper](https://github.com/genokeeper/genokeeper).
+
 <!-- release-notes:start -->
 > **Research and educational use only.** Not intended for diagnosis, prevention, prediction,
 > prognosis or treatment; not a medical device, not CE-marked. Confirm any result in a clinical
