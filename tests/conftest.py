@@ -48,7 +48,7 @@ def ample_memory(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every test's alignment sees a machine with 64 GiB: `align` refuses one below about
     11 GiB, and a test that aligns a tiny invented genome must not pass or fail with the RAM
     of the machine running it (the macOS runner has 7 GiB). A test of the refusal stubs
-    `memory_limit` itself."""
+    `memory_limit` itself; a test of the real reading puts `machine_memory` back."""
     monkeypatch.setattr(align, "machine_memory", lambda: 64 * 2**30)
 
 
