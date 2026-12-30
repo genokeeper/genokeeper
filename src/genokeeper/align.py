@@ -39,6 +39,11 @@ _FLOWCELL = re.compile(r"^@([A-Z]+)\d")
 _DNBSEQ = re.compile(r"^@([A-Z]+)\d+L\d+C\d+R\d+")
 # Illumina's: instrument:run:flowcell:lane:tile:x:y, and an eighth field when it holds a UMI.
 _ILLUMINA = re.compile(r"^@([^\s:]+)(?::[^\s:]+){6,7}(?:\s|$)")
+# The instrument IDs Illumina's machines write, HiSeq 2000 to NovaSeq X: other makers' reads
+# (Element's AVITI, AV...) have names of the same shape.
+_ILLUMINA_ID = re.compile(
+    r"(?:HWI-|HWUSI-|(?:ST-)?(?:A|C|D|E|FS|J|K|LH|M|MN|NB|NDX|NS|SH|SN|VH|VL)\d{3})"
+)
 _ARCHIVED = re.compile(r"^@[SED]RR\d+\.\d+\s+(?=[A-Z]+\d|[^\s:]+(?::[^\s:]+){6})")
 DNBSEQ = "dnbseq"
 ILLUMINA = "illumina"
@@ -194,6 +199,7 @@ def judge_platform(
     (with its `@`) and a quality line; `fastq1` is the file a refusal names."""
     flowcells: set[str] = set()  # the DNBSEQ names' flowcell prefixes
     instruments: set[str] = set()  # the Illumina names' instrument IDs
+    strangers: set[str] = set()  # the IDs of that shape that no Illumina machine writes
     others: set[str] = set()  # the letters a name in neither shape starts with
     qualities: set[str] = set()
     seen = 0
@@ -202,7 +208,8 @@ def judge_platform(
         if match := _DNBSEQ.match(name):
             flowcells.add(match.group(1))
         elif match := _ILLUMINA.match(name):
-            instruments.add(match.group(1))
+            illumina = _ILLUMINA_ID.match(match.group(1))
+            (instruments if illumina else strangers).add(match.group(1))
         else:
             match = _FLOWCELL.match(name)
             others.add(match.group(1) if match else "?")
@@ -213,18 +220,28 @@ def judge_platform(
     if not seen:
         raise PlatformRefused(f"{fastq1}: no reads")
     if wanted == ILLUMINA:
-        if flowcells or others or not instruments:
+        if flowcells or strangers or others or not instruments:
             raise PlatformRefused(f"{fastq1}: not Illumina reads by their names")
         return Platform(_letters(min(instruments)), len(qualities), ILLUMINA)
     if not names:
-        flowcells, instruments, others = {T7_FLOWCELL}, set(), set()
-    if bool(flowcells) + bool(instruments) + len(others) > 1:
+        flowcells = {T7_FLOWCELL}
+        instruments, strangers, others = set(), set(), set()
+    kinds_seen = bool(flowcells) + bool(instruments) + bool(strangers) + len(others)
+    if kinds_seen > 1:
         kinds = [f"DNBSEQ flowcell {p}" for p in sorted(flowcells)]
         kinds += ["Illumina"] if instruments else []
+        kinds += [f"instrument {s}" for s in sorted(strangers)]
         kinds += [f"names starting {o}" for o in sorted(others)]
         raise PlatformRefused(
             f"{fastq1}: reads of {' and '.join(kinds)}; one run's FASTQ comes from one"
             " sequencer"
+        )
+    if strangers:
+        name = min(strangers)
+        maker = " (an Element AVITI)" if re.match(r"AV\d", name) else ""
+        raise PlatformRefused(
+            f"{fastq1}: instrument {name}{maker} is no Illumina machine genokeeper knows by"
+            " its read names; reads of other sequencers are not supported"
         )
     if instruments and wanted is None:
         return Platform(_letters(min(instruments)), len(qualities), ILLUMINA)
