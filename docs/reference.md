@@ -1833,7 +1833,8 @@ HG003's sites (2026-10-29), one SpliceAI process took 1,224 s and four took 597 
 
 A refresh reads the files in `data/raw/` alone and takes no `--fastq1`, `--reads`, `--gvcf` or `--sex`. If your last run needed one, a
 refresh that has something to grade fetches the releases, fails and says so; `genokeeper run` with the same options then
-grades on them (BR-184).
+grades on them, and `genokeeper dashboard` writes the page again (BR-184). The exception is a DRAGEN gVCF in `data/raw/`: a
+refresh reuses the sex the store's newest run was given with the same file.
 
 `genokeeper refresh` holds `reports/work/.refresh.lock` (a second refresh is refused) and runs
 under umask 077. When the analyser (a hash of the package's code, its resources and

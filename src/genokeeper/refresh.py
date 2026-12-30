@@ -142,7 +142,8 @@ FETCH_TIMEOUT = 3 * 3600
 RUN_OPTIONS = ("--fastq1", "--reads", "--reference", "--gvcf", "--sex")
 RUN_BY_HAND = (
     "genokeeper refresh: it takes none of these options. When it has ended, give them to"
-    " `uv run genokeeper run`, which grades on the releases this refresh fetched"
+    " `uv run genokeeper run`, which grades on the releases this refresh fetched,"
+    " and then run `uv run genokeeper dashboard`"
 )
 
 type Fetch = Callable[[str], subprocess.CompletedProcess[str]]
