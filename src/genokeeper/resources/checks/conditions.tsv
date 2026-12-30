@@ -215,7 +215,6 @@ hearing	ADGRV1 USH2A	MONDO:0016484	Usher syndrome type 2	Синдром Ушер
 hearing	BCS1L	MONDO:0009872	Bjornstad syndrome	Синдром Бьёрнстада	ClinGen
 hearing	CDH23	MONDO:0010984	Usher syndrome type 1D	Синдром Ушера, тип 1D	named
 hearing	CLRN1	MONDO:0016485	Usher syndrome type 3	Синдром Ушера 3 типа	ClinGen
-hearing	GJB2	MONDO:0005365	hearing loss disorder	Тугоухость	ClinGen
 hearing	HSD17B4 LARS2	MONDO:0017312	Perrault syndrome	Синдром Перро	ClinGen
 hearing	MT-RNR1	MONDO:0010799	aminoglycoside-induced deafness	Глухота, вызванная аминогликозидами	named
 hearing	MYO7A USH1C	MONDO:0010168	Usher syndrome type 1	Синдром Ушера 1 типа	ClinGen
@@ -464,7 +463,6 @@ metabolism	TTR	MONDO:0017132	hereditary ATTR amyloidosis	Наследствен�
 metabolism	UROD	MONDO:0100498	UROD-related inherited porphyria	Наследственная поздняя кожная порфирия (связанная с UROD)	ClinGen
 muscles	ANO5 BVES CAPN3 DYSF POGLUT1 POPDC3 SGCA SGCB SGCD SGCG TCAP TRAPPC11 TRIM32	MONDO:0015152	autosomal recessive limb-girdle muscular dystrophy	Аутосомно-рецессивная поясно-конечностная мышечная дистрофия	ClinGen
 muscles	BAG3 FLNC	MONDO:0018943	myofibrillar myopathy	Миофибриллярная миопатия	ClinGen
-muscles	CACNA1S	MONDO:0019952	congenital myopathy	Врождённая миопатия	GenCC
 muscles	CACNA1S	MONDO:0042979	hypokalemic periodic paralysis, type 1	Гипокалиемический периодический паралич 1 типа	GenCC
 muscles	CAPN3 DNAJB6 HNRNPDL TNPO3	MONDO:0015151	muscular dystrophy, limb-girdle, autosomal dominant	Аутосомно-доминантная поясно-конечностная мышечная дистрофия	ClinGen
 muscles	CHRNB1	MONDO:0014582	congenital myasthenic syndrome 2C	Врождённый миастенический синдром, тип 2C	ClinGen

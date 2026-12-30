@@ -138,6 +138,12 @@ EXIT_CODES = {
 }
 # Seconds per source: LitVar is about 2 GB; a stalled fetch is then a failed source.
 FETCH_TIMEOUT = 3 * 3600
+# What a refused run asks for and a refresh does not take: it reads `data/raw/` alone.
+RUN_OPTIONS = ("--fastq1", "--reads", "--reference", "--gvcf", "--sex")
+RUN_BY_HAND = (
+    "genokeeper refresh: it takes none of these options. When it has ended, give them to"
+    " `uv run genokeeper run`, which grades on the releases this refresh fetched"
+)
 
 type Fetch = Callable[[str], subprocess.CompletedProcess[str]]
 type Run = Callable[[], str]
@@ -670,6 +676,8 @@ def _command(args: argparse.Namespace) -> int:
                 file=sys.stderr,
                 flush=True,
             )
+            if isinstance(e, RunRefused) and any(o in str(e) for o in RUN_OPTIONS):
+                print(RUN_BY_HAND, file=sys.stderr, flush=True)
             raise
 
     def explain_run(run_id: str) -> None:
