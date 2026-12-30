@@ -5,7 +5,7 @@ The platform gate stops reads the T7 checkpoint was not trained on: a DNBSEQ-G40
 (flowcell `V...`) or a DNBSEQ-T7+ run (flowcell `ML...`, base qualities binned to four
 levels), and any read whose name is not in DNBSEQ's shape (flowcell, lane, column, row).
 Illumina's reads are told by their own names (a HiSeq X instrument ID also starts with E) and
-refused too, except where a calibration library is Illumina's. Its anchor comes from the
+refused too, except where the caller takes them (`wanted`). Its anchor comes from the
 FASTQ itself, the flowcell ID the sequencer writes into every read name and the quality
 characters of every base, which a mislabelled delivery or a file mix-up cannot move because
 no one downstream of the instrument rewrites them. A sequence archive (SRA, ENA, DDBJ) puts
@@ -50,6 +50,8 @@ _INSTRUMENTS = {
     "VH": "a NextSeq",
     "E": "a HiSeq X",
 }
+# The machine each platform's calibration libraries were sequenced on.
+MEASURED_ON = {DNBSEQ: "DNBSEQ-T7", ILLUMINA: "Illumina NovaSeq 6000"}
 _KNOWN = {"E": "DNBSEQ-T7", "V": "DNBSEQ-G400", "ML": "DNBSEQ-T7+"}
 
 
@@ -150,7 +152,11 @@ def refuse_non_fastq(fastq: Path) -> None:
 
 
 def check_platform(
-    fastq1: Path, *, reads: int = 100_000, names: bool = True, wanted: str = DNBSEQ
+    fastq1: Path,
+    *,
+    reads: int = 100_000,
+    names: bool = True,
+    wanted: str | None = DNBSEQ,
 ) -> Platform:
     """The platform of the first `reads` records of `fastq1`; raises `PlatformRefused` unless
     every read name is in DNBSEQ's shape (`_DNBSEQ`: flowcell, lane, column, row) with an E...
@@ -159,7 +165,8 @@ def check_platform(
     neither shape starts with. Only aggregates leave this function.
 
     `wanted=ILLUMINA`, for a calibration library alone, takes Illumina's names and no
-    others; its qualities are not tested, since binning is normal there.
+    others; `wanted=None`, for a run once Illumina's bounds are measured, takes either
+    sequencer's. Illumina's qualities are not tested, since binning is normal there.
 
     `names=False` skips the flowcell tests and reports the first alignment's `E`: a FASTQ
     written back from a calibration CRAM carries ENA's accession alone (bwa kept the
@@ -181,7 +188,7 @@ def judge_platform(
     *,
     reads: int = 100_000,
     names: bool = True,
-    wanted: str = DNBSEQ,
+    wanted: str | None = DNBSEQ,
 ) -> Platform:
     """`check_platform`'s test on the first `reads` of `records`, each a FASTQ name line
     (with its `@`) and a quality line; `fastq1` is the file a refusal names."""
@@ -219,6 +226,8 @@ def judge_platform(
             f"{fastq1}: reads of {' and '.join(kinds)}; one run's FASTQ comes from one"
             " sequencer"
         )
+    if instruments and wanted is None:
+        return Platform(_letters(min(instruments)), len(qualities), ILLUMINA)
     if instruments:
         machine = _INSTRUMENTS.get(_letters(min(instruments)))
         named = ", ".join([min(instruments), *([machine] if machine else [])])

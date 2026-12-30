@@ -50,6 +50,8 @@ X_DOSAGE = (
     "not assessed: the run's X dosage ({copies}) does not match the call; needs a"
     " targeted PCR test"
 )
+# What a bound of `[illumina]` that is not set yet decides, on Illumina's reads.
+BOUND_UNSET = "not calibrated: a bound it needs is not measured on Illumina reads yet"
 X_NOT_CALIBRATED = (
     "not assessed: the X dosage is not calibrated; run `genokeeper calibrate`"
 )

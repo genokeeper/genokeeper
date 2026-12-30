@@ -50,7 +50,7 @@ from genokeeper.bloodgroups import SystemCall
 from genokeeper.calibrate import BENCH_BED, TRUTH_VCF, hg004_truth, layout, tables
 from genokeeper.calibrate.records import caller_mark, hg002_dir, read_record
 from genokeeper.calibrate.stage3 import hg002_truth
-from genokeeper.calibrate.tables import DAMAGE, RUN, Current, open_table
+from genokeeper.calibrate.tables import DAMAGE, Current, open_table, run_calibrate
 from genokeeper.checksum import (
     bgzf_text_sha256_cached,
     fasta_records_sha256,
@@ -604,7 +604,7 @@ def open_slice3f(
     table stale (`tables.open_table`'s reason) or unreadable."""
     path = tables.folder(lab, NAME) / tables.VERSIONS
     if not path.is_file():
-        return None, None, tables.NOT_CALIBRATED
+        return None, None, f"not calibrated: {run_calibrate()}"
     try:
         versions = slice3f_versions(lab, grading, recorded=json.loads(path.read_text()))
     except (OSError, RuntimeError, ValueError) as e:  # RuntimeError: RunRefused
@@ -622,7 +622,7 @@ def open_slice3f(
         return (
             None,
             None,
-            f"slice 3f table unreadable ({' '.join(str(e).split())}); {RUN}",
+            f"slice 3f table unreadable ({' '.join(str(e).split())}); {run_calibrate()}",
         )
 
 

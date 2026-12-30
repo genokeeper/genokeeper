@@ -29,9 +29,9 @@ from genokeeper.calibrate.table import jeffreys
 from genokeeper.calibrate.tables import (
     DAMAGE,
     REPORT,
-    RUN,
     Current,
     open_table,
+    run_calibrate,
     write_table,
 )
 from genokeeper.deletions.exons import Target
@@ -420,7 +420,10 @@ def open_read[T](
     try:
         return read(found.folder), None
     except (OSError, *DAMAGE) as e:
-        return None, f"{name} table unreadable ({' '.join(str(e).split())}); {RUN}"
+        return (
+            None,
+            f"{name} table unreadable ({' '.join(str(e).split())}); {run_calibrate()}",
+        )
 
 
 def open_class_table[T: ClassTable](

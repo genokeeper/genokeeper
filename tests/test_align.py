@@ -9,6 +9,7 @@ from fixtures.grch38_mini import bwa_index, write_fastq_pair, write_reference
 from genokeeper import align as align_module
 from genokeeper import pipeline, tools
 from genokeeper.align import (
+    DNBSEQ,
     ILLUMINA,
     AlignmentStopped,
     Platform,
@@ -210,6 +211,7 @@ def test_illumina_is_told_by_its_names_and_not_by_its_qualities(
     )
     found = check_platform(renamed, wanted=ILLUMINA)
     assert (found.kind, found.quality_levels) == (ILLUMINA, 4)
+    assert check_platform(renamed, wanted=None) == found  # either sequencer's
 
 
 def test_t7_reads_refused_where_illumina_s_are_asked_for(tmp_path: Path) -> None:
@@ -248,8 +250,9 @@ def test_t7_and_illumina_reads_in_one_file_refused(tmp_path: Path) -> None:
     lines[0] = "@E00123:8:HABCDCCXY:1:1101:1:1000 1:N:0:ACGTACGT"
     mixed = tmp_path / "mixed.fq"
     mixed.write_text("\n".join(lines) + "\n")
-    with pytest.raises(PlatformRefused, match="DNBSEQ flowcell E and Illumina"):
-        check_platform(mixed)
+    for wanted in (DNBSEQ, None):
+        with pytest.raises(PlatformRefused, match="DNBSEQ flowcell E and Illumina"):
+            check_platform(mixed, wanted=wanted)
 
 
 def test_e_prefix_without_the_dnbseq_shape_refused(tmp_path: Path) -> None:

@@ -145,8 +145,8 @@
   "no_genotype": {"en": "none (a gene-level result)", "ru": "нет (результат на уровне гена)"},
   "not_measured": {"en": "not measured", "ru": "не измерено"},
   "p_wrong_measured": {
-    "en": "{p}{ci} (measured on GIAB reference samples, DNBSEQ-T7)",
-    "ru": "{p}{ci} (измерено на эталонных образцах GIAB, DNBSEQ-T7)"
+    "en": "{p}{ci} (measured on GIAB reference samples, {machine})",
+    "ru": "{p}{ci} (измерено на эталонных образцах GIAB, {machine})"
   },
   "p_wrong": {"en": "chance of error {p}", "ru": "вероятность ошибки {p}"},
   "accuracy": {"en": "Chance that this reading is wrong: {p}", "ru": "Вероятность ошибки чтения: {p}"},

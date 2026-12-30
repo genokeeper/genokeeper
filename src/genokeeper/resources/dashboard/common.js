@@ -365,7 +365,9 @@ function genotypeText(f) {
   let pWrong = t("not_measured");
   if (r.p_wrong !== null) {
     const ci = r.p_wrong_ci ? ` [${r.p_wrong_ci.map((p) => p.toExponential(1)).join(", ")}]` : "";
-    pWrong = t("p_wrong_measured", { p: r.p_wrong.toExponential(1), ci });
+    // As `genokeeper.align.MEASURED_ON` has it.
+    const machine = data.versions.platform === "illumina" ? "Illumina NovaSeq 6000" : "DNBSEQ-T7";
+    pWrong = t("p_wrong_measured", { p: r.p_wrong.toExponential(1), ci, machine });
   }
   return [
     f.genotype.gt,

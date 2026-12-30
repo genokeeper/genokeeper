@@ -358,7 +358,9 @@ def test_the_text_names_apart_what_needs_two_copies(
         [Row("clinvar:1", gene="ATM", claim={**claim, "two_copies_condition": "A-T"})],
     )
     (site,) = genotype(con, None, gene="ATM").to_json()["sites"]
-    assert "condition: None; only with two damaged copies: A-T" in _site_block(site)
+    assert "condition: None; only with two damaged copies: A-T" in _site_block(
+        site, "DNBSEQ-T7"
+    )
 
 
 def test_possible_carrier_text(con: duckdb.DuckDBPyConnection) -> None:
@@ -369,7 +371,7 @@ def test_possible_carrier_text(con: duckdb.DuckDBPyConnection) -> None:
     (site,) = result["sites"]
     assert (
         "possibly a carrier: a screening result that needs confirmation; see its reason"
-    ) in _site_block(site)
+    ) in _site_block(site, "DNBSEQ-T7")
     lines = _gene_lines("CFTR", result["gene"])
     assert f"  deletions of 50 bp or more: 1, each needing {confirm}" in lines
 
@@ -525,7 +527,7 @@ def test_cnv_and_insertion_answers(con: duckdb.DuckDBPyConnection) -> None:
     assert (gene["carried"], gene["possible_carriers"]) == (0, None)
     assert (
         "a structural variant or a screening result that needs confirmation; see its reason"
-        in (_site_block(loss))
+        in (_site_block(loss, "DNBSEQ-T7"))
     )
     gated = f"possible; {NOT_HAPLOINSUFFICIENT}; predicted, not classified"
     other = _sv_sites(

@@ -15,12 +15,19 @@ import subprocess
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from genokeeper import refresh_log, timings
-from genokeeper.calibrate.tables import stale_tables, wanted_tables
+from genokeeper import calibrate, refresh_log, timings
+from genokeeper.calibrate.tables import run_calibrate, stale_tables, wanted_tables
 from genokeeper.check import read_state, summary
 from genokeeper.config import Paths
 from genokeeper.identity import analyser_identity
-from genokeeper.refresh import FOLDERS, REFRESHED, _latest, dated_folders, run_needed
+from genokeeper.refresh import (
+    FOLDERS,
+    REFRESHED,
+    _latest,
+    dated_folders,
+    platform_of,
+    run_needed,
+)
 
 # Steps a run reuses unless the reads, the reference or a tool change: what a code update
 # may rebuild, longest first in the output.
@@ -101,13 +108,15 @@ def plan(paths: Paths) -> list[str]:
 
     lines.append("")
     lines.append("How complete the lab is:")
-    stale = stale_tables(lab)
-    wanted = wanted_tables(lab)
+    with calibrate.using(platform_of(latest)):
+        stale, wanted, command = stale_tables(lab), wanted_tables(lab), run_calibrate()
     lines.append(
         f"  calibration tables current: {len(wanted) - len(stale)} of {len(wanted)}"
     )
     if stale:
-        lines.append(f"    not current: {', '.join(stale)} (`genokeeper calibrate`)")
+        lines.append(
+            f"    not current: {', '.join(stale)} ({command.removeprefix('run ')})"
+        )
     missing = _missing(paths)
     lines.append(
         "  bootstrap: "
