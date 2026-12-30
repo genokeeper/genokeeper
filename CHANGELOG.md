@@ -49,10 +49,10 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
   clobazam, UGT1A1 *1/*1 for SN-38) and 8 not assessed, 5 of them because CYP2D6 has no call. (BR-231, BR-258, BR-259)
 - **Pathogenic variants in POLG, PCDH15 and LRP2 are no longer hidden from the default view.** ClinGen has rated each of
   these genes for one disease only, and poorly, and Genokeeper applied that rating to every ClinVar record of the gene. A record
-  that names another disease, one that GenCC's sources support, is now graded by that disease: Alpers syndrome and other
+  that names another disease, one that GenCC's sources call Definitive or Strong, is now graded by that disease: Alpers syndrome and other
   mitochondrial diseases (POLG), Usher syndrome (PCDH15), Donnai-Barrow syndrome (LRP2). In ClinVar's release of 2026-12-08 this
-  shows 687 more pathogenic records. One copy of 684 of them is carrier status; of the other 3 it is a risk, because the
-  record names a dominant disease only. For one of those three, LRP2 4072186 (Stickler syndrome), the evidence is thin. Other
+  shows 686 more pathogenic records. One copy of 684 of them is carrier status; of the other 2, in POLG, it is a risk, because
+  the record names a dominant disease only. Other
   genes in the same position, such as RASA1, are as before: lower the evidence threshold to see their records (BR-203).
 - A disease that ClinGen rates below Moderate for the gene no longer keeps one copy of a variant at "no finding"
   when every other disease its ClinVar record names is dominant: the copy is now a risk, and the reason names the

@@ -275,6 +275,11 @@ def test_a_bad_rating_of_a_disease_the_record_does_not_name_decides_nothing() ->
         " record names, Alpers syndrome (Definitive, GenCC)",
         recessive=True,
     )
+    # GenCC's Moderate alone does not outweigh it: LRP2 4072186, Stickler syndrome.
+    weak = [*rated, _cur(alpers, "Moderate", "Alpers syndrome")]
+    assert match_curation(
+        "POLG", _diseases(alpers), {"POLG": rated}, "Limited", weak, carrier=True
+    ) == CurationMatch("Limited", matched=False)
     # Outside the carrier lists the gene's own value stands (CLCN2, SCN9A).
     assert found(alpers, carrier=False) == CurationMatch("Limited", matched=False)
     # So it does for a disease nobody supports, or none with an ID.

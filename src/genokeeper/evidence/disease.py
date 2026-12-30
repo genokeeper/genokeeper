@@ -139,8 +139,9 @@ def match_curation(
     gene's diseases by every source (`gencc.gene_diseases`). So GenCC lifts a claim and never
     hides one: its bad ratings, read here too, would hide 1,224 of BRCA2's. With none, a
     general name among the claim's `names` (CLNDN) lifts it by the diseases it covers.
-    In a gene of the `carrier` lists an unmatched gene-level value yields the same way:
-    ClinGen's Limited for POLG is of Leigh syndrome and says nothing of Alpers syndrome.
+    In a gene of the `carrier` lists an unmatched gene-level value yields to a disease that
+    is Definitive or Strong: ClinGen's Limited for POLG is of Leigh syndrome and says nothing
+    of Alpers syndrome. A Moderate one can be one old submission (LRP2, Stickler syndrome).
     Elsewhere it stands, because one copy would be placed by a dominant disease whatever
     the variant does to the protein (CLCN2, SCN9A; BR-203).
     """
@@ -150,9 +151,10 @@ def match_curation(
     found = clingen.gene_level(matched) if matched else gene_level
     supported = _supported(rated, known)
     lifting = [c for c in supported if c.mondo in wanted]
+    strong = any(c.classification in ("Definitive", "Strong") for c in lifting)
     if found is None or (
         not matched
-        and (not carrier or not lifting or found.lower() in POSITIVE_VALIDITY)
+        and (not carrier or not strong or found.lower() in POSITIVE_VALIDITY)
     ):
         return CurationMatch(found, matched=False)
     listed = general_names()
