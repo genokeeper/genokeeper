@@ -18,10 +18,10 @@
 <a href="https://github.com/genokeeper/genokeeper">GitHub</a></nav>
 <main>
 <h1>Which open-source tools can analyse my own whole genome?</h1>
-<p>If your reads are Illumina's, use <a href="https://github.com/GeiserX/OwnGenome">OwnGenome</a>: it goes from
+<p>For reads from any vendor there is <a href="https://github.com/GeiserX/OwnGenome">OwnGenome</a>: it goes from
 any vendor's reads to a health report on your own computer. We make
-<a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, which refuses Illumina reads. It takes the reads of an original
-DNBSEQ-T7, needs a large Mac, and shows how likely a genotype is to be wrong where that could be measured. If you only
+<a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, which takes the reads of an original
+DNBSEQ-T7 or of an Illumina sequencer, needs a large Mac, and shows how likely a genotype is to be wrong where that could be measured. If you only
 have a VCF, <a href="https://github.com/allelix/allelix">Allelix</a> makes one HTML report from it, and
 <a href="https://github.com/KarchinLab/open-cravat">OpenCRAVAT</a> lets you choose what to look up. For genealogy, look at
 <a href="https://github.com/WGSExtract/wgsextract-cli">WGS Extract CLI</a>, an independent recreation of WGS Extract, which its
@@ -71,8 +71,8 @@ project says is not ready for general release yet.</p>
 </ul>
 
 <h2>When genokeeper is the wrong choice</h2>
-<p>Choose another tool if your reads come from Illumina or any sequencer but the original
-DNBSEQ-T7, or if you have a plain VCF, another caller's VCF or a 23andMe-style file. Choose another one too if your computer is
+<p>Choose another tool if your reads come from any sequencer but the original
+DNBSEQ-T7 or an Illumina, or if you have a plain VCF, another caller's VCF or a 23andMe-style file. Choose another one too if your computer is
 smaller: genokeeper needs an Apple silicon Mac with 48 GB of memory, 1 TB of free disk, about 1.5 TB of downloads and several
 days. It is alpha software with one maintainer. Its code is open source, but five components it fetches are for
 non-commercial use only.</p>

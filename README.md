@@ -27,10 +27,10 @@ when a newer release is out. It never runs the refresh for you.
 <!-- release-notes:end -->
 
 **Will it work for you today?**
-- **Your files:** the reads of an original DNBSEQ-T7 run of about 30x, as a FASTQ pair. One BAM or
+- **Your files:** the reads of an original DNBSEQ-T7 run or of an Illumina run, about 30x, as a FASTQ pair. One BAM or
   CRAM of the whole run is taken too (a CRAM with its reference FASTA), but no whole genome has been
   run that way yet. Without reads, one person's GRCh38 gVCF from DeepVariant or DRAGEN gives a smaller
-  run ([what it leaves out](docs/reference.md#calls-from-a-gvcf)). Not Illumina reads, not a plain VCF
+  run ([what it leaves out](docs/reference.md#calls-from-a-gvcf)). Not a plain VCF
   or another caller's, not a 23andMe-style file.
 - **Your machine:** a Mac with Apple silicon and 48 GB of memory, 1 TB of free disk, about 1.5 TB of
   downloads and several days.
@@ -99,12 +99,14 @@ model.
 [Privacy and network](#privacy-and-network) lists every connection the tool makes and how to
 check the claim yourself.
 
-**Supported input (this version):** the reads of an original DNBSEQ-T7 run of about 30x, as
-tellmeGen delivers it, for example: one pair of FASTQ files (`*.fq.gz` or `*.fastq.gz`), or one
+**Supported input (this version):** the reads of an original DNBSEQ-T7 run, as tellmeGen delivers
+it, for example, or of an Illumina run, about 30x: one pair of FASTQ files (`*.fq.gz` or `*.fastq.gz`), or one
 BAM or CRAM that holds every read of the run, whose reads are written back as a FASTQ pair and
-aligned again ([Reads from a BAM or CRAM](docs/reference.md#reads-from-a-bam-or-cram)). Reads
-from another sequencer, Illumina included, are refused with the reason, because the variant
-caller's model and every calibration sample are T7's. Without reads, one person's GRCh38 gVCF
+aligned again ([Reads from a BAM or CRAM](docs/reference.md#reads-from-a-bam-or-cram)). Each
+sequencer's reads are called with a model of their own and graded with error rates measured on its
+own calibration samples; Illumina's come from a NovaSeq 6000, and a result whose kind was not
+measured on Illumina is not assessed and says so. Reads from any other sequencer are refused with
+the reason. Without reads, one person's GRCh38 gVCF
 from DeepVariant or DRAGEN gives a smaller run: its genotypes carry no measured error rate, and whatever
 is read from the alignment is not assessed
 ([Calls from a gVCF](docs/reference.md#calls-from-a-gvcf)).
@@ -277,7 +279,7 @@ Your run's own outputs (the store, the alignment, the dashboard) go to `reports/
 checkout, so clone onto a disk with room for your FASTQ pair and about 100 GB more.
 
 **4. Put your reads in `data/raw/` and check their platform.** Exactly two FASTQ files,
-`*.fq.gz` or `*.fastq.gz`, from a DNBSEQ-T7 run. The run pairs them in name order, so read 1's
+`*.fq.gz` or `*.fastq.gz`, from a DNBSEQ-T7 or an Illumina run. The run pairs them in name order, so read 1's
 file must sort first (`…_1.fq.gz`, `…_2.fq.gz`). A delivery split into lanes is concatenated
 into one pair first, the lanes in the same order on both sides, and the lane files kept outside
 `data/raw/` (gzip files concatenate into a valid gzip file):
@@ -342,7 +344,7 @@ reads have passed step 6.
 
 **6. First run: alignment and QC.** Step 5 must be complete: `run` refuses without the gnomAD
 table that `--with-gnomad` builds, and names the flag. The run checks that the reads come from
-a T7, aligns them with bwa to GRCh38 (about 5 to 6 hours, a rough estimate, not measured by
+a T7 or an Illumina sequencer, aligns them with bwa to GRCh38 (about 5 to 6 hours, a rough estimate, not measured by
 the code), refuses a sample whose alignment fails the QC gate (depth, mapping, duplicates,
 insert size, contamination). With no calibration table yet it then stops with exit code
 2. That is expected: "this run is aligned (… bases) and keeps that; the calibration table at …
@@ -652,16 +654,16 @@ lists what each takes, where it runs, what leaves the computer and how it states
   emulation makes it 2 to 5 times slower on Apple silicon. It asks for 16 GB of memory at least and
   recommends 32 GB; a 16 GB machine needs swap for the polygenic scores. It asks for about 700 GB of
   free disk from FASTQ. It publishes its accuracy on HG002 for SNVs and indels, inside and outside
-  difficult regions too, and for structural variants as a whole. Genokeeper takes only a DNBSEQ-T7's reads and needs a larger
+  difficult regions too, and for structural variants as a whole. Genokeeper takes only a DNBSEQ-T7's or an Illumina's reads and needs a larger
   Mac. What it adds is an error rate on the single result: each genotype that a Genome in a Bottle
   truth set reaches shows the chance it is wrong, measured on calls of the same kind. We found no
-  such rate per result in the OwnGenome pages we read. If your reads are Illumina's, or your machine
+  such rate per result in the OwnGenome pages we read. If your machine
   has less than 48 GB but meets those needs, OwnGenome fits and Genokeeper does not.
 - **Open-source tools that start from a VCF**, such as OpenCRAVAT or PharmCAT on its own. They
   annotate calls that some other pipeline made. Genokeeper makes the calls itself and measures
-  the error rate of each kind; PharmCAT is one of the tools it runs. If your reads are not from a
-  DNBSEQ-T7, or you only have a plain VCF or one from another caller or build, those tools fit
-  better: Genokeeper refuses other sequencers' reads, and of calls it reads only a GRCh38 gVCF from
+  the error rate of each kind; PharmCAT is one of the tools it runs. If your reads are from neither a
+  DNBSEQ-T7 nor an Illumina, or you only have a plain VCF or one from another caller or build, those tools fit
+  better: Genokeeper refuses those reads, and of calls it reads only a GRCh38 gVCF from
   DeepVariant or DRAGEN, without an error rate.
 - **General pipelines**, such as nf-core/sarek. They take many sequencers and run on clusters
   and clouds. Genokeeper is one fixed pipeline for one person's genome on one Mac, with the
@@ -716,11 +718,11 @@ platform where all of it has been run. Progress is tracked in
 
 ### Which sequencing data does it take?
 
-The reads of an original DNBSEQ-T7 run of about 30x, as tellmeGen delivers it, for example:
-one pair of FASTQ files, or one BAM or CRAM that holds every read of the run, whose reads are
-written back as a FASTQ pair and aligned again. Reads from another sequencer, Illumina
-included, are refused with the reason, because the variant caller's model and every calibration
-sample are T7's. With calls and no reads, one person's GRCh38 gVCF from DeepVariant or DRAGEN
+The reads of an original DNBSEQ-T7 run, as tellmeGen delivers it, for example, or of an Illumina
+run, about 30x: one pair of FASTQ files, or one BAM or CRAM that holds every read of the run, whose reads are
+written back as a FASTQ pair and aligned again. Each sequencer's reads are graded with error
+rates measured on its own samples (Illumina's: a NovaSeq 6000); what was not measured on Illumina is
+not assessed. Reads from any other sequencer are refused with the reason. With calls and no reads, one person's GRCh38 gVCF from DeepVariant or DRAGEN
 (`run --gvcf`, experimental) gives a run whose genotypes carry no measured error rate and in which whatever
 needs reads is not assessed.
 

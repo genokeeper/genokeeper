@@ -19,7 +19,7 @@
   <section class="hero">
     <div>
       <h1>One genome, {{loosest}} results. <span>{{default}} at the default thresholds.</span></h1>
-      <p class="lede">Genokeeper is an open-source tool for people who have the raw DNBSEQ-T7 reads of their own whole genome. It analyses them on your own Mac and reports disease risks, carrier status, drug response, polygenic scores and more. You can then ask Claude Code or Codex about the results. It grades every result twice: how likely the genotype is wrong, measured against a truth set wherever one reaches, and how strong the evidence behind the claim is. This page is its output for HG002, a public reference genome. As far as we found (November 2026), it is the first open-source personal-genome tool to show, on each measured genotype call, the chance it is wrong as measured on Genome in a Bottle samples in its own calibration runs.</p>
+      <p class="lede">Genokeeper is an open-source tool for people who have the raw DNBSEQ-T7 or Illumina reads of their own whole genome. It analyses them on your own Mac and reports disease risks, carrier status, drug response, polygenic scores and more. You can then ask Claude Code or Codex about the results. It grades every result twice: how likely the genotype is wrong, measured against a truth set wherever one reaches, and how strong the evidence behind the claim is. This page is its output for HG002, a public reference genome. As far as we found (November 2026), it is the first open-source personal-genome tool to show, on each measured genotype call, the chance it is wrong as measured on Genome in a Bottle samples in its own calibration runs.</p>
       <p class="actions"><a class="go" href="dashboard.html">Browse the results</a> <a class="go alt" href="#ask">Ask it yourself</a></p>
     </div>
 {{card}}
@@ -55,7 +55,7 @@
 
   <h2>What it cannot do</h2>
   <ul class="plain">
-    <li>It takes the reads of a DNBSEQ-T7 run of about 30x: a FASTQ pair, or one BAM or CRAM of the whole run, though no whole genome has been run from a BAM or CRAM yet. Without reads it takes one person's GRCh38 gVCF from DeepVariant or DRAGEN, for a <a href="https://github.com/genokeeper/genokeeper/blob/main/docs/reference.md#calls-from-a-gvcf">smaller run</a>. It refuses Illumina reads, a plain VCF and another caller's file.</li>
+    <li>It takes the reads of a DNBSEQ-T7 or an Illumina run of about 30x: a FASTQ pair, or one BAM or CRAM of the whole run, though no whole genome has been run from a BAM or CRAM yet. Without reads it takes one person's GRCh38 gVCF from DeepVariant or DRAGEN, for a <a href="https://github.com/genokeeper/genokeeper/blob/main/docs/reference.md#calls-from-a-gvcf">smaller run</a>. It refuses other sequencers' reads, a plain VCF and another caller's file.</li>
     <li>Your own run needs an Apple silicon Mac with 48 GB of memory, 16 GB of it for Docker, about 1 TB of free disk and several days. Linux x86_64 is for trying out: one public genome was run there, from an alignment and calls made earlier on the same PC, and much of the result was not assessed (<a href="https://github.com/genokeeper/genokeeper#on-linux-x86_64">what was run and what was not</a>).</li>
     <li>It is not a medical device. A finding is a reason to repeat the test in a clinical lab. No finding is not an all-clear. Results belong with a genetic counsellor or a clinician.</li>
   </ul>

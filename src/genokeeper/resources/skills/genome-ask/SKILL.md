@@ -46,7 +46,7 @@ answer from memory, from a portal report, or from what a gene "usually" means fo
   is `needs the reads: this run was built from a VCF` is not assessed and never a
   negative: chrM and the haplogroups, CYP2D6, CYP2B6, HLA and MT-RNR1, repeats, SMN1,
   deletions, copy number, insertions, paralog loci, Lp(a), per-gene coverage and phase.
-  A run from the person's reads gives them, and only from an original DNBSEQ-T7 run: another
+  A run from the person's reads gives them, and only from an original DNBSEQ-T7 or an Illumina run: another
   sequencer's reads are refused, so say that before advising it. It needs a working folder of
   its own (one folder holds runs of one kind; the lab may be shared): `genokeeper run --reads
   FILE` there for a BAM or CRAM, `--fastq1 FILE --fastq2 FILE` for a FASTQ pair.
@@ -193,6 +193,9 @@ Each prints `format` first. `query --json` prints `run_id`, `versions`, `finding
   graded before the gnomAD frequency table: say population frequency was not checked.
   With a `calls_from` key (the caller and version a VCF's header declares; `deepvariant`
   is then absent) the run was built from a VCF: see the ground rule above.
+  With `platform` `illumina` the reads are Illumina's and every error rate was measured on
+  GIAB samples of an Illumina NovaSeq 6000: name that machine wherever this skill says
+  DNBSEQ-T7. Without the key the run is a DNBSEQ-T7's.
   `show` and `genotype` print no `versions`: read them from `query --json --run <run_id>`.
 - `findings` — the kept findings, already in order: by source first (every source but the
   stage-3 ones and `vep`, then the stage-3 screens `smn`, `expansionhunter`, `yleaf`,

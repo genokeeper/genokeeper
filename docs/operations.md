@@ -152,9 +152,9 @@ emulation on Apple Silicon" on.
 
 **Reads from another platform.** The run reads the flowcell id in the read names and the base
 qualities. A DNBSEQ-G400 run (flowcell `V…`), a DNBSEQ-T7+ run (flowcell `ML…`, or qualities
-binned to four levels), Illumina and other platforms are refused, naming what was found. This
-version has no path for them: the variant caller's model and every calibration sample are the
-original T7's.
+binned to four levels) and platforms other than Illumina are refused, naming what was found. This
+version has no path for them: the variant caller's models and every calibration sample are the
+original T7's or Illumina's.
 
 **A QC refusal.** The QC gate judges a sample twice. After alignment, before calling, it reads
 mean depth, the share of bases at 20x, mapped reads, duplicates, insert size and contamination;

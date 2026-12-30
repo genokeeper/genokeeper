@@ -13,6 +13,10 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 **Then run `uv run genokeeper calibrate`, without `--only`: five calibration tables have to be built again**, `deletions`,
 `cnv`, `insertions`, `stage3` and `slice3f`. Until then what rests on them is not assessed. The other tables stay valid.
 
+- **Illumina reads are taken.** `genokeeper run` calls a 30x Illumina genome (FASTQ, BAM or CRAM) with DeepVariant's own
+  model and grades it with error rates measured on Illumina NovaSeq 6000 samples, never with the DNBSEQ-T7's. A result whose
+  kind was not measured on Illumina is not assessed and says so. Keep runs of the two sequencers in separate working folders;
+  they may share one lab. Runs on DNBSEQ-T7 reads do not change.
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
   copy is carrier status), two each in RYR1 and CACNA1S (malignant hyperthermia) and six in DPYD (enzyme deficiency,
