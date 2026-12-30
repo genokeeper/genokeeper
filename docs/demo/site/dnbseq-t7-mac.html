@@ -37,7 +37,7 @@ qualities have five levels or more</td></tr>
 <tr><td>the same shape, but <code>ML</code> or <code>V</code> in place of <code>E</code></td><td>refuses it, as
 DNBSEQ-T7+ or DNBSEQ-G400</td></tr>
 <tr><td>seven or eight fields split by colons, as in
-<code>@E00123:8:HABCDCCXY:1:1101:1000:1000</code></td><td>refuses it as Illumina. An Illumina HiSeq X name can
+<code>@E00123:8:HABCDCCXY:1:1101:1000:1000</code></td><td>takes it as Illumina, with Illumina's own model and error rates. An Illumina HiSeq X name can
 start with <code>E</code> and digits too</td></tr>
 </table></div>
 <p>genokeeper does not read the platform label in a BAM or CRAM header, which can name another platform.</p>

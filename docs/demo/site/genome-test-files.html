@@ -20,8 +20,8 @@
 <h1>What do I do with the FASTQ, BAM, CRAM or VCF from my genome test?</h1>
 <p>Keep the reads: the FASTQ pair, or the BAM or CRAM if you got no FASTQ. Then find out which sequencer made
 them and which reference build the other files use. Those two facts decide which tool can analyse your genome.</p>
-<p><a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, our tool, refuses Illumina reads today. If yours are Illumina's,
-<a href="https://github.com/GeiserX/OwnGenome">OwnGenome</a> takes them. genokeeper takes the reads of an original DNBSEQ-T7.</p>
+<p><a href="https://github.com/genokeeper/genokeeper">genokeeper</a>, our tool, takes the reads of an original DNBSEQ-T7 or of an
+Illumina sequencer. <a href="https://github.com/GeiserX/OwnGenome">OwnGenome</a> takes any vendor's.</p>
 
 <h2>Which files to keep</h2>
 <p>Keep the FASTQ pair first. It holds the raw reads, and the other files can be made again from it. The two files belong

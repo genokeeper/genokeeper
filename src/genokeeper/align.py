@@ -147,7 +147,7 @@ def refuse_non_fastq(fastq: Path) -> None:
         raise PlatformRefused(f"{fastq}: a VCF file, not FASTQ; {VCF_FLAG}")
     raise PlatformRefused(
         f"{fastq}: not FASTQ; genokeeper run takes paired FASTQ, or a BAM or CRAM as"
-        " --reads, from a DNBSEQ-T7 (Illumina: #75)"
+        " --reads, from a DNBSEQ-T7 or an Illumina sequencer"
     )
 
 
@@ -238,7 +238,7 @@ def judge_platform(
         raise PlatformRefused(
             f"{fastq1}: read names starting {others.pop()} are in neither DNBSEQ's shape"
             f" (flowcell, then L<lane>C<column>R<row>) nor Illumina's; genokeeper takes"
-            f" reads from the original DNBSEQ-T7 only"
+            f" reads from the original DNBSEQ-T7 or an Illumina sequencer only"
         )
     if len(flowcells) > 1:
         raise PlatformRefused(

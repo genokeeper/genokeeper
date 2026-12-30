@@ -42,6 +42,6 @@ DuckDB, which Genokeeper needs, has no ready-made package for Python 3.15 yet, a
 compiling it instead, which takes many minutes. The same results are at
 [genokeeper.github.io/genokeeper](https://genokeeper.github.io/genokeeper/).
 
-Requirements, supported input (DNBSEQ-T7 reads as FASTQ, BAM or CRAM, or a GRCh38 gVCF from
+Requirements, supported input (DNBSEQ-T7 or Illumina reads as FASTQ, BAM or CRAM, or a GRCh38 gVCF from
 DeepVariant or DRAGEN, in this version), privacy and every network connection the tool makes are in the
 [README](https://github.com/genokeeper/genokeeper#readme). Licence: AGPL-3.0-or-later.

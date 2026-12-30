@@ -358,14 +358,16 @@ of 2b's HG003; ENA's trio runs are mislabelled), downsampled to the same 120 bil
 sex is female, and records it not yet accepted; `accept hg004` then scores it against
 HG004's truth and accepts it only when its SNP F1 reaches 0.99.
 
-**Illumina's tables, for the maintainer (experimental).** `genokeeper run` refuses Illumina reads until their tables
-exist. The calibration can already work on them: `python -m genokeeper.calibrate.hg002 --platform
+**Illumina's tables (experimental).** `genokeeper run` grades Illumina reads with these tables alone, and with
+`[illumina]`'s bounds in `config/grading.toml`; a result whose table or bound is missing is not assessed. To measure them: `python -m genokeeper.calibrate.hg002 --platform
 illumina fetch pcrfree` (also `pcr`, `hg003`, `hg004`; `align` and `accept` as above) takes Google's
 public NovaSeq 6000 libraries of the trio (353 GB), and `genokeeper calibrate --platform illumina`
 builds the tables, `small_variants` aligning HG003 itself. Reads are aligned under `PL:ILLUMINA` and
 called with the WGS model in DeepVariant's own image. Everything lies under `calibration/illumina/`,
 and every table there records its platform, so none is taken for a DNBSEQ-T7's, wherever it is copied.
-`ancestry_fine` uses no reads and is not measured again.
+`ancestry_fine` uses no reads: both sequencers read the one table. A working folder holds runs of one sequencer; the
+lab may be shared. The `foundation` report's bounds go into `[illumina]` and `stage3`'s fewest reads into its
+`min_allele_reads`, never into the DNBSEQ-T7's own sections.
 The `foundation` table then measures, on HG002's two libraries, HG003 and HG004, the X and
 Y depth ratios and the chrX allele balance a normal karyotype gives, and HG002's true
 heterozygotes' allele fractions; `--report` proposes the `[dosage]` and `[af_guard]`
@@ -382,7 +384,7 @@ PCR-free alone: 2,138,950 true heterozygous SNVs, 1.399% of them below 0.30.
 
 `genokeeper run` reads the paired FASTQ in `data/raw/` (`--fastq1`/`--fastq2` name them),
 or the reads of a BAM or CRAM ([below](#reads-from-a-bam-or-cram)),
-checks the reads come from the platform the T7 checkpoint was trained on, aligns them with
+checks the reads come from an original DNBSEQ-T7 or an Illumina sequencer, aligns them with
 bwa, refuses a sample that fails the QC gate (`config/grading.toml` [qc]) before calling,
 calls it with DeepVariant into a gVCF and chrM with mutserve, and grades every claim of the
 ClinVar GRCh38 release on our own call at its allele; candidate compound heterozygotes are
@@ -927,8 +929,7 @@ run's; a whole genome has not been run from a BAM or CRAM yet.
 `genokeeper run --gvcf FILE` (experimental: it may change in any release) builds a run from one person's GRCh38 gVCF from DeepVariant or
 DRAGEN, for someone who has the calls and not the reads. DRAGEN names its gVCF
 `*.hard-filtered.gvcf.gz` ([below](#a-dragen-gvcf)). With no reads in `data/raw/`, the one `*.vcf.gz`
-or `*.vcf` there is taken without the flag. With the reads of an original DNBSEQ-T7 run (the
-one platform accepted), use them instead, `--reads` for a BAM or CRAM and `--fastq1` with
+or `*.vcf` there is taken without the flag. With the reads of an original DNBSEQ-T7 or an Illumina run, use them instead, `--reads` for a BAM or CRAM and `--fastq1` with
 `--fastq2` for a FASTQ pair: a run from reads gives everything below, with measured error
 rates, and what a file of calls cannot. If you already have a run from a gVCF, start it in
 another working folder: one folder holds runs of one kind, and today a BAM or CRAM is
