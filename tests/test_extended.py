@@ -105,8 +105,8 @@ def _stub(
             gse23636.CHAIN_NAME: "chain 9 chr1 99 + 0 99 chr1 99 + 0 99 1\n99\n\n",
         }
         for name, text in texts.items():
-            with gzip.open(folder / name, "wt") as handle:
-                handle.write(text)
+            # A fixed stamp: a second download has the same bytes, whatever the clock says.
+            (folder / name).write_bytes(gzip.compress(text.encode(), mtime=0))
         return {name: folder / name for name in texts}
 
     def panel(_lab: Path, *, only_sites: Path, out: Path, **_kw: object) -> Path:
