@@ -156,7 +156,7 @@ files, not this one. How to file, close and reference an entry:
 | [BR-311](bugs/BR-311.md) | low | paralogs | One paralog threshold is justified by DNBSEQ's depth noise alone and applies to Illumina runs too | 2026-12-30 |
 | [BR-315](bugs/BR-315.md) | low | dashboard | A disputed result can name a late brain disease in the JSON unmarked, and some disease names stay English in Russian | 2026-12-30 |
 | [BR-316](bugs/BR-316.md) | low | evidence | A disputed record can say it needs two damaged copies when one source calls the disease dominant | 2026-12-30 |
-| [BR-318](bugs/BR-318.md) | low | bootstrap | Three pinned downloads come from an address that can move on to other bytes | 2026-12-31 |
+| [BR-318](bugs/BR-318.md) | low | bootstrap | Some pinned downloads come from an address that can move on to other bytes | 2026-12-31 |
 
 ## Partially fixed (14)
 

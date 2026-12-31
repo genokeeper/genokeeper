@@ -2392,20 +2392,32 @@ def test_panelapp_panel_pinned_by_sha256(lab: dict[str, str], tmp_path: Path) ->
     assert len(Path(env["CURL_LOG"]).read_text().splitlines()) == calls
 
 
-def test_a_file_left_out_is_said_again_at_the_end(lab: dict[str, str]) -> None:
-    """The panel that could not be fetched closes the bootstrap's output, after "done"."""
+@pytest.mark.parametrize(
+    ("served", "reason", "advice"),
+    [
+        (None, "could not fetch", "run the bootstrap again to retry"),
+        ("<html>", "could not read", "run the bootstrap again to retry"),
+        ('{"version": "other"}', "sha256 mismatch for", "again does not help"),
+    ],
+)
+def test_a_panel_left_out_is_said_again_at_the_end(
+    lab: dict[str, str], tmp_path: Path, served: str | None, reason: str, advice: str
+) -> None:
+    """The panel that was not installed closes the bootstrap's output, after "done", with
+    what to do: a rerun is advised only where it can help."""
+    env, serve = _serving(lab, tmp_path)
+    if served is not None:
+        (serve / PANELAPP_NAME).write_text(served)
     steps = re.findall(r"^(step_\w+)\(\)", SCRIPT.read_text(), re.MULTILINE)
     keep = {"step_done", "step_panelapp"}
     stubs = "".join(f"{s}() {{ :; }}; " for s in steps if s not in keep)
-    done = _run(lab, f"{stubs}main")
+    done = _run(env, f"{stubs}main")
     assert done.returncode == 0, done.stderr
     end = done.stderr.splitlines()[-1]
-    assert end.startswith("bootstrap: NOT INSTALLED")
-    assert f"could not fetch {PANELAPP_URL}" in end
-    assert (
-        "NOT INSTALLED"
-        not in _run(lab, f"{stubs}step_panelapp() {{ :; }}; main").stderr
-    )
+    assert end.startswith(f"bootstrap: NOT INSTALLED: {reason} {PANELAPP_URL}")
+    assert end.count("again") == 1 and advice in end
+    whole = _run(env, f"{stubs}step_panelapp() {{ :; }}; main")
+    assert "NOT INSTALLED" not in whole.stderr
 
 
 def test_panelapp_pin_matches_genokeeper(lab: dict[str, str]) -> None:
