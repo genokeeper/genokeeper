@@ -154,10 +154,10 @@
 #               panel in pgsc_calc's plink2 image and fastmixture's
 #               (python -m genokeeper.typing_files build-panel, build-af). After images, pgs.
 #   panelapp    Genomics England PanelApp's Intellectual disability panel (285, 2.8 MB),
-#               one JSON file, version- and sha256-pinned, in panelapp/285/<version>/. Its
-#               URL serves the panel's current version: a newer one fails the pin and
-#               is not filed, and neither that nor a failed fetch stops the bootstrap, as
-#               the run then records the layer as not run;
+#               one JSON file, version- and sha256-pinned, in panelapp/285/<version>/. A
+#               file that fails the pin is not filed, and neither that nor a failed fetch
+#               stops the bootstrap: its last line says so, and the run records the layer
+#               as not run;
 #   gnomad_faf  no manifest row: the table keeps its own manifest. Only with --with-gnomad,
 #               `genokeeper build-faf` streams gnomAD v4.1 joint (0.88 TB, keeps a few GB)
 #               into gnomad/4.1/ for the chromosomes the table lacks or whose bucket md5
@@ -405,9 +405,11 @@ gencc_sha256=6b099f2497837c8bb0b62930bcfff13c952869dd52635511da181521ce1cde17
 # Genomics England PanelApp's Intellectual disability panel (genokeeper.sources.panelapp):
 # version 11.93, 2,867 genes (approved by the user on 2026-11-08). The API lists an entity's
 # `evidence` in no fixed order, so one version differs byte for byte between two fetches: the
-# sha256 is of the file sorted (`step_panelapp`), as two fetches of 2026-11-09 agree.
+# sha256 is of the file sorted (`step_panelapp`), as two fetches of 2026-11-09 agree. The
+# `version` is asked for by name (the API's documentation, read 2026-12-31), because the plain
+# address serves the newest one.
 panelapp_version=11.93
-panelapp_url='https://panelapp.genomicsengland.co.uk/api/v1/panels/285/?format=json'
+panelapp_url='https://panelapp.genomicsengland.co.uk/api/v1/panels/285/?format=json&version='$panelapp_version
 panelapp_sha256=99bc5d75640874c78b2a932caedfb4a689db8b6ba5fe97923763104dd3436c8e
 # Slice 1e's downloads, one per line: name, prefetch/1e/ subfolder, size, sha256, URL. Each
 # sha256 was computed on the download of 2026-10-21 to 2026-10-23 that matched what its
@@ -521,6 +523,9 @@ die() { echo "bootstrap: $*" >&2; exit 1; }
 # Progress goes to stderr: stdout carries --check's list and function results.
 say() { echo "bootstrap: $*" >&2; }
 missing() { echo "missing: $*"; }
+# leave_out REASON: a file the bootstrap goes on without, said now and again as its last line.
+left_out=
+leave_out() { say "$*"; left_out="${left_out:+$left_out; }$*"; }
 
 sha() {
   if command -v shasum >/dev/null; then shasum -a 256 "$1"; else sha256sum "$1"; fi | cut -d' ' -f1
@@ -1950,9 +1955,10 @@ print(gencc_date(path))' "$work/$gencc_file" 2> /dev/null) || {
 
 # PanelApp's panel, filed only with the sha256 pinned above: its anchor is that pin, which
 # another version of the panel or a cut download cannot pass, as the comparison runs on the
-# bytes on this disk before the rename. Its URL serves the panel's current version, so a miss
-# there is expected once the panel moves on: it warns and leaves the rest of the bootstrap
-# running, and the run reports the research layer as not run.
+# bytes on this disk before the rename. `signed_off`, a date or null the API gives beside the
+# panel when asked for a version, is no part of it and is dropped. A failure leaves the rest
+# of the bootstrap running and is said again at its end (`left_out`): the run reports the
+# research layer as not run.
 step_panelapp() {
   local dir=$lab/panelapp/285/$panelapp_version part
   local dest=$dir/panel.json
@@ -1965,13 +1971,14 @@ step_panelapp() {
   part=$dest.part
   if ! download -o "$part" "$panelapp_url"; then
     rm -f "$part"
-    say "could not fetch $panelapp_url: the PanelApp research layer stays not run"
+    leave_out "could not fetch $panelapp_url: the PanelApp research layer stays not run"
     return
   fi
   if ! genokeeper_python -c '
 import json, sys
 with open(sys.argv[1], encoding="utf-8") as handle:
     panel = json.load(handle)
+panel.pop("signed_off", None)
 for kind in ("genes", "strs", "regions"):
     for entity in panel.get(kind, []):
         entity["evidence"].sort()
@@ -1979,12 +1986,12 @@ with open(sys.argv[1], "w", encoding="utf-8") as handle:
     json.dump(panel, handle, sort_keys=True, ensure_ascii=False)
 ' "$part"; then
     rm -f "$part"
-    say "could not read $panelapp_url as a panel: the PanelApp research layer stays not run"
+    leave_out "could not read $panelapp_url as a panel: the PanelApp research layer stays not run"
     return
   fi
   if [ "$(sha "$part")" != "$panelapp_sha256" ]; then
     rm -f "$part"
-    say "sha256 mismatch for $panelapp_url, not panel $panelapp_version: the PanelApp research layer stays not run"
+    leave_out "sha256 mismatch for $panelapp_url, not panel $panelapp_version: the PanelApp research layer stays not run"
     return
   fi
   mv "$part" "$dest"
@@ -2494,6 +2501,7 @@ main() {
   step_hg004
   step_gnomad_faf
   [ "$check" = 1 ] || say "done; manifest $manifest"
+  [ -z "$left_out" ] || say "NOT INSTALLED (run the bootstrap again to retry): $left_out"
 }
 
 # `return` works only in a sourced file, so this never runs a step when sourced, whatever

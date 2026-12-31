@@ -91,7 +91,10 @@ REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts" / "bootstrap.sh"
 LITVAR_FIXTURE = REPO / "tests" / "fixtures" / "litvar_head.jsonl.gz"
 CITATIONS_FIXTURE = REPO / "tests" / "fixtures" / "var_citations_head.txt"
-PANELAPP_URL = "https://panelapp.genomicsengland.co.uk/api/v1/panels/285/?format=json"
+PANELAPP_NAME = f"?format=json&version={PANEL_VERSION}"  # the fake curl's file
+PANELAPP_URL = (
+    f"https://panelapp.genomicsengland.co.uk/api/v1/panels/285/{PANELAPP_NAME}"
+)
 # Copies $CLINGEN_CSV to the -o file and logs the URL (the last argument).
 FAKE_CLINGEN_CURL = """#!/usr/bin/env bash
 out=
@@ -2348,9 +2351,6 @@ def _gencc_row(gene: str, title: str, run_date: str) -> str:
     return "\t".join(values.get(column, "") for column in header) + "\n"
 
 
-PANELAPP_NAME = "?format=json"  # the URL's last segment, the fake curl's file
-
-
 def test_panelapp_panel_pinned_by_sha256(lab: dict[str, str], tmp_path: Path) -> None:
     """One file, kept only when its sha256 is the pin, taken with its `evidence` lists
     sorted (BR-041); another version of the panel, or a failed fetch, is not filed and
@@ -2375,7 +2375,9 @@ def test_panelapp_panel_pinned_by_sha256(lab: dict[str, str], tmp_path: Path) ->
     down = _run(env, "panelapp_url=https://no.where/x; step_panelapp")
     assert down.returncode == 0, down.stderr
     assert "could not fetch https://no.where/x" in down.stderr
-    served.write_text('{"version": "x", "genes": [{"evidence": ["b", "a"]}]}')
+    served.write_text(
+        '{"version": "x", "signed_off": null, "genes": [{"evidence": ["b", "a"]}]}'
+    )
     sorted_panel = '{"genes": [{"evidence": ["a", "b"]}], "version": "x"}'
     digest = hashlib.sha256(sorted_panel.encode()).hexdigest()
     pin = f"panelapp_sha256={digest}"
@@ -2388,6 +2390,22 @@ def test_panelapp_panel_pinned_by_sha256(lab: dict[str, str], tmp_path: Path) ->
     again = _run(env, f"{pin}; step_panelapp; check=1; step_panelapp")
     assert (again.returncode, again.stdout) == (0, "")
     assert len(Path(env["CURL_LOG"]).read_text().splitlines()) == calls
+
+
+def test_a_file_left_out_is_said_again_at_the_end(lab: dict[str, str]) -> None:
+    """The panel that could not be fetched closes the bootstrap's output, after "done"."""
+    steps = re.findall(r"^(step_\w+)\(\)", SCRIPT.read_text(), re.MULTILINE)
+    keep = {"step_done", "step_panelapp"}
+    stubs = "".join(f"{s}() {{ :; }}; " for s in steps if s not in keep)
+    done = _run(lab, f"{stubs}main")
+    assert done.returncode == 0, done.stderr
+    end = done.stderr.splitlines()[-1]
+    assert end.startswith("bootstrap: NOT INSTALLED")
+    assert f"could not fetch {PANELAPP_URL}" in end
+    assert (
+        "NOT INSTALLED"
+        not in _run(lab, f"{stubs}step_panelapp() {{ :; }}; main").stderr
+    )
 
 
 def test_panelapp_pin_matches_genokeeper(lab: dict[str, str]) -> None:
