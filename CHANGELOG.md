@@ -15,8 +15,8 @@ variant calling are not repeated. PharmCAT, Dysgu and RBCeq2 are updated too, so
 
 - **A fresh install has the PanelApp research layer again.** The bootstrap asked PanelApp for its newest panel and then refused it, because
   Genokeeper uses version 11.93. It now asks for that version by name. If your runs say that the PanelApp layer was not run, run
-  `bash scripts/bootstrap.sh` again, then `genokeeper run`. A file that the bootstrap had to go on without is now also named in its
-  last line (BR-317).
+  `bash scripts/bootstrap.sh` again, then `genokeeper run`. If the panel cannot be installed, the bootstrap still goes on, and
+  its last line now says so, with the reason and whether running it again can help (BR-317).
 - **Factor V Leiden is reported as a risk of blood clots, not only as a drug item.** ClinVar's file holds one class per
   variant, and for these the drug class hid the disease. The same holds for five CFTR variants (cystic fibrosis: one
   copy is carrier status), two each in RYR1 and CACNA1S (malignant hyperthermia) and six in DPYD (enzyme deficiency,

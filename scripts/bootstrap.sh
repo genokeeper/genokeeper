@@ -1971,7 +1971,7 @@ step_panelapp() {
   part=$dest.part
   if ! download -o "$part" "$panelapp_url"; then
     rm -f "$part"
-    leave_out "could not fetch $panelapp_url: the PanelApp research layer stays not run"
+    leave_out "could not fetch $panelapp_url: the PanelApp research layer stays not run; run the bootstrap again to retry"
     return
   fi
   if ! genokeeper_python -c '
@@ -1986,12 +1986,12 @@ with open(sys.argv[1], "w", encoding="utf-8") as handle:
     json.dump(panel, handle, sort_keys=True, ensure_ascii=False)
 ' "$part"; then
     rm -f "$part"
-    leave_out "could not read $panelapp_url as a panel: the PanelApp research layer stays not run"
+    leave_out "could not read $panelapp_url as a panel: the PanelApp research layer stays not run; run the bootstrap again to retry"
     return
   fi
   if [ "$(sha "$part")" != "$panelapp_sha256" ]; then
     rm -f "$part"
-    leave_out "sha256 mismatch for $panelapp_url, not panel $panelapp_version: the PanelApp research layer stays not run"
+    leave_out "sha256 mismatch for $panelapp_url, not panel $panelapp_version: the PanelApp research layer stays not run; running the bootstrap again does not help while the address serves this file"
     return
   fi
   mv "$part" "$dest"
@@ -2501,7 +2501,7 @@ main() {
   step_hg004
   step_gnomad_faf
   [ "$check" = 1 ] || say "done; manifest $manifest"
-  [ -z "$left_out" ] || say "NOT INSTALLED (run the bootstrap again to retry): $left_out"
+  [ -z "$left_out" ] || say "NOT INSTALLED: $left_out"
 }
 
 # `return` works only in a sourced file, so this never runs a step when sourced, whatever
